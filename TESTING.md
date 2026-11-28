@@ -1249,6 +1249,12 @@ Settings > Pre-show > The Auditorium on (off until switched on).
 - [ ] The Auditorium off: pressing Play is exactly as before
 - [ ] (must) A film with a long title (Pirates of the Caribbean: The Curse of the Black Pearl): the BBFC card's title wraps onto clean, separate lines above the orange rule, not printed over itself
 
+## Film hooks (Nov 28)
+
+Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
+
+- [ ] The Film hooks switch stays on after closing and reopening Nuvio
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

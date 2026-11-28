@@ -1086,6 +1086,7 @@ fun main(args: Array<String>) {
                 com.nuvio.app.features.watchalong.WatchAlongDesktop.start()
                 // fork:auditorium - the cinema hall around Play: its settings (Settings > Pre-show > The Auditorium).
                 com.nuvio.app.features.auditorium.AuditoriumDesktop.start()
+                com.nuvio.app.features.lights.filmhooks.FilmHooksDesktop.start() // fork:film-hooks
                 // fork:live-tv-departure - reminders ("Tune in at"); over a playing video the HUD's pill says it.
                 com.nuvio.app.features.iptv.IptvReminderEngine.playerPill = { title, line, durationMs ->
                     val handles = runCatching { com.nuvio.app.features.player.desktop.NativeAudioDuck.liveHandles() }.getOrDefault(emptyList())

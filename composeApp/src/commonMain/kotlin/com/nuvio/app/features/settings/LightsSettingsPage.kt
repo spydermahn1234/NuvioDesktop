@@ -372,6 +372,9 @@ internal fun LazyListScope.lightsSettingsContent(
 
     // fork:beat-lights - flashes a WiZ bulb on the music's kicks (BeatLightsSettingsSection.kt).
     item { BeatLightsSettingsSection(isTablet = isTablet) }
+
+    // fork:film-hooks - tells Switchboard on the network what the film is doing (FilmHooksSettingsSection.kt).
+    item { FilmHooksSettingsSection(isTablet = isTablet) }
 }
 
 /**
