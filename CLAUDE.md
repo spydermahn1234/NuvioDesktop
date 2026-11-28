@@ -25,6 +25,13 @@ is granted, before any git command, ask for delete permission on `D:\NuvioBuild\
 Windows line endings and `core.autocrlf=true` is set in this repo's own `.git/config`; if `git status` ever lists
 hundreds of changed files, check `git diff --ignore-cr-at-eol --stat` before touching anything.
 
+## Roadmap: ROADMAP.md
+
+New features are planned in `ROADMAP.md` (Nov 28 2026), in order, one at a time, with each feature's suggested
+phases and Nick's decided defaults. The Spyder Forge and the Brain bridge take the next feature from there: the first
+unticked one. Follow its rules block (off by default, `*Rules` plus tests, TESTING.md `(must)` lines) and tick the
+feature's box in its last phase.
+
 ## Testing checklist: keep TESTING.md up to date
 
 Every feature or fix on this branch adds its checks to `TESTING.md` (one thing to try on the TV per line) in the same
