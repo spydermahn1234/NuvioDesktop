@@ -190,17 +190,17 @@ Needs this Nuvio and the new NuvioRemote app together.
 
 Needs this Nuvio and the new NuvioRemote app together.
 
-- [ ] The phone's Tonight launcher lists all eight ways to choose in the TV's order (the one used last marked LAST TIME); tapping any of them opens it on the TV and on the phone
-- [ ] Coin Toss: the phone shows the picked title and "Plays by itself in 7 s" counting down; Not this tosses again on the TV, Play now plays, Hold stops the clock (and Start the clock restarts it), Its page opens the page; the last three noes and the lean show under the buttons
-- [ ] Knockout: the phone shows "Round 1 of 3" and the two titles; tapping one keeps it on the TV; Undo undoes the last pick (and on the first match goes back to the launcher); "A 20 second taste of each" plays the tastes on the TV and the phone says which; the winner shows with its countdown and Play now
+- [x] The phone's Tonight launcher lists all eight ways to choose in the TV's order (the one used last marked LAST TIME); tapping any of them opens it on the TV and on the phone (2026-11-28)
+- [x] Coin Toss: the phone shows the picked title and "Plays by itself in 7 s" counting down; Not this tosses again on the TV, Play now plays, Hold stops the clock (and Start the clock restarts it), Its page opens the page; the last three noes and the lean show under the buttons (2026-11-28)
+- [x] Knockout: the phone shows "Round 1 of 3" and the two titles; tapping one keeps it on the TV; Undo undoes the last pick (and on the first match goes back to the launcher); "A 20 second taste of each" plays the tastes on the TV and the phone says which; the winner shows with its countdown and Play now (2026-11-28)
   - [ ] **BROKEN** (2026-11-11): after a pick the names changed but the posters stayed the old ones
   - [x] (must) Re-check: after each pick both posters on the phone change with the names (and the same for Three Cards' reshuffle and Coin Toss' next title) (2026-11-28)
-- [ ] Channel Flick: the phone shows the channel playing, "CH 3 of 40", and the next three; Never show me this, Play it, Save for later and Next channel do what Left, OK, Up and Right do on the TV; the note ("… saved for later") shows on the phone too
-- [ ] Ends By: the phone shows "Bed at 23:30" with −15 and +15 (they move bedtime on the TV too) and the list, the ones past bed faded; tapping a title plays it
-- [ ] The Pile: tapping a title plays it; Let go asks "Let go for good?" and a second tap takes it off the pile on the TV
-- [ ] The Map: dragging on the phone's touchpad moves the lens on the TV; the title under the lens (and what is nearby) shows above the pad, a small square shows where the lens is, a tap plays the title under the lens
-- [ ] Back on the phone does what Back does on the TV in every mode, and the buttons never move as titles change
-- [ ] With an older phone app, the modes still show "… is on the TV" and the two-button launcher still works
+- [x] Channel Flick: the phone shows the channel playing, "CH 3 of 40", and the next three; Never show me this, Play it, Save for later and Next channel do what Left, OK, Up and Right do on the TV; the note ("… saved for later") shows on the phone too (2026-11-28)
+- [x] Ends By: the phone shows "Bed at 23:30" with −15 and +15 (they move bedtime on the TV too) and the list, the ones past bed faded; tapping a title plays it (2026-11-28)
+- [x] The Pile: tapping a title plays it; Let go asks "Let go for good?" and a second tap takes it off the pile on the TV (2026-11-28)
+- [x] The Map: dragging on the phone's touchpad moves the lens on the TV; the title under the lens (and what is nearby) shows above the pad, a small square shows where the lens is, a tap plays the title under the lens (2026-11-28)
+- [x] Back on the phone does what Back does on the TV in every mode, and the buttons never move as titles change (2026-11-28)
+- [x] With an older phone app, the modes still show "… is on the TV" and the two-button launcher still works (2026-11-28)
 
 ### Phone remote: long-press menus on the Watch tab (Nov 11)
 
