@@ -1140,7 +1140,6 @@ Plan in design-notes/home-shelves-v3.md. Trailers, theme tunes and lights are of
 - [ ] **BROKEN** (must) Phone: with the TV on the shelf home, Nuvio Remote shows the home: the backdrop, the title and "ENDS" time, the row and its posters following the TV; tapping a poster moves the TV to it, tapping it again plays it (2026-11-27): swiping the row instantly taps the poster under the thumb
   - [ ] (must) Re-check after the fix: swiping the phone's poster row (and scrolling the Shelves list) only scrolls; a plain tap still picks; "ON THE TV · HOME" reads on a bright backdrop
 - [ ] Phone: Play / Info / View: Posters do the same on the TV; the arrows beside the row name change row
-- [ ] (must) Phone (new Nuvio and new Nuvio Remote): on the home, swipe Continue watching and tap a poster well along (Shrek, not the first card); Play opens that title's sources on the TV and the phone's "CHOOSING A SOURCE" names it too; Info opens that title's Info
 - [ ] Phone: Shelves opens a list of every row grouped as on the TV, with "ON TV" on the current one; typing in its search box leaves only matching rows; tapping one moves the TV to that row
 - [ ] Phone: in the shelf builder, the view picker or the top bar, the phone goes back to its pad; the demo TV (More > Shelves) shows a pretend shelf home
 

@@ -323,8 +323,6 @@ object DemoTv {
             when (words.getOrNull(0)) {
                 "move" -> homeCards[row.key] = (index + (words.getOrNull(1)?.toIntOrNull() ?: 0)).coerceIn(0, row.size - 1)
                 "pick" -> homeCards[row.key] = (words.getOrNull(1)?.toIntOrNull() ?: index).coerceIn(0, row.size - 1)
-                // `play <index> <title>` / `info <index> <title>` from a newer phone: that card, as the TV does.
-                "play", "info" -> words.getOrNull(1)?.toIntOrNull()?.let { homeCards[row.key] = it.coerceIn(0, row.size - 1) }
                 "row" -> homeRow = (homeRow + (words.getOrNull(1)?.toIntOrNull() ?: 0)).coerceIn(0, demoShelves.lastIndex)
                 "view" -> if (!logoRows.add(row.key)) logoRows.remove(row.key)
                 "shelf" -> demoShelves.indexOfFirst { it.key == words.getOrNull(2) }.takeIf { it >= 0 }?.let { homeRow = it }

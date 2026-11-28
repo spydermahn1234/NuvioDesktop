@@ -393,10 +393,6 @@ class RemoteSession private constructor(private val socket: Socket) : AutoClosea
 
     /** [action] is `play`, `info`, `shelves` or `view`. */
     fun home(action: String) = send("HOME_DO $action")
-
-    /** `play` or `info` on the card the phone shows, [index] in the row (from 0) and its [title], so the TV opens that one. */
-    fun homeOpen(action: String, index: Int, title: String) =
-        send("HOME_DO $action $index ${title.trim().takeIf { it.isNotEmpty() }?.let(RemoteProtocol::encode) ?: "-"}")
     fun homeShelf(tabId: String, shelfKey: String) = send("HOME_DO shelf ${RemoteProtocol.encode(tabId)} ${RemoteProtocol.encode(shelfKey)}")
 
     /** Plays the source at [number] (from 1) in the list on the TV. The PC answers OPENING or CANT_OPEN. */
