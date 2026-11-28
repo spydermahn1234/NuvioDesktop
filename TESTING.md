@@ -275,6 +275,16 @@ Needs the new Nuvio Remote build (it updates itself); nothing changes on the PC.
 - [ ] Answering a check under Must test ticks it in its own area too, and Save writes it to its own line in TESTING.md, tag kept
 - [ ] Nothing from the "Archived (not testing)" part at the bottom of TESTING.md is asked, and the open count at the top no longer counts it
 
+### Phone remote: the Forge tab (Nov 28)
+
+Needs the new Nuvio Remote build (it updates itself); nothing changes on the PC. The Checks tab is now **Forge** (a spanner icon), with the checks under the Forge's part.
+
+- [ ] (must) The Forge tab opens on a "Last run · today HH:MM" card with the Forge's headline (red with "N need you" when something does), then one card per mission of that run, "Needs you" and "Reverted" first, each with its project, commit, title and why
+- [ ] Tapping a mission with a commit opens that commit on GitHub; scrolling the list never opens one by accident
+- [ ] With a token that can't read Spyder-s-Brain (or none), the Forge card says the token needs Contents: Read on Spyder-s-Brain and the checks still show; after adding the repo to the token on GitHub, Refresh shows the report
+- [ ] "Building" lists the features the Forge is part way through ("Film hooks for Switchboard · Phase 4 of 5 shipped")
+- [ ] Below that, "Checks" and the areas work as before (Must test first, answering, Save/Share, GitHub token); Refresh reads the Forge's report again too
+
 ## Music playback
 
 - [x] Gapless: songs in an album run straight into each other (2026-11-08)

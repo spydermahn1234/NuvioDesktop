@@ -9,6 +9,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -89,6 +91,10 @@ data class ChecksUi(
     val saving: Boolean = false,
     val message: String? = null,
     val hasToken: Boolean = false,
+    /** Forge (Nov 28): the Spyder Forge's last run and the features it is building, from the Brain bridge. */
+    val forge: ForgeReport? = null,
+    val plans: List<ForgePlan> = emptyList(),
+    val forgeError: String? = null,
 ) {
     /** Each check once, though a Must test line is listed twice. */
     val open: Int get() = sections.flatMap { s -> s.items.map { it.key } }.toSet().size
@@ -107,6 +113,16 @@ class ChecksViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() {
         _state.update { it.copy(loading = true, error = null) }
+        viewModelScope.launch {
+            val forge = withContext(Dispatchers.IO) { runCatching { ForgeGitHub.fetch(store.token) } }
+            forge.onSuccess { (report, plans) ->
+                _state.update {
+                    it.copy(forge = report, plans = Forge.activePlans(plans), forgeError = if (report == null) "The Forge hasn't written a report yet." else null)
+                }
+            }.onFailure { e ->
+                _state.update { it.copy(forgeError = e.message ?: "Couldn't read the Forge's report.") }
+            }
+        }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { ChecklistGitHub.fetch(store.token) } }
             result.onSuccess { file ->
@@ -139,6 +155,7 @@ class ChecksViewModel(app: Application) : AndroidViewModel(app) {
     fun setToken(token: String) {
         store.token = token
         _state.update { it.copy(hasToken = token.isNotBlank(), message = if (token.isBlank()) "Token removed." else "Token saved. Save now writes to GitHub.") }
+        refresh()
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }
@@ -216,7 +233,7 @@ fun ChecksScreen(vm: ChecksViewModel = viewModel()) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 14.dp)) {
-        GlassLabel("Checks")
+        GlassLabel("Forge")
         DisplayTitle(section?.title ?: "What's left to try", Modifier.padding(top = 4.dp), size = 22, maxLines = 1)
         val waiting = state.toSave.size
         Text(
@@ -245,14 +262,20 @@ fun ChecksScreen(vm: ChecksViewModel = viewModel()) {
         Spacer(Modifier.height(12.dp))
 
         when {
-            state.error != null && state.sections.isEmpty() -> InfoCard(state.error!! + "\n\nTap Refresh to try again.")
             section != null -> CheckCards(section, state, vm, onDone = { openSection = null })
-            !state.loading && state.sections.isEmpty() -> InfoCard("Nothing open in TESTING.md. Everything has been tried.")
             else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(state.sections, key = { it.title }) { s ->
-                    SectionRow(s, answered = s.items.count { it.key in state.answers }) { openSection = s.title }
+                // The Forge first, whatever the checks are doing: its last run (what needs you on top) and the features
+                // it is building.
+                forgeItems(state, onOpen = { url -> openLink(context, url) })
+                item(key = "checks-label") { GlassLabel("Checks", Modifier.padding(top = 6.dp)) }
+                when {
+                    state.error != null && state.sections.isEmpty() -> item(key = "checks-error") { InfoCard(state.error!! + "\n\nTap Refresh to try again.") }
+                    !state.loading && state.sections.isEmpty() -> item(key = "checks-none") { InfoCard("Nothing open in TESTING.md. Everything has been tried.") }
+                    else -> items(state.sections, key = { "section-" + it.title }) { s ->
+                        SectionRow(s, answered = s.items.count { it.key in state.answers }) { openSection = s.title }
+                    }
                 }
-                item { Spacer(Modifier.height(8.dp)) }
+                item(key = "checks-end") { Spacer(Modifier.height(8.dp)) }
             }
         }
     }
@@ -466,9 +489,10 @@ private fun TokenSheet(hasToken: Boolean, onSave: (String) -> Unit, onDismiss: (
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             GlassLabel("Save to GitHub")
             Text(
-                "With a token, Save ticks the lines in TESTING.md on Spyder itself, as one commit. Make a fine-grained " +
-                    "token for the repository spydermahn1234/NuvioDesktop only, with Contents: Read and write, and paste it here. " +
-                    "Without one, Save shares the answers as text to paste into a Claude chat.",
+                "With a token, Save ticks the lines in TESTING.md on Spyder itself, as one commit, and the Forge's report shows " +
+                    "at the top. Make a fine-grained token for the repositories spydermahn1234/NuvioDesktop (Contents: Read and " +
+                    "write) and spydermahn1234/Spyder-s-Brain (Contents: Read), and paste it here. Without one, Save shares the " +
+                    "answers as text to paste into a Claude chat.",
                 color = g.textSecondary,
                 fontSize = 13.sp,
             )
@@ -494,5 +518,99 @@ private fun TokenSheet(hasToken: Boolean, onSave: (String) -> Unit, onDismiss: (
             }
             Text("Kept only in this app's own storage on the phone.", color = g.textMuted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
+    }
+}
+
+private fun openLink(context: android.content.Context, url: String) {
+    if (url.isBlank()) return
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+    }
+}
+
+/** Forge (Nov 28): the last run's headline and missions, what needs Nick first, then the plans in progress. */
+private fun androidx.compose.foundation.lazy.LazyListScope.forgeItems(state: ChecksUi, onOpen: (String) -> Unit) {
+    val report = state.forge
+    item(key = "forge-head") { ForgeHead(report, state.forgeError) }
+    if (report != null) {
+        itemsIndexed(Forge.ordered(report.missions), key = { i, m -> "forge-m-$i-" + m.id }) { _, m -> ForgeMissionRow(m) { onOpen(m.url) } }
+    }
+    if (state.plans.isNotEmpty()) {
+        item(key = "forge-plans") { GlassLabel("Building", Modifier.padding(top = 6.dp)) }
+        itemsIndexed(state.plans, key = { i, p -> "forge-p-$i-" + p.title }) { _, p -> ForgePlanRow(p) }
+    }
+}
+
+@Composable
+private fun ForgeHead(report: ForgeReport?, error: String?) {
+    val g = LocalGlass.current
+    val needs = report?.let { Forge.needsYou(it.missions).size } ?: 0
+    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp)).padding(16.dp)) {
+        GlassLabel(
+            when {
+                report == null -> "Last run"
+                else -> listOf("Last run", Forge.finishedLine(report.finished, java.time.Instant.now(), java.time.ZoneId.systemDefault()))
+                    .filter { it.isNotEmpty() }.joinToString(" · ")
+            },
+            color = if (needs > 0) g.danger else g.accent,
+            size = 11,
+        )
+        Text(
+            report?.headline?.ifBlank { null } ?: error ?: "Reading the Forge's report…",
+            color = if (report == null && error != null) g.textSecondary else g.text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        if (needs > 0) {
+            Text(if (needs == 1) "1 needs you" else "$needs need you", color = g.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun ForgeMissionRow(mission: ForgeMission, onTap: () -> Unit) {
+    val g = LocalGlass.current
+    val colour = when (Forge.tone(mission.outcome)) {
+        ForgeTone.Good -> g.success
+        ForgeTone.Busy -> g.warning
+        ForgeTone.Bad -> g.danger
+        ForgeTone.Quiet -> g.textMuted
+    }
+    Column(
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp)).clickable { onTap() }.padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(Forge.label(mission.outcome).uppercase(), color = colour, fontSize = 11.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "  ·  " + Forge.repoName(mission.repo) + if (mission.commit.isNotBlank()) " · ${mission.commit.take(7)}" else "",
+                color = g.textMuted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(mission.title, color = g.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        if (mission.why.isNotBlank()) {
+            Text(mission.why, color = g.textSecondary, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+        }
+    }
+}
+
+@Composable
+private fun ForgePlanRow(plan: ForgePlan) {
+    val g = LocalGlass.current
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).glass(RoundedCornerShape(18.dp)).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(plan.title, color = g.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Forge.repoName(plan.repo), color = g.textMuted, fontSize = 12.sp, maxLines = 1)
+        }
+        Text(Forge.planLine(plan), color = if (plan.status == Forge.NEEDS_YOU) g.danger else g.accent, fontSize = 12.sp)
     }
 }

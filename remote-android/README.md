@@ -110,7 +110,9 @@ queue, and can "sleep" to try Wake. A strip shows what it was sent. This is for 
   their note and when they were first seen) and every note so far, newest at the top, each with its time. The PC only
   sends what the film has already reached, so nothing here can spoil what's coming. Needs a Nuvio from Nov 28, 2026 or
   later.
-- **Checks (dev only, not for end users; never merged upstream):** the fifth tab asks TESTING.md's open checks one at a time (Works, Broken, Works but…, Not tried, with
+- **Forge (dev only, not for end users; never merged upstream):** the fifth tab (Checks until Nov 28) opens on what the
+  Spyder Forge last did (its run, each mission with a link to the commit, and the features it is building, read from
+  Spyder-s-Brain's brain-bridge branch; the token needs Contents: Read on Spyder-s-Brain too), then asks TESTING.md's open checks one at a time (Works, Broken, Works but…, Not tried, with
   a typed or spoken note). Answers wait on the phone; with a GitHub token (under **GitHub** on the tab; fine-grained,
   Contents read and write on this repo) **Save** writes them into TESTING.md on Spyder as one commit, and without one
   **Share** sends them as text to paste to Claude. It talks to GitHub, not the PC.
