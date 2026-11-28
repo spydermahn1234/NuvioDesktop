@@ -23,6 +23,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import com.nuvio.app.features.lights.filmhooks.FilmHookRules // fork:film-hooks
+import com.nuvio.app.features.lights.filmhooks.FilmHooks // fork:film-hooks
 import com.nuvio.app.features.player.PlayerAutoPlayMode
 import com.nuvio.app.features.player.PlayerLaunch
 import kotlinx.coroutines.flow.first
@@ -181,7 +183,7 @@ fun auditoriumGate(
     if (stage == HallStage.Done) {
         return if (state.preshowPlayed) AuditoriumGateResult.ClearedPreshowPlayed else AuditoriumGateResult.Cleared
     }
-    HallGateScreen(launchKey = launchKey, state = state, preshow = preshow)
+    HallGateScreen(launchKey = launchKey, state = state, launch = launch, preshow = preshow)
     return AuditoriumGateResult.Holding
 }
 
@@ -190,9 +192,22 @@ fun auditoriumGate(
 private fun HallGateScreen(
     launchKey: String,
     state: HallState,
+    launch: PlayerLaunch, // fork:film-hooks
     preshow: @Composable (onDone: () -> Unit) -> Unit,
 ) {
     val stage = state.stage
+    // fork:film-hooks - tells Switchboard when the hall's lights go down (HALL_DIM), as this launch's film.
+    LaunchedEffect(launchKey) {
+        var previous: Float? = null
+        snapshotFlow { state.frame().houseLights }.collect { lights ->
+            val edge = previous?.let { FilmHookRules.hallEdge(it, lights) }
+            previous = lights
+            if (edge != null) {
+                val isEpisode = launch.episodeNumber != null || launch.parentMetaType.equals("series", ignoreCase = true)
+                FilmHooks.announce(edge, FilmHookRules.kindOf(false, isEpisode), launch.parentMetaId, 0L, launch.title)
+            }
+        }
+    }
     val focus = remember(launchKey) { FocusRequester() }
     // Focus on the hall, so its keys land; again after the pre-show (whose own box held focus) leaves the screen.
     LaunchedEffect(launchKey, stage) {

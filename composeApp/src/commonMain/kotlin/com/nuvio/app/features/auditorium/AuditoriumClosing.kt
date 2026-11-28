@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow // fork:film-hooks
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -23,6 +24,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import com.nuvio.app.features.lights.filmhooks.FilmHookRules // fork:film-hooks
+import com.nuvio.app.features.lights.filmhooks.FilmHooks // fork:film-hooks
 import com.nuvio.app.features.player.PlayerAutoPlayMode
 import com.nuvio.app.features.player.PlayerLaunch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,6 +146,16 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
             }
         }
         AuditoriumClosingController.finish(request.launchId)
+    }
+    // fork:film-hooks - tells Switchboard when the hall's lights come back up (HALL_UP), as the film last started.
+    LaunchedEffect(request) {
+        var previous: Float? = null
+        snapshotFlow { AuditoriumRules.closingFrame(elapsedMs.coerceAtMost(totalMs), request.length).houseLights }.collect { lights ->
+            val edge = previous?.let { FilmHookRules.hallEdge(it, lights) }
+            previous = lights
+            val film = FilmHooks.lastFilm
+            if (edge != null && film != null) FilmHooks.announce(edge, film.kind, film.id, 0L, film.title)
+        }
     }
     val focus = remember(request) { FocusRequester() }
     LaunchedEffect(request) { runCatching { focus.requestFocus() } }

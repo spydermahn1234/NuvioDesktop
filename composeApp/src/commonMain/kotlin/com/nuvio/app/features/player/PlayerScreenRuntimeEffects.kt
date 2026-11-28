@@ -520,6 +520,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     BindPhoneRemoteNowPlayingEffect() // fork:phone-remote
     BindWatchAlongEffect() // fork:watch-along
     BindLightsEffect()
+    BindFilmHooksEffect() // fork:film-hooks
     BindYouTubeWatchTimeEffect() // fork:youtube-mode
     BindYouTubeRelatedEffect() // fork:youtube-mode
     BindStreamFailoverWatchdogEffect()

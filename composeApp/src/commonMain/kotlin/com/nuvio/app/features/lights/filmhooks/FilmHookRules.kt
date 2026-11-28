@@ -18,6 +18,17 @@ object FilmHookRules {
 
     /** Live TV never announces anything. */
     fun sends(kind: FilmHookKind): Boolean = kind != FilmHookKind.Live
+
+    /** The Auditorium's house lights (1 = up, 0 = dimmed) count as down below this, and as up again above [HALL_UP_ABOVE]. */
+    const val HALL_DIM_BELOW = 0.98f
+    const val HALL_UP_ABOVE = 0.02f
+
+    /** HALL_DIM the first time the lights drop below [HALL_DIM_BELOW], HALL_UP the first time they rise above [HALL_UP_ABOVE]. */
+    fun hallEdge(previous: Float, current: Float): FilmHookEvent? = when {
+        previous >= HALL_DIM_BELOW && current < HALL_DIM_BELOW -> FilmHookEvent.HALL_DIM
+        previous <= HALL_UP_ABOVE && current > HALL_UP_ABOVE -> FilmHookEvent.HALL_UP
+        else -> null
+    }
 }
 
 /** Passes each seq the first time only, remembering the last [capacity] seqs. */

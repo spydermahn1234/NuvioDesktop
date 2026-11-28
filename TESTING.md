@@ -1254,6 +1254,13 @@ Settings > Pre-show > The Auditorium on (off until switched on).
 Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 
 - [ ] The Film hooks switch stays on after closing and reopening Nuvio
+- [ ] (must) Play a film: once the pre-show (or The Auditorium) is done and the film plays, nuvio.log has one "FilmHooks sent NUVIO1 START" line
+- [ ] Pause the film for a couple of seconds, then play: one PAUSE and one RESUME line; a quick seek sends neither
+- [ ] Play into the credits: one CREDITS line; skipping straight to the credits sends none
+- [ ] Back part way through a film sends one END line; a film that plays to its natural end sends END once
+- [ ] (must) With The Auditorium on: one HALL_DIM line as the hall's lights go down, and one HALL_UP line as they come up at the closing
+- [ ] Live TV, a trailer, a video from the YouTube tab and music send nothing
+- [ ] Film hooks off: a film sends nothing (no "FilmHooks sent" lines)
 
 # Archived (not testing)
 
