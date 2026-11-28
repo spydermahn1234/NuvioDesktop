@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -46,6 +48,8 @@ data class UiState(
     val liveTv: LiveTvScreenInfo? = null,
     /** fork:watch-along - the film companion so far, for the Along tab; null when none is running. */
     val along: AlongInfo? = null,
+    /** fork:watch-along extras - Wikipedia and IMDb facts the phone looked up for that film (AlongExtras). */
+    val alongExtras: AlongExtras? = null,
     /** The TV's shelf home while it is on screen; the remote mirrors it. */
     val home: ShelfHomeInfo? = null,
     /** The shelf home's rows, for the phone's Shelves list. */
@@ -544,7 +548,10 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                     is ServerLine.Sources -> _state.update { it.copy(sources = line.list) }
                     is ServerLine.Tonight -> _state.update { it.copy(tonight = line.screen) }
                     is ServerLine.LiveTv -> _state.update { it.copy(liveTv = line.screen) }
-                    is ServerLine.Along -> _state.update { it.copy(along = line.info) }
+                    is ServerLine.Along -> {
+                        _state.update { it.copy(along = line.info) }
+                        line.info?.let { lookUpAlongExtras(it.title) }
+                    }
                     is ServerLine.Home -> _state.update { it.copy(home = line.screen) }
                     is ServerLine.Shelves -> _state.update { it.copy(shelves = line.rows) }
                     is ServerLine.Audio -> _state.update { it.copy(audio = line) }
@@ -640,7 +647,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     private fun closeSession() {
         session?.close()
         session = null
-        _state.update { it.copy(nowPlaying = null, cover = null, sources = null, tonight = null, liveTv = null, along = null, home = null, shelves = emptyList()) }
+        _state.update { it.copy(nowPlaying = null, cover = null, sources = null, tonight = null, liveTv = null, along = null, alongExtras = null, home = null, shelves = emptyList()) }
     }
 
     /** A ping every few seconds, so a PC that went to sleep shows as offline before the next press. */
@@ -791,6 +798,30 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun queueAction(action: String, track: QueueTrack) = sendOrReconnect { it.queueAction(action, track.videoId) }
 
     /** Asks for the playing song's lyrics; what was shown stays until the new ones arrive, unless it was another song. */
+    private val alongExtrasCache = HashMap<String, List<AlongExtra>>()
+    private var alongExtrasJob: Job? = null
+
+    /**
+     * fork:watch-along extras: once per film, the phone looks the film up on Wikipedia and IMDb itself and keeps the
+     * safe facts (AlongExtrasRules); the Along tab shows each one once the film reaches its time. Kept for the session.
+     */
+    private fun lookUpAlongExtras(title: String) {
+        val wanted = title.trim()
+        if (wanted.isEmpty() || _state.value.alongExtras?.title == wanted) return
+        alongExtrasCache[wanted]?.let { facts ->
+            _state.update { it.copy(alongExtras = AlongExtras(wanted, facts, done = true)) }
+            return
+        }
+        _state.update { it.copy(alongExtras = AlongExtras(wanted, emptyList(), done = false)) }
+        val year = AlongExtrasRules.yearOf(_state.value.nowPlaying?.subtitle)
+        alongExtrasJob?.cancel()
+        alongExtrasJob = viewModelScope.launch {
+            val facts = withContext(Dispatchers.IO) { runCatching { AlongExtrasFetch.fetch(wanted, year) }.getOrDefault(emptyList()) }
+            alongExtrasCache[wanted] = facts
+            _state.update { if (it.alongExtras?.title == wanted) it.copy(alongExtras = AlongExtras(wanted, facts, done = true)) else it }
+        }
+    }
+
     fun loadLyrics(title: String) {
         _state.update { if (it.lyrics?.title == title) it else it.copy(lyrics = null) }
         sendOrReconnect { it.requestLyrics() }

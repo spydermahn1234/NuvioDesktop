@@ -109,7 +109,9 @@ queue, and can "sleep" to try Wake. A strip shows what it was sent. This is for 
   the title and how many notes so far, the people the film has reached (those around now ringed first; tap one for
   their note and when they were first seen) and every note so far, newest at the top, each with its time. The PC only
   sends what the film has already reached, so nothing here can spoil what's coming. Needs a Nuvio from Nov 28, 2026 or
-  later.
+  later. The phone also looks the film up on Wikipedia (making-of sections only) and IMDb (trivia
+  before its Spoilers section) and adds those facts to the list, each at its own time in the film, marked with where it
+  came from (`AlongExtras.kt`, `AlongExtrasFetch.kt`).
 - **Forge (dev only, not for end users; never merged upstream):** the fifth tab (Checks until Nov 28) opens on what the
   Spyder Forge last did (its run, each mission with a link to the commit, and the features it is building, read from
   Spyder-s-Brain's brain-bridge branch; the token needs Contents: Read on Spyder-s-Brain too), then asks TESTING.md's open checks one at a time (Works, Broken, Works but…, Not tried, with

@@ -1235,6 +1235,14 @@ Settings > Pre-show > Watch-along on; Nuvio Remote needs the new build for the A
   - [ ] (must) Re-check after the fix (a 60s cut-off and Google's "high demand" 503 stopped it): a long film waits up to three minutes for Gemini, and a 503 line is followed by "trying the next" rather than the offline track
 - [ ] Settings > Pre-show > Watch-along > Write it with AI says Gemini (the key in Settings > Music) writes the notes, and switches on without asking for the Discover AI consent
 
+
+## Watch-along, phone extras from Wikipedia and IMDb (Nov 28)
+
+- [ ] (must) With Watch-along on and a well-known film playing, the phone's Along tab says "Looking it up on Wikipedia and IMDb…", then "Plus 0 of N extras from Wikipedia and IMDb" under the status line
+- [ ] (must) As the film plays, extras turn up in the "So far" list among the PC's notes, each marked "Wikipedia · 12:04" or "IMDb · 16:20", and none ahead of the film's time
+- [ ] No extra gives away the plot: nothing about the ending, deaths or twists (note any that do)
+- [ ] The extras still come while the PC says "Getting the notes ready…", and stay after the AI notes arrive
+- [ ] A film IMDb blocks or has no trivia for: Wikipedia extras still come ("extras from Wikipedia")
 ## Shelf home, Paper logos and Live TV (Nov 28)
 
 - [ ] (must) In the Paper look, on Continue watching in Logos, white logos (Ellie & Natasia, You Can See Everything, Nova, Mourinho) are now dark ink and easy to read

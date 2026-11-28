@@ -1,6 +1,7 @@
 package com.spydermahn.nuvioremote
 // FORK (Spyder): Nick's watch-along companion. See CLAUDE.md.
 
+import android.os.SystemClock
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,8 +27,11 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 /** fork:watch-along - the film companion as the PC sends it (LibraryLines.parseAlong). Only what the film has reached. */
 data class AlongInfo(
@@ -51,7 +56,14 @@ data class AlongInfo(
     val people: List<AlongCastInfo>,
 )
 
-data class AlongNote(val atMs: Long, val kind: String, val title: String, val text: String)
+data class AlongNote(
+    val atMs: Long,
+    val kind: String,
+    val title: String,
+    val text: String,
+    /** Null for the PC's own notes; "Wikipedia" or "IMDb" for the facts the phone looked up (AlongExtras). */
+    val source: String? = null,
+)
 
 data class AlongCastInfo(
     val character: String,
@@ -98,6 +110,23 @@ fun AlongScreen(state: UiState) {
     }
     var picked by rememberSaveable(info.title) { mutableStateOf<String?>(null) }
     val people = alongPeopleOrder(info.people)
+    // fork:watch-along extras: the phone's own Wikipedia and IMDb facts, each shown once the film reaches its time.
+    val playing = state.nowPlaying?.takeIf { it.kind == "film" }
+    var tick by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(playing) {
+        while (true) {
+            tick = SystemClock.elapsedRealtime()
+            delay(if (playing?.isPlaying == true) 5_000L else 30_000L)
+        }
+    }
+    val extras = state.alongExtras?.takeIf { it.title == info.title.trim() }
+    val placed = remember(extras, playing?.durationMs) {
+        AlongExtrasRules.placeExtras(extras?.facts.orEmpty(), playing?.durationMs ?: 0L)
+    }
+    val shownExtras = remember(placed, playing, tick) {
+        playing?.let { AlongExtrasRules.revealedExtras(placed, it.positionAt(tick)) }.orEmpty()
+    }
+    val notes = AlongExtrasRules.merged(info.notes, shownExtras)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
@@ -110,6 +139,9 @@ fun AlongScreen(state: UiState) {
                 DisplayTitle(info.title.ifBlank { "This film" })
                 Spacer(Modifier.height(4.dp))
                 Text(alongStatusLine(info), color = g.textSecondary, fontSize = 14.sp)
+                alongExtrasLine(extras, placed.size, shownExtras.size)?.let { line ->
+                    Text(line, color = g.textMuted, fontSize = 13.sp)
+                }
             }
         }
         if (people.isNotEmpty()) {
@@ -145,11 +177,11 @@ fun AlongScreen(state: UiState) {
                 }
             }
         }
-        if (info.notes.isNotEmpty()) {
+        if (notes.isNotEmpty()) {
             item { GlassLabel("So far", color = g.textMuted, size = 11) }
-            val newestFirst = info.notes.reversed()
+            val newestFirst = notes.reversed()
             itemsIndexed(newestFirst) { index, note -> AlongNoteCard(note, newest = index == 0) }
-        } else if (info.status != "none") {
+        } else if (info.status != "none" || placed.isNotEmpty()) {
             item {
                 Text(
                     "The first note turns up when the film reaches it.",
@@ -210,7 +242,8 @@ private fun AlongNoteCard(note: AlongNote, newest: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(note.kind.uppercase(), color = g.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Spacer(Modifier.weight(1f))
-            Text(formatTime(note.atMs), color = g.textMuted, fontSize = 12.sp)
+            val time = formatTime(note.atMs)
+            Text(note.source?.let { "$it · $time" } ?: time, color = g.textMuted, fontSize = 12.sp)
         }
         if (note.title.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
