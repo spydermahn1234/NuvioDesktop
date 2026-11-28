@@ -47,7 +47,8 @@ import java.nio.charset.StandardCharsets
  * phone: LIVETV_DO stage <name> | LIVETV_DO item <group> <index> | LIVETV_DO all   a tap on its mirror (RemoteLiveTvDo)
  * pc:    HOME 0 | HOME 1 <mode> <tabId> ...   the shelf home on screen (PhoneRemoteLibraryLines.homeLine), on change
  * pc:    SHELVES 0 | SHELVES 1 <rows>       its rows, grouped as the Shelves overlay groups them (shelvesLine), on change
- * phone: HOME_DO move <delta> | pick <index> | row <delta> | play | info | shelves | view | shelf <tabId> <shelfKey>
+ * phone: HOME_DO move <delta> | pick <index> | row <delta> | play [<index> <title>] | info [<index> <title>] | shelves | view |
+ *   shelf <tabId> <shelfKey>
  *                                       a tap on its mirror (RemoteShelfHomeAction)
  * phone: MENU <kind> <type> <id> <ref>  a long press on a poster, card, episode or season (PhoneRemoteActions)
  * pc:    MENU ... <heading> <detail> <actions>   the sheet to show (PhoneRemoteLibraryLines.menuLine)

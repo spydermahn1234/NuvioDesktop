@@ -607,8 +607,16 @@ internal fun ShelfHome(
     }
     LaunchedEffect(remoteScreen) { com.nuvio.app.features.remote.RemoteShelfHome.publish(remoteScreen) }
     DisposableEffect(Unit) { onDispose { com.nuvio.app.features.remote.RemoteShelfHome.publish(null) } }
+    /** The card a phone's Play or Info names (the one in its hero), focused first so the TV shows what opens. */
+    fun phoneCard(index: Int?, title: String?): ShelfCard? {
+        val at = com.nuvio.app.features.remote.RemoteShelfHomeRules.target(cards.map { it.title() }, cardIndex, index, title)
+            ?: return null
+        if (at != cardIndex) setIndex(at)
+        return cards[at]
+    }
     fun onPhone(action: com.nuvio.app.features.remote.RemoteShelfHomeAction) {
-        if (editorOpen || pickerFor != null || inTopBar) return
+        // Only the home on screen: covered, it publishes nothing, so the phone is looking at something else.
+        if (covered || editorOpen || pickerFor != null || inTopBar) return
         if (idle) wake() else noteInput()
         when (action) {
             is com.nuvio.app.features.remote.RemoteShelfHomeAction.Move -> {
@@ -623,11 +631,16 @@ internal fun ShelfHome(
                 mode = ShelfScreenMode.Browse
                 if (shelves.isNotEmpty()) changeRow((rowIndex + action.delta).coerceIn(0, shelves.lastIndex))
             }
-            com.nuvio.app.features.remote.RemoteShelfHomeAction.Play -> {
+            // Called, not passed as ::openCard: the Compose compiler keys a remembered function reference on what the
+            // function itself captures, and missed the click callbacks that only openCard uses.
+            is com.nuvio.app.features.remote.RemoteShelfHomeAction.Play -> {
                 mode = ShelfScreenMode.Browse
-                focusedCard?.let(::openCard)
+                phoneCard(action.index, action.title)?.let { openCard(it) }
             }
-            com.nuvio.app.features.remote.RemoteShelfHomeAction.Info -> openInfo()
+            is com.nuvio.app.features.remote.RemoteShelfHomeAction.Info -> phoneCard(action.index, action.title)?.let { card ->
+                infoCard = card
+                mode = ShelfScreenMode.Info
+            }
             com.nuvio.app.features.remote.RemoteShelfHomeAction.Shelves -> openShelves()
             com.nuvio.app.features.remote.RemoteShelfHomeAction.View -> {
                 mode = ShelfScreenMode.Browse

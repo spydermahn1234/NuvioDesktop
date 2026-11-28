@@ -81,25 +81,33 @@ sealed interface RemoteShelfHomeAction {
 
     /** To the row [delta] rows away. */
     data class Row(val delta: Int) : RemoteShelfHomeAction
-    data object Play : RemoteShelfHomeAction
-    data object Info : RemoteShelfHomeAction
+
+    /**
+     * Opens a card: the one at [index] whose title is [title], as the phone showed it in its hero, so the TV opens what
+     * the phone shows rather than whatever it has focused (Nick, Nov 28). Both null from an older phone: the focused one.
+     */
+    data class Play(val index: Int? = null, val title: String? = null) : RemoteShelfHomeAction
+
+    /** Info on a card, picked as [Play] picks it. */
+    data class Info(val index: Int? = null, val title: String? = null) : RemoteShelfHomeAction
     data object Shelves : RemoteShelfHomeAction
     data object View : RemoteShelfHomeAction
     data class PickShelf(val tabId: String, val shelfKey: String) : RemoteShelfHomeAction
 
     companion object {
         /**
-         * `move <delta>`, `pick <index>`, `row <delta>`, `play`, `info`, `shelves`, `view` or `shelf <tabId> <shelfKey>`,
-         * already URL-decoded.
+         * `move <delta>`, `pick <index>`, `row <delta>`, `play [<index> <title>]`, `info [<index> <title>]`, `shelves`,
+         * `view` or `shelf <tabId> <shelfKey>`, already URL-decoded.
          */
         fun parse(words: List<String>): RemoteShelfHomeAction? {
             fun number(at: Int, range: IntRange): Int? = words.getOrNull(at)?.toIntOrNull()?.takeIf { it in range }
+            fun title(at: Int): String? = words.getOrNull(at)?.takeIf { it.isNotBlank() && it != "-" }?.take(400)
             return when (words.getOrNull(0)?.lowercase()) {
                 "move" -> number(1, -999..999)?.takeIf { it != 0 }?.let(::Move)
                 "pick" -> number(1, 0..9999)?.let(::Pick)
                 "row" -> number(1, -999..999)?.takeIf { it != 0 }?.let(::Row)
-                "play" -> Play
-                "info" -> Info
+                "play" -> Play(number(1, 0..9999), title(2))
+                "info" -> Info(number(1, 0..9999), title(2))
                 "shelves" -> Shelves
                 "view" -> View
                 "shelf" -> {
@@ -140,6 +148,22 @@ object RemoteShelfHome {
 internal object RemoteShelfHomeRules {
     /** How many posters the phone gets around the focused one. */
     const val WINDOW = 20
+
+    /** How much of a title the HOME line carries (PhoneRemoteLibraryLines' text limit), so a long one still matches. */
+    private const val TITLE_CHARS = 200
+
+    /**
+     * The card a phone's Play or Info is for, from the row's [titles]: the one at [index] if its title is [title], else
+     * the first with that title (the row moved under the phone), else none, so a stale tap opens nothing rather than
+     * another film. An older phone sends neither: the [focused] card.
+     */
+    fun target(titles: List<String>, focused: Int, index: Int?, title: String?): Int? {
+        if (index == null && title == null) return focused.takeIf { it in titles.indices }
+        fun same(at: Int) = title == null || titles[at].trim().take(TITLE_CHARS) == title.trim().take(TITLE_CHARS)
+        if (index != null && index in titles.indices && same(index)) return index
+        if (title == null) return null
+        return titles.indices.firstOrNull(::same)
+    }
 
     /** The first card of the window around [index] in a row of [count]. */
     fun windowStart(index: Int, count: Int, size: Int = WINDOW): Int =
