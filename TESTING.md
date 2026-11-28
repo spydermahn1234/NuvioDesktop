@@ -177,14 +177,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 
 Needs this Nuvio and the new NuvioRemote app together.
 
-- [ ] With the Tonight picker on the TV, the phone's Remote tab says "Choosing tonight" and shows Three Questions and Three Cards as two big buttons (the one used last marked LAST TIME)
-- [ ] Tapping Three Questions starts it on the TV; the phone shows the same question, "Question 2 of 3", "214 → 41 left" and two big answers
-- [ ] Tapping an answer answers it on the TV; "Either is fine" and "Back a question" do what Down and Back do on the TV; the buttons never move between questions
-- [ ] After the questions, the three cards show on the phone with their posters, SAFE / NEW TO YOU / WILDCARD, the reason and "ends 23:06"; tapping a card plays it on the TV, Details opens its page
-- [ ] Reshuffle on the phone deals three new cards once, then says "No reshuffles left"
-- [ ] The header tag swaps the Tonight mirror for the pad and back (Nov 11: the modes are mirrored too, see below)
-- [ ] Choosing something with the TV remote while the phone is open keeps the phone in step
-- [ ] Once a title starts playing, the phone switches to the film screen as usual
+- [x] With the Tonight picker on the TV, the phone's Remote tab says "Choosing tonight" and shows Three Questions and Three Cards as two big buttons (the one used last marked LAST TIME) (2026-11-28)
+- [x] Tapping Three Questions starts it on the TV; the phone shows the same question, "Question 2 of 3", "214 → 41 left" and two big answers (2026-11-28)
+- [x] Tapping an answer answers it on the TV; "Either is fine" and "Back a question" do what Down and Back do on the TV; the buttons never move between questions (2026-11-28)
+- [x] After the questions, the three cards show on the phone with their posters, SAFE / NEW TO YOU / WILDCARD, the reason and "ends 23:06"; tapping a card plays it on the TV, Details opens its page (2026-11-28)
+- [x] Reshuffle on the phone deals three new cards once, then says "No reshuffles left" (2026-11-28)
+- [x] The header tag swaps the Tonight mirror for the pad and back (Nov 11: the modes are mirrored too, see below) (2026-11-28)
+- [x] Choosing something with the TV remote while the phone is open keeps the phone in step (2026-11-28)
+- [x] Once a title starts playing, the phone switches to the film screen as usual (2026-11-28)
 
 ### Phone remote: every Tonight mode on the phone (Nov 11)
 
