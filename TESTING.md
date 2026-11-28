@@ -109,7 +109,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 
 ### Phone remote: wake the PC (phase 7)
 
-- [ ] Once connected with this Nuvio, the remote remembers the PC's network card (no setting needed on the phone)
+- [x] Once connected with this Nuvio, the remote remembers the PC's network card (no setting needed on the phone) (2026-11-28)
 - [ ] With the PC asleep, the remote shows "Asleep or off?" with a Wake tag; Wake sends the wake-up, shows "Waking it up", and connects once the PC is up
 - [ ] On the PC: Wake on Magic Packet on for the network card (Device Manager) and Wake-on-LAN in the BIOS, as Settings › Phone remote now says
 - [ ] If it does not wake within about 90 s, the remote says so
@@ -279,7 +279,7 @@ Needs the new Nuvio Remote build (it updates itself); nothing changes on the PC.
 
 Needs the new Nuvio Remote build (it updates itself); nothing changes on the PC. The Checks tab is now **Forge** (a spanner icon), with the checks under the Forge's part.
 
-- [ ] (must) The Forge tab opens on a "Last run · today HH:MM" card with the Forge's headline (red with "N need you" when something does), then one card per mission of that run, "Needs you" and "Reverted" first, each with its project, commit, title and why
+- [x] (must) The Forge tab opens on a "Last run · today HH:MM" card with the Forge's headline (red with "N need you" when something does), then one card per mission of that run, "Needs you" and "Reverted" first, each with its project, commit, title and why (2026-11-28)
 - [ ] Tapping a mission with a commit opens that commit on GitHub; scrolling the list never opens one by accident
 - [ ] With a token that can't read Spyder-s-Brain (or none), the Forge card says the token needs Contents: Read on Spyder-s-Brain and the checks still show; after adding the repo to the token on GitHub, Refresh shows the report
 - [ ] "Building" lists the features the Forge is part way through ("Film hooks for Switchboard · Phase 4 of 5 shipped")
@@ -602,7 +602,7 @@ Every mode below has a "← Back" button in a strip under its content (hint line
 - [ ] The winner shows with a five-second ring and then plays; OK plays at once, Back reopens the final
 - [ ] Clicking a poster with the mouse keeps it in Knockout
 - [ ] **BROKEN** (2026-11-11): the winner (The White Lotus) opened "Failed to load: could not load details from any addon", though it opens fine from Home
-  - [ ] (must) Re-check: a trending winner (one not in your library) plays; the same for Three Cards, Coin Toss, Channel Flick, Ends By and The Map, and for Down = details
+  - [x] (must) Re-check: a trending winner (one not in your library) plays; the same for Three Cards, Coin Toss, Channel Flick, Ends By and The Map, and for Down = details (2026-11-28)
 
 ### Tonight picker: Channel Flick and trailer tastes (phase 3, Nov 10)
 
@@ -610,7 +610,7 @@ Every mode below has a "← Back" button in a strip under its content (hint line
 - [ ] Under the frame: where the title comes from (FROM YOUR LIBRARY, TRENDING THIS WEEK, YOU'RE ON S2 E4), its name and "ends 23:06"; the frame and the lines under it never move
 - [ ] When a trailer ends the next channel starts by itself; a title with no trailer says so briefly and is skipped
   - [ ] **BROKEN** (2026-11-12): every channel stuck on "Finding the trailer…"; YouTube answered every trailer lookup "Sign in to confirm you're not a bot"
-  - [ ] (must) Re-check after the fix (signed-in fallback, ed0e022): Channel Flick plays trailers again while YouTube is asking for a sign-in; `nuvio.log` shows `TrailerSignedIn … trailer opened signed in` for the ones it rescued
+  - [x] (must) Re-check after the fix (signed-in fallback, ed0e022): Channel Flick plays trailers again while YouTube is asking for a sign-in; `nuvio.log` shows `TrailerSignedIn … trailer opened signed in` for the ones it rescued (2026-11-28)
   - [ ] The same while YouTube is asking for a sign-in: a new Home hero trailer, a details page trailer and the pre-show trailers play
 - [ ] Right flicks to the next channel; the three UP NEXT pictures in the top corner match what comes next
 - [ ] Left says "won't come up again" and the title is gone from Tonight and from Discover's rows (it is in Not interested)
@@ -681,7 +681,7 @@ Settings > Live TV > Live scores (off by default). Best tried while Man Utd or a
 - [ ] Close Nuvio: Task Manager shows no node.exe or redis-server.exe left running; start Nuvio again and the servers come back on their own, with the same addresses (installed addons still work)
   - [ ] **BROKEN** (2026-11-11): on start the two local addons showed "Unavailable, Failed to connect to /127.0.0.1:4734x" until refreshed by hand, because Nuvio loads its addons before the servers answer. Re-check: start Nuvio and leave Settings > Addons alone; within about half a minute both show as loaded and Home has their rows (nuvio.log has "Server on port … is ready: loading its addon again")
     - [~] (2026-11-11): AIOStreams came back by itself; AIOMetadata's reload got "Request failed with HTTP 503" (it answered /health/live while still initialising) and needed a manual refresh. Re-check: after a start both load without touching them
-      - [ ] (must) Re-check after the /health/ready fix: start Nuvio and leave Settings > Addons alone; AIOStreams and AIOMetadata both load by themselves, with no manual refresh
+      - [x] (must) Re-check after the /health/ready fix: start Nuvio and leave Settings > Addons alone; AIOStreams and AIOMetadata both load by themselves, with no manual refresh (2026-11-28)
 - [ ] Memory: with both running for an evening, Task Manager's node.exe processes stay around 1.3 GB in total, and Nuvio stays smooth
 - [ ] An in-app update while the servers are on installs cleanly (no "file in use" error)
 - [ ] Turning the switch off stops all three (no node.exe or redis-server.exe left)
@@ -773,7 +773,7 @@ Settings > Live TV > Stage. Live TV opens on Three things with a strip of stages
 - [ ] All channels (end of the strip, OK) opens the classic Live TV; its "Stages" sidebar item brings the stages back
 - [ ] Three things: three cards the same size, films with a backdrop, others with the channel logo; OK plays one that is on, tunes in for one that starts soon; Deal again works once a night
 - [ ] **BROKEN** Starting soon: the chips narrow the departures; the right panel follows the highlighted row; Tune in at switches to the channel at the start; Go to ... now plays it (2026-11-15): Tune in at did nothing while another channel was playing
-  - [ ] (must) Re-check after the fix (the channel is now changed inside the playing player): Tune in at on Starting soon, keep watching another channel, and at the start time it switches; the same while a film plays (the film closes and the channel opens)
+  - [x] (must) Re-check after the fix (the channel is now changed inside the playing player): Tune in at on Starting soon, keep watching another channel, and at the start time it switches; the same while a film plays (the film closes and the channel opens) (2026-11-28)
 - [ ] I have N minutes: the dial changes the three columns; nothing runs over except dimmed rows that say how far
 - [ ] Tonight: the running order ends before the bedtime chip; Swap one replaces the highlighted slot; Approve and start switches at each start; Approved: cancel and Not tonight undo it
 - [ ] Earlier today: OK or Play from the start plays a programme from its beginning (Xtream catch-up)
@@ -923,7 +923,7 @@ Settings > Live TV > Stage. Watch a few programmes on Live TV first (each one at
 
 - [ ] Settings > Live TV has "Subtitles for films on live channels"; Settings search finds it
 - [ ] **BROKEN** With it on, tune to a film (Jaws on Sky Cinema): the player's subtitles list shows add-on subtitles (Subsense) within about half a minute (2026-11-15): 21 Jump Street and Mission: Impossible showed nothing
-  - [ ] (must) Re-check after the fix (films the guide does not mark as films are now recognised by their channel or category, so they are not looked up as the TV series of the same name): 21 Jump Street or Mission: Impossible on a Sky Cinema channel lists Subsense subtitles
+  - [x] (must) Re-check after the fix (films the guide does not mark as films are now recognised by their channel or category, so they are not looked up as the TV series of the same name): 21 Jump Street or Mission: Impossible on a Sky Cinema channel lists Subsense subtitles (2026-11-28)
 - [ ] Pick one: the HUD says "timed from the guide", and the lines are roughly right straight away
 - [ ] Within a few minutes the HUD says "synced to the audio (+x.xs)" and the lines match the speech
 - [ ] Pick one subtitle, then another a minute later: the second syncs within about half a minute (the speech already heard is kept), not after another few minutes
@@ -946,14 +946,14 @@ Settings > Live TV > Stage. Watch a few programmes on Live TV first (each one at
 
 ## Live TV: the front door (Nov 15)
 
-- [ ] (must) With Stage on, Live TV opens on the front door ("Live TV", Home first on the strip): favourites on the left, one pick in the centre with Watch highlighted, scores and Next up on the right
-- [ ] (must) OK on Watch plays the pick; a pick that starts within 5 minutes puts its channel on at once ("Watch · starts 20:00")
+- [x] (must) With Stage on, Live TV opens on the front door ("Live TV", Home first on the strip): favourites on the left, one pick in the centre with Watch highlighted, scores and Next up on the right (2026-11-28)
+- [x] (must) OK on Watch plays the pick; a pick that starts within 5 minutes puts its channel on at once ("Watch · starts 20:00") (2026-11-28)
 - [ ] The pick's line says why: you follow it, starts in N min, your usual at this hour (with its Your 40 number), or a film that began N min ago
 - [ ] Something else swaps the pick for the next one; the pick otherwise stays the same for 15 minutes, unless a followed match comes on
 - [ ] A followed team playing live becomes the pick, and its score is on the right with the channel showing it; OK on the score plays that channel
 - [ ] Hide scores empties the scores box (it says hidden); Show scores brings them back, and the choice is kept after a restart
 - [ ] Favourites now lists the starred channels with what is on and a progress bar; the last channel watched sits above them as Carry on; OK plays, hold OK unstars
-- [ ] (must) Back from the player lands on the front door, whichever stage you left from
+- [x] (must) Back from the player lands on the front door, whichever stage you left from (2026-11-28)
 - [ ] First run: on a playlist with no triage yet, Live TV opens on the triage questions; Done (or Back out of them) leads to the front door, and they don't come back by themselves until Nuvio is restarted
 - [ ] Settings > Live TV > Front door picture: the pick plays its channel, muted, with rounded corners and no player controls (the art shows until the picture moves); Watch opens the player with no second connection hanging on; a menu (hold OK) is not hidden behind the picture; off, the art only
 - [ ] The phone remote on Home (new Nuvio Remote build): the pick is one big card with its picture, why it was picked, Watch and Something else; Watch plays it on the TV and Something else changes it on both
@@ -1009,17 +1009,17 @@ Upstream's windows-tv-adaptive (94a5b339) merged into Spyder: the phone as a poi
 
 ## Phone remote: picture shape (Nov 21)
 
-- [ ] (must) During a film, More › Playback shows a Shape row (Fit, Stretch, Zoom, Auto crop) with the TV's current one lit
+- [x] (must) During a film, More › Playback shows a Shape row (Fit, Stretch, Zoom, Auto crop) with the TV's current one lit (2026-11-28)
 - [ ] Each of Fit, Stretch, Zoom and Auto crop changes the picture on the TV, and the TV briefly shows its name
 - [ ] Changing the shape from the TV's own Aspect ratio menu lights the matching chip on the phone within a second
-- [ ] (must) The shape picked from the phone is still in use when the next film starts
+- [x] (must) The shape picked from the phone is still in use when the next film starts (2026-11-28)
 - [ ] During music the Shape row is not shown
 
 ## Bedtime: stop after this episode (Nov 24)
 
 Nuvio Remote, during an episode: More › Playback › Bedtime. Needs this Nuvio and the new Nuvio Remote build.
 
-- [ ] (must) During an episode, More › Playback shows a Bedtime row (Off, Stop after this episode); picking Stop after this episode lights it and the Now playing card says "Lights off after this one"
+- [x] (must) During an episode, More › Playback shows a Bedtime row (Off, Stop after this episode); picking Stop after this episode lights it and the Now playing card says "Lights off after this one" (2026-11-28)
 - [ ] (must) With it on and Lights out on, the episode ends: no next episode starts (no Binge Mode advance at the credits either), the player closes and the lights go off instead of coming back up
 - [ ] With it on, the TV's own Next episode (or the phone's) still plays the next episode, and Bedtime is still set for that one
 - [ ] Bedtime Off after setting it: the episode ends and the next one plays as usual
