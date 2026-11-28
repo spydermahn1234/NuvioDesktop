@@ -19,6 +19,20 @@ object FilmHookRules {
     /** Live TV never announces anything. */
     fun sends(kind: FilmHookKind): Boolean = kind != FilmHookKind.Live
 
+    /** Settings' Send test events: every event once, [TEST_GAP_MS] apart, as a film called [TEST_TITLE]. */
+    val TEST_SEQUENCE: List<FilmHookEvent> = listOf(
+        FilmHookEvent.START,
+        FilmHookEvent.PAUSE,
+        FilmHookEvent.RESUME,
+        FilmHookEvent.CREDITS,
+        FilmHookEvent.HALL_UP,
+        FilmHookEvent.END,
+        FilmHookEvent.HALL_DIM,
+    )
+    const val TEST_GAP_MS = 2_000L
+    const val TEST_ID = "test"
+    const val TEST_TITLE = "Nuvio test"
+
     /** The Auditorium's house lights (1 = up, 0 = dimmed) count as down below this, and as up again above [HALL_UP_ABOVE]. */
     const val HALL_DIM_BELOW = 0.98f
     const val HALL_UP_ABOVE = 0.02f

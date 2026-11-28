@@ -33,7 +33,7 @@ Rules for every feature here:
 
 ## 1. Film hooks for Switchboard
 
-- [ ] Done
+- [x] Done
 
 **Why:** chosen 22 Nov as the next feature. Switchboard owns film-night lighting, but it can't tell when a film starts,
 pauses or ends, so Nick still presses Movie and All off by hand.

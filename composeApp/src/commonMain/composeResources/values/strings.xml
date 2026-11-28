@@ -1584,6 +1584,8 @@
     <string name="settings_film_hooks_section">Film hooks (Switchboard)</string>
     <string name="settings_film_hooks_enable">Announce films to Switchboard</string>
     <string name="settings_film_hooks_enable_description">Tells Switchboard on the network when a film starts, pauses, reaches the credits and ends</string>
+    <string name="settings_film_hooks_test">Send test events</string>
+    <string name="settings_film_hooks_test_description">Sends each event to Switchboard, two seconds apart</string>
     <string name="settings_lights_webhooks_description">Call a URL on each event: Home Assistant, Hubitat, IFTTT or anything else that can turn a request into a scene. Leave an event blank to skip it</string>
     <string name="settings_lights_webhook_method">Request method</string>
     <string name="settings_lights_webhook_method_description">POST sends a small JSON body naming the event (start, pause, resume, end); GET sends nothing</string>

@@ -1272,6 +1272,10 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 - [ ] (must) With The Auditorium on: one HALL_DIM line as the hall's lights go down, and one HALL_UP line as they come up at the closing
 - [ ] Live TV, a trailer, a video from the YouTube tab and music send nothing
 - [ ] Film hooks off: a film sends nothing (no "FilmHooks sent" lines)
+- [ ] Send test events (under the switch, only while it is on): Run sends START, PAUSE, RESUME, CREDITS, HALL_UP, END and HALL_DIM, two seconds apart, each once in nuvio.log as "Nuvio test"
+- [ ] (must) With Switchboard listening, a film's START dims the room through Switchboard's Movie button
+- [ ] (must) With The Auditorium on and Switchboard listening, the room dims in step with the drawn hall's lights
+- [ ] Settings search for "Switchboard" or "test events" finds both Film hooks rows and opens Lights out at them
 
 # Archived (not testing)
 

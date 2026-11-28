@@ -2,6 +2,10 @@ package com.nuvio.app.features.lights.filmhooks
 // FORK (Spyder): Nick's film hooks, not in UmbraProjects. See CLAUDE.md.
 
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 /** Puts one encoded line on the network (desktop: UDP broadcast, FilmHookSender.desktop.kt). Never throws. */
@@ -45,5 +49,21 @@ object FilmHooks {
         val line = message.encode()
         log.i { "sent $line" }
         return true
+    }
+
+    /**
+     * Settings' Send test events: [FilmHookRules.TEST_SEQUENCE] as a film with id `test`, [FilmHookRules.TEST_GAP_MS]
+     * apart. Null (nothing launched) while the switch is off; the test's START doesn't replace [lastFilm].
+     */
+    fun sendTest(scope: CoroutineScope): Job? {
+        if (!FilmHookSettingsRepository.state.value.enabled) return null
+        return scope.launch {
+            FilmHookRules.TEST_SEQUENCE.forEachIndexed { index, event ->
+                if (index > 0) delay(FilmHookRules.TEST_GAP_MS)
+                val film = lastFilm
+                announce(event, FilmHookKind.Film, FilmHookRules.TEST_ID, 0L, FilmHookRules.TEST_TITLE)
+                lastFilm = film
+            }
+        }
     }
 }
