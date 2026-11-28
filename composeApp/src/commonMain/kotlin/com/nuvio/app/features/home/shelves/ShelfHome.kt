@@ -379,7 +379,8 @@ internal fun ShelfHome(
     // The gallery moves on to the next card every 20 s, back to the first after the last loaded one.
     val galleryCards by rememberUpdatedState(cards)
     val galleryIndex by rememberUpdatedState(cardIndex)
-    val gallerySetIndex by rememberUpdatedState<(Int) -> Unit>(::setIndex)
+    // A lambda for the same reason as phoneAction's: ::setIndex would keep the first composition's row.
+    val gallerySetIndex by rememberUpdatedState<(Int) -> Unit>({ i -> setIndex(i) })
     LaunchedEffect(idle) {
         while (idle) {
             delay(ShelfMotion.GALLERY_STEP_MS)
@@ -607,6 +608,13 @@ internal fun ShelfHome(
     }
     LaunchedEffect(remoteScreen) { com.nuvio.app.features.remote.RemoteShelfHome.publish(remoteScreen) }
     DisposableEffect(Unit) { onDispose { com.nuvio.app.features.remote.RemoteShelfHome.publish(null) } }
+    /** The card a phone's Play or Info names (the one in its hero), focused first so the TV shows what opens. */
+    fun phoneCard(index: Int?, title: String?): ShelfCard? {
+        val at = com.nuvio.app.features.remote.RemoteShelfHomeRules.target(cards.map { it.title() }, cardIndex, index, title)
+            ?: return null
+        if (at != cardIndex) setIndex(at)
+        return cards[at]
+    }
     fun onPhone(action: com.nuvio.app.features.remote.RemoteShelfHomeAction) {
         if (editorOpen || pickerFor != null || inTopBar) return
         if (idle) wake() else noteInput()
@@ -623,11 +631,14 @@ internal fun ShelfHome(
                 mode = ShelfScreenMode.Browse
                 if (shelves.isNotEmpty()) changeRow((rowIndex + action.delta).coerceIn(0, shelves.lastIndex))
             }
-            com.nuvio.app.features.remote.RemoteShelfHomeAction.Play -> {
+            is com.nuvio.app.features.remote.RemoteShelfHomeAction.Play -> {
                 mode = ShelfScreenMode.Browse
-                focusedCard?.let(::openCard)
+                phoneCard(action.index, action.title)?.let { openCard(it) }
             }
-            com.nuvio.app.features.remote.RemoteShelfHomeAction.Info -> openInfo()
+            is com.nuvio.app.features.remote.RemoteShelfHomeAction.Info -> phoneCard(action.index, action.title)?.let { card ->
+                infoCard = card
+                mode = ShelfScreenMode.Info
+            }
             com.nuvio.app.features.remote.RemoteShelfHomeAction.Shelves -> openShelves()
             com.nuvio.app.features.remote.RemoteShelfHomeAction.View -> {
                 mode = ShelfScreenMode.Browse
@@ -639,7 +650,10 @@ internal fun ShelfHome(
             }
         }
     }
-    val phoneAction by rememberUpdatedState<(com.nuvio.app.features.remote.RemoteShelfHomeAction) -> Unit>(::onPhone)
+    // A lambda, not ::onPhone: the Compose compiler remembers a reference to a local fun, so ::onPhone kept the home's
+    // first composition (its cards, row, covered and click callbacks) for good, and the phone's Play opened the first
+    // Continue watching card whatever was focused (Nick, Nov 28).
+    val phoneAction by rememberUpdatedState<(com.nuvio.app.features.remote.RemoteShelfHomeAction) -> Unit>({ action -> onPhone(action) })
     LaunchedEffect(Unit) { com.nuvio.app.features.remote.RemoteShelfHome.actions.collect { phoneAction(it) } }
     // The gallery's slow drift: 30 s one way and back, eased off when the screen wakes.
     val drift = remember { Animatable(0f) }

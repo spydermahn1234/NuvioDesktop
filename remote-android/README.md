@@ -138,7 +138,7 @@ source lines are built in `PhoneRemoteLibraryLines.kt` and answered in `PhoneRem
 | Sources | `PICK_SOURCE` | `SOURCES` |
 | Tonight | `TONIGHT_DO` | `TONIGHT` (after `SUBSCRIBE`, whenever it changes) |
 | Live TV | `LIVETV_DO` | `LIVETV` (after `SUBSCRIBE`, whenever it changes) |
-| Shelf home | `HOME_DO move <delta>` / `pick <index>` / `row <delta>` / `play` / `info` / `shelves` / `view` / `shelf <tabId> <shelfKey>` | `HOME`, `SHELVES` (after `SUBSCRIBE`, whenever they change) |
+| Shelf home | `HOME_DO move <delta>` / `pick <index>` / `row <delta>` / `play [<index> <title>]` / `info [<index> <title>]` / `shelves` / `view` / `shelf <tabId> <shelfKey>` | `HOME`, `SHELVES` (after `SUBSCRIBE`, whenever they change) |
 | Live scores | (none) | `SCORE <sport> <kind> <title> <text>` (after `SUBSCRIBE`, a favourite team's event; shown as a notification) |
 | Watch-along | (none) | `ALONG 0` or `ALONG 1 <status> <title> <total> <fromAi> <moments> <people>` (after `SUBSCRIBE`, when a new note or person is reached; never anything ahead of the film) |
 | Long-press menus | `MENU`, `DO` | `MENU`, `DONE`, `PLAYLISTS`, `RECAP` |

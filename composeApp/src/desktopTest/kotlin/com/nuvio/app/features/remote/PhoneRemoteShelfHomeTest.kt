@@ -62,7 +62,8 @@ class PhoneRemoteShelfHomeTest {
         assertEquals(RemoteShelfHomeAction.Move(-1), RemoteShelfHomeAction.parse(listOf("move", "-1")))
         assertEquals(RemoteShelfHomeAction.Pick(7), RemoteShelfHomeAction.parse(listOf("pick", "7")))
         assertEquals(RemoteShelfHomeAction.Row(1), RemoteShelfHomeAction.parse(listOf("row", "1")))
-        assertEquals(RemoteShelfHomeAction.Play, RemoteShelfHomeAction.parse(listOf("play")))
+        assertEquals(RemoteShelfHomeAction.Play(), RemoteShelfHomeAction.parse(listOf("play")))
+        assertEquals(RemoteShelfHomeAction.Play(9, "You Can See Everything"), RemoteShelfHomeAction.parse(listOf("play", "9", "You Can See Everything")))
         assertEquals(RemoteShelfHomeAction.View, RemoteShelfHomeAction.parse(listOf("VIEW")))
         assertEquals(RemoteShelfHomeAction.PickShelf("home", "cin:movie:top"), RemoteShelfHomeAction.parse(listOf("shelf", "home", "cin:movie:top")))
         assertNull(RemoteShelfHomeAction.parse(listOf("move", "0")))
@@ -73,7 +74,29 @@ class PhoneRemoteShelfHomeTest {
             RemoteMessage.HomeDo(RemoteShelfHomeAction.PickShelf("home", "cin:movie:top")),
             PhoneRemoteProtocol.parse("HOME_DO shelf home cin%3Amovie%3Atop"),
         )
-        assertEquals(RemoteMessage.HomeDo(RemoteShelfHomeAction.Info), PhoneRemoteProtocol.parse("HOME_DO info"))
+        assertEquals(RemoteMessage.HomeDo(RemoteShelfHomeAction.Info()), PhoneRemoteProtocol.parse("HOME_DO info"))
+        assertEquals(RemoteMessage.HomeDo(RemoteShelfHomeAction.Info(3, "Shrek")), PhoneRemoteProtocol.parse("HOME_DO info 3 Shrek"))
+        assertEquals(RemoteMessage.HomeDo(RemoteShelfHomeAction.Play(0, null)), PhoneRemoteProtocol.parse("HOME_DO play 0 -"))
+    }
+
+    @Test
+    fun playOpensTheCardThePhoneShows() {
+        // Nick, Nov 28: Play on the phone opened The Rehearsal, whichever poster its hero showed.
+        val row = listOf("The Rehearsal", "Shrek", "You Can See Everything", "Shrek")
+        assertEquals(2, RemoteShelfHomeRules.target(row, focused = 0, index = 2, title = "You Can See Everything"))
+        // The row moved under the phone: the title wins, the first match.
+        assertEquals(1, RemoteShelfHomeRules.target(row, focused = 0, index = 2, title = "Shrek"))
+        assertEquals(3, RemoteShelfHomeRules.target(row, focused = 0, index = 3, title = "Shrek"))
+        // Gone from the row: nothing, never another title.
+        assertNull(RemoteShelfHomeRules.target(row, focused = 0, index = 2, title = "Heat"))
+        assertNull(RemoteShelfHomeRules.target(row, focused = 0, index = 9, title = null))
+        assertEquals(2, RemoteShelfHomeRules.target(row, focused = 0, index = 2, title = null))
+        // An older phone names nothing: the focused card, as before.
+        assertEquals(1, RemoteShelfHomeRules.target(row, focused = 1, index = null, title = null))
+        assertNull(RemoteShelfHomeRules.target(emptyList(), focused = 0, index = null, title = null))
+        // A title longer than the HOME line carries still matches its shortened self.
+        val long = "A".repeat(250)
+        assertEquals(0, RemoteShelfHomeRules.target(listOf(long), focused = 0, index = 0, title = long.take(200)))
     }
 
     @Test

@@ -871,6 +871,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun homePick(index: Int) = sendOrReconnect { it.homePick(index) }
     fun homeRow(delta: Int) = sendOrReconnect { it.homeRow(delta) }
     fun home(action: String) = sendOrReconnect { it.home(action) }
+    fun homeOpen(action: String, index: Int, title: String) = sendOrReconnect { it.homeOpen(action, index, title) }
     fun homeShelf(tabId: String, shelfKey: String) = sendOrReconnect { it.homeShelf(tabId, shelfKey) }
 
     /** A tap on the Tonight mirror; see RemoteSession.tonight. */

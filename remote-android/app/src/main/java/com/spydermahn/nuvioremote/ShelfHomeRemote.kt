@@ -138,7 +138,7 @@ fun ShelfHomeBody(home: ShelfHomeInfo, shelves: List<ShelfRowInfo>, viewModel: R
         }
         ShelfPosterRow(home) { card ->
             // A tap on the one already shown opens it, as a click on the TV does.
-            if (card.index == home.index) viewModel.home("play") else viewModel.homePick(card.index)
+            if (card.index == home.index) viewModel.homeOpen("play", card.index, card.title) else viewModel.homePick(card.index)
         }
         Text(
             "Swipe the row; tap a poster to show it on the TV",
@@ -150,8 +150,9 @@ fun ShelfHomeBody(home: ShelfHomeInfo, shelves: List<ShelfRowInfo>, viewModel: R
         // The four buttons, two by two, all the same size.
         Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HomeButton("Play", Icons.Rounded.PlayArrow, accent = true, modifier = Modifier.weight(1f)) { viewModel.home("play") }
-                HomeButton("Info", Icons.Rounded.Info, accent = false, modifier = Modifier.weight(1f)) { viewModel.home("info") }
+                // The hero's card by place and title, so the TV opens what the phone shows (Nick, Nov 28).
+                HomeButton("Play", Icons.Rounded.PlayArrow, accent = true, modifier = Modifier.weight(1f)) { viewModel.homeOpen("play", home.index, home.title) }
+                HomeButton("Info", Icons.Rounded.Info, accent = false, modifier = Modifier.weight(1f)) { viewModel.homeOpen("info", home.index, home.title) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 HomeButton("Shelves", Icons.AutoMirrored.Rounded.List, accent = false, modifier = Modifier.weight(1f)) { shelvesOpen = true }
