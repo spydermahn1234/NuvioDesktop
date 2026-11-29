@@ -205,4 +205,20 @@ internal object ShelfDetailsRules {
         ShelfDetailsZone.Pills -> null
         ShelfDetailsZone.Story, ShelfDetailsZone.Tabs, ShelfDetailsZone.Row -> f.copy(zone = ShelfDetailsZone.Pills)
     }
+
+    /** How many tiles of about [target] wide (with [gap] between) fit a row [rowWidth] wide; at least one. */
+    fun fitCount(rowWidth: Float, target: Float, gap: Float): Int {
+        if (rowWidth <= 0f || target <= 0f) return 1
+        return ((rowWidth + gap) / (target + gap)).toInt().coerceAtLeast(1)
+    }
+
+    /** The width that makes [count] tiles and their gaps fill [rowWidth] exactly. */
+    fun fitWidth(rowWidth: Float, count: Int, gap: Float): Float {
+        val n = count.coerceAtLeast(1)
+        return ((rowWidth - (n - 1) * gap) / n).coerceAtLeast(1f)
+    }
+
+    /** The first tile shown: one of context before the focus, never past the last full page of [shown]. */
+    fun firstShown(focused: Int, count: Int, shown: Int): Int =
+        (focused - 1).coerceIn(0, (count - shown).coerceAtLeast(0))
 }

@@ -27,6 +27,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.State
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
@@ -127,43 +132,57 @@ internal fun ShelfStillsRow(
     modifier: Modifier = Modifier,
     tileWidth: Dp = 300.dp,
 ) {
-    val count = tiles.size
-    val focused = if (count == 0) 0 else focusedIndex.coerceIn(0, count - 1)
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = focused)
-    val click by rememberUpdatedState(onClick)
-    LaunchedEffect(focused, count) {
-        if (count == 0) return@LaunchedEffect
-        // Keep one tile of context on the left once the focus has moved past the first.
-        listState.animateScrollToItem((focused - 1).coerceAtLeast(0))
-    }
-    // fork:shelf-details - like the home's logo row: a tile the row's edge would cut is not drawn at all; moving
-    // along brings it in whole (ShelfLogoStripRules.fullyInside).
-    val whole by remember {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            info.visibleItemsInfo
-                .filter { ShelfLogoStripRules.fullyInside(it.offset, it.size, info.viewportStartOffset, info.viewportEndOffset) }
-                .mapTo(HashSet()) { it.index }
+    // fork:shelf-details - the tiles are sized so a whole number fills the row exactly and it moves a tile at a
+    // time: every slot holds a whole still, at both ends too (Nick, Nov 29: fixed widths left gaps).
+    BoxWithConstraints(modifier) {
+        val gap = BAND_GAP.value
+        val shown = ShelfDetailsRules.fitCount(maxWidth.value, tileWidth.value, gap)
+        val width = ShelfDetailsRules.fitWidth(maxWidth.value, shown, gap).dp
+        val count = tiles.size
+        val focused = if (count == 0) 0 else focusedIndex.coerceIn(0, count - 1)
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = ShelfDetailsRules.firstShown(focused, count, shown))
+        val click by rememberUpdatedState(onClick)
+        LaunchedEffect(focused, count, shown) {
+            if (count == 0) return@LaunchedEffect
+            listState.animateScrollToItem(ShelfDetailsRules.firstShown(focused, count, shown))
+        }
+        val whole by rememberWholeItems(listState)
+        LazyRow(
+            state = listState,
+            userScrollEnabled = false,
+            horizontalArrangement = Arrangement.spacedBy(BAND_GAP),
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            itemsIndexed(tiles) { index, tile ->
+                val edge by animateFloatAsState(if (index in whole) 1f else 0f, tween(ShelfLogoStripRules.EDGE_FADE_MS))
+                StillTile(
+                    tile = tile,
+                    focused = index == focused,
+                    width = width,
+                    modifier = Modifier
+                        .graphicsLayer { alpha = edge }
+                        .pointerInput(index) { detectTapGestures(onTap = { click(index) }) },
+                )
+            }
         }
     }
-    LazyRow(
-        state = listState,
-        userScrollEnabled = false,
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = Alignment.Top,
-        modifier = modifier,
-    ) {
-        itemsIndexed(tiles) { index, tile ->
-            val edge by animateFloatAsState(if (index in whole) 1f else 0f, tween(ShelfLogoStripRules.EDGE_FADE_MS))
-            StillTile(
-                tile = tile,
-                focused = index == focused,
-                width = tileWidth,
-                modifier = Modifier
-                    .graphicsLayer { alpha = edge }
-                    .pointerInput(index) { detectTapGestures(onTap = { click(index) }) },
-            )
-        }
+}
+
+/** The gap between tiles in the band's rows. */
+private val BAND_GAP = 24.dp
+
+/**
+ * The items wholly inside the row (a pixel of rounding allowed), like the home's logo row: one the row's edge
+ * would cut is not drawn.
+ */
+@Composable
+private fun rememberWholeItems(listState: LazyListState): State<Set<Int>> = remember(listState) {
+    derivedStateOf {
+        val info = listState.layoutInfo
+        info.visibleItemsInfo
+            .filter { it.offset >= info.viewportStartOffset - 2 && it.offset + it.size <= info.viewportEndOffset + 2 }
+            .mapTo(HashSet()) { it.index }
     }
 }
 
@@ -239,44 +258,51 @@ internal fun ShelfCreditsRow(
     onClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val count = people.size
-    val focused = if (count == 0) 0 else focusedIndex.coerceIn(0, count - 1)
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = focused)
-    val click by rememberUpdatedState(onClick)
-    val firstCrew = people.indexOfFirst { it.crew }
-    LaunchedEffect(focused, count) {
-        if (count == 0) return@LaunchedEffect
-        listState.animateScrollToItem((focused - 1).coerceAtLeast(0))
-    }
-    val ink = LocalShelfPalette.current.ink
-    // fork:shelf-details - like the home's logo row: a tile the row's edge would cut is not drawn at all; moving
-    // along brings it in whole (ShelfLogoStripRules.fullyInside).
-    val whole by remember {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            info.visibleItemsInfo
-                .filter { ShelfLogoStripRules.fullyInside(it.offset, it.size, info.viewportStartOffset, info.viewportEndOffset) }
-                .mapTo(HashSet()) { it.index }
+    // Sized like the stills: a whole number of people fills the row and it moves a person at a time.
+    BoxWithConstraints(modifier) {
+        val gap = BAND_GAP.value
+        val shown = ShelfDetailsRules.fitCount(maxWidth.value, CREDIT_WIDTH.value, gap)
+        val width = ShelfDetailsRules.fitWidth(maxWidth.value, shown, gap).dp
+        val count = people.size
+        val focused = if (count == 0) 0 else focusedIndex.coerceIn(0, count - 1)
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = ShelfDetailsRules.firstShown(focused, count, shown))
+        val click by rememberUpdatedState(onClick)
+        val firstCrew = people.indexOfFirst { it.crew }
+        LaunchedEffect(focused, count, shown) {
+            if (count == 0) return@LaunchedEffect
+            listState.animateScrollToItem(ShelfDetailsRules.firstShown(focused, count, shown))
         }
-    }
-    LazyRow(
-        state = listState,
-        userScrollEnabled = false,
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = Alignment.Bottom,
-        modifier = modifier,
-    ) {
-        itemsIndexed(people) { index, person ->
-            val edge by animateFloatAsState(if (index in whole) 1f else 0f, tween(ShelfLogoStripRules.EDGE_FADE_MS))
-            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.graphicsLayer { alpha = edge }) {
-                if (index == firstCrew && index > 0) {
-                    Box(Modifier.width(2.dp).height(64.dp).background(ink.copy(alpha = 0.18f)))
-                    Spacer(Modifier.width(28.dp))
-                }
+        val ink = LocalShelfPalette.current.ink
+        val whole by rememberWholeItems(listState)
+        LazyRow(
+            state = listState,
+            userScrollEnabled = false,
+            horizontalArrangement = Arrangement.spacedBy(BAND_GAP),
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            itemsIndexed(people) { index, person ->
+                val edge by animateFloatAsState(if (index in whole) 1f else 0f, tween(ShelfLogoStripRules.EDGE_FADE_MS))
+                // The crew's divider sits in the gap before the first crew member, so every tile keeps one width.
+                val divider = index == firstCrew && index > 0
                 CreditTile(
                     person = person,
                     focused = index == focused,
-                    modifier = Modifier.pointerInput(index) { detectTapGestures(onTap = { click(index) }) },
+                    width = width,
+                    modifier = Modifier
+                        .graphicsLayer { alpha = edge }
+                        .drawBehind {
+                            if (divider) {
+                                val x = -BAND_GAP.toPx() / 2f
+                                drawLine(
+                                    color = ink.copy(alpha = 0.18f),
+                                    start = Offset(x, size.height - 64.dp.toPx()),
+                                    end = Offset(x, size.height),
+                                    strokeWidth = 2.dp.toPx(),
+                                )
+                            }
+                        }
+                        .pointerInput(index) { detectTapGestures(onTap = { click(index) }) },
                 )
             }
         }
@@ -284,12 +310,12 @@ internal fun ShelfCreditsRow(
 }
 
 @Composable
-private fun CreditTile(person: ShelfCreditTile, focused: Boolean, modifier: Modifier = Modifier) {
+private fun CreditTile(person: ShelfCreditTile, focused: Boolean, width: Dp, modifier: Modifier = Modifier) {
     val palette = LocalShelfPalette.current
     val ink = palette.ink
     val alpha by animateFloatAsState(if (focused) 1f else DIM_ALPHA, tween(FOCUS_MS))
     val grey = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
-    Column(modifier.width(CREDIT_WIDTH)) {
+    Column(modifier.width(width)) {
         // Every tile shows its portrait (Nick, Nov 29): the focused one in colour, the rest dimmed in black and
         // white, as the episode stills are. Same size on every tile, so the row never moves.
         Box(Modifier.size(PORTRAIT_W, PORTRAIT_H).alpha(alpha).background(palette.tile)) {

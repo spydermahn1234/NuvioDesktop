@@ -144,4 +144,22 @@ class ShelfDetailsRulesTest {
         val empty = sizes.copy(rowItems = 0)
         assertEquals(ShelfDetailsZone.Tabs, ShelfDetailsRules.move(f, ShelfDetailsDir.Down, empty).zone)
     }
+
+    @Test
+    fun bandTilesFillTheRowExactly() {
+        val shown = ShelfDetailsRules.fitCount(1728f, 288f, 24f)
+        assertEquals(5, shown)
+        val w = ShelfDetailsRules.fitWidth(1728f, shown, 24f)
+        assertEquals(1728f, w * shown + 24f * (shown - 1), 0.01f)
+        assertEquals(7, ShelfDetailsRules.fitCount(1728f, 210f, 24f))
+        assertEquals(1, ShelfDetailsRules.fitCount(100f, 300f, 24f))
+    }
+
+    @Test
+    fun bandScrollsAWholeTileAndStopsOnTheLastFullPage() {
+        assertEquals(0, ShelfDetailsRules.firstShown(0, 10, 5))
+        assertEquals(2, ShelfDetailsRules.firstShown(3, 10, 5))
+        assertEquals(5, ShelfDetailsRules.firstShown(9, 10, 5))
+        assertEquals(0, ShelfDetailsRules.firstShown(2, 3, 5))
+    }
 }
