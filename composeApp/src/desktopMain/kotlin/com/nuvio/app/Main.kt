@@ -676,6 +676,9 @@ fun main(args: Array<String>) {
             flushWindowGeometry()
             runCatching { P2pStreamingEngine.shutdown() }
             runCatching { com.nuvio.app.features.usenet.UsenetEngine.shutdown() }
+            // fork:local-addons - node.exe and redis-server.exe stopped here, not only by the shutdown hook the
+            // exit guard's halt() can cut short (a leftover holds files an in-app update must replace).
+            runCatching { com.nuvio.app.features.localaddons.LocalAddonHost.shutdown() }
             exitApplication()
             // Guard against a lingering AWT/tray/WebView2 non-daemon thread preventing JVM exit
             // (which makes Windows show "Nuvio HTPC is preventing shutdown"). A normal exit ends

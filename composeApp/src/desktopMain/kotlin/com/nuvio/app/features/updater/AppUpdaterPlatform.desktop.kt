@@ -332,6 +332,10 @@ private fun launchSwap(target: InPlaceTarget, sourceRoot: File, stagingDir: File
         staleList = staleList,
     )
 
+    // fork:local-addons - the bundled node.exe and redis-server.exe live in the install folder: stop them before the
+    // helper starts, so robocopy never meets them still running ("file in use"). Safe to repeat at exit.
+    runCatching { com.nuvio.app.features.localaddons.LocalAddonHost.shutdown() }
+
     // Launch minimized and detached: the child cmd outlives our JVM and does the swap post-exit.
     // The inner "cmd /c" is required — letting `start` run the .bat via file association can leave
     // a non-/c shell that drops to an interactive prompt when the script self-deletes (a stuck

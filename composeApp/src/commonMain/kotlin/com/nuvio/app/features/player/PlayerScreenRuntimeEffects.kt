@@ -618,9 +618,11 @@ private fun PlayerScreenRuntime.BindLightsEffect() {
         }
     }
     DisposableEffect(Unit) {
+        // fork:bedtime - kept only when the last player closed to reopen on this show's next episode
+        PlayerBedtime.playerOpened(parentMetaId)
         onDispose {
             LightsController.ended(LightsPlaybackSource.Player)
-            PlayerBedtime.set(false) // fork:bedtime - never carried to the next time the player opens
+            PlayerBedtime.playerClosed() // fork:bedtime - otherwise never carried to the next time the player opens
         }
     }
 }

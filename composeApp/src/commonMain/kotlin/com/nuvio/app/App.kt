@@ -3093,6 +3093,8 @@ private fun MainAppContent(
         LaunchedEffect(navController) {
             com.nuvio.app.features.remote.RemotePlayerHub.episodePlays.collectLatest { play ->
                 if (navController.currentDestination?.hasRoute<PlayerRoute>() == true) {
+                    // fork:bedtime - another episode of the same show keeps "Stop after this episode" set
+                    if (play.episodeNumber != null) com.nuvio.app.features.player.PlayerBedtime.carryTo(play.parentMetaId)
                     PlayerHandoff.holdShield()
                     ResumePromptRepository.markPlayerExitedNormally()
                     navController.popBackStack()
@@ -7007,8 +7009,8 @@ private fun AppTabHost(
             mutableStateOf(selectedTab.takeIf { it != AppScreenTab.Settings && it != AppScreenTab.LiveTv && it != AppScreenTab.Music && it != AppScreenTab.YouTube } ?: AppScreenTab.Home)
         }
         if (!homeHidden) contentTab = selectedTab
-        // fork:tonight - with "Open on Tonight" on, the Home tab shows the Tonight picker until
-        // "Just browse everything"; pressing Home again (its scroll-to-top) brings the picker back.
+        // fork:tonight - with "Open on Tonight" on, the Tonight picker opens once when Nuvio starts and then stays
+        // closed (pressing Home does not bring it back) until the "What to watch" button is pressed.
         // The "What to watch" button (beside Search) opens it; its X or Back closes it; "Open on Tonight" opens it once
         // when Nuvio starts. It covers Home, Library or Discover, whichever is showing.
         LaunchedEffect(Unit) { com.nuvio.app.features.tonight.TonightController.openAtStartIfWanted() }
