@@ -305,4 +305,19 @@ class DemoTvTest {
         assertTrue(lines.next<ServerLine.Opening>().what.isNotBlank())
         session.close()
     }
+
+    @Test
+    fun quickSettingsAnswerAndChange() {
+        val (session, lines) = connect()
+        session.requestQuick()
+        val first = lines.next<ServerLine.Quick>().settings
+        assertTrue(first.lightsReady)
+        assertTrue("en" in first.subsChoices)
+        session.quickSet(QuickKey.Binge, "1")
+        assertTrue(lines.next<ServerLine.Quick>().settings.binge)
+        // And back, so the demo is as it was for the other tests.
+        session.quickSet(QuickKey.Binge, if (first.binge) "1" else "0")
+        assertEquals(first, lines.next<ServerLine.Quick>().settings)
+        session.close()
+    }
 }

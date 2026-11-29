@@ -164,6 +164,8 @@ sealed interface ServerLine {
     data class Score(val sport: String, val kind: String, val title: String, val text: String) : ServerLine
     /** fork:watch-along - the film companion so far (only what the film has reached); null when none is running. */
     data class Along(val info: AlongInfo?) : ServerLine
+    /** The PC's quick settings (QuickSettings.kt), when asked with QUICK and again whenever one changes. */
+    data class Quick(val settings: QuickSettings) : ServerLine
     data object Other : ServerLine
 
     companion object {
@@ -195,6 +197,7 @@ sealed interface ServerLine {
                 "PLAYLISTS" -> LibraryLines.parsePlaylists(line) ?: Other
                 "RECAP" -> LibraryLines.parseRecap(line) ?: Other
                 "ALONG" -> LibraryLines.parseAlong(line) ?: Other
+                "QUICK" -> QuickLines.parse(line) ?: Other
                 "WAKE" -> Wake(
                     macs = parts.getOrNull(1)?.takeUnless { it == "-" }?.split(',')?.filter { WakeOnLan.macBytes(it) != null }.orEmpty(),
                     broadcasts = parts.getOrNull(2)?.takeUnless { it == "-" }?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
@@ -455,6 +458,12 @@ class RemoteSession private constructor(private val socket: Socket) : AutoClosea
     fun album(browseId: String, action: AlbumAction) = send("PLAY_ALBUM ${RemoteProtocol.encode(browseId)} ${action.wire}")
 
     fun artist(artistId: String, action: ArtistAction) = send("ARTIST ${RemoteProtocol.encode(artistId)} ${action.wire}")
+
+    /** The quick settings; the answer comes back as [ServerLine.Quick]. A PC from before quick settings does not answer. */
+    fun requestQuick() = send("QUICK")
+
+    /** Changes one quick setting; the PC answers with the QUICK line as it then is (unchanged if it refused). */
+    fun quickSet(key: QuickKey, value: String) = send(QuickLines.setLine(key, value))
 
     /** Sends a shared link and waits for the PC's answer. Only on a session that is not [listen]ing. */
     fun open(text: String): ServerLine {

@@ -92,7 +92,15 @@ data class UiState(
     /** Dark mode: the phone black and dim, gestures anywhere (see DarkModeScreen). */
     val dark: Boolean = false,
     val darkLevel: DarkLevel = DarkLevel.Medium,
+    /** The quick settings sheet, while it is open; null when closed. */
+    val quick: QuickState? = null,
 )
+
+/**
+ * The quick settings sheet: [settings] once the PC has sent them, [waiting] until then, [noAnswer] when it never
+ * answered (a Nuvio from before quick settings).
+ */
+data class QuickState(val settings: QuickSettings? = null, val waiting: Boolean = true, val noAnswer: Boolean = false)
 
 /**
  * A long-press sheet: what was pressed ([heading], [detail], [image] shown straight away from what the phone knows) and
@@ -597,6 +605,10 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                         if (line.state != 0 && state.recap == null) state else state.copy(recap = line, menu = null)
                     }
                     ServerLine.CantOpen -> notify("Nuvio couldn't open that.")
+                    // Only while the sheet is open: the PC keeps sending it after a change, and a closed sheet ignores it.
+                    is ServerLine.Quick -> _state.update { state ->
+                        if (state.quick == null) state else state.copy(quick = QuickState(line.settings, waiting = false))
+                    }
                     else -> Unit
                 }
             },
@@ -890,6 +902,37 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     fun playSong(song: FoundSong, how: SongHow) = sendOrReconnect { it.playSong(song.videoId, how) }
 
+    private var quickTimeout: Job? = null
+
+    /** Opens the quick settings sheet and asks the PC for them; after [QUICK_WAIT_MS] with no answer it says so. */
+    fun openQuick() {
+        _state.update { it.copy(quick = QuickState()) }
+        sendOrReconnect { it.requestQuick() }
+        quickTimeout?.cancel()
+        quickTimeout = viewModelScope.launch {
+            delay(QUICK_WAIT_MS)
+            _state.update { state ->
+                val quick = state.quick
+                if (quick != null && quick.waiting) state.copy(quick = quick.copy(waiting = false, noAnswer = true)) else state
+            }
+        }
+    }
+
+    fun closeQuick() {
+        quickTimeout?.cancel()
+        _state.update { it.copy(quick = null) }
+    }
+
+    /** Shows the change straight away and sends it; the PC's answer (or its refusal) then replaces it. */
+    fun setQuick(key: QuickKey, value: String) {
+        _state.update { state ->
+            val quick = state.quick ?: return@update state
+            val settings = quick.settings ?: return@update state
+            state.copy(quick = quick.copy(settings = QuickLines.applied(settings, key, value)))
+        }
+        sendOrReconnect { it.quickSet(key, value) }
+    }
+
     fun pickSource(source: SourceInfo) = sendOrReconnect { it.pickSource(source.number) }
 
     /** Taps on the Live TV mirror (Nov 14). */
@@ -978,6 +1021,8 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         const val LIBRARY_TIMEOUT_MS = 8_000L
         /** How long the Music tab waits for YouTube Music's answer before saying the PC does not answer. */
         const val MUSIC_SEARCH_WAIT_MS = 20_000L
+        /** How long the quick settings sheet waits for the PC before saying its Nuvio is too old. */
+        const val QUICK_WAIT_MS = 4_000L
         const val LIBRARY_RETRY_MS = 1_500L
         /** About half a minute: a Trakt or MDBList library can take that long to load after Nuvio starts. */
         const val LIBRARY_RETRIES = 20
