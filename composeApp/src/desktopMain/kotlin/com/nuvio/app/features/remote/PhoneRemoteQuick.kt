@@ -1,7 +1,11 @@
 // fork:phone-remote quick settings
 package com.nuvio.app.features.remote
 
+import com.nuvio.app.features.auditorium.AuditoriumSettings
+import com.nuvio.app.features.lights.LightsSettings
+import com.nuvio.app.features.lights.LightsStartAction
 import com.nuvio.app.features.player.AvailableLanguageOptions
+import com.nuvio.app.features.player.PlayerSettingsUiState
 import com.nuvio.app.features.player.SubtitleLanguageOption
 import com.nuvio.app.features.player.normalizeLanguageCode
 
@@ -62,6 +66,27 @@ internal object PhoneRemoteQuick {
         val choices = subsChoices.joinToString(",") { PhoneRemoteProtocol.encode(it) }.ifEmpty { "-" }
         return "QUICK $fields $choices"
     }
+
+    /**
+     * The settings as the TV's pages show them: trailers are on while any play, and Lights out reads as off (and
+     * `lights_ready` 0) until Govee or a webhook is set up, as its greyed-out switch does.
+     */
+    fun settingsOf(
+        player: PlayerSettingsUiState,
+        trailerCount: Int,
+        auditorium: AuditoriumSettings,
+        lights: LightsSettings,
+    ): QuickSettings = QuickSettings(
+        binge = player.streamAutoPlayNextEpisodeEnabled,
+        skipIntro = player.skipIntroEnabled,
+        subs = player.preferredSubtitleLanguage,
+        trailers = trailerCount > 0,
+        auditorium = auditorium.enabled,
+        lights = lights.enabled && lights.hasAnyProvider,
+        lightsReady = lights.hasAnyProvider,
+        lightsStart = if (lights.startAction == LightsStartAction.Dim) LIGHTS_START_DIM else LIGHTS_START_OFF,
+        dim = lights.dimPercent,
+    )
 
     /** The preferred subtitle language's choices, as Settings > Playback builds them. */
     fun subsChoices(): List<String> = (

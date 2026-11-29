@@ -20,6 +20,12 @@ import com.nuvio.app.features.music.MusicRepeat
 import com.nuvio.app.features.music.library.MusicAccountShelves
 import com.nuvio.app.features.music.library.MusicLikedSongs
 import com.nuvio.app.features.youtubemusic.YouTubeMusicAuth
+import com.nuvio.app.features.auditorium.AuditoriumSettingsRepository
+import com.nuvio.app.features.lights.LightsSettingsRepository
+import com.nuvio.app.features.lights.LightsStartAction
+import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.preroll.PREROLL_TRAILERS_WHEN_SWITCHED_ON
+import com.nuvio.app.features.preroll.PrerollSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -308,6 +314,57 @@ internal object PhoneRemote {
                 }
             }
         }
+        // fork:phone-remote quick settings: the setters run on Main, as from the Settings pages; never on this thread.
+        override fun onQuick(reply: (String) -> Unit) {
+            mainScope.launch { reply(quickLine()) }
+        }
+        override fun onQuickSet(key: QuickKey, value: String, reply: (String) -> Unit) {
+            mainScope.launch {
+                if (PhoneRemoteQuick.valueOk(key, value, quickChoices)) applyQuick(key, value)
+                // The fresh line either way, so a refused or no-op change snaps the phone back.
+                reply(quickLine())
+            }
+        }
+    }
+
+    // --- fork:phone-remote quick settings ---
+
+    private val quickChoices: List<String> by lazy { PhoneRemoteQuick.subsChoices() }
+
+    private fun quickSnapshot(): QuickSettings {
+        PlayerSettingsRepository.ensureLoaded()
+        return PhoneRemoteQuick.settingsOf(
+            player = PlayerSettingsRepository.uiState.value,
+            trailerCount = PrerollSettings.trailerCount.value,
+            auditorium = AuditoriumSettingsRepository.state.value,
+            lights = LightsSettingsRepository.snapshot(),
+        )
+    }
+
+    private fun quickLine(): String = PhoneRemoteQuick.quickLine(quickSnapshot(), quickChoices)
+
+    /** The same calls the TV's Settings pages make; only allow-listed keys with checked values get here. */
+    private fun applyQuick(key: QuickKey, value: String) {
+        val on = value == "1"
+        when (key) {
+            QuickKey.Binge -> PlayerSettingsRepository.setStreamAutoPlayNextEpisodeEnabled(on)
+            QuickKey.SkipIntro -> PlayerSettingsRepository.setSkipIntroEnabled(on)
+            QuickKey.Subs -> PlayerSettingsRepository.setPreferredSubtitleLanguage(value)
+            QuickKey.Trailers -> when {
+                !on -> PrerollSettings.setTrailerCount(0)
+                PrerollSettings.trailerCount.value == 0 -> PrerollSettings.setTrailerCount(PREROLL_TRAILERS_WHEN_SWITCHED_ON)
+            }
+            QuickKey.Auditorium -> AuditoriumSettingsRepository.setEnabled(on)
+            // The TV greys Lights out until Govee or a webhook is set up, so the phone cannot switch it on before.
+            QuickKey.Lights -> if (!on || LightsSettingsRepository.snapshot().hasAnyProvider) {
+                LightsSettingsRepository.setEnabled(on)
+            }
+            QuickKey.LightsStart -> LightsSettingsRepository.setStartAction(
+                if (value == PhoneRemoteQuick.LIGHTS_START_DIM) LightsStartAction.Dim else LightsStartAction.TurnOff,
+            )
+            QuickKey.Dim -> value.toIntOrNull()?.let(LightsSettingsRepository::setDimPercent)
+        }
+        log.i { "Phone remote: quick setting ${key.wire} = $value" }
     }
 
     // --- fork:phone-remote: now playing on the phone ---

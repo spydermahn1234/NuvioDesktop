@@ -1,5 +1,9 @@
 package com.nuvio.app.features.remote
 
+import com.nuvio.app.features.auditorium.AuditoriumSettings
+import com.nuvio.app.features.lights.LightsSettings
+import com.nuvio.app.features.lights.LightsStartAction
+import com.nuvio.app.features.player.PlayerSettingsUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -60,5 +64,25 @@ class PhoneRemoteQuickTest {
             "QUICK_SET subs zz-nope",
             "QUICK_SET binge",
         ).forEach { assertNull(PhoneRemoteProtocol.parse(it), it) }
+    }
+
+    @Test
+    fun theSettingsReadAsTheTvShowsThem() {
+        val lightsOn = LightsSettings(enabled = true)
+        val defaults = PhoneRemoteQuick.settingsOf(PlayerSettingsUiState(), 0, AuditoriumSettings(), lightsOn)
+        // No Govee and no webhook: Lights out is greyed out on the TV, so it reads as off and not ready.
+        assertEquals(false, defaults.lights)
+        assertEquals(false, defaults.lightsReady)
+        assertEquals(false, defaults.trailers)
+        assertEquals("off", defaults.lightsStart)
+        assertEquals(PlayerSettingsUiState().preferredSubtitleLanguage, defaults.subs)
+
+        val set = PhoneRemoteQuick.settingsOf(
+            PlayerSettingsUiState(streamAutoPlayNextEpisodeEnabled = true, skipIntroEnabled = false, preferredSubtitleLanguage = "en"),
+            3,
+            AuditoriumSettings(enabled = true),
+            lightsOn.copy(webhookStartUrl = "http://lights.local/start", startAction = LightsStartAction.Dim, dimPercent = 40),
+        )
+        assertEquals(sample.copy(lightsReady = true, auditorium = true), set)
     }
 }
