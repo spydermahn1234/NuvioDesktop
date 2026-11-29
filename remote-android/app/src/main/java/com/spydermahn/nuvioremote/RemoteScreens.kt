@@ -76,6 +76,7 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.SkipNext
@@ -248,6 +249,7 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
                 else -> "Playing music"
             },
             onRetry = viewModel::reconnect,
+            onQuick = viewModel::openQuick,
             trailing = {
                 if (state.padMode == PadMode.Pointer) {
                     // Pointer mode is a mouse: there are no panels to swap to.
@@ -368,10 +370,12 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
             onDismiss = { more = false },
         )
     }
+    // fork:phone-remote quick settings - the header's gear opens it.
+    state.quick?.let { QuickSettingsSheet(it, viewModel::setQuick, viewModel::closeQuick) }
 }
 
 @Composable
-private fun RemoteHeader(state: UiState, status: String, onRetry: () -> Unit, trailing: @Composable () -> Unit) {
+private fun RemoteHeader(state: UiState, status: String, onRetry: () -> Unit, onQuick: () -> Unit, trailing: @Composable () -> Unit) {
     val g = LocalGlass.current
     val (dot, label) = when (state.link) {
         Link.Connected -> g.success to status
@@ -399,6 +403,13 @@ private fun RemoteHeader(state: UiState, status: String, onRetry: () -> Unit, tr
                 overflow = TextOverflow.Ellipsis,
             )
             state.message?.let { Text(it, color = g.danger, fontSize = 13.sp) }
+        }
+        // fork:phone-remote quick settings - only while connected: a request sent otherwise is dropped, and the
+        // sheet's 4 s wait would then wrongly say the PC is too old.
+        if (state.link == Link.Connected) {
+            IconButton(onClick = onQuick) {
+                Icon(Icons.Rounded.Settings, contentDescription = "Quick settings", tint = g.textSecondary)
+            }
         }
         trailing()
     }
