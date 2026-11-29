@@ -364,7 +364,7 @@ internal fun ShelfDetailsScreen(
                     ),
                 ),
             )
-            val bandHeader = y(760)
+            val bandHeader = y(730)
             val bandStart = (bandHeader - ShelfBand.FADE_DP.dp).coerceAtLeast(0.dp)
             val bandHeight = (maxHeight - bandStart).coerceAtLeast(1.dp)
             val bandFull = ((ShelfBand.FADE_DP - ShelfBand.FULL_ABOVE_DP).dp / bandHeight).coerceIn(0.05f, 1f)
@@ -424,7 +424,7 @@ internal fun ShelfDetailsScreen(
             // ---- The hero lane. ----
             Column(
                 Modifier
-                    .padding(start = 96.dp, top = y(150))
+                    .padding(start = 96.dp, top = y(130))
                     .width(1100.dp)
                     .graphicsLayer {
                         alpha = appear.value
@@ -542,7 +542,7 @@ internal fun ShelfDetailsScreen(
                         ink = ink,
                         modifier = Modifier.padding(horizontal = 96.dp),
                     )
-                    Spacer(Modifier.height(26.dp))
+                    Spacer(Modifier.height(20.dp))
                     // Outside the row the band still marks its item (the next-up episode): the tab's underline shows where keys go.
                     val rowFocus = focus.item
                     fun click(i: Int) {

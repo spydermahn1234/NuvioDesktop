@@ -212,9 +212,9 @@ internal data class ShelfCreditTile(
     val crew: Boolean,
 )
 
-private val CREDIT_WIDTH = 250.dp
-private val PORTRAIT_W = 132.dp
-private val PORTRAIT_H = 176.dp
+private val CREDIT_WIDTH = 210.dp
+private val PORTRAIT_W = 112.dp
+private val PORTRAIT_H = 150.dp
 
 /** Text-first credits: names and roles, the focused person's portrait fading in above their name. */
 @Composable
@@ -237,7 +237,7 @@ internal fun ShelfCreditsRow(
     LazyRow(
         state = listState,
         userScrollEnabled = false,
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
         verticalAlignment = Alignment.Bottom,
         modifier = modifier,
     ) {
@@ -283,10 +283,10 @@ private fun CreditTile(person: ShelfCreditTile, focused: Boolean, modifier: Modi
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         Column(Modifier.alpha(alpha)) {
             Box(Modifier.width(40.dp).height(3.dp).background(if (focused) ink else ink.copy(alpha = 0.22f)))
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 person.name,
                 fontSize = 20.sp,
