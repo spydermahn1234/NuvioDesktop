@@ -31,6 +31,7 @@ import com.nuvio.app.features.player.PlayerLaunch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first // fork:auditorium crowd
 
 /**
  * One closing: the film [launchId] ended by itself and its hall closes before [onFinished] leaves the player route
@@ -44,10 +45,24 @@ class AuditoriumClosingRequest internal constructor(
     val artUrl: String?,
     val length: AuditoriumLength,
     internal val onFinished: () -> Unit,
+    /** fork:auditorium crowd - the audience filing out, or null (the setting off, or the drive-in). */
+    internal val crowd: ClosingCrowd? = null,
 ) {
+    /** The lit hold before the fade while the audience leaves (Normal-length ms); 0 without a crowd. */
+    internal val lingerMs: Long get() = if (crowd != null) CrowdRules.CLOSING_LINGER_MS else 0L
+
     var finished by mutableStateOf(false)
         internal set
 }
+
+/** fork:auditorium crowd - the closing's audience: the same film's crowd as its opening (same seed, size from the facts). */
+internal class ClosingCrowd(
+    val size: CrowdSize,
+    val seed: Int,
+    val facts: CrowdFacts?,
+    val obstruct: Boolean,
+    val sound: Boolean,
+)
 
 /**
  * fork:auditorium - the closing's state. Snapshot state (not only a flow) on purpose: App.kt's player route reads
@@ -79,14 +94,29 @@ object AuditoriumClosingController {
             isPlaylist = launch.autoPlayMode == PlayerAutoPlayMode.Playlist,
         )
         if (!closes) return false
+        val theme = AuditoriumRules.themeFor(settings.theme, launch.parentMetaId)
+        // fork:auditorium crowd - the facts were loaded by the opening, if it ran; peek only (the closing cannot wait).
+        val crowd = if (settings.crowd && theme != AuditoriumTheme.DriveIn) {
+            val facts = AuditoriumCrowdFacts.peek(launch.parentMetaId)
+            ClosingCrowd(
+                size = CrowdRules.sizeFor(facts, AuditoriumCrowdFacts.nowYear()),
+                seed = CrowdRules.seedFor(launch.parentMetaId),
+                facts = facts,
+                obstruct = settings.obstruct,
+                sound = settings.crowdSound,
+            )
+        } else {
+            null
+        }
         set(
             AuditoriumClosingRequest(
                 launchId = launchId,
-                theme = AuditoriumRules.themeFor(settings.theme, launch.parentMetaId),
+                theme = theme,
                 title = launch.title,
                 artUrl = launch.background?.takeIf { it.isNotBlank() } ?: launch.poster?.takeIf { it.isNotBlank() },
                 length = settings.length,
                 onFinished = onFinished,
+                crowd = crowd,
             ),
         )
         return true
@@ -136,7 +166,7 @@ fun auditoriumClosingShown(launchId: Long): Boolean {
 @Composable
 private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modifier = Modifier) {
     var elapsedMs by remember(request) { mutableLongStateOf(0L) }
-    val totalMs = remember(request) { AuditoriumRules.closingMs(request.length) }
+    val totalMs = remember(request) { AuditoriumRules.closingMs(request.length, request.lingerMs) }
     LaunchedEffect(request) {
         var start = -1L
         while (elapsedMs < totalMs) {
@@ -150,15 +180,40 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
     // fork:film-hooks - tells Switchboard when the hall's lights come back up (HALL_UP), as the film last started.
     LaunchedEffect(request) {
         var previous: Float? = null
-        snapshotFlow { AuditoriumRules.closingFrame(elapsedMs.coerceAtMost(totalMs), request.length).houseLights }.collect { lights ->
+        snapshotFlow { AuditoriumRules.closingFrame(elapsedMs.coerceAtMost(totalMs), request.length, request.lingerMs).houseLights }.collect { lights ->
             val edge = previous?.let { FilmHookRules.hallEdge(it, lights) }
             previous = lights
             val film = FilmHooks.lastFilm
             if (edge != null && film != null) FilmHooks.announce(edge, film.kind, film.id, 0L, film.title)
         }
     }
+    // fork:auditorium crowd - the murmur of people leaving. Not until the house lights start coming up, well after the
+    // film's player (mpv) has gone, so the two audio lines never overlap; stopped when the closing leaves.
+    val crowd = request.crowd
+    if (crowd != null && crowd.sound) {
+        LaunchedEffect(request) {
+            snapshotFlow {
+                AuditoriumRules.closingFrame(elapsedMs.coerceAtMost(totalMs), request.length, request.lingerMs).houseLights
+            }.first { it > 0f }
+            AuditoriumCrowdSound.start(crowd.seed)
+            try {
+                while (true) {
+                    withFrameNanos { }
+                    val at = elapsedMs.coerceAtMost(totalMs)
+                    val moment = closingMoment(at, request)
+                    AuditoriumCrowdSound.update(
+                        CrowdRules.murmur(crowd.size, moment, request.length),
+                        CrowdRules.activity(crowd.size, moment, request.length),
+                    )
+                }
+            } finally {
+                AuditoriumCrowdSound.stop()
+            }
+        }
+    }
     val focus = remember(request) { FocusRequester() }
     LaunchedEffect(request) { runCatching { focus.requestFocus() } }
+    val shownMs = elapsedMs.coerceAtMost(totalMs)
     Box(
         modifier = modifier
             .background(Color.Black)
@@ -176,12 +231,41 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
                 }
             },
     ) {
-        AuditoriumHall(
-            frame = AuditoriumRules.closingFrame(elapsedMs.coerceAtMost(totalMs), request.length),
-            theme = request.theme,
-            title = request.title,
-            artUrl = request.artUrl,
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (crowd == null) {
+            AuditoriumHall(
+                frame = AuditoriumRules.closingFrame(shownMs, request.length),
+                theme = request.theme,
+                title = request.title,
+                artUrl = request.artUrl,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            // fork:auditorium crowd
+            AuditoriumHall(
+                frame = AuditoriumRules.closingFrame(shownMs, request.length, request.lingerMs),
+                theme = request.theme,
+                title = request.title,
+                artUrl = request.artUrl,
+                modifier = Modifier.fillMaxSize(),
+                crowd = CrowdScene(
+                    size = crowd.size,
+                    seed = crowd.seed,
+                    facts = crowd.facts,
+                    obstruct = crowd.obstruct,
+                    length = request.length,
+                    moment = closingMoment(shownMs, request),
+                ),
+            )
+        }
     }
 }
+
+/** fork:auditorium crowd - the closing at [elapsedMs], for the crowd. Its idle clock is the closing's own time. */
+private fun closingMoment(elapsedMs: Long, request: AuditoriumClosingRequest): CrowdMoment =
+    CrowdMoment(
+        phase = CrowdPhase.Closing,
+        elapsedMs = elapsedMs,
+        timeSec = elapsedMs / 1000f,
+        houseLights = AuditoriumRules.closingFrame(elapsedMs, request.length, request.lingerMs).houseLights,
+        videoOnScreen = false,
+    )

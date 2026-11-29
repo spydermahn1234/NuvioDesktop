@@ -626,6 +626,14 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 - [ ] (must) OK on a home card in the logo view: the art stays, the logo glides up into the page and the rest rises in; Back glides it back down and the row rises, with no flash or black frame
 - [ ] Shelf details on a bright, busy backdrop (a party or cast photo): the story reads cleanly; on a dark backdrop nothing extra darkens
 
+## The Auditorium: the crowd (Nov 29)
+
+Settings > Pre-show > The Auditorium on, hall Modern big screen. New switches: An audience fills the hall, Crowd murmur, Someone tall in front of you.
+
+- [ ] (must) Play a new, popular film: with the lights up the hall fills with silhouettes who walk down the aisles, squeeze along the rows (neighbours half-stand) and sit, then the lights dim and the curtains part; it runs smoothly at 4K
+- [ ] (must) The crowd murmur sounds like people (not buzzing or hiss), hushes as the lights go down, and the amp shows no audio dip or Dolby flash when the trailers or the film start
+- [ ] The tall person in front covers the bottom of the picture as the curtains open, then sinks out of the way before the trailers; latecomers with torches come in during the trailers; at a film's natural end everyone files out (a few stay for an after-credits film like a Marvel one)
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

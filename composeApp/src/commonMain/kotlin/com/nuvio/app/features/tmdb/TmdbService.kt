@@ -1018,6 +1018,19 @@ object TmdbService {
         return (textless.ifEmpty { load(emptyMap()) }).take(limit)
     }
 
+    // fork:auditorium crowd - one call for the Auditorium's crowd: how popular the title is, its year and its keywords
+    // (an after-credits scene keeps some of the audience in their seats). Null with no API key or on any failure.
+    suspend fun fetchCrowdDetails(tmdbId: Int, mediaType: String): TmdbCrowdDetailsResponse? {
+        val apiKey = currentApiKey() ?: return null
+        val type = normalizeMediaType(mediaType)
+        if (type != "movie" && type != "tv") return null
+        return fetch<TmdbCrowdDetailsResponse>(
+            endpoint = "$type/$tmdbId",
+            apiKey = apiKey,
+            query = mapOf("append_to_response" to "keywords"),
+        )
+    }
+
     private fun currentApiKey(): String? =
         TmdbSettingsRepository.snapshot().apiKey.trim().takeIf(String::isNotBlank)
 
@@ -1278,3 +1291,26 @@ internal sealed interface ImdbToTmdbLookup {
     /** No answer: no API key, a failed request, or an unreadable response. */
     data object Unavailable : ImdbToTmdbLookup
 }
+
+// fork:auditorium crowd - /movie/{id} or /tv/{id} with append_to_response=keywords, only what the crowd reads.
+@Serializable
+data class TmdbCrowdDetailsResponse(
+    val popularity: Double? = null,
+    @SerialName("vote_count") val voteCount: Int? = null,
+    /** Films. */
+    @SerialName("release_date") val releaseDate: String? = null,
+    /** Series. */
+    @SerialName("first_air_date") val firstAirDate: String? = null,
+    val keywords: TmdbCrowdKeywords? = null,
+)
+
+/** fork:auditorium crowd - films list their keywords under `keywords`, series under `results`. */
+@Serializable
+data class TmdbCrowdKeywords(
+    val keywords: List<TmdbCrowdKeyword>? = null,
+    val results: List<TmdbCrowdKeyword>? = null,
+)
+
+/** fork:auditorium crowd */
+@Serializable
+data class TmdbCrowdKeyword(val id: Int = 0)

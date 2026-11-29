@@ -32,6 +32,9 @@ class AuditoriumSettingsTest {
         assertTrue(d.closing)
         assertFalse(d.includeSeries)
         assertEquals(AuditoriumLength.Normal, d.length)
+        assertTrue(d.crowd)
+        assertTrue(d.crowdSound)
+        assertTrue(d.obstruct)
         assertEquals(d, AuditoriumSettingsRepository.state.value)
     }
 
@@ -47,7 +50,10 @@ class AuditoriumSettingsTest {
         AuditoriumSettingsRepository.setClosing(false)
         AuditoriumSettingsRepository.setIncludeSeries(true)
         AuditoriumSettingsRepository.setLength(AuditoriumLength.Short)
-        assertEquals(6, saves)
+        AuditoriumSettingsRepository.setCrowd(false)
+        AuditoriumSettingsRepository.setCrowdSound(false)
+        AuditoriumSettingsRepository.setObstruct(false)
+        assertEquals(9, saves)
 
         val expected = AuditoriumSettings(
             enabled = true,
@@ -56,6 +62,9 @@ class AuditoriumSettingsTest {
             closing = false,
             includeSeries = true,
             length = AuditoriumLength.Short,
+            crowd = false,
+            crowdSound = false,
+            obstruct = false,
         )
         assertEquals(expected, AuditoriumSettingsRepository.state.value)
         val payload = assertNotNull(saved)
@@ -76,7 +85,7 @@ class AuditoriumSettingsTest {
         AuditoriumSettingsRepository.persist = { saved = it }
         AuditoriumSettingsRepository.setEnabled(false)
         val payload = assertNotNull(saved)
-        for (key in listOf("enabled", "theme", "preshowInHall", "closing", "includeSeries", "length")) {
+        for (key in listOf("enabled", "theme", "preshowInHall", "closing", "includeSeries", "length", "crowd", "crowdSound", "obstruct")) {
             assertTrue(payload.contains("\"$key\""), "$key missing from $payload")
         }
     }
@@ -101,6 +110,32 @@ class AuditoriumSettingsTest {
         AuditoriumSettingsRepository.load("")
         AuditoriumSettingsRepository.load("not json")
         assertEquals(AuditoriumSettings(enabled = true), AuditoriumSettingsRepository.state.value)
+    }
+
+    @Test
+    fun aStoreFromBeforeTheCrowdLoadsWithTheCrowdOn() {
+        // fork:auditorium crowd - what a store saved before the crowd settings existed looks like.
+        AuditoriumSettingsRepository.load(
+            """{"enabled":true,"theme":"Palace","preshowInHall":true,"closing":false,"includeSeries":false,"length":"Normal"}""",
+        )
+        val s = AuditoriumSettingsRepository.state.value
+        assertEquals(AuditoriumSettings(enabled = true, theme = AuditoriumThemeChoice.Palace, closing = false), s)
+        assertTrue(s.crowd)
+        assertTrue(s.crowdSound)
+        assertTrue(s.obstruct)
+    }
+
+    @Test
+    fun crowdSwitchesRoundTripOnTheirOwn() {
+        var saved: String? = null
+        AuditoriumSettingsRepository.persist = { saved = it }
+        AuditoriumSettingsRepository.setCrowdSound(false)
+        val payload = assertNotNull(saved)
+        assertTrue(payload.contains("\"crowdSound\":false"), payload)
+        AuditoriumSettingsRepository.persist = null
+        AuditoriumSettingsRepository.load("{}")
+        AuditoriumSettingsRepository.load(payload)
+        assertEquals(AuditoriumSettings(crowdSound = false), AuditoriumSettingsRepository.state.value)
     }
 
     @Test

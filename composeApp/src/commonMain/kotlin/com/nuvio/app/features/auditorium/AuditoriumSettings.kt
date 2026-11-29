@@ -37,6 +37,12 @@ data class AuditoriumSettings(
     /** Films only by default; on, a fresh series episode gets the hall too. */
     val includeSeries: Boolean = false,
     val length: AuditoriumLength = AuditoriumLength.Normal,
+    /** fork:auditorium crowd - an audience fills the hall before the dim, and files out at the end (not the drive-in). */
+    val crowd: Boolean = true,
+    /** The crowd's murmur, which hushes when the lights go down. Only with [crowd]. */
+    val crowdSound: Boolean = true,
+    /** Someone tall sits in front of you (and slouches down when the film starts). Only with [crowd]. */
+    val obstruct: Boolean = true,
 )
 
 object AuditoriumSettingsRepository {
@@ -63,4 +69,7 @@ object AuditoriumSettingsRepository {
     fun setClosing(value: Boolean) = change { it.copy(closing = value) }
     fun setIncludeSeries(value: Boolean) = change { it.copy(includeSeries = value) }
     fun setLength(value: AuditoriumLength) = change { it.copy(length = value) }
+    fun setCrowd(value: Boolean) = change { it.copy(crowd = value) }
+    fun setCrowdSound(value: Boolean) = change { it.copy(crowdSound = value) }
+    fun setObstruct(value: Boolean) = change { it.copy(obstruct = value) }
 }

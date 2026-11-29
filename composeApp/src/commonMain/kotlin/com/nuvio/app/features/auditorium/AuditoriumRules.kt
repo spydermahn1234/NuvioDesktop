@@ -124,17 +124,41 @@ object AuditoriumRules {
 
     // ---- timelines ----
 
-    /** The opening's length before the glide, scaled by [AuditoriumLength.scale]. */
-    fun openingSettledMs(length: AuditoriumLength): Long = scaled(OPEN_SETTLED, length)
+    /**
+     * The opening's length before the glide, scaled by [AuditoriumLength.scale]. [fromDoors]: the crowd's doors phase
+     * ([doorsFrame]) already faded the hall in, so the opening starts lit and is shorter by the fade.
+     */
+    fun openingSettledMs(length: AuditoriumLength, fromDoors: Boolean = false): Long =
+        scaled(if (fromDoors) OPEN_SETTLED - OPEN_FADE_IN_END else OPEN_SETTLED, length)
     fun glideMs(length: AuditoriumLength): Long = scaled(GLIDE_DURATION, length)
-    fun closingMs(length: AuditoriumLength): Long = scaled(CLOSE_END, length)
+
+    /**
+     * The closing's length. [lingerMs] (Normal-length ms, scaled like the rest; fork:auditorium crowd) holds the hall
+     * with the lights fully up before the fade, so the crowd can leave. 0 is the closing as it always was.
+     */
+    fun closingMs(length: AuditoriumLength, lingerMs: Long = 0L): Long =
+        scaled(CLOSE_END + max(0L, lingerMs), length)
 
     /**
      * The opening up to the settled hall: fade in, house lights down, beam on, curtains open, the screen showing the
      * film's art. [elapsedMs] past [openingSettledMs] holds the settled frame (the pre-show plays there).
+     *
+     * [fromDoors] (fork:auditorium crowd): the doors phase came first and the hall is already lit, so the opening
+     * picks up where the fade-in ends ([OPEN_FADE_IN_END]) and the lights start going down at once.
      */
-    fun openingFrame(elapsedMs: Long, length: AuditoriumLength): AuditoriumFrame {
-        val t = unscaled(elapsedMs, length)
+    fun openingFrame(elapsedMs: Long, length: AuditoriumLength, fromDoors: Boolean = false): AuditoriumFrame =
+        openingAt(unscaled(elapsedMs, length) + if (fromDoors) OPEN_FADE_IN_END else 0L)
+
+    /**
+     * fork:auditorium crowd - the doors phase, before the opening: the opening's fade-in, then held with the house
+     * lights full, the curtains closed, the beam off and the camera at the seat, while the audience comes in. It ends
+     * on exactly the frame [openingFrame] with fromDoors starts on.
+     */
+    fun doorsFrame(elapsedMs: Long, length: AuditoriumLength): AuditoriumFrame =
+        openingAt(min(unscaled(elapsedMs, length), OPEN_FADE_IN_END))
+
+    /** The opening at [t] ms of the Normal-length timeline. */
+    private fun openingAt(t: Long): AuditoriumFrame {
         val curtain = ramp(t, OPEN_CURTAIN_START, OPEN_CURTAIN_END)
         return AuditoriumFrame(
             fade = ramp(t, 0L, OPEN_FADE_IN_END),
@@ -166,9 +190,12 @@ object AuditoriumRules {
     /**
      * The closing, which starts where the film left the screen: inside the screen on black. The camera pulls back as
      * the art comes up, the beam goes off, the curtains close, the house lights come up and the hall fades out.
+     * [lingerMs] (Normal-length ms) holds the lit hall before the fade, as in [closingMs].
      */
-    fun closingFrame(elapsedMs: Long, length: AuditoriumLength): AuditoriumFrame {
-        val t = unscaled(elapsedMs, length)
+    fun closingFrame(elapsedMs: Long, length: AuditoriumLength, lingerMs: Long = 0L): AuditoriumFrame {
+        val raw = unscaled(elapsedMs, length)
+        // fork:auditorium crowd - the linger: the frame at the fade's start (lights fully up) is held for lingerMs.
+        val t = if (raw <= CLOSE_FADE_START) raw else max(CLOSE_FADE_START, raw - max(0L, lingerMs))
         val pull = ramp(t, 0L, CLOSE_PULL_END)
         val curtainClose = ramp(t, CLOSE_CURTAIN_START, CLOSE_CURTAIN_END)
         return AuditoriumFrame(

@@ -13,7 +13,7 @@ import com.nuvio.app.features.auditorium.AuditoriumThemeChoice
 @Composable
 internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
     val settings by AuditoriumSettingsRepository.state.collectAsStateWithLifecycle()
-    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium")) {
+    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct")) {
         SettingsSwitchRow(
             title = "The Auditorium",
             description = "Pressing Play on a film opens a cinema hall: the house lights dim, the curtains part and " +
@@ -70,6 +70,36 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
                 isTablet = isTablet,
                 onSelected = AuditoriumSettingsRepository::setLength,
             )
+            // fork:auditorium crowd
+            SettingsGroupDivider(isTablet)
+            SettingsSwitchRow(
+                title = "An audience",
+                description = "An audience fills the hall with the house lights up before the film, latecomers creep " +
+                    "in during the trailers, and people file out at the end. How full it is depends on how popular " +
+                    "the film is; some stay behind when it has a scene after the credits. Not at the drive-in.",
+                checked = settings.crowd,
+                isTablet = isTablet,
+                onCheckedChange = AuditoriumSettingsRepository::setCrowd,
+            )
+            if (settings.crowd) {
+                SettingsGroupDivider(isTablet)
+                SettingsSwitchRow(
+                    title = "Crowd murmur",
+                    description = "The audience chats while they find their seats and hushes when the lights go " +
+                        "down. It stops before the trailers start.",
+                    checked = settings.crowdSound,
+                    isTablet = isTablet,
+                    onCheckedChange = AuditoriumSettingsRepository::setCrowdSound,
+                )
+                SettingsGroupDivider(isTablet)
+                SettingsSwitchRow(
+                    title = "Someone tall in front",
+                    description = "Someone tall sits in front of you, then slouches down when the film starts.",
+                    checked = settings.obstruct,
+                    isTablet = isTablet,
+                    onCheckedChange = AuditoriumSettingsRepository::setObstruct,
+                )
+            }
         }
     }
 }
