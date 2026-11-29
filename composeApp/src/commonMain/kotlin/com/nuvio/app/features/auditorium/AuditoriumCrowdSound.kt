@@ -15,4 +15,9 @@ internal expect object AuditoriumCrowdSound {
     fun update(murmur: Float, activity: Float)
     /** Fades out over a moment, then releases the audio device. */
     fun stop()
+    /**
+     * fork:auditorium reactions - the audience reacts audibly (a gasp, laughter, applause...), [strength] 0..1. A
+     * one-shot mixed into the same stream; ignored when the sound is not running.
+     */
+    fun react(kind: CrowdReactionKind, strength: Float)
 }

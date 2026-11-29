@@ -86,6 +86,10 @@ internal actual object AuditoriumCrowdSound {
         activityTarget = if (activity.isNaN()) 0f else activity.coerceIn(0f, 1f)
     }
 
+    /** fork:auditorium reactions - contract stub: the surround work mixes the real reaction sounds in. */
+    actual fun react(kind: CrowdReactionKind, strength: Float) {
+    }
+
     actual fun stop() {
         try {
             synchronized(lock) { player?.stopRequested = true }
