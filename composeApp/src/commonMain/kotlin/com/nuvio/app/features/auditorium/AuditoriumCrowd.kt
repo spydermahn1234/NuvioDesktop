@@ -111,6 +111,8 @@ data class CrowdMoment(
      * in by then (even one still walking) sit through the glide; those due later never came.
      */
     val preshowPlayedMs: Long = 0L,
+    /** fork:auditorium reactions - what the audience is reacting to right now (a scare, a laugh...), or null. */
+    val reaction: CrowdReaction? = null,
 )
 
 /** One person's pose at a moment. Every value is in the hall's abstract seat grid, not pixels. */
@@ -149,4 +151,6 @@ data class CrowdScene(
     val obstruct: Boolean,
     val length: AuditoriumLength,
     val moment: CrowdMoment,
+    /** fork:auditorium seat - where you sit; null = the default view behind the last row. Your seat stays empty. */
+    val seat: SeatChoice? = null,
 )
