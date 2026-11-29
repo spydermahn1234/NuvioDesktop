@@ -1055,7 +1055,7 @@ private fun ShelfInfoPage(
 private const val INFO_DESCRIPTION_LINES = 5
 
 @Composable
-private fun ScoreCell(score: ShelfInfoScore, ink: Color, labelSpacing: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+internal fun ScoreCell(score: ShelfInfoScore, ink: Color, labelSpacing: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(score.label, fontSize = 13.sp, letterSpacing = labelSpacing, color = ink.copy(alpha = 0.6f), maxLines = 1)
         Spacer(Modifier.height(6.dp))
@@ -1065,7 +1065,7 @@ private fun ScoreCell(score: ShelfInfoScore, ink: Color, labelSpacing: androidx.
 
 /** The mockup's pill: 64 high; the selected one filled with the ink, the others a 2 dp outline at 55%. */
 @Composable
-private fun InfoPill(label: String, play: Boolean, focused: Boolean, ink: Color, onFilled: Color, onClick: () -> Unit) {
+internal fun InfoPill(label: String, play: Boolean, focused: Boolean, ink: Color, onFilled: Color, onClick: () -> Unit) {
     val shape = RoundedCornerShape(32.dp)
     val click by rememberUpdatedState(onClick)
     Row(
@@ -1233,7 +1233,7 @@ internal fun rememberShelfInfoActions(
  * home's Play: its resume and source rules); any other episode starts as the film Play does, through
  * [RemotePlayerHub.playEpisode], resuming where it stopped.
  */
-private fun playShowEpisode(
+internal fun playShowEpisode(
     card: ShelfCard,
     episode: ShelfEpisode,
     preview: MetaPreview?,

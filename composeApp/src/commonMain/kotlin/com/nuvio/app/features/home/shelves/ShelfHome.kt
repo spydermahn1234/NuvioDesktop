@@ -129,6 +129,9 @@ internal object ShelfHomeMemory {
     val cardByRow = HashMap<String, Int>()
 
     fun rowId(tabId: String?, shelfKey: String?): String = "${tabId.orEmpty()}|${shelfKey.orEmpty()}"
+
+    /** fork:shelf-details - the row a title's page was opened from (type, id, row title), for its crumb. */
+    var detailsFrom: Triple<String, String, String>? = null
 }
 
 private enum class ShelfScreenMode { Browse, Shelves, Info }
@@ -151,7 +154,7 @@ private object ShelfMotion {
 }
 
 /** The mockups' scrim colour, rgba(6,9,10). */
-private val MockScrim = Color(0xFF06090A)
+internal val MockScrim = Color(0xFF06090A)
 
 /** The row's cards and where it is, as the row area draws it; [id] changes only when the row does. */
 private data class ShelfRowView(
@@ -406,7 +409,11 @@ internal fun ShelfHome(
     // ---- Actions. ----
     fun openCard(card: ShelfCard) {
         when (card) {
-            is ShelfCard.Meta -> onPosterClick?.invoke(card.item)
+            is ShelfCard.Meta -> {
+                // fork:shelf-details - the page's crumb names the row it came from.
+                ShelfHomeMemory.detailsFrom = Triple(card.item.type, card.item.id, shelf?.title.orEmpty())
+                onPosterClick?.invoke(card.item)
+            }
             is ShelfCard.Progress -> onContinueWatchingClick?.invoke(card.item)
             is ShelfCard.Folder -> onFolderClick?.invoke(card.collectionId, card.folder.id)
         }
@@ -1210,9 +1217,9 @@ private val BrowseKeys = setOf(
 )
 
 /** fork:shelf-home text-tone - the areas whose ink follows the art: the breadcrumb, then the clock and its lines. */
-private val ShelfTextAreas = listOf(ShelfToneRules.CRUMB, ShelfToneRules.CLOCK)
+internal val ShelfTextAreas = listOf(ShelfToneRules.CRUMB, ShelfToneRules.CLOCK)
 
-private fun scrimOf(palette: ShelfPalette, alpha: Float): Color =
+internal fun scrimOf(palette: ShelfPalette, alpha: Float): Color =
     // Dark uses the mockups' near-black; Paper keeps its own page colour.
     (if (palette.backdropAlpha > 0f) MockScrim else palette.scrim).copy(alpha = alpha)
 
@@ -1221,7 +1228,7 @@ private fun scrimOf(palette: ShelfPalette, alpha: Float): Color =
  * backdrop still leaves a picture (never black). Nothing at all (no poster either): a soft accent wash.
  */
 @Composable
-private fun ShelfArt(card: ShelfCard?, fanart: String?, nowMinute: Int) {
+internal fun ShelfArt(card: ShelfCard?, fanart: String?, nowMinute: Int) {
     val palette = LocalShelfPalette.current
     if (palette.backdropAlpha <= 0f) return
     Box(Modifier.fillMaxSize().alpha(palette.backdropAlpha)) {
@@ -1262,7 +1269,7 @@ private fun ShelfArt(card: ShelfCard?, fanart: String?, nowMinute: Int) {
 
 /** The mockups' clock: the hour SemiBold, a dim colon, the minutes Light (Tonight's 12-hour setting respected). */
 @Composable
-private fun ShelfClock(nowMinute: Int, hourSize: Int, minuteSize: Int, color: Color, modifier: Modifier = Modifier) {
+internal fun ShelfClock(nowMinute: Int, hourSize: Int, minuteSize: Int, color: Color, modifier: Modifier = Modifier) {
     val label = clockLabel(nowMinute)
     val hour = label.substringBefore(':')
     val rest = label.substringAfter(':', "")

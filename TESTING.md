@@ -618,6 +618,12 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 - [x] The breadcrumb (HOME / CONTINUE WATCHING) stays white on dark art and only turns dark over a very light picture (2026-11-29)
 - [x] The LIGHTS and THEME lines are gone from under the clock, and the row header reads just "CONTINUE WATCHING" in Logos (no "· VIEW AS LOGOS"); the theme tune and the lights still work as before (2026-11-29)
 
+## Shelf details (Nov 29)
+
+- [ ] (must) With Shelf home on, OK on a film or show on the home opens its page in the home's look (art, crumb with the row's name, clock, logo, scores, pills) with Play picked; with Shelf home off the classic page opens unchanged
+- [ ] (must) With the remote or controller only: Down goes pills, tabs, row and Up comes back; Back steps back to the pills and then out to Home on the same card
+- [ ] A show: Play reads Resume or Play S·E and plays that episode; moving along Episodes changes the story, the Play pill and the crumb (/ S1 E3), and [ ] changes season
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

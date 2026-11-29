@@ -93,6 +93,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.home.shelves.ShelfDetailsRules
+import com.nuvio.app.features.home.shelves.ShelfDetailsScreen
+import com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -260,6 +263,23 @@ fun MetaDetailsScreen(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
 ) {
+    // fork:shelf-details - with the Shelf home on, the shelf-styled page replaces this one (ShelfDetailsScreen.kt).
+    remember { ShelfHomeSettingsRepository.ensureLoaded() }
+    val shelfHome by ShelfHomeSettingsRepository.state.collectAsStateWithLifecycle()
+    if (shelfHome.enabled && !autoPlayOnLoad && ShelfDetailsRules.handles(type, id)) {
+        ShelfDetailsScreen(
+            type = type,
+            id = id,
+            onBack = onBack,
+            onPlay = onPlay,
+            onPlayRandomEpisode = onPlayRandomEpisode,
+            onOpenMeta = onOpenMeta,
+            onPlayTrailer = onPlayTrailer,
+            onCastClick = onCastClick,
+            modifier = modifier,
+        )
+        return
+    }
     val uiState by MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
     val startupOverlay by StartupOverlayCoordinator.visibleOverlay.collectAsStateWithLifecycle()
     val streamPickerRequest by StreamPickerController.request.collectAsStateWithLifecycle()
