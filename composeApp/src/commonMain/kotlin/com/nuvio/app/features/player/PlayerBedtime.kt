@@ -27,6 +27,10 @@ object PlayerBedtime {
     @kotlin.concurrent.Volatile
     private var carriedAtMs: Long = 0L
 
+    /** The show the open player is playing; null while no player is open. */
+    @kotlin.concurrent.Volatile
+    private var playingFor: String? = null
+
     fun set(on: Boolean) {
         _armed.value = on
         if (!on) carriedFor = null
@@ -34,7 +38,7 @@ object PlayerBedtime {
 
     /** The open player is about to close only to reopen on another episode of [parentMetaId]: keep Bedtime for it. */
     fun carryTo(parentMetaId: String) {
-        if (_armed.value) {
+        if (PlayerBedtimeRules.shouldCarry(_armed.value, playingFor, parentMetaId)) {
             carriedAtMs = WatchProgressClock.nowEpochMs()
             carriedFor = parentMetaId
         }
@@ -43,6 +47,7 @@ object PlayerBedtime {
     /** A player closed. */
     fun playerClosed() {
         if (!PlayerBedtimeRules.keepOnClose(_armed.value, carriedFor)) set(false)
+        playingFor = null
     }
 
     /** A player opened on [parentMetaId]. */
@@ -50,11 +55,15 @@ object PlayerBedtime {
         val carried = carriedFor
         carriedFor = null
         if (!PlayerBedtimeRules.keepOnOpen(_armed.value, carried, parentMetaId, nowMs - carriedAtMs)) set(false)
+        playingFor = parentMetaId
     }
 }
 
 /** fork:bedtime - whether Bedtime survives a player closing and the next one opening. */
 internal object PlayerBedtimeRules {
+    /** Carried only while armed, and only to another episode of the show that is playing now. */
+    fun shouldCarry(armed: Boolean, playingFor: String?, pickedFor: String): Boolean = armed && playingFor == pickedFor
+
     /** Kept on close only while armed and handed on to a reopen ([PlayerBedtime.carryTo]). */
     fun keepOnClose(armed: Boolean, carriedFor: String?): Boolean = armed && carriedFor != null
 
