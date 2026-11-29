@@ -636,6 +636,13 @@ Settings > Pre-show > The Auditorium on, hall Modern big screen. New switches: A
 - [ ] People walk in at a believable pace, and latecomers keep coming in (crouched, some with torches) through the trivia and trailers, not all at the start
 - [ ] The tall person in front covers the bottom of the picture as the curtains open, then sinks out of the way before the trailers; latecomers with torches come in during the trailers; at a film's natural end everyone files out (a few stay for an after-credits film like a Marvel one)
 
+## Era idents (Nov 29)
+
+Settings > Pre-show > Era ident on (off until switched on).
+
+- [ ] (must) A 1970s film (e.g. Jaws) plays the countdown leader with grain and a beep on 2 after the trailers, before the rating card, then the film starts
+- [ ] OK during an ident skips straight to the next part of the pre-show and the sting stops
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

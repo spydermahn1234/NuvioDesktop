@@ -50,6 +50,31 @@ class EraIdentRulesTest {
         assertEquals(ratingFirst.size, EraIdentRules.insertAt(ratingFirst, setOf(PreshowSlot.RatingCard)))
     }
 
+    /** The loop in PrerollGate: the ident before the slot at insertAt, or after the last one. */
+    private fun walk(order: List<PreshowSlot>, enabled: Set<PreshowSlot>): List<String> {
+        val identAt = EraIdentRules.insertAt(order, enabled)
+        val played = mutableListOf<String>()
+        for ((index, slot) in order.withIndex()) {
+            if (index == identAt) played += "ident"
+            played += slot.name
+        }
+        if (identAt >= order.size) played += "ident"
+        return played
+    }
+
+    @Test
+    fun theIdentPlaysOnceInThePreshowWalk() {
+        val all = PreshowSlot.entries.toSet()
+        val walked = walk(defaultOrder, all)
+        assertEquals(1, walked.count { it == "ident" })
+        assertEquals(walked.indexOf(PreshowSlot.RatingCard.name) - 1, walked.indexOf("ident"))
+        assertTrue(walked.indexOf("ident") > walked.indexOf(PreshowSlot.Trailers.name))
+
+        val noCards = walk(defaultOrder, setOf(PreshowSlot.CinemaIntro))
+        assertEquals(1, noCards.count { it == "ident" })
+        assertEquals("ident", noCards.last())
+    }
+
     @Test
     fun wantedForFilmsAndGrainBefore1980() {
         assertTrue(EraIdentRules.wanted(on, "movie"))

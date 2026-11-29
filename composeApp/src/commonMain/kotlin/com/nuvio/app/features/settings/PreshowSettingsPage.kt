@@ -288,6 +288,9 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
         }
     }
 
+    // fork:era-ident - a short opening in the style of the film's decade, after the trailers (EraIdentSettings).
+    item { SettingsSection(title = "Era ident", isTablet = isTablet) { EraIdentSettingsGroup(isTablet) } }
+
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_theme_song_section),

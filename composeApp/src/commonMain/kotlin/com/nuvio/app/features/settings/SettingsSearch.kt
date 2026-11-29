@@ -2916,6 +2916,8 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("auditorium-crowd", "An audience", "An audience fills the hall before the film, latecomers creep in during the trailers and people file out at the end.", "The Auditorium"),
             PlaybackSearchRow("auditorium-crowd-sound", "Crowd murmur", "Crowd murmur that hushes when the lights go down.", "The Auditorium"),
             PlaybackSearchRow("auditorium-obstruct", "Someone tall in front", "Someone tall sits in front of you in the hall.", "The Auditorium"),
+            // fork:era-ident
+            PlaybackSearchRow("era-ident", "Era ident", ERA_IDENT_DESCRIPTION, "Era ident"),
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Preshow,
