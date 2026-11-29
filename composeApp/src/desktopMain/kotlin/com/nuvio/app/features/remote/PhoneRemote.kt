@@ -40,6 +40,7 @@ import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.ThemeColors
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -529,10 +530,13 @@ internal object PhoneRemote {
      */
     private fun watchQuick(target: PhoneRemoteServer) {
         quickWatch?.cancel()
-        // Loaded here, on the caller's thread, as watchTheme does, so the watcher never loads them off Main.
-        PlayerSettingsRepository.ensureLoaded()
-        LightsSettingsRepository.ensureLoaded()
         quickWatch = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            // openServer runs on the phone-remote-start thread at launch, and these ensureLoaded are not thread-safe
+            // (profile-keyed storage, loaded on Main elsewhere), so they are loaded on Main before the flows are read.
+            withContext(Dispatchers.Main) {
+                PlayerSettingsRepository.ensureLoaded()
+                LightsSettingsRepository.ensureLoaded()
+            }
             combine(
                 PlayerSettingsRepository.uiState,
                 PrerollSettings.trailerCount,
