@@ -1,5 +1,8 @@
 package com.nuvio.app.features.home.shelves
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.painter.Painter
+import coil3.compose.AsyncImagePainter
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
@@ -150,6 +153,9 @@ internal object ShelfHomeMemory {
 
     /** The title id and the window bounds of the title block's logo (Logos view only). */
     var shownLogo: Pair<String, Rect>? = null
+
+    /** The backdrop url and its decoded picture, as last drawn by the frame (the page draws it under its own load). */
+    var shownArtPainter: Pair<String, Painter>? = null
 
     /** For the page: the title id and the backdrop it opens on. */
     var detailsArt: Pair<String, String?>? = null
@@ -832,7 +838,14 @@ internal fun ShelfHome(
                     animationSpec = tween(ShelfMotion.ART_FADE_MS),
                     modifier = Modifier.fillMaxSize(),
                     label = "shelfArt",
-                ) { frame -> ShelfArt(frame.card, frame.backdrop, nowMinute) }
+                ) { frame ->
+                    ShelfArt(
+                        frame.card,
+                        frame.backdrop,
+                        nowMinute,
+                        onFanartPainter = { painter -> frame.backdrop?.let { ShelfHomeMemory.shownArtPainter = it to painter } },
+                    )
+                }
             }
 
             // The scrims: from the left, where the words are, and along the bottom, where the row is: a band that
@@ -1301,7 +1314,15 @@ internal fun scrimOf(palette: ShelfPalette, alpha: Float): Color =
  * backdrop still leaves a picture (never black). Nothing at all (no poster either): a soft accent wash.
  */
 @Composable
-internal fun ShelfArt(card: ShelfCard?, fanart: String?, nowMinute: Int) {
+internal fun ShelfArt(
+    card: ShelfCard?,
+    fanart: String?,
+    nowMinute: Int,
+    /** fork:shelf-details motion - told the decoded picture once [fanart] has drawn, for the page's hand-off. */
+    onFanartPainter: ((Painter) -> Unit)? = null,
+    /** fork:shelf-details motion - the home's already-decoded picture, drawn under [fanart] while it loads (no flash). */
+    underlay: Painter? = null,
+) {
     val palette = LocalShelfPalette.current
     if (palette.backdropAlpha <= 0f) return
     Box(Modifier.fillMaxSize().alpha(palette.backdropAlpha)) {
@@ -1330,11 +1351,20 @@ internal fun ShelfArt(card: ShelfCard?, fanart: String?, nowMinute: Int) {
             )
         }
         if (fanart != null) {
+            if (underlay != null) {
+                Image(
+                    painter = underlay,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             NuvioAsyncImage(
                 model = fanart,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
+                onSuccess = onFanartPainter?.let { report -> { state: AsyncImagePainter.State.Success -> report(state.painter) } },
             )
         }
     }

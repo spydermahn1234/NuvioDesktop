@@ -131,6 +131,9 @@ internal fun ShelfDetailsScreen(
     val handoff = remember(type, id) { ShelfHomeMemory.takeDetailsHandoff(id) }
     val handoffCard: ShelfCard.Meta? = handoff?.card
     val handoffArt: Pair<String, String?>? = handoff?.art
+    val handoffPainter = remember(type, id) {
+        ShelfHomeMemory.shownArtPainter?.takeIf { handoffArt != null && it.first == handoffArt.second }
+    }
     val handoffLogo: ShelfMotionRect? = remember(handoff) { handoff?.logo?.toMotionRect() }
     // The home's card until the record arrives, so the art and logo are there from the first frame.
     val artCard: ShelfCard? = card ?: handoffCard
@@ -450,7 +453,11 @@ internal fun ShelfDetailsScreen(
                 animationSpec = tween(900),
                 modifier = Modifier.fillMaxSize(),
                 label = "shelfDetailsArt",
-            ) { backdrop -> ShelfArt(artCard, backdrop, nowMinute) }
+            ) { backdrop ->
+                // The home's decoded picture under this one's load, so the first frames are never empty (the flash).
+                val underlay = handoffPainter?.takeIf { it.first == backdrop }?.second
+                ShelfArt(artCard, backdrop, nowMinute, underlay = underlay)
+            }
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(
