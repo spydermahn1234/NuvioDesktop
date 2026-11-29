@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.watchprogress.WatchProgressClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +23,10 @@ object PlayerBedtime {
     @kotlin.concurrent.Volatile
     private var carriedFor: String? = null
 
+    /** When [carryTo] ran (epoch ms); the carry lapses [PlayerBedtimeRules.CARRY_WINDOW_MS] after it. */
+    @kotlin.concurrent.Volatile
+    private var carriedAtMs: Long = 0L
+
     fun set(on: Boolean) {
         _armed.value = on
         if (!on) carriedFor = null
@@ -29,7 +34,10 @@ object PlayerBedtime {
 
     /** The open player is about to close only to reopen on another episode of [parentMetaId]: keep Bedtime for it. */
     fun carryTo(parentMetaId: String) {
-        if (_armed.value) carriedFor = parentMetaId
+        if (_armed.value) {
+            carriedAtMs = WatchProgressClock.nowEpochMs()
+            carriedFor = parentMetaId
+        }
     }
 
     /** A player closed. */
@@ -38,10 +46,10 @@ object PlayerBedtime {
     }
 
     /** A player opened on [parentMetaId]. */
-    fun playerOpened(parentMetaId: String) {
+    fun playerOpened(parentMetaId: String, nowMs: Long = WatchProgressClock.nowEpochMs()) {
         val carried = carriedFor
         carriedFor = null
-        if (!PlayerBedtimeRules.keepOnOpen(_armed.value, carried, parentMetaId)) set(false)
+        if (!PlayerBedtimeRules.keepOnOpen(_armed.value, carried, parentMetaId, nowMs - carriedAtMs)) set(false)
     }
 }
 
@@ -50,6 +58,13 @@ internal object PlayerBedtimeRules {
     /** Kept on close only while armed and handed on to a reopen ([PlayerBedtime.carryTo]). */
     fun keepOnClose(armed: Boolean, carriedFor: String?): Boolean = armed && carriedFor != null
 
-    /** Kept on open only when the closed player handed it to this same show. */
-    fun keepOnOpen(armed: Boolean, carriedFor: String?, openingFor: String): Boolean = armed && carriedFor == openingFor
+    /**
+     * A carry is only good for the reopen it was made for: long enough to pick a source, so backing out of the streams
+     * screen can't leave Bedtime waiting for the same show days later.
+     */
+    const val CARRY_WINDOW_MS: Long = 5 * 60 * 1000L
+
+    /** Kept on open only when the closed player handed it to this same show, at most [CARRY_WINDOW_MS] ago. */
+    fun keepOnOpen(armed: Boolean, carriedFor: String?, openingFor: String, sinceCarryMs: Long): Boolean =
+        armed && carriedFor == openingFor && sinceCarryMs in 0..CARRY_WINDOW_MS
 }
