@@ -636,6 +636,15 @@ Settings > Pre-show > The Auditorium on, hall Modern big screen. New switches: A
 - [ ] People walk in at a believable pace, and latecomers keep coming in (crouched, some with torches) through the trivia and trailers, not all at the start
 - [ ] The tall person in front covers the bottom of the picture as the curtains open, then sinks out of the way before the trailers; latecomers with torches come in during the trailers; at a film's natural end everyone files out (a few stay for an after-credits film like a Marvel one)
 
+## The Auditorium: the extras (Nov 29)
+
+Settings > Pre-show > The Auditorium: the new switches are all on by default.
+
+- [ ] (must) During the trailers the hall and the audience take the trailer's colours and brightness (a red scene reddens the walls, an explosion lights the room), the trailers still play smoothly, and the art-light bulbs follow the screen
+- [ ] (must) The audience reacts during the trailers (a flinch at a jump scare, a gasp, laughter in a comedy) and applauds at the end of a well-rated film, without spamming
+- [ ] (must) Choosing a seat (arrows during the doors, or Nuvio Remote's seating plan) redraws the hall from that seat, and the trailers still sit exactly on the drawn screen through the glide into the film
+- [ ] Each film leaves a ticket stub (torn at the door) and Your ticket stubs shows the box; nuvio.log says whether the crowd got 5.1/7.1 or stereo, and footsteps and applause move around you
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

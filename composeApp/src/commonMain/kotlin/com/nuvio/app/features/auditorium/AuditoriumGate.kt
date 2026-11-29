@@ -255,6 +255,12 @@ fun auditoriumGate(
     LaunchedEffect(launchKey) {
         if (state.opens) recordHallStub(launchKey, launch, state.theme, state.crowd) { state.crowdChoice?.size }
     }
+    // fork:auditorium stubs - the stub keeps the seat you chose (once it is recorded; every change after).
+    LaunchedEffect(launchKey) {
+        val seats = state.seats ?: return@LaunchedEffect
+        TicketStubsRepository.state.first { TicketStubsRepository.stubFor(launchKey) != null }
+        snapshotFlow { seats.seat }.collect { TicketStubsRepository.setSeat(launchKey, it) }
+    }
 
     // fork:auditorium crowd - the film's TMDB facts size the crowd, if they are back in time; otherwise it is sized
     // without them. The load carries on either way, so the closing finds them in the cache.
