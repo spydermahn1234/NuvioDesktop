@@ -138,6 +138,35 @@ class AuditoriumSettingsTest {
         assertEquals(AuditoriumSettings(crowdSound = false), AuditoriumSettingsRepository.state.value)
     }
 
+    // fork:auditorium screen-light
+    @Test
+    fun screenLightSwitchesDefaultOnAndRoundTrip() {
+        val d = AuditoriumSettings()
+        assertTrue(d.screenLight)
+        assertTrue(d.roomFollowsScreen)
+        // A store from before the screen light loads with both on.
+        AuditoriumSettingsRepository.load("""{"enabled":true,"crowd":false}""")
+        assertTrue(AuditoriumSettingsRepository.state.value.screenLight)
+        assertTrue(AuditoriumSettingsRepository.state.value.roomFollowsScreen)
+
+        var saved: String? = null
+        var saves = 0
+        AuditoriumSettingsRepository.persist = { saved = it; saves++ }
+        AuditoriumSettingsRepository.setScreenLight(false)
+        AuditoriumSettingsRepository.setRoomFollowsScreen(false)
+        assertEquals(2, saves)
+        val payload = assertNotNull(saved)
+        assertTrue(payload.contains("\"screenLight\":false"), payload)
+        assertTrue(payload.contains("\"roomFollowsScreen\":false"), payload)
+        AuditoriumSettingsRepository.persist = null
+        AuditoriumSettingsRepository.load("{}")
+        AuditoriumSettingsRepository.load(payload)
+        assertEquals(
+            AuditoriumSettings(enabled = true, crowd = false, screenLight = false, roomFollowsScreen = false),
+            AuditoriumSettingsRepository.state.value,
+        )
+    }
+
     @Test
     fun loadingDoesNotPersist() {
         var saves = 0

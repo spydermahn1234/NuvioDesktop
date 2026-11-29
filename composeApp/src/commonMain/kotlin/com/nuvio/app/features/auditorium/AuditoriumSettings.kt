@@ -43,6 +43,10 @@ data class AuditoriumSettings(
     val crowdSound: Boolean = true,
     /** Someone tall sits in front of you (and slouches down when the film starts). Only with [crowd]. */
     val obstruct: Boolean = true,
+    /** fork:auditorium screen-light - the hall, the haze, the beam and the crowd take the colour and brightness of what is on the screen. */
+    val screenLight: Boolean = true,
+    /** fork:auditorium screen-light - during the pre-show the art lights' bulbs follow the screen (only with art bulbs set up). */
+    val roomFollowsScreen: Boolean = true,
 )
 
 object AuditoriumSettingsRepository {
@@ -72,4 +76,6 @@ object AuditoriumSettingsRepository {
     fun setCrowd(value: Boolean) = change { it.copy(crowd = value) }
     fun setCrowdSound(value: Boolean) = change { it.copy(crowdSound = value) }
     fun setObstruct(value: Boolean) = change { it.copy(obstruct = value) }
+    fun setScreenLight(value: Boolean) = change { it.copy(screenLight = value) } // fork:auditorium screen-light
+    fun setRoomFollowsScreen(value: Boolean) = change { it.copy(roomFollowsScreen = value) } // fork:auditorium screen-light
 }

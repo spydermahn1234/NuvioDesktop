@@ -2916,6 +2916,9 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("auditorium-crowd", "An audience", "An audience fills the hall before the film, latecomers creep in during the trailers and people file out at the end.", "The Auditorium"),
             PlaybackSearchRow("auditorium-crowd-sound", "Crowd murmur", "Crowd murmur that hushes when the lights go down.", "The Auditorium"),
             PlaybackSearchRow("auditorium-obstruct", "Someone tall in front", "Someone tall sits in front of you in the hall.", "The Auditorium"),
+            // fork:auditorium screen-light
+            PlaybackSearchRow("auditorium-screen-light", "The screen lights the hall", "The hall and the audience take the colour and brightness of what is on the screen.", "The Auditorium"),
+            PlaybackSearchRow("auditorium-room-follows", "Room lights follow the screen", "Your art lights take the screen's colour during the trailers.", "The Auditorium"),
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Preshow,

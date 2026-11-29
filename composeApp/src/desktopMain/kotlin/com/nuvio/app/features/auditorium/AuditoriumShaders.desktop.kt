@@ -72,6 +72,7 @@ uniform float ambient;
 uniform float3 ambientTint;
 uniform float spill;
 uniform float3 spillTint;
+uniform float3 spillTintR;
 uniform float stage;
 uniform float3 stageTint;
 uniform float2 stageCenter;
@@ -93,7 +94,9 @@ half4 main(float2 p) {
     float2 q = abs(p - c) - screenSize * 0.5;
     float outside = length(max(q, float2(0.0)));
     float dd = outside / max(screenSize.y, 1.0);
-    light += spillTint * (spill / (1.0 + 7.0 * dd * dd));
+    // fork:auditorium screen-light - the left wall takes spillTint, the right spillTintR (the same tint without it).
+    float side = smoothstep(screenPos.x - screenSize.x * 0.25, screenPos.x + screenSize.x * 1.25, p.x);
+    light += mix(spillTint, spillTintR, side) * (spill / (1.0 + 7.0 * dd * dd));
 
     float2 sv = (p - stageCenter) / max(stageRadius, float2(1.0));
     light += stageTint * (stage * exp(-dot(sv, sv) * 1.3));
@@ -378,6 +381,7 @@ private data class LightMapBrush(val map: AuditoriumLightMap) : ShaderBrush() {
         b.color3("ambientTint", m.ambientTint)
         b.uniform("spill", m.spill)
         b.color3("spillTint", m.spillTint)
+        b.color3("spillTintR", m.spillTintRight ?: m.spillTint) // fork:auditorium screen-light
         b.uniform("stage", m.stage)
         b.color3("stageTint", m.stageTint)
         b.uniform("stageCenter", m.stageArea.center.x, m.stageArea.center.y)

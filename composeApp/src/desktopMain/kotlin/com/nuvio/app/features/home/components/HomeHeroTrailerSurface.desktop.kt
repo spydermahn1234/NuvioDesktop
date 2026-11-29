@@ -148,6 +148,16 @@ actual fun HomeHeroTrailerSurface(
         onDispose { controller.dispose() }
     }
 
+    // fork:auditorium screen-light - the pre-show's trailer, so the hall around it can sample its picture.
+    DisposableEffect(controller, preshow) {
+        if (preshow) com.nuvio.app.features.auditorium.ScreenFrameGrabber.trailer = controller
+        onDispose {
+            if (com.nuvio.app.features.auditorium.ScreenFrameGrabber.trailer === controller) {
+                com.nuvio.app.features.auditorium.ScreenFrameGrabber.trailer = null
+            }
+        }
+    }
+
     // The trailer surface is passive: it never takes OS keyboard focus (the native container
     // refuses mouse activation and the WebView2 bounces any focus it grabs — see player_bridge.cpp),
     // so the Compose home root stays the sole keyboard owner and handles all navigation itself.

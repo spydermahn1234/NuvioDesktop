@@ -13,7 +13,7 @@ import com.nuvio.app.features.auditorium.AuditoriumThemeChoice
 @Composable
 internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
     val settings by AuditoriumSettingsRepository.state.collectAsStateWithLifecycle()
-    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct")) {
+    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct", "auditorium-screen-light", "auditorium-room-follows")) {
         SettingsSwitchRow(
             title = "The Auditorium",
             description = "Pressing Play on a film opens a cinema hall: the house lights dim, the curtains part and " +
@@ -70,6 +70,28 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
                 isTablet = isTablet,
                 onSelected = AuditoriumSettingsRepository::setLength,
             )
+            // fork:auditorium screen-light
+            SettingsGroupDivider(isTablet)
+            SettingsSwitchRow(
+                title = "The screen lights the hall",
+                description = "The walls, the haze, the projector beam and the audience take the colour and " +
+                    "brightness of what is on the screen: a dark scene dims the hall, an explosion lights it up.",
+                checked = settings.screenLight,
+                isTablet = isTablet,
+                onCheckedChange = AuditoriumSettingsRepository::setScreenLight,
+            )
+            if (settings.screenLight) {
+                SettingsGroupDivider(isTablet)
+                SettingsSwitchRow(
+                    title = "Room lights follow the screen",
+                    description = "During the trailers, the lights chosen under Lights > Follow the home's art " +
+                        "slowly take the screen's colour, and go back to how they were when the film starts. Does " +
+                        "nothing without those lights set up.",
+                    checked = settings.roomFollowsScreen,
+                    isTablet = isTablet,
+                    onCheckedChange = AuditoriumSettingsRepository::setRoomFollowsScreen,
+                )
+            }
             // fork:auditorium crowd
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(

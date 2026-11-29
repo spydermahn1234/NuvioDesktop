@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter // fork:auditorium screen-light
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
@@ -569,9 +570,10 @@ internal fun crowdLightAt(map: AuditoriumLightMap, w: Float, h: Float, x: Float,
     val qy = max(abs(y - s.center.y) - s.height / 2f, 0f)
     val dd = sqrt(qx * qx + qy * qy) / max(s.height, 1f)
     val spill = map.spill * 0.22f / (1f + 7f * dd * dd)
-    r += map.spillTint.red * spill
-    g += map.spillTint.green * spill
-    b += map.spillTint.blue * spill
+    val spillTint = spillTintAt(map, x) // fork:auditorium screen-light
+    r += spillTint.red * spill
+    g += spillTint.green * spill
+    b += spillTint.blue * spill
     val st = map.stageArea
     val svx = (x - st.center.x) / max(st.width / 2f, 1f)
     val svy = (y - st.center.y) / max(st.height / 2f, 1f)
@@ -638,6 +640,9 @@ internal class CrowdDraw(
     /** The hall's shaped house light (as the light map uses it) and the picture's level, 0..1. */
     val house: Float,
     val picture: Float,
+    /** fork:auditorium screen-light - the screen's light on the rims: their strength and colour (null: as before). */
+    val rimGain: Float = 1f,
+    val rimFilter: ColorFilter? = null,
 ) {
     private val figs: List<CrowdFig> = buildFigs()
 
@@ -735,7 +740,7 @@ internal class CrowdDraw(
      */
     fun drawLight(scope: DrawScope, map: AuditoriumLightMap, drawRowRims: DrawScope.(Int) -> Unit) = with(scope) {
         val g = geometry
-        val rimBase = 0.35f * picture + 0.10f * house
+        val rimBase = (0.35f * picture + 0.10f * house) * rimGain // fork:auditorium screen-light
         guarded {
             for (s in -1..g.maxSlot) {
                 for (f in figs) {
@@ -904,7 +909,7 @@ internal class CrowdDraw(
             clipPath(path, ClipOp.Difference)
             translate(-dx, -dy)
         }) {
-            drawRect(brush, topLeft = area.topLeft, size = area.size, alpha = alpha, blendMode = BlendMode.Plus)
+            drawRect(brush, topLeft = area.topLeft, size = area.size, alpha = alpha, colorFilter = rimFilter, blendMode = BlendMode.Plus) // fork:auditorium screen-light
         }
     }
 

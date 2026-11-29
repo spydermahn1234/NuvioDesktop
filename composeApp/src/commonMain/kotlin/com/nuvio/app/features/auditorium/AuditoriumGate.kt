@@ -355,6 +355,15 @@ private fun HallGateScreen(
             }
         }
     }
+    // fork:auditorium screen-light - what is on the hall's screen lights the hall (and, in the pre-show, the room).
+    val lightSettings = remember(launchKey) { AuditoriumSettingsRepository.state.value }
+    val screenLight = rememberAuditoriumScreenLight(
+        launchKey = launchKey,
+        enabled = lightSettings.screenLight,
+        roomFollows = lightSettings.roomFollowsScreen,
+        artUrl = state.artUrl,
+        preshowOnScreen = { state.stage == HallStage.Preshow },
+    )
     val focus = remember(launchKey) { FocusRequester() }
     // Focus on the hall, so its keys land; again after the pre-show (whose own box held focus) leaves the screen.
     LaunchedEffect(launchKey, stage) {
@@ -391,7 +400,7 @@ private fun HallGateScreen(
         val screenContent: (@Composable () -> Unit)? =
             if (stage == HallStage.Preshow && frame.camera == 0f && frame.curtain == 1f) preshowOnScreen else null
         if (state.crowd) {
-            HallWithCrowd(state = state, clock = crowdClock, frame = frame, screenContent = screenContent) // fork:auditorium crowd
+            HallWithCrowd(state = state, clock = crowdClock, frame = frame, screenContent = screenContent, screenLight = screenLight.value) // fork:auditorium crowd, screen-light
         } else {
             AuditoriumHall(
                 frame = frame,
@@ -399,6 +408,7 @@ private fun HallGateScreen(
                 title = state.title,
                 artUrl = state.artUrl,
                 modifier = Modifier.fillMaxSize(),
+                screenLight = screenLight.value, // fork:auditorium screen-light
                 screenContent = screenContent,
             )
         }
@@ -415,6 +425,7 @@ private fun HallWithCrowd(
     clock: CrowdClock,
     frame: AuditoriumFrame,
     screenContent: (@Composable () -> Unit)?,
+    screenLight: ScreenLight? = null, // fork:auditorium screen-light
 ) {
     val choice = state.crowdChoice
     val moment = if (choice != null) state.crowdMoment(clock, frame, videoOnScreen = screenContent != null) else null
@@ -437,6 +448,7 @@ private fun HallWithCrowd(
         artUrl = state.artUrl,
         modifier = Modifier.fillMaxSize(),
         crowd = scene,
+        screenLight = screenLight, // fork:auditorium screen-light
         screenContent = screenContent,
     )
 }
