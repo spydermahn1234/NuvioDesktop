@@ -612,6 +612,12 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 
 ## Shelf home, right-click on logos (Nov 29)
 
+## Shelf home, colour-aware type (Nov 29)
+
+- [ ] (must) On a title with a white or light-grey backdrop top right (My Wife and Kids, The Rehearsal), the clock and the lines under it turn near-black and read clearly; moving to a dark backdrop they ease back to white
+- [ ] The breadcrumb (HOME / CONTINUE WATCHING) stays white on dark art and only turns dark over a very light picture
+- [ ] The LIGHTS and THEME lines are gone from under the clock, and the row header reads just "CONTINUE WATCHING" in Logos (no "· VIEW AS LOGOS"); the theme tune and the lights still work as before
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

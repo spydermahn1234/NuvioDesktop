@@ -559,8 +559,8 @@ internal fun ShelfHome(
     val artIsLive = ShelfLiveRules.isLive(artCard)
     val liveBackdrop = rememberShelfLiveBackdrop(ShelfLiveRules.ref(artCard)?.let(liveCards::get))
     val shownBackdrop = if (artIsLive) liveBackdrop else art.backdrop
-    // fork:shelf-home v3 - the focused show's theme, quietly (ShelfThemeTunes.kt).
-    val themePlaying = ShelfThemeTune(
+    // fork:shelf-home v3 - the focused show's theme, quietly (ShelfThemeTunes.kt). No status line since Nov 29.
+    ShelfThemeTune(
         card = artCard,
         active = extras.themeTunes && (browsing || idle) && !covered,
     )
@@ -582,7 +582,6 @@ internal fun ShelfHome(
         }
     }
     DisposableEffect(Unit) { onDispose { ShelfArtLights.release() } }
-    val artLit by ShelfArtLights.lit.collectAsStateWithLifecycle()
     // fork:phone-remote shelf-home - the phone's mirror (v3 phase 9): what the home shows, and the phone's taps.
     val artUrlForPhone = shownBackdrop ?: artCard?.posterUrl()
     val remoteScreen = remember(mode, contentTabs, tab, rowIndex, cards, cardIndex, viewMode, artUrlForPhone, nowMinute, covered, inTopBar, editorOpen) {
@@ -837,6 +836,16 @@ internal fun ShelfHome(
                 modifier = Modifier.fillMaxSize(),
                 topInset = topShift,
             )
+            // fork:shelf-home text-tone - the clock's and the breadcrumb's ink from the art under them (ShelfTextTone.kt):
+            // near-black over a light picture, white otherwise. Off over a playing trailer or channel, and in Paper.
+            val (crumbInk, clockInk) = rememberShelfTextInks(
+                imageUrl = if (artIsLive) liveBackdrop else shownBackdrop ?: artCard?.posterUrl(),
+                enabled = palette.backdropAlpha > 0f && !trailer.showing && !liveShowing,
+                light = ink,
+                viewWidth = maxWidth.value,
+                viewHeight = maxHeight.value,
+                areas = ShelfTextAreas,
+            ).map { it.value }
 
             // ---- Browse ----
             if (browseAlpha > 0f) {
@@ -851,7 +860,7 @@ internal fun ShelfHome(
                             (tab?.title ?: "").uppercase(),
                             fontSize = 17.sp,
                             letterSpacing = 4.76.sp,
-                            color = ink.copy(alpha = 0.8f),
+                            color = crumbInk.copy(alpha = 0.8f),
                             maxLines = 1,
                         )
                         if (shelf != null) {
@@ -861,7 +870,7 @@ internal fun ShelfHome(
                                     title.uppercase(),
                                     fontSize = 17.sp,
                                     letterSpacing = 4.76.sp,
-                                    color = ink,
+                                    color = crumbInk,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.widthIn(max = 1200.dp),
@@ -1003,10 +1012,11 @@ internal fun ShelfHome(
                 nowMinute = nowMinute,
                 hourSize = 44,
                 minuteSize = 34,
-                color = ink,
+                color = clockInk,
                 modifier = Modifier.align(Alignment.TopEnd).padding(end = 96.dp, top = 52.dp + topShift).alpha(1f - galleryAlpha),
             )
-            // fork:shelf-home v3 - quiet status lines under the clock (bedtime now; trailer, theme and lights later).
+            // fork:shelf-home v3 - quiet status lines under the clock: bedtime, live and trailer (lights and theme
+            // lines dropped Nov 29 2026 for a cleaner look).
             Column(
                 modifier = Modifier.align(Alignment.TopEnd).padding(end = 96.dp, top = 120.dp + topShift).alpha((1f - galleryAlpha) * browseAlpha),
                 horizontalAlignment = Alignment.End,
@@ -1017,38 +1027,20 @@ internal fun ShelfHome(
                         ShelfEveningRules.bedLine(tonightSettings.bedMinuteOfDay, nowMinute),
                         fontSize = 14.sp,
                         letterSpacing = 3.64.sp,
-                        color = ink.copy(alpha = 0.7f),
+                        color = clockInk.copy(alpha = 0.7f),
                         maxLines = 1,
                     )
-                }
-                artLit?.let { lit ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(10.dp).background(lit.color, androidx.compose.foundation.shape.CircleShape))
-                        Text(
-                            "LIGHTS · ${lit.name.uppercase()}",
-                            fontSize = 14.sp,
-                            letterSpacing = 3.64.sp,
-                            color = ink.copy(alpha = 0.7f),
-                            maxLines = 1,
-                        )
-                    }
                 }
                 if (liveShowing) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Box(Modifier.size(8.dp).background(Color(0xFFE5484D), androidx.compose.foundation.shape.CircleShape))
-                        Text("LIVE · MUTED", fontSize = 14.sp, letterSpacing = 3.64.sp, color = ink.copy(alpha = 0.75f), maxLines = 1)
+                        Text("LIVE · MUTED", fontSize = 14.sp, letterSpacing = 3.64.sp, color = clockInk.copy(alpha = 0.75f), maxLines = 1)
                     }
                 }
                 if (trailer.showing) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Box(Modifier.size(8.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
-                        Text("TRAILER · MUTED", fontSize = 14.sp, letterSpacing = 3.64.sp, color = ink.copy(alpha = 0.75f), maxLines = 1)
-                    }
-                }
-                if (themePlaying) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("♪", fontSize = 18.sp, color = accent, maxLines = 1)
-                        Text("THEME · QUIET", fontSize = 14.sp, letterSpacing = 3.64.sp, color = ink.copy(alpha = 0.7f), maxLines = 1)
+                        Text("TRAILER · MUTED", fontSize = 14.sp, letterSpacing = 3.64.sp, color = clockInk.copy(alpha = 0.75f), maxLines = 1)
                     }
                 }
             }
@@ -1216,6 +1208,9 @@ private val BrowseKeys = setOf(
     Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown,
     Key.I, Key.V, Key.Menu,
 )
+
+/** fork:shelf-home text-tone - the areas whose ink follows the art: the breadcrumb, then the clock and its lines. */
+private val ShelfTextAreas = listOf(ShelfToneRules.CRUMB, ShelfToneRules.CLOCK)
 
 private fun scrimOf(palette: ShelfPalette, alpha: Float): Color =
     // Dark uses the mockups' near-black; Paper keeps its own page colour.
@@ -1423,7 +1418,7 @@ private fun RowArea(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                view.title.uppercase() + if (logos) " · VIEW AS LOGOS" else "",
+                view.title.uppercase(),
                 fontSize = 15.sp,
                 letterSpacing = 4.2.sp,
                 color = ink.copy(alpha = 0.75f),
