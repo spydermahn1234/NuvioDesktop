@@ -262,15 +262,17 @@ private fun CreditTile(person: ShelfCreditTile, focused: Boolean, modifier: Modi
     val palette = LocalShelfPalette.current
     val ink = palette.ink
     val alpha by animateFloatAsState(if (focused) 1f else DIM_ALPHA, tween(FOCUS_MS))
-    val portrait by animateFloatAsState(if (focused) 1f else 0f, tween(220))
+    val grey = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
     Column(modifier.width(CREDIT_WIDTH)) {
-        // The portrait's room is kept on every tile, so the row never jumps when the focus moves.
-        Box(Modifier.size(PORTRAIT_W, PORTRAIT_H).alpha(portrait).background(palette.tile)) {
+        // Every tile shows its portrait (Nick, Nov 29): the focused one in colour, the rest dimmed in black and
+        // white, as the episode stills are. Same size on every tile, so the row never moves.
+        Box(Modifier.size(PORTRAIT_W, PORTRAIT_H).alpha(alpha).background(palette.tile)) {
             if (!person.photoUrl.isNullOrBlank()) {
                 NuvioAsyncImage(
                     model = person.photoUrl,
                     contentDescription = person.name,
                     contentScale = ContentScale.Crop,
+                    colorFilter = if (focused) null else grey,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
