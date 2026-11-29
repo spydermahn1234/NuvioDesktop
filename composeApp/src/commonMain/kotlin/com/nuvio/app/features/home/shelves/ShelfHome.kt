@@ -112,6 +112,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.geometry.Size as ComposeSize
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -479,6 +486,10 @@ internal fun ShelfHome(
     val homeLayer = rememberGraphicsLayer()
     val snapshotScope = rememberCoroutineScope()
     var openingDetails by remember { mutableStateOf(false) }
+    // The snapshots are taken inside the frame's own draw, straight after the layers are recorded (see the home's
+    // drawWithContent), never replayed later from a coroutine: that crashed skiko natively (access violation in
+    // RenderNode.drawInto, 29 Nov) when something the old recording pointed at was gone or on the D3D render thread.
+    val snapshotRequest = remember { ShelfSnapshotRequest() }
 
     // ---- Actions. ----
     fun openCard(card: ShelfCard) {
@@ -493,22 +504,15 @@ internal fun ShelfHome(
                 if (openingDetails) return
                 openingDetails = true
                 snapshotScope.launch {
-                    val snapshot = try {
-                        artLayer.toImageBitmap()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Throwable) {
-                        null
-                    }
-                    ShelfHomeMemory.detailsSnapshot = snapshot?.let { card.item.id to it }
+                    val request = CompletableDeferred<ShelfSnapshots>()
+                    snapshotRequest.pending = request
+                    snapshotRequest.serial++
+                    // One frame is normally enough; if the window is not drawing, open without the cover.
+                    val shots = withTimeoutOrNull(ShelfSnapshotRequest.WAIT_MS) { request.await() }
+                    snapshotRequest.pending = null
+                    ShelfHomeMemory.detailsSnapshot = shots?.art?.let { card.item.id to it }
                     // The whole home over the navigation's switch (ShelfTransitionCover): no black frame between.
-                    val whole = try {
-                        homeLayer.toImageBitmap()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Throwable) {
-                        null
-                    }
+                    val whole = shots?.whole
                     val bounds = ShelfHomeMemory.homeBounds
                     if (whole != null && bounds != null) ShelfTransitionCover.show(whole, bounds)
                     openingDetails = false
@@ -826,8 +830,15 @@ internal fun ShelfHome(
                 // fork:shelf-details motion - the whole frame, kept for the cover over the switch to a title's page.
                 .onGloballyPositioned { ShelfHomeMemory.homeBounds = it.boundsInWindow() }
                 .drawWithContent {
+                    // Read so a snapshot request redraws this frame.
+                    val wanted = snapshotRequest.serial
                     homeLayer.record { this@drawWithContent.drawContent() }
                     drawLayer(homeLayer)
+                    val pending = snapshotRequest.pending
+                    if (wanted > 0 && pending != null && !pending.isCompleted) {
+                        // Both layers are this frame's own recordings here, so everything they draw is alive.
+                        pending.complete(ShelfSnapshots(art = rasterize(artLayer), whole = rasterize(homeLayer)))
+                    }
                 }
                 .background(palette.page)
                 .keyLayer("ShelfHome", active = browsing) { rootFocus.requestFocusLogged() }
@@ -1655,4 +1666,35 @@ private fun RowArea(
             )
         }
     }
+}
+
+/** fork:shelf-details motion - OK's request for the home's pictures, answered by the next frame's draw. */
+internal class ShelfSnapshotRequest {
+    var serial by mutableIntStateOf(0)
+    var pending: CompletableDeferred<ShelfSnapshots>? = null
+
+    companion object {
+        const val WAIT_MS = 250L
+    }
+}
+
+internal class ShelfSnapshots(val art: ImageBitmap?, val whole: ImageBitmap?)
+
+/** A layer drawn into a fresh bitmap, synchronously, during the frame that just recorded it. Null on any failure. */
+private fun DrawScope.rasterize(layer: GraphicsLayer): ImageBitmap? = try {
+    val w = layer.size.width
+    val h = layer.size.height
+    if (w <= 0 || h <= 0) {
+        null
+    } else {
+        val image = ImageBitmap(w, h)
+        CanvasDrawScope().draw(this, layoutDirection, ComposeCanvas(image), ComposeSize(w.toFloat(), h.toFloat())) {
+            drawLayer(layer)
+        }
+        image
+    }
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: Throwable) {
+    null
 }
