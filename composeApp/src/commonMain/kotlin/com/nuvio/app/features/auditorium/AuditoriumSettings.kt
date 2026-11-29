@@ -43,6 +43,11 @@ data class AuditoriumSettings(
     val crowdSound: Boolean = true,
     /** Someone tall sits in front of you (and slouches down when the film starts). Only with [crowd]. */
     val obstruct: Boolean = true,
+    /**
+     * fork:auditorium surround - the crowd on 5.1/7.1 when the output offers it (sides and rears, footsteps around
+     * you); off, or on a stereo output, the stereo crowd as before. Only with [crowdSound].
+     */
+    val surroundCrowd: Boolean = true,
 )
 
 object AuditoriumSettingsRepository {
@@ -72,4 +77,5 @@ object AuditoriumSettingsRepository {
     fun setCrowd(value: Boolean) = change { it.copy(crowd = value) }
     fun setCrowdSound(value: Boolean) = change { it.copy(crowdSound = value) }
     fun setObstruct(value: Boolean) = change { it.copy(obstruct = value) }
+    fun setSurroundCrowd(value: Boolean) = change { it.copy(surroundCrowd = value) } // fork:auditorium surround
 }

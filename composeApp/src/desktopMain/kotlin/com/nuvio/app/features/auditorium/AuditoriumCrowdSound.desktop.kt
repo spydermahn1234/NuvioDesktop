@@ -5,6 +5,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.storage.DesktopStorage
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
@@ -28,6 +29,13 @@ import javax.sound.sampled.SourceDataLine
  * out over [FADE_OUT_SECONDS], after which it closes the line and ends. A [start] during that fade cancels it; a
  * [start] after the thread has ended starts a new one. If no line can be opened the problem is logged once and the hall
  * is silent.
+ *
+ * fork:auditorium surround - with the `surroundCrowd` setting on, the line is opened as 7.1 (8 channels, then 6 for 5.1)
+ * when the default output offers it, else stereo exactly as before; decided once per line and logged. On 5.1/7.1 the
+ * recording plays as two or three loops at their own offsets (decorrelated) to the sides and rears, a little in the
+ * fronts and nothing in the centre or LFE ([CrowdBedRules]); the synth's seat sounds are panned around you; and the
+ * walking latecomers ([AuditoriumCrowdSpace]) step past behind and beside you. [react] queues a reaction
+ * ([ReactionSoundSynth], or the user's `gasp.wav`/`laugh.wav`/`applause.wav` beside `crowd.wav`) into the same line.
  */
 internal actual object AuditoriumCrowdSound {
     private val log = Logger.withTag("Auditorium")
@@ -88,6 +96,63 @@ internal actual object AuditoriumCrowdSound {
 
     /** fork:auditorium reactions - contract stub: the surround work mixes the real reaction sounds in. */
     actual fun react(kind: CrowdReactionKind, strength: Float) {
+        // fork:auditorium surround - never blocks: queued for the sound thread, ignored when nothing is playing.
+        try {
+            if (!accepting) return
+            if (reactions.size >= MAX_QUEUED) return
+            reactions.offer(QueuedReaction(kind, if (strength.isNaN()) 0.5f else strength.coerceIn(0f, 1f)))
+        } catch (_: Throwable) {
+        }
+    }
+
+    // fork:auditorium surround - reactions waiting for the sound thread, and whether a line is playing to take them.
+    private class QueuedReaction(val kind: CrowdReactionKind, val strength: Float)
+    private val reactions = ConcurrentLinkedQueue<QueuedReaction>()
+    @Volatile private var accepting = false
+    private const val MAX_QUEUED = 8
+    @Volatile private var choiceLogged: String? = null
+
+    /** The user's own reaction recordings, by kind, read on the sound thread before the line opens. */
+    private val reactionFiles = mapOf(
+        CrowdReactionKind.Gasp to "gasp.wav",
+        CrowdReactionKind.Laugh to "laugh.wav",
+        CrowdReactionKind.Applause to "applause.wav",
+    )
+    private val reactionClipLock = Any()
+    /** Under [reactionClipLock]: file key (path, size, time) -> its clip, or null for one that failed. */
+    private val reactionClips = HashMap<String, CrowdClip?>()
+
+    /** The user's recordings of the reactions that have one, decoded once per file version. Never throws. */
+    private fun reactionOverrides(): Map<CrowdReactionKind, CrowdClip> {
+        val found = HashMap<CrowdReactionKind, CrowdClip>()
+        val folder = runCatching { overrideFile()?.parent }.getOrNull() ?: return found
+        for ((kind, name) in reactionFiles) {
+            try {
+                val file = folder.resolve(name)
+                if (!Files.isRegularFile(file)) continue
+                val key = "$file:${Files.size(file)}:${Files.getLastModifiedTime(file).toMillis()}"
+                val clip = synchronized(reactionClipLock) {
+                    if (reactionClips.containsKey(key)) {
+                        reactionClips[key]
+                    } else {
+                        val decoded = try {
+                            require(Files.size(file) <= MAX_FILE_BYTES) { "file too big" }
+                            CrowdWav.decode(Files.readAllBytes(file), minSeconds = 0.2f).also {
+                                runCatching { log.i { "Crowd reaction: your $name (${it.seconds} s)" } }
+                            }
+                        } catch (error: Throwable) {
+                            runCatching { log.w(error) { "Could not use your $name: ${error.message}; synthesising it" } }
+                            null
+                        }
+                        reactionClips[key] = decoded
+                        decoded
+                    }
+                }
+                if (clip != null) found[kind] = clip
+            } catch (_: Throwable) {
+            }
+        }
+        return found
     }
 
     actual fun stop() {
@@ -101,6 +166,47 @@ internal actual object AuditoriumCrowdSound {
         if (failureLogged) return
         failureLogged = true
         runCatching { log.w(error) { message } }
+    }
+
+    /**
+     * fork:auditorium surround - a 48 kHz line of 8 (7.1) or 6 (5.1) channels on the default output, if it offers one,
+     * else null. Java Sound's Windows (DirectSound) output usually only offers mono and stereo; the probe asks anyway
+     * and logs what the default mixer offers, so a driver or Java that does more gets the surround crowd.
+     */
+    private fun openSurroundLine(): Pair<SourceDataLine, AudioFormat>? {
+        val offered = runCatching {
+            val mixer = AudioSystem.getMixer(null)
+            val most = mixer.sourceLineInfo.filterIsInstance<DataLine.Info>()
+                .flatMap { it.formats.toList() }
+                .maxOfOrNull { it.channels } ?: 0
+            "${mixer.mixerInfo.name}, up to ${if (most == AudioSystem.NOT_SPECIFIED) "any" else most.toString()} channels"
+        }.getOrDefault("unknown output")
+        for (channels in intArrayOf(8, 6)) {
+            val format = AudioFormat(SAMPLE_RATE.toFloat(), 16, channels, true, false)
+            val info = DataLine.Info(SourceDataLine::class.java, format)
+            try {
+                if (!AudioSystem.isLineSupported(info)) continue
+                val line = AudioSystem.getLine(info) as SourceDataLine
+                try {
+                    line.open(format, SAMPLE_RATE * BUFFER_MS / 1000 * format.frameSize)
+                } catch (error: Exception) {
+                    runCatching { line.close() }
+                    throw error
+                }
+                logChoice("Crowd sound: ${CrowdSpeakers.forChannels(channels).name} ($channels ch) at $SAMPLE_RATE Hz ($offered)")
+                return line to format
+            } catch (error: Exception) {
+                logChoice("Crowd sound: $channels channels refused (${error.message}); trying the next ($offered)")
+            }
+        }
+        logChoice("Crowd sound: no 5.1/7.1 line offered, so stereo ($offered)")
+        return null
+    }
+
+    private fun logChoice(message: String) {
+        if (choiceLogged == message) return
+        choiceLogged = message
+        runCatching { log.i { message } }
     }
 
     private fun openLine(): Pair<SourceDataLine, AudioFormat> {
@@ -215,33 +321,87 @@ internal actual object AuditoriumCrowdSound {
                     stopRequested
                 }
                 if (cancelled) return
-                val (opened, format) = openLine()
+                // fork:auditorium surround - the user's reaction files, read here too (never mid-stream).
+                val overrides = reactionOverrides()
+                val surroundWanted = runCatching { AuditoriumSettingsRepository.state.value.surroundCrowd }.getOrDefault(false)
+                val (opened, format) = (if (surroundWanted) openSurroundLine() else null) ?: openLine()
                 line = opened
                 val rate = format.sampleRate.toInt()
+                val speakers = CrowdSpeakers.forChannels(format.channels)
+                val channels = speakers.channels
+                val surround = !speakers.isStereo
                 val clip = if (source == null || source.sampleRate == rate) source else clipFor(rate)
                 val loop = clip?.let { CrowdLoop(it, seed, rate) }
-                val synth = CrowdSynth(seed, rate)
+                // fork:auditorium surround - more loops of the same recording, each from its own random point.
+                val loopCount = CrowdBedRules.loopsFor(speakers)
+                val loops: Array<CrowdLoop>? = if (clip == null || loop == null || !surround) null else
+                    Array(loopCount) { k -> if (k == 0) loop else CrowdLoop(clip, seed + 7919 * k, rate) }
+                val synth = CrowdSynth(seed, rate, if (surround) speakers else null)
                 val babble = loop == null
                 val synthLevel = if (babble) SYNTH_ONLY_LEVEL else ACTIVITY_LEVEL
                 val samples = FloatArray(BLOCK_FRAMES * 2)
-                val bytes = ByteArray(BLOCK_FRAMES * 4)
+                val bytes = ByteArray(BLOCK_FRAMES * 2 * channels)
+                val mix = if (surround) CrowdSurroundMix(speakers, rate) else null
+                val loopBlocks: Array<FloatArray>? = loops?.let { Array(it.size) { FloatArray(BLOCK_FRAMES * 2) } }
+                val spatial = FloatArray(if (surround) BLOCK_FRAMES * channels else 0)
+                val wide = if (surround) FloatArray(BLOCK_FRAMES * channels) else samples
+                val voices = ReactionSoundVoices(speakers, rate, seed)
+                var reactionSeed = seed
                 val fadeStep = 1f / (FADE_OUT_SECONDS * rate)
                 var fade = 1f
+                reactions.clear()
+                accepting = true
                 opened.start()
                 while (true) {
                     if (generation.get() != id) break
                     val stopping = stopRequested
+                    if (stopping) accepting = false else if (!accepting) accepting = true
                     val murmur = murmurTarget
-                    synth.render(samples, BLOCK_FRAMES, murmur, activityTarget, babble)
-                    for (k in samples.indices) samples[k] *= synthLevel
-                    loop?.render(samples, BLOCK_FRAMES, murmur)
+                    // fork:auditorium surround - a reaction asked for since the last block starts now (one per block:
+                    // synthesising one takes ~20-40 ms, well inside the line's buffer).
+                    run {
+                        val asked = reactions.poll() ?: return@run
+                        if (stopping) return@run
+                        reactionSeed = reactionSeed * 1103515245 + 12345
+                        val own = overrides[asked.kind]
+                        val sound = runCatching {
+                            if (own != null) ReactionSoundSynth.fromClip(own, asked.kind, asked.strength, rate)
+                            else ReactionSoundSynth.render(asked.kind, asked.strength, reactionSeed, rate)
+                        }.getOrNull()
+                        if (sound != null) voices.play(sound)
+                    }
+                    val busy = voices.busy
+                    if (!surround) {
+                        synth.render(samples, BLOCK_FRAMES, murmur, activityTarget, babble)
+                        for (k in samples.indices) samples[k] *= synthLevel
+                        loop?.render(samples, BLOCK_FRAMES, murmur)
+                        if (busy) {
+                            val bed = voices.bedGain(BLOCK_FRAMES)
+                            if (bed != 1f) for (k in samples.indices) samples[k] *= bed
+                            voices.render(samples, BLOCK_FRAMES)
+                        }
+                    } else {
+                        java.util.Arrays.fill(spatial, 0f)
+                        synth.render(samples, BLOCK_FRAMES, murmur, activityTarget, babble, spatial)
+                        for (k in samples.indices) samples[k] *= synthLevel
+                        for (k in spatial.indices) spatial[k] *= synthLevel
+                        if (loops != null && loopBlocks != null) {
+                            for (k in loops.indices) {
+                                java.util.Arrays.fill(loopBlocks[k], 0f)
+                                loops[k].render(loopBlocks[k], BLOCK_FRAMES, murmur)
+                            }
+                        }
+                        val bed = if (busy) voices.bedGain(BLOCK_FRAMES) else 1f
+                        mix!!.mix(loopBlocks, samples, spatial, BLOCK_FRAMES, bed, wide)
+                        if (busy) voices.render(wide, BLOCK_FRAMES)
+                    }
                     for (i in 0 until BLOCK_FRAMES) {
                         fade = if (stopping) maxOf(0f, fade - fadeStep) else minOf(1f, fade + fadeStep)
                         // Equal-power-ish fade (squared), so the last second is not a sudden drop.
                         val g = fade * fade
-                        for (c in 0 until 2) {
-                            val at = 2 * i + c
-                            val value = (samples[at] * g).coerceIn(-1f, 1f) * 32767f
+                        for (c in 0 until channels) {
+                            val at = channels * i + c
+                            val value = (wide[at] * g).coerceIn(-1f, 1f) * 32767f
                             val pcm = value.toInt()
                             bytes[2 * at] = pcm.toByte()
                             bytes[2 * at + 1] = (pcm shr 8).toByte()
@@ -265,7 +425,10 @@ internal actual object AuditoriumCrowdSound {
             } catch (error: Throwable) {
                 logOnce(error, "The crowd sound stopped")
             } finally {
-                synchronized(lock) { if (player === this) player = null }
+                synchronized(lock) {
+                    if (player === this) player = null
+                    if (player == null) accepting = false
+                }
                 runCatching { line?.stop() }
                 runCatching { line?.close() }
             }
