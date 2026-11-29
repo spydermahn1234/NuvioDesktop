@@ -14,14 +14,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * fork:era-ident - the drawn idents at 1920x1080 at three moments, saved to build/test-screenshots (the screen gallery
+ * fork:era-ident - every drawn ident at 1920x1080 at three moments, saved to build/test-screenshots (the screen gallery
  * CI collects) for review, and once at the hall's screen size (960x540).
  */
 @OptIn(ExperimentalComposeUiApi::class)
 class EraIdentRenderTest {
 
     private fun render(ident: EraIdent, elapsedMs: Long, width: Int, height: Int, name: String?): Bitmap {
-        val year = if (ident == EraIdent.Leader) 1975 else 1959
+        val year = when (ident) {
+            EraIdent.Technicolor -> 1959
+            EraIdent.Leader -> 1975
+            EraIdent.Vhs -> 1985
+            EraIdent.Digital -> 1994
+            EraIdent.LightLeak -> 2006
+        }
         val scene = ImageComposeScene(width = width, height = height, density = Density(1f)) {
             EraIdentFrame(ident, elapsedMs, "The Long Night Train", year, Modifier.fillMaxSize())
         }
@@ -45,10 +51,10 @@ class EraIdentRenderTest {
         ((argb shr 16 and 0xFF) * 299 + (argb shr 8 and 0xFF) * 587 + (argb and 0xFF) * 114) / 1000
 
     @Test
-    fun drawsTechnicolorAndLeaderAtThreeMoments() {
+    fun drawsEveryIdentAtThreeMoments() {
         // The leader's middle moment is drawn while it counts 5.
         assertEquals(5, EraIdentRules.leaderDigit(4_500L))
-        for (ident in listOf(EraIdent.Technicolor, EraIdent.Leader)) {
+        for (ident in EraIdent.entries) {
             for (ms in listOf(1_500L, 4_500L, ident.durationMs - 1_500L)) {
                 val bitmap = render(ident, ms, 1920, 1080, "era_ident_${ident.name.lowercase()}_$ms.png")
                 var lit = 0
@@ -64,6 +70,23 @@ class EraIdentRenderTest {
                 assertTrue(lit > total / 20, "$ident at $ms ms: only $lit of $total samples are above black")
             }
         }
+    }
+
+    @Test
+    fun vhsOpensOnABlueScreen() {
+        // At 1 s the VHS ident is still on the VCR's blue screen; PLAY and the counter sit at the top, clear of the centre.
+        val bitmap = render(EraIdent.Vhs, 1_000L, 1920, 1080, null)
+        var blue = 0
+        var total = 0
+        for (y in 360 until 720 step 12) for (x in 640 until 1280 step 12) {
+            val argb = bitmap.getColor(x, y)
+            val r = argb shr 16 and 0xFF
+            val g = argb shr 8 and 0xFF
+            val b = argb and 0xFF
+            if (b > r && b > g) blue++
+            total++
+        }
+        assertTrue(blue > total * 9 / 10, "only $blue of $total centre samples are blue")
     }
 
     @Test

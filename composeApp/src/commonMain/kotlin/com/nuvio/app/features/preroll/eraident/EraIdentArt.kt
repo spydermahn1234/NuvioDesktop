@@ -51,8 +51,10 @@ internal fun EraIdentFrame(ident: EraIdent, elapsedMs: Long, title: String, year
         when (ident) {
             EraIdent.Technicolor -> TechnicolorIdent(measurer, elapsedMs, title, year)
             EraIdent.Leader -> LeaderIdent(measurer, elapsedMs, title, year)
-            // Phase 4 replaces these with their own looks.
-            EraIdent.Vhs, EraIdent.Digital, EraIdent.LightLeak -> PlainIdent(measurer, title, year)
+            // The 80s, 90s and 2000s+ looks live in EraIdentArtLate.kt.
+            EraIdent.Vhs -> VhsIdent(measurer, elapsedMs, title, year)
+            EraIdent.Digital -> DigitalIdent(measurer, elapsedMs, title, year)
+            EraIdent.LightLeak -> LightLeakIdent(measurer, elapsedMs, title, year)
         }
         val fade = EraIdentRules.fade(ident, elapsedMs)
         if (fade < 1f) Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black, alpha = 1f - fade) }
@@ -169,23 +171,8 @@ private fun LeaderIdent(measurer: TextMeasurer, elapsedMs: Long, title: String, 
     }
 }
 
-/** Placeholder for the 80s, 90s and 2000s+ idents until phase 4: black, the title and year centred. */
-@Composable
-private fun PlainIdent(measurer: TextMeasurer, title: String, year: Int) {
-    Canvas(Modifier.fillMaxSize()) {
-        val h = size.height
-        drawRect(Color.Black)
-        var top = center.y - h * 0.06f
-        if (title.isNotBlank()) {
-            val style = TextStyle(fontSize = (h * 0.05f).toSp(), fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium)
-            top += centredText(measurer, title, style, top, Color.White, size.width * 0.84f) + h * 0.02f
-        }
-        centredText(measurer, "$year", TextStyle(fontSize = (h * 0.035f).toSp(), fontFamily = FontFamily.SansSerif), top, Color(0xFFBBBBBB), size.width * 0.5f)
-    }
-}
-
 /** One line of [text] centred on the frame at [top] (shifted by [dx]), cut with an ellipsis past [maxWidth]. Returns its height. */
-private fun DrawScope.centredText(
+internal fun DrawScope.centredText(
     measurer: TextMeasurer,
     text: String,
     style: TextStyle,
