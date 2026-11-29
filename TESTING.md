@@ -203,7 +203,7 @@ Needs this Nuvio and the new NuvioRemote app together.
 
 Needs this Nuvio and the new NuvioRemote app together. Hold anything for about half a second.
 
-- [ ] (must) Mark as watched on a poster: the phone says so, the green tick appears on the poster, and the TV's Library shows it watched (and Trakt/Simkl get it as they do from the TV)
+- [x] (must) Mark as watched on a poster: the phone says so, the green tick appears on the poster, and the TV's Library shows it watched (and Trakt/Simkl get it as they do from the TV) (2026-11-29)
 
 ### Phone remote: the "Ends at" clock on the film screen (Nov 11)
 
@@ -357,7 +357,7 @@ Settings > Live TV > On Now (off by default). Best tried in the evening with a m
 
 ## Saving settings (hardening, Nov 10)
 
-- [ ] (must) Change a setting (e.g. a Music setting), then close Nuvio with the X and reopen it: the change is still there (stores now force their data to disk before the swap)
+- [x] (must) Change a setting (e.g. a Music setting), then close Nuvio with the X and reopen it: the change is still there (stores now force their data to disk before the swap) (2026-11-29)
 
 ## Artist page and Previously on (Nov 10)
 
@@ -397,7 +397,7 @@ Every mode below has a "← Back" button in a strip under its content (hint line
 
   - [ ] **BROKEN** (2026-11-12): every channel stuck on "Finding the trailer…"; YouTube answered every trailer lookup "Sign in to confirm you're not a bot"
   - [x] (must) Re-check after the fix (signed-in fallback, ed0e022): Channel Flick plays trailers again while YouTube is asking for a sign-in; `nuvio.log` shows `TrailerSignedIn … trailer opened signed in` for the ones it rescued (2026-11-28)
-  - [ ] (must) The same while YouTube is asking for a sign-in: a new Home hero trailer, a details page trailer and the pre-show trailers play
+  - [x] (must) The same while YouTube is asking for a sign-in: a new Home hero trailer, a details page trailer and the pre-show trailers play (2026-11-29)
 
 ### Tonight picker: Ends By and The Pile (phase 4, Nov 10)
 
@@ -533,7 +533,7 @@ Upstream's windows-tv-adaptive (94a5b339) merged into Spyder: the phone as a poi
 Nuvio Remote, during an episode: More › Playback › Bedtime. Needs this Nuvio and the new Nuvio Remote build.
 
 - [x] (must) During an episode, More › Playback shows a Bedtime row (Off, Stop after this episode); picking Stop after this episode lights it and the Now playing card says "Lights off after this one" (2026-11-28)
-- [ ] (must) With it on and Lights out on, the episode ends: no next episode starts (no Binge Mode advance at the credits either), the player closes and the lights go off instead of coming back up
+- [x] (must) With it on and Lights out on, the episode ends: no next episode starts (no Binge Mode advance at the credits either), the player closes and the lights go off instead of coming back up (2026-11-29)
 
 ## Lights out: per content (Nov 24)
 
@@ -543,7 +543,7 @@ Settings > Lights out > Per content (new switch under When playback starts).
 
 Settings > Live TV > Favourites on Home (on by default). Needs at least one favourite channel (the star in Live TV).
 
-- [ ] (must) From Home, select a card: the channel plays straight away (two presses from Home)
+- [x] (must) From Home, select a card: the channel plays straight away (two presses from Home) (2026-11-29)
 
 ## Upstream merge (Nov 23)
 
@@ -557,7 +557,7 @@ Upstream's windows-tv-adaptive (56d7c587) merged into Spyder. Its new things, an
 
 - [ ] **BROKEN** (must) With the remote or a controller: moving up and down the shelf names shows each shelf's cards along the bottom; Left goes into the cards, Right comes back to the names (2026-11-26): no keyboard or D-pad focus at all, only the mouse
   - [ ] **BROKEN** (must) Re-check after the fix: opening Home with Shelf home on, the current shelf name is highlighted and the arrows, D-pad and controller move it without touching the mouse (2026-11-26): still no keyboard navigation on the new screens
-      - [ ] (must) Re-check on the fan-art design: with only the remote, keyboard or controller, Left/Right move along the row, Up/Down change row, Up on the first row opens Shelves, and nothing needs the mouse
+      - [x] (must) Re-check on the fan-art design: with only the remote, keyboard or controller, Left/Right move along the row, Up/Down change row, Up on the first row opens Shelves, and nothing needs the mouse (2026-11-29)
 
 ## Shelf home, fan-art first (Nov 26, night)
 
@@ -568,7 +568,7 @@ The shelf home rebuilt to the v2 mockups (canvas "Nuvio home — Kodi-style mock
 Plan in design-notes/home-shelves-v3.md. Trailers, theme tunes and lights are off until switched on. Guesses are marked GUESS.
 
 - [ ] **BROKEN** (must) Phone: with the TV on the shelf home, Nuvio Remote shows the home: the backdrop, the title and "ENDS" time, the row and its posters following the TV; tapping a poster moves the TV to it, tapping it again plays it (2026-11-27): swiping the row instantly taps the poster under the thumb
-  - [ ] (must) Re-check after the fix: swiping the phone's poster row (and scrolling the Shelves list) only scrolls; a plain tap still picks; "ON THE TV · HOME" reads on a bright backdrop
+  - [x] (must) Re-check after the fix: swiping the phone's poster row (and scrolling the Shelves list) only scrolls; a plain tap still picks; "ON THE TV · HOME" reads on a bright backdrop (2026-11-29)
 
 ## Shelf home v3, batch 1: art, colour, seasons, evening (Nov 27)
 
@@ -585,14 +585,14 @@ From the review of the Logos screenshot (Nathan For You, Continue watching).
 ## Shelf home, Live TV hero (Nov 28)
 
 - [ ] **BROKEN** On the shelf home's Live TV row, a channel showing a film (a Sky Cinema channel) has the film's backdrop behind it, not the plain purple (2026-11-28): no TMDB look-up for live channels; Sky Cinema Hits showed only LIVE TV and the sky
-  - [ ] (must) Re-check: straight after starting Nuvio (Live TV not opened), Sky Cinema Hits on the shelf home shows the film on now: its TMDB backdrop, "ON NOW", its name and "Until ..." under the logo
+  - [x] (must) Re-check: straight after starting Nuvio (Live TV not opened), Sky Cinema Hits on the shelf home shows the film on now: its TMDB backdrop, "ON NOW", its name and "Until ..." under the logo (2026-11-29)
 
 ## Watch-along (Nov 28)
 
 Settings > Pre-show > Watch-along on; Nuvio Remote needs the new build for the Along tab.
 
 - [ ] **BROKEN** A film with Watch-along on and an AI provider set: within a minute or so a card top right says "N notes, spoiler-free", and notes then turn up at their scenes in quiet moments (not over someone talking) (2026-11-28): nothing showed on the TV, but the notes did show on the phone
-  - [ ] (must) Re-check after the fix (cards now go through the player's own HUD, like its volume pill): starting or resuming any film, a "N notes, spoiler-free" card shows top right within a few seconds, then notes at their scenes; if not, nuvio.log has a "WatchAlong: card sent ..." line saying where it went
+  - [x] (must) Re-check after the fix (cards now go through the player's own HUD, like its volume pill): starting or resuming any film, a "N notes, spoiler-free" card shows top right within a few seconds, then notes at their scenes; if not, nuvio.log has a "WatchAlong: card sent ..." line saying where it went (2026-11-29)
 
 ## Watch-along, phone extras from Wikipedia and IMDb (Nov 28)
 
@@ -608,13 +608,13 @@ Settings > Pre-show > The Auditorium on (off until switched on).
 
 Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 
-- [ ] (must) With Switchboard listening, a film's START dims the room through Switchboard's Movie button
+- [x] (must) With Switchboard listening, a film's START dims the room through Switchboard's Movie button (2026-11-29)
 
 ## Shelf home, right-click on logos (Nov 29)
 
 ## Shelf home, colour-aware type (Nov 29)
 
-- [ ] (must) On a title with a white or light-grey backdrop top right (My Wife and Kids, The Rehearsal), the clock and the lines under it turn near-black and read clearly; moving to a dark backdrop they ease back to white
+- [x] (must) On a title with a white or light-grey backdrop top right (My Wife and Kids, The Rehearsal), the clock and the lines under it turn near-black and read clearly; moving to a dark backdrop they ease back to white (2026-11-29)
 - [ ] The breadcrumb (HOME / CONTINUE WATCHING) stays white on dark art and only turns dark over a very light picture
 - [ ] The LIGHTS and THEME lines are gone from under the clock, and the row header reads just "CONTINUE WATCHING" in Logos (no "· VIEW AS LOGOS"); the theme tune and the lights still work as before
 
