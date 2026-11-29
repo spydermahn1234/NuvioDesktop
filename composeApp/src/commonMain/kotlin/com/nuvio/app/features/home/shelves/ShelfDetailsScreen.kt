@@ -737,7 +737,7 @@ internal fun ShelfDetailsScreen(
                             focus = focus.copy(zone = ShelfDetailsZone.Row, item = i)
                         }
                     }
-                    val rowModifier = Modifier.padding(start = 96.dp).fillMaxWidth()
+                    val rowModifier = Modifier.padding(start = 96.dp, end = 96.dp).fillMaxWidth()
                     when (tab) {
                         ShelfDetailsTab.Episodes -> ShelfStillsRow(
                             tiles = episodes.map { ep ->

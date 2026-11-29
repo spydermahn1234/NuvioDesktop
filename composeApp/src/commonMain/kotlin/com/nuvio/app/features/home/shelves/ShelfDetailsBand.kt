@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -134,6 +136,16 @@ internal fun ShelfStillsRow(
         // Keep one tile of context on the left once the focus has moved past the first.
         listState.animateScrollToItem((focused - 1).coerceAtLeast(0))
     }
+    // fork:shelf-details - like the home's logo row: a tile the row's edge would cut is not drawn at all; moving
+    // along brings it in whole (ShelfLogoStripRules.fullyInside).
+    val whole by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            info.visibleItemsInfo
+                .filter { ShelfLogoStripRules.fullyInside(it.offset, it.size, info.viewportStartOffset, info.viewportEndOffset) }
+                .mapTo(HashSet()) { it.index }
+        }
+    }
     LazyRow(
         state = listState,
         userScrollEnabled = false,
@@ -142,11 +154,14 @@ internal fun ShelfStillsRow(
         modifier = modifier,
     ) {
         itemsIndexed(tiles) { index, tile ->
+            val edge by animateFloatAsState(if (index in whole) 1f else 0f, tween(ShelfLogoStripRules.EDGE_FADE_MS))
             StillTile(
                 tile = tile,
                 focused = index == focused,
                 width = tileWidth,
-                modifier = Modifier.pointerInput(index) { detectTapGestures(onTap = { click(index) }) },
+                modifier = Modifier
+                    .graphicsLayer { alpha = edge }
+                    .pointerInput(index) { detectTapGestures(onTap = { click(index) }) },
             )
         }
     }
@@ -234,6 +249,16 @@ internal fun ShelfCreditsRow(
         listState.animateScrollToItem((focused - 1).coerceAtLeast(0))
     }
     val ink = LocalShelfPalette.current.ink
+    // fork:shelf-details - like the home's logo row: a tile the row's edge would cut is not drawn at all; moving
+    // along brings it in whole (ShelfLogoStripRules.fullyInside).
+    val whole by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            info.visibleItemsInfo
+                .filter { ShelfLogoStripRules.fullyInside(it.offset, it.size, info.viewportStartOffset, info.viewportEndOffset) }
+                .mapTo(HashSet()) { it.index }
+        }
+    }
     LazyRow(
         state = listState,
         userScrollEnabled = false,
@@ -242,7 +267,8 @@ internal fun ShelfCreditsRow(
         modifier = modifier,
     ) {
         itemsIndexed(people) { index, person ->
-            Row(verticalAlignment = Alignment.Bottom) {
+            val edge by animateFloatAsState(if (index in whole) 1f else 0f, tween(ShelfLogoStripRules.EDGE_FADE_MS))
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.graphicsLayer { alpha = edge }) {
                 if (index == firstCrew && index > 0) {
                     Box(Modifier.width(2.dp).height(64.dp).background(ink.copy(alpha = 0.18f)))
                     Spacer(Modifier.width(28.dp))
