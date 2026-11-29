@@ -415,6 +415,7 @@ fun PrerollGate(
                     log.i { "era ident: no year for $metaType:$metaId" }
                     return
                 }
+                if (control.skipAll) return // fork:era-ident - Back pressed while the details were being fetched
                 val done = CompletableDeferred<Unit>()
                 control.current = done
                 try {
