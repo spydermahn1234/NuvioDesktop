@@ -13,7 +13,7 @@ import com.nuvio.app.features.auditorium.AuditoriumThemeChoice
 @Composable
 internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
     val settings by AuditoriumSettingsRepository.state.collectAsStateWithLifecycle()
-    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct")) {
+    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct", "auditorium-reactions")) { // fork:auditorium reactions: its anchor
         SettingsSwitchRow(
             title = "The Auditorium",
             description = "Pressing Play on a film opens a cinema hall: the house lights dim, the curtains part and " +
@@ -98,6 +98,17 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
                     checked = settings.obstruct,
                     isTablet = isTablet,
                     onCheckedChange = AuditoriumSettingsRepository::setObstruct,
+                )
+                // fork:auditorium reactions
+                SettingsGroupDivider(isTablet)
+                SettingsSwitchRow(
+                    title = "The audience reacts to the trailers",
+                    description = "The audience listens to the trailers: they flinch at a sudden bang, gasp, laugh " +
+                        "at a comedy and fall still in the quiet moments. At the end of a film people loved " +
+                        "(rated 7 or more on TMDB) they applaud as the lights come up.",
+                    checked = settings.reactions,
+                    isTablet = isTablet,
+                    onCheckedChange = AuditoriumSettingsRepository::setReactions,
                 )
             }
         }

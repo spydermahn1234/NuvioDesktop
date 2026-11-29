@@ -457,6 +457,8 @@ fun PrerollGate(
             },
     ) {
         if (activeTrailer != null) {
+            // fork:auditorium reactions - the hall's audience laughs only at a comedy's trailer.
+            com.nuvio.app.features.auditorium.AuditoriumListening.trailerGenres = activeTrailer.subject?.genres.orEmpty()
             if (!surfaceReady) {
                 val artwork = activeTrailer.subject?.let { it.banner ?: it.poster }
                 if (!artwork.isNullOrBlank()) {

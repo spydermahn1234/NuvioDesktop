@@ -1302,7 +1302,14 @@ data class TmdbCrowdDetailsResponse(
     /** Series. */
     @SerialName("first_air_date") val firstAirDate: String? = null,
     val keywords: TmdbCrowdKeywords? = null,
+    /** fork:auditorium reactions - the applause at the end, and whether a laugh fits. */
+    @SerialName("vote_average") val voteAverage: Double? = null,
+    val genres: List<TmdbCrowdGenre>? = null,
 )
+
+/** fork:auditorium reactions */
+@Serializable
+data class TmdbCrowdGenre(val id: Int = 0, val name: String = "")
 
 /** fork:auditorium crowd - films list their keywords under `keywords`, series under `results`. */
 @Serializable
