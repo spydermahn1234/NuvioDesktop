@@ -171,8 +171,19 @@ class ChecksTest {
     @Test
     fun `the real checklist parses`() {
         val file = java.io.File("../../TESTING.md").takeIf { it.exists() } ?: return
-        val sections = Checks.parse(file.readText())
-        assertTrue(sections.sumOf { it.items.size } > 100)
+        val text = file.readText()
+        val sections = Checks.parse(text)
+        // Nick archives checks as he goes (672 open down to 12 on Nov 28), so no fixed size: instead every open,
+        // un-BROKEN `- [ ]` line under a heading before `# Archived` is asked once in its own section.
+        val lines = text.lines().map { it.removeSuffix("\r") }
+        val live = lines.takeWhile { !it.startsWith("# Archived", ignoreCase = true) }
+            .dropWhile { !it.startsWith("## ") && !it.startsWith("### ") }
+        val expected = live.map { it.trimEnd() }.filter { it.trimStart().startsWith("- [ ] ") }
+            .map { it.trimStart().removePrefix("- [ ] ") }.filter { !it.startsWith("**BROKEN**") }
+        val asked = sections.filter { it.title != Checks.MUST_SECTION }.flatMap { s -> s.items.map { it.text } }
+        assertTrue(asked.isNotEmpty())
+        assertEquals(expected, asked)
+        assertEquals(expected.filter { Checks.isMust(it) }, sections.firstOrNull { it.title == Checks.MUST_SECTION }?.items?.map { it.text } ?: emptyList<String>())
         assertTrue(sections.none { s -> s.items.any { it.text.startsWith("**BROKEN**") } })
         assertTrue(sections.none { s -> s.items.any { it.section.startsWith("Archived") } })
     }
