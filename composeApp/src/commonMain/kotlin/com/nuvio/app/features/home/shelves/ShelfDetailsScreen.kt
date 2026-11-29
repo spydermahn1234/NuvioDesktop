@@ -139,6 +139,8 @@ internal fun ShelfDetailsScreen(
     val handoff = remember(type, id) { ShelfHomeMemory.takeDetailsHandoff(id) }
     val handoffCard: ShelfCard.Meta? = handoff?.card
     val handoffArt: Pair<String, String?>? = handoff?.art
+    // fork:shelf-details motion - lift the home's cover once this page has drawn its first frames.
+    LiftShelfTransitionCover()
     // fork:shelf-details motion - the home's art as OK was pressed, under this page's art until that has surely drawn.
     val handoffSnapshot = remember(type, id) { ShelfHomeMemory.takeDetailsSnapshot(id) }
     var showSnapshot by remember(type, id) { mutableStateOf(handoffSnapshot != null) }

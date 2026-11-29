@@ -163,6 +163,9 @@ internal object ShelfHomeMemory {
     /** The backdrop url and its decoded picture, as last drawn by the frame (the page draws it under its own load). */
     var shownArtPainter: Pair<String, Painter>? = null
 
+    /** The home frame's bounds in the window (px), for the cover over the switch to a title's page. */
+    var homeBounds: Rect? = null
+
     /** For the page: the title id and a snapshot of the home's art layer as OK was pressed (drawn under the page's art). */
     var detailsSnapshot: Pair<String, ImageBitmap>? = null
 
@@ -473,6 +476,7 @@ internal fun ShelfHome(
     // fork:shelf-details motion - the art layer as drawn, kept so OK can hand the page a snapshot of it: the page
     // draws that under its own (still loading) art, so the first frames are the home's picture, never black.
     val artLayer = rememberGraphicsLayer()
+    val homeLayer = rememberGraphicsLayer()
     val snapshotScope = rememberCoroutineScope()
     var openingDetails by remember { mutableStateOf(false) }
 
@@ -497,6 +501,16 @@ internal fun ShelfHome(
                         null
                     }
                     ShelfHomeMemory.detailsSnapshot = snapshot?.let { card.item.id to it }
+                    // The whole home over the navigation's switch (ShelfTransitionCover): no black frame between.
+                    val whole = try {
+                        homeLayer.toImageBitmap()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Throwable) {
+                        null
+                    }
+                    val bounds = ShelfHomeMemory.homeBounds
+                    if (whole != null && bounds != null) ShelfTransitionCover.show(whole, bounds)
                     openingDetails = false
                     onPosterClick?.invoke(card.item)
                 }
@@ -809,6 +823,12 @@ internal fun ShelfHome(
         BoxWithConstraints(
             modifier
                 .fillMaxSize()
+                // fork:shelf-details motion - the whole frame, kept for the cover over the switch to a title's page.
+                .onGloballyPositioned { ShelfHomeMemory.homeBounds = it.boundsInWindow() }
+                .drawWithContent {
+                    homeLayer.record { this@drawWithContent.drawContent() }
+                    drawLayer(homeLayer)
+                }
                 .background(palette.page)
                 .keyLayer("ShelfHome", active = browsing) { rootFocus.requestFocusLogged() }
                 .focusGroup()

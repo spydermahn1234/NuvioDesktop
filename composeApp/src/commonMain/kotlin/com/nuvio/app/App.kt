@@ -5039,6 +5039,8 @@ private fun MainAppContent(
                     hosted = hostedPlayer,
                     currentPlayerLaunchId = currentPlayerLaunchId,
                 )
+                // fork:shelf-details motion - the Shelf home's snapshot over the switch to a title's page (no black blink).
+                com.nuvio.app.features.home.shelves.ShelfTransitionCoverLayer()
                 }
                 }
             }
