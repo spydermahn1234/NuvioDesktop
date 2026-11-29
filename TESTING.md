@@ -632,6 +632,7 @@ Settings > Pre-show > The Auditorium on, hall Modern big screen. New switches: A
 
 - [ ] (must) Play a new, popular film: with the lights up the hall fills with silhouettes who walk down the aisles, squeeze along the rows (neighbours half-stand) and sit, then the lights dim and the curtains part; it runs smoothly at 4K
 - [ ] (must) The crowd sounds like a real audience, hushes as the lights go down, stays as a faint murmur under the trailers and fades at the glide into the film; the amp shows no audio dip or Dolby flash when the trailers or the film start
+- [ ] (must) With the crowd on, every trailer in the hall shows its picture, not only its sound (several films, the whole pre-show)
 - [ ] People walk in at a believable pace, and latecomers keep coming in (crouched, some with torches) through the trivia and trailers, not all at the start
 - [ ] The tall person in front covers the bottom of the picture as the curtains open, then sinks out of the way before the trailers; latecomers with torches come in during the trailers; at a film's natural end everyone files out (a few stay for an after-credits film like a Marvel one)
 

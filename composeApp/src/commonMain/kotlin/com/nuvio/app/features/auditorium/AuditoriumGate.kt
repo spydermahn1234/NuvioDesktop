@@ -56,6 +56,9 @@ private class CrowdClock {
     var preshowMs by mutableLongStateOf(0L)
 }
 
+/** fork:auditorium crowd - the crowd's update interval while the pre-show plays (30 a second). */
+private const val PRESHOW_CROWD_FRAME_NANOS = 33_000_000L
+
 /** How long the gate waits for the film's TMDB facts before sizing the crowd without them. */
 private const val CROWD_FACTS_WAIT_MS = 1_200L
 
@@ -297,10 +300,16 @@ private fun HallGateScreen(
     if (state.crowd) {
         LaunchedEffect(launchKey) {
             var start = -1L
+            var written = -1L
             while (true) {
                 withFrameNanos { now ->
                     if (start < 0L) start = now
-                    crowdClock.timeSec = (now - start) / 1_000_000_000f
+                    // In the pre-show at most 30 updates a second: each one recomposes the hall, and a window redrawn
+                    // flat out starved the trailer's first paint (heard, not seen; 2026-11-29). People move slowly.
+                    if (state.stage != HallStage.Preshow || written < 0L || now - written >= PRESHOW_CROWD_FRAME_NANOS) {
+                        written = now
+                        crowdClock.timeSec = (now - start) / 1_000_000_000f
+                    }
                 }
             }
         }
@@ -309,10 +318,14 @@ private fun HallGateScreen(
             if (stage != HallStage.Preshow) return@LaunchedEffect
             crowdClock.preshowMs = 0L
             var start = -1L
+            var written = -1L
             while (true) {
                 withFrameNanos { now ->
                     if (start < 0L) start = now
-                    crowdClock.preshowMs = (now - start) / 1_000_000L
+                    if (written < 0L || now - written >= PRESHOW_CROWD_FRAME_NANOS) {
+                        written = now
+                        crowdClock.preshowMs = (now - start) / 1_000_000L
+                    }
                 }
             }
         }

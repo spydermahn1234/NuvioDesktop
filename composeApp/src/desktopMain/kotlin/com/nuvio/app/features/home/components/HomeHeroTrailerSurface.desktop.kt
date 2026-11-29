@@ -35,6 +35,9 @@ import kotlinx.coroutines.launch
 
 private val trailerSurfaceLog = Logger.withTag("HomeHeroTrailerSurface")
 
+/** fork:auditorium - how far into playback the reveal stops waiting for a first paint that has not come. */
+private const val FIRST_PAINT_GIVE_UP_MS = 1_200L
+
 /**
  * Desktop TV-mode home hero trailer. Reuses the native mpv player surface
  * ([NativePlayerHost] + [NativePlayerController]) directly — without the full-screen
@@ -363,6 +366,17 @@ actual fun HomeHeroTrailerSurface(
             stallWatchdog.poll(snapshot.positionMs, playWhenReady, readyReported, endedReported)?.let { stuckMs ->
                 trailerSurfaceLog.w { "playback stalled for ${stuckMs}ms at ${snapshot.positionMs}ms" }
                 latestOnError.value()
+            }
+            // fork:auditorium - the first paint is a low-priority AWT event, and while the window is redrawn flat out
+            // (the Auditorium's hall and crowd behind the pre-show) it can wait for many seconds: the trailer played,
+            // heard but never shown, until skipped (2026-11-29, 44 s once). Ask again, and once playback has clearly
+            // started without it, stop waiting: mpv draws into the panel itself, so the paint only guards a flash.
+            if (playWhenReady && !firstPaintComplete && snapshot.isPlaying) {
+                if (snapshot.positionMs >= 300L) host.repaint()
+                if (snapshot.positionMs >= FIRST_PAINT_GIVE_UP_MS) {
+                    trailerSurfaceLog.w { "first paint late at ${snapshot.positionMs}ms; revealing anyway" }
+                    firstPaintComplete = true
+                }
             }
             // A first paint can be a static startup frame while mpv is still buffering.
             // Reveal only once playback is genuinely advancing, keeping the artwork visible
