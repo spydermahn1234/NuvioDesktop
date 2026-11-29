@@ -623,6 +623,7 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 - [ ] (must) With Shelf home on, OK on a film or show on the home opens its page in the home's look (art, crumb with the row's name, clock, logo, scores, pills) with Play picked; with Shelf home off the classic page opens unchanged
 - [ ] (must) With the remote or controller only: Down goes pills, tabs, row and Up comes back; Back steps back to the pills and then out to Home on the same card
 - [ ] A show: Play reads Resume or Play S·E and plays that episode; moving along Episodes changes the story, the Play pill and the crumb (/ S1 E3), and [ ] changes season
+- [ ] (must) OK on a home card in the logo view: the art stays, the logo glides up into the page and the rest rises in; Back glides it back down and the row rises, with no flash or black frame
 
 # Archived (not testing)
 

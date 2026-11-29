@@ -43,6 +43,21 @@ The row title for the crumb travels in `ShelfHomeMemory.detailsFrom`, set by the
 2. Data and band, in parallel (disjoint files).
 3. Screen, the hook, TESTING.md, CHANGELOG, CLAUDE.md.
 
+## Motion (Nov 29, `ShelfDetailsMotion.kt`)
+
+Navigation stays instant (App.kt's NavHost: a route crossfade dropped clicks), so the move happens inside the two
+screens, handed over through `ShelfHomeMemory`:
+
+- OK on a home card copies what the frame shows: the card, the backdrop on screen, and (Logos view) the title logo's
+  window bounds. The page takes it once (`takeDetailsHandoff`), so coming back from the player does not replay it.
+- The page opens on that very picture (keyed by the picture, so the record's card arriving does not fade it) and keeps
+  it until its own art moves on. The logo is laid out in its place and drawn where the home had it, then glides up
+  (520 ms, one scale by width, kept bottom-left). Credit, episode line, story, scores and pills rise 24 dp one after
+  another (delays 120 to 280 ms, 320 ms each); the band rises 60 dp after 220 ms; the title joins the crumb (240 ms).
+  Opened from anywhere else, the logo simply rises with the lines.
+- Back: keys stop, the page fades (180 ms) while the logo glides home (260 ms), then the home's row rises 40 dp
+  back in (280 ms, `returningFromDetails`).
+
 ## Risks
 
 - The stream picker shows as a modal (no dock registered); the page takes focus back on `StreamPickerController.closedCount`.

@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -38,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -45,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -70,7 +73,10 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -98,6 +104,7 @@ import com.nuvio.app.features.tonight.clockLabel
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /*
@@ -132,7 +139,46 @@ internal object ShelfHomeMemory {
 
     /** fork:shelf-details - the row a title's page was opened from (type, id, row title), for its crumb. */
     var detailsFrom: Triple<String, String, String>? = null
+
+    /*
+     * fork:shelf-details motion - the hand-off to a title's page (ShelfDetailsMotion.kt). The frame keeps what it
+     * shows now ([shownArt], [shownLogo]); OK on a card copies the ones for that title into the details* fields,
+     * which the page reads to open on the same picture and glide the logo up from where it was.
+     */
+    /** The title id and backdrop the frame is showing now. */
+    var shownArt: Pair<String, String?>? = null
+
+    /** The title id and the window bounds of the title block's logo (Logos view only). */
+    var shownLogo: Pair<String, Rect>? = null
+
+    /** For the page: the title id and the backdrop it opens on. */
+    var detailsArt: Pair<String, String?>? = null
+
+    /** For the page: where the home's logo was, in window pixels (null: no glide, the logo rises with the rest). */
+    var detailsLogo: Rect? = null
+
+    /** For the page: the card the home opened it from, so the logo and art are there from the first frame. */
+    var detailsCard: ShelfCard.Meta? = null
+
+    /** Set by the page as Back leaves it: the home's row rises back in once. Snapshot state, so a kept home sees it. */
+    var returningFromDetails: Boolean by mutableStateOf(false)
+
+    /**
+     * The page takes the hand-off once, for its own title: coming back to the page from the player (a new
+     * composition) must not glide the logo up from the home again.
+     */
+    fun takeDetailsHandoff(id: String): ShelfDetailsHandoff? {
+        val card = detailsCard?.takeIf { it.item.id == id }
+        val handoff = card?.let { ShelfDetailsHandoff(it, detailsArt?.takeIf { art -> art.first == id }, detailsLogo) }
+        detailsCard = null
+        detailsArt = null
+        detailsLogo = null
+        return handoff
+    }
 }
+
+/** fork:shelf-details motion - what the home hands a title's page: its card, the picture it showed, the logo's place. */
+internal data class ShelfDetailsHandoff(val card: ShelfCard.Meta, val art: Pair<String, String?>?, val logo: Rect?)
 
 private enum class ShelfScreenMode { Browse, Shelves, Info }
 
@@ -412,6 +458,10 @@ internal fun ShelfHome(
             is ShelfCard.Meta -> {
                 // fork:shelf-details - the page's crumb names the row it came from.
                 ShelfHomeMemory.detailsFrom = Triple(card.item.type, card.item.id, shelf?.title.orEmpty())
+                // fork:shelf-details motion - the picture and logo place the page opens from.
+                ShelfHomeMemory.detailsArt = ShelfHomeMemory.shownArt?.takeIf { it.first == card.item.id }
+                ShelfHomeMemory.detailsLogo = ShelfHomeMemory.shownLogo?.takeIf { it.first == card.item.id }?.second
+                ShelfHomeMemory.detailsCard = card
                 onPosterClick?.invoke(card.item)
             }
             is ShelfCard.Progress -> onContinueWatchingClick?.invoke(card.item)
@@ -566,6 +616,24 @@ internal fun ShelfHome(
     val artIsLive = ShelfLiveRules.isLive(artCard)
     val liveBackdrop = rememberShelfLiveBackdrop(ShelfLiveRules.ref(artCard)?.let(liveCards::get))
     val shownBackdrop = if (artIsLive) liveBackdrop else art.backdrop
+    // fork:shelf-details motion - what the frame shows, for a title's page opened from here.
+    SideEffect {
+        ShelfHomeMemory.shownArt = (artCard as? ShelfCard.Meta)?.let { it.item.id to shownBackdrop }
+        if (viewMode != ShelfViewMode.Logos) ShelfHomeMemory.shownLogo = null
+    }
+    // fork:shelf-details motion - back from a title's page: the row rises in again (the logo has glided home).
+    val returnRise = remember { Animatable(if (ShelfHomeMemory.returningFromDetails) 0f else 1f) }
+    val returning = ShelfHomeMemory.returningFromDetails
+    // Watched as a flow, not as the effect's key: clearing the flag must not cancel the rise it started.
+    LaunchedEffect(Unit) {
+        snapshotFlow { ShelfHomeMemory.returningFromDetails }.collect { back ->
+            if (!back) return@collect
+            returnRise.snapTo(0f)
+            ShelfHomeMemory.returningFromDetails = false
+            launch { returnRise.animateTo(1f, tween(ShelfDetailsMotion.ROW_RETURN_MS, easing = FastOutSlowInEasing)) }
+        }
+    }
+    val rowRise = if (returning) 0f else returnRise.value
     // fork:shelf-home v3 - the focused show's theme, quietly (ShelfThemeTunes.kt). No status line since Nov 29.
     ShelfThemeTune(
         card = artCard,
@@ -933,6 +1001,11 @@ internal fun ShelfHome(
                         contentKey = { it.id },
                         modifier = Modifier
                             .fillMaxSize()
+                            .graphicsLayer {
+                                // fork:shelf-details motion - back from a title's page.
+                                alpha = rowRise
+                                translationY = (1f - rowRise) * ShelfDetailsMotion.ROW_RETURN_DP.dp.toPx()
+                            }
                             .onPointerEvent(PointerEventType.Scroll) { event ->
                                 if (!browsing || idle) return@onPointerEvent
                                 val delta = event.changes.firstOrNull()?.scrollDelta ?: return@onPointerEvent
@@ -1309,7 +1382,13 @@ private fun TitleBlock(
     val ends = card?.let { ShelfFrameRules.ends(it, nowMinute) { m -> clockLabel(m) } }
     Column(Modifier.width(if (view.mode == ShelfViewMode.Logos) 900.dp else 1000.dp)) {
         if (view.mode == ShelfViewMode.Logos) {
-            ShelfTitleLogo(card = card, modifier = Modifier.fillMaxWidth())
+            ShelfTitleLogo(
+                card = card,
+                modifier = Modifier.fillMaxWidth().onGloballyPositioned { coords ->
+                    // fork:shelf-details motion - where the logo is, for the glide into a title's page.
+                    (card as? ShelfCard.Meta)?.let { ShelfHomeMemory.shownLogo = it.item.id to coords.boundsInWindow() }
+                },
+            )
             Spacer(Modifier.height(16.dp))
         } else {
             Text(

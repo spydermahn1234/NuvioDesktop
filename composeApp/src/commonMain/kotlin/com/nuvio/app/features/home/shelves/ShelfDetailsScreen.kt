@@ -1,7 +1,10 @@
 // fork:shelf-details
 package com.nuvio.app.features.home.shelves
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -26,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,7 +38,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -46,6 +52,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -66,6 +74,8 @@ import com.nuvio.app.features.streams.StreamPickerController
 import com.nuvio.app.features.tonight.TonightClock
 import com.nuvio.app.features.tonight.clockLabel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
 /*
@@ -83,6 +93,8 @@ private const val DETAILS_HOLD_MS = 500L
 
 /** One pill: what it is and its words. */
 private data class DetailsPill(val kind: ShelfDetailsPill, val label: String)
+
+private fun Rect.toMotionRect(): ShelfMotionRect = ShelfMotionRect(left, top, width, height)
 
 @Composable
 internal fun ShelfDetailsScreen(
@@ -115,9 +127,25 @@ internal fun ShelfDetailsScreen(
         }
     }
 
-    val art = rememberShelfArt(card, enabled = extras.textlessArt)
+    // ---- fork:shelf-details motion: what the home handed over (ShelfHomeMemory, set by its openCard). ----
+    val handoff = remember(type, id) { ShelfHomeMemory.takeDetailsHandoff(id) }
+    val handoffCard: ShelfCard.Meta? = handoff?.card
+    val handoffArt: Pair<String, String?>? = handoff?.art
+    val handoffLogo: ShelfMotionRect? = remember(handoff) { handoff?.logo?.toMotionRect() }
+    // The home's card until the record arrives, so the art and logo are there from the first frame.
+    val artCard: ShelfCard? = card ?: handoffCard
+    val logoCard: ShelfCard? = handoffCard ?: card
+    val art = rememberShelfArt(artCard, enabled = extras.textlessArt)
+    // The page opens on the very picture the home showed; once its own art moves on (the 8 s hold), it takes over.
+    var keepHandoffArt by remember(type, id) { mutableStateOf(handoffArt != null) }
+    var firstArt by remember(type, id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(art.current) {
+        val now = art.current ?: return@LaunchedEffect
+        if (firstArt == null) firstArt = now else if (now != firstArt) keepHandoffArt = false
+    }
+    val shownBackdrop = if (keepHandoffArt && handoffArt != null) handoffArt.second else art.backdrop
     val artAccent by rememberShelfAccent(
-        imageUrl = art.current,
+        imageUrl = shownBackdrop ?: art.current,
         enabled = extras.artAccent && shelfTheme == ShelfThemeMode.Dark,
         fallback = MaterialTheme.nuvio.colors.accent,
     )
@@ -257,6 +285,69 @@ internal fun ShelfDetailsScreen(
         focus = next
     }
 
+    // ---- fork:shelf-details motion (ShelfDetailsMotion.kt): the logo glides up, the lines and band rise in. ----
+    val scope = rememberCoroutineScope()
+    val glide = remember(type, id) { Animatable(0f) }
+    var logoTarget by remember(type, id) { mutableStateOf<ShelfMotionRect?>(null) }
+    val lineRise = remember(type, id) { List(ShelfDetailsMotion.LINE_DELAYS_MS.size) { Animatable(0f) } }
+    val bandRise = remember(type, id) { Animatable(0f) }
+    val crumbIn = remember(type, id) { Animatable(0f) }
+    val leave = remember(type, id) { Animatable(1f) }
+    var exiting by remember(type, id) { mutableStateOf(false) }
+    // No hand-off (search, a person, another page): the logo rises with the lines instead of gliding.
+    val logoRise = remember(type, id) { Animatable(if (handoffLogo == null) 0f else 1f) }
+    LaunchedEffect(logoTarget != null) {
+        if (handoffLogo != null && logoTarget != null) {
+            glide.animateTo(1f, tween(ShelfDetailsMotion.GLIDE_IN_MS, easing = FastOutSlowInEasing))
+        }
+    }
+    LaunchedEffect(type, id) {
+        if (handoffLogo == null) logoRise.animateTo(1f, tween(ShelfDetailsMotion.LINE_MS, easing = FastOutSlowInEasing))
+    }
+    LaunchedEffect(meta != null) {
+        if (meta == null) return@LaunchedEffect
+        // The title joins the crumb with the record.
+        launch { crumbIn.animateTo(1f, tween(ShelfDetailsMotion.CRUMB_MS)) }
+        ShelfDetailsMotion.LINE_DELAYS_MS.forEachIndexed { i, wait ->
+            launch {
+                delay(wait.toLong())
+                lineRise[i].animateTo(1f, tween(ShelfDetailsMotion.LINE_MS, easing = FastOutSlowInEasing))
+            }
+        }
+        launch {
+            delay(ShelfDetailsMotion.BAND_DELAY_MS.toLong())
+            bandRise.animateTo(1f, tween(ShelfDetailsMotion.BAND_MS, easing = FastOutSlowInEasing))
+        }
+    }
+    /** Back out of the page: everything fades while the logo glides home, then the home's row rises (ShelfHome). */
+    fun leavePage() {
+        if (exiting) return
+        exiting = true
+        scope.launch {
+            val glidesHome = handoffLogo != null && logoTarget != null
+            val jobs = listOf(
+                launch {
+                    leave.animateTo(
+                        0f,
+                        tween(if (glidesHome) ShelfDetailsMotion.FADE_OUT_MS else ShelfDetailsMotion.FADE_OUT_PLAIN_MS),
+                    )
+                },
+                launch {
+                    if (glidesHome) glide.animateTo(0f, tween(ShelfDetailsMotion.GLIDE_OUT_MS, easing = FastOutSlowInEasing))
+                },
+            )
+            jobs.joinAll()
+            if (handoffCard != null) ShelfHomeMemory.returningFromDetails = true
+            onBack()
+        }
+    }
+    // Read inside the layer, so the rise redraws without recomposing the page every frame.
+    fun riseLayer(anim: Animatable<Float, AnimationVector1D>, riseDp: Float = ShelfDetailsMotion.RISE_DP): Modifier =
+        Modifier.graphicsLayer {
+            alpha = anim.value * leave.value
+            translationY = ShelfDetailsMotion.riseOffset(anim.value, riseDp).dp.toPx()
+        }
+
     // ---- Keys: a key acts only when its press came here (the OK that opened the page must not press Play). ----
     val rootFocus = remember { FocusRequester() }
     val pressed = remember { mutableSetOf<Key>() }
@@ -264,6 +355,7 @@ internal fun ShelfDetailsScreen(
     var holdFired by remember { mutableStateOf(false) }
     fun onKey(event: KeyEvent): Boolean {
         if (peek != null) return false
+        if (exiting) return true
         val k = event.key
         val navKey = event.navigationKey()
         val down = event.type == KeyEventType.KeyDown
@@ -272,7 +364,7 @@ internal fun ShelfDetailsScreen(
             if (down) pressed += k
             if (up && pressed.remove(k)) {
                 val back = ShelfDetailsRules.back(focus)
-                if (back == null) onBack() else focus = back
+                if (back == null) leavePage() else focus = back
             }
             return true
         }
@@ -330,9 +422,6 @@ internal fun ShelfDetailsScreen(
         rootFocus.requestFocusLogged()
     }
 
-    // The hero rises in once, when the record first arrives.
-    val appear = remember(type, id) { Animatable(0f) }
-    LaunchedEffect(meta != null) { if (meta != null) appear.animateTo(1f, tween(320)) }
 
     ProvideShelfPalette(shelfTheme, artAccent = artAccent.takeIf { extras.artAccent }) {
         val palette = LocalShelfPalette.current
@@ -354,7 +443,14 @@ internal fun ShelfDetailsScreen(
             val dy = maxHeight - 1080.dp
             fun y(v: Int): Dp = (v.dp + dy).coerceAtLeast(0.dp)
 
-            ShelfArt(card, art.backdrop, nowMinute)
+            // fork:shelf-details motion - the home's picture first; later pictures cross-fade as on the home.
+            // Keyed by the picture alone: the home's card giving way to the record's must not fade the same picture.
+            Crossfade(
+                targetState = shownBackdrop,
+                animationSpec = tween(900),
+                modifier = Modifier.fillMaxSize(),
+                label = "shelfDetailsArt",
+            ) { backdrop -> ShelfArt(artCard, backdrop, nowMinute) }
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(
@@ -380,7 +476,7 @@ internal fun ShelfDetailsScreen(
                     ),
             )
             val (crumbInk, clockInk) = rememberShelfTextInks(
-                imageUrl = art.backdrop ?: card?.posterUrl(),
+                imageUrl = shownBackdrop ?: artCard?.posterUrl(),
                 enabled = palette.backdropAlpha > 0f,
                 light = ink,
                 viewWidth = maxWidth.value,
@@ -400,8 +496,11 @@ internal fun ShelfDetailsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                // fork:shelf-details motion - the parts the home did not show (the title, an episode) fade in and out.
+                val firstNew = ShelfDetailsMotion.firstNewCrumb(hasRow = !fromRow.isNullOrBlank())
                 crumb.forEachIndexed { i, part ->
-                    if (i > 0) Text("/", fontSize = 17.sp, color = accent, maxLines = 1)
+                    val fresh = Modifier.graphicsLayer { if (i >= firstNew) alpha = crumbIn.value * leave.value }
+                    if (i > 0) Text("/", fontSize = 17.sp, color = accent, maxLines = 1, modifier = fresh)
                     Text(
                         part,
                         fontSize = 17.sp,
@@ -409,7 +508,7 @@ internal fun ShelfDetailsScreen(
                         color = if (i == crumb.lastIndex) crumbInk else crumbInk.copy(alpha = 0.8f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 720.dp),
+                        modifier = fresh.widthIn(max = 720.dp),
                     )
                 }
             }
@@ -425,13 +524,33 @@ internal fun ShelfDetailsScreen(
             Column(
                 Modifier
                     .padding(start = 96.dp, top = y(130))
-                    .width(1100.dp)
-                    .graphicsLayer {
-                        alpha = appear.value
-                        translationY = (1f - appear.value) * 24.dp.toPx()
-                    },
+                    .width(1100.dp),
             ) {
-                ShelfTitleLogo(card)
+                // fork:shelf-details motion - measured where it is laid out (before the layer), drawn where the
+                // home had it and glided up; with no hand-off it rises like the lines.
+                ShelfTitleLogo(
+                    logoCard,
+                    modifier = Modifier
+                        .onGloballyPositioned { coords -> logoTarget = coords.boundsInWindow().toMotionRect() }
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            if (handoffLogo != null) {
+                                val t = ShelfDetailsMotion.logoTransform(handoffLogo, logoTarget, glide.value)
+                                if (t == null) {
+                                    alpha = 0f
+                                } else {
+                                    alpha = 1f
+                                    translationX = t.translationX
+                                    translationY = t.translationY
+                                    scaleX = t.scale
+                                    scaleY = t.scale
+                                }
+                            } else {
+                                alpha = logoRise.value * leave.value
+                                translationY = ShelfDetailsMotion.riseOffset(logoRise.value).dp.toPx()
+                            }
+                        },
+                )
                 Spacer(Modifier.height(22.dp))
                 if (meta == null) {
                     Text(
@@ -440,6 +559,7 @@ internal fun ShelfDetailsScreen(
                         letterSpacing = 4.56.sp,
                         color = ink.copy(alpha = 0.55f),
                         maxLines = 2,
+                        modifier = Modifier.graphicsLayer { alpha = leave.value },
                     )
                 } else {
                     val minutes = if (data.isSeries) null else data.runtimeMinutes
@@ -456,6 +576,7 @@ internal fun ShelfDetailsScreen(
                         color = ink.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = riseLayer(lineRise[0]),
                     )
                     // A show's episode line: the one in focus, else the next-up one. Its place is kept for films.
                     val episodeLine = shownEpisode?.let { detailsEpisodeLine(it) } ?: data.primaryEpisodeLine.orEmpty()
@@ -466,7 +587,7 @@ internal fun ShelfDetailsScreen(
                         color = ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.height(30.dp),
+                        modifier = riseLayer(lineRise[1]).height(30.dp),
                     )
                     Spacer(Modifier.height(14.dp))
                     val story = shownEpisode?.episode?.overview?.takeIf { it.isNotBlank() } ?: meta.description.orEmpty()
@@ -478,10 +599,10 @@ internal fun ShelfDetailsScreen(
                         color = ink.copy(alpha = 0.88f),
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 900.dp).height(96.dp),
+                        modifier = riseLayer(lineRise[2]).widthIn(max = 900.dp).height(96.dp),
                     )
                     Spacer(Modifier.height(24.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(48.dp), modifier = riseLayer(lineRise[3])) {
                         for (score in detailsScores(meta, data, shownEpisode, nowMinute)) {
                             ScoreCell(score, ink, 3.64.sp)
                         }
@@ -489,7 +610,7 @@ internal fun ShelfDetailsScreen(
                     Spacer(Modifier.height(28.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.alpha(if (focus.zone == ShelfDetailsZone.Pills) 1f else 0.6f),
+                        modifier = riseLayer(lineRise[4]).alpha(if (focus.zone == ShelfDetailsZone.Pills) 1f else 0.6f),
                     ) {
                         pills.forEachIndexed { i, pill ->
                             InfoPill(
@@ -533,7 +654,12 @@ internal fun ShelfDetailsScreen(
             // ---- The band. ----
             if (tabs.isNotEmpty()) {
                 val bandFocused = focus.zone == ShelfDetailsZone.Tabs || focus.zone == ShelfDetailsZone.Row
-                Column(Modifier.padding(top = bandHeader).fillMaxWidth()) {
+                Column(
+                    Modifier
+                        .padding(top = bandHeader)
+                        .fillMaxWidth()
+                        .then(riseLayer(bandRise, ShelfDetailsMotion.BAND_RISE_DP)),
+                ) {
                     ShelfDetailsTabHeader(
                         labels = tabs.map { ShelfDetailsRules.tabLabel(it, if (it == ShelfDetailsTab.Episodes) shownSeason else null) },
                         activeIndex = focus.tab.coerceIn(0, tabs.lastIndex),
@@ -576,11 +702,16 @@ internal fun ShelfDetailsScreen(
                             onClick = { i -> click(i) },
                             modifier = rowModifier,
                         )
-                        ShelfDetailsTab.MoreLikeThis, ShelfDetailsTab.SameCast, ShelfDetailsTab.Collection -> ShelfLogoRow(
+                        // Posters, not the home's logo row: TMDB's recommendations, same-cast and collection
+                        // titles come without logos, and the logo row's name fallback filled the band (Nick, Nov 29).
+                        ShelfDetailsTab.MoreLikeThis, ShelfDetailsTab.SameCast, ShelfDetailsTab.Collection -> ShelfPosterRow(
                             cards = titlesOf(tab).map { ShelfCard.Meta(it) },
                             focusedIndex = rowFocus,
                             onClickCard = { i -> click(i) },
-                            modifier = Modifier.fillMaxWidth().alpha(if (focus.zone == ShelfDetailsZone.Row) 1f else 0.7f),
+                            modifier = Modifier
+                                .padding(start = (96 - ShelfPosterRowRules.RING_ROOM).dp)
+                                .fillMaxWidth()
+                                .alpha(if (focus.zone == ShelfDetailsZone.Row) 1f else 0.7f),
                         )
                         ShelfDetailsTab.Trailers -> ShelfStillsRow(
                             tiles = trailers.map { (t, videoId) ->
