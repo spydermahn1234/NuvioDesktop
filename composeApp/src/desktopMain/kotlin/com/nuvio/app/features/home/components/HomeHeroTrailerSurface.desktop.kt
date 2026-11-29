@@ -275,6 +275,7 @@ actual fun HomeHeroTrailerSurface(
             },
             initMpvOptions = heroTrailerAudioInitOptions(effectiveMuted, effectiveVolume, normalizeAudio, preshow, sourceUrl) + // fork:preshow
                 youtubeStreamMpvOptions(sourceUrl) +
+                (if (preshow) com.nuvio.app.features.preroll.eraident.EraGrainMpv.options() else emptyList()) + // fork:era-ident
                 (if (revealFadeMs > 0) listOf("brightness=-100") else emptyList()), // fork:shelf-home v3
         )
         // fork:shelf-home v3 - start black again on a re-open too (the property queues until the handle exists).

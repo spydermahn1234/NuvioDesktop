@@ -642,6 +642,7 @@ Settings > Pre-show > Era ident on (off until switched on).
 
 - [ ] (must) A 1970s film (e.g. Jaws) plays the countdown leader with grain and a beep on 2 after the trailers, before the rating card, then the film starts
 - [ ] OK during an ident skips straight to the next part of the pre-show and the sting stops
+- [ ] With Grain on the whole pre-show on, a pre-1980 film's trailers and cards have film grain, and a 2010s film's do not
 
 # Archived (not testing)
 

@@ -1,10 +1,13 @@
 // FORK (Spyder): Nick's era idents, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.preroll.eraident
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
@@ -92,5 +95,27 @@ class EraIdentRenderTest {
     @Test
     fun drawsAtTheHallScreenSize() {
         for (ident in EraIdent.entries) render(ident, 4_500L, 960, 540, null)
+    }
+
+    @Test
+    fun grainOverlayDrawsOverTheWholePreShow() {
+        // Grain on the whole pre-show: over a flat grey the overlay leaves specks, so the samples are not all one colour.
+        val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(1f)) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF808080))) {
+                EraGrainOverlay(Modifier.fillMaxSize())
+            }
+        }
+        try {
+            val image = scene.render(0L)
+            val bitmap = Bitmap().apply {
+                allocN32Pixels(image.width, image.height)
+                image.readPixels(this)
+            }
+            val colours = HashSet<Int>()
+            for (y in 0 until 1080 step 7) for (x in 0 until 1920 step 7) colours += bitmap.getColor(x, y)
+            assertTrue(colours.size > 1, "the grain overlay left the grey untouched")
+        } finally {
+            scene.close()
+        }
     }
 }

@@ -11,7 +11,7 @@ import com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository
 @Composable
 internal fun EraIdentSettingsGroup(isTablet: Boolean) {
     val settings by EraIdentSettingsRepository.state.collectAsStateWithLifecycle()
-    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("era-ident")) {
+    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("era-ident", "era-ident-grain")) {
         SettingsSwitchRow(
             title = "Era ident",
             description = ERA_IDENT_DESCRIPTION,
@@ -19,8 +19,23 @@ internal fun EraIdentSettingsGroup(isTablet: Boolean) {
             isTablet = isTablet,
             onCheckedChange = EraIdentSettingsRepository::setEnabled,
         )
+        // fork:era-ident - the grain only works with the ident on, so it only shows then.
+        if (settings.enabled) {
+            SettingsGroupDivider(isTablet)
+            SettingsSwitchRow(
+                title = "Grain on the whole pre-show",
+                description = ERA_IDENT_GRAIN_DESCRIPTION,
+                checked = settings.grainPreshow,
+                isTablet = isTablet,
+                onCheckedChange = EraIdentSettingsRepository::setGrainPreshow,
+            )
+        }
     }
 }
+
+/** fork:era-ident - shared with the row in SettingsSearch.kt. */
+internal const val ERA_IDENT_GRAIN_DESCRIPTION =
+    "For films made before 1980, the trailers, cards and trivia get film grain too."
 
 /** fork:era-ident - shared with the row in SettingsSearch.kt. */
 internal const val ERA_IDENT_DESCRIPTION =

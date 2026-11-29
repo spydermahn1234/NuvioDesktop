@@ -2918,6 +2918,7 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("auditorium-obstruct", "Someone tall in front", "Someone tall sits in front of you in the hall.", "The Auditorium"),
             // fork:era-ident
             PlaybackSearchRow("era-ident", "Era ident", ERA_IDENT_DESCRIPTION, "Era ident"),
+            PlaybackSearchRow("era-ident-grain", "Grain on the whole pre-show", ERA_IDENT_GRAIN_DESCRIPTION, "Era ident"), // fork:era-ident
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Preshow,

@@ -44,7 +44,9 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryClock
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.toLibraryItem
+import com.nuvio.app.features.preroll.eraident.EraGrainOverlay // fork:era-ident
 import com.nuvio.app.features.preroll.eraident.EraIdent // fork:era-ident
+import com.nuvio.app.features.preroll.eraident.EraIdentGrain // fork:era-ident
 import com.nuvio.app.features.preroll.eraident.EraIdentPlayer // fork:era-ident
 import com.nuvio.app.features.preroll.eraident.EraIdentRules // fork:era-ident
 import com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository // fork:era-ident
@@ -189,6 +191,17 @@ fun PrerollGate(
                         runCatching { MetaDetailsRepository.fetch(metaType, metaId) }.getOrNull()
                     }
                 return found.also { detailsCache = it }
+            }
+            // fork:era-ident - Grain on the whole pre-show, for films made before 1980. Only looked up while Era ident
+            // and its grain switch are both on, so a pre-show with the feature off fetches nothing extra.
+            val eraSettings = EraIdentSettingsRepository.state.value
+            val eraGrainJob = if (EraIdentRules.wanted(eraSettings, metaType) && eraSettings.grainPreshow) {
+                launch {
+                    EraIdentGrain.active.value =
+                        EraIdentRules.grainWanted(eraSettings, EraIdentRules.releaseYear(details()?.releaseInfo))
+                }
+            } else {
+                null
             }
             // The rating card's content line (the BBFC's advisory, or the MPA's reasons) comes from outside. Started
             // now so it is usually in hand by the time the card is drawn; it is only awaited, briefly, there.
@@ -451,9 +464,11 @@ fun PrerollGate(
             wikiDeferred.cancel()
             artworkDeferred.cancel()
             advisoryDeferred.cancel()
+            eraGrainJob?.cancel() // fork:era-ident
         }
         } finally {
             if (keepAudioAlive) PreshowAudioKeepAlive.stopAfter(KEEP_AUDIO_ALIVE_TAIL_MS)
+            EraIdentGrain.active.value = false // fork:era-ident - the home hero and the next film start without grain
         }
         finished = true
     }
@@ -466,6 +481,7 @@ fun PrerollGate(
     // screen. Past a short grace period that reads as a hang, so say what is happening.
     val nothingShowing = activeTrailer == null && activePack == null && drawnCard == null &&
         eraIdent == null // fork:era-ident
+    val grainOn by EraIdentGrain.active.collectAsState() // fork:era-ident
     var showWaiting by remember(launchKey) { mutableStateOf(false) }
     LaunchedEffect(nothingShowing) {
         if (nothingShowing) {
@@ -619,6 +635,9 @@ fun PrerollGate(
                 },
             )
         }
+        // fork:era-ident - grain over the drawn parts, last so it lies over all of them. A trailer's native surface covers
+        // Compose, so while one is up the grain rides in mpv instead (EraGrainMpv) and this stops redrawing.
+        if (grainOn && activeTrailer == null) EraGrainOverlay(Modifier.fillMaxSize())
     }
 }
 
