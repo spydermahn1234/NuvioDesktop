@@ -58,6 +58,8 @@ object AuditoriumCrowdFacts {
             releaseYear = year,
             afterCredits = HeroDiscoveryKeywordIds.AFTER_CREDITS_STINGER in ids ||
                 HeroDiscoveryKeywordIds.DURING_CREDITS_STINGER in ids,
+            voteAverage = details.voteAverage?.takeIf { it.isFinite() && it > 0.0 }, // fork:auditorium reactions
+            genres = details.genres.orEmpty().map { it.name }.filter { it.isNotBlank() }, // fork:auditorium reactions
         )
     }
 

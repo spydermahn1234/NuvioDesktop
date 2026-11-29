@@ -22,7 +22,7 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
     val stubBox by TicketStubsRepository.state.collectAsStateWithLifecycle() // fork:auditorium stubs
     var stubsOpen by remember { mutableStateOf(false) } // fork:auditorium stubs
     if (stubsOpen) TicketStubsPage(onClose = { stubsOpen = false }) // fork:auditorium stubs
-    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct", "auditorium-screen-light", "auditorium-room-follows", "auditorium-surround-crowd", "auditorium-stubs")) {
+    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct", "auditorium-screen-light", "auditorium-room-follows", "auditorium-surround-crowd", "auditorium-reactions", "auditorium-stubs")) {
         SettingsSwitchRow(
             title = "The Auditorium",
             description = "Pressing Play on a film opens a cinema hall: the house lights dim, the curtains part and " +
@@ -142,6 +142,17 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
                     checked = settings.obstruct,
                     isTablet = isTablet,
                     onCheckedChange = AuditoriumSettingsRepository::setObstruct,
+                )
+                // fork:auditorium reactions
+                SettingsGroupDivider(isTablet)
+                SettingsSwitchRow(
+                    title = "The audience reacts to the trailers",
+                    description = "The audience listens to the trailers: they flinch at a sudden bang, gasp, laugh " +
+                        "at a comedy and fall still in the quiet moments. At the end of a film people loved " +
+                        "(rated 7 or more on TMDB) they applaud as the lights come up.",
+                    checked = settings.reactions,
+                    isTablet = isTablet,
+                    onCheckedChange = AuditoriumSettingsRepository::setReactions,
                 )
             }
             // fork:auditorium stubs

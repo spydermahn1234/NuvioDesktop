@@ -409,6 +409,8 @@ actual fun HomeHeroTrailerSurface(
                 playbackRevealReady = true
             }
             if (preshow) fadeOut.maybeStart(this, readyReported, snapshot.positionMs, snapshot.durationMs) // fork:preshow
+            // fork:auditorium reactions - the hall's audience hears the trailer (read-only: nothing is set on this player).
+            if (preshow) com.nuvio.app.features.auditorium.AuditoriumEar.tick(sourceUrl, sourceAudioUrl, sourceHeaders, snapshot.positionMs, snapshot.durationMs, snapshot.isPlaying && readyReported)
             if (readyReported) latestOnProgress.value(snapshot.positionMs, snapshot.durationMs) // fork:shelf-home v3
             if (snapshot.isEnded && !endedReported) {
                 endedReported = true

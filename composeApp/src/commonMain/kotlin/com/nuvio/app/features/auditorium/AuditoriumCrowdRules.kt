@@ -831,7 +831,10 @@ object CrowdRules {
                 torch = clamp01(w.torch),
                 visible = clamp01(w.visible),
                 slouch = clamp01(slouch),
-            )
+            ).let { pose -> // fork:auditorium reactions
+                val partnerCol = p.partner?.let { indexOfId[it] }?.let { patrons[it] }?.takeIf { it.row == p.row }?.col
+                CrowdReactions.alter(p, pose, moment.reaction, w.seated && w.visible > 0f, partnerCol, time)
+            }
         }
         return CrowdFrame(poses)
     }

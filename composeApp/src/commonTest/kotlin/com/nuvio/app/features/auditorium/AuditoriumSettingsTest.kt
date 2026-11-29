@@ -171,6 +171,23 @@ class AuditoriumSettingsTest {
     }
 
     @Test
+    fun reactionsAreOnByDefaultAndRoundTrip() {
+        // fork:auditorium reactions - on by default, on for a store saved before it existed, and saved when changed.
+        assertTrue(AuditoriumSettings().reactions)
+        AuditoriumSettingsRepository.load("""{"enabled":true,"crowd":true}""")
+        assertTrue(AuditoriumSettingsRepository.state.value.reactions)
+        var saved: String? = null
+        AuditoriumSettingsRepository.persist = { saved = it }
+        AuditoriumSettingsRepository.setReactions(false)
+        val payload = assertNotNull(saved)
+        assertTrue(payload.contains("\"reactions\":false"), payload)
+        AuditoriumSettingsRepository.persist = null
+        AuditoriumSettingsRepository.load("{}")
+        AuditoriumSettingsRepository.load(payload)
+        assertEquals(AuditoriumSettings(enabled = true, reactions = false), AuditoriumSettingsRepository.state.value)
+    }
+
+    @Test
     fun loadingDoesNotPersist() {
         var saves = 0
         AuditoriumSettingsRepository.persist = { saves++ }

@@ -54,6 +54,8 @@ private class CrowdClock {
     var timeSec by mutableFloatStateOf(0f)
     /** Ms into the pre-show (the gate's own clock stops there). */
     var preshowMs by mutableLongStateOf(0L)
+    /** fork:auditorium reactions - the reaction the audience last heard, on [timeSec]'s clock, or null. */
+    var heard: CrowdHeardAt? by mutableStateOf(null)
 }
 
 /** fork:auditorium crowd - the crowd's update interval while the pre-show plays (30 a second). */
@@ -75,6 +77,7 @@ private class HallState(
     val crowdSound: Boolean = false,
     val obstruct: Boolean = false,
     val seed: Int = 0,
+    val reactions: Boolean = false, // fork:auditorium reactions
 ) {
     var stage by mutableStateOf(
         when {
@@ -163,6 +166,7 @@ private class HallState(
             houseLights = frame.houseLights,
             videoOnScreen = videoOnScreen,
             preshowPlayedMs = if (stage == HallStage.Glide) clock.preshowMs else 0L,
+            reaction = if (stage == HallStage.Preshow) clock.heard?.at(clock.timeSec) else null, // fork:auditorium reactions
         )
     }
 }
@@ -228,6 +232,7 @@ fun auditoriumGate(
             crowdSound = crowd && settings.crowdSound,
             obstruct = settings.obstruct,
             seed = if (crowd) CrowdRules.seedFor(launch.parentMetaId) else 0,
+            reactions = crowd && settings.reactions, // fork:auditorium reactions
         )
     }
 
@@ -354,7 +359,7 @@ private fun HallGateScreen(
                     val moment = state.crowdMoment(crowdClock, frame, videoOnScreen = now == HallStage.Preshow) ?: break
                     val size = state.crowdChoice?.size ?: CrowdRules.sizeFor(null, AuditoriumCrowdFacts.nowYear())
                     AuditoriumCrowdSound.update(
-                        CrowdRules.murmur(size, moment, state.length),
+                        CrowdRules.murmur(size, moment, state.length) * CrowdReactions.murmurScale(moment.reaction), // fork:auditorium reactions
                         CrowdRules.activity(size, moment, state.length),
                     )
                     val choice = state.crowdChoice // fork:auditorium surround
@@ -379,6 +384,24 @@ private fun HallGateScreen(
         artUrl = state.artUrl,
         preshowOnScreen = { state.stage == HallStage.Preshow },
     )
+    // fork:auditorium reactions - the audience listens to the pre-show's trailers (AuditoriumCrowdListening.kt).
+    if (state.reactions) {
+        LaunchedEffect(launchKey, stage) {
+            if (stage != HallStage.Preshow) return@LaunchedEffect
+            AuditoriumListening.setWanted(true, state.crowdChoice?.facts?.genres.orEmpty())
+            try {
+                var lastSeq = AuditoriumListening.heard.value?.seq ?: 0
+                AuditoriumListening.heard.collect { heard ->
+                    if (heard == null || heard.seq == lastSeq) return@collect
+                    lastSeq = heard.seq
+                    crowdClock.heard = CrowdHeardAt(heard.kind, heard.strength, crowdClock.timeSec)
+                    if (state.crowdSound) AuditoriumCrowdSound.react(heard.kind, heard.strength)
+                }
+            } finally {
+                AuditoriumListening.setWanted(false)
+            }
+        }
+    }
     val focus = remember(launchKey) { FocusRequester() }
     // Focus on the hall, so its keys land; again after the pre-show (whose own box held focus) leaves the screen.
     LaunchedEffect(launchKey, stage) {

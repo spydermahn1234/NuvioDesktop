@@ -26,6 +26,10 @@ data class CrowdFacts(
     val releaseYear: Int?,
     /** TMDB tags it with an after-credits or during-credits scene (keywords 179430 / 179431). */
     val afterCredits: Boolean,
+    /** fork:auditorium reactions - TMDB's average rating 0..10 (the applause at the end), or null. */
+    val voteAverage: Double? = null,
+    /** fork:auditorium reactions - TMDB's genre names (a laugh only fits a comedy). */
+    val genres: List<String> = emptyList(),
 )
 
 /**

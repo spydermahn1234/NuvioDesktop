@@ -2924,6 +2924,8 @@ private fun settingsSearchEntries(
             // fork:auditorium stubs
             PlaybackSearchRow("auditorium-stubs", "Ticket stubs", "Keep a ticket stub for every film watched in the hall, in a box to flip through.", "The Auditorium"),
             PlaybackSearchRow("auditorium-stubs-box", "Your ticket stubs", "The box of ticket stubs from every film night in the Auditorium.", "The Auditorium", anchor = "auditorium-stubs"),
+            // fork:auditorium reactions
+            PlaybackSearchRow("auditorium-reactions", "The audience reacts to the trailers", "The audience flinches, gasps, laughs and falls still with the trailers, and applauds a film people loved.", "The Auditorium"),
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Preshow,

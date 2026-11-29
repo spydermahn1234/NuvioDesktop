@@ -62,6 +62,7 @@ internal class ClosingCrowd(
     val facts: CrowdFacts?,
     val obstruct: Boolean,
     val sound: Boolean,
+    val reactions: Boolean = false, // fork:auditorium reactions - the applause
 )
 
 /**
@@ -105,6 +106,7 @@ object AuditoriumClosingController {
                 facts = facts,
                 obstruct = settings.obstruct,
                 sound = settings.crowdSound,
+                reactions = settings.reactions, // fork:auditorium reactions
             )
         } else {
             null
@@ -203,11 +205,18 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
             } else {
                 null
             }
+            var clapped = false // fork:auditorium reactions
             try {
                 while (true) {
                     withFrameNanos { }
                     val at = elapsedMs.coerceAtMost(totalMs)
                     val moment = closingMoment(at, request)
+                    // fork:auditorium reactions - the applause is heard once, as it starts.
+                    val clap = moment.reaction?.takeIf { it.kind == CrowdReactionKind.Applause }
+                    if (clap != null && !clapped) {
+                        clapped = true
+                        AuditoriumCrowdSound.react(clap.kind, clap.strength)
+                    }
                     AuditoriumCrowdSound.update(
                         CrowdRules.murmur(crowd.size, moment, request.length),
                         CrowdRules.activity(crowd.size, moment, request.length),
@@ -277,4 +286,6 @@ private fun closingMoment(elapsedMs: Long, request: AuditoriumClosingRequest): C
         timeSec = elapsedMs / 1000f,
         houseLights = AuditoriumRules.closingFrame(elapsedMs, request.length, request.lingerMs).houseLights,
         videoOnScreen = false,
+        // fork:auditorium reactions - a film people loved gets applause as the lights come up.
+        reaction = request.crowd?.takeIf { it.reactions }?.let { CrowdReactions.applauseAt(it.facts, elapsedMs, request.length) },
     )
