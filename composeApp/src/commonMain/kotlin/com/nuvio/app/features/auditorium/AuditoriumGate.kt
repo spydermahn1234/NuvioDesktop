@@ -231,6 +231,11 @@ fun auditoriumGate(
         )
     }
 
+    // fork:auditorium stubs - the hall opened for this film: its ticket stub (sized once the crowd is chosen).
+    LaunchedEffect(launchKey) {
+        if (state.opens) recordHallStub(launchKey, launch, state.theme, state.crowd) { state.crowdChoice?.size }
+    }
+
     // fork:auditorium crowd - the film's TMDB facts size the crowd, if they are back in time; otherwise it is sized
     // without them. The load carries on either way, so the closing finds them in the cache.
     LaunchedEffect(launchKey) {
@@ -402,6 +407,8 @@ private fun HallGateScreen(
                 screenContent = screenContent,
             )
         }
+        // fork:auditorium stubs - the new stub slides up in the corner and is torn, before the pre-show only.
+        TicketStubMoment(launchKey, beforePreshow = stage == HallStage.Doors || stage == HallStage.Opening, camera = frame.camera)
     }
 }
 

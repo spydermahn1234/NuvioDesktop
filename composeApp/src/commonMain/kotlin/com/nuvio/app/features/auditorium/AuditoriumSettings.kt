@@ -43,6 +43,8 @@ data class AuditoriumSettings(
     val crowdSound: Boolean = true,
     /** Someone tall sits in front of you (and slouches down when the film starts). Only with [crowd]. */
     val obstruct: Boolean = true,
+    /** fork:auditorium stubs - every film watched in the hall leaves a ticket stub in a box (Settings shows the box). */
+    val stubs: Boolean = true,
 )
 
 object AuditoriumSettingsRepository {
@@ -72,4 +74,5 @@ object AuditoriumSettingsRepository {
     fun setCrowd(value: Boolean) = change { it.copy(crowd = value) }
     fun setCrowdSound(value: Boolean) = change { it.copy(crowdSound = value) }
     fun setObstruct(value: Boolean) = change { it.copy(obstruct = value) }
+    fun setStubs(value: Boolean) = change { it.copy(stubs = value) } // fork:auditorium stubs
 }

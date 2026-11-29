@@ -3,17 +3,26 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf // fork:auditorium stubs
+import androidx.compose.runtime.remember // fork:auditorium stubs
+import androidx.compose.runtime.setValue // fork:auditorium stubs
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.auditorium.AuditoriumLength
 import com.nuvio.app.features.auditorium.AuditoriumSettingsRepository
 import com.nuvio.app.features.auditorium.AuditoriumThemeChoice
+import com.nuvio.app.features.auditorium.TicketStubRules // fork:auditorium stubs
+import com.nuvio.app.features.auditorium.TicketStubsPage // fork:auditorium stubs
+import com.nuvio.app.features.auditorium.TicketStubsRepository // fork:auditorium stubs
 
 /** fork:auditorium - Settings > Pre-show > The Auditorium (called from PreshowSettingsPage). */
 @Composable
 internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
     val settings by AuditoriumSettingsRepository.state.collectAsStateWithLifecycle()
-    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct")) {
+    val stubBox by TicketStubsRepository.state.collectAsStateWithLifecycle() // fork:auditorium stubs
+    var stubsOpen by remember { mutableStateOf(false) } // fork:auditorium stubs
+    if (stubsOpen) TicketStubsPage(onClose = { stubsOpen = false }) // fork:auditorium stubs
+    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct", "auditorium-stubs")) {
         SettingsSwitchRow(
             title = "The Auditorium",
             description = "Pressing Play on a film opens a cinema hall: the house lights dim, the curtains part and " +
@@ -98,6 +107,25 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
                     checked = settings.obstruct,
                     isTablet = isTablet,
                     onCheckedChange = AuditoriumSettingsRepository::setObstruct,
+                )
+            }
+            // fork:auditorium stubs
+            SettingsGroupDivider(isTablet)
+            SettingsSwitchRow(
+                title = "Ticket stubs",
+                description = "Keep a ticket stub for every film: it slides up in the corner as the hall opens, the " +
+                    "usher tears it, and it goes in a box you can flip through here.",
+                checked = settings.stubs,
+                isTablet = isTablet,
+                onCheckedChange = AuditoriumSettingsRepository::setStubs,
+            )
+            if (settings.stubs || stubBox.stubs.isNotEmpty()) {
+                SettingsGroupDivider(isTablet)
+                SettingsNavigationRow(
+                    title = "Your ticket stubs (${stubBox.stubs.size})",
+                    description = TicketStubRules.header(stubBox.stubs),
+                    isTablet = isTablet,
+                    onClick = { stubsOpen = true },
                 )
             }
         }

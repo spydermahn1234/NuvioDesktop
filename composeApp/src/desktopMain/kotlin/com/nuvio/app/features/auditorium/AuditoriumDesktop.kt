@@ -11,6 +11,11 @@ object AuditoriumDesktop {
             val store = DesktopStorage.store("nuvio_auditorium")
             AuditoriumSettingsRepository.load(store.getString("settings"))
             AuditoriumSettingsRepository.persist = { store.putString("settings", it) }
+            // fork:auditorium stubs - the ticket stub box (store `nuvio_auditorium_stubs`, key `box`).
+            val stubs = DesktopStorage.store("nuvio_auditorium_stubs")
+            TicketStubsRepository.zoneMinutesAt = { at -> java.util.TimeZone.getDefault().getOffset(at) / 60_000 }
+            TicketStubsRepository.load(stubs.getString("box"))
+            TicketStubsRepository.persist = { stubs.putString("box", it) }
         }, "auditorium-settings").apply { isDaemon = true }.start()
     }
 }
