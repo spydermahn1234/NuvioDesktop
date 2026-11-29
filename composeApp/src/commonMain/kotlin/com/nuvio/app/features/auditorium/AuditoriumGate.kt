@@ -316,9 +316,10 @@ private fun HallGateScreen(
                 }
             }
         }
-        // The murmur: only from the doors until the lights are fully down (or the opening ends, whichever first), so
-        // the crowd's audio line is never open while the pre-show (mpv) plays or during the glide. Latecomers are
-        // silent. Leaving composition (Escape, the hall done) stops it too.
+        // The murmur: from the doors, through the opening and the whole pre-show (a faint hush under the trailers, as
+        // Nick asked), until the glide into the film starts. One audio line for all of it, never closed and reopened
+        // around a trailer (that is what upsets the HDMI amp). This loop has its own frames, so it keeps updating in
+        // the pre-show while the gate's clock waits. Leaving composition (Escape, the hall done) stops it too.
         LaunchedEffect(launchKey) {
             if (!state.crowdSound || state.stage != HallStage.Doors) return@LaunchedEffect
             AuditoriumCrowdSound.start(state.seed)
@@ -326,10 +327,10 @@ private fun HallGateScreen(
                 while (true) {
                     withFrameNanos { }
                     val now = state.stage
-                    if (now != HallStage.Doors && now != HallStage.Opening) break
+                    if (now != HallStage.Doors && now != HallStage.Opening && now != HallStage.Preshow) break
                     val frame = state.frame()
-                    if (now == HallStage.Opening && frame.houseLights <= 0f) break
-                    val moment = state.crowdMoment(crowdClock, frame, videoOnScreen = false) ?: break
+                    // As the hall sees it: in the pre-show the frame is pinned settled, so the video is on the screen.
+                    val moment = state.crowdMoment(crowdClock, frame, videoOnScreen = now == HallStage.Preshow) ?: break
                     val size = state.crowdChoice?.size ?: CrowdRules.sizeFor(null, AuditoriumCrowdFacts.nowYear())
                     AuditoriumCrowdSound.update(
                         CrowdRules.murmur(size, moment, state.length),

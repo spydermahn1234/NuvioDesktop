@@ -13,13 +13,19 @@ class AuditoriumCrowdSynthTest {
     private val block = 512
 
     /** Renders [seconds] at the given targets; returns (rms, peak) and checks every sample is finite and in -1..1. */
-    private fun run(synth: CrowdSynth, seconds: Float, murmur: Float, activity: Float): Pair<Double, Float> {
+    private fun run(
+        synth: CrowdSynth,
+        seconds: Float,
+        murmur: Float,
+        activity: Float,
+        babble: Boolean = true,
+    ): Pair<Double, Float> {
         val buffer = FloatArray(block * 2)
         val blocks = (seconds * rate / block).toInt()
         var sum = 0.0
         var peak = 0f
         for (b in 0 until blocks) {
-            synth.render(buffer, block, murmur, activity)
+            synth.render(buffer, block, murmur, activity, babble)
             for (x in buffer) {
                 assertTrue(x.isFinite() && x >= -1f && x <= 1f, "sample $x out of range")
                 sum += x * x
@@ -84,5 +90,27 @@ class AuditoriumCrowdSynthTest {
         }
         assertContentEquals(render(3), render(3))
         assertFalse(render(3).contentEquals(render(4)))
+    }
+
+    @Test
+    fun withTheRecordingTheSynthHasNoVoices() {
+        // A real recording carries the murmur: the synth adds no talkers, laughs or air, whatever the murmur.
+        val (_, peak) = run(CrowdSynth(seed = 8, sampleRate = rate), 8f, 1f, 0f, babble = false)
+        assertTrue(peak < 1e-6f, "peak $peak")
+    }
+
+    @Test
+    fun withTheRecordingSeatsStillCreak() {
+        val (_, peak) = run(CrowdSynth(seed = 21, sampleRate = rate), 20f, 1f, 1f, babble = false)
+        assertTrue(peak > 1e-3f, "peak $peak")
+    }
+
+    @Test
+    fun theVoicesFadeWhenTheRecordingTakesOver() {
+        val synth = CrowdSynth(seed = 9, sampleRate = rate)
+        run(synth, 4f, 1f, 0f)
+        run(synth, 6f, 1f, 0f, babble = false) // the voices ease out and the room's tail dies
+        val (_, peak) = run(synth, 1f, 1f, 0f, babble = false)
+        assertTrue(peak < 1e-4f, "peak $peak")
     }
 }

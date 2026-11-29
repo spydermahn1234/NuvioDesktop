@@ -61,9 +61,15 @@ data class Patron(
     val fromFront: Boolean,
     /** Uses the right aisle (true) or the left one. */
     val aisleRight: Boolean,
-    /** When they come into view: ms into the doors phase, or into the pre-show for a [latecomer] (Normal length). */
+    /**
+     * When they come into view: ms into the doors phase, or into the pre-show for a [latecomer] (Normal length).
+     * 0 (not a latecomer): already in their seat when the doors open (about a third of the hall, and the [tall] one).
+     */
     val arriveMs: Long,
-    /** Creeps in during the pre-show with a phone torch. */
+    /**
+     * Creeps in crouched during the pre-show (about 40% of the hall, in groups of 1-3 over
+     * [CrowdRules.PRESHOW_SPREAD_MS]); about half of the groups light the way with a phone torch.
+     */
     val latecomer: Boolean,
     /** The one right in front of you who sits up tall and blocks the bottom of the screen. At most one per plan. */
     val tall: Boolean,
@@ -100,7 +106,10 @@ data class CrowdMoment(
     val timeSec: Float,
     val houseLights: Float,
     val videoOnScreen: Boolean,
-    /** How long the pre-show played (real ms), once it is over: latecomers who came in by then sit through the glide. */
+    /**
+     * How long the pre-show played (real ms, mapped onto Normal like [elapsedMs]), once it is over: latecomers who came
+     * in by then (even one still walking) sit through the glide; those due later never came.
+     */
     val preshowPlayedMs: Long = 0L,
 )
 
@@ -120,7 +129,7 @@ data class PatronPose(
     val bob: Float,
     /** 0..1 their phone's glow on their face. */
     val phone: Float,
-    /** 0..1 a phone torch pointed at the floor (latecomers finding their seat). */
+    /** 0..1 a phone torch pointed at the floor (some latecomers finding their seat; off once they sit). */
     val torch: Float,
     /** 0..1 shown (0 = not in the hall, or gone). */
     val visible: Float,

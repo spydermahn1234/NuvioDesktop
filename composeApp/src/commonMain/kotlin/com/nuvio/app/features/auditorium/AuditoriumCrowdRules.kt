@@ -7,6 +7,7 @@ import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -18,15 +19,27 @@ import kotlin.random.Random
  * skipped and tested frame by frame. Times inside are on the Normal-length timeline; the moment's elapsed time is
  * mapped back onto it first.
  *
+ * Who is in when: about 35% of the plan (the seats furthest from the aisles first) is already sitting when the doors
+ * open; about 25% walk in during the doors (arrivals over its first ~55%, every walk done by [DOORS_MS] - 600 ms);
+ * the other ~40% are latecomers who creep in through the pre-show in groups of 1-3, spread over [PRESHOW_SPREAD_MS],
+ * front-loaded (most in its first three minutes, a few stragglers to the end).
+ *
+ * People move at a human pace: about 0.45 rows a second down the aisle, 0.9 seats a second along a row, a pause of
+ * 0.6-1.4 s at the end of their row looking for the seat, 900 ms to sit down and settle, 800 ms to stand up.
+ *
  * [murmur] and [activity] cannot see the plan (the sound only knows the crowd's size), so they follow the same
- * schedule in outline: arrivals over the first 70% of the doors, latecomers at about 7 s and 21 s into the pre-show,
- * leaving between the closing's house lights coming up and its fade.
+ * schedule in outline: arrivals through the doors, a quiet floor through the pre-show with small swells at an
+ * outline of the latecomers' arrival times (the plan's own front-loading formula, for a group count guessed from the
+ * size, so it does not line up with the actual groups exactly), leaving between the closing's house lights coming up
+ * and its fade.
  */
 object CrowdRules {
     /** The doors phase (house lights full, curtains closed, the hall fills), at Normal length. */
-    const val DOORS_MS = 14_000L
+    const val DOORS_MS = 20_000L
     /** With a crowd, the closing holds with the lights up this much longer before the fade, so people can leave. */
-    const val CLOSING_LINGER_MS = 6_000L
+    const val CLOSING_LINGER_MS = 12_000L
+    /** Latecomers come in over this much of the pre-show (it runs about ten minutes of trailers and trivia). */
+    const val PRESHOW_SPREAD_MS = 540_000L
 
     // ---- how full ----
 
@@ -81,29 +94,51 @@ object CrowdRules {
     // ---- the plan ----
 
     /** How fast people move, in rows or columns per second. */
-    private const val ROWS_PER_SEC = 1.1f
-    private const val COLS_PER_SEC = 2.2f
-    private const val LATE_ROWS_PER_SEC = 0.8f
-    private const val LATE_COLS_PER_SEC = 1.6f
-    private const val LEAVE_ROWS_PER_SEC = 1.4f
-    private const val LEAVE_COLS_PER_SEC = 2.6f
+    private const val ROWS_PER_SEC = 0.45f
+    private const val COLS_PER_SEC = 0.9f
+    /** Latecomers crouch in the dark, a little slower. */
+    private const val LATE_ROWS_PER_SEC = 0.4f
+    private const val LATE_COLS_PER_SEC = 0.8f
+    /** On the way out, a touch quicker (the film is over and the lights are up). */
+    private const val LEAVE_ROWS_PER_SEC = 0.55f
+    private const val LEAVE_COLS_PER_SEC = 1.1f
     private const val FRONT_ENTRY_ROW = -0.8f
     private const val BACK_ENTRY_ROWS = 1.6f
     private const val BACK_EXIT_ROWS = 2.4f
     private const val FADE_IN_MS = 400f
-    private const val SIT_MS = 450f
-    private const val STAND_MS = 600f
+    private const val SIT_MS = 900f
+    private const val STAND_MS = 800f
+    /** Stopped at the end of their row, looking for the seat. */
+    private const val PAUSE_MIN_MS = 600f
+    private const val PAUSE_MAX_MS = 1_400f
+    /** Gait: steps a second (one bob a step). */
+    private const val STEPS_PER_SEC = 1.4f
+    /** The first doors arrival (0 means already seated when the doors open). */
+    private const val DOORS_FIRST_MS = 300L
+    /** Doors arrivals are spread over this share of the doors. */
+    private const val DOORS_ARRIVE_SHARE = 0.55f
     /** Every doors walk is finished by this. */
     private const val DOORS_DONE_MS = DOORS_MS - 600L
+    /** The first latecomers come in a few seconds into the pre-show. */
+    private const val LATE_FIRST_MS = 4_000L
+    /** Shares of the plan: already seated, and latecomers (the rest walk in during the doors). */
+    private const val SEATED_SHARE = 0.35f
+    private const val LATE_SHARE = 0.40f
+    /** Crouched latecomers stand this high (a little per person). */
+    private const val CROUCH_MIN = 0.65f
+    private const val CROUCH_SPAN = 0.1f
 
     private data class Seat(val row: Int, val col: Int)
+
+    private enum class Role { Seated, Doors, Late }
 
     private class Draft(
         val seat: Seat,
         val group: Int,
-        val latecomer: Boolean,
+        var latecomer: Boolean,
         val tall: Boolean,
     ) {
+        var role: Role = Role.Doors
         var shape: PatronShape = PatronShape.Short
         var fromFront: Boolean = false
         var aisleRight: Boolean = false
@@ -175,23 +210,7 @@ object CrowdRules {
                 if (col != null) {
                     val s = Seat(lastSeatRow, col)
                     taken.add(s)
-                    drafts.add(Draft(s, groupCount++, latecomer = false, tall = true))
-                }
-            }
-        }
-
-        // Latecomers' seats are kept empty through the doors.
-        val lateCount = when (size) {
-            CrowdSize.Handful -> rng.nextInt(0, 2)
-            CrowdSize.SoldOut -> 2
-            else -> rng.nextInt(1, 3)
-        }
-        repeat(lateCount) {
-            if (drafts.size < target) {
-                val s = pickFree()
-                if (s != null) {
-                    taken.add(s)
-                    drafts.add(Draft(s, groupCount++, latecomer = true, tall = false))
+                    drafts.add(Draft(s, groupCount++, latecomer = false, tall = true).also { it.role = Role.Seated })
                 }
             }
         }
@@ -224,6 +243,52 @@ object CrowdRules {
                 members.add(d)
             }
             groups.add(members)
+        }
+
+        // Who is in when. Already seated: the groups furthest from the aisles (centre-ish, any row), so the doors
+        // walks are the shorter ones. Latecomers: groups of 1-3, at random. Everyone else walks in during the doors.
+        run {
+            val total = drafts.size
+            val seatedTarget = (total * SEATED_SHARE).roundToInt()
+            val minLate = when {
+                groups.size < 2 -> 0
+                size == CrowdSize.Handful -> 1
+                else -> 2
+            }
+            val lateTarget = max(minLate, (total * LATE_SHARE).roundToInt())
+            var seated = drafts.count { it.tall }
+            fun depth(members: List<Draft>): Float {
+                val row = rows[members[0].seat.row]
+                val reach = max(1f, abs(aisleOf(row, false) - aisleOf(row, true)) / 2f)
+                return members.maxOf { d ->
+                    min(abs(d.seat.col - aisleOf(row, false)), abs(d.seat.col - aisleOf(row, true)))
+                } / reach
+            }
+            val byDepth = groups.map { it to depth(it) + 0.35f * rng.nextFloat() }.sortedByDescending { it.second }
+            val left = ArrayList<List<Draft>>()
+            // Keep at least one group for the doors and one (two in a Quiet+ hall) for the pre-show.
+            val keep = min(groups.size, minLate + 1)
+            var seatedGroups = 0
+            for ((members, _) in byDepth) {
+                if (seated < seatedTarget && seated + members.size <= seatedTarget + 1 && seatedGroups < groups.size - keep) {
+                    members.forEach { it.role = Role.Seated }
+                    seated += members.size
+                    seatedGroups++
+                } else {
+                    left.add(members)
+                }
+            }
+            var late = 0
+            val candidates = left.shuffled(rng).sortedBy { if (it.size <= 3) 0 else 1 }
+            val lateGroups = ArrayList<List<Draft>>()
+            for (members in candidates) {
+                if (lateGroups.size >= candidates.size - 1 && candidates.size > 1) break // one walks in at the doors
+                if (late >= lateTarget) break
+                if (late + members.size > lateTarget + 1 && late >= minLate) continue
+                lateGroups.add(members)
+                late += members.size
+            }
+            for (members in lateGroups) members.forEach { it.role = Role.Late; it.latecomer = true }
         }
 
         // Looks.
@@ -260,42 +325,58 @@ object CrowdRules {
         for (members in allGroups) {
             val meanCol = members.sumOf { it.seat.col }.toFloat() / members.size
             val right = nearerRight(rows[members[0].seat.row], meanCol)
-            val front = !members[0].tall && rng.nextFloat() < 0.35f
+            val front = when (members[0].role) {
+                Role.Seated -> false
+                Role.Doors -> rng.nextFloat() < 0.35f
+                // Latecomers mostly slip in from behind you; a few by the side door by the screen.
+                Role.Late -> rng.nextFloat() < 0.15f
+            }
             for (d in members) {
                 d.aisleRight = right
                 d.fromFront = front
             }
         }
 
-        // When the doors groups come in: spread over the first ~70% of the doors, deepest seat in a row first.
-        val spread = groups.shuffled(rng)
-        val span = DOORS_MS * 0.7f - 300f
-        drafts.filter { it.tall }.forEach { it.arriveMs = 400L + rng.nextInt(0, 600) }
-        spread.forEachIndexed { i, members ->
-            val start = 300f + span * (i + rng.nextFloat() * 0.8f) / max(1, spread.size)
+        // The ones already in their seats when the doors open.
+        for (d in drafts) if (d.role == Role.Seated) d.arriveMs = 0L
+
+        // When the doors groups come in: spread over the first ~55% of the doors, the longest walks first, the
+        // deepest seat in a row first. Each walk is then pulled earlier if needed, so all are done by DOORS_DONE_MS.
+        fun walkOf(d: Draft): Float = walkTimes(draftPatron(d, 0, 1f, PatronProp.None, 0f, 0f, null), layout, PAUSE_MAX_MS).totalMs
+        val doorsGroups = groups.filter { it[0].role == Role.Doors }
+            .map { it to it.maxOf { d -> walkOf(d) } + 3_000f * rng.nextFloat() }
+            .sortedByDescending { it.second }
+            .map { it.first }
+        val span = DOORS_MS * DOORS_ARRIVE_SHARE - DOORS_FIRST_MS
+        doorsGroups.forEachIndexed { i, members ->
+            val start = DOORS_FIRST_MS + span * (i + 0.1f + rng.nextFloat() * 0.7f) / max(1, doorsGroups.size)
             val row = rows[members[0].seat.row]
             val inOrder = members.sortedByDescending { abs(it.seat.col - aisleOf(row, it.aisleRight)) }
             var at = start
             for (d in inOrder) {
                 d.arriveMs = at.toLong()
-                at += 200f + 300f * rng.nextFloat()
+                at += 400f + 600f * rng.nextFloat()
             }
         }
-        // The whole walk of everyone is done by DOORS_DONE_MS.
         for (d in drafts) {
-            if (d.latecomer) continue
-            val walk = walkTimes(draftPatron(d, 0, sizes[d] ?: 1f, PatronProp.None, 0f, 0f, null), layout)
-            val latest = DOORS_DONE_MS - walk.totalMs.toLong() - 1L
-            d.arriveMs = min(d.arriveMs, latest).coerceAtLeast(0L)
+            if (d.role != Role.Doors) continue
+            val latest = DOORS_DONE_MS - walkOf(d).toLong() - 1L
+            d.arriveMs = min(d.arriveMs, latest).coerceAtLeast(DOORS_FIRST_MS)
         }
 
-        // Latecomers: about 7 s and 21 s into the pre-show, from behind you.
-        var lateIndex = 0
-        for (d in drafts) {
-            if (!d.latecomer) continue
-            d.fromFront = false
-            d.arriveMs = if (lateIndex == 0) 7_000L + rng.nextInt(-1_500, 1_501) else 21_000L + rng.nextInt(-2_500, 2_501)
-            lateIndex++
+        // Latecomers: through the pre-show, front-loaded ([lateCurve]: most in the first three minutes, a few
+        // stragglers to the end), each group together, staggered 0.4-1 s, deepest seat first.
+        val lateGroups = groups.filter { it[0].role == Role.Late }.shuffled(rng)
+        lateGroups.forEachIndexed { k, members ->
+            val u = (k + 0.2f + 0.6f * rng.nextFloat()) / lateGroups.size
+            val gaps = LongArray(members.size) { if (it == 0) 0L else 400L + rng.nextInt(0, 601) }
+            val lastStart = PRESHOW_SPREAD_MS - gaps.sum()
+            var at = (LATE_FIRST_MS + (PRESHOW_SPREAD_MS - LATE_FIRST_MS) * lateCurve(u)).toLong().coerceIn(LATE_FIRST_MS, lastStart)
+            val row = rows[members[0].seat.row]
+            members.sortedByDescending { abs(it.seat.col - aisleOf(row, it.aisleRight)) }.forEachIndexed { m, d ->
+                at += gaps[m]
+                d.arriveMs = at
+            }
         }
 
         // Who stays for the after-credits scene.
@@ -425,13 +506,21 @@ object CrowdRules {
     private class WalkTimes(
         val startRow: Float,
         val aisleMs: Float,
+        val pauseMs: Float,
         val stepMs: Float,
         val seatAisleCol: Float,
     ) {
-        val totalMs: Float get() = aisleMs + stepMs + SIT_MS
+        val totalMs: Float get() = aisleMs + pauseMs + stepMs + SIT_MS
     }
 
-    private fun walkTimes(p: Patron, layout: CrowdLayout): WalkTimes {
+    /** 0..1 of the way through the latecomers' spread for a group at [u] 0..1 of them: front-loaded (u^2.5). */
+    private fun lateCurve(u: Float): Float = clamp01(u).pow(2.5f)
+
+    /** Their pause at the end of the row, 0.6..1.4 s. */
+    private fun pauseOf(p: Patron): Float = PAUSE_MIN_MS + (PAUSE_MAX_MS - PAUSE_MIN_MS) * hash01(p.id, 71)
+
+    /** [pauseMs]: the plan passes the longest pause (it does not know the final ids yet), so its timings are safe. */
+    private fun walkTimes(p: Patron, layout: CrowdLayout, pauseMs: Float = pauseOf(p)): WalkTimes {
         val lastRow = lastRowOf(layout)
         val startRow = if (p.fromFront) FRONT_ENTRY_ROW else lastRow + BACK_ENTRY_ROWS
         val rowSpeed = if (p.latecomer) LATE_ROWS_PER_SEC else ROWS_PER_SEC
@@ -440,8 +529,8 @@ object CrowdRules {
         var aisleMs = abs(startRow - p.row) / rowSpeed * 1000f
         var stepMs = abs(p.col - seatAisle) / colSpeed * 1000f
         if (!p.latecomer) {
-            // A huge hall: hurry, so the doors walk still finishes in time.
-            val room = DOORS_DONE_MS - SIT_MS - 1f
+            // A huge hall: hurry, so the doors walk still finishes in time (always against the longest pause).
+            val room = DOORS_DONE_MS - DOORS_FIRST_MS - SIT_MS - PAUSE_MAX_MS - 1f
             val need = aisleMs + stepMs
             if (need > room && need > 0f) {
                 val k = room / need
@@ -449,7 +538,7 @@ object CrowdRules {
                 stepMs *= k
             }
         }
-        return WalkTimes(startRow, aisleMs, stepMs, seatAisle)
+        return WalkTimes(startRow, aisleMs, pauseMs, stepMs, seatAisle)
     }
 
     /** Working pose for one person before the neighbours and idle motion are added. */
@@ -473,40 +562,62 @@ object CrowdRules {
 
     private fun hidden(p: Patron): Work = Work(p.row.toFloat(), p.col.toFloat(), visible = 0f, seated = false)
 
-    private fun gait(ms: Float): Float = 0.03f * abs(sin(PI.toFloat() * 2f * ms / 1000f))
+    /** A small bob per step, [STEPS_PER_SEC] steps a second. */
+    private fun gait(ms: Float): Float = 0.03f * abs(sin(PI.toFloat() * STEPS_PER_SEC * ms / 1000f))
 
-    private fun walkIn(p: Patron, layout: CrowdLayout, sinceArrive: Float, crouch: Boolean): Work {
+    /** How high a crouching latecomer walks, 0.65..0.75. */
+    private fun crouchOf(p: Patron): Float = CROUCH_MIN + CROUCH_SPAN * hash01(p.id, 61)
+
+    /**
+     * The walk in, [sinceArrive] ms after they came into view: down the aisle, a pause at the end of the row (looking
+     * along it for the seat, then turning in), side-stepping along the row, then sitting down with a settle.
+     * [crouch]: walk crouched (a latecomer in the dark); [torch]: with a phone torch pointed at the floor.
+     */
+    private fun walkIn(p: Patron, layout: CrowdLayout, sinceArrive: Float, crouch: Boolean, torch: Boolean = false): Work {
         if (!(sinceArrive >= 0f)) return hidden(p)
         val w = walkTimes(p, layout)
-        val up = if (crouch) 0.6f else 1f
+        val up = if (crouch) crouchOf(p) else 1f
         val visible = if (p.fromFront) clamp01(sinceArrive / FADE_IN_MS) else 1f
         val t = sinceArrive
-        val torch = if (crouch) 1f else 0f
+        val light = if (torch) 1f else 0f
+        val dir = if (p.col >= w.seatAisleCol) 1f else -1f
         if (t < w.aisleMs) {
             val u = t / max(1f, w.aisleMs)
             val row = lerp(w.startRow, p.row.toFloat(), u)
             return Work(
                 row = row, col = aisleColAt(layout, row, p.aisleRight), rise = up, bob = gait(t),
-                torch = torch, visible = visible, seated = false,
+                torch = light, visible = visible, seated = false,
             )
         }
-        val t2 = t - w.aisleMs
+        val t1 = t - w.aisleMs
+        if (t1 < w.pauseMs) {
+            // Stopped in the aisle: look along the row for the seat, back, then turn in.
+            val u = t1 / max(1f, w.pauseMs)
+            val look = dir * 0.75f * hold(clamp01(u / 0.6f))
+            val turnIn = dir * 0.9f * smoothstep(0.75f, 1f, u)
+            return Work(
+                row = p.row.toFloat(), col = w.seatAisleCol, rise = up, turn = if (u < 0.6f) look else turnIn,
+                torch = light, visible = visible, seated = false,
+            )
+        }
+        val t2 = t1 - w.pauseMs
         if (t2 < w.stepMs) {
             val u = t2 / max(1f, w.stepMs)
-            val dir = if (p.col >= w.seatAisleCol) 1f else -1f
             return Work(
                 row = p.row.toFloat(), col = lerp(w.seatAisleCol, p.col.toFloat(), u), rise = up, turn = 0.9f * dir,
-                bob = gait(t), torch = torch, visible = visible, seated = false,
+                bob = gait(t2), torch = light, visible = visible, seated = false,
                 stepRow = p.row, stepAisle = w.seatAisleCol, stepSeat = p.col.toFloat(),
             )
         }
         val t3 = t2 - w.stepMs
         if (t3 < SIT_MS) {
+            // Down over the first 80%, then a small settle into the seat; the turn eases back to the screen.
             val u = t3 / SIT_MS
+            val down = smoothstep(0f, 0.8f, u)
+            val settle = if (u > 0.7f) -0.02f * sin(PI.toFloat() * (u - 0.7f) / 0.3f) else 0f
             return Work(
-                row = p.row.toFloat(), col = p.col.toFloat(), rise = up * (1f - easeOut(u)),
-                bob = 0.025f * sin(PI.toFloat() * 2f * u) * (1f - u), torch = torch * (1f - u),
-                visible = visible, seated = false,
+                row = p.row.toFloat(), col = p.col.toFloat(), rise = up * (1f - down), turn = 0.9f * dir * (1f - down),
+                bob = settle, torch = light * (1f - smoothstep(0f, 0.6f, u)), visible = visible, seated = false,
             )
         }
         return seated(p)
@@ -525,7 +636,12 @@ object CrowdRules {
         val exitRow: Float,
     )
 
-    /** Everyone's way out in the closing (stayers have none), keyed by index in the plan. */
+    /**
+     * Everyone's way out in the closing (stayers have none), keyed by index in the plan. They stand once the lights
+     * start coming up; along a row they queue behind whoever is nearer the aisle (0.3 s apart). Front rows mostly
+     * leave by the side door by the screen, and anyone whose door would not get them out by the linger's end takes the
+     * other one. A walk that would still not be out in time is quickened just enough (at most 2x).
+     */
     private fun closingSchedule(plan: CrowdPlan, layout: CrowdLayout): Map<Int, Leave> {
         val lastRow = lastRowOf(layout)
         val deadline = (AuditoriumRules.CLOSE_FADE_START + CLOSING_LINGER_MS - 200L).toFloat()
@@ -537,8 +653,10 @@ object CrowdRules {
             val row = rowLayout(layout, p.row)
             val right = if (row != null) nearerRight(row, p.col.toFloat()) else p.aisleRight
             val aisle = aisleColAt(layout, p.row.toFloat(), right)
-            val own = lightsStart + (lastRow - p.row).coerceAtLeast(0) * 250f + hash01(p.id, 7) * 1400f
-            queues.getOrPut(p.row to right) { ArrayList() }.add(Pending(i, own, right, aisle, abs(p.col - aisle)))
+            val dist = abs(p.col - aisle)
+            // The aisle end of the row gets going at once; further in they stand early and wait their turn.
+            val own = lightsStart + hash01(p.id, 7) * 700f
+            queues.getOrPut(p.row to right) { ArrayList() }.add(Pending(i, own, right, aisle, dist))
         }
         val out = HashMap<Int, Leave>()
         for (queue in queues.values) {
@@ -546,13 +664,17 @@ object CrowdRules {
             var prevSide = -1f
             for (q in queue) {
                 val p = plan.patrons[q.index]
-                var side = max(q.own + STAND_MS, if (prevSide < 0f) 0f else prevSide + 150f)
+                var side = max(q.own + STAND_MS, if (prevSide < 0f) 0f else prevSide + 300f)
                 prevSide = side
-                val frontChance = 0.2f + 0.35f * (1f - p.row / max(1f, lastRow.toFloat()))
-                val front = hash01(p.id, 11) < frontChance
+                val frontChance = 0.15f + 0.6f * (1f - p.row / max(1f, lastRow.toFloat()))
+                var front = hash01(p.id, 11) < frontChance
+                val stepAt = q.dist / LEAVE_COLS_PER_SEC * 1000f
+                fun aisleTo(f: Boolean) = abs((if (f) FRONT_ENTRY_ROW else lastRow + BACK_EXIT_ROWS) - p.row) / LEAVE_ROWS_PER_SEC * 1000f
+                // Their door would not get them out in time but the other one would: they take the other one.
+                if (side + stepAt + aisleTo(front) > deadline && side + stepAt + aisleTo(!front) <= deadline) front = !front
                 val exitRow = if (front) FRONT_ENTRY_ROW else lastRow + BACK_EXIT_ROWS
-                var stepMs = q.dist / LEAVE_COLS_PER_SEC * 1000f
-                var aisleMs = abs(exitRow - p.row) / LEAVE_ROWS_PER_SEC * 1000f
+                var stepMs = stepAt
+                var aisleMs = aisleTo(front)
                 val need = stepMs + aisleMs
                 if (side + need > deadline) {
                     if (deadline - side < need * 0.5f) side = max(lightsStart + STAND_MS, deadline - need * 0.5f)
@@ -599,19 +721,28 @@ object CrowdRules {
     fun frame(plan: CrowdPlan, layout: CrowdLayout, moment: CrowdMoment, length: AuditoriumLength): CrowdFrame {
         val patrons = plan.patrons
         if (patrons.isEmpty()) return CrowdFrame(emptyList())
-        val t = normalMs(moment.elapsedMs, length)
+        val t = phaseMs(moment, length)
         val time = if (moment.timeSec.isFinite()) moment.timeSec else 0f
         val lights = clamp01(moment.houseLights)
         val phase = moment.phase
         val leaves = if (phase == CrowdPhase.Closing) closingSchedule(plan, layout) else emptyMap()
 
+        val torches = if (phase == CrowdPhase.Preshow) torchGroups(patrons) else emptySet()
+
         val work = patrons.mapIndexed { i, p ->
             when (phase) {
-                CrowdPhase.Doors -> if (p.latecomer) hidden(p) else walkIn(p, layout, (t - p.arriveMs).toFloat(), crouch = false)
+                // arriveMs 0: already in their seat when the doors open.
+                CrowdPhase.Doors -> when {
+                    p.latecomer -> hidden(p)
+                    p.arriveMs <= 0L -> seated(p)
+                    else -> walkIn(p, layout, (t - p.arriveMs).toFloat(), crouch = false)
+                }
                 CrowdPhase.Opening -> if (p.latecomer) hidden(p) else seated(p)
-                CrowdPhase.Preshow -> if (p.latecomer) walkIn(p, layout, (t - p.arriveMs).toFloat(), crouch = true) else seated(p)
-                // A latecomer is in their seat for the glide if the pre-show ran long enough for them to come in.
-                CrowdPhase.Glide -> if (!p.latecomer || normalMs(moment.preshowPlayedMs, length) >= p.arriveMs) seated(p) else hidden(p)
+                CrowdPhase.Preshow ->
+                    if (p.latecomer) walkIn(p, layout, (t - p.arriveMs).toFloat(), crouch = true, torch = i in torches) else seated(p)
+                // A latecomer is in their seat for the glide if they came in before the pre-show ended (one still
+                // walking then is sat down too: it is dark and the camera is gliding).
+                CrowdPhase.Glide -> if (!p.latecomer || moment.preshowPlayedMs.coerceAtLeast(0L) >= p.arriveMs) seated(p) else hidden(p)
                 CrowdPhase.Closing -> {
                     val leave = leaves[i]
                     if (p.stays || leave == null) seated(p) else walkOut(p, layout, leave, t.toFloat())
@@ -705,6 +836,28 @@ object CrowdRules {
         return CrowdFrame(poses)
     }
 
+    /**
+     * The plan indices of latecomers whose group uses a phone torch (about half of the groups). The plan keeps no
+     * group id, so a group is found again as the latecomers in the same row, by the same aisle and door, arriving
+     * within 2.5 s of each other (a group's members come in 0.4-1 s apart); the group's first arrival decides.
+     */
+    private fun torchGroups(patrons: List<Patron>): Set<Int> {
+        val late = patrons.indices.filter { patrons[it].latecomer }
+        val out = HashSet<Int>()
+        for (i in late) {
+            val p = patrons[i]
+            var first = p.arriveMs
+            for (j in late) {
+                val q = patrons[j]
+                if (q.row == p.row && q.aisleRight == p.aisleRight && q.fromFront == p.fromFront &&
+                    abs(q.arriveMs - p.arriveMs) <= 2_500L && q.arriveMs < first
+                ) first = q.arriveMs
+            }
+            if (hash01((first / 100L).toInt(), p.row * 31 + 5) < 0.5f) out.add(i)
+        }
+        return out
+    }
+
     // ---- idle motion ----
 
     /** An occasional head turn: one chance a cycle (7-13 s per person), held a few seconds, rarer in the dark. */
@@ -766,21 +919,55 @@ object CrowdRules {
 
     // ---- sound ----
 
-    /** 0..1 how loud the crowd's murmur is at [moment] (hushes as the house lights go down; silent in the pre-show). */
+    /** The murmur through the pre-show, as a share of the lit hall's: a quiet floor under the trailers. */
+    const val PRESHOW_MURMUR_SHARE = 0.22f
+    /** A latecomer group's whispered "sorry, excuse me" on top of the floor. */
+    private const val SWELL = 0.08f
+
+    /**
+     * The latecomer groups' arrival times in outline (Normal-length ms into the pre-show), for the sound, which
+     * cannot see the plan: the plan's own front-loaded formula at mid-jitter, for a group count guessed from [size].
+     */
+    private fun lateOutline(size: CrowdSize): List<Float> {
+        val n = when (size) {
+            CrowdSize.Handful -> 2
+            CrowdSize.Quiet -> 4
+            CrowdSize.Busy -> 8
+            CrowdSize.Packed -> 11
+            CrowdSize.SoldOut -> 14
+        }
+        return (0 until n).map { k ->
+            val u = (k + 0.5f) / n
+            LATE_FIRST_MS + (PRESHOW_SPREAD_MS - LATE_FIRST_MS) * lateCurve(u)
+        }
+    }
+
+    /** 0..1 how much a latecomer group is arriving around [t] (a ~3 s swell a little after each outline time). */
+    private fun lateSwell(size: CrowdSize, t: Float): Float {
+        var v = 0f
+        for (at in lateOutline(size)) v = max(v, bump(t, at + 1_000f, 1_600f))
+        return v
+    }
+
+    /**
+     * 0..1 how loud the crowd's murmur is at [moment]: rising through the doors as the hall fills (from a decent
+     * start: a third are in already), hushing to a quiet floor ([PRESHOW_MURMUR_SHARE]) as the house lights go down,
+     * that floor through the pre-show with small swells as latecomers come in, and down to silence over the glide.
+     */
     fun murmur(size: CrowdSize, moment: CrowdMoment, length: AuditoriumLength): Float {
         val base = 0.35f + 0.65f * size.share
-        val t = normalMs(moment.elapsedMs, length).toFloat()
+        val floor = PRESHOW_MURMUR_SHARE * base
+        val t = phaseMs(moment, length).toFloat()
         val lights = clamp01(moment.houseLights)
         val v = when (moment.phase) {
             CrowdPhase.Doors -> {
-                if (t < 300f) 0f else {
-                    // Arrivals spread over the first 70% of the doors, and each walk takes a few seconds more.
-                    val arrived = smoothstep(0f, DOORS_MS * 0.7f + 2_500f, t)
-                    base * max(0.15f, arrived)
-                }
+                // The hall fades in over the first 900 ms; arrivals over the first 55%, each walk ~6-8 s more.
+                val arrived = smoothstep(0f, DOORS_MS * DOORS_ARRIVE_SHARE + 6_000f, t)
+                base * (0.4f + 0.6f * arrived) * smoothstep(0f, AuditoriumRules.OPEN_FADE_IN_END.toFloat(), t)
             }
-            CrowdPhase.Opening -> base * smoothstep(0.35f, 0.9f, lights)
-            CrowdPhase.Preshow, CrowdPhase.Glide -> 0f
+            CrowdPhase.Opening -> floor + (base - floor) * smoothstep(0.35f, 0.9f, lights)
+            CrowdPhase.Preshow -> floor + SWELL * lateSwell(size, t)
+            CrowdPhase.Glide -> floor * (1f - smoothstep(0f, AuditoriumRules.GLIDE_DURATION * 0.6f, t))
             CrowdPhase.Closing -> {
                 val up = smoothstep(AuditoriumRules.CLOSE_LIGHTS_START.toFloat(), AuditoriumRules.CLOSE_LIGHTS_END.toFloat(), t)
                 val fade = 1f - smoothstep(
@@ -797,21 +984,17 @@ object CrowdRules {
     /**
      * 0..1 how much moving about there is at [moment] (seat creaks and footsteps for the sound). It cannot see the
      * plan, so it follows the schedule in outline: high through the doors' arrivals, a little as the opening starts,
-     * blips around the latecomers (~7 s and ~21 s into the pre-show; only the first for a handful), none in the glide,
-     * and high while people leave in the closing.
+     * small blips around the latecomers' outline times through the pre-show, none in the glide, and high while people
+     * leave in the closing.
      */
     fun activity(size: CrowdSize, moment: CrowdMoment, length: AuditoriumLength): Float {
-        val t = normalMs(moment.elapsedMs, length).toFloat()
+        val t = phaseMs(moment, length).toFloat()
         val scale = 0.5f + 0.5f * size.share
         val v = when (moment.phase) {
             CrowdPhase.Doors ->
-                smoothstep(0f, 1_200f, t) * (1f - smoothstep(DOORS_MS * 0.7f, DOORS_DONE_MS.toFloat(), t)) * scale
+                smoothstep(0f, 1_200f, t) * (1f - smoothstep(DOORS_MS * 0.6f, DOORS_DONE_MS.toFloat(), t)) * scale
             CrowdPhase.Opening -> 0.1f * (1f - smoothstep(0f, AuditoriumRules.OPEN_DIM_END.toFloat(), t))
-            CrowdPhase.Preshow -> {
-                val first = bump(t, 7_000f, 3_500f)
-                val second = if (size == CrowdSize.Handful) 0f else bump(t, 21_000f, 4_000f)
-                0.18f * max(first, second)
-            }
+            CrowdPhase.Preshow -> 0.18f * lateSwell(size, t)
             CrowdPhase.Glide -> 0f
             CrowdPhase.Closing -> {
                 val start = AuditoriumRules.CLOSE_LIGHTS_START.toFloat()
@@ -823,6 +1006,14 @@ object CrowdRules {
     }
 
     // ---- helpers ----
+
+    /**
+     * Ms into the moment's phase on the rules' timeline: the pre-show is the real trailers and trivia, which run at
+     * their own length whatever [AuditoriumLength] says, so it is never scaled; every other phase is mapped back
+     * onto Normal.
+     */
+    private fun phaseMs(moment: CrowdMoment, length: AuditoriumLength): Long =
+        if (moment.phase == CrowdPhase.Preshow) moment.elapsedMs.coerceAtLeast(0L) else normalMs(moment.elapsedMs, length)
 
     /** Elapsed time mapped back onto the Normal-length timeline; never negative. */
     private fun normalMs(elapsedMs: Long, length: AuditoriumLength): Long {

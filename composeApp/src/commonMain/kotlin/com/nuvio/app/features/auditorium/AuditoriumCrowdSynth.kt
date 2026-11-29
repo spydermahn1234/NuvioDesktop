@@ -27,6 +27,8 @@ import kotlin.random.Random
  * - **Activity.** Seat creaks, the soft thump of someone sitting down, footsteps on carpet, the odd cough and, rarely,
  *   someone laughing - sparse random events whose rate follows the activity.
  *
+ * With `babble = false` ([render]) only the activity sounds play, for when a real recording carries the murmur.
+ *
  * The murmur's loudness is `murmur^1.3 * 0.22` (smoothed over about a quarter of a second, so the hush as the house
  * lights go down is a smooth fade), the activity sounds add on top, and the mix is soft-clipped. The setup (who talks,
  * where they sit, their voices) and every random choice after it come from the seed, so a seed always sounds the same.
@@ -218,11 +220,17 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
         if (rng == 0) rng = 1
     }
 
+    /** Whether the talkers and the air are on (false when a real recording plays the murmur instead). */
+    private var babbleOn = true
+
     /**
      * Renders [frames] stereo frames into [out] (interleaved left/right, so `2 * frames` floats), each within -1..1.
-     * [murmur] and [activity] are targets in 0..1; the synth eases towards them.
+     * [murmur] and [activity] are targets in 0..1; the synth eases towards them. With [babble] false only the
+     * activity sounds play (seats, steps, coughs and their room): no talkers, no laughs, no air - a recording of a
+     * real crowd (CrowdLoop) carries the murmur then. [murmur] still eases, so switching back is smooth.
      */
-    fun render(out: FloatArray, frames: Int, murmur: Float, activity: Float) {
+    fun render(out: FloatArray, frames: Int, murmur: Float, activity: Float, babble: Boolean = true) {
+        babbleOn = babble
         val murmurTarget = if (murmur.isNaN()) 0f else murmur.coerceIn(0f, 1f)
         val activityTarget = if (activity.isNaN()) 0f else activity.coerceIn(0f, 1f)
         for (i in 0 until frames) {
@@ -364,9 +372,9 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
         if (murmur < 1e-6f) murmur = 0f
         if (activity < 1e-6f) activity = 0f
 
-        val gainTarget = if (murmur == 0f) 0f else murmur.pow(1.3f) * MURMUR_GAIN
+        val gainTarget = if (murmur == 0f || !babbleOn) 0f else murmur.pow(1.3f) * MURMUR_GAIN
         babbleGainStep = (gainTarget - babbleGain) / CTRL
-        val airTarget = murmur * AIR
+        val airTarget = if (babbleOn) murmur * AIR else 0f
         airGainStep = (airTarget - airGain) / CTRL
 
         swellLeft -= CTRL
@@ -377,7 +385,7 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
         swell += (swellTarget - swell) * (CTRL / (2f * sr))
 
         // How many talk: none at 0, a few close by at 0.2, everyone at 1.
-        val count = if (murmur <= 0.002f) 0f else 1.5f + murmur * (TALKERS - 1.5f)
+        val count = if (murmur <= 0.002f || !babbleOn) 0f else 1.5f + murmur * (TALKERS - 1.5f)
         for (t in 0 until TALKERS) {
             val presenceTarget = (count - t).coerceIn(0f, 1f)
             tPresence[t] += (presenceTarget - tPresence[t]) * presenceK
@@ -417,7 +425,7 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
             if (uni() < THUMP_RATE * perStep) startThump()
             if (uni() < STEPS_RATE * perStep) startSteps()
             if (uni() < COUGH_RATE * perStep) startCough()
-            if (murmur > 0.25f && uni() < LAUGH_RATE * perStep) startLaugh(count)
+            if (babbleOn && murmur > 0.25f && uni() < LAUGH_RATE * perStep) startLaugh(count)
         }
     }
 

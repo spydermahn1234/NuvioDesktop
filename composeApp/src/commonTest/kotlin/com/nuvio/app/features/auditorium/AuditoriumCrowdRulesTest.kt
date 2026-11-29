@@ -3,6 +3,7 @@ package com.nuvio.app.features.auditorium
 
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -153,8 +154,10 @@ class AuditoriumCrowdRulesTest {
     fun latecomersSeatsStayEmptyThroughTheDoors() {
         val plan = planOf(size = CrowdSize.SoldOut)
         val late = plan.patrons.filter { it.latecomer }
-        assertEquals(2, late.size)
-        assertTrue(late.all { !it.fromFront && it.arriveMs in 4_000L..25_000L })
+        val share = late.size / plan.patrons.size.toFloat()
+        assertTrue(share in 0.3f..0.5f, "latecomer share $share")
+        assertTrue(late.all { it.arriveMs in 1_000L..CrowdRules.PRESHOW_SPREAD_MS })
+        assertTrue(late.count { !it.fromFront } >= late.size * 0.7f, "mostly from behind the camera")
         var ms = 0L
         while (ms <= CrowdRules.DOORS_MS) {
             val f = frameAt(plan, CrowdPhase.Doors, ms)
@@ -164,22 +167,101 @@ class AuditoriumCrowdRulesTest {
     }
 
     @Test
+    fun aThirdAreAlreadySeatedWhenTheDoorsOpen() {
+        for (seed in 1..8) for (size in listOf(CrowdSize.Busy, CrowdSize.Packed, CrowdSize.SoldOut)) {
+            val plan = planOf(size = size, seed = seed)
+            val f = frameAt(plan, CrowdPhase.Doors, 0L)
+            val sat = plan.patrons.filter { p ->
+                val pose = f.poses[p.id]
+                pose.visible == 1f && pose.rise == 0f && pose.row == p.row.toFloat() && pose.col == p.col.toFloat()
+            }
+            val share = sat.size / plan.patrons.size.toFloat()
+            assertTrue(share in 0.28f..0.42f, "$size seed $seed: $share seated at the doors' start")
+            assertTrue(sat.all { it.arriveMs == 0L && !it.latecomer })
+            assertTrue(plan.patrons.first { it.tall } in sat, "the tall one was there first")
+            // Nobody else is in view yet (the doors walkers arrive from 300 ms).
+            for (p in plan.patrons) if (p !in sat) assertEquals(0f, f.poses[p.id].visible)
+        }
+        // A quiet hall still has latecomers, and a handful at least one.
+        for (seed in 1..20) {
+            assertTrue(planOf(size = CrowdSize.Quiet, seed = seed).patrons.count { it.latecomer } >= 2, "quiet seed $seed")
+            assertTrue(planOf(size = CrowdSize.Handful, seed = seed).patrons.count { it.latecomer } >= 1, "handful seed $seed")
+        }
+    }
+
+    @Test
+    fun peopleWalkInAtAHumanPace() {
+        val plan = planOf(size = CrowdSize.Busy)
+        val walkers = plan.patrons.filter { !it.latecomer && it.arriveMs > 0L }
+        assertTrue(walkers.isNotEmpty())
+        var checkedMiddle = 0
+        for (p in walkers) {
+            var reach = -1L
+            var pauseMs = 0L
+            var looked = false
+            var sitStart = -1L
+            var sat = -1L
+            val aisleCol = run {
+                val row = layout.rows[p.row]
+                if (p.aisleRight) row.rightAisle else row.leftAisle
+            }
+            var ms = p.arriveMs
+            while (ms < p.arriveMs + 40_000L) {
+                val pose = frameAt(plan, CrowdPhase.Doors, ms).poses[p.id]
+                if (reach < 0 && pose.row == p.row.toFloat()) reach = ms - p.arriveMs
+                if (pose.row == p.row.toFloat() && abs(pose.col - aisleCol) < 1e-3f && pose.rise == 1f) {
+                    pauseMs += 50L
+                    if (abs(pose.turn) > 0.5f) looked = true
+                }
+                if (sitStart < 0 && pose.col == p.col.toFloat() && pose.rise < 1f) sitStart = ms
+                if (pose.rise == 0f && pose.col == p.col.toFloat()) { sat = ms; break }
+                ms += 50L
+            }
+            assertTrue(sat > 0L, "patron ${p.id} sat down")
+            assertTrue(pauseMs >= 550L, "patron ${p.id} paused at the row end for $pauseMs ms")
+            assertTrue(looked, "patron ${p.id} looked along the row")
+            // Down over ~720 ms (80% of the 900 ms sit), then the settle.
+            assertTrue(sat - sitStart >= 650L, "patron ${p.id} sat down in ${sat - sitStart} ms")
+            if (!p.fromFront && p.row in 1..2) {
+                assertTrue(reach >= 5_000L, "patron ${p.id} reached row ${p.row} in $reach ms")
+                checkedMiddle++
+            }
+            // Side-stepping along the row: no faster than about a seat a second.
+            val seats = abs(p.col - aisleCol)
+            if (seats >= 2f) assertTrue(sitStart - (p.arriveMs + reach + pauseMs) >= (seats / 1.0f * 1000f).toLong() - 100L)
+        }
+        assertTrue(checkedMiddle > 0, "a walker from behind to a middle row")
+    }
+
+    @Test
     fun allDoorsWalksAreFinishedByTheEndOfTheDoors() {
         for (seed in 1..10) {
             val plan = planOf(size = CrowdSize.SoldOut, seed = seed)
             for (length in AuditoriumLength.entries) {
-                val f = CrowdRules.frame(
-                    plan, layout, moment(CrowdPhase.Doors, CrowdRules.doorsMs(length)), length,
-                )
-                for (p in plan.patrons) {
-                    if (p.latecomer) continue
-                    val pose = f.poses[p.id]
-                    assertEquals(0f, pose.rise, "seat ${p.id}")
-                    assertEquals(1f, pose.visible)
-                    assertEquals(p.row.toFloat(), pose.row)
-                    assertEquals(p.col.toFloat(), pose.col)
+                for (at in listOf(CrowdRules.doorsMs(length), ((CrowdRules.DOORS_MS - 600L) * length.scale).toLong() + 1L)) {
+                    val f = CrowdRules.frame(plan, layout, moment(CrowdPhase.Doors, at), length)
+                    for (p in plan.patrons) {
+                        if (p.latecomer) continue
+                        val pose = f.poses[p.id]
+                        assertEquals(0f, pose.rise, "seat ${p.id} at $at")
+                        assertEquals(1f, pose.visible)
+                        assertEquals(p.row.toFloat(), pose.row)
+                        assertEquals(p.col.toFloat(), pose.col)
+                    }
                 }
             }
+        }
+    }
+
+    @Test
+    fun latecomersAreSpreadThroughThePreshow() {
+        for (seed in 1..8) for (size in listOf(CrowdSize.Busy, CrowdSize.SoldOut)) {
+            val late = planOf(size = size, seed = seed).patrons.filter { it.latecomer }.map { it.arriveMs }
+            val early = late.count { it <= 180_000L }
+            assertTrue(late.all { it <= CrowdRules.PRESHOW_SPREAD_MS })
+            assertTrue(early > late.size - early, "$size seed $seed: front-loaded ($early of ${late.size} in 3 min)")
+            assertTrue(late.any { it > 180_000L }, "some come after three minutes")
+            assertTrue(late.any { it > 360_000L }, "a straggler late in the pre-show")
         }
     }
 
@@ -205,17 +287,22 @@ class AuditoriumCrowdRulesTest {
                 assertEquals(0f, pose.phone, "phones are off in the pre-show")
             }
         }
-        // A latecomer comes in crouched with a torch, then sits.
-        val late = plan.patrons.first { it.latecomer }
-        val walking = frameAt(plan, CrowdPhase.Preshow, late.arriveMs + 300L, lights = 0f).poses[late.id]
-        assertEquals(1f, walking.visible)
-        assertEquals(0.6f, walking.rise)
-        assertEquals(1f, walking.torch)
-        assertTrue(walking.row > lastRow)
-        val sat = frameAt(plan, CrowdPhase.Preshow, late.arriveMs + 60_000L, lights = 0f).poses[late.id]
-        assertEquals(0f, sat.rise)
-        assertEquals(0f, sat.torch)
-        assertEquals(late.col.toFloat(), sat.col)
+        // Latecomers come in crouched (about half the groups with a torch), then sit.
+        val late = plan.patrons.filter { it.latecomer }
+        var torches = 0
+        for (p in late) {
+            val walking = frameAt(plan, CrowdPhase.Preshow, p.arriveMs + 600L, lights = 0f).poses[p.id]
+            assertEquals(1f, walking.visible)
+            assertTrue(walking.rise in 0.65f..0.75f, "crouched: ${walking.rise}")
+            assertTrue(walking.torch == 0f || walking.torch == 1f)
+            if (walking.torch == 1f) torches++
+            if (!p.fromFront) assertTrue(walking.row > lastRow)
+            val sat = frameAt(plan, CrowdPhase.Preshow, p.arriveMs + 60_000L, lights = 0f).poses[p.id]
+            assertEquals(0f, sat.rise)
+            assertEquals(0f, sat.torch)
+            assertEquals(p.col.toFloat(), sat.col)
+        }
+        assertTrue(torches in 1 until late.size, "$torches of ${late.size} with torches")
     }
 
     @Test
@@ -235,7 +322,8 @@ class AuditoriumCrowdRulesTest {
     @Test
     fun phonesGoDarkAsTheLightsDim() {
         val plan = planOf(size = CrowdSize.SoldOut)
-        val phones = plan.patrons.filter { it.prop == PatronProp.Phone }
+        // Latecomers are not in yet during the opening.
+        val phones = plan.patrons.filter { it.prop == PatronProp.Phone && !it.latecomer }
         assertTrue(phones.isNotEmpty())
         val up = frameAt(plan, CrowdPhase.Opening, 0L, lights = 1f)
         assertTrue(phones.all { up.poses[it.id].phone > 0.99f })
@@ -246,22 +334,44 @@ class AuditoriumCrowdRulesTest {
     }
 
     @Test
-    fun murmurHushesWithTheLightsAndIsSilentInThePreshow() {
+    fun murmurHushesToAFloorThroughThePreshowAndOutOverTheGlide() {
+        val n = AuditoriumLength.Normal
         for (size in CrowdSize.entries) {
-            for (ms in listOf(0L, 5_000L, 60_000L)) {
-                assertEquals(0f, CrowdRules.murmur(size, moment(CrowdPhase.Preshow, ms, 0f), AuditoriumLength.Normal))
-                assertEquals(0f, CrowdRules.murmur(size, moment(CrowdPhase.Glide, ms, 0f), AuditoriumLength.Normal))
-            }
+            val lit = CrowdRules.murmur(size, moment(CrowdPhase.Opening, 0L, 1f), n)
+            assertTrue(lit > 0.3f)
+            val floor = CrowdRules.murmur(size, moment(CrowdPhase.Opening, 1_500L, 0f), n)
+            assertTrue(abs(floor - CrowdRules.PRESHOW_MURMUR_SHARE * lit) < 1e-4f, "$size floor $floor of $lit")
             for (lights in listOf(0f, 0.2f, 0.35f)) {
-                assertEquals(0f, CrowdRules.murmur(size, moment(CrowdPhase.Opening, 1_500L, lights), AuditoriumLength.Normal))
+                assertEquals(floor, CrowdRules.murmur(size, moment(CrowdPhase.Opening, 1_500L, lights), n))
             }
-            assertTrue(CrowdRules.murmur(size, moment(CrowdPhase.Opening, 0L, 1f), AuditoriumLength.Normal) > 0.3f)
-            assertTrue(CrowdRules.murmur(size, moment(CrowdPhase.Doors, 10_000L), AuditoriumLength.Normal) > 0.3f)
-            assertEquals(0f, CrowdRules.murmur(size, moment(CrowdPhase.Closing, 1_000L, 0f), AuditoriumLength.Normal))
+            // The pre-show: never below the floor, never back up to the lit hall; a swell as latecomers come in.
+            var peak = 0f
+            var ms = 0L
+            while (ms <= CrowdRules.PRESHOW_SPREAD_MS + 30_000L) {
+                val m = CrowdRules.murmur(size, moment(CrowdPhase.Preshow, ms, 0f), n)
+                assertTrue(m >= floor - 1e-5f && m <= floor + 0.0801f, "$size preshow $ms: $m")
+                peak = max(peak, m)
+                ms += 250L
+            }
+            assertTrue(peak > floor + 0.06f, "$size: a latecomer swell")
+            // The glide: from the floor at its start to silence by 60% of it.
+            assertEquals(floor, CrowdRules.murmur(size, moment(CrowdPhase.Glide, 0L, 0f), n))
+            assertTrue(CrowdRules.murmur(size, moment(CrowdPhase.Glide, AuditoriumRules.GLIDE_DURATION / 3, 0f), n) in 0.0001f..floor)
+            for (at in listOf((AuditoriumRules.GLIDE_DURATION * 0.6f).toLong(), AuditoriumRules.GLIDE_DURATION, 60_000L)) {
+                assertEquals(0f, CrowdRules.murmur(size, moment(CrowdPhase.Glide, at, 0f), n))
+            }
+            // The doors: a decent start (a third are in already), rising as the hall fills.
+            val doorsStart = CrowdRules.murmur(size, moment(CrowdPhase.Doors, 1_000L), n)
+            val doorsLate = CrowdRules.murmur(size, moment(CrowdPhase.Doors, 15_000L), n)
+            assertTrue(doorsStart >= 0.35f * lit && doorsLate > doorsStart, "$size doors $doorsStart -> $doorsLate")
+            assertTrue(CrowdRules.murmur(size, moment(CrowdPhase.Doors, 10_000L), n) > 0.3f)
+            assertEquals(0f, CrowdRules.murmur(size, moment(CrowdPhase.Closing, 1_000L, 0f), n))
         }
-        assertEquals(0f, CrowdRules.activity(CrowdSize.Busy, moment(CrowdPhase.Glide, 500L, 0f), AuditoriumLength.Normal))
-        assertTrue(CrowdRules.activity(CrowdSize.Busy, moment(CrowdPhase.Doors, 5_000L), AuditoriumLength.Normal) > 0.4f)
-        assertTrue(CrowdRules.activity(CrowdSize.Busy, moment(CrowdPhase.Preshow, 7_000L, 0f), AuditoriumLength.Normal) > 0.1f)
+        assertEquals(0f, CrowdRules.activity(CrowdSize.Busy, moment(CrowdPhase.Glide, 500L, 0f), n))
+        assertTrue(CrowdRules.activity(CrowdSize.Busy, moment(CrowdPhase.Doors, 5_000L), n) > 0.4f)
+        val preshowActivity = (0L..120_000L step 250L).map { CrowdRules.activity(CrowdSize.Busy, moment(CrowdPhase.Preshow, it, 0f), n) }
+        assertTrue(preshowActivity.max() > 0.1f && preshowActivity.max() <= 0.18f)
+        assertTrue(preshowActivity.min() == 0f, "quiet between the latecomers")
     }
 
     @Test
@@ -350,13 +460,36 @@ class AuditoriumCrowdRulesTest {
                 AuditoriumLength.Normal,
             )
         }
-        // No pre-show (or a short one): they never came in.
+        // No pre-show: they never came in.
         for (p in late) assertEquals(0f, glide(0L).poses[p.id].visible)
-        // A long pre-show: they are in their seats.
-        val f = glide(120_000L)
+        // A pre-show cut short: those who came in by then (still walking or not) are in their seats; the rest never came.
+        val played = 150_000L
+        val f = glide(played)
+        assertTrue(late.any { it.arriveMs <= played } && late.any { it.arriveMs > played })
         for (p in late) {
-            assertEquals(1f, f.poses[p.id].visible)
-            assertEquals(0f, f.poses[p.id].rise)
+            val pose = f.poses[p.id]
+            if (p.arriveMs <= played) {
+                assertEquals(1f, pose.visible)
+                assertEquals(0f, pose.rise)
+                assertEquals(p.col.toFloat(), pose.col)
+            } else {
+                assertEquals(0f, pose.visible, "latecomer ${p.id} at ${p.arriveMs} never came in")
+            }
+        }
+        // The whole pre-show: everyone is in.
+        val all = glide(CrowdRules.PRESHOW_SPREAD_MS + 60_000L)
+        for (p in late) assertEquals(1f, all.poses[p.id].visible)
+    }
+
+    @Test
+    fun thePreshowRunsAtItsRealLengthWhateverTheSetting() {
+        val plan = CrowdRules.plan(layout, CrowdSize.SoldOut, 11, AuditoriumTheme.Modern, null, obstruct = true)
+        val late = plan.patrons.first { it.latecomer }
+        for (length in AuditoriumLength.entries) {
+            val before = CrowdRules.frame(plan, layout, CrowdMoment(CrowdPhase.Preshow, late.arriveMs - 500L, 1f, 0f, false), length)
+            val after = CrowdRules.frame(plan, layout, CrowdMoment(CrowdPhase.Preshow, late.arriveMs + 500L, 1f, 0f, false), length)
+            assertEquals(0f, before.poses[late.id].visible, "$length before")
+            assertTrue(after.poses[late.id].visible > 0f, "$length after")
         }
     }
 }
