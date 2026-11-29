@@ -1465,6 +1465,7 @@ private fun RowArea(
                 cards = view.cards,
                 focusedIndex = view.index,
                 onClickCard = onClickCard,
+                onSecondaryClickCard = onSecondaryClickCard,
                 modifier = Modifier.padding(start = 96.dp, end = 96.dp, top = top(880)),
             )
             else -> ShelfPosterRow(

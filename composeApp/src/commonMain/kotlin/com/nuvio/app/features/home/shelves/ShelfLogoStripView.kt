@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.secondaryClick
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
@@ -207,6 +208,8 @@ internal fun ShelfLogoRow(
     focusedIndex: Int,
     onClickCard: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    // fork:shelf-home - right-click a logo for the same actions menu as the Posters view.
+    onSecondaryClickCard: ((Int) -> Unit)? = null,
 ) {
     val rules = ShelfLogoStripRules
     val count = cards.size
@@ -215,6 +218,7 @@ internal fun ShelfLogoRow(
     // Each logo's shape once its picture has loaded, by url, so its width is right at either size.
     val aspects = remember { mutableStateMapOf<String, Float>() }
     val click by rememberUpdatedState(onClickCard)
+    val secondary by rememberUpdatedState(onSecondaryClickCard)
     // The logos wholly inside the row; one cut by either edge is faded out rather than cropped.
     val whole by remember {
         derivedStateOf {
@@ -270,9 +274,11 @@ internal fun ShelfLogoRow(
                 focused = index == focused,
                 whole = index in whole,
                 aspects = aspects,
-                modifier = Modifier.pointerInput(index) {
-                    detectTapGestures(onTap = { click(index) })
-                },
+                modifier = Modifier
+                    .pointerInput(index) {
+                        detectTapGestures(onTap = { click(index) })
+                    }
+                    .secondaryClick(if (onSecondaryClickCard != null) ({ secondary?.invoke(index) }) else null),
             )
         }
     }

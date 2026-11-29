@@ -1285,6 +1285,12 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 - [ ] (must) With The Auditorium on and Switchboard listening, the room dims in step with the drawn hall's lights
 - [ ] Settings search for "Switchboard" or "test events" finds both Film hooks rows and opens Lights out at them
 
+## Shelf home, right-click on logos (Nov 29)
+
+- [ ] (must) In Logos (Continue watching · View as logos), right-clicking a logo opens the actions menu (Mark as watched and the rest) for that title, at the mouse
+- [ ] Right-click on a logo in another row (a catalog in Logos) opens that title's long-press menu
+- [ ] Left-click on a logo still focuses it, and a second click opens it
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.
