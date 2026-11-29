@@ -208,6 +208,36 @@ object DemoTv {
         broadcast(sourcesLine(complete = true))
     }
 
+    // ------------------------------------------------------------------------------------------ Quick settings
+
+    /** The pretend TV's quick settings; Lights out is set up, so it can be switched on. */
+    private var quick = QuickSettings(
+        binge = false,
+        skipIntro = true,
+        subs = "en",
+        trailers = true,
+        auditorium = false,
+        lights = true,
+        lightsReady = true,
+        lightsStart = QuickLines.LIGHTS_START_OFF,
+        dim = 40,
+        subsChoices = listOf("none", "device", "original", "en", "fr", "de", "es", "pt-br"),
+    )
+
+    /** The line the PC's PhoneRemoteQuick.quickLine writes. */
+    private fun quickLine(): String {
+        val s = synchronized(this) { quick }
+        fun f(value: Boolean) = if (value) "1" else "0"
+        val fields = "binge=${f(s.binge)};skip_intro=${f(s.skipIntro)};subs=${RemoteProtocol.encode(s.subs)};" +
+            "trailers=${f(s.trailers)};auditorium=${f(s.auditorium)};lights=${f(s.lights)};lights_ready=${f(s.lightsReady)};" +
+            "lights_start=${s.lightsStart};dim=${s.dim}"
+        return "QUICK $fields " + s.subsChoices.joinToString(",") { RemoteProtocol.encode(it) }.ifEmpty { "-" }
+    }
+
+    private fun quickSet(key: QuickKey, value: String) {
+        synchronized(this) { quick = QuickLines.applied(quick, key, value) }
+    }
+
     private fun broadcastState() {
         val line = stateLine()
         clients.forEach { if (it.subscribed) it.send(line) }
@@ -1093,6 +1123,19 @@ object DemoTv {
                         closeSources()
                         playFilm(pending.first, pending.second)
                     }
+                }
+                "QUICK" -> {
+                    note("Quick settings asked for")
+                    send(quickLine())
+                }
+                "QUICK_SET" -> {
+                    val key = QuickKey.fromWire(parts.getOrElse(1) { "" })
+                    val value = RemoteProtocol.decode(parts.getOrElse(2) { "" })
+                    if (key != null && value.isNotEmpty()) {
+                        quickSet(key, value)
+                        note("Quick setting: ${key.wire} $value")
+                    }
+                    send(quickLine())
                 }
                 "OPEN" -> {
                     val link = RemoteProtocol.decode(parts.getOrElse(1) { "" })

@@ -68,6 +68,9 @@ import java.nio.charset.StandardCharsets
  * phone: PRESS <button> | RELEASE <button>   a button held for a drag; the PC lets go of it if the phone disconnects
  * phone: HSCROLL <notches, + is right>  sideways scrolling (Shift and the wheel, which Nuvio's rows and most apps take)
  * pc:    OPENING <what> | CANT_OPEN     (only for OPEN)
+ * phone: QUICK
+ * pc:    QUICK <key=value;...> <subtitle choices>  quick settings, when asked and again on change
+ * phone: QUICK_SET <key> <value>  one of the allow-list (PhoneRemoteQuick.QuickKey); anything else is ignored
  * ```
  * The phone moves the position on by itself while playing; the PC re-sends STATE when anything but the position
  * changes, when the position jumps (a seek), and every few seconds as a check.
@@ -275,6 +278,14 @@ internal object PhoneRemoteProtocol {
                 RemoteMessage.Resume(parentId = decode(parts[1]), videoId = decode(parts[2]))
                     .takeIf { it.parentId.isNotBlank() && it.videoId.isNotBlank() }
             } else null
+            // fork:phone-remote quick settings: a fixed allow-list (QuickKey), each value checked.
+            "QUICK" -> RemoteMessage.QuickRequest
+            "QUICK_SET" -> if (parts.size >= 3) {
+                val key = QuickKey.fromWire(parts[1]) ?: return null
+                val value = decode(parts[2]).trim().take(PhoneRemoteQuick.MAX_VALUE_CHARS)
+                val choices = if (key == QuickKey.Subs) PhoneRemoteQuick.subsChoices() else emptyList()
+                if (PhoneRemoteQuick.valueOk(key, value, choices)) RemoteMessage.QuickSet(key, value) else null
+            } else null
             else -> null
         }
     }
@@ -325,6 +336,8 @@ internal sealed interface RemoteMessage {
     data class ScrollSideways(val notches: Int) : RemoteMessage
     data class Press(val button: PointerButton) : RemoteMessage
     data class Release(val button: PointerButton) : RemoteMessage
+    data object QuickRequest : RemoteMessage
+    data class QuickSet(val key: QuickKey, val value: String) : RemoteMessage
 }
 
 /** The pointer's mouse buttons. */

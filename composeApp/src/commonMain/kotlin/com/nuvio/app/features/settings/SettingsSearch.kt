@@ -2928,6 +2928,9 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("auditorium-reactions", "The audience reacts to the trailers", "The audience flinches, gasps, laughs and falls still with the trailers, and applauds a film people loved.", "The Auditorium"),
             // fork:auditorium seat
             PlaybackSearchRow("auditorium-pick-seat", "Choose your seat", "Choose your seat in the hall (arrows during the doors, or the phone).", "The Auditorium"),
+            // fork:era-ident
+            PlaybackSearchRow("era-ident", "Era ident", ERA_IDENT_DESCRIPTION, "Era ident"),
+            PlaybackSearchRow("era-ident-grain", "Grain on the whole pre-show", ERA_IDENT_GRAIN_DESCRIPTION, "Era ident"), // fork:era-ident
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Preshow,

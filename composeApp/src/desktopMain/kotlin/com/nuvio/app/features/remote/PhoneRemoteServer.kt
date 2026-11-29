@@ -96,6 +96,10 @@ internal interface PhoneRemoteListener {
     fun onScrollSideways(notches: Int) = Unit
     fun onPress(button: PointerButton) = Unit
     fun onRelease(button: PointerButton) = Unit
+    /** fork:phone-remote quick settings: hands the QUICK line (PhoneRemoteQuick.quickLine) to [reply], this phone only. */
+    fun onQuick(reply: (String) -> Unit) = Unit
+    /** One allow-listed setting from the phone; then the fresh QUICK line to [reply], also when the change is refused. */
+    fun onQuickSet(key: QuickKey, value: String, reply: (String) -> Unit) = Unit
     /** A phone went away: let go of anything it was holding down. */
     fun onPhoneGone() = Unit
 }
@@ -250,6 +254,15 @@ internal class PhoneRemoteServer(
         clients.forEach { session -> if (session.subscribed) session.trySend(line) }
     }
 
+    /**
+     * fork:phone-remote quick settings: the QUICK line (PhoneRemoteQuick.quickLine) after a setting changed, only for
+     * phones that have opened the quick sheet once (sent QUICK), so an older phone never gets it. Not kept or replayed
+     * on SUBSCRIBE: a phone asks with QUICK each time it opens the sheet.
+     */
+    fun publishQuick(line: String) {
+        clients.forEach { session -> if (session.subscribed && session.quickWanted) session.trySend(line) }
+    }
+
     fun publishState(line: String) {
         lastState = line
         clients.forEach { session -> if (session.subscribed) session.trySend(line) }
@@ -347,6 +360,8 @@ internal class PhoneRemoteServer(
     private inner class Session(private val socket: Socket) {
         @Volatile var deviceName: String? = null
         @Volatile var subscribed: Boolean = false
+        /** fork:phone-remote quick settings: this phone has asked for QUICK, so it knows the line. */
+        @Volatile var quickWanted = false
         private val address: String = (socket.inetAddress ?: InetAddress.getLoopbackAddress()).hostAddress
         private lateinit var out: Writer
 
@@ -426,6 +441,11 @@ internal class PhoneRemoteServer(
                             is RemoteMessage.ScrollSideways -> listener.onScrollSideways(message.notches)
                             is RemoteMessage.Press -> listener.onPress(message.button)
                             is RemoteMessage.Release -> listener.onRelease(message.button)
+                            RemoteMessage.QuickRequest -> {
+                                quickWanted = true
+                                listener.onQuick(::trySend)
+                            }
+                            is RemoteMessage.QuickSet -> listener.onQuickSet(message.key, message.value, ::trySend)
                             else -> Unit
                         }
                     }

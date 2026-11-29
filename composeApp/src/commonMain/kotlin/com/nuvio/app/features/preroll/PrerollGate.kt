@@ -44,6 +44,13 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryClock
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.toLibraryItem
+import com.nuvio.app.features.preroll.eraident.EraGrainOverlay // fork:era-ident
+import com.nuvio.app.features.preroll.eraident.EraIdent // fork:era-ident
+import com.nuvio.app.features.preroll.eraident.EraIdentGrain // fork:era-ident
+import com.nuvio.app.features.preroll.eraident.EraIdentPlayer // fork:era-ident
+import com.nuvio.app.features.preroll.eraident.EraIdentRules // fork:era-ident
+import com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository // fork:era-ident
+import com.nuvio.app.features.preroll.eraident.EraSting // fork:era-ident
 import com.nuvio.app.features.home.components.HomeHeroTrailerSurface
 import com.nuvio.app.features.themesong.THEME_SONG_FADE_MS
 import com.nuvio.app.features.themesong.ThemeSongPlayer
@@ -143,6 +150,8 @@ fun PrerollGate(
     var surfaceReady by remember(launchKey) { mutableStateOf(false) }
     var triviaPack by remember(launchKey) { mutableStateOf<TriviaPack?>(null) }
     var drawnCard by remember(launchKey) { mutableStateOf<PreshowCardModel?>(null) }
+    // fork:era-ident - the decade's opening while it plays, with the film's year (Settings > Pre-show > Era ident).
+    var eraIdent by remember(launchKey) { mutableStateOf<Pair<EraIdent, Int>?>(null) }
     var triviaArtwork by remember(launchKey) { mutableStateOf(TriviaArtwork()) }
     // The title's theme song, played behind the trivia cards when that is switched on. Null is silence.
     var themeSource by remember(launchKey) { mutableStateOf<TrailerPlaybackSource?>(null) }
@@ -182,6 +191,17 @@ fun PrerollGate(
                         runCatching { MetaDetailsRepository.fetch(metaType, metaId) }.getOrNull()
                     }
                 return found.also { detailsCache = it }
+            }
+            // fork:era-ident - Grain on the whole pre-show, for films made before 1980. Only looked up while Era ident
+            // and its grain switch are both on, so a pre-show with the feature off fetches nothing extra.
+            val eraSettings = EraIdentSettingsRepository.state.value
+            val eraGrainJob = if (EraIdentRules.wanted(eraSettings, metaType) && eraSettings.grainPreshow) {
+                launch {
+                    EraIdentGrain.active.value =
+                        EraIdentRules.grainWanted(eraSettings, EraIdentRules.releaseYear(details()?.releaseInfo))
+                }
+            } else {
+                null
             }
             // The rating card's content line (the BBFC's advisory, or the MPA's reasons) comes from outside. Started
             // now so it is usually in hand by the time the card is drawn; it is only awaited, briefly, there.
@@ -397,14 +417,46 @@ fun PrerollGate(
                 control.current = null
             }
 
-            for (slot in order) {
+            // fork:era-ident - the film's decade in an opening of its own (EraIdentRules). With the switch off, or for
+            // anything but a film, it returns before fetching, drawing or sounding anything. OK ends it (finishCurrent),
+            // Back skips the whole pre-show; either way the finally stops the sting.
+            suspend fun playEraIdent() {
+                if (control.skipAll || !EraIdentRules.wanted(EraIdentSettingsRepository.state.value, metaType)) return
+                val year = EraIdentRules.releaseYear(details()?.releaseInfo)
+                val ident = EraIdentRules.identFor(year)
+                if (ident == null || year == null) {
+                    log.i { "era ident: no year for $metaType:$metaId" }
+                    return
+                }
+                if (control.skipAll) return // fork:era-ident - Back pressed while the details were being fetched
+                val done = CompletableDeferred<Unit>()
+                control.current = done
+                try {
+                    eraIdent = ident to year
+                    EraSting.play(ident)
+                    withTimeoutOrNull(ident.durationMs + 2_000L) { done.await() }
+                } finally {
+                    EraSting.stop()
+                    eraIdent = null
+                    control.current = null
+                }
+            }
+
+            // fork:era-ident - before the first enabled rating or feature-presentation card after the trailers, else last.
+            val identAt = EraIdentRules.insertAt(order, clipSlots)
+            for ((index, slot) in order.withIndex()) { // fork:era-ident (was `for (slot in order)`)
                 if (control.skipAll) break
+                if (index == identAt) { // fork:era-ident
+                    playEraIdent()
+                    if (control.skipAll) break
+                }
                 when (slot) {
                     PreshowSlot.Trailers -> playTrailers()
                     PreshowSlot.Trivia -> showTrivia()
                     else -> if (slot in clipSlots) playClipSlot(slot)
                 }
             }
+            if (identAt >= order.size) playEraIdent() // fork:era-ident
             // coroutineScope waits for its children, so anything still fetching (a trivia pack that missed
             // its slot, the Wikipedia fallback, artwork, the BBFC advisory) would hold the film back.
             themeDeferred.cancel()
@@ -412,9 +464,11 @@ fun PrerollGate(
             wikiDeferred.cancel()
             artworkDeferred.cancel()
             advisoryDeferred.cancel()
+            eraGrainJob?.cancel() // fork:era-ident
         }
         } finally {
             if (keepAudioAlive) PreshowAudioKeepAlive.stopAfter(KEEP_AUDIO_ALIVE_TAIL_MS)
+            EraIdentGrain.active.value = false // fork:era-ident - the home hero and the next film start without grain
         }
         finished = true
     }
@@ -425,7 +479,9 @@ fun PrerollGate(
     val activePack = triviaPack
     // Between items (resolving a trailer, waiting on the trivia pack, finding a clip) nothing is on
     // screen. Past a short grace period that reads as a hang, so say what is happening.
-    val nothingShowing = activeTrailer == null && activePack == null && drawnCard == null
+    val nothingShowing = activeTrailer == null && activePack == null && drawnCard == null &&
+        eraIdent == null // fork:era-ident
+    val grainOn by EraIdentGrain.active.collectAsState() // fork:era-ident
     var showWaiting by remember(launchKey) { mutableStateOf(false) }
     LaunchedEffect(nothingShowing) {
         if (nothingShowing) {
@@ -555,6 +611,10 @@ fun PrerollGate(
         drawnCard?.let { card ->
             PreshowCard(model = card, onFinished = { control.finishCurrent() }, modifier = Modifier.fillMaxSize())
         }
+        // fork:era-ident - drawn where the cards are; its own clock calls onFinished at the end of its run.
+        eraIdent?.let { (ident, year) ->
+            EraIdentPlayer(ident, title, year, onFinished = { control.finishCurrent() }, modifier = Modifier.fillMaxSize())
+        }
         if (activePack != null) {
             TriviaPreShow(
                 pack = activePack,
@@ -577,6 +637,9 @@ fun PrerollGate(
                 },
             )
         }
+        // fork:era-ident - grain over the drawn parts, last so it lies over all of them. A trailer's native surface covers
+        // Compose, so while one is up the grain rides in mpv instead (EraGrainMpv) and this stops redrawing.
+        if (grainOn && activeTrailer == null) EraGrainOverlay(Modifier.fillMaxSize())
     }
 }
 

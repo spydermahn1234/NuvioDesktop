@@ -644,6 +644,14 @@ Settings > Pre-show > The Auditorium: the new switches are all on by default.
 - [ ] (must) The audience reacts during the trailers (a flinch at a jump scare, a gasp, laughter in a comedy) and applauds at the end of a well-rated film, without spamming
 - [ ] (must) Choosing a seat (arrows during the doors, or Nuvio Remote's seating plan) redraws the hall from that seat, and the trailers still sit exactly on the drawn screen through the glide into the film
 - [ ] Each film leaves a ticket stub (torn at the door) and Your ticket stubs shows the box; nuvio.log says whether the crowd got 5.1/7.1 or stereo, and footsteps and applause move around you
+## Era idents (Nov 29)
+
+Settings > Pre-show > Era ident on (off until switched on).
+
+- [ ] (must) A 1970s film (e.g. Jaws) plays the countdown leader with grain and a beep on 2 after the trailers, before the rating card, then the film starts
+- [ ] OK during an ident skips straight to the next part of the pre-show and the sting stops
+- [ ] With Grain on the whole pre-show on, a pre-1980 film's trailers and cards have film grain, and a 2010s film's do not
+- [ ] (must) With The Auditorium on (pre-show on the hall's screen), an 80s film's VHS ident plays on the hall's screen with the curtains open and its sting, then the glide into the film
 
 # Archived (not testing)
 

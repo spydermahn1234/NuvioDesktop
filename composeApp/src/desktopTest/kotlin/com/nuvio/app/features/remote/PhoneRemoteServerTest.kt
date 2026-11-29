@@ -66,6 +66,16 @@ class PhoneRemoteServerTest {
 
             override fun onArtist(artistId: String, action: ArtistAction): String? =
                 if (artistId == "UCknown") "Queen radio".also { commands += "artist $artistId ${action.wire}" } else null
+
+            override fun onQuick(reply: (String) -> Unit) {
+                commands += "quick"
+                reply(QUICK_LINE)
+            }
+
+            override fun onQuickSet(key: QuickKey, value: String, reply: (String) -> Unit) {
+                commands += "quick_set ${key.name} $value"
+                reply(QUICK_LINE)
+            }
         },
         preferredPort = 0,
         discoveryPort = discoveryPort,
@@ -256,10 +266,71 @@ class PhoneRemoteServerTest {
     }
 
     @Test
+    fun answersQuickAndPassesOnlyAllowListedSets() {
+        tokens += "saved"
+        Phone().use { phone ->
+            phone.send("HELLO 1 saved Phone")
+            assertEquals("WELCOME Living%20Room%20PC", phone.receive())
+            phone.send("QUICK")
+            assertEquals(QUICK_LINE, phone.receive())
+            // Off the allow-list, read-only or out of range: dropped before the listener, with no reply.
+            phone.send("QUICK_SET volume 5")
+            phone.send("QUICK_SET lights_ready 1")
+            phone.send("QUICK_SET dim 101")
+            phone.send("QUICK_SET binge 1")
+            assertEquals(QUICK_LINE, phone.receive())
+        }
+        assertEquals(listOf("quick", "quick_set Binge 1"), commands.toList())
+    }
+
+    @Test
+    fun pushesQuickOnlyToSubscribedPhonesThatAskedForIt() {
+        tokens += "saved"
+        Phone().use { asked ->
+            Phone().use { onlySubscribed ->
+                Phone().use { onlyAsked ->
+                    asked.send("HELLO 1 saved Asked")
+                    assertEquals("WELCOME Living%20Room%20PC", asked.receive())
+                    asked.send("SUBSCRIBE")
+                    assertEquals(PhoneRemoteProtocol.IDLE, asked.receive())
+                    asked.send("QUICK")
+                    // Its answer means the server has marked it, so the push below cannot race the flag.
+                    assertEquals(QUICK_LINE, asked.receive())
+
+                    onlySubscribed.send("HELLO 1 saved Older")
+                    assertEquals("WELCOME Living%20Room%20PC", onlySubscribed.receive())
+                    onlySubscribed.send("SUBSCRIBE")
+                    assertEquals(PhoneRemoteProtocol.IDLE, onlySubscribed.receive())
+
+                    onlyAsked.send("HELLO 1 saved Unsubscribed")
+                    assertEquals("WELCOME Living%20Room%20PC", onlyAsked.receive())
+                    onlyAsked.send("QUICK")
+                    assertEquals(QUICK_LINE, onlyAsked.receive())
+
+                    // publishQuick writes before it returns, so a wrongly sent line would come ahead of PONG.
+                    server.publishQuick(PUSHED_QUICK_LINE)
+                    assertEquals(PUSHED_QUICK_LINE, asked.receive())
+                    onlySubscribed.send("PING")
+                    assertEquals("PONG", onlySubscribed.receive())
+                    onlyAsked.send("PING")
+                    assertEquals("PONG", onlyAsked.receive())
+                }
+            }
+        }
+    }
+
+    @Test
     fun parsesTheWireNames() {
         RemoteKey.entries.forEach { key -> assertEquals(key, RemoteKey.fromWire(key.wire)) }
         assertEquals(RemoteMessage.Text("a b+c\n"), PhoneRemoteProtocol.parse("TEXT ${PhoneRemoteProtocol.encode("a b+c\n")}"))
         assertNull(PhoneRemoteProtocol.parse("HELLO x - Phone"))
         assertNull(PhoneRemoteProtocol.parse(""))
+    }
+
+    private companion object {
+        const val QUICK_LINE =
+            "QUICK binge=1;skip_intro=0;subs=en;trailers=1;auditorium=0;lights=0;lights_ready=0;lights_start=off;dim=20 none,en"
+        const val PUSHED_QUICK_LINE =
+            "QUICK binge=0;skip_intro=0;subs=en;trailers=1;auditorium=0;lights=0;lights_ready=0;lights_start=off;dim=20 none,en"
     }
 }

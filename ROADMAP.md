@@ -178,7 +178,7 @@ skipped (see Switchboard README).
 
 ## 6. Era idents
 
-- [ ] Done
+- [x] Done
 
 **Why:** the pre-show is the same shape for a 1974 film and a 2024 one. Give each film an opening that feels like
 its own decade.
@@ -191,6 +191,8 @@ hall's screen.
 
 **Decided:** all original drawing and sound (no studio logos, no THX/Dolby trailers, no real wordmarks). Switch in
 Settings > Pre-show > **Era ident** (off), plus **Grain on the whole pre-show** for pre-1980 films (off).
+Defaults as built (Nov 29): before 1950 gets the Technicolor ident; no year, no ident; films only; OK skips the ident
+(Back the whole pre-show); it goes before the first enabled rating or feature-presentation card after the trailers, else last.
 
 **Phases:**
 1. `EraIdentRules`: decade from release date, which ident, durations, with tests. 2. Shader pieces (grain, gate

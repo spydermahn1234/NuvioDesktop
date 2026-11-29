@@ -171,8 +171,23 @@ class ChecksTest {
     @Test
     fun `the real checklist parses`() {
         val file = java.io.File("../../TESTING.md").takeIf { it.exists() } ?: return
-        val sections = Checks.parse(file.readText())
-        assertTrue(sections.sumOf { it.items.size } > 100)
+        val text = file.readText()
+        val sections = Checks.parse(text)
+        // Nick archives checks as he goes (672 open down to 12 on Nov 28) and may answer them all, so no minimum:
+        // instead every open, un-BROKEN `- [ ]` line under a heading before `# Archived` is asked once in its own
+        // section. The patterns are Checks.kt's, so the scan and the parser cut and match lines the same way.
+        val archived = Regex("""^#\s+Archived\b.*$""", RegexOption.IGNORE_CASE)
+        val heading = Regex("""^(#{2,3})\s+(.+?)\s*$""")
+        val open = Regex("""^(\s*)- \[ ] (.+?)\s*$""")
+        val lines = text.split('\n').map { it.removeSuffix("\r") }
+        // The scan is real however many checks are open: the file has the archive and a heading before it.
+        assertTrue(lines.any { archived.matches(it) })
+        val live = lines.takeWhile { !archived.matches(it) }.dropWhile { !heading.matches(it) }
+        assertTrue(live.any { heading.matches(it) })
+        val expected = live.mapNotNull { open.matchEntire(it)?.groupValues?.get(2) }.filter { !it.startsWith("**BROKEN**") }
+        val asked = sections.filter { it.title != Checks.MUST_SECTION }.flatMap { s -> s.items.map { it.text } }
+        assertEquals(expected, asked)
+        assertEquals(expected.filter { Checks.isMust(it) }, sections.firstOrNull { it.title == Checks.MUST_SECTION }?.items?.map { it.text } ?: emptyList<String>())
         assertTrue(sections.none { s -> s.items.any { it.text.startsWith("**BROKEN**") } })
         assertTrue(sections.none { s -> s.items.any { it.section.startsWith("Archived") } })
     }

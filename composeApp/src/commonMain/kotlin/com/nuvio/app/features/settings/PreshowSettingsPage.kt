@@ -37,6 +37,7 @@ import com.nuvio.app.core.ui.NuvioModalDialog
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.discover.DiscoverAiSettingsRepository
 import com.nuvio.app.features.preroll.PREROLL_MAX_TRAILERS
+import com.nuvio.app.features.preroll.PREROLL_TRAILERS_WHEN_SWITCHED_ON
 import com.nuvio.app.features.preroll.PREVIOUSLY_ON_BREAK_CHOICES
 import com.nuvio.app.features.preroll.PrerollSettings
 import com.nuvio.app.features.preroll.PreshowSettings
@@ -66,9 +67,6 @@ internal const val PRESHOW_SECTION_RATING_CARD = "Rating card"
 internal const val PRESHOW_SECTION_CLIP_SOURCES = "Clip sources"
 internal const val PRESHOW_SECTION_PREVIOUSLY_ON = "Previously on"
 internal const val PRESHOW_SECTION_POST_SHOW = "Post-show"
-
-/** Trailers come back at this count when switched on from the running order after being off. */
-private const val TRAILERS_WHEN_SWITCHED_ON = 2
 
 /**
  * Pre-show: everything that plays between pressing play and the film starting, then the extras around it
@@ -127,7 +125,7 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
                     triviaNeedsAi = !ai.isConfigured,
                     onToggle = { slot, wanted ->
                         when (slot) {
-                            PreshowSlot.Trailers -> PrerollSettings.setTrailerCount(if (wanted) TRAILERS_WHEN_SWITCHED_ON else 0)
+                            PreshowSlot.Trailers -> PrerollSettings.setTrailerCount(if (wanted) PREROLL_TRAILERS_WHEN_SWITCHED_ON else 0)
                             PreshowSlot.Trivia -> when {
                                 !wanted -> DiscoverAiSettingsRepository.setTriviaEnabled(false)
                                 // Consent covers sending film details to the AI provider, so it is only asked when there
@@ -169,7 +167,7 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
                         "Trailers are off. Switch them on under Running order."
                     },
                     options = (1..PREROLL_MAX_TRAILERS).map { SettingsChoiceOption(it, it.toString()) },
-                    selectedValue = if (trailersOn) trailerCount else TRAILERS_WHEN_SWITCHED_ON,
+                    selectedValue = if (trailersOn) trailerCount else PREROLL_TRAILERS_WHEN_SWITCHED_ON,
                     enabled = trailersOn,
                     isTablet = isTablet,
                     onSelected = PrerollSettings::setTrailerCount,
@@ -287,6 +285,9 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
             AuditoriumSettingsGroup(isTablet)
         }
     }
+
+    // fork:era-ident - a short opening in the style of the film's decade, after the trailers (EraIdentSettings).
+    item { SettingsSection(title = "Era ident", isTablet = isTablet) { EraIdentSettingsGroup(isTablet) } }
 
     item {
         SettingsSection(

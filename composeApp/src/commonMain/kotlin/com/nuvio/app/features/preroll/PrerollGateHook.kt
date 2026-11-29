@@ -31,7 +31,7 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
     val eligible = launch.initialPositionMs <= 0L &&
         !launch.disableProgressTracking &&
         launch.autoPlayMode != PlayerAutoPlayMode.Playlist &&
-        preshowHasAnythingToShow()
+        (preshowHasAnythingToShow() || com.nuvio.app.features.preroll.eraident.EraIdentRules.wanted(com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository.state.value, launch.parentMetaType)) // fork:era-ident
     // fork:auditorium - the cinema hall comes first (AuditoriumGate.kt). With "pre-show in the hall" on, this same
     // pre-show plays on the hall's screen there, and is not played again below.
     val hall = com.nuvio.app.features.auditorium.auditoriumGate(
