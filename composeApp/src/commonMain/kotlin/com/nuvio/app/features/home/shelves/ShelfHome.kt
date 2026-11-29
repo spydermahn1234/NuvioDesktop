@@ -107,6 +107,12 @@ import com.nuvio.app.features.tonight.clockLabel
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -156,6 +162,12 @@ internal object ShelfHomeMemory {
 
     /** The backdrop url and its decoded picture, as last drawn by the frame (the page draws it under its own load). */
     var shownArtPainter: Pair<String, Painter>? = null
+
+    /** For the page: the title id and a snapshot of the home's art layer as OK was pressed (drawn under the page's art). */
+    var detailsSnapshot: Pair<String, ImageBitmap>? = null
+
+    /** The page takes the snapshot once, for its own title. */
+    fun takeDetailsSnapshot(id: String): ImageBitmap? = detailsSnapshot?.takeIf { it.first == id }?.second.also { detailsSnapshot = null }
 
     /** For the page: the title id and the backdrop it opens on. */
     var detailsArt: Pair<String, String?>? = null
@@ -458,6 +470,12 @@ internal fun ShelfHome(
         toastShown = false
     }
 
+    // fork:shelf-details motion - the art layer as drawn, kept so OK can hand the page a snapshot of it: the page
+    // draws that under its own (still loading) art, so the first frames are the home's picture, never black.
+    val artLayer = rememberGraphicsLayer()
+    val snapshotScope = rememberCoroutineScope()
+    var openingDetails by remember { mutableStateOf(false) }
+
     // ---- Actions. ----
     fun openCard(card: ShelfCard) {
         when (card) {
@@ -468,7 +486,20 @@ internal fun ShelfHome(
                 ShelfHomeMemory.detailsArt = ShelfHomeMemory.shownArt?.takeIf { it.first == card.item.id }
                 ShelfHomeMemory.detailsLogo = ShelfHomeMemory.shownLogo?.takeIf { it.first == card.item.id }?.second
                 ShelfHomeMemory.detailsCard = card
-                onPosterClick?.invoke(card.item)
+                if (openingDetails) return
+                openingDetails = true
+                snapshotScope.launch {
+                    val snapshot = try {
+                        artLayer.toImageBitmap()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Throwable) {
+                        null
+                    }
+                    ShelfHomeMemory.detailsSnapshot = snapshot?.let { card.item.id to it }
+                    openingDetails = false
+                    onPosterClick?.invoke(card.item)
+                }
             }
             is ShelfCard.Progress -> onContinueWatchingClick?.invoke(card.item)
             is ShelfCard.Folder -> onFolderClick?.invoke(card.collectionId, card.folder.id)
@@ -825,6 +856,10 @@ internal fun ShelfHome(
                 Modifier
                     .fillMaxSize()
                     .clipToBounds()
+                    .drawWithContent {
+                        artLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(artLayer)
+                    }
                     .graphicsLayer {
                         val d = drift.value
                         scaleX = 1f + 0.06f * d

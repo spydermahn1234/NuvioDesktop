@@ -80,6 +80,8 @@ import com.nuvio.app.features.streams.StreamPickerController
 import com.nuvio.app.features.tonight.TonightClock
 import com.nuvio.app.features.tonight.clockLabel
 import kotlinx.coroutines.delay
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
@@ -137,6 +139,14 @@ internal fun ShelfDetailsScreen(
     val handoff = remember(type, id) { ShelfHomeMemory.takeDetailsHandoff(id) }
     val handoffCard: ShelfCard.Meta? = handoff?.card
     val handoffArt: Pair<String, String?>? = handoff?.art
+    // fork:shelf-details motion - the home's art as OK was pressed, under this page's art until that has surely drawn.
+    val handoffSnapshot = remember(type, id) { ShelfHomeMemory.takeDetailsSnapshot(id) }
+    var showSnapshot by remember(type, id) { mutableStateOf(handoffSnapshot != null) }
+    LaunchedEffect(handoffSnapshot) {
+        if (handoffSnapshot == null) return@LaunchedEffect
+        delay(SNAPSHOT_HOLD_MS)
+        showSnapshot = false
+    }
     val handoffPainter = remember(type, id) {
         ShelfHomeMemory.shownArtPainter?.takeIf { handoffArt != null && it.first == handoffArt.second }
     }
@@ -452,6 +462,14 @@ internal fun ShelfDetailsScreen(
             val dy = maxHeight - 1080.dp
             fun y(v: Int): Dp = (v.dp + dy).coerceAtLeast(0.dp)
 
+            if (showSnapshot && handoffSnapshot != null) {
+                Image(
+                    bitmap = handoffSnapshot,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             // fork:shelf-details motion - the home's picture first; later pictures cross-fade as on the home.
             // Keyed by the picture alone: the home's card giving way to the record's must not fade the same picture.
             Crossfade(
@@ -857,3 +875,6 @@ private fun detailsScores(
         }
     }
 }
+
+/** How long the home's snapshot stays under the page's art (its own load has drawn well before this). */
+private const val SNAPSHOT_HOLD_MS = 1500L
