@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +39,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -467,6 +473,42 @@ internal fun ShelfDetailsScreen(
                     ),
                 ),
             )
+            // fork:shelf-details legibility - deeper behind the story only when the art there is bright or busy.
+            val storyBoost by rememberShelfStoryBoost(
+                imageUrl = shownBackdrop ?: artCard?.posterUrl(),
+                enabled = palette.backdropAlpha > 0f,
+                viewWidth = maxWidth.value,
+                viewHeight = maxHeight.value,
+            )
+            if (storyBoost > 0.01f) {
+                Box(
+                    Modifier
+                        .padding(top = y(250))
+                        .width(1240.dp)
+                        .height(560.dp)
+                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                        .drawWithContent {
+                            drawContent()
+                            // Feathered top and bottom, so the deeper part never shows as a band.
+                            drawRect(
+                                Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.22f to Color.Black,
+                                    0.78f to Color.Black,
+                                    1f to Color.Transparent,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                        .background(
+                            Brush.horizontalGradient(
+                                0f to scrimOf(palette, storyBoost),
+                                0.62f to scrimOf(palette, storyBoost * 0.75f),
+                                1f to scrimOf(palette, 0f),
+                            ),
+                        ),
+                )
+            }
             val bandHeader = y(730)
             val bandStart = (bandHeader - ShelfBand.FADE_DP.dp).coerceAtLeast(0.dp)
             val bandHeight = (maxHeight - bandStart).coerceAtLeast(1.dp)
@@ -570,6 +612,11 @@ internal fun ShelfDetailsScreen(
                     )
                 } else {
                     val minutes = if (data.isSeries) null else data.runtimeMinutes
+                    val heroShadow = if (palette.backdropAlpha > 0f) {
+                        Shadow(color = Color.Black.copy(alpha = 0.6f), offset = Offset(0f, 1f), blurRadius = 14f)
+                    } else {
+                        null
+                    }
                     Text(
                         ShelfInfoRules.credit(
                             people = meta.director.ifEmpty { meta.creator }.take(1),
@@ -583,6 +630,7 @@ internal fun ShelfDetailsScreen(
                         color = ink.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        style = LocalTextStyle.current.copy(shadow = heroShadow),
                         modifier = riseLayer(lineRise[0]),
                     )
                     // A show's episode line: the one in focus, else the next-up one. Its place is kept for films.
@@ -594,19 +642,22 @@ internal fun ShelfDetailsScreen(
                         color = ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        style = LocalTextStyle.current.copy(shadow = heroShadow),
                         modifier = riseLayer(lineRise[1]).height(30.dp),
                     )
                     Spacer(Modifier.height(14.dp))
                     val story = shownEpisode?.episode?.overview?.takeIf { it.isNotBlank() } ?: meta.description.orEmpty()
+                    // fork:shelf-details legibility - a 760 measure inside the scrim, Regular, and a soft shadow on art.
                     Text(
                         story,
                         fontSize = 21.sp,
                         lineHeight = 32.sp,
-                        fontWeight = FontWeight.Light,
-                        color = ink.copy(alpha = 0.88f),
+                        fontWeight = FontWeight.Normal,
+                        color = ink.copy(alpha = 0.95f),
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = riseLayer(lineRise[2]).widthIn(max = 900.dp).height(96.dp),
+                        style = LocalTextStyle.current.copy(shadow = heroShadow),
+                        modifier = riseLayer(lineRise[2]).widthIn(max = ShelfStoryRules.MEASURE_DP.dp).height(96.dp),
                     )
                     Spacer(Modifier.height(24.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(48.dp), modifier = riseLayer(lineRise[3])) {

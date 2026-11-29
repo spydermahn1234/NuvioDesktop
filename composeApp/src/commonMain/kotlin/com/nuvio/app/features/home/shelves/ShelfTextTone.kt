@@ -99,7 +99,14 @@ internal object ShelfToneRules {
      * The [PERCENTILE] luminance of [area] as it shows on a [viewWidth] x [viewHeight] screen, each cell blended
      * with the scrim (rgba(6,9,10)) at the area's alpha. Null when the area holds no cell.
      */
-    fun level(grid: ShelfPixelGrid, area: ShelfToneArea, viewWidth: Float, viewHeight: Float): Float? {
+    fun level(
+        grid: ShelfPixelGrid,
+        area: ShelfToneArea,
+        viewWidth: Float,
+        viewHeight: Float,
+        /** fork:shelf-details legibility - which end of the area (the story also reads the dark end, for busyness). */
+        percentile: Float = PERCENTILE,
+    ): Float? {
         val window = visibleWindow(grid.width, grid.height, viewWidth, viewHeight)
         val x0 = window[0] + area.left * (window[2] - window[0])
         val x1 = window[0] + area.right * (window[2] - window[0])
@@ -127,7 +134,7 @@ internal object ShelfToneRules {
         }
         if (levels.isEmpty()) return null
         levels.sort()
-        val at = ((levels.size - 1) * PERCENTILE).toInt().coerceIn(0, levels.size - 1)
+        val at = ((levels.size - 1) * percentile.coerceIn(0f, 1f)).toInt().coerceIn(0, levels.size - 1)
         return levels[at]
     }
 

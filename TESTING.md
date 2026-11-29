@@ -624,6 +624,7 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 - [ ] (must) With the remote or controller only: Down goes pills, tabs, row and Up comes back; Back steps back to the pills and then out to Home on the same card
 - [ ] A show: Play reads Resume or Play S·E and plays that episode; moving along Episodes changes the story, the Play pill and the crumb (/ S1 E3), and [ ] changes season
 - [ ] (must) OK on a home card in the logo view: the art stays, the logo glides up into the page and the rest rises in; Back glides it back down and the row rises, with no flash or black frame
+- [ ] Shelf details on a bright, busy backdrop (a party or cast photo): the story reads cleanly; on a dark backdrop nothing extra darkens
 
 # Archived (not testing)
 
