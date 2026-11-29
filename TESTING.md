@@ -615,8 +615,8 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 ## Shelf home, colour-aware type (Nov 29)
 
 - [x] (must) On a title with a white or light-grey backdrop top right (My Wife and Kids, The Rehearsal), the clock and the lines under it turn near-black and read clearly; moving to a dark backdrop they ease back to white (2026-11-29)
-- [ ] The breadcrumb (HOME / CONTINUE WATCHING) stays white on dark art and only turns dark over a very light picture
-- [ ] The LIGHTS and THEME lines are gone from under the clock, and the row header reads just "CONTINUE WATCHING" in Logos (no "· VIEW AS LOGOS"); the theme tune and the lights still work as before
+- [x] The breadcrumb (HOME / CONTINUE WATCHING) stays white on dark art and only turns dark over a very light picture (2026-11-29)
+- [x] The LIGHTS and THEME lines are gone from under the clock, and the row header reads just "CONTINUE WATCHING" in Logos (no "· VIEW AS LOGOS"); the theme tune and the lights still work as before (2026-11-29)
 
 # Archived (not testing)
 
