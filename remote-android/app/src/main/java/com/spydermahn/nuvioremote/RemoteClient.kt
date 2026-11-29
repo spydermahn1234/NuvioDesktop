@@ -164,6 +164,8 @@ sealed interface ServerLine {
     data class Score(val sport: String, val kind: String, val title: String, val text: String) : ServerLine
     /** fork:watch-along - the film companion so far (only what the film has reached); null when none is running. */
     data class Along(val info: AlongInfo?) : ServerLine
+    /** fork:auditorium seat - the hall's seating plan while a seat can be chosen; null otherwise. */
+    data class Seats(val info: SeatsInfo?) : ServerLine
     data object Other : ServerLine
 
     companion object {
@@ -195,6 +197,7 @@ sealed interface ServerLine {
                 "PLAYLISTS" -> LibraryLines.parsePlaylists(line) ?: Other
                 "RECAP" -> LibraryLines.parseRecap(line) ?: Other
                 "ALONG" -> LibraryLines.parseAlong(line) ?: Other
+                "SEATS" -> LibraryLines.parseSeats(line) ?: Other // fork:auditorium seat
                 "WAKE" -> Wake(
                     macs = parts.getOrNull(1)?.takeUnless { it == "-" }?.split(',')?.filter { WakeOnLan.macBytes(it) != null }.orEmpty(),
                     broadcasts = parts.getOrNull(2)?.takeUnless { it == "-" }?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
@@ -385,6 +388,10 @@ class RemoteSession private constructor(private val socket: Socket) : AutoClosea
     fun liveTvStage(name: String) = send("LIVETV_DO stage ${RemoteProtocol.encode(name)}")
     fun liveTvItem(group: String, index: Int) = send("LIVETV_DO item ${RemoteProtocol.encode(group)} $index")
     fun liveTvAll() = send("LIVETV_DO all")
+
+    /** fork:auditorium seat - sit there in the hall (row from the front, the row's own column), or behind the last row. */
+    fun pickSeat(row: Int, col: Int) = send("PICK_SEAT $row $col")
+    fun seatBehind() = send("PICK_SEAT back")
 
     /** The shelf home (v3 phase 9): along the row, a card of it (from 0), another row, and its four buttons. */
     fun homeMove(delta: Int) = send("HOME_DO move $delta")

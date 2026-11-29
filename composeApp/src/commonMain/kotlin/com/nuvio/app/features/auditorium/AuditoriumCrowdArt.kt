@@ -638,6 +638,8 @@ internal class CrowdDraw(
     /** The hall's shaped house light (as the light map uses it) and the picture's level, 0..1. */
     val house: Float,
     val picture: Float,
+    /** fork:auditorium seat - bands from this slot back are behind you, so not drawn (2 x your row). */
+    val hideFromSlot: Int = Int.MAX_VALUE,
 ) {
     private val figs: List<CrowdFig> = buildFigs()
 
@@ -685,6 +687,7 @@ internal class CrowdDraw(
                 abs(row - r) <= ROW_EPS -> 2 * r.toInt().coerceIn(0, g.last)
                 else -> 2 * floor(row).toInt() + 1
             }
+            if (slot >= hideFromSlot) continue // fork:auditorium seat
             val clipY = when {
                 slot >= g.maxSlot -> g.h * 3f
                 slot % 2 == 0 -> g.topLine(slot / 2, spot.x)

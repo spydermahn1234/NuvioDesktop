@@ -46,6 +46,8 @@ data class UiState(
     val tonight: TonightScreenInfo? = null,
     /** The TV's Live TV stage while it is on screen; the remote mirrors it. */
     val liveTv: LiveTvScreenInfo? = null,
+    /** fork:auditorium seat - the Auditorium's seating plan while its doors are open; the remote mirrors it. */
+    val seats: SeatsInfo? = null,
     /** fork:watch-along - the film companion so far, for the Along tab; null when none is running. */
     val along: AlongInfo? = null,
     /** fork:watch-along extras - Wikipedia and IMDb facts the phone looked up for that film (AlongExtras). */
@@ -548,6 +550,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                     is ServerLine.Sources -> _state.update { it.copy(sources = line.list) }
                     is ServerLine.Tonight -> _state.update { it.copy(tonight = line.screen) }
                     is ServerLine.LiveTv -> _state.update { it.copy(liveTv = line.screen) }
+                    is ServerLine.Seats -> _state.update { it.copy(seats = line.info) } // fork:auditorium seat
                     is ServerLine.Along -> {
                         _state.update { it.copy(along = line.info) }
                         line.info?.let { lookUpAlongExtras(it.title) }
@@ -647,7 +650,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     private fun closeSession() {
         session?.close()
         session = null
-        _state.update { it.copy(nowPlaying = null, cover = null, sources = null, tonight = null, liveTv = null, along = null, alongExtras = null, home = null, shelves = emptyList()) }
+        _state.update { it.copy(nowPlaying = null, cover = null, sources = null, tonight = null, liveTv = null, seats = null, along = null, alongExtras = null, home = null, shelves = emptyList()) }
     }
 
     /** A ping every few seconds, so a PC that went to sleep shows as offline before the next press. */
@@ -896,6 +899,10 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun liveTvStage(name: String) = sendOrReconnect { it.liveTvStage(name) }
     fun liveTvItem(group: String, index: Int) = sendOrReconnect { it.liveTvItem(group, index) }
     fun liveTvAll() = sendOrReconnect { it.liveTvAll() }
+
+    /** fork:auditorium seat - taps on the seating plan. */
+    fun pickSeat(row: Int, col: Int) = sendOrReconnect { it.pickSeat(row, col) }
+    fun seatBehind() = sendOrReconnect { it.seatBehind() }
 
     /** Taps on the shelf home mirror (v3 phase 9). */
     fun homeMove(delta: Int) = sendOrReconnect { it.homeMove(delta) }

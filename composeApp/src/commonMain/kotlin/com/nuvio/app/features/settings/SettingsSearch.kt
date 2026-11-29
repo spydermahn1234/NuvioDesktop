@@ -2916,6 +2916,8 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("auditorium-crowd", "An audience", "An audience fills the hall before the film, latecomers creep in during the trailers and people file out at the end.", "The Auditorium"),
             PlaybackSearchRow("auditorium-crowd-sound", "Crowd murmur", "Crowd murmur that hushes when the lights go down.", "The Auditorium"),
             PlaybackSearchRow("auditorium-obstruct", "Someone tall in front", "Someone tall sits in front of you in the hall.", "The Auditorium"),
+            // fork:auditorium seat
+            PlaybackSearchRow("auditorium-pick-seat", "Choose your seat", "Choose your seat in the hall (arrows during the doors, or the phone).", "The Auditorium"),
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Preshow,

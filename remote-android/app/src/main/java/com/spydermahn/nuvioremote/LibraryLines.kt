@@ -85,6 +85,17 @@ data class LiveTvScreenInfo(
     val empty: String?,
 )
 
+/**
+ * fork:auditorium seat - one row of the hall's seats (`SEATS` line), front first: [cells] has one letter per column
+ * from [first]: `.` no seat (an aisle), `o` free, `x` taken.
+ */
+data class SeatRowInfo(val first: Int, val cells: String) {
+    fun colAt(i: Int): Int = first + i
+}
+
+/** fork:auditorium seat - the Auditorium's seating plan while its doors are open; [row]/[col] null behind the last row. */
+data class SeatsInfo(val title: String, val row: Int?, val col: Int?, val rows: List<SeatRowInfo>)
+
 /** A poster of the shelf home's row (`HOME` line); [index] is its place in the whole row, what `HOME_DO pick` sends. */
 data class ShelfCardInfo(val index: Int, val title: String, val poster: String?)
 
@@ -722,6 +733,31 @@ object LibraryLines {
             )
         }
         return ServerLine.Shelves(rows)
+    }
+
+    /**
+     * fork:auditorium seat: `SEATS 0`, or `SEATS 1 <title> <row> <col> <rows>`, rows `first,pattern` front first;
+     * mirrors `seatsLine` in the PC's PhoneRemoteLibraryLines.kt.
+     */
+    fun parseSeats(line: String): ServerLine? {
+        val parts = line.trim().split(' ')
+        if (parts.size < 2 || parts[0] != "SEATS") return null
+        if (parts[1] != "1") return ServerLine.Seats(null)
+        if (parts.size < 6) return null
+        val rows = records(parts[5]).mapNotNull { r ->
+            val first = r.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+            SeatRowInfo(first, r.getOrNull(1)?.filter { it == '.' || it == 'o' || it == 'x' }.orEmpty())
+        }
+        val row = parts[3].toIntOrNull()
+        val col = parts[4].toIntOrNull()
+        return ServerLine.Seats(
+            SeatsInfo(
+                title = field(parts[2]).orEmpty(),
+                row = if (row != null && col != null) row else null,
+                col = if (row != null && col != null) col else null,
+                rows = rows,
+            ),
+        )
     }
 
     /**

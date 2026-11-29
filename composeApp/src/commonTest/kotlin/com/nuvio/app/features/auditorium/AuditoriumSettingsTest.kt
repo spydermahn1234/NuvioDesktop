@@ -35,6 +35,8 @@ class AuditoriumSettingsTest {
         assertTrue(d.crowd)
         assertTrue(d.crowdSound)
         assertTrue(d.obstruct)
+        assertTrue(d.pickSeat) // fork:auditorium seat
+        assertEquals(null, d.usualSeat())
         assertEquals(d, AuditoriumSettingsRepository.state.value)
     }
 
@@ -85,7 +87,7 @@ class AuditoriumSettingsTest {
         AuditoriumSettingsRepository.persist = { saved = it }
         AuditoriumSettingsRepository.setEnabled(false)
         val payload = assertNotNull(saved)
-        for (key in listOf("enabled", "theme", "preshowInHall", "closing", "includeSeries", "length", "crowd", "crowdSound", "obstruct")) {
+        for (key in listOf("enabled", "theme", "preshowInHall", "closing", "includeSeries", "length", "crowd", "crowdSound", "obstruct", "pickSeat")) {
             assertTrue(payload.contains("\"$key\""), "$key missing from $payload")
         }
     }
@@ -144,5 +146,33 @@ class AuditoriumSettingsTest {
         AuditoriumSettingsRepository.persist = { saves++ }
         AuditoriumSettingsRepository.load("""{"enabled":true}""")
         assertEquals(0, saves)
+    }
+
+    // fork:auditorium seat
+    @Test
+    fun theUsualSeatRoundTripsAndChoosingCanBeTurnedOff() {
+        var saved: String? = null
+        AuditoriumSettingsRepository.persist = { saved = it }
+        AuditoriumSettingsRepository.setUsualSeat(SeatChoice(2, -3f))
+        val payload = assertNotNull(saved)
+        AuditoriumSettingsRepository.persist = null
+        AuditoriumSettingsRepository.load("{}")
+        AuditoriumSettingsRepository.load(payload)
+        assertEquals(SeatChoice(2, -3f), AuditoriumSettingsRepository.state.value.usualSeat())
+        AuditoriumSettingsRepository.setPickSeat(false)
+        assertFalse(AuditoriumSettingsRepository.state.value.pickSeat)
+        assertEquals(null, AuditoriumSettingsRepository.state.value.usualSeat())
+        AuditoriumSettingsRepository.setPickSeat(true)
+        AuditoriumSettingsRepository.setUsualSeat(null)
+        assertEquals(null, AuditoriumSettingsRepository.state.value.usualSeat())
+    }
+
+    @Test
+    fun aStoreFromBeforeSeatsLoadsWithChoosingOnAndNoSeat() {
+        AuditoriumSettingsRepository.load("""{"enabled":true,"crowd":true}""")
+        val s = AuditoriumSettingsRepository.state.value
+        assertTrue(s.pickSeat)
+        assertEquals(null, s.usualSeatRow)
+        assertEquals(null, s.usualSeatCol)
     }
 }

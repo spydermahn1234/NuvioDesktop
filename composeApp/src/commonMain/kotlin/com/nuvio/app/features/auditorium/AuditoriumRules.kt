@@ -210,45 +210,50 @@ object AuditoriumRules {
 
     // ---- geometry ----
 
-    /** The screen in the seat view, for a view of [viewWidth] x [viewHeight]. */
-    fun seatScreen(viewWidth: Float, viewHeight: Float): AuditoriumRect {
+    /**
+     * The screen in the seat view, for a view of [viewWidth] x [viewHeight]. [seat] (fork:auditorium seat): the view
+     * from a chosen seat ([SeatRules.screen]); null is the view from behind the last row, as it always was.
+     */
+    fun seatScreen(viewWidth: Float, viewHeight: Float, seat: SeatView? = null): AuditoriumRect {
         val w = viewWidth * SEAT_SCREEN_WIDTH
         val h = w / SCREEN_ASPECT
-        return AuditoriumRect(x = (viewWidth - w) / 2f, y = viewHeight * SEAT_SCREEN_TOP, width = w, height = h)
+        val behind = AuditoriumRect(x = (viewWidth - w) / 2f, y = viewHeight * SEAT_SCREEN_TOP, width = w, height = h)
+        return if (seat == null) behind else SeatRules.screen(behind, viewWidth, viewHeight, seat) // fork:auditorium seat
     }
 
     /**
      * The camera for [camera] 0..1. The zoom is geometric (equal steps feel equal), from 1 to the scale at which the
      * screen covers the whole view; the screen's centre travels to the view's centre in step with the zoom, so at 1 the
      * screen is centred and covers the view (cropping its top and bottom, or its sides, when the view is not 16:9).
+     * [seat]: as [seatScreen] (the camera starts from that seat's screen).
      */
-    fun camera(camera: Float, viewWidth: Float, viewHeight: Float): AuditoriumCamera {
-        val seat = seatScreen(viewWidth, viewHeight)
-        val end = endScale(viewWidth, viewHeight)
+    fun camera(camera: Float, viewWidth: Float, viewHeight: Float, seat: SeatView? = null): AuditoriumCamera {
+        val screen = seatScreen(viewWidth, viewHeight, seat)
+        val end = endScale(viewWidth, viewHeight, seat)
         val c = clamp01(camera)
         val scale = end.pow(c)
         val f = if (end > 1f) (scale - 1f) / (end - 1f) else 1f
         return AuditoriumCamera(
             scale = scale,
-            centerX = seat.centerX + (viewWidth / 2f - seat.centerX) * f,
-            centerY = seat.centerY + (viewHeight / 2f - seat.centerY) * f,
+            centerX = screen.centerX + (viewWidth / 2f - screen.centerX) * f,
+            centerY = screen.centerY + (viewHeight / 2f - screen.centerY) * f,
         )
     }
 
-    /** Where the screen is drawn for [camera] 0..1: [seatScreen] moved by [camera]'s transform. */
-    fun screenAt(camera: Float, viewWidth: Float, viewHeight: Float): AuditoriumRect {
-        val seat = seatScreen(viewWidth, viewHeight)
-        val cam = camera(camera, viewWidth, viewHeight)
-        val w = seat.width * cam.scale
-        val h = seat.height * cam.scale
+    /** Where the screen is drawn for [camera] 0..1: [seatScreen] moved by [camera]'s transform. [seat]: as [seatScreen]. */
+    fun screenAt(camera: Float, viewWidth: Float, viewHeight: Float, seat: SeatView? = null): AuditoriumRect {
+        val screen = seatScreen(viewWidth, viewHeight, seat)
+        val cam = camera(camera, viewWidth, viewHeight, seat)
+        val w = screen.width * cam.scale
+        val h = screen.height * cam.scale
         return AuditoriumRect(x = cam.centerX - w / 2f, y = cam.centerY - h / 2f, width = w, height = h)
     }
 
-    /** The zoom at which the screen covers the whole view. */
-    fun endScale(viewWidth: Float, viewHeight: Float): Float {
-        val seat = seatScreen(viewWidth, viewHeight)
-        if (seat.width <= 0f || seat.height <= 0f) return 1f
-        return max(viewWidth / seat.width, viewHeight / seat.height)
+    /** The zoom at which the screen covers the whole view. [seat]: as [seatScreen]. */
+    fun endScale(viewWidth: Float, viewHeight: Float, seat: SeatView? = null): Float {
+        val screen = seatScreen(viewWidth, viewHeight, seat)
+        if (screen.width <= 0f || screen.height <= 0f) return 1f
+        return max(1f, max(viewWidth / screen.width, viewHeight / screen.height))
     }
 
     // ---- helpers ----

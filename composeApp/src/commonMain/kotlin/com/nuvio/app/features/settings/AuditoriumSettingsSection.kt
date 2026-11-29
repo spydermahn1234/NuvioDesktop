@@ -13,7 +13,7 @@ import com.nuvio.app.features.auditorium.AuditoriumThemeChoice
 @Composable
 internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
     val settings by AuditoriumSettingsRepository.state.collectAsStateWithLifecycle()
-    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct")) {
+    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct", "auditorium-pick-seat")) {
         SettingsSwitchRow(
             title = "The Auditorium",
             description = "Pressing Play on a film opens a cinema hall: the house lights dim, the curtains part and " +
@@ -100,6 +100,17 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
                     onCheckedChange = AuditoriumSettingsRepository::setObstruct,
                 )
             }
+            // fork:auditorium seat
+            SettingsGroupDivider(isTablet)
+            SettingsSwitchRow(
+                title = "Choose your seat",
+                description = "Choose your seat (arrows during the doors, or the phone). From the front row the " +
+                    "screen towers over you; from the side it sits off to one side. The hall remembers where you " +
+                    "last sat. Not at the drive-in.",
+                checked = settings.pickSeat,
+                isTablet = isTablet,
+                onCheckedChange = AuditoriumSettingsRepository::setPickSeat,
+            )
         }
     }
 }

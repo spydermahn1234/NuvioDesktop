@@ -82,6 +82,7 @@ internal object PhoneRemote {
     private var homeWatch: Job? = null // fork:phone-remote shelf-home
     private var scoreWatch: Job? = null // fork:live-scores
     private var alongWatch: Job? = null // fork:watch-along
+    private var seatsWatch: Job? = null // fork:auditorium seat
 
     @Synchronized
     fun ensureLoaded() {
@@ -161,6 +162,7 @@ internal object PhoneRemote {
         watchShelfHome(created)
         watchScores(created)
         watchAlong(created)
+        watchSeats(created) // fork:auditorium seat
         _state.update { it.copy(listening = created.port != null, port = created.port, addresses = localAddresses()) }
     }
 
@@ -181,6 +183,8 @@ internal object PhoneRemote {
         scoreWatch = null
         alongWatch?.cancel()
         alongWatch = null
+        seatsWatch?.cancel() // fork:auditorium seat
+        seatsWatch = null
         server?.stop()
         server = null
         _state.update { it.copy(listening = false, port = null, connectedDevices = emptyList()) }
@@ -297,6 +301,10 @@ internal object PhoneRemote {
         }
         override fun onShelfHome(action: com.nuvio.app.features.remote.RemoteShelfHomeAction) {
             mainScope.launch { com.nuvio.app.features.remote.RemoteShelfHome.act(action) }
+        }
+        // fork:auditorium seat
+        override fun onPickSeat(pick: com.nuvio.app.features.remote.RemoteSeatPick) {
+            mainScope.launch { com.nuvio.app.features.remote.RemoteSeats.pick(pick) }
         }
         override fun onTonight(action: RemoteTonightAction, number: Int) {
             mainScope.launch {
@@ -447,6 +455,17 @@ internal object PhoneRemote {
                 .map(PhoneRemoteLibraryLines::liveTvLine)
                 .distinctUntilChanged()
                 .collect(target::publishLiveTv)
+        }
+    }
+
+    /** fork:auditorium seat: the hall's seating plan for the phone, while a seat can be chosen. */
+    private fun watchSeats(target: PhoneRemoteServer) {
+        seatsWatch?.cancel()
+        seatsWatch = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            com.nuvio.app.features.remote.RemoteSeats.current
+                .map(PhoneRemoteLibraryLines::seatsLine)
+                .distinctUntilChanged()
+                .collect(target::publishSeats)
         }
     }
 

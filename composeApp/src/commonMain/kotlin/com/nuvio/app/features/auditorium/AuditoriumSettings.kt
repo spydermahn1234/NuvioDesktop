@@ -43,6 +43,11 @@ data class AuditoriumSettings(
     val crowdSound: Boolean = true,
     /** Someone tall sits in front of you (and slouches down when the film starts). Only with [crowd]. */
     val obstruct: Boolean = true,
+    /** fork:auditorium seat - choose your seat (the arrows during the doors, or the phone); off, the view behind the last row. */
+    val pickSeat: Boolean = true,
+    /** fork:auditorium seat - the last seat chosen, where every hall starts (null = behind the last row). */
+    val usualSeatRow: Int? = null,
+    val usualSeatCol: Int? = null,
 )
 
 object AuditoriumSettingsRepository {
@@ -72,4 +77,17 @@ object AuditoriumSettingsRepository {
     fun setCrowd(value: Boolean) = change { it.copy(crowd = value) }
     fun setCrowdSound(value: Boolean) = change { it.copy(crowdSound = value) }
     fun setObstruct(value: Boolean) = change { it.copy(obstruct = value) }
+    // fork:auditorium seat
+    fun setPickSeat(value: Boolean) = change { it.copy(pickSeat = value) }
+    fun setUsualSeat(seat: SeatChoice?) = change {
+        it.copy(usualSeatRow = seat?.row, usualSeatCol = seat?.col?.let { c -> kotlin.math.round(c).toInt() })
+    }
+}
+
+/** fork:auditorium seat - the usual seat in [AuditoriumSettings], or null (none yet, or choosing is off). */
+fun AuditoriumSettings.usualSeat(): SeatChoice? {
+    if (!pickSeat) return null
+    val row = usualSeatRow ?: return null
+    val col = usualSeatCol ?: return null
+    return SeatChoice(row, col.toFloat())
 }

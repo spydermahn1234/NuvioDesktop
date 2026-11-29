@@ -378,6 +378,28 @@ internal object PhoneRemoteLibraryLines {
     }
 
     /**
+     * fork:auditorium seat: `SEATS 0` while no seat can be chosen, else `SEATS 1 <title> <row> <col> <rows>`: your seat
+     * (`-` `-` behind the last row) and the rows front first as `first,pattern`, one letter per column from `first`:
+     * `.` no seat, `o` free, `x` taken. The phone answers `PICK_SEAT <row> <col>`. Mirrored by `parseSeats` in the
+     * app's LibraryLines.kt.
+     */
+    fun seatsLine(screen: com.nuvio.app.features.remote.RemoteSeatsScreen?): String {
+        if (screen == null) return "SEATS 0"
+        return listOf(
+            "SEATS", "1",
+            text(screen.title),
+            screen.row?.toString() ?: "-",
+            screen.col?.toString() ?: "-",
+            records(screen.rows.take(MAX_SEAT_ROWS)) { (first, pattern) ->
+                listOf(first.toString(), pattern.filter { it == '.' || it == 'o' || it == 'x' }.take(MAX_SEAT_COLS).ifEmpty { "-" })
+            },
+        ).joinToString(" ")
+    }
+
+    private const val MAX_SEAT_ROWS = 20
+    private const val MAX_SEAT_COLS = 80
+
+    /**
      * fork:phone-remote shelf-home: `HOME 0` while the shelf home is not on screen, else
      * `HOME 1 <mode> <tabId> <tabTitle> <shelfKey> <rowTitle> <row> <rows> <index> <count> <from> <title> <facts> <art>
      * <view> <cards>`: row and index from 0; cards (at most 20, the first at `from` in the row) are `title,poster`.
