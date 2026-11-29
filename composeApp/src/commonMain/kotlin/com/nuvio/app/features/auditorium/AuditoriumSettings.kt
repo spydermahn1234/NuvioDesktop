@@ -52,6 +52,8 @@ data class AuditoriumSettings(
      * you); off, or on a stereo output, the stereo crowd as before. Only with [crowdSound].
      */
     val surroundCrowd: Boolean = true,
+    /** fork:auditorium stubs - every film watched in the hall leaves a ticket stub in a box (Settings shows the box). */
+    val stubs: Boolean = true,
 )
 
 object AuditoriumSettingsRepository {
@@ -84,4 +86,5 @@ object AuditoriumSettingsRepository {
     fun setScreenLight(value: Boolean) = change { it.copy(screenLight = value) } // fork:auditorium screen-light
     fun setRoomFollowsScreen(value: Boolean) = change { it.copy(roomFollowsScreen = value) } // fork:auditorium screen-light
     fun setSurroundCrowd(value: Boolean) = change { it.copy(surroundCrowd = value) } // fork:auditorium surround
+    fun setStubs(value: Boolean) = change { it.copy(stubs = value) } // fork:auditorium stubs
 }

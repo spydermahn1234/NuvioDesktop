@@ -35,6 +35,7 @@ class AuditoriumSettingsTest {
         assertTrue(d.crowd)
         assertTrue(d.crowdSound)
         assertTrue(d.obstruct)
+        assertTrue(d.stubs) // fork:auditorium stubs
         assertEquals(d, AuditoriumSettingsRepository.state.value)
     }
 
@@ -53,7 +54,8 @@ class AuditoriumSettingsTest {
         AuditoriumSettingsRepository.setCrowd(false)
         AuditoriumSettingsRepository.setCrowdSound(false)
         AuditoriumSettingsRepository.setObstruct(false)
-        assertEquals(9, saves)
+        AuditoriumSettingsRepository.setStubs(false) // fork:auditorium stubs
+        assertEquals(10, saves)
 
         val expected = AuditoriumSettings(
             enabled = true,
@@ -65,6 +67,7 @@ class AuditoriumSettingsTest {
             crowd = false,
             crowdSound = false,
             obstruct = false,
+            stubs = false,
         )
         assertEquals(expected, AuditoriumSettingsRepository.state.value)
         val payload = assertNotNull(saved)

@@ -86,6 +86,7 @@ object AuditoriumClosingController {
      * [AuditoriumRules.closesFor] says it closes; false (and nothing changes) otherwise, the feature off included.
      */
     fun startFor(launchId: Long, launch: PlayerLaunch, onFinished: () -> Unit): Boolean {
+        TicketStubsRepository.markFinished(launchId.toString()) // fork:auditorium stubs - played to its natural end
         val settings = AuditoriumSettingsRepository.state.value
         val closes = AuditoriumRules.closesFor(
             settings = settings,

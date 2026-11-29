@@ -2921,6 +2921,9 @@ private fun settingsSearchEntries(
             // fork:auditorium screen-light
             PlaybackSearchRow("auditorium-screen-light", "The screen lights the hall", "The hall and the audience take the colour and brightness of what is on the screen.", "The Auditorium"),
             PlaybackSearchRow("auditorium-room-follows", "Room lights follow the screen", "Your art lights take the screen's colour during the trailers.", "The Auditorium"),
+            // fork:auditorium stubs
+            PlaybackSearchRow("auditorium-stubs", "Ticket stubs", "Keep a ticket stub for every film watched in the hall, in a box to flip through.", "The Auditorium"),
+            PlaybackSearchRow("auditorium-stubs-box", "Your ticket stubs", "The box of ticket stubs from every film night in the Auditorium.", "The Auditorium", anchor = "auditorium-stubs"),
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Preshow,
