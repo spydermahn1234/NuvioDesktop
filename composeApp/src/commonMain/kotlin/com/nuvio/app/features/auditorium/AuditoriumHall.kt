@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter // fork:auditorium screen-light
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
@@ -90,6 +91,7 @@ fun AuditoriumHall(
     artUrl: String?,          // backdrop (preferred) or poster URL, may be null -> a tasteful title card on the screen instead
     modifier: Modifier = Modifier,
     crowd: CrowdScene? = null,
+    screenLight: ScreenLight? = null, // fork:auditorium screen-light (null: the hall's own light, as before)
     screenContent: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds().background(Color.Black)) {
@@ -108,6 +110,7 @@ fun AuditoriumHall(
             if (crowd == null || geo.crowdLayout.rows.isEmpty()) CrowdPlan.Empty
             else CrowdRules.plan(geo.crowdLayout, crowd.size, crowd.seed, theme, crowd.facts, crowd.obstruct)
         }
+        val glowFollower = remember { ScreenGlowFollower() } // fork:auditorium screen-light
 
         Box(
             Modifier.fillMaxSize().graphicsLayer {
@@ -122,6 +125,7 @@ fun AuditoriumHall(
             Canvas(Modifier.fillMaxSize()) { drawHallBack(geo, levels, clock.value) }
             HallScreen(geo, levels, title, artUrl)
             Canvas(Modifier.fillMaxSize()) {
+                val glow = hallGlowFor(screenLight, glowFollower, clock.value) // fork:auditorium screen-light
                 val people = if (crowd == null || crowdPlan.patrons.isEmpty()) null else CrowdDraw(
                     geometry = geo.crowd,
                     plan = crowdPlan,
@@ -129,8 +133,10 @@ fun AuditoriumHall(
                     moment = crowd.moment,
                     house = levels.house,
                     picture = levels.picture,
+                    rimGain = glow?.glow?.gain ?: 1f, // fork:auditorium screen-light
+                    rimFilter = glow?.rimFilter,
                 )
-                drawHallFront(geo, levels, clock.value, signs, people)
+                drawHallFront(geo, levels, clock.value, signs, people, glow)
             }
         }
 
@@ -824,14 +830,14 @@ private fun curtainPose(geo: HallGeometry, levels: HallLevels): CurtainPose {
     return CurtainPose(leftTop, leftTop + sway, rightTop, rightTop - sway)
 }
 
-private fun DrawScope.drawHallFront(geo: HallGeometry, levels: HallLevels, time: Float, signs: HallSigns, crowd: CrowdDraw?) {
+private fun DrawScope.drawHallFront(geo: HallGeometry, levels: HallLevels, time: Float, signs: HallSigns, crowd: CrowdDraw?, glow: HallGlow? = null) {
     val pose = curtainPose(geo, levels)
     when (geo.theme) {
         AuditoriumTheme.Palace -> drawPalaceFront(geo, levels, pose, crowd)
         AuditoriumTheme.Modern -> drawModernFront(geo, levels, pose, crowd)
         AuditoriumTheme.DriveIn -> drawDriveInFront(geo)
     }
-    val map = lightMap(geo, levels, pose)
+    val map = lightMap(geo, levels, pose).let { glow?.lit(it) ?: it } // fork:auditorium screen-light
     drawRect(auditoriumLightBrush(map), blendMode = BlendMode.Multiply)
     when (geo.theme) {
         AuditoriumTheme.Palace -> drawPalaceGlow(geo, levels, time, signs)
@@ -840,23 +846,23 @@ private fun DrawScope.drawHallFront(geo: HallGeometry, levels: HallLevels, time:
     }
     if (crowd != null) {
         // fork:auditorium crowd - the people in their light, row by row, each row's seat tops catching it last.
-        val rimAlpha = seatRimAlpha(levels)
-        crowd.drawLight(this, map) { r -> if (rimAlpha > 0.002f) drawSeatRowRims(geo, r, rimAlpha) }
+        val rimAlpha = seatRimAlpha(levels) * (glow?.glow?.gain ?: 1f) // fork:auditorium screen-light
+        crowd.drawLight(this, map) { r -> if (rimAlpha > 0.002f) drawSeatRowRims(geo, r, rimAlpha, glow?.rimFilter) }
     } else {
-        drawSeatRims(geo, levels)
+        drawSeatRims(geo, levels, glow)
     }
     val hazeTint = when (geo.theme) {
         AuditoriumTheme.Palace -> Color(1f, 0.92f, 0.82f)
         AuditoriumTheme.Modern -> Color(0.85f, 0.9f, 1f)
         AuditoriumTheme.DriveIn -> Color(0.7f, 0.78f, 0.95f)
-    }
+    }.let { glow?.tinted(it) ?: it } // fork:auditorium screen-light
     val hazeDensity = when (geo.theme) {
         AuditoriumTheme.Palace -> 1f
         AuditoriumTheme.Modern -> 0.8f
         AuditoriumTheme.DriveIn -> 0.55f
     }
     drawRect(
-        auditoriumHazeBrush(geo.screen, hazeDensity, 0.6f * levels.picture + 0.5f * levels.beam, levels.house, time, geo.px, hazeTint),
+        auditoriumHazeBrush(geo.screen, hazeDensity, 0.6f * levels.picture * (glow?.glow?.gain ?: 1f) + 0.5f * levels.beam, levels.house, time, geo.px, hazeTint),
         blendMode = BlendMode.Plus,
     )
     if (levels.beam > 0.001f) {
@@ -864,8 +870,9 @@ private fun DrawScope.drawHallFront(geo: HallGeometry, levels: HallLevels, time:
             AuditoriumTheme.Palace -> Color(1f, 0.94f, 0.84f)
             AuditoriumTheme.Modern -> Color(0.92f, 0.96f, 1f)
             AuditoriumTheme.DriveIn -> Color(0.95f, 0.95f, 1f)
-        }
-        drawPath(geo.beamPath, auditoriumBeamBrush(geo.beamApex, geo.screen, levels.beam, time, geo.px, beamTint), blendMode = BlendMode.Plus)
+        }.let { glow?.tinted(it, 0.6f) ?: it } // fork:auditorium screen-light
+        val beamLevel = levels.beam * (glow?.glow?.beamGain ?: 1f)
+        drawPath(geo.beamPath, auditoriumBeamBrush(geo.beamApex, geo.screen, beamLevel, time, geo.px, beamTint), blendMode = BlendMode.Plus)
     }
 }
 
@@ -971,25 +978,25 @@ private fun DrawScope.drawSeatsAndCrowd(geo: HallGeometry, crowd: CrowdDraw?) {
 private fun seatRimAlpha(levels: HallLevels): Float = 0.16f * levels.picture + 0.05f * levels.house
 
 /** Row [r]'s seat tops catching the light at [a]. */
-private fun DrawScope.drawSeatRowRims(geo: HallGeometry, r: Int, a: Float) {
+private fun DrawScope.drawSeatRowRims(geo: HallGeometry, r: Int, a: Float, filter: ColorFilter? = null) {
     val row = geo.seatRows[r]
     for (s in row.seats) {
         translate(left = 0f, top = s.dy) {
             drawRoundRect(
                 row.rim, topLeft = Offset(s.left, row.top), size = Size(s.width, row.height), cornerRadius = row.radius,
-                alpha = a, colorFilter = null, blendMode = BlendMode.Plus,
+                alpha = a, colorFilter = filter, blendMode = BlendMode.Plus, // fork:auditorium screen-light: filter
             )
         }
     }
 }
 
 /** Seat tops catching the screen and the house light, after the light map. */
-private fun DrawScope.drawSeatRims(geo: HallGeometry, levels: HallLevels) {
-    val a = seatRimAlpha(levels)
+private fun DrawScope.drawSeatRims(geo: HallGeometry, levels: HallLevels, glow: HallGlow? = null) {
+    val a = seatRimAlpha(levels) * (glow?.glow?.gain ?: 1f) // fork:auditorium screen-light
     if (a <= 0.002f) return
-    for (r in geo.seatRows.indices) drawSeatRowRims(geo, r, a)
+    for (r in geo.seatRows.indices) drawSeatRowRims(geo, r, a, glow?.rimFilter)
     for (car in geo.carRows) {
-        drawPath(car.glint, Spill, alpha = 0.30f * levels.picture, style = Stroke(width = car.glintWidth, cap = StrokeCap.Round), blendMode = BlendMode.Plus)
+        drawPath(car.glint, glow?.average ?: Spill, alpha = 0.30f * levels.picture, style = Stroke(width = car.glintWidth, cap = StrokeCap.Round), blendMode = BlendMode.Plus)
     }
 }
 

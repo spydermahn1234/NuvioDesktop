@@ -39,6 +39,8 @@ internal data class AuditoriumLightMap(
     /** Exactly four are used; pad with far-away points. */
     val sconces: List<Offset>,
     val openAbove: Float,
+    /** fork:auditorium screen-light - the spill's tint on the right (the left wall takes [spillTint]); null: one tint. */
+    val spillTintRight: Color? = null,
 )
 
 /** Light map, drawn with BlendMode.Multiply over the whole hall. */

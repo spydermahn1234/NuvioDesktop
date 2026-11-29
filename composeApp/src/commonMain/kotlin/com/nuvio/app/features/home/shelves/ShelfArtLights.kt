@@ -451,6 +451,24 @@ object ShelfArtLights {
         }
     }
 
+    // fork:auditorium screen-light - the hall's screen drives these same bulbs while its pre-show plays (its own
+    // switch, so it works with the shelf home's art lights off). [hallScale] scales the brightness; null: not driving.
+    @Volatile
+    private var hallScale: Float? = null
+
+    /** fork:auditorium screen-light - the screen's colour now, at [brightnessScale] (0..1) of the art lights' cap. */
+    fun showFromHall(color: Color, brightnessScale: Float) {
+        hallScale = brightnessScale.coerceIn(0.1f, 1f)
+        show(color)
+    }
+
+    /** fork:auditorium screen-light - the hall is done with the room: hand it back (to Lights out, film hooks). */
+    fun releaseHall() {
+        if (hallScale == null) return
+        hallScale = null
+        release()
+    }
+
     /** Puts the room back as it was before the art touched it; nothing when it never did. */
     fun release() {
         val wasTouched = synchronized(lock) {
@@ -477,7 +495,7 @@ object ShelfArtLights {
     }
 
     private fun allowed(): Boolean =
-        ShelfExtrasRepository.state.value.artLights &&
+        (ShelfExtrasRepository.state.value.artLights || hallScale != null) && // fork:auditorium screen-light
             !LightsController.playbackUp.value &&
             LightsSettingsRepository.snapshot().artBulbs.isNotEmpty()
 
@@ -511,7 +529,7 @@ object ShelfArtLights {
             capPercent = lights.artCapPercent,
             minuteOfDay = now.hour * 60 + now.minute,
             bedMinuteOfDay = TonightSettingsRepository.state.value.bedMinuteOfDay,
-        )
+        ).let { cap -> hallScale?.let { (cap * it).roundToInt().coerceAtLeast(ShelfArtLightsRules.MIN_DIMMING) } ?: cap } // fork:auditorium screen-light
         val name = ShelfArtLightsRules.colourName(color)
         _lit.value = ShelfArtLit(name, color)
         LightsController.room("art lights: $name") { paint(bulbs, from, to, level, gen, lights) }

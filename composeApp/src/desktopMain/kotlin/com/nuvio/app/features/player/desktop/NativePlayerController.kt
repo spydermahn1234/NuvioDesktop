@@ -907,6 +907,19 @@ internal class NativePlayerController(
         }
     }
 
+    /**
+     * fork:auditorium screen-light - one mpv command on the live player (the hall's screen light sends
+     * `async screenshot-to-file`, which returns at once). mpv's result; -1 with no player or no bridge support.
+     */
+    fun runMpvCommand(args: Array<String>): Int {
+        val current = handle.takeIf { it != 0L } ?: return -1
+        return try {
+            NativePlayerBridge.mpvCommand(current, args)
+        } catch (_: UnsatisfiedLinkError) {
+            -1
+        }
+    }
+
     fun setMpvProperty(key: String, value: String) {
         if (key == "vf") mayHostVapourSynth = true
         videoProfileBatch.get()?.let { it.properties[key] = value; return }
