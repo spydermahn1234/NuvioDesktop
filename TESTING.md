@@ -602,7 +602,7 @@ Settings > Pre-show > Watch-along on; Nuvio Remote needs the new build for the A
 
 Settings > Pre-show > The Auditorium on (off until switched on).
 
-- [ ] (must) Play a film from the start: the hall fades in, the house lights dim, the beam comes on, the curtains part on the film's picture, then the camera glides into the screen and the film starts with no flash or jump
+- [~] (must) Play a film from the start: the hall fades in, the house lights dim, the beam comes on, the curtains part on the film's picture, then the camera glides into the screen and the film starts with no flash or jump (2026-11-29): works, but There is a fanart card that appears as the stream is resolving and so there is a flash. Can the stream be pre warmed when pre show is playing the feature presentation or BBFC card?
 
 ## Film hooks (Nov 28)
 
