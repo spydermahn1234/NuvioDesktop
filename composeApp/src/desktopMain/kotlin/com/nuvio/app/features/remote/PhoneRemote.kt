@@ -88,6 +88,7 @@ internal object PhoneRemote {
     private var homeWatch: Job? = null // fork:phone-remote shelf-home
     private var scoreWatch: Job? = null // fork:live-scores
     private var alongWatch: Job? = null // fork:watch-along
+    private var quickWatch: Job? = null // fork:phone-remote quick settings
 
     @Synchronized
     fun ensureLoaded() {
@@ -167,6 +168,7 @@ internal object PhoneRemote {
         watchShelfHome(created)
         watchScores(created)
         watchAlong(created)
+        watchQuick(created)
         _state.update { it.copy(listening = created.port != null, port = created.port, addresses = localAddresses()) }
     }
 
@@ -187,6 +189,8 @@ internal object PhoneRemote {
         scoreWatch = null
         alongWatch?.cancel()
         alongWatch = null
+        quickWatch?.cancel()
+        quickWatch = null
         server?.stop()
         server = null
         _state.update { it.copy(listening = false, port = null, connectedDevices = emptyList()) }
@@ -515,6 +519,29 @@ internal object PhoneRemote {
                 .map(PhoneRemoteLibraryLines::alongLine)
                 .distinctUntilChanged()
                 .collect(target::publishAlong)
+        }
+    }
+
+    /**
+     * fork:phone-remote quick settings: the QUICK line again whenever one of its settings changes, on the TV or from a
+     * phone, for the phones that have asked QUICK. distinctUntilChanged on QuickSettings keeps the many other player
+     * settings in the same flow from sending anything.
+     */
+    private fun watchQuick(target: PhoneRemoteServer) {
+        quickWatch?.cancel()
+        // Loaded here, on the caller's thread, as watchTheme does, so the watcher never loads them off Main.
+        PlayerSettingsRepository.ensureLoaded()
+        LightsSettingsRepository.ensureLoaded()
+        quickWatch = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            combine(
+                PlayerSettingsRepository.uiState,
+                PrerollSettings.trailerCount,
+                AuditoriumSettingsRepository.state,
+                LightsSettingsRepository.uiState,
+            ) { player, trailers, auditorium, lights -> PhoneRemoteQuick.settingsOf(player, trailers, auditorium, lights) }
+                .distinctUntilChanged()
+                .map { settings -> PhoneRemoteQuick.quickLine(settings, quickChoices) }
+                .collect(target::publishQuick)
         }
     }
 

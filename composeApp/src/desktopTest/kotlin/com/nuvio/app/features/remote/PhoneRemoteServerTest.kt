@@ -284,6 +284,42 @@ class PhoneRemoteServerTest {
     }
 
     @Test
+    fun pushesQuickOnlyToSubscribedPhonesThatAskedForIt() {
+        tokens += "saved"
+        Phone().use { asked ->
+            Phone().use { onlySubscribed ->
+                Phone().use { onlyAsked ->
+                    asked.send("HELLO 1 saved Asked")
+                    assertEquals("WELCOME Living%20Room%20PC", asked.receive())
+                    asked.send("SUBSCRIBE")
+                    assertEquals(PhoneRemoteProtocol.IDLE, asked.receive())
+                    asked.send("QUICK")
+                    // Its answer means the server has marked it, so the push below cannot race the flag.
+                    assertEquals(QUICK_LINE, asked.receive())
+
+                    onlySubscribed.send("HELLO 1 saved Older")
+                    assertEquals("WELCOME Living%20Room%20PC", onlySubscribed.receive())
+                    onlySubscribed.send("SUBSCRIBE")
+                    assertEquals(PhoneRemoteProtocol.IDLE, onlySubscribed.receive())
+
+                    onlyAsked.send("HELLO 1 saved Unsubscribed")
+                    assertEquals("WELCOME Living%20Room%20PC", onlyAsked.receive())
+                    onlyAsked.send("QUICK")
+                    assertEquals(QUICK_LINE, onlyAsked.receive())
+
+                    // publishQuick writes before it returns, so a wrongly sent line would come ahead of PONG.
+                    server.publishQuick(PUSHED_QUICK_LINE)
+                    assertEquals(PUSHED_QUICK_LINE, asked.receive())
+                    onlySubscribed.send("PING")
+                    assertEquals("PONG", onlySubscribed.receive())
+                    onlyAsked.send("PING")
+                    assertEquals("PONG", onlyAsked.receive())
+                }
+            }
+        }
+    }
+
+    @Test
     fun parsesTheWireNames() {
         RemoteKey.entries.forEach { key -> assertEquals(key, RemoteKey.fromWire(key.wire)) }
         assertEquals(RemoteMessage.Text("a b+c\n"), PhoneRemoteProtocol.parse("TEXT ${PhoneRemoteProtocol.encode("a b+c\n")}"))
@@ -294,5 +330,7 @@ class PhoneRemoteServerTest {
     private companion object {
         const val QUICK_LINE =
             "QUICK binge=1;skip_intro=0;subs=en;trailers=1;auditorium=0;lights=0;lights_ready=0;lights_start=off;dim=20 none,en"
+        const val PUSHED_QUICK_LINE =
+            "QUICK binge=0;skip_intro=0;subs=en;trailers=1;auditorium=0;lights=0;lights_ready=0;lights_start=off;dim=20 none,en"
     }
 }

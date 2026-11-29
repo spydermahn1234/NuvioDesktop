@@ -243,6 +243,15 @@ internal class PhoneRemoteServer(
         clients.forEach { session -> if (session.subscribed) session.trySend(line) }
     }
 
+    /**
+     * fork:phone-remote quick settings: the QUICK line (PhoneRemoteQuick.quickLine) after a setting changed, only for
+     * phones that have opened the quick sheet once (sent QUICK), so an older phone never gets it. Not kept or replayed
+     * on SUBSCRIBE: a phone asks with QUICK each time it opens the sheet.
+     */
+    fun publishQuick(line: String) {
+        clients.forEach { session -> if (session.subscribed && session.quickWanted) session.trySend(line) }
+    }
+
     fun publishState(line: String) {
         lastState = line
         clients.forEach { session -> if (session.subscribed) session.trySend(line) }
