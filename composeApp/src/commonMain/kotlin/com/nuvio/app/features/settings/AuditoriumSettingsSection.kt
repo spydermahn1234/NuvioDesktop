@@ -22,7 +22,7 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
     val stubBox by TicketStubsRepository.state.collectAsStateWithLifecycle() // fork:auditorium stubs
     var stubsOpen by remember { mutableStateOf(false) } // fork:auditorium stubs
     if (stubsOpen) TicketStubsPage(onClose = { stubsOpen = false }) // fork:auditorium stubs
-    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct", "auditorium-screen-light", "auditorium-room-follows", "auditorium-surround-crowd", "auditorium-reactions", "auditorium-stubs")) {
+    SettingsGroup(isTablet = isTablet, modifier = Modifier.settingsSearchAnchors("auditorium", "auditorium-crowd", "auditorium-crowd-sound", "auditorium-obstruct", "auditorium-screen-light", "auditorium-room-follows", "auditorium-surround-crowd", "auditorium-reactions", "auditorium-pick-seat", "auditorium-stubs")) {
         SettingsSwitchRow(
             title = "The Auditorium",
             description = "Pressing Play on a film opens a cinema hall: the house lights dim, the curtains part and " +
@@ -174,6 +174,17 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
                     onClick = { stubsOpen = true },
                 )
             }
+            // fork:auditorium seat
+            SettingsGroupDivider(isTablet)
+            SettingsSwitchRow(
+                title = "Choose your seat",
+                description = "Choose your seat (arrows during the doors, or the phone). From the front row the " +
+                    "screen towers over you; from the side it sits off to one side. The hall remembers where you " +
+                    "last sat. Not at the drive-in.",
+                checked = settings.pickSeat,
+                isTablet = isTablet,
+                onCheckedChange = AuditoriumSettingsRepository::setPickSeat,
+            )
         }
     }
 }

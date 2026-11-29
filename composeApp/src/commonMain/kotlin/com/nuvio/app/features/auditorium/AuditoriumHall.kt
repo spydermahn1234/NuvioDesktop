@@ -92,6 +92,7 @@ fun AuditoriumHall(
     modifier: Modifier = Modifier,
     crowd: CrowdScene? = null,
     screenLight: ScreenLight? = null, // fork:auditorium screen-light (null: the hall's own light, as before)
+    seat: SeatChoice? = null, // fork:auditorium seat - null: the view from behind the last row, as always
     screenContent: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds().background(Color.Black)) {
@@ -103,21 +104,29 @@ fun AuditoriumHall(
         val measurer = rememberTextMeasurer()
         val signs = remember(title, geo, density) { measureSigns(measurer, title, geo, density) }
         val levels = HallLevels(frame, theme)
-        val cam = AuditoriumRules.camera(frame.camera, w, h)
+        // fork:auditorium seat - the view from your seat (gliding to a new one), and who is around you.
+        val seatPose = rememberSeatPose(SeatRules.clampSeat(seat ?: crowd?.seat, geo.crowdLayout)) { s ->
+            val row = geo.seatRows[s.row]
+            SeatRules.view(s.row, geo.seatRows.size, (row.stagger + s.col * row.seatW) / (w / 2f))
+        }
+        val cam = AuditoriumRules.camera(frame.camera, w, h, seatPose.view)
+        val seatZoom = AuditoriumRules.seatScreen(w, h, seatPose.view).width / geo.seat.width // fork:auditorium seat
         val seat = geo.seat
         // fork:auditorium crowd - who sits where, once per launch (and per hall size); posed per frame in the draw.
-        val crowdPlan = remember(geo, crowd?.size, crowd?.seed, crowd?.facts, crowd?.obstruct) {
+        val plannedCrowd = remember(geo, crowd?.size, crowd?.seed, crowd?.facts, crowd?.obstruct) {
             if (crowd == null || geo.crowdLayout.rows.isEmpty()) CrowdPlan.Empty
             else CrowdRules.plan(geo.crowdLayout, crowd.size, crowd.seed, theme, crowd.facts, crowd.obstruct)
         }
         val glowFollower = remember { ScreenGlowFollower() } // fork:auditorium screen-light
+        // fork:auditorium seat - your seat and those either side empty, the tall one in front of you.
+        val crowdPlan = remember(plannedCrowd, seatPose.seat) { SeatRules.adapt(plannedCrowd, geo.crowdLayout, seatPose.seat) }
 
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 // A seat-view point p lands at (p - seatCentre) * scale + camera centre.
                 transformOrigin = TransformOrigin(seat.centerX / w, seat.centerY / h)
-                scaleX = cam.scale
-                scaleY = cam.scale
+                scaleX = cam.scale * seatZoom // fork:auditorium seat (seatZoom is 1 from behind)
+                scaleY = cam.scale * seatZoom
                 translationX = cam.centerX - seat.centerX
                 translationY = cam.centerY - seat.centerY
             },
@@ -135,7 +144,9 @@ fun AuditoriumHall(
                     picture = levels.picture,
                     rimGain = glow?.glow?.gain ?: 1f, // fork:auditorium screen-light
                     rimFilter = glow?.rimFilter,
+                    hideFromSlot = SeatRules.hiddenFromSlot(seatPose.seat), // fork:auditorium seat
                 )
+                geo.shownRows = seatPose.seat?.row ?: Int.MAX_VALUE // fork:auditorium seat
                 drawHallFront(geo, levels, clock.value, signs, people, glow)
             }
         }
@@ -147,7 +158,7 @@ fun AuditoriumHall(
         }
 
         if (screenContent != null) {
-            val r = AuditoriumRules.screenAt(frame.camera, w, h)
+            val r = AuditoriumRules.screenAt(frame.camera, w, h, seatPose.view) // fork:auditorium seat
             Box(Modifier.pixelRect(r.x, r.y, r.width, r.height)) { screenContent() }
         }
     }
@@ -235,6 +246,8 @@ private class CarRow(val body: Path, val glass: Path, val glint: Path, val brush
 
 private class HallGeometry(val w: Float, val h: Float, val theme: AuditoriumTheme) {
     val seat = AuditoriumRules.seatScreen(w, h)
+    /** fork:auditorium seat - seat rows from this one back are not drawn (you sit in it); set per frame before drawing. */
+    var shownRows: Int = Int.MAX_VALUE
     val screen = Rect(seat.x, seat.y, seat.x + seat.width, seat.y + seat.height)
     val px = (h / 1080f).coerceAtLeast(0.25f)
     val cx = w / 2f
@@ -962,6 +975,7 @@ private fun DrawScope.drawSeats(geo: HallGeometry) {
 
 /** The seat backs of row [r] (the albedo pass). */
 private fun DrawScope.drawSeatRow(geo: HallGeometry, r: Int) {
+    if (r >= geo.shownRows) return // fork:auditorium seat
     val row = geo.seatRows[r]
     for (s in row.seats) {
         translate(left = 0f, top = s.dy) {
@@ -979,6 +993,7 @@ private fun seatRimAlpha(levels: HallLevels): Float = 0.16f * levels.picture + 0
 
 /** Row [r]'s seat tops catching the light at [a]. */
 private fun DrawScope.drawSeatRowRims(geo: HallGeometry, r: Int, a: Float, filter: ColorFilter? = null) {
+    if (r >= geo.shownRows) return // fork:auditorium seat
     val row = geo.seatRows[r]
     for (s in row.seats) {
         translate(left = 0f, top = s.dy) {
@@ -1205,3 +1220,6 @@ private fun DrawScope.drawDriveInGlow(geo: HallGeometry, levels: HallLevels, tim
         drawCircle(Color(0xFFF2FFC2), radius = max(1f, h * 0.0016f), center = c, alpha = 0.9f * blink * dark, blendMode = BlendMode.Plus)
     }
 }
+
+/** fork:auditorium seat - the hall's seats for [theme] as the crowd rules see them (the same at every view size). */
+internal fun auditoriumSeatLayout(theme: AuditoriumTheme): CrowdLayout = HallGeometry(1920f, 1080f, theme).crowdLayout

@@ -56,6 +56,11 @@ data class AuditoriumSettings(
     val stubs: Boolean = true,
     /** fork:auditorium reactions - the audience reacts to the trailers (and applauds a film people loved). Only with [crowd]. */
     val reactions: Boolean = true,
+    /** fork:auditorium seat - choose your seat (the arrows during the doors, or the phone); off, the view behind the last row. */
+    val pickSeat: Boolean = true,
+    /** fork:auditorium seat - the last seat chosen, where every hall starts (null = behind the last row). */
+    val usualSeatRow: Int? = null,
+    val usualSeatCol: Int? = null,
 )
 
 object AuditoriumSettingsRepository {
@@ -90,4 +95,17 @@ object AuditoriumSettingsRepository {
     fun setSurroundCrowd(value: Boolean) = change { it.copy(surroundCrowd = value) } // fork:auditorium surround
     fun setStubs(value: Boolean) = change { it.copy(stubs = value) } // fork:auditorium stubs
     fun setReactions(value: Boolean) = change { it.copy(reactions = value) } // fork:auditorium reactions
+    // fork:auditorium seat
+    fun setPickSeat(value: Boolean) = change { it.copy(pickSeat = value) }
+    fun setUsualSeat(seat: SeatChoice?) = change {
+        it.copy(usualSeatRow = seat?.row, usualSeatCol = seat?.col?.let { c -> kotlin.math.round(c).toInt() })
+    }
+}
+
+/** fork:auditorium seat - the usual seat in [AuditoriumSettings], or null (none yet, or choosing is off). */
+fun AuditoriumSettings.usualSeat(): SeatChoice? {
+    if (!pickSeat) return null
+    val row = usualSeatRow ?: return null
+    val col = usualSeatCol ?: return null
+    return SeatChoice(row, col.toFloat())
 }

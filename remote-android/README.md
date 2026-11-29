@@ -143,6 +143,7 @@ source lines are built in `PhoneRemoteLibraryLines.kt` and answered in `PhoneRem
 | Shelf home | `HOME_DO move <delta>` / `pick <index>` / `row <delta>` / `play [<index> <title>]` / `info [<index> <title>]` / `shelves` / `view` / `shelf <tabId> <shelfKey>` | `HOME`, `SHELVES` (after `SUBSCRIBE`, whenever they change) |
 | Live scores | (none) | `SCORE <sport> <kind> <title> <text>` (after `SUBSCRIBE`, a favourite team's event; shown as a notification) |
 | Watch-along | (none) | `ALONG 0` or `ALONG 1 <status> <title> <total> <fromAi> <moments> <people>` (after `SUBSCRIBE`, when a new note or person is reached; never anything ahead of the film) |
+| Auditorium seat | `PICK_SEAT <row> <col>` or `PICK_SEAT back` | `SEATS 0` or `SEATS 1 <title> <row> <col> <rows>` (after `SUBSCRIBE`, while the hall's doors are open; rows front first as `first,pattern`, `.` aisle, `o` free, `x` taken) |
 | Long-press menus | `MENU`, `DO` | `MENU`, `DONE`, `PLAYLISTS`, `RECAP` |
 | Links | `OPEN` | `OPENING`, `CANT_OPEN` |
 | Pointer | `POINT <dx> <dy>` (ten-thousandths of the screen's width), `POINT_CENTRE`, `CLICK <left\|right\|middle>`, `PRESS` / `RELEASE <button>` (a drag; the PC lets go if the phone disconnects), `SCROLL <notches>`, `HSCROLL <notches>` (Shift + wheel) | (none) |

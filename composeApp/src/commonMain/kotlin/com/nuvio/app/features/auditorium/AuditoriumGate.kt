@@ -78,6 +78,8 @@ private class HallState(
     val obstruct: Boolean = false,
     val seed: Int = 0,
     val reactions: Boolean = false, // fork:auditorium reactions
+    /** fork:auditorium seat - choosing your seat in this hall (the setting on, a hall with seats), or null. */
+    val seats: HallSeats? = null,
 ) {
     var stage by mutableStateOf(
         when {
@@ -103,8 +105,14 @@ private class HallState(
     /** fork:auditorium crowd - sizes the crowd from [facts] (null: unknown). Acts once: the size never changes mid-hall. */
     fun chooseCrowd(facts: CrowdFacts?) {
         if (crowdChoice != null) return
-        crowdChoice = CrowdChoice(CrowdRules.sizeFor(facts, AuditoriumCrowdFacts.nowYear()), facts)
+        val choice = CrowdChoice(CrowdRules.sizeFor(facts, AuditoriumCrowdFacts.nowYear()), facts)
+        crowdChoice = choice
+        // fork:auditorium seat - the same plan the hall draws, so the phone shows who sits where.
+        seats?.let { it.planned(CrowdRules.plan(it.layout, choice.size, seed, theme, facts, obstruct)) }
     }
+
+    /** fork:auditorium seat - a seat can be chosen in the doors and the opening, never once the pre-show starts. */
+    fun seatOpen(): Boolean = seats != null && (stage == HallStage.Doors || stage == HallStage.Opening)
 
     /** The current stage's length on the clock (Doors, Opening, Glide). */
     fun stageEndMs(stage: HallStage): Long = when (stage) {
@@ -190,7 +198,8 @@ private class HallState(
  * carries on from there (without fading in again).
  *
  * Keys (a pad arrives as keys too): Enter, Space, Right, OK / A = the next stage (doors -> opening, opening ->
- * settled, glide -> done);
+ * settled, glide -> done); fork:auditorium seat: during the doors with Choose your seat on, the four arrows (Right
+ * included) move your seat instead;
  * during the pre-show they belong to the pre-show (skip this trailer). Escape, Back, B = skip the whole hall at once.
  * The hall can never hold the film for good: the opening and the glide run on the clock, and the pre-show has
  * its own per-item time-outs (PrerollGate) plus Escape, which this gate sees first whatever has focus inside it.
@@ -233,6 +242,12 @@ fun auditoriumGate(
             obstruct = settings.obstruct,
             seed = if (crowd) CrowdRules.seedFor(launch.parentMetaId) else 0,
             reactions = crowd && settings.reactions, // fork:auditorium reactions
+            // fork:auditorium seat
+            seats = if (opens && settings.pickSeat && theme != AuditoriumTheme.DriveIn) {
+                HallSeats(auditoriumSeatLayout(theme), launch.title, settings.usualSeat())
+            } else {
+                null
+            },
         )
     }
 
@@ -402,6 +417,7 @@ private fun HallGateScreen(
             }
         }
     }
+    state.seats?.let { seats -> PublishHallSeats(launchKey, seats) { state.seatOpen() } } // fork:auditorium seat
     val focus = remember(launchKey) { FocusRequester() }
     // Focus on the hall, so its keys land; again after the pre-show (whose own box held focus) leaves the screen.
     LaunchedEffect(launchKey, stage) {
@@ -418,6 +434,12 @@ private fun HallGateScreen(
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // fork:auditorium seat - during the doors the arrows move your seat (Right too; OK still goes on).
+                val seatMove = if (state.stage == HallStage.Doors) state.seats?.let { seatMoveFor(event.key) } else null
+                if (seatMove != null) {
+                    state.seats?.move(seatMove)
+                    return@onPreviewKeyEvent true
+                }
                 when (event.key) {
                     Key.Escape, Key.Back, Key.ButtonB -> {
                         state.skipAll()
@@ -447,6 +469,7 @@ private fun HallGateScreen(
                 artUrl = state.artUrl,
                 modifier = Modifier.fillMaxSize(),
                 screenLight = screenLight.value, // fork:auditorium screen-light
+                seat = state.seats?.seat, // fork:auditorium seat
                 screenContent = screenContent,
             )
         }
@@ -477,6 +500,7 @@ private fun HallWithCrowd(
             obstruct = state.obstruct,
             length = state.length,
             moment = moment,
+            seat = state.seats?.seat, // fork:auditorium seat
         )
     } else {
         null
@@ -489,6 +513,7 @@ private fun HallWithCrowd(
         modifier = Modifier.fillMaxSize(),
         crowd = scene,
         screenLight = screenLight, // fork:auditorium screen-light
+        seat = state.seats?.seat, // fork:auditorium seat
         screenContent = screenContent,
     )
 }

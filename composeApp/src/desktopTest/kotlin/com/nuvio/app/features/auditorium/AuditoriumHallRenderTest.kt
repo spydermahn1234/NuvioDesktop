@@ -25,9 +25,15 @@ class AuditoriumHallRenderTest {
     private val width = 1920
     private val height = 1080
 
-    private fun render(theme: AuditoriumTheme, frame: AuditoriumFrame, name: String, crowd: CrowdScene? = null): Bitmap {
+    private fun render(
+        theme: AuditoriumTheme,
+        frame: AuditoriumFrame,
+        name: String,
+        crowd: CrowdScene? = null,
+        seat: SeatChoice? = null, // fork:auditorium seat
+    ): Bitmap {
         val scene = ImageComposeScene(width = width, height = height, density = Density(1f)) {
-            AuditoriumHall(frame = frame, theme = theme, title = "The Grand Budapest Hotel", artUrl = null, crowd = crowd)
+            AuditoriumHall(frame = frame, theme = theme, title = "The Grand Budapest Hotel", artUrl = null, crowd = crowd, seat = seat)
         }
         try {
             scene.render(0L)
@@ -172,6 +178,24 @@ class AuditoriumHallRenderTest {
                 if (empty.getColor(x, y) != people.getColor(x, y)) differ++
             }
             assertTrue(differ == 0, "$theme: $differ samples inside the screen changed with the crowd while the video plays")
+        }
+    }
+
+    // fork:auditorium seat - the hall from three seats, with a crowd and the lights up: the front row (the screen
+    // towering, running past the top), the middle on the left (the screen off to the right) and the back row's right.
+    @Test
+    fun rendersTheHallFromThreeSeats() {
+        val crowd = scene(CrowdSize.Busy, CrowdMoment(CrowdPhase.Doors, CrowdRules.DOORS_MS, 12f, 1f, videoOnScreen = false))
+        val seats = listOf(
+            "front" to SeatChoice(0, 0f),
+            "middle_left" to SeatChoice(2, -4f),
+            "back_right" to SeatChoice(4, 2f),
+        )
+        for (theme in listOf(AuditoriumTheme.Palace, AuditoriumTheme.Modern)) for ((name, seat) in seats) {
+            val bitmap = render(theme, doorsFrame, "auditorium_seat_${theme.name.lowercase()}_$name.png", crowd, seat)
+            var brightest = 0
+            for (y in 0 until height step 16) for (x in 0 until width step 16) brightest = maxOf(brightest, luma(bitmap.getColor(x, y)))
+            assertTrue(brightest > 40, "$theme $name: brightest sample is only $brightest")
         }
     }
 }

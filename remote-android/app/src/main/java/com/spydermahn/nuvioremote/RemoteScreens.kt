@@ -225,6 +225,10 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
     var padOverLiveTv by rememberSaveable { mutableStateOf(false) }
     val liveTvOpen = state.liveTv != null
     LaunchedEffect(liveTvOpen) { if (!liveTvOpen) padOverLiveTv = false }
+    // fork:auditorium seat - the hall's seating plan opens as its mirror while its doors are open.
+    var padOverSeats by rememberSaveable { mutableStateOf(false) }
+    val seatsOpen = state.seats != null
+    LaunchedEffect(seatsOpen) { if (!seatsOpen) padOverSeats = false }
     // The shelf home (v3 phase 9) opens as its mirror too, behind Tonight and Live TV.
     var padOverHome by rememberSaveable { mutableStateOf(false) }
     val homeOpen = state.home != null
@@ -235,6 +239,7 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
             state = state,
             status = when {
                 state.sources != null -> "Choosing a source"
+                state.seats != null -> "Choosing a seat" // fork:auditorium seat
                 state.tonight != null -> "Choosing tonight"
                 state.liveTv != null && showing == Showing.Browsing -> "Live TV"
                 state.home != null && showing == Showing.Browsing -> "On the home"
@@ -251,6 +256,13 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
                         if (padOverSources) "Sources" else state.padMode.label,
                         icon = if (padOverSources) Icons.AutoMirrored.Rounded.List else Icons.Rounded.CropSquare,
                         onClick = { padOverSources = !padOverSources },
+                    )
+                } else if (state.seats != null) {
+                    // fork:auditorium seat
+                    GlassTag(
+                        if (padOverSeats) "Seats" else state.padMode.label,
+                        icon = if (padOverSeats) Icons.Rounded.Movie else Icons.Rounded.CropSquare,
+                        onClick = { padOverSeats = !padOverSeats },
                     )
                 } else if (state.tonight != null && showing == Showing.Browsing) {
                     GlassTag(
@@ -297,6 +309,8 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
             state.padMode == PadMode.Pointer -> PointerBody(state, viewModel, Modifier.weight(1f))
             // The TV is showing its source list: pick one here (the pad, from the header tag, still drives the TV).
             sources != null && !padOverSources -> SourcesBody(sources, viewModel, onPad = { padOverSources = true })
+            // fork:auditorium seat - only while the hall's doors are open (the TV clears it before the trailers).
+            state.seats != null && !padOverSeats -> SeatsBody(state.seats, viewModel)
             // Only while nothing plays: once a card starts a film, the film screen takes over.
             tonight != null && showing == Showing.Browsing && !padOverTonight -> TonightBody(tonight, viewModel)
             state.liveTv != null && showing == Showing.Browsing && !padOverLiveTv -> LiveTvBody(state.liveTv, viewModel)

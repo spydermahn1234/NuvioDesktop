@@ -47,6 +47,8 @@ class AuditoriumClosingRequest internal constructor(
     internal val onFinished: () -> Unit,
     /** fork:auditorium crowd - the audience filing out, or null (the setting off, or the drive-in). */
     internal val crowd: ClosingCrowd? = null,
+    /** fork:auditorium seat - the usual seat, so the camera pulls back to where you sat; null behind the last row. */
+    internal val seat: SeatChoice? = null,
 ) {
     /** The lit hold before the fade while the audience leaves (Normal-length ms); 0 without a crowd. */
     internal val lingerMs: Long get() = if (crowd != null) CrowdRules.CLOSING_LINGER_MS else 0L
@@ -120,6 +122,7 @@ object AuditoriumClosingController {
                 length = settings.length,
                 onFinished = onFinished,
                 crowd = crowd,
+                seat = settings.usualSeat(), // fork:auditorium seat
             ),
         )
         return true
@@ -256,6 +259,7 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
                 title = request.title,
                 artUrl = request.artUrl,
                 modifier = Modifier.fillMaxSize(),
+                seat = request.seat, // fork:auditorium seat
             )
         } else {
             // fork:auditorium crowd
@@ -273,6 +277,7 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
                     length = request.length,
                     moment = closingMoment(shownMs, request),
                 ),
+                seat = request.seat, // fork:auditorium seat
             )
         }
     }
