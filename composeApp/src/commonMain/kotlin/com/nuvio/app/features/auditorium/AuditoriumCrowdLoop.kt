@@ -35,7 +35,8 @@ internal object CrowdWav {
     /** Shorter than this cannot loop with a crossfade. */
     const val MIN_SECONDS = 4f
 
-    fun decode(bytes: ByteArray): CrowdClip {
+    /** [minSeconds]: fork:auditorium surround - a reaction's own file (a gasp) may be shorter than a loop. */
+    fun decode(bytes: ByteArray, minSeconds: Float = MIN_SECONDS): CrowdClip {
         require(bytes.size >= 12) { "not a WAV file (too short)" }
         require(ascii(bytes, 0) == "RIFF" && ascii(bytes, 8) == "WAVE") { "not a RIFF/WAVE file" }
         var at = 12
@@ -86,7 +87,7 @@ internal object CrowdWav {
         val bytesPer = bits / 8
         val frameBytes = if (blockAlign >= bytesPer * channels) blockAlign else bytesPer * channels
         val frames = minOf(dataSize / frameBytes, MAX_SECONDS * rate)
-        require(frames >= MIN_SECONDS * rate) { "too short to loop (${frames.toFloat() / rate} s)" }
+        require(frames >= minSeconds * rate) { "too short to loop (${frames.toFloat() / rate} s)" }
         val out = FloatArray(frames * 2)
         for (f in 0 until frames) {
             val base = dataStart + f * frameBytes

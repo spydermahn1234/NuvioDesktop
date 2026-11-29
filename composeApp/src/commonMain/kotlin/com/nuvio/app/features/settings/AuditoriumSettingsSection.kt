@@ -113,6 +113,19 @@ internal fun AuditoriumSettingsGroup(isTablet: Boolean) {
                     isTablet = isTablet,
                     onCheckedChange = AuditoriumSettingsRepository::setCrowdSound,
                 )
+                // fork:auditorium surround
+                if (settings.crowdSound) {
+                    SettingsGroupDivider(isTablet)
+                    SettingsSwitchRow(
+                        title = "Surround crowd",
+                        description = "The audience around you, through your amp: on a 5.1 or 7.1 output the murmur " +
+                            "comes from the sides and behind you, latecomers' footsteps pass behind you, and the " +
+                            "centre speaker stays clear for the trailers. Stereo outputs play it as before.",
+                        checked = settings.surroundCrowd,
+                        isTablet = isTablet,
+                        onCheckedChange = AuditoriumSettingsRepository::setSurroundCrowd,
+                    )
+                }
                 SettingsGroupDivider(isTablet)
                 SettingsSwitchRow(
                     title = "Someone tall in front",

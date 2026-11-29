@@ -2915,6 +2915,8 @@ private fun settingsSearchEntries(
             // fork:auditorium crowd
             PlaybackSearchRow("auditorium-crowd", "An audience", "An audience fills the hall before the film, latecomers creep in during the trailers and people file out at the end.", "The Auditorium"),
             PlaybackSearchRow("auditorium-crowd-sound", "Crowd murmur", "Crowd murmur that hushes when the lights go down.", "The Auditorium"),
+            // fork:auditorium surround
+            PlaybackSearchRow("auditorium-surround-crowd", "Surround crowd", "Surround crowd: the audience around you, through your amp.", "The Auditorium"),
             PlaybackSearchRow("auditorium-obstruct", "Someone tall in front", "Someone tall sits in front of you in the hall.", "The Auditorium"),
             // fork:auditorium screen-light
             PlaybackSearchRow("auditorium-screen-light", "The screen lights the hall", "The hall and the audience take the colour and brightness of what is on the screen.", "The Auditorium"),

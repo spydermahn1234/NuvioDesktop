@@ -47,6 +47,11 @@ data class AuditoriumSettings(
     val screenLight: Boolean = true,
     /** fork:auditorium screen-light - during the pre-show the art lights' bulbs follow the screen (only with art bulbs set up). */
     val roomFollowsScreen: Boolean = true,
+    /**
+     * fork:auditorium surround - the crowd on 5.1/7.1 when the output offers it (sides and rears, footsteps around
+     * you); off, or on a stereo output, the stereo crowd as before. Only with [crowdSound].
+     */
+    val surroundCrowd: Boolean = true,
 )
 
 object AuditoriumSettingsRepository {
@@ -78,4 +83,5 @@ object AuditoriumSettingsRepository {
     fun setObstruct(value: Boolean) = change { it.copy(obstruct = value) }
     fun setScreenLight(value: Boolean) = change { it.copy(screenLight = value) } // fork:auditorium screen-light
     fun setRoomFollowsScreen(value: Boolean) = change { it.copy(roomFollowsScreen = value) } // fork:auditorium screen-light
+    fun setSurroundCrowd(value: Boolean) = change { it.copy(surroundCrowd = value) } // fork:auditorium surround
 }

@@ -196,6 +196,12 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
                 AuditoriumRules.closingFrame(elapsedMs.coerceAtMost(totalMs), request.length, request.lingerMs).houseLights
             }.first { it > 0f }
             AuditoriumCrowdSound.start(crowd.seed)
+            // fork:auditorium surround - people filing out step past you (the setting on only).
+            val space = if (AuditoriumSettingsRepository.state.value.surroundCrowd) {
+                CrowdSpaceTracker(request.theme, crowd.size, crowd.seed, crowd.facts, crowd.obstruct)
+            } else {
+                null
+            }
             try {
                 while (true) {
                     withFrameNanos { }
@@ -205,8 +211,10 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
                         CrowdRules.murmur(crowd.size, moment, request.length),
                         CrowdRules.activity(crowd.size, moment, request.length),
                     )
+                    space?.offer(moment, request.length) // fork:auditorium surround
                 }
             } finally {
+                AuditoriumCrowdSpace.clear() // fork:auditorium surround
                 AuditoriumCrowdSound.stop()
             }
         }

@@ -35,7 +35,15 @@ import kotlin.random.Random
  *
  * [render] allocates nothing and is cheap: a few hundred multiply-adds per stereo frame.
  */
-internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
+internal class CrowdSynth(
+    seed: Int,
+    private val sampleRate: Int,
+    /**
+     * fork:auditorium surround - when set, [render]'s `spatial` buffer gets the seat events (creaks, thumps, steps,
+     * coughs) panned around you on these speakers, mostly beside and behind; the stereo output keeps their room.
+     */
+    private val speakers: CrowdSpeakers? = null,
+) {
 
     // ---- the random numbers the audio loop uses (xorshift: no allocation, deterministic) ----
 
@@ -147,6 +155,10 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
     private val mNorm = FloatArray(EVENTS * 3)
     private val mY1 = FloatArray(EVENTS * 3)
     private val mY2 = FloatArray(EVENTS * 3)
+    // fork:auditorium surround - each event's place around you and its speaker gains (with [speakers] only).
+    private val spatialChannels = speakers?.channels ?: 0
+    private val eBehind = BooleanArray(EVENTS)
+    private val eSpk = FloatArray(EVENTS * spatialChannels)
 
     // ---- the room ----
 
@@ -229,8 +241,17 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
      * activity sounds play (seats, steps, coughs and their room): no talkers, no laughs, no air - a recording of a
      * real crowd (CrowdLoop) carries the murmur then. [murmur] still eases, so switching back is smooth.
      */
-    fun render(out: FloatArray, frames: Int, murmur: Float, activity: Float, babble: Boolean = true) {
+    fun render(
+        out: FloatArray,
+        frames: Int,
+        murmur: Float,
+        activity: Float,
+        babble: Boolean = true,
+        /** fork:auditorium surround - with [speakers]: the events' dry sound, added in, `frames * channels` floats. */
+        spatial: FloatArray? = null,
+    ) {
         babbleOn = babble
+        val space = if (speakers != null) spatial else null
         val murmurTarget = if (murmur.isNaN()) 0f else murmur.coerceIn(0f, 1f)
         val activityTarget = if (activity.isNaN()) 0f else activity.coerceIn(0f, 1f)
         for (i in 0 until frames) {
@@ -296,8 +317,14 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
                     continue
                 }
                 val y = eventSample(v)
-                left += y * eGL[v]
-                right += y * eGR[v]
+                if (space != null) {
+                    val base = i * spatialChannels
+                    val g = v * spatialChannels
+                    for (c in 0 until spatialChannels) space[base + c] += y * eSpk[g + c]
+                } else {
+                    left += y * eGL[v]
+                    right += y * eGR[v]
+                }
                 reverbIn += y * eSend[v]
                 eAge[v]++
                 if (eAge[v] >= eLen[v]) freeEvent(v)
@@ -486,6 +513,8 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
 
     private fun placeEvent(v: Int, pan: Float, amp: Float) {
         ePan[v] = pan.coerceIn(-1f, 1f)
+        // fork:auditorium surround - most seat sounds come from beside and behind you (a draw only with speakers).
+        if (speakers != null) eBehind[v] = uni() < BEHIND_SHARE
         setPan(v)
         eAmp[v] = amp
         eSend[v] = 0.35f + 0.3f * uni()
@@ -502,6 +531,7 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
         val angle = (ePan[v] + 1f) * (PI.toFloat() / 4f)
         eGL[v] = cos(angle)
         eGR[v] = sin(angle)
+        speakers?.gains(CrowdSpeakers.eventAzimuth(ePan[v], eBehind[v]), eSpk, v * spatialChannels)
     }
 
     /** A two-pole resonator for mode [k] of event [v]; [norm] scales an impulse to about [gain] peak. */
@@ -553,6 +583,7 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
                 startCreak(secondsToSamples(between(0.03f, 0.15f)))
                 if (eType[c] == CREAK) {
                     ePan[c] = pan
+                    eBehind[c] = eBehind[v]
                     setPan(c)
                 }
             }
@@ -682,6 +713,8 @@ internal class CrowdSynth(seed: Int, private val sampleRate: Int) {
         private const val STEPS_RATE = 0.22f
         private const val COUGH_RATE = 0.035f
         private const val LAUGH_RATE = 0.025f
+        /** fork:auditorium surround - the share of seat events behind you (the rest in front, left to right). */
+        private const val BEHIND_SHARE = 0.75f
 
         private const val NONE = 0
         private const val CREAK = 1

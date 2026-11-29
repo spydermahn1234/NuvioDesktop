@@ -336,6 +336,9 @@ private fun HallGateScreen(
         LaunchedEffect(launchKey) {
             if (!state.crowdSound || state.stage != HallStage.Doors) return@LaunchedEffect
             AuditoriumCrowdSound.start(state.seed)
+            // fork:auditorium surround - who is walking, for the footsteps around you (the setting on only).
+            val surround = AuditoriumSettingsRepository.state.value.surroundCrowd
+            var space: CrowdSpaceTracker? = null
             try {
                 while (true) {
                     withFrameNanos { }
@@ -349,8 +352,15 @@ private fun HallGateScreen(
                         CrowdRules.murmur(size, moment, state.length),
                         CrowdRules.activity(size, moment, state.length),
                     )
+                    val choice = state.crowdChoice // fork:auditorium surround
+                    if (surround && choice != null) {
+                        val tracker = space ?: CrowdSpaceTracker(state.theme, choice.size, state.seed, choice.facts, state.obstruct)
+                        space = tracker
+                        tracker.offer(moment, state.length)
+                    }
                 }
             } finally {
+                AuditoriumCrowdSpace.clear() // fork:auditorium surround
                 AuditoriumCrowdSound.stop()
             }
         }
