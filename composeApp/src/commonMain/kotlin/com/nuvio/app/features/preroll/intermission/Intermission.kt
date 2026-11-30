@@ -81,6 +81,7 @@ object IntermissionController {
         act = null
         state = null
         _request.value = null
+        IntervalTune.stop()
     }
 
     internal fun tick(launchKey: String, positionMs: Long, playing: Boolean) =
@@ -102,6 +103,14 @@ object IntermissionController {
     /** OK on the card, Back, or the phone's Back now. */
     fun backNow() = step { it.backNow(nowMs()) }
 
+    /**
+     * The house is lit (the plain card has faded in, or the hall's lights are up): the interval tune starts, only
+     * while covering. It stops when covering does (Reopening, played by hand) and in [end].
+     */
+    fun lightsUp() {
+        if (state == IntermissionPhase.Covering) IntervalTune.start()
+    }
+
     /** The film is playing again. */
     internal fun reopened() = step { it.reopened(); null }
 
@@ -122,7 +131,9 @@ object IntermissionController {
 
     private fun publish() {
         val current = timeline ?: return
+        val wasCovering = state == IntermissionPhase.Covering
         state = current.phase
+        if (wasCovering && current.phase != IntermissionPhase.Covering) IntervalTune.stop()
         _request.value = IntermissionRequest(
             launchKey = launchKey.orEmpty(),
             title = title,

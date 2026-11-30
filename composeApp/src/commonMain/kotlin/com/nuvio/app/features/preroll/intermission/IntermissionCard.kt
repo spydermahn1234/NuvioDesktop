@@ -63,6 +63,7 @@ fun IntermissionLayer(modifier: Modifier = Modifier) {
         if (hall) return@LaunchedEffect
         hooks.on(if (phase == IntermissionPhase.Covering) FilmHookEvent.HALL_UP else FilmHookEvent.HALL_DIM)
         fade.animateTo(if (phase == IntermissionPhase.Covering) 1f else 0f, tween(INTERMISSION_FADE_MS))
+        if (phase == IntermissionPhase.Covering) IntermissionController.lightsUp() // the interval tune
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -88,7 +89,10 @@ fun IntermissionLayer(modifier: Modifier = Modifier) {
             title = request?.title.orEmpty(),
             artUrl = request?.artUrl,
             countdown = IntermissionRules.countdownLabel(request?.remainingMs ?: 0L),
-            onHallEdge = hooks::on,
+            onHallEdge = { edge ->
+                hooks.on(edge)
+                if (edge == FilmHookEvent.HALL_UP) IntermissionController.lightsUp() // the interval tune
+            },
             modifier = keyed,
         )
         return
