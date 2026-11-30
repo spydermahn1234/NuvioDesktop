@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,6 +31,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.features.auditorium.AuditoriumIntermissionHall
+import com.nuvio.app.features.auditorium.AuditoriumIntermissionRules
+import com.nuvio.app.features.auditorium.AuditoriumSettingsRepository
+import com.nuvio.app.features.lights.filmhooks.FilmHookEvent
+import com.nuvio.app.features.lights.filmhooks.FilmHookKind
+import com.nuvio.app.features.lights.filmhooks.FilmHooks
 
 /** fork:intermission - how long the picture (the HUD's black) and the card each take to fade. */
 internal const val INTERMISSION_FADE_MS = 600
@@ -38,21 +45,28 @@ internal const val INTERMISSION_FADE_MS = 600
  * fork:intermission - the plain card over the paused film: black, "INTERMISSION", the film's title and the
  * countdown (IntermissionController.check publishes it each second). Fades in on Covering and out on Reopening.
  * OK, Back and their pad buttons are Back now, so Back never leaves the player (as AuditoriumClosing's keys).
- * Draws nothing unless the controller is covering.
+ * Draws nothing unless the controller is covering. With The Auditorium on, for a film, the hall instead
+ * (AuditoriumIntermissionHall: curtains close, lights up, and back). Either way one HALL_UP and one HALL_DIM.
  */
 @Composable
 fun IntermissionLayer(modifier: Modifier = Modifier) {
     val phase = IntermissionController.state
     if (phase != IntermissionPhase.Covering && phase != IntermissionPhase.Reopening) return
     val request by IntermissionController.request.collectAsState()
+    val hall = remember {
+        AuditoriumIntermissionRules.shows(AuditoriumSettingsRepository.state.value, request?.metaType.orEmpty())
+    }
+    val hooks = remember { IntermissionHallHooks(request?.metaId.orEmpty(), request?.title.orEmpty()) }
+    DisposableEffect(Unit) { onDispose { hooks.on(FilmHookEvent.HALL_DIM) } } // played by hand, or ended: lights down
     val fade = remember { Animatable(0f) }
     LaunchedEffect(phase) {
+        if (hall) return@LaunchedEffect
+        hooks.on(if (phase == IntermissionPhase.Covering) FilmHookEvent.HALL_UP else FilmHookEvent.HALL_DIM)
         fade.animateTo(if (phase == IntermissionPhase.Covering) 1f else 0f, tween(INTERMISSION_FADE_MS))
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    Column(
-        modifier = modifier
+    val keyed = modifier
             .background(Color.Black)
             .focusRequester(focus)
             .focusable()
@@ -67,6 +81,20 @@ fun IntermissionLayer(modifier: Modifier = Modifier) {
                     else -> false
                 }
             }
+    if (hall) {
+        AuditoriumIntermissionHall(
+            reopening = phase == IntermissionPhase.Reopening,
+            metaId = request?.metaId.orEmpty(),
+            title = request?.title.orEmpty(),
+            artUrl = request?.artUrl,
+            countdown = IntermissionRules.countdownLabel(request?.remainingMs ?: 0L),
+            onHallEdge = hooks::on,
+            modifier = keyed,
+        )
+        return
+    }
+    Column(
+        modifier = keyed
             .graphicsLayer { alpha = fade.value }
             .padding(48.dp),
         verticalArrangement = Arrangement.Center,
@@ -97,5 +125,22 @@ fun IntermissionLayer(modifier: Modifier = Modifier) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(top = 36.dp),
         )
+    }
+}
+
+/** fork:intermission - one interval's HALL_UP and then HALL_DIM for film hooks, each at most once (FilmHooks checks its switch). */
+private class IntermissionHallHooks(private val metaId: String, private val title: String) {
+    private var up = false
+    private var dimmed = false
+
+    fun on(event: FilmHookEvent) {
+        if (event == FilmHookEvent.HALL_UP && !up) {
+            up = true
+        } else if (event == FilmHookEvent.HALL_DIM && up && !dimmed) {
+            dimmed = true
+        } else {
+            return
+        }
+        FilmHooks.announce(event, FilmHookKind.Film, metaId, 0L, title)
     }
 }

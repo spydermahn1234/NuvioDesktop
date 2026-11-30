@@ -17,6 +17,9 @@ data class IntermissionRequest(
     val phase: IntermissionPhase,
     val remainingMs: Long,
     val totalMs: Long,
+    /** The film's type and id (themeFor's hall, film hooks); phase 5. */
+    val metaType: String = "",
+    val metaId: String = "",
 )
 
 /**
@@ -44,6 +47,8 @@ object IntermissionController {
     private var timeline: IntermissionTimeline? = null
     private var title = ""
     private var artUrl: String? = null
+    private var metaType = ""
+    private var metaId = ""
     private var act: ((IntermissionAction) -> Unit)? = null
     private val clock = TimeSource.Monotonic.markNow()
 
@@ -54,11 +59,15 @@ object IntermissionController {
         title: String,
         artUrl: String?,
         timeline: IntermissionTimeline,
+        metaType: String = "",
+        metaId: String = "",
         act: (IntermissionAction) -> Unit,
     ) {
         this.launchKey = launchKey
         this.title = title
         this.artUrl = artUrl
+        this.metaType = metaType
+        this.metaId = metaId
         this.timeline = timeline
         this.act = act
         publish()
@@ -121,6 +130,8 @@ object IntermissionController {
             phase = current.phase,
             remainingMs = current.remainingMs(nowMs()),
             totalMs = current.lengthMs,
+            metaType = metaType,
+            metaId = metaId,
         )
     }
 }

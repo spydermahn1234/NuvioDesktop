@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
+import com.nuvio.app.features.auditorium.auditoriumIntermissionReopenMs
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.preroll.OWNER_INTERMISSION
 import com.nuvio.app.features.preroll.PreshowAudioKeepAlive
@@ -70,6 +71,8 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
             title = title,
             artUrl = background?.takeIf { it.isNotBlank() } ?: poster?.takeIf { it.isNotBlank() },
             timeline = timeline,
+            metaType = parentMetaType,
+            metaId = parentMetaId,
         ) { action ->
             when (action) {
                 IntermissionAction.ShowOffer -> runtime.intermissionHud(INTERMISSION_OFFER_SCRIPT)
@@ -79,7 +82,10 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
                     runtime.playerController?.pause()
                     PreshowAudioKeepAlive.start(OWNER_INTERMISSION)
                 }
-                is IntermissionAction.Resume -> {
+                is IntermissionAction.Resume -> launch {
+                    // With The Auditorium on, the film waits while the hall's lights go down and its curtains part.
+                    val hallMs = auditoriumIntermissionReopenMs(parentMetaType)
+                    if (hallMs > 0L) delay(hallMs)
                     val controller = runtime.playerController
                     val snapshot = runtime.playbackSnapshot
                     val drifted = !snapshot.isPlaying && abs(snapshot.positionMs - action.seekToMs) > INTERMISSION_DRIFT_MS
@@ -89,13 +95,11 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
                         controller?.seekTo(action.seekToMs)
                     }
                     PreshowAudioKeepAlive.stopAfter(2_000, OWNER_INTERMISSION)
-                    // The card fades out (Reopening), then the picture is uncovered and fades back in.
-                    launch {
-                        delay(INTERMISSION_FADE_MS.toLong())
-                        IntermissionController.reopened()
-                        delay(INTERMISSION_FADE_MS.toLong())
-                        runtime.intermissionFade(false)
-                    }
+                    // The card fades out (Reopening; the hall has ended on black), then the picture fades back in.
+                    if (hallMs == 0L) delay(INTERMISSION_FADE_MS.toLong())
+                    IntermissionController.reopened()
+                    delay(INTERMISSION_FADE_MS.toLong())
+                    runtime.intermissionFade(false)
                 }
             }
         }
