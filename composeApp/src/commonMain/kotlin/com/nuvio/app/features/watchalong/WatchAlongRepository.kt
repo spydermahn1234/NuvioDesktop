@@ -150,7 +150,7 @@ object WatchAlongRepository {
         }
     }
 
-    private suspend fun readCues(url: String): List<AlongCue> = runCatching {
+    internal suspend fun readCues(url: String): List<AlongCue> = runCatching {
         val text = withTimeoutOrNull(20_000) { httpGetText(url) } ?: return@runCatching emptyList()
         PlayerSubtitleCueParser.parse(text, url).map { AlongCue(it.startTimeMs, it.text) }
     }.onFailure { if (it is CancellationException) throw it; log.w { "subtitles unreadable: ${it.message}" } }

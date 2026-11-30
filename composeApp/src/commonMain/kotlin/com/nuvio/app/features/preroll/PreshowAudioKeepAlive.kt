@@ -24,3 +24,6 @@ internal const val OWNER_PRESHOW = "preshow"
 
 /** The music player holds the output open between tracks when the person has switched that on. */
 internal const val OWNER_MUSIC = "music"
+
+/** fork:intermission - the interval holds the output open while the film is paused, so the receiver keeps the input. */
+internal const val OWNER_INTERMISSION = "intermission"

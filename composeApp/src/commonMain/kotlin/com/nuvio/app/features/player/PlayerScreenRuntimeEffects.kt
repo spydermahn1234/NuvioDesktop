@@ -521,6 +521,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     BindWatchAlongEffect() // fork:watch-along
     BindLightsEffect()
     BindFilmHooksEffect() // fork:film-hooks
+    BindIntermissionEffect() // fork:intermission
     BindYouTubeWatchTimeEffect() // fork:youtube-mode
     BindYouTubeRelatedEffect() // fork:youtube-mode
     BindStreamFailoverWatchdogEffect()

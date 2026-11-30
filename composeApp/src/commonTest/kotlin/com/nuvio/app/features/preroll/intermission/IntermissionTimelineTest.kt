@@ -78,6 +78,20 @@ class IntermissionTimelineTest {
     }
 
     @Test
+    fun aPauseOrASeekWhileOfferedSkipsTheLaunch() {
+        val paused = offered()
+        assertNull(paused.tick(at + 2_000L, playing = false, nowMs = at + 2_000L))
+        assertEquals(IntermissionPhase.Skipped, paused.phase)
+        assertEquals(none, paused.play(at + 3_000L, at + 60_000L))
+        for (to in listOf(at + 9_000L, at - 60_000L)) { // forward over the seek jump, and back
+            val seeked = offered()
+            assertNull(seeked.tick(to, playing = true, nowMs = at + 1_000L))
+            assertEquals(IntermissionPhase.Skipped, seeked.phase)
+            assertEquals(none, seeked.play(at - 30_000L, at + 30_000L))
+        }
+    }
+
+    @Test
     fun offersOnlyOncePerLaunch() {
         val done = offered().apply { answer(skip = false); backNow(0L); reopened() }
         assertEquals(none, done.play(at - 30_000L, at + 30_000L))

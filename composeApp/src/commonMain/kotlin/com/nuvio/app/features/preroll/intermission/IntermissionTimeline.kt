@@ -2,6 +2,7 @@
 package com.nuvio.app.features.preroll.intermission
 
 import com.nuvio.app.features.watchalong.WatchAlongRules
+import kotlin.math.abs
 
 /** fork:intermission - where one launch's interval is. */
 enum class IntermissionPhase { Waiting, Offered, Covering, Reopening, Done, Skipped }
@@ -18,7 +19,8 @@ sealed interface IntermissionAction {
 
 /**
  * fork:intermission - one launch's interval: Waiting -> Offered (at [offerAtMs]) -> Covering (the countdown, holding
- * [resumeMs]) -> Reopening -> Done; Waiting/Offered -> Skipped. Offers at most once. `nowMs` is the caller's clock.
+ * [resumeMs]) -> Reopening -> Done; Waiting/Offered -> Skipped (OK on the pill, or a pause or seek while it is up).
+ * Offers at most once. `nowMs` is the caller's clock.
  * The pill's timeout: the HUD may say so with `answer(skip = false)`, but nothing depends on it: the timeline goes
  * ahead by itself on the first tick (or [check]) [IntermissionRules.OFFER_MS] after offering; the later one is ignored.
  */
@@ -45,7 +47,15 @@ class IntermissionTimeline(val offerAtMs: Long, val lengthMs: Long) {
                 offeredAtMs = nowMs
                 IntermissionAction.ShowOffer
             }
-            IntermissionPhase.Offered -> if (nowMs - offeredAtMs >= IntermissionRules.OFFER_MS) goAhead(positionMs, nowMs) else null
+            // A pause or a seek (either way, over SEEK_JUMP_MS) while the pill is up: no interval this launch.
+            IntermissionPhase.Offered -> when {
+                !playing || last == null || abs(positionMs - last) > WatchAlongRules.SEEK_JUMP_MS -> {
+                    phase = IntermissionPhase.Skipped
+                    null
+                }
+                nowMs - offeredAtMs >= IntermissionRules.OFFER_MS -> goAhead(positionMs, nowMs)
+                else -> null
+            }
             IntermissionPhase.Covering -> check(nowMs)
             else -> null
         }

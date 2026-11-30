@@ -72,7 +72,7 @@ internal fun PlayerScreenRuntime.BindWatchAlongEffect() {
  * The add-on subtitle to read times from, once the add-ons have answered. The player fetches them at start unless
  * Fast startup is set; then they are asked for once here. Waits until cancelled (the caller bounds it).
  */
-private suspend fun PlayerScreenRuntime.awaitAlongSubtitle(): AddonSubtitle {
+internal suspend fun PlayerScreenRuntime.awaitAlongSubtitle(): AddonSubtitle {
     var asked = false
     while (true) {
         val found = SubtitleRepository.addonSubtitles.value

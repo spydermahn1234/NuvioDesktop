@@ -1,0 +1,112 @@
+// FORK (Spyder): Nick's intermission, not in UmbraProjects. See CLAUDE.md.
+package com.nuvio.app.features.preroll.intermission
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.TimeSource
+
+/** fork:intermission - the interval as the phone will show it: [remainingMs] of [totalMs] while it runs. */
+data class IntermissionRequest(
+    val launchKey: String,
+    val title: String,
+    val artUrl: String?,
+    val phase: IntermissionPhase,
+    val remainingMs: Long,
+    val totalMs: Long,
+)
+
+/**
+ * fork:intermission - the current launch's [IntermissionTimeline], shaped like AuditoriumClosingController: snapshot
+ * state ([state], [covering]) for composition and [request] for anything outside it. The player's
+ * BindIntermissionEffect begins and ends it and feeds it ticks; the pill, the card and the phone answer through
+ * [answer] and [backNow]. Every action the timeline returns goes to the player's handler given to [begin].
+ */
+object IntermissionController {
+    /** The launch's phase, or null when no interval is set up. */
+    var state: IntermissionPhase? by mutableStateOf(null)
+        private set
+
+    /** The film is paused under the interval (or coming back from it). */
+    val covering: Boolean
+        get() = state == IntermissionPhase.Covering || state == IntermissionPhase.Reopening
+
+    private val _request = MutableStateFlow<IntermissionRequest?>(null)
+    val request: StateFlow<IntermissionRequest?> = _request.asStateFlow()
+
+    /** The launch the interval belongs to (the player's media key). */
+    var launchKey: String? = null
+        private set
+
+    private var timeline: IntermissionTimeline? = null
+    private var title = ""
+    private var artUrl: String? = null
+    private var act: ((IntermissionAction) -> Unit)? = null
+    private val clock = TimeSource.Monotonic.markNow()
+
+    fun nowMs(): Long = clock.elapsedNow().inWholeMilliseconds
+
+    internal fun begin(
+        launchKey: String,
+        title: String,
+        artUrl: String?,
+        timeline: IntermissionTimeline,
+        act: (IntermissionAction) -> Unit,
+    ) {
+        this.launchKey = launchKey
+        this.title = title
+        this.artUrl = artUrl
+        this.timeline = timeline
+        this.act = act
+        publish()
+    }
+
+    /** [launchKey]'s player went: forget its interval, without calling anything. */
+    fun end(launchKey: String) {
+        if (this.launchKey != launchKey) return
+        this.launchKey = null
+        timeline = null
+        act = null
+        state = null
+        _request.value = null
+    }
+
+    internal fun tick(launchKey: String, positionMs: Long, playing: Boolean) =
+        step(launchKey) { it.tick(positionMs, playing, nowMs()) }
+
+    /** The countdown's timer: at zero the film carries on. */
+    fun check() = step { it.check(nowMs()) }
+
+    /** The pill: OK skips, its timeout goes ahead. */
+    fun answer(skip: Boolean) = step { it.answer(skip, nowMs()) }
+
+    /** OK on the card, Back, or the phone's Back now. */
+    fun backNow() = step { it.backNow(nowMs()) }
+
+    /** The film is playing again. */
+    internal fun reopened() = step { it.reopened(); null }
+
+    private inline fun step(key: String? = null, run: (IntermissionTimeline) -> IntermissionAction?) {
+        val current = timeline ?: return
+        if (key != null && key != launchKey) return
+        val action = run(current)
+        publish()
+        if (action != null) act?.invoke(action)
+    }
+
+    private fun publish() {
+        val current = timeline ?: return
+        state = current.phase
+        _request.value = IntermissionRequest(
+            launchKey = launchKey.orEmpty(),
+            title = title,
+            artUrl = artUrl,
+            phase = current.phase,
+            remainingMs = current.remainingMs(nowMs()),
+            totalMs = current.lengthMs,
+        )
+    }
+}
