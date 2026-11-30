@@ -111,4 +111,23 @@ class IntermissionTimelineTest {
         val skipped = offered().apply { answer(skip = true) }
         assertEquals(none, skipped.play(at - 30_000L, at + 30_000L))
     }
+
+    @Test
+    fun controllerAnswersOnlyAPendingOffer() {
+        val seen = mutableListOf<IntermissionAction>()
+        IntermissionController.begin("film", "Film", null, IntermissionTimeline(at, length)) { seen += it }
+        try {
+            assertEquals(false, IntermissionController.answer(0)) // Live TV's card: not ours
+            IntermissionController.tick("film", at - 1_000L, playing = true)
+            IntermissionController.tick("film", at, playing = true)
+            assertEquals(listOf<IntermissionAction>(ShowOffer), seen)
+            assertEquals(true, IntermissionController.answer(-1)) // the pill's timeout goes ahead
+            assertEquals(listOf(ShowOffer, Pause), seen)
+            assertEquals(true, IntermissionController.covering)
+            assertEquals(false, IntermissionController.answer(0)) // a late answer is not ours any more
+        } finally {
+            IntermissionController.end("film")
+        }
+        assertEquals(false, IntermissionController.covering)
+    }
 }

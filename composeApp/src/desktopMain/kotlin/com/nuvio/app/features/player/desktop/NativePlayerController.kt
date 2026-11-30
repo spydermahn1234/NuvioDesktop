@@ -1727,7 +1727,12 @@ internal class NativePlayerController(
             }
             // The HUD's Escape (with nothing of its own to close). The back button still sends "back".
             // A D-pad key while the post-show cards are up (the controls page forwards them: it holds keyboard focus).
-            "postShowKey" -> PostShowController.press(value.toInt())
+            "postShowKey" -> if (com.nuvio.app.features.preroll.intermission.IntermissionController.covering) {
+                // fork:intermission - OK (5) or Back (6) on the INTERMISSION card is Back now.
+                if (value.toInt() == 5 || value.toInt() == 6) com.nuvio.app.features.preroll.intermission.IntermissionController.backNow()
+            } else {
+                PostShowController.press(value.toInt())
+            }
             // fork:voice-control - the voice key pressed while the HUD has the keyboard.
             "voiceCommand" -> com.nuvio.app.features.voice.VoiceControlRepository.toggleListening()
             "escapeBack" -> {

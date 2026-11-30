@@ -8141,6 +8141,19 @@ window.nuvioShowChoice = (title, line, options, focused, timeoutMs) => {
   if (wait > 0) choiceCardTimer = window.setTimeout(() => { choiceCardTimer = null; closeChoiceCard(-1); }, wait);
 };
 
+// fork:intermission - black over the whole picture, faded in before the film is covered and out after.
+let intermissionFadeEl = null;
+window.nuvioIntermissionFade = on => {
+  if (!intermissionFadeEl) {
+    intermissionFadeEl = document.createElement("div");
+    intermissionFadeEl.style.cssText = "position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;" +
+      "z-index:2147483001;transition:opacity 600ms ease";
+    document.body.appendChild(intermissionFadeEl);
+  }
+  const el = intermissionFadeEl;
+  window.requestAnimationFrame(() => { el.style.opacity = on ? "1" : "0"; });
+};
+
 window.nuvioSetPlaybackInfo = payload => {
   const next = payload || {};
   playbackInfo = {

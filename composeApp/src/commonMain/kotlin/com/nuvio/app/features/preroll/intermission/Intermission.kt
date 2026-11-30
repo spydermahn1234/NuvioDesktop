@@ -80,8 +80,15 @@ object IntermissionController {
     /** The countdown's timer: at zero the film carries on. */
     fun check() = step { it.check(nowMs()) }
 
-    /** The pill: OK skips, its timeout goes ahead. */
-    fun answer(skip: Boolean) = step { it.answer(skip, nowMs()) }
+    /**
+     * The HUD's choice card answered [index]: 0 (Skip) skips, anything else (-1, its timeout) goes ahead. False, and
+     * nothing happens, unless the pill is up, so Live TV's cards (which share the card) are left alone.
+     */
+    fun answer(index: Int): Boolean {
+        if (state != IntermissionPhase.Offered) return false
+        step { it.answer(index == 0, nowMs()) }
+        return true
+    }
 
     /** OK on the card, Back, or the phone's Back now. */
     fun backNow() = step { it.backNow(nowMs()) }

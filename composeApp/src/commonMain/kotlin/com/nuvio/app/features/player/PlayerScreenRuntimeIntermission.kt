@@ -10,6 +10,7 @@ import androidx.compose.runtime.snapshotFlow
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.preroll.OWNER_INTERMISSION
 import com.nuvio.app.features.preroll.PreshowAudioKeepAlive
+import com.nuvio.app.features.preroll.intermission.INTERMISSION_FADE_MS
 import com.nuvio.app.features.preroll.intermission.IntermissionAction
 import com.nuvio.app.features.preroll.intermission.IntermissionController
 import com.nuvio.app.features.preroll.intermission.IntermissionRules
@@ -20,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
@@ -28,7 +30,8 @@ import kotlin.math.abs
  * Pause holds the film and the audio output (the pre-show's keep-alive, so the receiver keeps the input), Resume
  * plays it again from the kept position. Shaped like BindWatchAlongEffect, whose subtitle loader it reuses. Only with
  * the switch on, for what IntermissionRules.offeredFor allows, and never in a synced watch party (it would pause
- * everyone's film). No pill or card yet: those come with the next phase.
+ * everyone's film). The pill is the HUD's choice card (its answer comes back through IntermissionController.answer);
+ * the picture fades to black in the HUD before PlayerEngine.desktop hides it under IntermissionLayer, and back after.
  */
 @Composable
 internal fun PlayerScreenRuntime.BindIntermissionEffect() {
@@ -69,8 +72,9 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
             timeline = timeline,
         ) { action ->
             when (action) {
-                IntermissionAction.ShowOffer -> Unit // the pill comes with phase 4
+                IntermissionAction.ShowOffer -> runtime.intermissionHud(INTERMISSION_OFFER_SCRIPT)
                 IntermissionAction.Pause -> {
+                    runtime.intermissionFade(true)
                     pausedSource = runtime.activeSourceUrl
                     runtime.playerController?.pause()
                     PreshowAudioKeepAlive.start(OWNER_INTERMISSION)
@@ -85,7 +89,13 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
                         controller?.seekTo(action.seekToMs)
                     }
                     PreshowAudioKeepAlive.stopAfter(2_000, OWNER_INTERMISSION)
-                    IntermissionController.reopened() // no card to lift yet: playing again at once
+                    // The card fades out (Reopening), then the picture is uncovered and fades back in.
+                    launch {
+                        delay(INTERMISSION_FADE_MS.toLong())
+                        IntermissionController.reopened()
+                        delay(INTERMISSION_FADE_MS.toLong())
+                        runtime.intermissionFade(false)
+                    }
                 }
             }
         }
@@ -107,6 +117,7 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
                     if (!isPlaying) heldPaused = true
                     else if (heldPaused && !isLoading && IntermissionController.resumedByViewer()) {
                         PreshowAudioKeepAlive.stopAfter(2_000, OWNER_INTERMISSION)
+                        runtime.intermissionFade(false)
                     }
                 }
                 IntermissionController.tick(key, position, isPlaying || isLoading)
@@ -114,7 +125,12 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
     }
     DisposableEffect(key) {
         onDispose {
-            IntermissionController.end(key)
+            // Switched off, or a party joined, while the film was held: play it again rather than leave it paused.
+            if (IntermissionController.covering && IntermissionController.launchKey == key) {
+                runCatching { runtime.playerController?.play() }
+                runtime.intermissionFade(false)
+            }
+            IntermissionController.end(key) // the card and the 1 dp box go with the state
             PreshowAudioKeepAlive.stopAfter(0, OWNER_INTERMISSION)
         }
     }
@@ -122,3 +138,15 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
 
 private const val INTERMISSION_SUBTITLE_WAIT_MS = 45_000L
 private const val INTERMISSION_DRIFT_MS = 1_000L
+
+private fun PlayerScreenRuntime.intermissionHud(script: String) {
+    runCatching { playerController?.runHudScript(script) }
+}
+
+/** The HUD's black over the picture (controls.js's nuvioIntermissionFade). */
+private fun PlayerScreenRuntime.intermissionFade(on: Boolean) =
+    intermissionHud("window.nuvioIntermissionFade&&window.nuvioIntermissionFade($on)")
+
+// The HUD's choice card: Skip is answer 0, its 10 s timeout -1 (go ahead).
+private val INTERMISSION_OFFER_SCRIPT = "window.nuvioShowChoice&&window.nuvioShowChoice(" +
+    "\"Intermission coming up\",\"OK to skip\",[\"Skip\"],0,${IntermissionRules.OFFER_MS})"

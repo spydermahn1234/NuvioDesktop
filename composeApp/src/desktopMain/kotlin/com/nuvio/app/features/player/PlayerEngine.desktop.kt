@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.Alignment
@@ -54,6 +55,9 @@ import com.nuvio.app.features.player.desktop.NativePlayerController
 import com.nuvio.app.features.preroll.PostShowController
 import com.nuvio.app.features.preroll.PostShowKey
 import com.nuvio.app.features.preroll.PostShowScreen
+import com.nuvio.app.features.preroll.intermission.INTERMISSION_FADE_MS
+import com.nuvio.app.features.preroll.intermission.IntermissionController
+import com.nuvio.app.features.preroll.intermission.IntermissionLayer
 import com.nuvio.app.features.input.GamepadContext
 import com.nuvio.app.features.screensaver.DesktopScreensaver
 import com.nuvio.app.features.player.desktop.NativePlayerHost
@@ -69,6 +73,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -210,6 +215,15 @@ private fun NativePlayerSurface(
         ),
         label = "postShowShrink",
     )
+    // fork:intermission - the film is held under the INTERMISSION card: the video goes to a 1 dp box (alive, paused,
+    // unseen) once the HUD's black has faded in, and comes back at once when the card has gone.
+    var intermissionBoxed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { IntermissionController.covering && !playerControlsState.heroTrailer.enabled }.collectLatest { on ->
+            if (on) delay(INTERMISSION_FADE_MS.toLong())
+            intermissionBoxed = on
+        }
+    }
     // Keyed on the attempt, so closing the cards on one episode does not carry into the next.
     DisposableEffect(playbackAttemptId) {
         PostShowController.reset()
@@ -516,6 +530,19 @@ private fun NativePlayerSurface(
             if (focusOwner is JTextComponent) return@KeyEventDispatcher false
             // A Compose text field (the YouTube watch page's comment box) is being typed in: its keys are its own.
             if (com.nuvio.app.core.ui.TextInputFocusTracker.active.value) return@KeyEventDispatcher false
+            // fork:intermission - the card is up: OK, Back and play/pause are Back now; Back never leaves the player.
+            if (IntermissionController.covering) {
+                val backNow = event.keyCode == AppShortcutsRepository.keyCode(AppShortcutAction.DismissOverlay) ||
+                    event.keyCode == AppShortcutsRepository.keyCode(AppShortcutAction.SelectFocused) ||
+                    PlayerShortcutsRepository.actionForKeyCode(event.keyCode).let {
+                        it == PlayerShortcutAction.PlayPause || it == PlayerShortcutAction.AlternatePlayPause
+                    }
+                if (backNow) {
+                    IntermissionController.backNow()
+                    event.consume()
+                    return@KeyEventDispatcher true
+                }
+            }
             // Post-show cards are up: a pad's D-pad, A and B (replayed here as arrows, the play/pause key
             // and Escape) and the number keys drive the cards. Anything else, including the skip key,
             // carries on below.
@@ -1247,7 +1274,7 @@ private fun NativePlayerSurface(
     // fork:pip-browse - the corner box over the app wears the same controls as YouTube's corner player.
     val browsePip by com.nuvio.app.features.player.PlayerBrowsePip.active.collectAsState()
     val browsePipAvailable by com.nuvio.app.features.player.PlayerBrowsePip.hostedPlayerAvailable.collectAsState()
-    LaunchedEffect(controller, playerControlsState, postShowBoxed, youTubeMiniPlayer, youTubePageWindowed, youTubePageAvailable, youTubeTheater, youTubeBrowsing, browsePip, browsePipAvailable) {
+    LaunchedEffect(controller, playerControlsState, postShowBoxed, intermissionBoxed, youTubeMiniPlayer, youTubePageWindowed, youTubePageAvailable, youTubeTheater, youTubeBrowsing, browsePip, browsePipAvailable) {
         controller.pipBrowseAvailable = browsePipAvailable && !browsePip
         controller.pipBrowseBox = browsePip
         val youTubeBrowse = youTubePageAvailable && youTubeBrowsing
@@ -1267,7 +1294,9 @@ private fun NativePlayerSurface(
                             .joinToString(","),
                     ),
                 )
-            } else if (postShowBoxed) {
+            } else if (postShowBoxed || intermissionBoxed) {
+                // fork:intermission - the same while the video is boxed under the INTERMISSION card: the HUD forwards
+                // OK and Back ("postShowKey"), which NativePlayerController turns into Back now.
                 // The HUD lives inside the video's container, so it would be squashed into the box.
                 // Its keyboard focus stays, though, so it forwards the D-pad to the cards.
                 // The skip prompt is drawn by the cards screen instead (skipKeyAction stays, so the key works).
@@ -1284,7 +1313,7 @@ private fun NativePlayerSurface(
     }
 
     LaunchedEffect(controller) {
-        snapshotFlow { PostShowController.active.value }.drop(1).collect {
+        snapshotFlow { PostShowController.active.value to intermissionBoxed }.drop(1).collect {
             // mpv repaints a wid-embedded surface oddly after a size change (see forceVideoRedraw),
             // so nudge it once the new size has settled, and again for a swapchain that lags.
             delay(250L)
@@ -1595,6 +1624,7 @@ private fun NativePlayerSurface(
                 onSkip = { controller.triggerSkipIntervalIfAvailable() },
             )
         }
+        if (intermissionBoxed) IntermissionLayer(modifier = Modifier.fillMaxSize()) // fork:intermission
         // SwingPanel positions/sizes the native mpv surface (a real OS window) using whatever
         // LocalDensity is ambient — but that surface must match real screen pixels, not the
         // app's (possibly artificially inflated, see NuvioDesktopViewportDensityScaler) UI
@@ -1605,7 +1635,12 @@ private fun NativePlayerSurface(
                 factory = {
                     host
                 },
-                modifier = if (hostFirstPaintComplete.value && postShowBoxed) {
+                modifier = if (hostFirstPaintComplete.value && intermissionBoxed) {
+                    // fork:intermission - alive and paused, but unseen under the card.
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .requiredSize(1.dp)
+                } else if (hostFirstPaintComplete.value && postShowBoxed) {
                     // One step, not an animation: resizing the native video window every frame
                     // stuttered on the HTPC. The cards fade in underneath instead.
                     Modifier
