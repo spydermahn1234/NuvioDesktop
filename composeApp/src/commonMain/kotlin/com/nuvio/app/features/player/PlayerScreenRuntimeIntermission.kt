@@ -130,7 +130,11 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
     DisposableEffect(key) {
         onDispose {
             // Switched off, or a party joined, while the film was held: play it again rather than leave it paused.
-            if (IntermissionController.covering && IntermissionController.launchKey == key) {
+            // Only then: the player closing (Back, the phone's Stop, voice close, the end) has no flag of its own, but
+            // leaves the switch on and no party, and must not start the film again on its way out.
+            val stillUp = !IntermissionSettingsRepository.state.value.enabled ||
+                PartyRepository.state.value.party?.media?.key == partyKey
+            if (stillUp && IntermissionController.covering && IntermissionController.launchKey == key) {
                 runCatching { runtime.playerController?.play() }
                 runtime.intermissionFade(false)
             }

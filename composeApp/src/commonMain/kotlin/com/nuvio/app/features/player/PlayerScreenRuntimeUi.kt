@@ -1313,6 +1313,11 @@ private fun PlayerScreenRuntime.handlePlayerControlsAction(action: PlayerControl
             if (PlayerBrowsePip.active.value) return true
             // fork:youtube-mini-player - a YouTube tab video goes to the corner, the tab around it.
             if (handleYouTubeMiniPlayerBack()) return true
+            // fork:intermission - the HUD's Back (and Escape) during the interval is Back now, never out of the player.
+            if (com.nuvio.app.features.preroll.intermission.IntermissionController.covering) {
+                com.nuvio.app.features.preroll.intermission.IntermissionController.backNow()
+                return true
+            }
             flushWatchProgress()
             args.onBack()
         }
@@ -1574,6 +1579,9 @@ private fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: D
                 com.nuvio.app.features.youtube.YouTubeWatchLayout.closeFromCorner()
                 PlayerHandoff.coverClose()
                 flushWatchProgress()
+                args.onBack()
+            } else if (com.nuvio.app.features.preroll.intermission.IntermissionController.covering) {
+                flushWatchProgress() // fork:intermission - "stop playback" still closes during the interval
                 args.onBack()
             } else {
                 handlePlayerControlsAction(PlayerControlsAction.Back)

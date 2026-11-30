@@ -82,6 +82,8 @@ internal interface PhoneRemoteListener {
     fun onLiveTv(action: com.nuvio.app.features.remote.RemoteLiveTvDo) = Unit
     /** fork:auditorium seat: a seat tapped on the phone's seating plan. */
     fun onPickSeat(pick: com.nuvio.app.features.remote.RemoteSeatPick) = Unit
+    /** fork:intermission: the phone's Back now on the interval card. */
+    fun onBackNow() = Unit
     /** fork:phone-remote shelf-home: a tap on the phone's mirror of the shelf home. */
     fun onShelfHome(action: com.nuvio.app.features.remote.RemoteShelfHomeAction) = Unit
     /** A long press on the phone: answer with a MENU line (PhoneRemoteActions). */
@@ -206,6 +208,19 @@ internal class PhoneRemoteServer(
 
     @Volatile
     private var lastSeats: String? = null
+
+    @Volatile
+    private var lastIntermission: String? = null
+
+    /** fork:intermission: the line as it stands now, for a phone that subscribes mid-interval (the countdown moved on). */
+    @Volatile
+    var intermissionNow: (() -> String)? = null
+
+    /** fork:intermission: a film's interval as the phone shows it (PhoneRemoteLibraryLines.intermissionLine). */
+    fun publishIntermission(line: String) {
+        lastIntermission = line
+        clients.forEach { session -> if (session.subscribed) session.trySend(line) }
+    }
 
     /** fork:auditorium seat: the hall's seating plan as the phone shows it (PhoneRemoteLibraryLines.seatsLine). */
     fun publishSeats(line: String) {
@@ -401,6 +416,7 @@ internal class PhoneRemoteServer(
                                 lastHome?.let(::send)
                                 lastAlong?.let(::send) // fork:watch-along
                                 lastSeats?.let(::send) // fork:auditorium seat
+                                (intermissionNow?.invoke() ?: lastIntermission)?.let(::send) // fork:intermission
                                 wakeLine?.let(::send)
                             }
                             is RemoteMessage.Seek -> listener.onSeek(message.positionMs)
@@ -432,6 +448,7 @@ internal class PhoneRemoteServer(
                             is RemoteMessage.LiveTvDo -> listener.onLiveTv(message.action)
                             is RemoteMessage.HomeDo -> listener.onShelfHome(message.action)
                             is RemoteMessage.PickSeat -> listener.onPickSeat(message.pick) // fork:auditorium seat
+                            RemoteMessage.BackNow -> listener.onBackNow() // fork:intermission
                             is RemoteMessage.Menu -> listener.onMenu(message.target, ::trySend)
                             is RemoteMessage.Do -> listener.onMenuAction(message.target, message.code, message.args, ::trySend)
                             is RemoteMessage.Point -> listener.onPoint(message.dx, message.dy)

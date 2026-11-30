@@ -90,6 +90,7 @@ internal object PhoneRemote {
     private var scoreWatch: Job? = null // fork:live-scores
     private var alongWatch: Job? = null // fork:watch-along
     private var seatsWatch: Job? = null // fork:auditorium seat
+    private var intermissionWatch: Job? = null // fork:intermission
     private var quickWatch: Job? = null // fork:phone-remote quick settings
 
     @Synchronized
@@ -171,6 +172,7 @@ internal object PhoneRemote {
         watchScores(created)
         watchAlong(created)
         watchSeats(created) // fork:auditorium seat
+        watchIntermission(created) // fork:intermission
         watchQuick(created)
         _state.update { it.copy(listening = created.port != null, port = created.port, addresses = localAddresses()) }
     }
@@ -194,6 +196,8 @@ internal object PhoneRemote {
         alongWatch = null
         seatsWatch?.cancel() // fork:auditorium seat
         seatsWatch = null
+        intermissionWatch?.cancel() // fork:intermission
+        intermissionWatch = null
         quickWatch?.cancel()
         quickWatch = null
         server?.stop()
@@ -316,6 +320,9 @@ internal object PhoneRemote {
         // fork:auditorium seat
         override fun onPickSeat(pick: com.nuvio.app.features.remote.RemoteSeatPick) {
             mainScope.launch { com.nuvio.app.features.remote.RemoteSeats.pick(pick) }
+        }
+        override fun onBackNow() { // fork:intermission
+            mainScope.launch { com.nuvio.app.features.preroll.intermission.IntermissionController.backNow() }
         }
         override fun onTonight(action: RemoteTonightAction, number: Int) {
             mainScope.launch {
@@ -528,6 +535,23 @@ internal object PhoneRemote {
                 .map(PhoneRemoteLibraryLines::seatsLine)
                 .distinctUntilChanged()
                 .collect(target::publishSeats)
+        }
+    }
+
+    /**
+     * fork:intermission: the interval for the phone, when it starts or ends (not every second: the phone counts down
+     * itself). A phone that subscribes mid-interval gets the line as it stands then (intermissionNow).
+     */
+    private fun watchIntermission(target: PhoneRemoteServer) {
+        val controller = com.nuvio.app.features.preroll.intermission.IntermissionController
+        target.intermissionNow = { PhoneRemoteLibraryLines.intermissionLine(controller.request.value) }
+        intermissionWatch?.cancel()
+        intermissionWatch = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            controller.request
+                .distinctUntilChanged { a, b -> a?.launchKey == b?.launchKey && a?.phase == b?.phase }
+                .map(PhoneRemoteLibraryLines::intermissionLine)
+                .distinctUntilChanged()
+                .collect(target::publishIntermission)
         }
     }
 

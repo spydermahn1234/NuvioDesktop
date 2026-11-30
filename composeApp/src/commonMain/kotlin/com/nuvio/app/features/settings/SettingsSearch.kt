@@ -2931,6 +2931,9 @@ private fun settingsSearchEntries(
             // fork:era-ident
             PlaybackSearchRow("era-ident", "Era ident", ERA_IDENT_DESCRIPTION, "Era ident"),
             PlaybackSearchRow("era-ident-grain", "Grain on the whole pre-show", ERA_IDENT_GRAIN_DESCRIPTION, "Era ident"), // fork:era-ident
+            // fork:intermission
+            PlaybackSearchRow("intermission", "Intermission", INTERMISSION_DESCRIPTION, "Intermission"),
+            PlaybackSearchRow("intermission-length", "Intermission length", INTERMISSION_LENGTH_DESCRIPTION, "Intermission"), // fork:intermission
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Preshow,

@@ -289,6 +289,9 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
     // fork:era-ident - a short opening in the style of the film's decade, after the trailers (EraIdentSettings).
     item { SettingsSection(title = "Era ident", isTablet = isTablet) { EraIdentSettingsGroup(isTablet) } }
 
+    // fork:intermission - an interval near the middle of a long film (IntermissionSettings).
+    item { SettingsSection(title = "Intermission", isTablet = isTablet) { IntermissionSettingsGroup(isTablet) } }
+
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_theme_song_section),

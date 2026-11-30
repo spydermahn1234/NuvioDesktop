@@ -661,6 +661,15 @@ Settings > Pre-show > Era ident on (off until switched on).
 - [ ] With Grain on the whole pre-show on, a pre-1980 film's trailers and cards have film grain, and a 2010s film's do not
 - [ ] (must) With The Auditorium on (pre-show on the hall's screen), an 80s film's VHS ident plays on the hall's screen with the curtains open and its sting, then the glide into the film
 
+## Intermission (Nov 30)
+
+Settings > Pre-show > Intermission on (off until switched on).
+
+- [ ] (must) A film over 2h30 shows the "Intermission coming up" pill near the middle, then the INTERMISSION card with its countdown, and at zero carries on from the same frame
+- [ ] OK on the "Intermission coming up" pill skips the interval and the film plays straight on
+- [ ] With The Auditorium on, the curtains close for the interval and the interval tune plays, then the curtains reopen and the film carries on
+- [ ] Back on the INTERMISSION card (remote, keyboard or the HUD's back arrow) brings the film back early without leaving the player
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

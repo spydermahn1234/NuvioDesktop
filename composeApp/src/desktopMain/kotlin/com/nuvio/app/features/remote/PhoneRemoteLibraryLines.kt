@@ -397,6 +397,19 @@ internal object PhoneRemoteLibraryLines {
     }
 
     private const val MAX_SEAT_ROWS = 20
+
+    /**
+     * fork:intermission: `INTERMISSION 1 <remainingMs> <totalMs> <title>` while a film's interval counts down (the
+     * card is up), else `INTERMISSION 0`. Sent on change only; the phone counts down by itself and answers `BACK_NOW`.
+     */
+    fun intermissionLine(request: com.nuvio.app.features.preroll.intermission.IntermissionRequest?): String {
+        if (request == null || request.phase != com.nuvio.app.features.preroll.intermission.IntermissionPhase.Covering) {
+            return "INTERMISSION 0"
+        }
+        val total = request.totalMs.coerceAtLeast(0L)
+        return listOf("INTERMISSION", "1", request.remainingMs.coerceIn(0L, total).toString(), total.toString(), text(request.title))
+            .joinToString(" ")
+    }
     private const val MAX_SEAT_COLS = 80
 
     /**
