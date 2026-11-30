@@ -89,6 +89,13 @@ object IntermissionController {
     /** The film is playing again. */
     internal fun reopened() = step { it.reopened(); null }
 
+    /** The viewer played the film during the countdown: over where it is, no Resume. True if it was covering. */
+    internal fun resumedByViewer(): Boolean {
+        var ended = false
+        step { ended = it.resumedByViewer(); null }
+        return ended
+    }
+
     private inline fun step(key: String? = null, run: (IntermissionTimeline) -> IntermissionAction?) {
         val current = timeline ?: return
         if (key != null && key != launchKey) return

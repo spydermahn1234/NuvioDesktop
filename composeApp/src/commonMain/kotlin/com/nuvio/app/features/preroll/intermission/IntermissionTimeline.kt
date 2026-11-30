@@ -83,6 +83,9 @@ class IntermissionTimeline(val offerAtMs: Long, val lengthMs: Long) {
     /** The card or curtains have gone and the film is playing again. */
     fun reopened() = run { if (phase == IntermissionPhase.Reopening) phase = IntermissionPhase.Done }
 
+    /** The viewer played the film during the countdown: the interval is over where the film is, with no Resume. */
+    fun resumedByViewer(): Boolean = (phase == IntermissionPhase.Covering).also { if (it) phase = IntermissionPhase.Done }
+
     /** What is left: all of it before the interval, never below zero, zero once it is over or skipped. */
     fun remainingMs(nowMs: Long): Long = when (phase) {
         IntermissionPhase.Waiting, IntermissionPhase.Offered -> lengthMs

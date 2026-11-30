@@ -33,9 +33,10 @@ import kotlin.math.abs
 @Composable
 internal fun PlayerScreenRuntime.BindIntermissionEffect() {
     val settings by IntermissionSettingsRepository.state.collectAsState()
+    if (!settings.enabled) return // first, like BindWatchAlongEffect: with the switch off nothing below is collected
     val party by PartyRepository.state.collectAsState()
     val isTrailer = disableProgressTracking && providerName.equals("YouTube", ignoreCase = true)
-    if (!settings.enabled || isIptvPlayback || isYouTubeVideoPlayback || isTrailer || isProviderDiagnosticVideoPlayback) return
+    if (isIptvPlayback || isYouTubeVideoPlayback || isTrailer || isProviderDiagnosticVideoPlayback) return
     if (activeEpisodeNumber != null || party.party?.media?.key == partyKey) return
 
     val key = "$parentMetaType|$parentMetaId|$activeVideoId"
@@ -76,9 +77,11 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
                 }
                 is IntermissionAction.Resume -> {
                     val controller = runtime.playerController
+                    val snapshot = runtime.playbackSnapshot
+                    val drifted = !snapshot.isPlaying && abs(snapshot.positionMs - action.seekToMs) > INTERMISSION_DRIFT_MS
                     controller?.play()
                     val reloaded = pausedSource != runtime.activeSourceUrl
-                    if (reloaded || abs(runtime.playbackSnapshot.positionMs - action.seekToMs) > INTERMISSION_DRIFT_MS) {
+                    if (reloaded || drifted) {
                         controller?.seekTo(action.seekToMs)
                     }
                     PreshowAudioKeepAlive.stopAfter(2_000, OWNER_INTERMISSION)
@@ -94,9 +97,20 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
     }
     LaunchedEffect(key) {
         // A buffering stall is not the person pausing: only a real pause (or a seek) skips the offer.
-        snapshotFlow { runtime.playbackSnapshot.let { it.positionMs to (it.isPlaying || it.isLoading) } }
+        var heldPaused = false
+        snapshotFlow { runtime.playbackSnapshot.let { Triple(it.positionMs, it.isPlaying, it.isLoading) } }
             .distinctUntilChanged()
-            .collect { (position, playing) -> IntermissionController.tick(key, position, playing) }
+            .collect { (position, isPlaying, isLoading) ->
+                // Played by hand during the countdown (phone remote, media key): carry on from here, no seek back.
+                // Only once the hold was seen paused, so the frames before pause() lands don't count.
+                if (IntermissionController.covering) {
+                    if (!isPlaying) heldPaused = true
+                    else if (heldPaused && !isLoading && IntermissionController.resumedByViewer()) {
+                        PreshowAudioKeepAlive.stopAfter(2_000, OWNER_INTERMISSION)
+                    }
+                }
+                IntermissionController.tick(key, position, isPlaying || isLoading)
+            }
     }
     DisposableEffect(key) {
         onDispose {

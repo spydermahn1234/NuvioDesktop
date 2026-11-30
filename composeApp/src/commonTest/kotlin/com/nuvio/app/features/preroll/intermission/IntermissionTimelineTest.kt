@@ -69,6 +69,19 @@ class IntermissionTimelineTest {
     }
 
     @Test
+    fun playedByTheViewerEndsItWithNoResume() {
+        val t = offered()
+        assertEquals(false, t.resumedByViewer()) // only while covering
+        t.answer(skip = false, nowMs = 0L)
+        assertEquals(true, t.resumedByViewer())
+        assertEquals(IntermissionPhase.Done, t.phase)
+        assertEquals(0L, t.remainingMs(1_000L))
+        assertNull(t.check(length + 1L))
+        assertNull(t.backNow(2_000L))
+        assertEquals(none, t.play(at - 30_000L, at + 30_000L))
+    }
+
+    @Test
     fun aSeekPastThePointDoesNothing() {
         val t = IntermissionTimeline(at, length)
         t.tick(at - 3_001L, playing = true, nowMs = 0L)
