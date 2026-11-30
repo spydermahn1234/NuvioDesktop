@@ -240,6 +240,14 @@ Needs the new Nuvio Remote build (it updates itself); nothing changes on the PC.
 
 - [x] (must) The Forge tab opens on a "Last run · today HH:MM" card with the Forge's headline (red with "N need you" when something does), then one card per mission of that run, "Needs you" and "Reverted" first, each with its project, commit, title and why (2026-11-28)
 
+### Phone remote: quick settings (Nov 29)
+
+Needs the new Nuvio on the PC (build.cmd) and the new Nuvio Remote build (it updates itself). The gear is in the Remote tab's header while connected.
+
+- [ ] (must) With the gear sheet open, switching Binge Mode, Skip Intro, Trailers and The Auditorium on the phone flips the same switches on the TV's Settings pages at once, and flipping one on the TV moves the phone's switch
+- [ ] Picking a subtitle language in the gear sheet changes Settings › Playback › Preferred Language on the TV, and the next film picks subtitles in that language
+- [ ] (must) With Lights out on and Films, TV and music each get their own room off, setting When playback starts to Dim and Dim to 40% on the phone dims the room to about 40% when a film starts; Turn off from the phone turns them off on the next film
+
 ## Music playback
 
 - [x] Gapless: songs in an album run straight into each other (2026-11-08)

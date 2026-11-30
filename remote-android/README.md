@@ -61,6 +61,12 @@ queue, and can "sleep" to try Wake. A strip shows what it was sent. This is for 
   once with **My picture** (Android does not let apps read the current wallpaper, so it cannot simply undo); without
   one, the lock screen goes back to matching the home screen. Pausing keeps the poster.
 - The app takes the TV's theme colours and follows them when they change.
+- **Quick settings** (the gear in the header, while connected): a sheet with Binge Mode and Skip Intro, the subtitle
+  language (the TV's Preferred Language choices, the one in use ticked), Trailers and The Auditorium under Pre-show,
+  and Lights out (greyed out until Govee or a webhook is set up on the TV) with When playback starts (Turn off or
+  Dim) and, for Dim, a Dim to slider. They change the same settings as the TV's Settings pages, and the sheet follows
+  the TV live: flip one on the TV and the phone's switch moves. An older Nuvio on the PC that has no quick settings
+  is noticed after a few seconds, and the sheet says to update it.
 
 **Watch tab**
 - **Continue watching** from the PC. **Resume** plays it on the TV straight away, from the same source and the same
@@ -144,6 +150,7 @@ source lines are built in `PhoneRemoteLibraryLines.kt` and answered in `PhoneRem
 | Live scores | (none) | `SCORE <sport> <kind> <title> <text>` (after `SUBSCRIBE`, a favourite team's event; shown as a notification) |
 | Watch-along | (none) | `ALONG 0` or `ALONG 1 <status> <title> <total> <fromAi> <moments> <people>` (after `SUBSCRIBE`, when a new note or person is reached; never anything ahead of the film) |
 | Auditorium seat | `PICK_SEAT <row> <col>` or `PICK_SEAT back` | `SEATS 0` or `SEATS 1 <title> <row> <col> <rows>` (after `SUBSCRIBE`, while the hall's doors are open; rows front first as `first,pattern`, `.` aisle, `o` free, `x` taken) |
+| Quick settings | `QUICK`, `QUICK_SET <key> <value>` (keys: binge, skip_intro, subs, trailers, auditorium, lights, lights_start, dim) | `QUICK <key=value;...> <subtitle choices>` (when asked, then whenever one changes while the sheet has been opened) |
 | Long-press menus | `MENU`, `DO` | `MENU`, `DONE`, `PLAYLISTS`, `RECAP` |
 | Links | `OPEN` | `OPENING`, `CANT_OPEN` |
 | Pointer | `POINT <dx> <dy>` (ten-thousandths of the screen's width), `POINT_CENTRE`, `CLICK <left\|right\|middle>`, `PRESS` / `RELEASE <button>` (a drag; the PC lets go if the phone disconnects), `SCROLL <notches>`, `HSCROLL <notches>` (Shift + wheel) | (none) |
