@@ -65,6 +65,9 @@ import java.nio.charset.StandardCharsets
  *                                       (fork:intermission; PhoneRemoteLibraryLines.intermissionLine), on change: the
  *                                       phone counts down by itself
  * phone: BACK_NOW                       end the interval now (the card's Back now)
+ * pc:    RECORD 0 | RECORD 1 <side> <awaiting> <title>   an album playing as a record: the side's letter, 1 while it
+ *                                       waits to be turned over (fork:side-a-side-b; PhoneRemoteLibraryLines.recordLine)
+ * phone: FLIP                           turn the record over (the phone's Turn it over)
  * phone: OPEN <url>                     a link from the phone's share menu
  * phone: POINT <dx> <dy>                the gyro pointer: move the PC's mouse cursor, in ten-thousandths of the
  *                                       screen's width (PhoneRemotePointer); POINT_CENTRE puts it mid-screen
@@ -258,6 +261,7 @@ internal object PhoneRemoteProtocol {
             // fork:auditorium seat: a seat tapped on the phone's seating plan.
             "PICK_SEAT" -> com.nuvio.app.features.remote.RemoteSeatPick.parse(parts.drop(1))?.let { RemoteMessage.PickSeat(it) }
             "BACK_NOW" -> RemoteMessage.BackNow // fork:intermission
+            "FLIP" -> RemoteMessage.Flip // fork:side-a-side-b
             // fork:phone-remote shelf-home: a tap on the phone's mirror of the shelf home.
             "HOME_DO" -> com.nuvio.app.features.remote.RemoteShelfHomeAction.parse(parts.drop(1).map { decode(it) })?.let { RemoteMessage.HomeDo(it) }
             // fork:phone-remote menus: a long press, and a row of its sheet.
@@ -333,6 +337,7 @@ internal sealed interface RemoteMessage {
     data class HomeDo(val action: com.nuvio.app.features.remote.RemoteShelfHomeAction) : RemoteMessage
     data class PickSeat(val pick: com.nuvio.app.features.remote.RemoteSeatPick) : RemoteMessage // fork:auditorium seat
     data object BackNow : RemoteMessage // fork:intermission
+    data object Flip : RemoteMessage // fork:side-a-side-b
     data class Menu(val target: RemoteMenuTarget) : RemoteMessage
     data class Do(val target: RemoteMenuTarget, val code: String, val args: List<String>) : RemoteMessage
     data class Point(val dx: Int, val dy: Int) : RemoteMessage

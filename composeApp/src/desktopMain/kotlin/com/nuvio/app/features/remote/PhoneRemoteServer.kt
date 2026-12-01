@@ -84,6 +84,8 @@ internal interface PhoneRemoteListener {
     fun onPickSeat(pick: com.nuvio.app.features.remote.RemoteSeatPick) = Unit
     /** fork:intermission: the phone's Back now on the interval card. */
     fun onBackNow() = Unit
+    /** fork:side-a-side-b: the phone's Turn it over while a record waits at the end of a side. */
+    fun onFlip() = Unit
     /** fork:phone-remote shelf-home: a tap on the phone's mirror of the shelf home. */
     fun onShelfHome(action: com.nuvio.app.features.remote.RemoteShelfHomeAction) = Unit
     /** A long press on the phone: answer with a MENU line (PhoneRemoteActions). */
@@ -215,6 +217,15 @@ internal class PhoneRemoteServer(
     /** fork:intermission: the line as it stands now, for a phone that subscribes mid-interval (the countdown moved on). */
     @Volatile
     var intermissionNow: (() -> String)? = null
+
+    @Volatile
+    private var lastRecord: String? = null
+
+    /** fork:side-a-side-b: the album playing as a record, as the phone shows it (PhoneRemoteLibraryLines.recordLine). */
+    fun publishRecord(line: String) {
+        lastRecord = line
+        clients.forEach { session -> if (session.subscribed) session.trySend(line) }
+    }
 
     /** fork:intermission: a film's interval as the phone shows it (PhoneRemoteLibraryLines.intermissionLine). */
     fun publishIntermission(line: String) {
@@ -417,6 +428,7 @@ internal class PhoneRemoteServer(
                                 lastAlong?.let(::send) // fork:watch-along
                                 lastSeats?.let(::send) // fork:auditorium seat
                                 (intermissionNow?.invoke() ?: lastIntermission)?.let(::send) // fork:intermission
+                                lastRecord?.let(::send) // fork:side-a-side-b
                                 wakeLine?.let(::send)
                             }
                             is RemoteMessage.Seek -> listener.onSeek(message.positionMs)
@@ -449,6 +461,7 @@ internal class PhoneRemoteServer(
                             is RemoteMessage.HomeDo -> listener.onShelfHome(message.action)
                             is RemoteMessage.PickSeat -> listener.onPickSeat(message.pick) // fork:auditorium seat
                             RemoteMessage.BackNow -> listener.onBackNow() // fork:intermission
+                            RemoteMessage.Flip -> listener.onFlip() // fork:side-a-side-b
                             is RemoteMessage.Menu -> listener.onMenu(message.target, ::trySend)
                             is RemoteMessage.Do -> listener.onMenuAction(message.target, message.code, message.args, ::trySend)
                             is RemoteMessage.Point -> listener.onPoint(message.dx, message.dy)

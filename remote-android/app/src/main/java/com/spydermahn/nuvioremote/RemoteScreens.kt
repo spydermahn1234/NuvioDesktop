@@ -797,7 +797,7 @@ private fun MusicBody(state: UiState, playing: NowPlaying, cover: Bitmap?, viewM
         }
         Seek(playing, viewModel, Modifier.padding(top = 12.dp))
         Transport(playing, viewModel, Modifier.padding(top = 4.dp))
-        MusicExtras(playing, viewModel, Modifier.padding(top = 10.dp))
+        MusicExtras(playing, state.record, viewModel, Modifier.padding(top = 10.dp))
         BottomKeys {
             GlassKey(Icons.AutoMirrored.Rounded.Undo, "Back", size = 50.dp) { viewModel.press(RemoteKey.Back) }
             GlassKey(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", size = 50.dp) {
@@ -1194,9 +1194,27 @@ private fun ActionPill(text: String, icon: ImageVector, accent: Boolean, modifie
     }
 }
 
-/** Under the music transport: shuffle, repeat, like (when signed in to YouTube Music on the PC) and a radio from this song. */
+/**
+ * Under the music transport: shuffle, repeat, like (when signed in to YouTube Music on the PC) and a radio from this
+ * song; above them, only while a record waits at the end of a side (fork:side-a-side-b), Turn it over.
+ */
 @Composable
-private fun MusicExtras(playing: NowPlaying, viewModel: RemoteViewModel, modifier: Modifier = Modifier) {
+private fun MusicExtras(playing: NowPlaying, record: RecordInfo?, viewModel: RemoteViewModel, modifier: Modifier = Modifier) {
+    val g = LocalGlass.current
+    // Emitted into MusicBody's column, above the row, so the row itself never changes.
+    if (record?.awaitingFlip == true) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp)
+                .height(56.dp)
+                .glass(RoundedCornerShape(28.dp), fill = g.tint, edge = g.tintEdge)
+                .pressable { viewModel.flip() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Turn it over · Side ${record.nextSide}", color = g.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         playing.shuffle?.let { on ->
             GlassKey(Icons.Rounded.Shuffle, null, size = 48.dp, active = on) {

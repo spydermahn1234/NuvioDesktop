@@ -131,6 +131,9 @@ object DemoTv {
     private var shuffle = false
     private var repeat = 0
     private var liked = false
+    // fork:side-a-side-b - an album played in order plays as a record: it stops after side A until FLIP.
+    private var recordOn = false
+    private var recordAwaiting = false
     private var muted = false
     private var subtitleIndex = 1
     private var audioIndex = 0
@@ -180,6 +183,15 @@ object DemoTv {
     }
 
     private fun themeLine(): String = "THEME " + themes[themeIndex]
+
+    /** fork:side-a-side-b - the PC's recordLine: side A is the first half of the album, side B the rest. */
+    @Synchronized
+    private fun recordLine(): String {
+        if (mode != Mode.Music || !recordOn || songs.isEmpty()) return "RECORD 0"
+        val side = if (songIndex < recordHalf()) 'A' else 'B'
+        return "RECORD 1 $side ${if (recordAwaiting) 1 else 0} ${RemoteProtocol.encode(songs[0].album)}"
+    }
+    private fun recordHalf() = (songs.size + 1) / 2
 
     // ------------------------------------------------------------------------------------------ The source list
 
@@ -406,9 +418,12 @@ object DemoTv {
             songIndex = 0
             playing = true
             setPosition(0L)
+            recordOn = !shuffle && songs.size > 1
+            recordAwaiting = false
         }
         note("Playing ${album.title}${if (shuffle) " (shuffled)" else ""}")
         broadcastState()
+        broadcast(recordLine())
         broadcastHome()
     }
 
@@ -417,9 +432,11 @@ object DemoTv {
         synchronized(this) {
             mode = Mode.Browsing
             playing = false
+            recordOn = false
         }
         note("Player closed")
         broadcastState()
+        broadcast(recordLine())
         broadcastHome()
     }
 
@@ -453,7 +470,11 @@ object DemoTv {
     private fun advanceIfEnded() {
         val ended = synchronized(this) {
             if (mode != Mode.Music || !playing || position() < durationMs()) return@synchronized false
-            if (songIndex + 1 < songs.size) {
+            if (recordOn && songIndex == recordHalf() - 1) {
+                playing = false
+                setPosition(durationMs())
+                recordAwaiting = true
+            } else if (songIndex + 1 < songs.size) {
                 songIndex++
                 setPosition(0L)
             } else {
@@ -462,7 +483,24 @@ object DemoTv {
             }
             true
         }
-        if (ended) broadcastState()
+        if (ended) {
+            broadcastState()
+            broadcast(recordLine())
+        }
+    }
+
+    /** fork:side-a-side-b - the phone's Turn it over: side B plays from its first track. */
+    private fun flip() {
+        synchronized(this) {
+            if (!recordAwaiting) return
+            recordAwaiting = false
+            songIndex = recordHalf()
+            playing = true
+            setPosition(0L)
+        }
+        note("Turned the record over")
+        broadcastState()
+        broadcast(recordLine())
     }
 
     // ------------------------------------------------------------------------------------------ The protocol
@@ -860,8 +898,10 @@ object DemoTv {
                     send(sourcesLine(complete = true))
                     send(shelvesLine())
                     send(homeLine())
+                    send(recordLine())
                     send("WAKE $DEMO_MAC $HOST")
                 }
+                "FLIP" -> flip()
                 "KEY" -> onKey(parts.getOrElse(1) { "" })
                 "TEXT" -> note("Typed \"${RemoteProtocol.decode(parts.getOrElse(1) { "" })}\"")
                 "SEEK" -> {

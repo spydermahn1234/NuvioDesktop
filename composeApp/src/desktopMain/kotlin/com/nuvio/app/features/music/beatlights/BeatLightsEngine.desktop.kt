@@ -109,6 +109,13 @@ object BeatLightsEngine {
             return IDLE_MS
         }
         val player = MusicPlayback.player.state.value
+        // fork:side-a-side-b - a record waiting to be turned over: the lights breathe slowly instead of flashing.
+        if (BeatLightsRules.breathes(player.record)) {
+            cursor.reset()
+            breathe(settings)
+            return BREATH_LOOK_MS
+        }
+        breathFromNanos = 0L
         val live = TrackMapLive.state.value
         val map = live?.takeIf { it.loadId == player.loadId }?.map
         val playing = player.playWhenReady && !player.isLoading && player.track != null
@@ -157,6 +164,22 @@ object BeatLightsEngine {
         reportFromTrackMs = playhead
         reportFromNanos = now
         fired = 0; sent.set(0); answered.set(0); goveeSent.set(0); cursor.jumps = 0
+    }
+
+    // fork:side-a-side-b - when the breathing started (0 while it isn't), and how often it sets the level.
+    private const val BREATH_LOOK_MS = 200L
+    private var breathFromNanos = 0L
+
+    /** One step of the breath: the WiZ bulb and the Govee lights between the resting and the flash brightness. */
+    private fun breathe(settings: BeatLightsSettings) {
+        val now = System.nanoTime()
+        if (breathFromNanos == 0L) breathFromNanos = now
+        val level = BeatLightsRules.breathPercent((now - breathFromNanos) / 1_000_000L, settings.restPercent, settings.flashPercent)
+        if (settings.hasWiz) send(settings.wizAddress, BeatLightsRules.wizBrightness(level))
+        if (settings.goveeLights.isEmpty()) return
+        holdGovee(settings)
+        goveeFrame = BeatLightsRules.goveeWhite(255 * level / 100)
+        keepGovee(now)
     }
 
     // Swap: whether the next hit turns the light on.

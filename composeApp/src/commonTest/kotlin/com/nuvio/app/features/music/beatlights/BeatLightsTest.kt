@@ -1,5 +1,8 @@
 package com.nuvio.app.features.music.beatlights
 
+import com.nuvio.app.features.music.record.RecordPlayState
+import com.nuvio.app.features.music.record.RecordSide
+import com.nuvio.app.features.music.record.RecordSides
 import com.nuvio.app.features.music.visualiser.BeatGrid
 import com.nuvio.app.features.music.visualiser.MAP_BANDS
 import com.nuvio.app.features.music.visualiser.MAP_FRAME_MS
@@ -205,5 +208,24 @@ class BeatLightsTest {
             BeatLightsRules.remoteStatus(BeatLightsSettings(enabled = false, goveeFound = listOf(light), goveeOn = setOf("A")), "LOUNGE PC"),
         )
         assertEquals("NUVIO_BEAT_LIGHTS on=1 ready=0 name=PC", BeatLightsRules.remoteStatus(BeatLightsSettings(enabled = true), "PC"))
+    }
+
+    @Test
+    fun aWaitingRecordBreathesOnceEverySixSeconds() {
+        assertEquals(10, BeatLightsRules.breathPercent(0L, 10, 100))
+        assertEquals(55, BeatLightsRules.breathPercent(1_500L, 10, 100))
+        assertEquals(100, BeatLightsRules.breathPercent(3_000L, 10, 100))
+        assertEquals(55, BeatLightsRules.breathPercent(4_500L, 10, 100))
+        assertEquals(10, BeatLightsRules.breathPercent(BeatLightsRules.BREATH_MS, 10, 100))
+        for (ms in 0L..12_000L step 250L) assertTrue(BeatLightsRules.breathPercent(ms, 20, 80) in 20..80, "$ms")
+    }
+
+    @Test
+    fun onlyARecordWaitingToBeTurnedOverBreathes() {
+        val sides = RecordSides(listOf(RecordSide('A', listOf(0)), RecordSide('B', listOf(1))), fromVinyl = false)
+        assertFalse(BeatLightsRules.breathes(null))
+        assertFalse(BeatLightsRules.breathes(RecordPlayState(sides)))
+        assertFalse(BeatLightsRules.breathes(RecordPlayState(sides, side = 1)))
+        assertTrue(BeatLightsRules.breathes(RecordPlayState(sides, awaitingFlip = true)))
     }
 }

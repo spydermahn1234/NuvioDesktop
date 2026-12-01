@@ -168,6 +168,8 @@ sealed interface ServerLine {
     data class Seats(val info: SeatsInfo?) : ServerLine
     /** fork:intermission - a film's interval while its countdown runs on the TV (IntermissionLines); null when none. */
     data class Intermission(val info: IntermissionInfo?) : ServerLine
+    /** fork:side-a-side-b - an album playing as a record on the TV (RecordLines); null when none. */
+    data class Record(val info: RecordInfo?) : ServerLine
     /** The PC's quick settings (QuickSettings.kt), when asked with QUICK and again whenever one changes. */
     data class Quick(val settings: QuickSettings) : ServerLine
     data object Other : ServerLine
@@ -203,6 +205,7 @@ sealed interface ServerLine {
                 "ALONG" -> LibraryLines.parseAlong(line) ?: Other
                 "SEATS" -> LibraryLines.parseSeats(line) ?: Other // fork:auditorium seat
                 "INTERMISSION" -> IntermissionLines.parse(line, nowMs) ?: Other // fork:intermission
+                "RECORD" -> RecordLines.parse(line) ?: Other // fork:side-a-side-b
                 "QUICK" -> QuickLines.parse(line) ?: Other
                 "WAKE" -> Wake(
                     macs = parts.getOrNull(1)?.takeUnless { it == "-" }?.split(',')?.filter { WakeOnLan.macBytes(it) != null }.orEmpty(),
@@ -401,6 +404,8 @@ class RemoteSession private constructor(private val socket: Socket) : AutoClosea
 
     /** fork:intermission - end the film's interval now (the card's Back now). */
     fun backNow() = send("BACK_NOW")
+    /** fork:side-a-side-b - turn the record over (Turn it over, while the TV waits at the end of a side). */
+    fun flip() = send("FLIP")
 
     /** The shelf home (v3 phase 9): along the row, a card of it (from 0), another row, and its four buttons. */
     fun homeMove(delta: Int) = send("HOME_DO move $delta")

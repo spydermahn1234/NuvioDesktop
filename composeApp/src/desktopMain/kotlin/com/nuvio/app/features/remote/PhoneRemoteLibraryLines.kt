@@ -410,6 +410,18 @@ internal object PhoneRemoteLibraryLines {
         return listOf("INTERMISSION", "1", request.remainingMs.coerceIn(0L, total).toString(), total.toString(), text(request.title))
             .joinToString(" ")
     }
+
+    /**
+     * fork:side-a-side-b: `RECORD 1 <side> <awaiting> <title>` while an album plays as a record (the side's letter,
+     * 1 while it waits to be turned over, the album), else `RECORD 0`. Sent on change; the phone answers `FLIP`.
+     */
+    fun recordLine(state: com.nuvio.app.features.music.MusicPlayerState): String {
+        val record = state.record ?: return "RECORD 0"
+        if (state.track == null) return "RECORD 0"
+        val letter = record.sides.sides.getOrNull(record.side)?.letter ?: return "RECORD 0"
+        return listOf("RECORD", "1", letter.toString(), if (record.awaitingFlip) "1" else "0", text(state.album?.title))
+            .joinToString(" ")
+    }
     private const val MAX_SEAT_COLS = 80
 
     /**

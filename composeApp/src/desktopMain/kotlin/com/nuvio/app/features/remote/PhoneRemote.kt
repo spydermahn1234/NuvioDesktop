@@ -91,6 +91,7 @@ internal object PhoneRemote {
     private var alongWatch: Job? = null // fork:watch-along
     private var seatsWatch: Job? = null // fork:auditorium seat
     private var intermissionWatch: Job? = null // fork:intermission
+    private var recordWatch: Job? = null // fork:side-a-side-b
     private var quickWatch: Job? = null // fork:phone-remote quick settings
 
     @Synchronized
@@ -173,6 +174,7 @@ internal object PhoneRemote {
         watchAlong(created)
         watchSeats(created) // fork:auditorium seat
         watchIntermission(created) // fork:intermission
+        watchRecord(created) // fork:side-a-side-b
         watchQuick(created)
         _state.update { it.copy(listening = created.port != null, port = created.port, addresses = localAddresses()) }
     }
@@ -198,6 +200,8 @@ internal object PhoneRemote {
         seatsWatch = null
         intermissionWatch?.cancel() // fork:intermission
         intermissionWatch = null
+        recordWatch?.cancel() // fork:side-a-side-b
+        recordWatch = null
         quickWatch?.cancel()
         quickWatch = null
         server?.stop()
@@ -323,6 +327,9 @@ internal object PhoneRemote {
         }
         override fun onBackNow() { // fork:intermission
             mainScope.launch { com.nuvio.app.features.preroll.intermission.IntermissionController.backNow() }
+        }
+        override fun onFlip() { // fork:side-a-side-b
+            mainScope.launch { MusicPlayback.player.flip() }
         }
         override fun onTonight(action: RemoteTonightAction, number: Int) {
             mainScope.launch {
@@ -552,6 +559,16 @@ internal object PhoneRemote {
                 .map(PhoneRemoteLibraryLines::intermissionLine)
                 .distinctUntilChanged()
                 .collect(target::publishIntermission)
+        }
+    }
+
+    /** fork:side-a-side-b: the record's side and whether it waits to be turned over, for the phone's Turn it over. */
+    private fun watchRecord(target: PhoneRemoteServer) {
+        recordWatch?.cancel()
+        // Read here, on the caller's (main) thread: the music player is created on first use.
+        val musicState = MusicPlayback.player.state
+        recordWatch = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            musicState.map(PhoneRemoteLibraryLines::recordLine).distinctUntilChanged().collect(target::publishRecord)
         }
     }
 

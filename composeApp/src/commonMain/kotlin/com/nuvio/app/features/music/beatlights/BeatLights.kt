@@ -10,7 +10,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import com.nuvio.app.features.music.record.RecordPlayState
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /*
  * fork:beat-lights - flash a light on the music's kick drum (or every beat, or only beat one of each bar). Nothing here
@@ -149,6 +153,18 @@ internal object BeatLightsRules {
     /** Where the song is now: the last reported position carried on by the clock while it plays (at most [CARRY_MS]). */
     fun playheadMs(reportedMs: Long, msSinceReport: Long, playing: Boolean): Long =
         if (playing) reportedMs + msSinceReport.coerceIn(0L, CARRY_MS) else reportedMs
+
+    /** fork:side-a-side-b: one slow breath of the lights, while a record waits to be turned over. */
+    const val BREATH_MS = 6_000L
+
+    /** The level [elapsedMs] into the wait: a sine from [low] up to [high] (half way through a breath) and back. */
+    fun breathPercent(elapsedMs: Long, low: Int, high: Int): Int {
+        val phase = elapsedMs.mod(BREATH_MS).toDouble() / BREATH_MS
+        return (low + (high - low) * (1.0 - cos(2.0 * PI * phase)) / 2.0).roundToInt()
+    }
+
+    /** fork:side-a-side-b: the lights breathe only while a record waits at the end of a side, never otherwise. */
+    fun breathes(record: RecordPlayState?): Boolean = record?.awaitingFlip == true
 
     /** The WiZ command that sets the bulb on at [percent] brightness. */
     fun wizBrightness(percent: Int): String =
