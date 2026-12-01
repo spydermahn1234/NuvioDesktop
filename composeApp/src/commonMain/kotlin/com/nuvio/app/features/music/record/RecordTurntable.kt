@@ -117,7 +117,7 @@ fun RecordTurntable(
                     NuvioAsyncImage(coverUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) // keeps the words readable
                 }
-                Text(labelText, Modifier.padding(horizontal = size * 0.035f), Color(0xFFF4EBDD), 7.sp, fontFamily = FontFamily.Serif,
+                Text(labelText, Modifier.padding(horizontal = size * 0.035f), color = Color(0xFFF4EBDD), fontSize = 7.sp, fontFamily = FontFamily.Serif,
                     lineHeight = 8.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 Box(Modifier.size(size * 0.013f).clip(CircleShape).background(Color(0xFFD9DBE1))) // spindle
             }
