@@ -671,6 +671,15 @@ Settings > Pre-show > Intermission on (off until switched on).
 - [ ] Back on the INTERMISSION card (remote, keyboard or the HUD's back arrow) brings the film back early without leaving the player
 - [ ] (must) During the interval the phone's Remote tab shows the countdown card with the film's title, Back now on it plays the film on at once, and the card goes when the interval ends
 
+## Side A, side B (Dec 1)
+
+Settings > Music > Play albums as records on (off until switched on), Crackle on under it.
+
+- [ ] (must) Play as a record on an album (album page button, or the album's menu): the Stage shows the turntable with the sleeve in place of the CD case, the record drops and the needle lands with a quiet crackle, and the label reads "SIDE A · 1. <song>" and turns with the music
+- [ ] (must) At the end of side A the music stops, the needle lifts with a click and the "Turn it over" card waits (Next on the last song of a side waits too); OK turns it over and side B plays from its first song
+- [ ] (must) While the record waits, Nuvio Remote's music screen shows Turn it over · Side B and tapping it plays side B on the TV; with beat lights on, the bulbs breathe slowly while it waits and flash on the beat again once side B plays
+- [ ] An album with a vinyl release on MusicBrainz turns to side B (and C, D on a double album) at the song where that record's side starts on its MusicBrainz track list; an album with none is split in two by length
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

@@ -70,6 +70,10 @@ queue, and can "sleep" to try Wake. A strip shows what it was sent. This is for 
 - **Intermission** (with Settings > Pre-show > Intermission on, on the TV): while a long film's interval counts down,
   the Remote tab shows its card with the film's title, the countdown and a big **Back now** that plays the film on at
   once. The card goes when the interval ends.
+- **Turn it over** (with Settings > Music > Play albums as records on, on the TV): when an album playing as a record
+  reaches the end of a side, the music screen shows a **Turn it over · Side B** button above its shuffle and repeat
+  keys; tapping it turns the record over on the TV (as OK on the TV's Turn it over card does) and it goes as soon as
+  the next side plays. The demo TV never plays albums as records, so it never shows the button.
 
 **Watch tab**
 - **Continue watching** from the PC. **Resume** plays it on the TV straight away, from the same source and the same
@@ -154,6 +158,7 @@ source lines are built in `PhoneRemoteLibraryLines.kt` and answered in `PhoneRem
 | Watch-along | (none) | `ALONG 0` or `ALONG 1 <status> <title> <total> <fromAi> <moments> <people>` (after `SUBSCRIBE`, when a new note or person is reached; never anything ahead of the film) |
 | Auditorium seat | `PICK_SEAT <row> <col>` or `PICK_SEAT back` | `SEATS 0` or `SEATS 1 <title> <row> <col> <rows>` (after `SUBSCRIBE`, while the hall's doors are open; rows front first as `first,pattern`, `.` aisle, `o` free, `x` taken) |
 | Intermission | `BACK_NOW` (the card's Back now) | `INTERMISSION 0` or `INTERMISSION 1 <remainingMs> <totalMs> <title>` (after `SUBSCRIBE`, when a film's interval starts and ends; the phone counts down by itself) |
+| Side A, side B | `FLIP` (Turn it over) | `RECORD 0` or `RECORD 1 <side> <awaiting> <title>` (after `SUBSCRIBE`, whenever it changes: the side's letter, 1 while it waits to be turned over, the album) |
 | Quick settings | `QUICK`, `QUICK_SET <key> <value>` (keys: binge, skip_intro, subs, trailers, auditorium, lights, lights_start, dim) | `QUICK <key=value;...> <subtitle choices>` (when asked, then whenever one changes while the sheet has been opened) |
 | Long-press menus | `MENU`, `DO` | `MENU`, `DONE`, `PLAYLISTS`, `RECAP` |
 | Links | `OPEN` | `OPENING`, `CANT_OPEN` |

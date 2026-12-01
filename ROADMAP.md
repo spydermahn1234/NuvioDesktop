@@ -204,7 +204,7 @@ Defaults as built (Nov 29): before 1950 gets the Technicolor ident; no year, no 
 
 ## 7. Side A, side B
 
-- [ ] Done
+- [x] Done
 
 **Why:** the Music tab plays albums gaplessly but treats them like playlists. Make an album an occasion, the way
 vinyl was.
@@ -218,6 +218,10 @@ With beat lights on, the bulbs breathe slowly while the record is being turned.
 
 **Decided:** switch in Settings > Music > **Play albums as records** (off; the menu item shows only when on).
 Crackle is generated, quiet, and can be switched off. No auto-flip in v1: the pause is the point.
+Defaults as built (Dec 1): sides from the album's first vinyl release on MusicBrainz, else split in two by length;
+Next on a side's last song also waits, and Play (or OK, or the phone) turns it over; Shuffle and Repeat all are
+ignored while a record plays; the menu item is in the album menus on the music home and the artist page, plus a button
+on the album page.
 
 **Phases:**
 1. `RecordSideRules`: sides from a MusicBrainz medium/track list, fallback split, with tests. 2. MusicBrainz lookup
