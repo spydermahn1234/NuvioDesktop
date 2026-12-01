@@ -415,6 +415,11 @@
 - **Who made it (and the song writers and producers) found nothing for almost every album** - two faults. (1) The lookup asked MusicBrainz for the recordings' relationships with the wrong option (`recording-rels`; a release lookup needs `recording-level-rels`), so it got no per-song credits at all, only the few album-wide ones (a mastering credit, say), which is why The Slim Shady LP showed no writers or producers. (2) It only looked at the first edition listed and then remembered "no credits" for 30 days. It now asks correctly, goes through up to five editions until one has per-song credits (keeping the biggest answer otherwise), and everything already kept is looked up again (credits are kept under a new key, `people3`, and the song-credit cache under `tcred3`). Checked by hand against the live MusicBrainz answer for The Slim Shady LP (writers Eminem, Dr. Dre, Jeff and Mark Bass, Royce da 5'9"; producers Eminem, Jeff and Mark Bass, DJ Head; engineer and mix credits); not yet looked at on the HTPC.
 - **Your history counted every version of a song as one** - playing Virtual Insanity once also marked its Salaam Remi remix and its live take as played (and counted three plays). Songs are now told apart by their whole title, so each remix, live take or demo has its own count. The plain song keeps the plays it already had; the versions start from zero.
 
+### Fixed
+
+- **Latin American Spanish Audio** - with Latin American Spanish (or Brazilian Portuguese) as the preferred audio language, a release carrying both Spanish dubs no longer starts in European Spanish when its tracks are tagged only "Spanish" and just the track name says which is which, and a Latin American track picked by hand is kept when you come back to the episode. Not yet tried.
+- **Player Badges From Addon Packs** - with Show in player on, the player now also matches the badge pack against the playing stream's own name and description, as the stream list does, for whatever the decoder cannot tell (as upstream does). Packs built for AIOStreams' hidden markers, such as kingsizew's colored outline badges, now show in the player instead of falling back to plain text. Not yet tried.
+
 ## 1.17.0 - 2026-11-27
 
 ### Added
