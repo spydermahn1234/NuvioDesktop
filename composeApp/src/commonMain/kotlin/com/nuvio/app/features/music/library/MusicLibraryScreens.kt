@@ -457,6 +457,17 @@ fun MusicArtistScreen(
             onPlayRelease = { release, shuffled -> startPlayback(release, shuffled) },
             onQueueRelease = { queueRelease(it) },
             onPlayNextRelease = { queueRelease(it, next = true) },
+            // fork:side-a-side-b - the release menu's Play as a record (shown only with the setting on).
+            onRecordRelease = { release ->
+                scope.launch {
+                    val album = albumOf(release)
+                    if (album == null) {
+                        playNotice = "Couldn't open ${release.title}."
+                    } else {
+                        com.nuvio.app.features.music.record.RecordPlay.start(album)
+                    }
+                }
+            },
             onOpenAlbumId = onAlbumClick,
             modifier = Modifier.fillMaxSize(),
         )

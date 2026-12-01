@@ -188,6 +188,8 @@ internal fun ArtistStage(
     /** fork:music-menu - opens an album page by its id (a song's album). */
     onOpenAlbumId: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** fork:side-a-side-b - plays the release as a record (the menu offers it only with the setting on). */
+    onRecordRelease: ((LibraryRelease) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.nuvio.colors
     val catalog = remember { defaultMusicCatalog() }
@@ -267,6 +269,7 @@ internal fun ArtistStage(
         open = onOpen,
         info = onInfo,
         playable = { it.isPlayable || it.key in addonKeys },
+        record = onRecordRelease, // fork:side-a-side-b
     )
 
     var lens by rememberSaveable(artist.id) { mutableStateOf(ArtistLens.Essentials) }
@@ -1282,6 +1285,8 @@ internal class ReleaseMenuActions(
     val open: (LibraryRelease) -> Unit,
     val info: (LibraryRelease) -> Unit,
     val playable: (LibraryRelease) -> Boolean,
+    /** fork:side-a-side-b - Play as a record; null leaves it out of the menu. */
+    val record: ((LibraryRelease) -> Unit)? = null,
 )
 
 private fun songMenu(row: EssentialRow, actions: SongMenuActions): List<PosterZoomOverlayAction> = listOf(
@@ -1302,9 +1307,12 @@ private fun songMenu(row: EssentialRow, actions: SongMenuActions): List<PosterZo
 
 private fun releaseMenu(release: LibraryRelease, actions: ReleaseMenuActions): List<PosterZoomOverlayAction> {
     val plays = actions.playable(release)
-    return listOf(
+    // fork:side-a-side-b - Play as a record only with Settings > Music > Play albums as records on.
+    val record = actions.record?.takeIf { com.nuvio.app.features.music.record.RecordSettingsRepository.state.value.enabled }
+    return listOfNotNull(
         PosterZoomOverlayAction(icon = Icons.Rounded.PlayArrow, label = "Play", onSelected = { actions.play(release, false) }, enabled = plays),
         PosterZoomOverlayAction(icon = Icons.Rounded.Shuffle, label = "Shuffle", onSelected = { actions.play(release, true) }, enabled = plays),
+        record?.let { start -> PosterZoomOverlayAction(icon = Icons.Rounded.Album, label = "Play as a record", onSelected = { start(release) }, enabled = plays) },
         PosterZoomOverlayAction(icon = Icons.Rounded.SkipNext, label = "Play next", onSelected = { actions.playNext(release) }, enabled = plays),
         PosterZoomOverlayAction(icon = Icons.Rounded.PlaylistAdd, label = "Add to queue", onSelected = { actions.queue(release) }, enabled = plays),
         PosterZoomOverlayAction(icon = Icons.Rounded.Album, label = "Open", onSelected = { actions.open(release) }, group = 1),

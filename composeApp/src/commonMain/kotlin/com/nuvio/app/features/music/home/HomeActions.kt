@@ -57,6 +57,8 @@ import com.nuvio.app.features.music.MusicArtistSummary
 import com.nuvio.app.features.music.MusicCatalog
 import com.nuvio.app.features.music.MusicItemMenu
 import com.nuvio.app.features.music.MusicPlaylistSummary
+import com.nuvio.app.features.music.record.RecordPlay // fork:side-a-side-b
+import com.nuvio.app.features.music.record.RecordSettingsRepository // fork:side-a-side-b
 import com.nuvio.app.features.music.loadArtistRadio
 import com.nuvio.app.features.music.loadPlaylistQueue
 import com.nuvio.app.features.music.loadSongRadio
@@ -81,8 +83,8 @@ import kotlinx.coroutines.launch
  * by the catalog for 30 minutes, and asked for as soon as the match settles).
  */
 
-/** How to start something: now, shuffled, after the song playing, or at the end of the queue. */
-internal enum class PlayHow { Now, Shuffled, Next, Queue }
+/** How to start something: now, shuffled, after the song playing, or at the end of the queue (or, an album, as a record). */
+internal enum class PlayHow { Now, Shuffled, Next, Queue, Record /* fork:side-a-side-b */ }
 
 /** Starts music for the first screen and opens pages; long jobs (opening albums, an artist page) run in [scope]. */
 internal class HomeRunner(
@@ -113,6 +115,7 @@ internal class HomeRunner(
             PlayHow.Shuffled -> player.play(album, shuffled = true)
             PlayHow.Next -> if (player.playNext(album)) NuvioToastController.show("Playing next: $label")
             PlayHow.Queue -> if (player.enqueue(album)) NuvioToastController.show("Queued $label")
+            PlayHow.Record -> RecordPlay.start(album) // fork:side-a-side-b
         }
     }
 
@@ -274,6 +277,9 @@ internal class HomeRunner(
     fun albumMenu(summary: MusicAlbumSummary): List<PosterZoomOverlayAction> = listOfNotNull(
         PosterZoomOverlayAction(Icons.Rounded.PlayArrow, "Play", onSelected = { album(summary.browseId, summary.title, PlayHow.Now) }),
         PosterZoomOverlayAction(Icons.Rounded.Shuffle, "Shuffle", onSelected = { album(summary.browseId, summary.title, PlayHow.Shuffled) }),
+        // fork:side-a-side-b - only with Settings > Music > Play albums as records on.
+        if (!RecordSettingsRepository.state.value.enabled) null
+        else PosterZoomOverlayAction(Icons.Rounded.Album, "Play as a record", onSelected = { album(summary.browseId, summary.title, PlayHow.Record) }),
         PosterZoomOverlayAction(Icons.Rounded.SkipNext, "Play next", onSelected = { album(summary.browseId, summary.title, PlayHow.Next) }),
         PosterZoomOverlayAction(Icons.Rounded.PlaylistAdd, "Add to queue", onSelected = { album(summary.browseId, summary.title, PlayHow.Queue) }),
         PosterZoomOverlayAction(Icons.Rounded.Album, "Open", onSelected = { openAlbum(summary.browseId) }, group = 1),

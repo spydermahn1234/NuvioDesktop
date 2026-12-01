@@ -2984,6 +2984,9 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("music-pause-for-trailers", resolve(Res.string.settings_music_pause_for_trailers), resolve(Res.string.settings_music_pause_for_trailers_description), resolve(Res.string.settings_music_section_playback)),
             PlaybackSearchRow("music-resume-after-playback", resolve(Res.string.settings_music_resume_after_playback), resolve(Res.string.settings_music_resume_after_playback_description), resolve(Res.string.settings_music_section_playback)),
             PlaybackSearchRow("music-skip-non-music", resolve(Res.string.settings_music_skip_non_music), resolve(Res.string.settings_music_skip_non_music_description), resolve(Res.string.settings_music_section_playback)),
+            // fork:side-a-side-b
+            PlaybackSearchRow("record-play", "Play albums as records", RECORD_PLAY_DESCRIPTION, RECORD_SECTION),
+            PlaybackSearchRow("record-crackle", "Crackle", RECORD_CRACKLE_DESCRIPTION, RECORD_SECTION), // fork:side-a-side-b
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Music,

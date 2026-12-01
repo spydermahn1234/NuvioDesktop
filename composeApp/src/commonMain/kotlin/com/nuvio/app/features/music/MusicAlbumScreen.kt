@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Album // fork:side-a-side-b
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Headphones
@@ -237,6 +238,7 @@ private fun AlbumContent(
 ) {
     val colors = MaterialTheme.nuvio.colors
     val state by player.state.collectAsStateWithLifecycle()
+    val recordOn = com.nuvio.app.features.music.record.RecordSettingsRepository.state.collectAsStateWithLifecycle().value.enabled // fork:side-a-side-b
     var chosenMode by rememberSaveable(album.browseId) { mutableStateOf(player.state.value.mode) }
     var descriptionOpen by rememberSaveable(album.browseId) { mutableStateOf(false) }
     var flipped by rememberSaveable(album.browseId) { mutableStateOf(false) }
@@ -393,6 +395,13 @@ private fun AlbumContent(
                     else if (!startsFresh) player.setShuffled(!state.shuffled)
                     else startAlbum(randomPlayableIndex(view), mode, shuffled = true)
                 },
+            ),
+            // fork:side-a-side-b - only with Settings > Music > Play albums as records on.
+            if (!recordOn) null else AlbumAction(
+                label = if (loaded && state.record != null) "Playing as a record" else "Play as a record",
+                icon = Icons.Rounded.Album,
+                active = loaded && state.record != null,
+                onClick = { if (canPlay) com.nuvio.app.features.music.record.RecordPlay.start(album) },
             ),
             AlbumAction("Audio", Icons.Rounded.Headphones, active = mode == MusicPlayMode.Audio, onClick = {
                 chosenMode = MusicPlayMode.Audio

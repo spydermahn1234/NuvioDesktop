@@ -66,6 +66,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.Key // fork:side-a-side-b
+import androidx.compose.ui.input.key.KeyEventType // fork:side-a-side-b
+import androidx.compose.ui.input.key.key // fork:side-a-side-b
+import androidx.compose.ui.input.key.type // fork:side-a-side-b
+import com.nuvio.app.features.music.record.RecordStage // fork:side-a-side-b
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableStateOf
@@ -313,7 +318,17 @@ private fun MusicNowPlayingScreen(
         modifier
             .background(Color.Black)
             .musicKeyboardRoot(trapFocus = true)
-            .onPreviewKeyEvent { inputTick++; false }
+            .onPreviewKeyEvent { event ->
+                inputTick++
+                // fork:side-a-side-b - OK / Enter turns the record over while the side has ended.
+                val ok = event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.DirectionCenter
+                if (ok && state.record?.awaitingFlip == true) {
+                    if (event.type == KeyEventType.KeyDown) player.flip()
+                    true
+                } else {
+                    false
+                }
+            }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -371,7 +386,20 @@ private fun MusicNowPlayingScreen(
                     ) {
                         StageLogo(identity?.logoUrl, identity?.name ?: primaryArtist, maxHeight = 104.dp, maxWidth = 280.dp, centred = true)
                         Spacer(Modifier.height(18.dp))
-                        MusicCdSleeve(
+                        // fork:side-a-side-b - a record on: the turntable takes the case's slot, at the same size.
+                        val record = state.record
+                        if (record != null) RecordStage(
+                            state = state,
+                            record = record,
+                            reduced = reduced,
+                            size = STAGE_CASE_SIZE,
+                            onFlip = player::flip,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .wrapContentWidth(Alignment.Start, unbounded = true)
+                                .padding(start = (STAGE_COLUMN_WIDTH - STAGE_CASE_SIZE) / 2)
+                                .onGloballyPositioned { caseTopPx = it.positionInRoot().y },
+                        ) else MusicCdSleeve(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .wrapContentWidth(Alignment.Start, unbounded = true)
