@@ -1,5 +1,6 @@
 package com.nuvio.app.features.music
 
+import com.nuvio.app.features.music.record.RecordSideRules
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import kotlinx.coroutines.CoroutineScope
@@ -388,5 +389,96 @@ class MusicPlayerTest {
         assertEquals("id2", p.state.value.track?.videoId)
         p.onSurfaceEnded()
         assertEquals("id1", p.state.value.track?.videoId)
+    }
+
+    // fork:side-a-side-b - an album played as a record: 2 + 2 tracks (equal lengths split after track 2).
+    private fun MusicPlayer.playRecord(n: Int = 4) = album(n).let { playAsRecord(it, RecordSideRules.split(it.tracks)) }
+
+    @Test
+    fun aRecordStopsAtTheEndOfSideAAndFlipPlaysSideB() {
+        val p = player(Fake())
+        p.playRecord()
+        assertEquals(0, p.state.value.record?.side)
+        p.playing(199_000L)
+        p.onSurfaceEnded()
+        assertEquals("id2", p.state.value.track?.videoId)
+        p.playing(199_000L)
+        p.onSurfaceEnded()
+        val s = p.state.value
+        assertEquals("id2", s.track?.videoId)
+        assertEquals(true, s.record?.awaitingFlip)
+        assertFalse(s.playWhenReady)
+        p.flip()
+        val b = p.state.value
+        assertEquals("id3", b.track?.videoId)
+        assertEquals(1, b.record?.side)
+        assertEquals(false, b.record?.awaitingFlip)
+        assertTrue(b.playWhenReady)
+    }
+
+    @Test
+    fun resumeAndPlayPauseTurnTheRecordOver() {
+        val p = player(Fake())
+        p.playRecord()
+        p.jumpTo(1)
+        p.playing(199_000L)
+        p.onSurfaceEnded()
+        p.resume()
+        assertEquals("id3", p.state.value.track?.videoId)
+        val q = player(Fake())
+        q.playRecord()
+        q.jumpTo(1)
+        q.playing(199_000L)
+        q.onSurfaceEnded()
+        q.togglePlayback()
+        assertEquals("id3", q.state.value.track?.videoId)
+        assertEquals(1, q.state.value.record?.side)
+    }
+
+    @Test
+    fun nextAtTheEndOfASideWaitsForTheFlip() {
+        val p = player(Fake())
+        p.playRecord()
+        p.next()
+        assertEquals("id2", p.state.value.track?.videoId)
+        p.next()
+        assertEquals("id2", p.state.value.track?.videoId)
+        assertEquals(true, p.state.value.record?.awaitingFlip)
+        assertFalse(p.state.value.playWhenReady)
+    }
+
+    @Test
+    fun playingAnAlbumClearsTheRecord() {
+        val p = player(Fake())
+        p.playRecord()
+        assertNotNull(p.state.value.record)
+        p.play(album(4))
+        assertNull(p.state.value.record)
+        p.next()
+        p.next()
+        assertEquals("id3", p.state.value.track?.videoId)
+    }
+
+    @Test
+    fun nothingIsQueuedGaplesslyAcrossTheSideBreak() {
+        val p = player(Fake())
+        p.playRecord()
+        assertNotNull(p.state.value.gaplessNext)
+        p.jumpTo(1)
+        assertNull(p.state.value.gaplessNext)
+    }
+
+    @Test
+    fun theLastSideEndingStopsTheRecordEvenOnRepeatAll() {
+        val p = player(Fake())
+        p.playRecord()
+        p.setRepeat(MusicRepeat.All)
+        p.setShuffled(true)
+        assertFalse(p.state.value.shuffled)
+        p.jumpTo(3)
+        p.playing(199_000L)
+        p.onSurfaceEnded()
+        assertFalse(p.state.value.isActive)
+        assertNull(p.state.value.record)
     }
 }

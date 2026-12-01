@@ -11,6 +11,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.music.library.MusicLibraryRepository
+import com.nuvio.app.features.music.record.RecordPlayState
+import com.nuvio.app.features.music.record.RecordSideRules
+import com.nuvio.app.features.music.record.RecordSides
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +76,8 @@ data class MusicPlayerState(
     val gaplessNext: TrailerPlaybackSource? = null,
     /** fork:gapless - the [loadId] that the player moved on to by itself (the queued track): the surface does not reopen it. */
     val continuedLoadId: Long = -1L,
+    /** fork:side-a-side-b - the album playing as a record (see [MusicPlayer.playAsRecord]); null for every other play. */
+    val record: RecordPlayState? = null,
 ) {
     val isActive: Boolean get() = track != null
     val isPlaying: Boolean get() = isActive && playWhenReady && !isLoading
@@ -149,6 +154,9 @@ class MusicPlayer(
 
     private val cache = HashMap<String, Cached>()
 
+    /** fork:side-a-side-b - the queue [MusicPlayerState.record] belongs to; any other queue shown drops the record. */
+    private var recordQueue: MusicQueue? = null
+
     // region requests
 
     /**
@@ -169,6 +177,38 @@ class MusicPlayer(
         launchAlbum(album, trackIndex, mode, shuffled, seed, startPositionMs)
     }
 
+    /**
+     * fork:side-a-side-b - plays [album] in order from side A as a record: it stops at the end of each side, waiting
+     * for [flip]. Shuffle is off and Repeat all does not start it over.
+     */
+    fun playAsRecord(album: MusicAlbum, sides: RecordSides) {
+        if (album.tracks.isEmpty()) return
+        following = emptyList()
+        launchAlbum(album, 0, _state.value.mode, shuffled = false, seed = now(), record = RecordPlayState(sides))
+    }
+
+    /** fork:side-a-side-b - turns the record over: the next side plays from its first track. */
+    fun flip() {
+        val q = queue ?: return
+        if (_state.value.record?.awaitingFlip != true) return
+        launchRequest {
+            startOnShow = true
+            _state.update { it.copy(record = it.record?.copy(awaitingFlip = false), isLoading = true) }
+            advanceFrom(q)
+        }
+    }
+
+    /** fork:side-a-side-b - the side is over: the record waits, paused, to be turned over. */
+    private fun awaitFlip() {
+        request?.cancel()
+        dropGapless()
+        _state.update { it.copy(record = it.record?.copy(awaitingFlip = true), playWhenReady = false, isLoading = false) }
+    }
+
+    /** fork:side-a-side-b - true when a record plays and [trackIndex] is the last track of a side with another after it. */
+    private fun MusicPlayerState.atSideBreak(): Boolean =
+        record?.let { RecordSideRules.breakAfter(it.sides, trackIndex) } == true
+
     private fun launchAlbum(
         album: MusicAlbum,
         trackIndex: Int,
@@ -176,6 +216,7 @@ class MusicPlayer(
         shuffled: Boolean,
         seed: Long,
         startPositionMs: Long = 0L,
+        record: RecordPlayState? = null,
     ) {
         launchRequest {
             val requested = trackIndex.coerceIn(0, album.tracks.size - 1)
@@ -206,6 +247,10 @@ class MusicPlayer(
                 return@launchRequest
             }
             queue = fresh
+            if (record != null) {
+                recordQueue = fresh
+                _state.update { it.copy(record = record) }
+            }
             val start = if (found.index == requested) startPositionMs.coerceAtLeast(0L) else 0L
             show(
                 fresh, found, startPositionMs = start, skipped = found.skipped.size,
@@ -247,6 +292,10 @@ class MusicPlayer(
 
     fun next() {
         val q = queue ?: return
+        if (_state.value.record != null && _state.value.atSideBreak()) {
+            awaitFlip()
+            return
+        }
         launchRequest {
             _state.update { it.copy(isLoading = true) }
             advanceFrom(q)
@@ -344,6 +393,7 @@ class MusicPlayer(
 
     fun setShuffled(on: Boolean) {
         val q = queue ?: return
+        if (_state.value.record != null) return
         q.setShuffled(on)
         _state.update { it.copy(shuffled = on, hasNext = q.upNext.isNotEmpty() || following.isNotEmpty()) }
         prefetchNext(q)
@@ -425,10 +475,18 @@ class MusicPlayer(
     }
 
     fun resume() {
+        if (_state.value.record?.awaitingFlip == true) {
+            flip()
+            return
+        }
         _state.update { if (it.isActive) it.copy(playWhenReady = true) else it }
     }
 
     fun togglePlayback() {
+        if (_state.value.record?.awaitingFlip == true) {
+            flip()
+            return
+        }
         if (_state.value.playWhenReady) pause() else resume()
     }
 
@@ -547,6 +605,7 @@ class MusicPlayer(
         request?.cancel()
         prefetch?.cancel()
         queue = null
+        recordQueue = null
         following = emptyList()
         cache.clear()
         gaplessCandidate = null
@@ -673,6 +732,10 @@ class MusicPlayer(
             _state.update { it.copy(startPositionMs = 0L, loadId = ++loadCounter, isLoading = true) }
             return
         }
+        if (current.record != null && current.atSideBreak()) {
+            awaitFlip()
+            return
+        }
         launchRequest {
             _state.update { it.copy(isLoading = true) }
             advanceFrom(q)
@@ -744,7 +807,7 @@ class MusicPlayer(
             return
         }
         // fork:music - Repeat all: the queue starts over from its first track instead of ending.
-        if (_state.value.repeat == MusicRepeat.All) {
+        if (_state.value.repeat == MusicRepeat.All && _state.value.record == null) {
             val again = q.jumpTo(0) { track -> resolve(track, q.album, q.mode) }
             if (again != null) {
                 show(q, again, startPositionMs = 0L, skipped = again.skipped.size, notice = notice)
@@ -777,8 +840,14 @@ class MusicPlayer(
         val start = startOnShow
         startOnShow = false
         val newLoadId = ++loadCounter
+        // fork:side-a-side-b - another queue drops the record; on the record's own queue the side follows the track.
+        val record = _state.value.record?.let { r ->
+            if (q !== recordQueue) null
+            else r.copy(side = RecordSideRules.sideOf(r.sides, found.index) ?: r.side, awaitingFlip = false)
+        }
         _state.update {
             it.copy(
+                record = record,
                 continuedLoadId = if (continued) newLoadId else it.continuedLoadId,
                 playWhenReady = it.playWhenReady || start,
                 album = q.album,
@@ -885,6 +954,7 @@ class MusicPlayer(
     private fun canFollowGaplessly(q: MusicQueue, next: MusicResolution.Playable): Boolean {
         val now = _state.value
         if (q.mode != MusicPlayMode.Audio || now.videoCutPlaying || now.repeat == MusicRepeat.One) return false
+        if (now.record != null && now.atSideBreak()) return false
         val source = next.source
         if (!source.audioUrl.isNullOrBlank()) return false
         if ("/manifest/" in source.videoUrl || ".m3u8" in source.videoUrl) return false
