@@ -669,6 +669,7 @@ Settings > Pre-show > Intermission on (off until switched on).
 - [ ] OK on the "Intermission coming up" pill skips the interval and the film plays straight on
 - [ ] With The Auditorium on, the curtains close for the interval and the interval tune plays, then the curtains reopen and the film carries on
 - [ ] Back on the INTERMISSION card (remote, keyboard or the HUD's back arrow) brings the film back early without leaving the player
+- [ ] (must) During the interval the phone's Remote tab shows the countdown card with the film's title, Back now on it plays the film on at once, and the card goes when the interval ends
 
 # Archived (not testing)
 

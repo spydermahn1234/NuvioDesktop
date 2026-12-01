@@ -214,6 +214,9 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
     }
     // The next film or album opens on what is playing, not on a pad left up from the last one.
     LaunchedEffect(showing) { if (showing == Showing.Browsing) padOverPlaying = false }
+    // fork:intermission - an interval starting opens on its card, not on a pad left up over the film.
+    val intermissionLive = state.intermission != null
+    LaunchedEffect(intermissionLive) { if (intermissionLive) padOverPlaying = false }
     // Each new source list opens as the list, even if the pad was chosen over the last one.
     var padOverSources by rememberSaveable { mutableStateOf(false) }
     val sourcesOpen = state.sources != null
@@ -241,6 +244,7 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
             status = when {
                 state.sources != null -> "Choosing a source"
                 state.seats != null -> "Choosing a seat" // fork:auditorium seat
+                state.intermission != null -> "Intermission" // fork:intermission
                 state.tonight != null -> "Choosing tonight"
                 state.liveTv != null && showing == Showing.Browsing -> "Live TV"
                 state.home != null && showing == Showing.Browsing -> "On the home"
@@ -313,6 +317,8 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
             sources != null && !padOverSources -> SourcesBody(sources, viewModel, onPad = { padOverSources = true })
             // fork:auditorium seat - only while the hall's doors are open (the TV clears it before the trailers).
             state.seats != null && !padOverSeats -> SeatsBody(state.seats, viewModel)
+            // fork:intermission - only while the TV's interval card is up; the header's tag still brings the pad up.
+            state.intermission != null && !padOverPlaying -> IntermissionBody(state.intermission, viewModel)
             // Only while nothing plays: once a card starts a film, the film screen takes over.
             tonight != null && showing == Showing.Browsing && !padOverTonight -> TonightBody(tonight, viewModel)
             state.liveTv != null && showing == Showing.Browsing && !padOverLiveTv -> LiveTvBody(state.liveTv, viewModel)

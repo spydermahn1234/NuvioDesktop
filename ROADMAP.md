@@ -103,7 +103,7 @@ Ends on a summary card. OK pauses, Left/Right steps, Back leaves. Nuvio Remote s
 
 ## 3. Intermission
 
-- [ ] Done
+- [x] Done
 
 **Why:** The Auditorium makes starting a film an event; long films have nothing in the middle. Old picture palaces
 had an interval.

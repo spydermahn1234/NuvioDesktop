@@ -67,6 +67,9 @@ queue, and can "sleep" to try Wake. A strip shows what it was sent. This is for 
   Dim) and, for Dim, a Dim to slider. They change the same settings as the TV's Settings pages, and the sheet follows
   the TV live: flip one on the TV and the phone's switch moves. An older Nuvio on the PC that has no quick settings
   is noticed after a few seconds, and the sheet says to update it.
+- **Intermission** (with Settings > Pre-show > Intermission on, on the TV): while a long film's interval counts down,
+  the Remote tab shows its card with the film's title, the countdown and a big **Back now** that plays the film on at
+  once. The card goes when the interval ends.
 
 **Watch tab**
 - **Continue watching** from the PC. **Resume** plays it on the TV straight away, from the same source and the same
@@ -150,6 +153,7 @@ source lines are built in `PhoneRemoteLibraryLines.kt` and answered in `PhoneRem
 | Live scores | (none) | `SCORE <sport> <kind> <title> <text>` (after `SUBSCRIBE`, a favourite team's event; shown as a notification) |
 | Watch-along | (none) | `ALONG 0` or `ALONG 1 <status> <title> <total> <fromAi> <moments> <people>` (after `SUBSCRIBE`, when a new note or person is reached; never anything ahead of the film) |
 | Auditorium seat | `PICK_SEAT <row> <col>` or `PICK_SEAT back` | `SEATS 0` or `SEATS 1 <title> <row> <col> <rows>` (after `SUBSCRIBE`, while the hall's doors are open; rows front first as `first,pattern`, `.` aisle, `o` free, `x` taken) |
+| Intermission | `BACK_NOW` (the card's Back now) | `INTERMISSION 0` or `INTERMISSION 1 <remainingMs> <totalMs> <title>` (after `SUBSCRIBE`, when a film's interval starts and ends; the phone counts down by itself) |
 | Quick settings | `QUICK`, `QUICK_SET <key> <value>` (keys: binge, skip_intro, subs, trailers, auditorium, lights, lights_start, dim) | `QUICK <key=value;...> <subtitle choices>` (when asked, then whenever one changes while the sheet has been opened) |
 | Long-press menus | `MENU`, `DO` | `MENU`, `DONE`, `PLAYLISTS`, `RECAP` |
 | Links | `OPEN` | `OPENING`, `CANT_OPEN` |

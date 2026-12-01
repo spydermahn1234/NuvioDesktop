@@ -48,6 +48,8 @@ data class UiState(
     val liveTv: LiveTvScreenInfo? = null,
     /** fork:auditorium seat - the Auditorium's seating plan while its doors are open; the remote mirrors it. */
     val seats: SeatsInfo? = null,
+    /** fork:intermission - the film's interval while the TV counts it down; the remote shows its card. */
+    val intermission: IntermissionInfo? = null,
     /** fork:watch-along - the film companion so far, for the Along tab; null when none is running. */
     val along: AlongInfo? = null,
     /** fork:watch-along extras - Wikipedia and IMDb facts the phone looked up for that film (AlongExtras). */
@@ -547,7 +549,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             onLine = { line ->
                 when (line) {
                     is ServerLine.State -> showNowPlaying(line.nowPlaying)
-                    ServerLine.Idle -> _state.update { it.copy(nowPlaying = null, cover = null) }
+                    ServerLine.Idle -> _state.update { it.copy(nowPlaying = null, cover = null, intermission = null) }
                     is ServerLine.Theme -> {
                         _state.update { it.copy(theme = line.theme) }
                         _state.value.current?.let { pc -> store.saveTheme(pc.address, line.theme) }
@@ -559,6 +561,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                     is ServerLine.Tonight -> _state.update { it.copy(tonight = line.screen) }
                     is ServerLine.LiveTv -> _state.update { it.copy(liveTv = line.screen) }
                     is ServerLine.Seats -> _state.update { it.copy(seats = line.info) } // fork:auditorium seat
+                    is ServerLine.Intermission -> _state.update { it.copy(intermission = line.info) } // fork:intermission
                     is ServerLine.Along -> {
                         _state.update { it.copy(along = line.info) }
                         line.info?.let { lookUpAlongExtras(it.title) }
@@ -662,7 +665,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     private fun closeSession() {
         session?.close()
         session = null
-        _state.update { it.copy(nowPlaying = null, cover = null, sources = null, tonight = null, liveTv = null, seats = null, along = null, alongExtras = null, home = null, shelves = emptyList()) }
+        _state.update { it.copy(nowPlaying = null, cover = null, sources = null, tonight = null, liveTv = null, seats = null, intermission = null, along = null, alongExtras = null, home = null, shelves = emptyList()) }
     }
 
     /** A ping every few seconds, so a PC that went to sleep shows as offline before the next press. */
@@ -946,6 +949,9 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     /** fork:auditorium seat - taps on the seating plan. */
     fun pickSeat(row: Int, col: Int) = sendOrReconnect { it.pickSeat(row, col) }
     fun seatBehind() = sendOrReconnect { it.seatBehind() }
+
+    /** fork:intermission - Back now on the interval card; the TV answers with INTERMISSION 0, which hides it. */
+    fun backNow() = sendOrReconnect { it.backNow() }
 
     /** Taps on the shelf home mirror (v3 phase 9). */
     fun homeMove(delta: Int) = sendOrReconnect { it.homeMove(delta) }
