@@ -3,6 +3,7 @@ package com.nuvio.app.features.music.library
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.library.LibraryClock
+import com.nuvio.app.features.music.record.parseMbVinylSearchId
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -230,6 +231,19 @@ internal object MusicBrainzClient {
      */
     suspend fun peopleCredits(artist: String, album: String): List<Credit>? =
         bestEditionCredits(artist, album, emptyList(), ::parseMbPeople, { it.size }, { list -> list.any { it.track > 0 } })
+
+    /**
+     * fork:side-a-side-b - a vinyl release of [album] by [artist] with its track list (the JSON body), for the record's sides:
+     * one search, the first release on vinyl (see [parseMbVinylSearchId]), then that release. "" when MusicBrainz has no
+     * vinyl release; null when it could not be reached.
+     */
+    suspend fun vinylRelease(artist: String, album: String): String? {
+        fun quote(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        val query = "release:${quote(album)} AND artist:${quote(artist)}".encodeURLParameter()
+        val search = paced("$BASE/release?query=$query&limit=15&fmt=json") ?: return null
+        val id = parseMbVinylSearchId(search) ?: return ""
+        return paced("$BASE/release/$id?inc=recordings&fmt=json")
+    }
 
     suspend fun artist(mbid: String): MbArtist? =
         offline { it.artist(mbid) }?.let(::parseMbArtist)
