@@ -1,0 +1,228 @@
+// FORK (Spyder): Nick's Your Year in Nuvio, not in UmbraProjects. See CLAUDE.md.
+package com.nuvio.app.features.music.year
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.features.home.shelves.LocalShelfPalette
+import com.nuvio.app.features.home.shelves.ShelfAccentRules
+import com.nuvio.app.features.home.shelves.rememberShelfAccent
+import com.nuvio.app.features.player.AppShortcutAction
+import com.nuvio.app.features.player.appShortcutMatches
+
+// fork:your-year: the story's slides, drawn in the Shelf home's dark look (its 96 dp margins, its spaced-capitals
+// breadcrumb with the accent slash, the accent taken from the art). Not hosted anywhere yet.
+
+internal object YearStoryLayout {
+    /** Each slide's share played, for the progress row: past slides full, later ones empty, the current by step and clock. */
+    fun progress(s: YearStoryState): List<Float> {
+        val firsts = s.steps.indices.filter { s.steps[it].stepInSlide == 0 }
+        val current = firsts.indexOfLast { it <= s.index }
+        return firsts.mapIndexed { n, start ->
+            when {
+                n < current -> 1f
+                n > current -> 0f
+                else -> {
+                    val count = (firsts.getOrNull(n + 1) ?: s.steps.size) - start
+                    val d = s.step.durationMs
+                    val inStep = if (d > 0) (s.elapsedMs.toFloat() / d).coerceIn(0f, 1f) else 1f
+                    ((s.index - start + inStep) / count).coerceIn(0f, 1f)
+                }
+            }
+        }
+    }
+
+    /** The title whose art goes behind the slide at [step], when it has one. */
+    fun line(slide: YearSlide, step: Int): YearLine? = when (slide) {
+        is YearSlide.TopArtists -> slide.artists.firstOrNull()
+        is YearSlide.TopSongs -> slide.songAt(step)
+        is YearSlide.MusicTopDay -> slide.song
+        is YearSlide.FirstAndLast -> slide.first
+        is YearSlide.Rewatched -> slide.film
+        is YearSlide.LateNight -> slide.film
+        is YearSlide.TopShows -> slide.shows.firstOrNull()
+        is YearSlide.Binge -> slide.show
+        is YearSlide.Finished -> slide.shows.firstOrNull()
+        is YearSlide.Dropped -> slide.show
+        else -> null
+    }
+}
+
+/** The story at [state]: OK pauses, Left and Right step, Back leaves. [artFor] gives a title's picture. */
+@Composable
+fun YearStoryScreen(
+    state: YearStoryState,
+    artFor: (YearLine) -> String? = { it.art },
+    modifier: Modifier = Modifier,
+) {
+    val step = state.step
+    val slide = step.slide
+    val backdrop = YearStoryLayout.line(slide, step.stepInSlide)?.let(artFor)
+    val accent by rememberShelfAccent(slide.art, enabled = true, fallback = LocalShelfPalette.current.accent)
+    LaunchedEffect(Unit) {
+        var last = withFrameMillis { it }
+        while (true) {
+            val now = withFrameMillis { it }
+            YearStory.tick(now - last)
+            last = now
+        }
+    }
+    val ground = ShelfAccentRules.SCRIM
+    Box(modifier.fillMaxSize().background(ground).onPreviewKeyEvent(::yearStoryKey).focusable()) {
+        if (backdrop != null) {
+            NuvioAsyncImage(
+                model = backdrop,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().blur(72.dp).graphicsLayer { alpha = 0.4f },
+                contentScale = ContentScale.Crop,
+            )
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to ground.copy(alpha = 0.92f), 1f to ground.copy(alpha = 0.4f))))
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(accent.copy(alpha = 0.2f), Color.Transparent), radius = 1400f)))
+
+        Row(Modifier.fillMaxWidth().padding(start = 96.dp, end = 96.dp, top = 40.dp).height(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            YearStoryLayout.progress(state).forEach { played ->
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(played).background(accent))
+                }
+            }
+        }
+        // ACT / KICKER, as the Shelf home's breadcrumb.
+        Row(Modifier.padding(start = 96.dp, top = 84.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Caps(slide.act.name.uppercase(), Color.White.copy(alpha = 0.8f))
+            Text("/", fontSize = 17.sp, color = accent, maxLines = 1)
+            Caps(slide.kicker, Color.White)
+            if (state.paused) Caps("· PAUSED", Color.White.copy(alpha = 0.55f))
+        }
+
+        Box(Modifier.fillMaxSize().padding(start = 96.dp, end = 96.dp, top = 180.dp, bottom = 120.dp), contentAlignment = Alignment.CenterStart) {
+            when (slide) {
+                is YearSlide.MusicMinutes -> Figure(slide.figure, accent, slide.source)
+                is YearSlide.FilmHours -> Figure(slide.figure, accent)
+                is YearSlide.SeriesEpisodes -> Figure(slide.figure, accent)
+                is YearSlide.TopArtists -> Ranked(slide.artists, accent)
+                is YearSlide.TopSongs -> slide.rankAt(step.stepInSlide).let { rank -> Ranked(slide.songs, accent, rank, upTo = rank) }
+                is YearSlide.FilmGenres -> Ranked(slide.genres, accent)
+                is YearSlide.TopShows -> Ranked(slide.shows, accent)
+                is YearSlide.Finished -> Ranked(slide.shows, accent)
+                is YearSlide.MusicEra -> Title(YearLine(slide.era, detail = slide.detail), accent)
+                is YearSlide.MusicTopDay -> Title(slide.song, accent)
+                is YearSlide.Rewatched -> Title(slide.film, accent)
+                is YearSlide.LateNight -> Title(slide.film, accent)
+                is YearSlide.BusiestMonth -> Title(YearLine(slide.month), accent)
+                is YearSlide.Binge -> Title(slide.show, accent)
+                is YearSlide.Dropped -> Title(slide.show, accent)
+                is YearSlide.UsualHour -> Title(YearLine(slide.time), accent)
+                is YearSlide.FirstAndLast -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(96.dp)) {
+                    listOf("FIRST" to slide.first, "LAST" to slide.last).forEach { (label, line) ->
+                        Column(Modifier.weight(1f)) {
+                            Caps(label, accent, 22)
+                            Spacer(Modifier.height(20.dp))
+                            Title(line, accent, size = 72)
+                        }
+                    }
+                }
+                is YearSlide.Summary -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(96.dp)) {
+                    listOfNotNull(slide.music, slide.films, slide.series).forEach { figure ->
+                        Column(Modifier.weight(1f)) { Figure(figure, accent, size = 140) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The Shelf home's spaced capitals (17 sp at .28 em, as its breadcrumb). */
+@Composable
+private fun Caps(text: String, color: Color, size: Int = 17) {
+    Text(text, fontSize = size.sp, letterSpacing = (size * 0.28f).sp, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** A big number, its unit in the accent, the line under it. */
+@Composable
+private fun Figure(figure: YearFigure, accent: Color, source: String? = null, size: Int = 240) {
+    Column {
+        Text(figure.number, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-size * 0.02f).sp, color = Color.White, maxLines = 1)
+        Caps(figure.unit, accent, size / 9)
+        figure.detail?.let { Spacer(Modifier.height(24.dp)); Caps(it, Color.White.copy(alpha = 0.75f), 22) }
+        source?.let { Spacer(Modifier.height(32.dp)); Text(it, fontSize = 24.sp, color = Color.White.copy(alpha = 0.6f), maxLines = 1) }
+    }
+}
+
+/** #1 first; with [upTo], only ranks from the bottom up to it are shown, and [current] is lit. */
+@Composable
+private fun Ranked(lines: List<YearLine>, accent: Color, current: Int? = null, upTo: Int = 1) {
+    Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        lines.forEachIndexed { i, line ->
+            val rank = i + 1
+            if (rank < upTo) return@forEachIndexed
+            val lit = current == null || current == rank
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$rank", fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, color = if (lit) accent else accent.copy(alpha = 0.45f), maxLines = 1, modifier = Modifier.width(120.dp))
+                Column {
+                    Text(line.title, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = if (lit) 1f else 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    listOfNotNull(line.subtitle?.uppercase(), line.detail).joinToString(" · ").takeIf { it.isNotEmpty() }
+                        ?.let { Caps(it, Color.White.copy(alpha = if (lit) 0.7f else 0.4f)) }
+                }
+            }
+        }
+    }
+}
+
+/** One title, big, with its subtitle and its detail in the accent. */
+@Composable
+private fun Title(line: YearLine, accent: Color, size: Int = 120) {
+    Column {
+        Text(line.title, fontSize = size.sp, lineHeight = (size * 1.04f).sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-size * 0.02f).sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        line.subtitle?.let { Spacer(Modifier.height(12.dp)); Text(it, fontSize = (size / 3).sp, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        line.detail?.let { Spacer(Modifier.height(24.dp)); Caps(it, accent, 24) }
+    }
+}
+
+/** OK pauses, Left and Right step, Back or Escape leaves; the key's release is taken too. */
+private fun yearStoryKey(event: KeyEvent): Boolean {
+    val action: (() -> Unit) = when {
+        event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.DirectionCenter -> YearStory::ok
+        event.key == Key.DirectionLeft -> YearStory::left
+        event.key == Key.DirectionRight -> YearStory::right
+        event.key == Key.Back || event.key == Key.Escape || appShortcutMatches(AppShortcutAction.GoBack, event) -> YearStory::close
+        else -> return false
+    }
+    if (event.type == KeyEventType.KeyDown) action()
+    return true
+}
