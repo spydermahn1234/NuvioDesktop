@@ -65,6 +65,15 @@ class YearTraktHistoryTest {
     }
 
     @Test
+    fun runningOutOfPagesWithMoreToComeGivesNull() = runBlocking {
+        val three = mapOf("x-pagination-page-count" to "3")
+        assertNull(readYearPages(maxPages = 2, fetchPage = { response(moviesPage1, headers = three) }, parse = ::parseYearMovies))
+        assertNull(readYearPages(maxPages = 2, pageSize = 2, fetchPage = { response(moviesPage1) }, parse = ::parseYearMovies))
+        val two = mapOf("x-pagination-page-count" to "2")
+        assertEquals(3, readYearPages(maxPages = 2, fetchPage = { response(listOf(moviesPage1, moviesPage2)[it - 1], headers = two) }, parse = ::parseYearMovies)!!.size)
+    }
+
+    @Test
     fun withoutTheHeaderAShortPageStops() = runBlocking {
         val asked = ArrayList<Int>()
         val all = readYearPages(pageSize = 2, fetchPage = { asked += it; response(if (it == 1) moviesPage1 else "[]") }, parse = ::parseYearMovies)!!

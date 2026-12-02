@@ -85,6 +85,7 @@ private fun RawHttpResponse.headerInt(name: String): Int? =
 /**
  * Every page of a history window: follows `x-pagination-page-count` (or, without it, stops on a page shorter than
  * [pageSize]). Null when any page fails, is cut short or does not decode, so a part-read year is never shown as whole.
+ * Running out of [maxPages] before the last page is a failure too.
  * A row seen on an earlier page (pages shift when Trakt changes while reading) is kept once.
  */
 internal suspend fun readYearPages(
@@ -101,6 +102,8 @@ internal suspend fun readYearPages(
         out += rows
         val pageCount = response.headerInt("x-pagination-page-count")
         if (if (pageCount != null) page >= pageCount else rows.size < pageSize) break
+        // fork:your-year: out of pages with more to come is a part-read year, not a whole one.
+        if (page == maxPages) return null
     }
     return out.toList()
 }
