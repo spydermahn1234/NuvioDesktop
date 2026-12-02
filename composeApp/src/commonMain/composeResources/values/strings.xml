@@ -1626,10 +1626,10 @@
     <string name="settings_goal_lights_enable_description">When a Live scores favourite scores, the picked lights flash the team's colours for 4 seconds, then go back as they were; an opponent's goal gives a short dim. Needs Live scores on with a favourite team</string>
     <string name="settings_goal_lights_needs_scores">Turn on Live scores and pick a favourite team in the Live TV settings, or nothing will set the lights off</string>
     <string name="settings_goal_lights_bulbs">Lights to flash</string>
-    <string name="settings_goal_lights_bulbs_description">The WiZ bulb and Govee lights found under Beat lights below</string>
+    <string name="settings_goal_lights_bulbs_description">The WiZ bulb and Govee lights found under Beat lights above</string>
     <string name="settings_goal_lights_bulbs_none">None picked</string>
     <string name="settings_goal_lights_bulbs_count">%1$d lights</string>
-    <string name="settings_goal_lights_no_bulbs">No lights to pick yet. Add a WiZ bulb or use Find Govee lights under Beat lights below</string>
+    <string name="settings_goal_lights_no_bulbs">No lights to pick yet. Add a WiZ bulb or use Find Govee lights under Beat lights above</string>
     <string name="settings_goal_lights_films">During films too</string>
     <string name="settings_goal_lights_films_description">Also flash while a film plays. Govee lights are left to Movie DreamView during a film; only WiZ flashes</string>
     <string name="settings_goal_lights_test">Flash a test goal</string>
