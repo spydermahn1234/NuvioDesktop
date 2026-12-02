@@ -21,7 +21,7 @@ Rules for every feature here:
 | # | Feature | Area | Repo(s) |
 |---|---|---|---|
 | 1 | Film hooks for Switchboard | House & lights | NuvioDesktop, then Switchboard |
-| 2 | Your Year in Nuvio | Music (and films) | NuvioDesktop |
+| 2 | Your Year in Nuvio | Music, films and series | NuvioDesktop |
 | 3 | Intermission | Films & series | NuvioDesktop |
 | 4 | Double bill from the phone | Phone remote | NuvioDesktop (desktop + `remote-android/`) |
 | 5 | Goal lights | House & lights | NuvioDesktop |
@@ -79,30 +79,57 @@ toggle. 3. Event → button mapping screen and the two new buttons. 4. README �
 
 - [ ] Done
 
-**Why:** it's December. Nuvio already keeps a music play log (the Shelf's Recently played / Most played), watch
-progress and Trakt/Simkl history. Turn the year into a show on the TV.
+**Why:** it's December. Nuvio keeps a music play log (the Shelf's Recently played / Most played), watch progress and
+Trakt/Simkl history. Turn the year into a show on the TV, Spotify Wrapped style: music, films and series.
 
-**What:** Settings > Music (and a card on the music home in December) → **Your 2026**: a full-screen, auto-advancing
-story of 10–14 slides drawn by Nuvio: minutes listened, top 5 artists (artist fanart), top 5 songs (each plays a
-15 s clip as its slide shows, through the existing music player), the year's "era" (most-played decade, from the
-Shelf's Eras), the song you played most in one day, first and last plays of the year; then films: hours watched,
-top genres, longest binge, the film you finished latest at night. Colours come from each slide's art (`ShelfAccent`).
-Ends on a summary card. OK pauses, Left/Right steps, Back leaves. Nuvio Remote shows the current slide.
+**What:** Settings > Music (and a card on the music home and the Shelf home in December) → **Your 2026**: a
+full-screen, auto-advancing story of about 14–18 slides drawn by Nuvio, in three acts:
+- **Music:** minutes listened, top 5 artists (artist fanart), top 5 songs (each plays a 15 s clip as its slide shows,
+  through the existing music player), the year's "era" (most-played decade, from the albums' release years), the song
+  you played most in one day, first and last plays of the year.
+- **Films:** hours watched, number of films, top film genres, most rewatched film, the film you finished latest at
+  night, your busiest month.
+- **Series:** episodes and hours, top 5 shows (backdrop art), biggest binge (most episodes of one show in one day),
+  shows finished this year, the show you started and dropped, your usual viewing hour.
+
+Colours come from each slide's art (`ShelfAccent`). Ends on a summary card (music, films, series side by side).
+OK pauses, Left/Right steps, Back leaves. Nuvio Remote shows the current slide.
 
 **Decided:**
-- Calendar year, computed locally from the play log and watch history: no AI, nothing uploaded.
-- Fewer than 30 plays in the year → the music slides are skipped; nothing at all → the entry doesn't show.
+- Calendar year, computed locally: no AI, nothing uploaded.
+- **Films and series come from a new full-year Trakt fetch**, not `TraktProgressRepository`'s Continue Watching fetch
+  (that keeps only the newest play per episode and caps the pages, so rewatches and binge days are lost). Fetch
+  `/sync/history/movies` and `/sync/history/episodes` with `start_at`/`end_at` for the year, every page,
+  `extended=full` (runtimes, genres); cache the result per profile for the day. Without Trakt, fall back to the local
+  watched list and watch progress (dates of the last mark only) and drop the slides that need every play (binge,
+  rewatch, busiest month).
+- **Music backfill (Nick, 2 Dec):** the play log only started with 1.17.1 (Dec 1), so 2026 needs a **deeper YouTube
+  Music History import**: page through all of History (not just the latest three pages), date each heading as well as
+  it can (month headings → the middle of that month), never add a song twice. History likely lists a song once, at
+  its last play, so imported rows count as one play each: label the music act "from your YouTube Music history and
+  Nuvio" when most of it is imported.
+- **The play log keeps track length from now on** (`PlayEntry.durationMs`, optional) so minutes listened is real; rows
+  without it count the album's track length when known, else 3:30. Raise `PLAY_LOG_MAX` from 3000 to 20000 (or keep
+  older years in a yearly summary) so a full year fits.
+- The Shelf's Eras view was removed on this branch: the decade comes from the albums' release years (the album page's
+  data, cached), not from Eras.
+- Fewer than 30 plays in the year → the music act is skipped; fewer than 3 films or 20 episodes → that act is skipped;
+  nothing at all → the entry doesn't show.
 - Look: dark, big type, the shelf home's spaced capitals and accent slashes. No sharing/export in v1.
 
 **Phases:**
-1. `YearRules`: stats from a list of plays and watches (tops, streaks, decade, latest-night film), with tests.
-2. Loaders from the play log (`MusicPlayback.kt`/`ShelfBrowser.kt`'s source) and watch progress/history; switch
-   `nuvio_year` (off until switched on).
-3. Slide models and the timeline (durations, which slides to drop), with tests.
-4. The story screen: slides drawn, art and accent, keys. Render test saves `year_*.png` for the screen changelog.
-5. Song clips on the music slides, through the music queue, ducked between slides.
-6. Entry points (Settings > Music row, December card on the music home) and the phone line (`YEAR` in
-   `PhoneRemoteProtocol.kt`, a plain slide card in the app). 7. Docs and TESTING.md `(must)` lines.
+1. `YearRules`: stats from a list of plays and watches (music tops, decade, top day; films' hours, genres, rewatches,
+   latest-night film, busiest month; series' tops, binge, finished, dropped, usual hour), with tests.
+2. Music data: `PlayEntry.durationMs` written by the play log, the bigger `PLAY_LOG_MAX`, and the deeper History
+   import (all pages, month headings dated) behind a "Import the whole year" row in Settings > Music > Play history.
+   Tests in `MusicPlayLogTest`.
+3. Watch data: `YearHistoryLoader` (the full-year Trakt fetch with paging, runtimes and genres, cached per profile per
+   day) and the local fallback; switch `nuvio_year` (off until switched on). Tested with recorded Trakt pages.
+4. Slide models and the timeline (three acts, durations, which slides to drop), with tests.
+5. The story screen: slides drawn, art and accent, keys. Render test saves `year_*.png` for the screen changelog.
+6. Song clips on the music slides, through the music queue, ducked between slides.
+7. Entry points (Settings > Music row, December cards on the music home and the Shelf home) and the phone line
+   (`YEAR` in `PhoneRemoteProtocol.kt`, a plain slide card in the app). 8. Docs and TESTING.md `(must)` lines.
 
 ---
 
