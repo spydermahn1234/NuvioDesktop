@@ -375,6 +375,9 @@ internal fun LazyListScope.lightsSettingsContent(
 
     // fork:film-hooks - tells Switchboard on the network what the film is doing (FilmHooksSettingsSection.kt).
     item { FilmHooksSettingsSection(isTablet = isTablet) }
+
+    // fork:goal-lights - a Live scores favourite's goal flashes the picked lights (GoalLightsSettingsSection.kt).
+    item { GoalLightsSettingsSection(isTablet = isTablet) }
 }
 
 /**

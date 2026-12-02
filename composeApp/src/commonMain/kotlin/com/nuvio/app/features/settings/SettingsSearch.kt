@@ -3052,6 +3052,9 @@ private fun settingsSearchEntries(
             // fork:film-hooks
             PlaybackSearchRow("film-hooks", resolve(Res.string.settings_film_hooks_enable), resolve(Res.string.settings_film_hooks_enable_description), resolve(Res.string.settings_film_hooks_section)),
             PlaybackSearchRow("film-hooks-test", resolve(Res.string.settings_film_hooks_test), resolve(Res.string.settings_film_hooks_test_description), resolve(Res.string.settings_film_hooks_section)),
+            // fork:goal-lights
+            PlaybackSearchRow("goal-lights", resolve(Res.string.settings_goal_lights_enable), resolve(Res.string.settings_goal_lights_enable_description), resolve(Res.string.settings_goal_lights_section)),
+            PlaybackSearchRow("goal-lights-test", resolve(Res.string.settings_goal_lights_test), resolve(Res.string.settings_goal_lights_test_description), resolve(Res.string.settings_goal_lights_section)),
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Lights,
