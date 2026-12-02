@@ -3122,6 +3122,7 @@
     <string name="calendar_next_month">Mes siguiente</string>
     <string name="library_source_cloud">Nube</string>
     <string name="library_source_saved">Guardado</string>
+    <string name="library_history_title">Historial</string>
     <string name="cloud_library_added_days_ago">Agregado hace %1$dd</string>
     <string name="cloud_library_added_today">Agregado hoy</string>
     <string name="cloud_library_choose_episode">Elige un episodio para reproducir</string>
@@ -3919,6 +3920,7 @@
     <string name="setup_wizard_scale_subtitle">Haz que el texto y los botones se lean cómodamente desde donde te sientas. Este panel crece y se encoge con ellos.</string>
     <string name="setup_wizard_scale_description">Todo en Nuvio, menús y texto incluidos.</string>
     <string name="setup_wizard_scale_shortcut">Ctrl + más y Ctrl + menos lo cambian en cualquier momento.</string>
+    <string name="setup_wizard_vrr_hint">Actívalo si tu pantalla usa VRR (G-Sync o FreeSync). Puede hacer que la interfaz vaya más fluida y deje de parpadear en paneles OLED y VA.</string>
     <string name="setup_wizard_panels_title">Paneles</string>
     <string name="setup_wizard_panels_subtitle">Nuvio hace más que películas y series. Elige qué aparece en la navegación; Inicio, Buscar y Biblioteca siempre están.</string>
     <string name="setup_wizard_panels_tonight">Ayuda a elegir qué ver esta noche, con unas preguntas rápidas o lanzando una moneda.</string>

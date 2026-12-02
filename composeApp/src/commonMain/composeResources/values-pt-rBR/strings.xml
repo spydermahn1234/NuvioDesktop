@@ -3189,6 +3189,7 @@
     <string name="library_other">Outro</string>
     <string name="library_source_cloud">Nuvem</string>
     <string name="library_source_saved">Salvo</string>
+    <string name="library_history_title">Histórico</string>
     <string name="library_title">Biblioteca</string>
     <string name="library_trakt_empty_message">Conecte o Trakt e salve títulos na sua lista ou nas suas listas pessoais.</string>
     <string name="library_trakt_empty_title">Biblioteca do Trakt vazia</string>
@@ -4034,6 +4035,7 @@
     <string name="setup_wizard_scale_subtitle">Deixe o texto e os botões confortáveis de ler de onde você está sentado. Este painel cresce e encolhe junto.</string>
     <string name="setup_wizard_scale_description">Tudo no Nuvio, incluindo menus e texto.</string>
     <string name="setup_wizard_scale_shortcut">Ctrl + mais e Ctrl + menos alteram isso a qualquer momento.</string>
+    <string name="setup_wizard_vrr_hint">Ative se a sua tela usa VRR (G-Sync ou FreeSync). A interface pode ficar mais fluida e parar de piscar em painéis OLED e VA.</string>
     <string name="setup_wizard_panels_title">Painéis</string>
     <string name="setup_wizard_panels_subtitle">O Nuvio faz mais do que filmes e séries. Escolha o que aparece na navegação; Início, Busca e Biblioteca estão sempre lá.</string>
     <string name="setup_wizard_panels_tonight">Ajuda a escolher algo para assistir hoje à noite, com algumas perguntas rápidas ou cara ou coroa.</string>

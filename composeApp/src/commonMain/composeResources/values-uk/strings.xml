@@ -3191,6 +3191,7 @@
     <string name="library_other">Інше</string>
     <string name="library_source_cloud">Хмара</string>
     <string name="library_source_saved">Збережене</string>
+    <string name="library_history_title">Історія</string>
     <string name="library_title">Медіатека</string>
     <string name="library_trakt_empty_message">Підключіть Trakt і додавайте тайтли до списку перегляду або особистих списків.</string>
     <string name="library_trakt_empty_title">Ваша медіатека Trakt порожня</string>
@@ -4048,6 +4049,7 @@
     <string name="setup_wizard_scale_subtitle">Зробіть текст і кнопки зручними для читання з того місця, де ви сидите. Ця панель збільшується й зменшується разом із ними.</string>
     <string name="setup_wizard_scale_description">Усе в Nuvio, зокрема меню й текст.</string>
     <string name="setup_wizard_scale_shortcut">Ctrl + плюс і Ctrl + мінус змінюють це будь-коли.</string>
+    <string name="setup_wizard_vrr_hint">Увімкніть, якщо ваш дисплей використовує VRR (G-Sync або FreeSync). Інтерфейс може стати плавнішим і перестати мерехтіти на OLED- і VA-панелях.</string>
     <string name="setup_wizard_panels_title">Панелі</string>
     <string name="setup_wizard_panels_subtitle">Nuvio вміє більше, ніж фільми й серіали. Виберіть, що показувати в навігації; головна, пошук і медіатека є завжди.</string>
     <string name="setup_wizard_panels_tonight">Допомагає вибрати, що дивитися сьогодні ввечері, за кількома швидкими запитаннями або киданням монети.</string>

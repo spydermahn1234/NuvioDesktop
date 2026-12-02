@@ -533,6 +533,7 @@ let state = {
   activeSubtitleLabel: "",
   appFullscreenKeyCode: 122,
   voiceKeyCode: 0,
+  dismissKeyCode: 0,
   playerShortcutKeyCodes: {},
   uiScalePercent: 0,
   controlIconScalePercent: 0,
@@ -7601,6 +7602,24 @@ const awtKeyCodeForEvent = event =>
   Object.prototype.hasOwnProperty.call(JS_TO_AWT_KEYCODE, event.keyCode)
     ? JS_TO_AWT_KEYCODE[event.keyCode]
     : event.keyCode;
+
+// Settings > Keyboard shortcuts > Dismiss, rebound away from Escape: that key is turned into Escape before any
+// handler here sees it, as the app's window does (DismissKeyRemap.kt), so every panel, menu and the player itself
+// answers to it. Escape keeps working. Kotlin sends 0 when it is Escape or a player shortcut owns the key.
+// Window capture runs before every document listener; not in a text box, where the key types.
+const dismissRemapEvent = (event, type) => {
+  const dismissKey = Math.max(0, Number(state.dismissKeyCode) || 0);
+  if (!event.isTrusted || dismissKey <= 0 || dismissKey === 27) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (awtKeyCodeForEvent(event) !== dismissKey || isTextEntryTarget(event.target)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  (event.target || document).dispatchEvent(new KeyboardEvent(type, {
+    key: "Escape", code: "Escape", keyCode: 27, which: 27, repeat: event.repeat, bubbles: true, cancelable: true,
+  }));
+};
+window.addEventListener("keydown", event => dismissRemapEvent(event, "keydown"), true);
+window.addEventListener("keyup", event => dismissRemapEvent(event, "keyup"), true);
 
 const shortcutCommandForEvent = event => {
   if (event.metaKey || event.ctrlKey || event.altKey) return "";

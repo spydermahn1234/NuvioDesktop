@@ -577,6 +577,24 @@ fun HomeScreen(
         value = withContext(Dispatchers.Default) { buildWatchedByTitle(watchedItemsForIndex) }
     }
     val libraryInProgress = remember(libraryProgressState.entries) { buildInProgressTitles(libraryProgressState.entries) }
+    // The History row (LibraryHistory.kt): read from the watched history already on this device, never fetched.
+    // Off the UI thread and only in Library mode, for the same reason as the index above.
+    val libraryHistoryTitles by produceState(
+        emptyList<com.nuvio.app.features.library.LibraryHistoryTitle>(),
+        inLibraryMode,
+        watchedItemsForIndex,
+        libraryUiState.items,
+    ) {
+        if (!inLibraryMode) return@produceState
+        val saved = libraryUiState.items.associateBy { it.id }
+        value = withContext(Dispatchers.Default) {
+            com.nuvio.app.features.library.libraryHistoryTitles(
+                watchedItemsForIndex,
+                saved,
+                cached = com.nuvio.app.features.details.MetaDetailsRepository::peekAny,
+            )
+        }
+    }
     val filteredLibrarySections = remember(
         libraryUiState.sections,
         libraryDisplaySettings.filters,
@@ -733,7 +751,7 @@ fun HomeScreen(
         watchedUiState.watchedKeys,
         homeUiState.sections, searchUiState.sections, libraryUiState.sections, libraryDisplaySettings.sortOption,
         libraryPlaylists, filteredLibrarySections, libraryTitleFacts, libraryFiltersActive,
-        libraryServerSections,
+        libraryServerSections, libraryHistoryTitles,
         liveTvCards,
     ) {
         when (displayMode) {
@@ -826,8 +844,15 @@ fun HomeScreen(
                     sections
                 }
             }.let { sections ->
-                // The filter bar narrows saved titles only; server rows step aside while it is on.
-                if (libraryFiltersActive) sections else sections + libraryServerSections
+                // The filter bar narrows saved titles only; History and server rows step aside while it is on.
+                // History sits under the saved (watchlist) rows: the bar rides on the first row, and it filters those.
+                if (libraryFiltersActive) {
+                    sections
+                } else {
+                    sections +
+                        listOfNotNull(com.nuvio.app.features.library.libraryHistorySection(libraryHistoryTitles)) +
+                        libraryServerSections
+                }
             }.ensureUniqueKeys()
             is HomeContentMode.Catalogs -> displayMode.sections.ensureUniqueKeys()
             // Row 1 is the addon catalog browser lifted out of Search; the generated

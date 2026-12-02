@@ -47,7 +47,11 @@ This fork is unaffiliated with the Nuvio team. If you're a Linux user check out 
 
 * A large amount of time has been spent on optimization, it has alot of features yet starts quickly and keeps RAM usage in check. It's also very easy to hide features you don't use, to avoid them taking up visual space.
 
-* Calendar support for Nuvio Sync, SIMKL, Trakt and Mdblist.
+* Calendar support for Nuvio Sync, SIMKL, Trakt and Mdblist, and a History row in the Library built from the same watch history.
+
+* Fusion badge packs for streams and the player, including Kingsize's V2 packs with any addon, not only AIOStreams.
+
+* Translated into 20 languages, with optional browsing sound effects (official or your own files).
 
 * Support for self-hosted Floppy.
 

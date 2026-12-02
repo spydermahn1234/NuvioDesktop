@@ -3081,6 +3081,7 @@
   <string name="library_other">Ostatní</string>
   <string name="library_source_cloud">Cloud</string>
   <string name="library_source_saved">Uložené</string>
+  <string name="library_history_title">Historie</string>
   <string name="library_title">Knihovna</string>
   <string name="library_trakt_empty_message">Připojte Trakt a ukládejte tituly do svého seznamu ke zhlédnutí nebo do osobních seznamů.</string>
   <string name="library_trakt_empty_title">Vaše knihovna Trakt je prázdná</string>
@@ -3925,6 +3926,7 @@
   <string name="setup_wizard_scale_subtitle">Nastavte text a tlačítka tak, aby se vám pohodlně četla z místa, kde sedíte. Tento panel se mění spolu s nimi.</string>
   <string name="setup_wizard_scale_description">Vše v Nuviu, včetně nabídek a textu.</string>
   <string name="setup_wizard_scale_shortcut">Ctrl + plus a Ctrl + minus ji kdykoli změní.</string>
+  <string name="setup_wizard_vrr_hint">Zapněte, pokud váš displej používá VRR (G-Sync nebo FreeSync). Rozhraní pak může běžet plynuleji a na panelech OLED a VA přestat blikat.</string>
   <string name="setup_wizard_panels_title">Panely</string>
   <string name="setup_wizard_panels_subtitle">Nuvio umí víc než filmy a seriály. Vyberte, co se zobrazí v navigaci; Domů, Hledat a Knihovna jsou tam vždy.</string>
   <string name="setup_wizard_panels_tonight">Pomůže vybrat, co dnes večer sledovat, pomocí pár rychlých otázek nebo hodu mincí.</string>

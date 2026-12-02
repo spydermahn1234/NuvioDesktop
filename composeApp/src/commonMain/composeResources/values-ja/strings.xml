@@ -3188,6 +3188,7 @@
     <string name="library_other">その他</string>
     <string name="library_source_cloud">クラウド</string>
     <string name="library_source_saved">保存済み</string>
+    <string name="library_history_title">履歴</string>
     <string name="library_title">ライブラリ</string>
     <string name="library_trakt_empty_message">Traktに連携してウォッチリストや個人リストにタイトルを保存してください。</string>
     <string name="library_trakt_empty_title">Traktライブラリは空です</string>
@@ -4028,6 +4029,7 @@
     <string name="setup_wizard_scale_subtitle">今いる場所から、文字やボタンが快適に読めるサイズにします。このパネルも合わせて拡大・縮小します。</string>
     <string name="setup_wizard_scale_description">メニューや文字を含む、Nuvio のすべて。</string>
     <string name="setup_wizard_scale_shortcut">Ctrl + プラス と Ctrl + マイナス で、いつでも変更できます。</string>
+    <string name="setup_wizard_vrr_hint">ディスプレイで VRR（G-Sync または FreeSync）を使っている場合はオンにしてください。画面の動きが滑らかになり、OLED や VA パネルのちらつきを抑えられます。</string>
     <string name="setup_wizard_panels_title">パネル</string>
     <string name="setup_wizard_panels_subtitle">Nuvio には映画やシリーズ以外の機能もあります。ナビゲーションに表示するものを選んでください。ホーム、検索、ライブラリは常に表示されます。</string>
     <string name="setup_wizard_panels_tonight">いくつかの簡単な質問やコイントスで、今夜見るものを選ぶ手助けをします。</string>

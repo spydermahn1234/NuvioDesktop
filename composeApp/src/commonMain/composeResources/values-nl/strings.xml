@@ -3189,6 +3189,7 @@
     <string name="library_other">Overig</string>
     <string name="library_source_cloud">Cloud</string>
     <string name="library_source_saved">Opgeslagen</string>
+    <string name="library_history_title">Geschiedenis</string>
     <string name="library_title">Bibliotheek</string>
     <string name="library_trakt_empty_message">Verbind Trakt en sla titels op in je kijklijst of persoonlijke lijsten.</string>
     <string name="library_trakt_empty_title">Je Trakt-bibliotheek is leeg</string>
@@ -4034,6 +4035,7 @@
     <string name="setup_wizard_scale_subtitle">Maak tekst en knoppen prettig leesbaar vanaf waar je zit. Dit paneel groeit en krimpt mee.</string>
     <string name="setup_wizard_scale_description">Alles in Nuvio, inclusief menu's en tekst.</string>
     <string name="setup_wizard_scale_shortcut">Met Ctrl + plus en Ctrl + min wijzig je dit op elk moment.</string>
+    <string name="setup_wizard_vrr_hint">Zet dit aan als je scherm VRR (G-Sync of FreeSync) gebruikt. De interface kan dan soepeler lopen en stopt met flikkeren op OLED- en VA-panelen.</string>
     <string name="setup_wizard_panels_title">Panelen</string>
     <string name="setup_wizard_panels_subtitle">Nuvio kan meer dan films en series. Kies wat in de navigatie verschijnt; Home, Zoeken en Bibliotheek zijn er altijd.</string>
     <string name="setup_wizard_panels_tonight">Helpt iets te kiezen om vanavond te kijken, met een paar snelle vragen of een muntworp.</string>

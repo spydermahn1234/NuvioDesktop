@@ -3079,6 +3079,7 @@
   <string name="library_other">Annet</string>
   <string name="library_source_cloud">Sky</string>
   <string name="library_source_saved">Lagret</string>
+  <string name="library_history_title">Historikk</string>
   <string name="library_title">Bibliotek</string>
   <string name="library_trakt_empty_message">Koble til Trakt og lagre titler til watchlist eller personlige lister.</string>
   <string name="library_trakt_empty_title">Trakt-biblioteket ditt er tomt</string>
@@ -3915,6 +3916,7 @@
   <string name="setup_wizard_scale_subtitle">Gjør tekst og knapper behagelige å lese fra der du sitter. Dette panelet vokser og krymper med dem.</string>
   <string name="setup_wizard_scale_description">Alt i Nuvio, også menyer og tekst.</string>
   <string name="setup_wizard_scale_shortcut">Ctrl + pluss og Ctrl + minus endrer den når som helst.</string>
+  <string name="setup_wizard_vrr_hint">Slå på hvis skjermen bruker VRR (G-Sync eller FreeSync). Grensesnittet kan bli jevnere og slutte å flimre på OLED- og VA-paneler.</string>
   <string name="setup_wizard_panels_title">Paneler</string>
   <string name="setup_wizard_panels_subtitle">Nuvio gjør mer enn filmer og serier. Velg hva som vises i navigasjonen; Hjem, Søk og Bibliotek er alltid der.</string>
   <string name="setup_wizard_panels_tonight">Hjelper deg å velge noe å se i kveld, med noen raske spørsmål eller et myntkast.</string>

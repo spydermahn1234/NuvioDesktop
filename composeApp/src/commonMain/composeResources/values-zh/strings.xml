@@ -3188,6 +3188,7 @@
     <string name="library_other">其他</string>
     <string name="library_source_cloud">云</string>
     <string name="library_source_saved">已保存</string>
+    <string name="library_history_title">历史记录</string>
     <string name="library_title">媒体库</string>
     <string name="library_trakt_empty_message">连接 Trakt 后，即可把作品保存到待看清单或个人列表。</string>
     <string name="library_trakt_empty_title">你的 Trakt 媒体库是空的</string>
@@ -4028,6 +4029,7 @@
     <string name="setup_wizard_scale_subtitle">让文字和按钮在你所坐的位置上也能舒适阅读。此面板会随之放大或缩小。</string>
     <string name="setup_wizard_scale_description">Nuvio 中的一切，包括菜单和文字。</string>
     <string name="setup_wizard_scale_shortcut">随时可按 Ctrl + 加号 和 Ctrl + 减号 调整。</string>
+    <string name="setup_wizard_vrr_hint">如果显示器使用 VRR（G-Sync 或 FreeSync），请打开此项。它能让界面更流畅，并减少 OLED 和 VA 面板上的闪烁。</string>
     <string name="setup_wizard_panels_title">面板</string>
     <string name="setup_wizard_panels_subtitle">Nuvio 不只有电影和剧集。选择要在导航中显示的内容；主页、搜索和媒体库始终都在。</string>
     <string name="setup_wizard_panels_tonight">通过几个简单问题或抛硬币，帮你选出今晚看什么。</string>

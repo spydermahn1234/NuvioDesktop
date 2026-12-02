@@ -680,6 +680,13 @@ Settings > Music > Play albums as records on (off until switched on), Crackle on
 - [ ] (must) While the record waits, Nuvio Remote's music screen shows Turn it over · Side B and tapping it plays side B on the TV; with beat lights on, the bulbs breathe slowly while it waits and flash on the beat again once side B plays
 - [ ] An album with a vinyl release on MusicBrainz turns to side B (and C, D on a double album) at the song where that record's side starts on its MusicBrainz track list; an album with none is split in two by length
 
+## Upstream merge (Dec 2)
+
+Upstream's windows-tv-adaptive (569b2510, release 1.17.1) merged into Spyder: Library History row, the Dismiss key rebinding fix, V2 badge packs, VRR in setup. Nothing of the fork's was replaced; Intermission's Back now follows the new Dismiss key handling.
+
+- [ ] (must) Nuvio starts; the Shelf home, music Stage, Live TV stages and the phone remote work as before
+- [ ] With Settings > Keyboard shortcuts > Dismiss rebound away from Escape, that key (and Escape) still closes menus, leaves the player, and on the INTERMISSION card brings the film back early
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

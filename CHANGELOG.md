@@ -1,6 +1,27 @@
 # Changelog
 
-## Unreleased
+## 1.17.1 - 2026-12-01
+
+### Added
+
+- **Upstream Merge (Dec 2): Library History, Dismiss Key Fix, V2 Badge Packs, VRR In Setup** - upstream's windows-tv-adaptive (569b2510, release 1.17.1) is merged in: the Library History row, a rebound Dismiss key now working everywhere (turned into Escape before any page or the player sees it), V2 badge packs, and VRR offered in the setup wizard. One conflict, in Home's section list, where upstream's History titles and the fork's Live TV favourites row now both feed it. Intermission's card (fork-only) was moved onto the new Dismiss handling, so a rebound Back key still brings the film back early. The fork's music pages, Stage, Shelf home, Live TV stages, phone remote and Windows build workflow are unchanged. Not yet tried: checks in TESTING.md under "Upstream merge (Dec 2)".
+- **Library History** - the Library has a History row under your watchlist rows: the titles you watched, most recent first, each card saying the last episode and when ("S2 E5 · Yesterday · 21:40"). Its arrow opens all of them. It is built from the watched history Nuvio already keeps (your own plays, Nuvio Sync, and the history of the tracker that provides Continue Watching: Trakt, SIMKL or MDBList), so it sends no requests. It steps aside while the filter bar is in use. A show watched episode by episode with no art of its own gets its poster from metadata Nuvio already holds, or else its IMDb poster.
+- **Browsing Sounds** - Settings → Appearance → Navigation sounds plays short sounds for moving around, selecting and going back, with Off, Official and Custom files modes. Set the volume, limit them to keyboard and controller, preview each sound, or pick your own WAV, AIFF or AU file for each action. They mute during playback.
+- **Seven More Languages** - Japanese, Simplified and Traditional Chinese, Russian, Brazilian Portuguese, Dutch and Ukrainian, with every string translated (20 languages in all; right-to-left languages are left out).
+- **Page Background Everywhere** - Match background, Accent wash or Accent gradient now reaches Home, Discover, Library, Search, catalogs, Settings, Live TV, Music and the calendar, and you choose which Home display modes use it.
+- **Subtitle Format Badges** - the player's subtitle lists show ASS, PGS, VobSub and DVB badges.
+- **Usenet Preload** - each indexer can fetch releases ahead of time, and the Usenet engine starts up in advance.
+- **VRR In The Setup Wizard** - the Size step offers Steady frame pacing (VRR), with a note that it can make the interface smoother and stop flicker on G-Sync and FreeSync displays.
+
+### Changed
+
+- **Faster Playback Start** - playback opens directly at the resume point, more player options are set before the file loads, and RTX resume ordering is fixed.
+- **Instant Details Page** - the details page appears at once with the card's artwork, and artwork loads in parallel.
+- **Memory** - tighter limits for artwork and the TMDB/TVDB caches. The memory floor was restored after halved values caused three times as many full garbage collections.
+- **TMDB Card Data Kept On Disk** - kept between launches and shared by all accounts on the PC.
+- **Cloud Library On Demand** - the debrid cloud library is fetched when a library view first opens, not at launch.
+- **Usenet** - better filtering of other shows with the same name, correct year ranges for seasons that span years, a search by title when a search by ID only finds other shows, and fixes to how the engine starts and stops.
+- **Repository Renamed** - the project now lives at UmbraProjects/Nuvio-HTPC; the updater, licences page and phone remote links follow it.
 
 - **Side A, Side B** - a new switch, Settings > Music > **Play albums as records** (off by default, findable in Settings search, with **Crackle** under it), adds Play as a record after Shuffle in the album menus on the music home and the artist page, and a round button on the album page. The album plays in order from side A, its sides taken from its first vinyl release on MusicBrainz (kept for good once found) or, when there is none, the album split in two by length. The Stage shows a turntable in place of the CD case: the record drops, the needle lands and the label ("SIDE A · 1. Song") turns with the music, with one line of the song's story across the top. At the end of a side (or on Next at its last song) the music stops, the stylus lifts and a "Turn it over" card waits; OK, a click on the card or Play turns the record over and the next side plays from its first song. There is no automatic flip. With Crackle on, the needle drops onto each side with a soft thump and a little crackle and lifts off at its end with a click, quietly under the music; both sounds are made by the app, so no sound file ships. While a side waits, Nuvio Remote's music screen shows a **Turn it over · Side B** button over its shuffle and repeat keys that does the same (an older phone ignores the new line; the demo TV never plays as a record), and beat lights, if on, breathe slowly (once every six seconds, between their resting and flash brightness) until the next side starts. Shuffle and Repeat all are ignored while a record plays, and playing anything else takes the record off. Checks are in TESTING.md under "Side A, side B (Dec 1)". Not yet tried.
 - **Intermission: Back Now From The Phone** - with Intermission on, Nuvio Remote's Remote tab shows a film's interval while it counts down: the film's title, the countdown and a big Back now button that plays the film on at once. The card goes when the interval ends or the phone loses the PC; the header's tag still brings the pad up. This finishes Intermission. Not yet tried.
@@ -418,8 +439,13 @@
 
 ### Fixed
 
-- **Latin American Spanish Audio** - with Latin American Spanish (or Brazilian Portuguese) as the preferred audio language, a release carrying both Spanish dubs no longer starts in European Spanish when its tracks are tagged only "Spanish" and just the track name says which is which, and a Latin American track picked by hand is kept when you come back to the episode. Not yet tried.
-- **Player Badges From Addon Packs** - with Show in player on, the player now also matches the badge pack against the playing stream's own name and description, as the stream list does, for whatever the decoder cannot tell (as upstream does). Packs built for AIOStreams' hidden markers, such as kingsizew's colored outline badges, now show in the player instead of falling back to plain text. Not yet tried.
+- **Rebinding Escape** - Settings → Keyboard shortcuts → Dismiss, rebound to another key, now works everywhere Escape does: closing menus, dialogs, panels and the player, in the app and in the player's controls. Before, the new key was only honoured in a few places. Escape keeps working too.
+- **V2 Badge Packs With Any Addon** - Kingsize's V2 badge packs (such as colored_outline_badges_v2.json) read hidden markers that only their own AIOStreams formatters write, so with Torrentio, Comet or any other addon 171 of their 196 badges (resolution, quality, HDR, audio, channels, codec, language) never showed, in the source list or the player. Nuvio now supplies those markers from its own reading of the release when a stream has none. The numbered tiers (REMUX 1, BLU-RAY 3), SeaDex and subtitle badges still need the AIOStreams formatter.
+- **Player Badges From Addon Packs** - with Show in player on, the player also matches the badge pack against the playing stream's own name and description, as the stream list does, for whatever the decoder cannot tell (as upstream does).
+- **Latin American Spanish Audio** - with Latin American Spanish (or Brazilian Portuguese) as the preferred audio language, a release carrying both Spanish dubs no longer starts in European Spanish when its tracks are tagged only "Spanish" and just the track name says which is which, and a Latin American track picked by hand is kept when you come back to the episode.
+- **Custom Sound And Colour Pickers** - the custom navigation sound's Choose button and the Settings colour swatches did nothing in the release build; the sound picker now opens the Windows Open dialog and the colour picker opens as it should.
+- **Details Page Retry** - a failed load shows its error and Retry, and an older request can no longer replace the title on screen.
+- **Smaller Fixes** - debrid files with "&" in their names are matched; Home rows stay stable while loading; a guest session can't overwrite your synced data and the plugin repository list is only uploaded for signed-in accounts; JS plugins get the right content type for series; a reused player resets its seek mode and subtitle style for the next file; Show in Explorer works for paths with spaces or commas; Music search keeps its results in focus after Enter; language codes like zh-Hant and the old "in" for Indonesian are recognised.
 
 ## 1.17.0 - 2026-11-27
 

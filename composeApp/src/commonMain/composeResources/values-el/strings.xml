@@ -3079,6 +3079,7 @@
   <string name="library_other">Άλλο</string>
   <string name="library_source_cloud">Cloud</string>
   <string name="library_source_saved">Αποθηκευμένα</string>
+  <string name="library_history_title">Ιστορικό</string>
   <string name="library_title">Βιβλιοθήκη</string>
   <string name="library_trakt_empty_message">Συνδέστε το Trakt και αποθηκεύστε τίτλους στη λίστα παρακολούθησης ή σε προσωπικές λίστες.</string>
   <string name="library_trakt_empty_title">Η βιβλιοθήκη Trakt σας είναι κενή</string>
@@ -3915,6 +3916,7 @@
   <string name="setup_wizard_scale_subtitle">Κάντε το κείμενο και τα κουμπιά άνετα στην ανάγνωση από εκεί που κάθεστε. Αυτό το πλαίσιο μεγαλώνει και μικραίνει μαζί τους.</string>
   <string name="setup_wizard_scale_description">Τα πάντα στο Nuvio, μαζί με τα μενού και το κείμενο.</string>
   <string name="setup_wizard_scale_shortcut">Τα Ctrl + συν και Ctrl + πλην το αλλάζουν οποιαδήποτε στιγμή.</string>
+  <string name="setup_wizard_vrr_hint">Ενεργοποιήστε το αν η οθόνη σας χρησιμοποιεί VRR (G-Sync ή FreeSync). Μπορεί να κάνει το περιβάλλον πιο ομαλό και να σταματήσει το τρεμόπαιγμα σε πάνελ OLED και VA.</string>
   <string name="setup_wizard_panels_title">Ενότητες</string>
   <string name="setup_wizard_panels_subtitle">Το Nuvio κάνει περισσότερα από ταινίες και σειρές. Επιλέξτε τι εμφανίζεται στην πλοήγηση· η Αρχική, η Αναζήτηση και η Βιβλιοθήκη είναι πάντα εκεί.</string>
   <string name="setup_wizard_panels_tonight">Βοηθά να διαλέξετε τι θα δείτε απόψε, με λίγες γρήγορες ερωτήσεις ή ένα στρίψιμο νομίσματος.</string>
