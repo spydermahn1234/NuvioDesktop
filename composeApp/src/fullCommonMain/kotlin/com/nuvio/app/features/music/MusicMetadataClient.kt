@@ -273,7 +273,9 @@ object MusicMetadataClient {
         var pages = 1
         while (token != null && pages < maxPages && tokens.add(token)) {
             val page = TrailerPlaybackResolver.musicRequestSigned("browse", mapOf("continuation" to token))?.let(::parseHistory) ?: break
-            items += page.items
+            // fork:your-year: a shelf continued on this page has no title; it is still the heading above it.
+            val carried = items.lastOrNull()?.section.orEmpty()
+            items += page.items.map { if (it.section.isBlank()) it.copy(section = carried) else it }
             token = page.continuation?.takeIf { it != token }
             pages++
         }

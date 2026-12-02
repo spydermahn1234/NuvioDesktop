@@ -63,6 +63,9 @@ class MusicPlayLogTest {
         assertEquals(listOf("Today" to "Kiss", "Today" to "1999", "Yesterday" to "Purple Rain"), page.items.map { it.section to it.track.title })
         assertEquals("MPREb_pr", page.items.first().track.albumBrowseId)
         assertEquals(null, parseHistory("""{"contents":{}}"""))
+        // fork:your-year: a later page continuing a shelf (no title) is read too.
+        val next = parseHistory("""{"continuationContents":{"musicShelfContinuation":{"contents":[${row("ddddddddddd", "Raspberry Beret")}]}}}""")!!
+        assertEquals(listOf("" to "Raspberry Beret"), next.items.map { it.section to it.track.title })
     }
 
     private fun item(section: String, id: String) =

@@ -759,7 +759,8 @@ data class MusicHistoryPage(val items: List<MusicHistoryItem>, val continuation:
 internal fun parseHistory(body: String): MusicHistoryPage? {
     val root = parseRoot(body) ?: return null
     val items = ArrayList<MusicHistoryItem>()
-    for (shelf in findAll(root, "musicShelfRenderer")) {
+    // fork:your-year: a later page may send a shelf's rest as `musicShelfContinuation` (as grids send gridContinuation).
+    for (shelf in findAll(root, "musicShelfRenderer") + findAll(root, "musicShelfContinuation")) {
         val section = textOf(shelf["title"]).trim()
         findAll(shelf, "musicResponsiveListItemRenderer").forEachIndexed { i, row ->
             row.toListTrack(i + 1)?.let { items += MusicHistoryItem(section, it) }

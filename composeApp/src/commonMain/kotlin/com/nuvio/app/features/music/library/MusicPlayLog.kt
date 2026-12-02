@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -92,6 +93,7 @@ internal object MusicPlayLog {
             watching = true
         }
         scope.launch {
+            ensureLoaded() // fork:your-year: the first decode of a 20000-play log happens here, off the UI thread
             var counted = -1L
             player.state
                 .map { s -> Triple(s.loadId, s.track != null && s.playWhenReady && !s.isLoading, s.positionMs) }
@@ -143,6 +145,11 @@ internal object MusicPlayLog {
     suspend fun importHistory(catalog: MusicCatalog, wholeYear: Boolean = false): Int? {
         // fork:your-year: "Import the whole year" pages through all of History (it stops at its last page).
         val items = runCatching { catalog.accountHistory(maxPages = if (wholeYear) 400 else 3) }.getOrNull() ?: return null
+        // fork:your-year: dating, sorting and encoding up to a year of plays is not UI work (the settings screen calls this).
+        return withContext(Dispatchers.Default) { addHistory(items) }
+    }
+
+    private fun addHistory(items: List<MusicHistoryItem>): Int {
         ensureLoaded()
         val now = LibraryClock.nowEpochMs()
         val added = historyEntries(items, now, _entries.value, YearClocks.local.offsetOf(now))
