@@ -127,6 +127,8 @@ private fun espnTeam(competitor: JsonObject, sport: LiveSport): LiveTeam? {
         id = team["id"].str() ?: competitor["id"].str() ?: name,
         name = name,
         shortName = team["shortDisplayName"].str() ?: team["abbreviation"].str() ?: name,
+        color = team["color"].str()?.trim()?.ifBlank { null }, // fork:goal-lights
+        altColor = team["alternateColor"].str()?.trim()?.ifBlank { null }, // fork:goal-lights
     )
 }
 
@@ -232,7 +234,11 @@ fun parseEspnTeams(text: String, sport: LiveSport): List<LiveTeam> {
     return teams.mapNotNull { row ->
         val team = row.obj()?.get("team").obj() ?: return@mapNotNull null
         val name = team["displayName"].str() ?: return@mapNotNull null
-        LiveTeam(sport, team["id"].str() ?: return@mapNotNull null, name, team["shortDisplayName"].str() ?: name)
+        LiveTeam(
+            sport, team["id"].str() ?: return@mapNotNull null, name, team["shortDisplayName"].str() ?: name,
+            color = team["color"].str()?.trim()?.ifBlank { null }, // fork:goal-lights
+            altColor = team["alternateColor"].str()?.trim()?.ifBlank { null }, // fork:goal-lights
+        )
     }
 }
 

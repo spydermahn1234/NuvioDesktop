@@ -23,6 +23,9 @@ data class LiveTeam(
     val id: String,
     val name: String,
     val shortName: String = name,
+    /** fork:goal-lights - the feed's team colours, ESPN's 6-digit hex without '#'; null when it gives none. */
+    val color: String? = null,
+    val altColor: String? = null,
 )
 
 enum class MatchPhase { Before, Live, HalfTime, Finished, Postponed }

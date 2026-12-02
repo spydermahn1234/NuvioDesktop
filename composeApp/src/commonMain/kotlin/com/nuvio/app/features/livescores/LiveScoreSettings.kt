@@ -108,16 +108,24 @@ object LiveScoreSettingsRepository {
     }
 }
 
-/** `sport|id|name|short` per team, rows joined by newlines; text is percent-escaped so names may hold anything. */
+/**
+ * `sport|id|name|short` per team, rows joined by newlines; text is percent-escaped so names may hold anything.
+ * fork:goal-lights - `|color|altColor` follow when the team has colours (blank for none); 4-field rows still read.
+ */
 internal fun encodeTeams(teams: List<LiveTeam>): String = teams.joinToString("\n") { team ->
-    listOf(team.sport.name, team.id, team.name, team.shortName).joinToString("|") { escapeField(it) }
+    val colours = if (team.color == null && team.altColor == null) emptyList() else listOf(team.color.orEmpty(), team.altColor.orEmpty())
+    (listOf(team.sport.name, team.id, team.name, team.shortName) + colours).joinToString("|") { escapeField(it) }
 }
 
 internal fun decodeTeams(text: String?): List<LiveTeam> = text.orEmpty().lines().mapNotNull { line ->
     val parts = line.split('|').map(::unescapeField)
     if (parts.size < 3) return@mapNotNull null
     val sport = LiveSport.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
-    LiveTeam(sport, parts[1], parts[2], parts.getOrNull(3)?.ifBlank { null } ?: parts[2])
+    LiveTeam(
+        sport, parts[1], parts[2], parts.getOrNull(3)?.ifBlank { null } ?: parts[2],
+        color = parts.getOrNull(4)?.ifBlank { null }, // fork:goal-lights
+        altColor = parts.getOrNull(5)?.ifBlank { null }, // fork:goal-lights
+    )
 }
 
 private fun escapeField(text: String): String = text.replace("%", "%25").replace("|", "%7C").replace("\n", "%0A")
