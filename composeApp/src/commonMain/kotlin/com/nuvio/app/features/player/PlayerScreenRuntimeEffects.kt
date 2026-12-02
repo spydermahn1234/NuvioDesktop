@@ -607,7 +607,10 @@ private fun PlayerScreenRuntime.BindLightsEffect() {
     }
     LaunchedEffect(phase) {
         when (phase) {
-            LightsPlaybackPhase.Playing -> LightsController.playing(LightsPlaybackSource.Player, lightsContentKind())
+            LightsPlaybackPhase.Playing -> {
+                com.nuvio.app.features.lights.goallights.GoalLights.playerShows(isIptvPlayback) // fork:goal-lights
+                LightsController.playing(LightsPlaybackSource.Player, lightsContentKind())
+            }
             // A short hold so a seek or a double-tap does not flicker the room.
             LightsPlaybackPhase.Paused -> {
                 delay(LIGHTS_PAUSE_SETTLE_MS)
@@ -629,6 +632,7 @@ private fun PlayerScreenRuntime.BindLightsEffect() {
         PlayerBedtime.playerOpened(parentMetaId)
         onDispose {
             LightsController.ended(LightsPlaybackSource.Player)
+            com.nuvio.app.features.lights.goallights.GoalLights.playerShows(null) // fork:goal-lights
             PlayerBedtime.playerClosed() // fork:bedtime - otherwise never carried to the next time the player opens
         }
     }

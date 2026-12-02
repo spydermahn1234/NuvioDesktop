@@ -48,6 +48,10 @@ object LiveScoreEngine {
     /** Every event that passed the user's filters, as it happens (the phone remote listens here). */
     val events: SharedFlow<ScoreEvent> = _events.asSharedFlow()
 
+    private val _scoring = MutableSharedFlow<ScoreEvent>(extraBufferCapacity = 16)
+    /** fork:goal-lights - every event of a followed match, before the pop-up groups filter (goal lights listen here). */
+    val scoring: SharedFlow<ScoreEvent> = _scoring.asSharedFlow()
+
     private val _showing = MutableStateFlow<ShownScore?>(null)
     /** The pop-up on screen now, for the Compose overlay. */
     val showing: StateFlow<ShownScore?> = _showing.asStateFlow()
@@ -312,6 +316,7 @@ object LiveScoreEngine {
         val favourite = isFavouriteTeam(current.home, settings.favourites) || isFavouriteTeam(current.away, settings.favourites)
         val result = detectScoreEvents(previous, current, favourite, seen)
         seen = result.seen.toMutableSet()
+        result.events.forEach { _scoring.tryEmit(it) } // fork:goal-lights - goal lights work with the Goals group off
         result.events
             .filter { it.kind.group in settings.groups }
             .forEach { event ->
