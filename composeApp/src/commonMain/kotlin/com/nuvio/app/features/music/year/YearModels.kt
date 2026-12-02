@@ -58,3 +58,27 @@ data class YearPlay(
     val durationMs: Long? = null,
     val fromHistory: Boolean = false,
 )
+
+enum class YearWatchKind { Film, Episode }
+
+/**
+ * One film or episode play (Trakt history, or the local watched list when there is no Trakt). [id] is a stable title
+ * key ("trakt:<id>", else "imdb:.."/"tmdb:.."); for an episode the show* fields name its show and [airedEpisodes]
+ * counts the show's aired non-special episodes.
+ */
+data class YearWatch(
+    val kind: YearWatchKind,
+    val atMs: Long,
+    val id: String,
+    val title: String,
+    val year: Int? = null,
+    val tmdbId: Int? = null,
+    val runtimeMin: Int? = null,
+    val genres: List<String> = emptyList(),
+    val showId: String? = null,
+    val showTitle: String? = null,
+    val showTmdbId: Int? = null,
+    val season: Int? = null,
+    val episode: Int? = null,
+    val airedEpisodes: Int? = null,
+)
