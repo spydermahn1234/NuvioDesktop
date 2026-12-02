@@ -29,11 +29,10 @@ Rules for every feature here:
 | 7 | Side A, side B | Music | NuvioDesktop |
 | 8 | Remote widget and quick tile | Phone remote | NuvioDesktop (`remote-android/`) |
 | 9 | Bedtime handoff | House & lights | NuvioDesktop, then Switchboard |
-| 10 | Previously-on cards | Films & series | NuvioDesktop (desktop + `remote-android/`) |
-| 11 | Lyrics light the room | Music | NuvioDesktop |
-| 12 | Tonight queue | Phone remote | NuvioDesktop (desktop + `remote-android/`), after #4 |
+| 10 | Lyrics light the room | Music | NuvioDesktop |
+| 11 | Tonight queue | Phone remote | NuvioDesktop (desktop + `remote-android/`), after #4 |
 
-Features 9–12 were added on 2 Dec 2026. #9 is small and can go ahead of the open ones above it.
+Features 9–11 were added on 2 Dec 2026 (a Previously-on idea was dropped: Pre-show › Previously on already does it). #9 is small and can go ahead of the open ones above it.
 
 ---
 
@@ -263,48 +262,27 @@ when the PC is asleep the widget shows **Wake** (Wake-on-LAN, `WakeOnLan.kt`).
 **Why:** chosen 2 Dec. Film hooks already light the room for a film, but at the end of the last one of the night
 Nick still turns everything off by hand.
 
-**What:** when a film or episode ends naturally after bedtime, Nuvio sends `BEDTIME` instead of `END`.
-Switchboard maps `BEDTIME` to its new **Wind down** button: the lights fade to 10% warm over 60 s, then All off runs,
-which puts the TV to sleep.
+**What:** the end of the night tells Switchboard, which owns the room's lights. Nuvio sends `BEDTIME` instead of `END`
+when Bedtime (Stop after this episode, `PlayerBedtime`) fires, or when a film or episode ends naturally after the
+bedtime that's already set in Tonight's settings (`TonightSettingsRepository`). Switchboard maps `BEDTIME` to its new
+**Wind down** button: the lights fade to 10% warm over 60 s, then All off runs, which puts the TV to sleep.
 
 **Decided:**
-- Bedtime is a time in Settings > Lights out > Film hooks, 23:00 to start with (Double bill's bedtime warning reads the
-  same setting once #4 is built).
-- Only a natural end sends `BEDTIME` (the credits run out or the post-show ends). Back out of the player still sends `END`.
+- No new bedtime setting: reuse Tonight's. A second switch under Film hooks, **Bedtime after the last one**, turns the
+  time-based send on (off to start with). An armed `PlayerBedtime` always sends `BEDTIME` when Film hooks are on.
+- Only a natural end counts (the credits run out or the post-show ends). Back out of the player still sends `END`.
 - Same `NUVIO1` line format and repeat rules as #1. **Send test events** gains a BEDTIME line.
 
 **Phases (NuvioDesktop):**
-1. `BEDTIME` in `FilmHookRules`/`FilmHookMessage` plus a `BedtimeRules.isPastBedtime` (crossing midnight) with tests.
-2. Bedtime setting in `nuvio_film_hooks`; the player sends `BEDTIME` from `onPlaybackCompleted` when past bedtime.
+1. `BEDTIME` in `FilmHookRules`/`FilmHookMessage`, plus `isPastBedtime` (crossing midnight), with tests.
+2. Send it from `PlayerBedtime` firing and from `onPlaybackCompleted` when past bedtime; the new switch.
 3. Docs, CHANGELOG, TESTING.md `(must)`: a film ending after bedtime fades the room and sleeps the TV.
 
 **Phases (Switchboard, second mission):** see Switchboard README › Roadmap (parser, Wind down button, mapping).
 
 ---
 
-## 10. Previously-on cards
-
-- [ ] Done
-
-**Why:** chosen 2 Dec. It's also the open "Previously on" line in `remote-android/IDEAS.md`.
-
-**What:** when you go back to a series 3 or more days after the last episode you watched, a 20-second card plays before
-the next one. It shows the previous episode's title, still and TMDB overview, on the Shelf home's look. OK skips it.
-The phone remote shows the same card on its Remote tab.
-
-**Decided:** only the episode just watched is covered (never anything ahead), so it's spoiler-safe. There's no card for
-films, live TV or the first episode of a show. Switch: Settings > Pre-show > Previously on, off to start with.
-
-**Phases:**
-1. `PreviouslyOnRules` (gap from watch progress, which episode, when to skip) + `PreviouslyOnRulesTest`.
-2. Desktop card before playback, after the pre-show gate.
-3. `RECAP` line in `PhoneRemoteProtocol.kt`/`PhoneRemoteServer.kt` and the app's `RemoteClient.kt`/`LibraryLines.kt`
-   (change both sides together), and the card on the phone. Tick the IDEAS.md line.
-4. Docs, CHANGELOG, TESTING.md `(must)`.
-
----
-
-## 11. Lyrics light the room
+## 10. Lyrics light the room
 
 - [ ] Done
 
@@ -326,7 +304,7 @@ The chorus is the most-repeated group of 2+ lines. Songs with no timed lyrics be
 
 ---
 
-## 12. Tonight queue
+## 11. Tonight queue
 
 - [ ] Done
 
@@ -334,7 +312,7 @@ The chorus is the most-repeated group of 2+ lines. Songs with no timed lyrics be
 have no queue.
 
 **What:** from the phone, add films and episodes to **Tonight**. The TV plays them in order, with Intermission's card
-("Next: …") between each, and the phone shows the running order and end time against bedtime (#9's setting).
+("Next: …") between each, and the phone shows the running order and end time against Tonight's bedtime.
 
 **Decided:** build after #4 Double bill and grow it: Double bill becomes a Tonight queue of two. Only the first item
 gets the full pre-show/Auditorium, and later ones get a short one. If an item has no stream when its turn comes, the
