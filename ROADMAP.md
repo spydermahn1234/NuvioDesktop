@@ -28,6 +28,12 @@ Rules for every feature here:
 | 6 | Era idents | Films & series | NuvioDesktop |
 | 7 | Side A, side B | Music | NuvioDesktop |
 | 8 | Remote widget and quick tile | Phone remote | NuvioDesktop (`remote-android/`) |
+| 9 | Bedtime handoff | House & lights | NuvioDesktop, then Switchboard |
+| 10 | Previously-on cards | Films & series | NuvioDesktop (desktop + `remote-android/`) |
+| 11 | Lyrics light the room | Music | NuvioDesktop |
+| 12 | Tonight queue | Phone remote | NuvioDesktop (desktop + `remote-android/`), after #4 |
+
+Features 9–12 were added on 2 Dec 2026. #9 is small and can go ahead of the open ones above it.
 
 ---
 
@@ -247,3 +253,96 @@ when the PC is asleep the widget shows **Wake** (Wake-on-LAN, `WakeOnLan.kt`).
 **Phases:**
 1. Widget state model from `RemoteViewModel`/`NowPlayingService`, with tests. 2. Glance widget layout and actions.
 3. Quick Settings tile. 4. Wake state and errors. 5. `remote-android/README.md`, CHANGELOG, TESTING.md `(must)` lines.
+
+---
+
+## 9. Bedtime handoff
+
+- [ ] Done
+
+**Why:** chosen 2 Dec. Film hooks already light the room for a film, but at the end of the last one of the night
+Nick still turns everything off by hand.
+
+**What:** when a film or episode ends naturally after bedtime, Nuvio sends `BEDTIME` instead of `END`.
+Switchboard maps `BEDTIME` to its new **Wind down** button: the lights fade to 10% warm over 60 s, then All off runs,
+which puts the TV to sleep.
+
+**Decided:**
+- Bedtime is a time in Settings > Lights out > Film hooks, 23:00 to start with (Double bill's bedtime warning reads the
+  same setting once #4 is built).
+- Only a natural end sends `BEDTIME` (the credits run out or the post-show ends). Back out of the player still sends `END`.
+- Same `NUVIO1` line format and repeat rules as #1. **Send test events** gains a BEDTIME line.
+
+**Phases (NuvioDesktop):**
+1. `BEDTIME` in `FilmHookRules`/`FilmHookMessage` plus a `BedtimeRules.isPastBedtime` (crossing midnight) with tests.
+2. Bedtime setting in `nuvio_film_hooks`; the player sends `BEDTIME` from `onPlaybackCompleted` when past bedtime.
+3. Docs, CHANGELOG, TESTING.md `(must)`: a film ending after bedtime fades the room and sleeps the TV.
+
+**Phases (Switchboard, second mission):** see Switchboard README › Roadmap (parser, Wind down button, mapping).
+
+---
+
+## 10. Previously-on cards
+
+- [ ] Done
+
+**Why:** chosen 2 Dec. It's also the open "Previously on" line in `remote-android/IDEAS.md`.
+
+**What:** when you go back to a series 3 or more days after the last episode you watched, a 20-second card plays before
+the next one. It shows the previous episode's title, still and TMDB overview, on the Shelf home's look. OK skips it.
+The phone remote shows the same card on its Remote tab.
+
+**Decided:** only the episode just watched is covered (never anything ahead), so it's spoiler-safe. There's no card for
+films, live TV or the first episode of a show. Switch: Settings > Pre-show > Previously on, off to start with.
+
+**Phases:**
+1. `PreviouslyOnRules` (gap from watch progress, which episode, when to skip) + `PreviouslyOnRulesTest`.
+2. Desktop card before playback, after the pre-show gate.
+3. `RECAP` line in `PhoneRemoteProtocol.kt`/`PhoneRemoteServer.kt` and the app's `RemoteClient.kt`/`LibraryLines.kt`
+   (change both sides together), and the card on the phone. Tick the IDEAS.md line.
+4. Docs, CHANGELOG, TESTING.md `(must)`.
+
+---
+
+## 11. Lyrics light the room
+
+- [ ] Done
+
+**Why:** chosen 2 Dec as "synced lyrics stage". The Stage's word-by-word Loud lyrics already exist, so this one is
+about the room: the lyrics drive the lights as well as the beat.
+
+**What:** with Beat lights on, the chorus shifts the Govee lights to the playing artist's accent colour (from the
+Identity layer). On word-timed songs, held words (sung for over 1 s) fire a bright flash on top of the beat. The
+sung line on the Stage glows on each beat.
+
+**Decided:** it only runs with Beat lights on. Movie DreamView on the Sync Box still blocks it. WiZ only fades, as now.
+The chorus is the most-repeated group of 2+ lines. Songs with no timed lyrics behave exactly as today.
+
+**Phases:**
+1. `LyricCueRules` (chorus from repeated line groups, held words from word times) + `LyricCueRulesTest`.
+2. Cues into the beat-lights sender (colour shift, flash).
+3. Stage glow on the beat (inside the existing lyrics pane: no layout change, see CLAUDE.md).
+4. Docs, CHANGELOG, TESTING.md `(must)`.
+
+---
+
+## 12. Tonight queue
+
+- [ ] Done
+
+**Why:** chosen 2 Dec as "phone remote 2.0". The phone can already browse, search and queue music; films and episodes
+have no queue.
+
+**What:** from the phone, add films and episodes to **Tonight**. The TV plays them in order, with Intermission's card
+("Next: …") between each, and the phone shows the running order and end time against bedtime (#9's setting).
+
+**Decided:** build after #4 Double bill and grow it: Double bill becomes a Tonight queue of two. Only the first item
+gets the full pre-show/Auditorium, and later ones get a short one. If an item has no stream when its turn comes, the
+phone is asked.
+
+**Phases:**
+1. `TonightQueueRules` (order, timings, end time) + tests.
+2. `QUEUE_FILM` / `QUEUE_FILM_*` lines on both sides (`PhoneRemoteProtocol.kt`, `RemoteClient.kt`), with tests.
+3. Desktop runner on top of Double bill's.
+4. Phone: **Add to Tonight** on film and episode sheets, and the Tonight sheet.
+5. Docs: `remote-android/README.md`, CHANGELOG, TESTING.md `(must)`.
