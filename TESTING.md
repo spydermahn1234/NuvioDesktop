@@ -687,6 +687,17 @@ Upstream's windows-tv-adaptive (569b2510, release 1.17.1) merged into Spyder: Li
 - [ ] (must) Nuvio starts; the Shelf home, music Stage, Live TV stages and the phone remote work as before
 - [ ] With Settings > Keyboard shortcuts > Dismiss rebound away from Escape, that key (and Escape) still closes menus, leaves the player, and on the INTERMISSION card brings the film back early
 
+## Goal lights (Dec 2)
+
+Settings > Lights out > Goal lights on, with a WiZ or Govee LAN light ticked under Lights to flash; Settings > Live TV > Live scores on with a favourite team.
+
+- [ ] (must) Flash a test goal: the picked lights flash the team's two colours for about 4 seconds, then go back to exactly how they were
+- [ ] (must) A real favourite goal during Live TV flashes the room once, and an opponent's goal only dims it briefly
+- [ ] With During films too off, a favourite's goal while a film plays leaves the lights alone
+- [ ] With During films too on, a favourite's goal while a film plays flashes the WiZ bulb, and the Govee lights in Movie DreamView are left alone
+- [ ] A second goal within 20 seconds of the first does not flash again
+- [ ] With beat lights on and music playing, a goal leaves the beat lights' bulbs to the music
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

@@ -187,7 +187,7 @@ the phone is asked. Bedtime only warns, never stops anything.
 
 ## 5. Goal lights
 
-- [ ] Done
+- [x] Done
 
 **Why:** Live scores already pops a card when a followed team scores. The room could celebrate too.
 
@@ -199,6 +199,10 @@ showing (Live TV, a film, idle), using the same LAN paths as the beat lights.
 from the scores feed if it has them, else from the team badge (`ShelfAccent`-style extraction), else white.
 Paused during a film unless **During films too** is on. Respects DreamView: if a Govee light is in DreamView it's
 skipped (see Switchboard README).
+Defaults as built (Dec 2): goals, tries and points only; the flash is 8 half-second steps of the team's two colours
+at full brightness, the dim 20% for 1.5 s and never turns on a light that was off; one cue every 20 s shared by both;
+LAN lights only (Govee cloud lights are not offered); during a film only WiZ flashes; a playback start cuts a flash
+short; Flash a test goal needs the switch on.
 
 **Phases:**
 1. `GoalLightRules` (which events flash, colours, the 4 s pattern, rate limit 1 per 20 s) with tests on
