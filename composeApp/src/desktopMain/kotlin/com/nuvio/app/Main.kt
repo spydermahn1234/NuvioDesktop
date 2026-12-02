@@ -1121,6 +1121,7 @@ fun main(args: Array<String>) {
                 com.nuvio.app.features.preroll.eraident.EraIdentDesktop.start() // fork:era-ident
                 com.nuvio.app.features.preroll.intermission.IntermissionDesktop.start() // fork:intermission
                 com.nuvio.app.features.music.record.RecordDesktop.start() // fork:side-a-side-b
+                com.nuvio.app.features.music.year.YearDesktop.start() // fork:your-year
                 // fork:live-tv-departure - reminders ("Tune in at"); over a playing video the HUD's pill says it.
                 com.nuvio.app.features.iptv.IptvReminderEngine.playerPill = { title, line, durationMs ->
                     val handles = runCatching { com.nuvio.app.features.player.desktop.NativeAudioDuck.liveHandles() }.getOrDefault(emptyList())

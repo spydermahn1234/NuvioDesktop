@@ -14,7 +14,7 @@ private object MetadataClientCatalog : MusicCatalog {
     override suspend fun radio(playlistId: String, videoId: String?, maxTracks: Int) = MusicMetadataClient.radio(playlistId, videoId, maxTracks)
     override suspend fun accountHome() = MusicMetadataClient.accountHome()
     override suspend fun accountPlaylists() = MusicMetadataClient.accountPlaylists()
-    override suspend fun accountHistory() = MusicMetadataClient.accountHistory()
+    override suspend fun accountHistory(maxPages: Int) = MusicMetadataClient.accountHistory(maxPages) // fork:your-year
     override suspend fun setSongLiked(videoId: String, liked: Boolean) = MusicMetadataClient.setSongLiked(videoId, liked)
     override suspend fun searchEverything(query: String) = MusicMetadataClient.searchEverything(query)
     override suspend fun searchSuggestions(typed: String) = MusicMetadataClient.searchSuggestions(typed)

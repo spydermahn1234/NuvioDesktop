@@ -26,29 +26,47 @@ internal fun LazyListScope.musicPlayLogSettingsContent(isTablet: Boolean) {
             val catalog = remember { defaultMusicCatalog() }
             var note by remember { mutableStateOf<String?>(null) }
             var importing by remember { mutableStateOf(false) }
+            var wholeYear by remember { mutableStateOf(false) } // fork:your-year: which Import is running
             var sure by remember { mutableStateOf(false) }
             SettingsGroup(isTablet = isTablet) {
+                // fork:your-year: the latest few pages, or (Import the whole year) every page of History.
+                val startImport = { whole: Boolean ->
+                    importing = true
+                    wholeYear = whole
+                    note = null
+                    scope.launch {
+                        val added = MusicPlayLog.importHistory(catalog, wholeYear = whole)
+                        importing = false
+                        note = when (added) {
+                            null -> "YouTube Music did not answer."
+                            0 -> "Nothing new to add."
+                            else -> "Added $added plays."
+                        }
+                    }
+                    Unit
+                }
                 SettingsActionRow(
                     title = "Import from YouTube Music",
                     description = "Adds the songs on your YouTube Music History (the latest few pages) to the play log, dated by their headings. Needs the sign-in under YouTube account.",
                     isTablet = isTablet,
                     actions = {
                         SettingsGlassButton(
-                            text = if (importing) "Importing…" else "Import",
+                            text = if (importing && !wholeYear) "Importing…" else "Import",
                             enabled = !importing && YouTubeMusicAuth.isSignedIn,
-                            onClick = {
-                                importing = true
-                                note = null
-                                scope.launch {
-                                    val added = MusicPlayLog.importHistory(catalog)
-                                    importing = false
-                                    note = when (added) {
-                                        null -> "YouTube Music did not answer."
-                                        0 -> "Nothing new to add."
-                                        else -> "Added $added plays."
-                                    }
-                                }
-                            },
+                            onClick = { startImport(false) },
+                        )
+                    },
+                )
+                SettingsGroupDivider(isTablet)
+                SettingsActionRow(
+                    title = "Import the whole year",
+                    description = "Pages through all of your YouTube Music History (it can take a minute). Months are dated to their middle; History lists a song once, at its last play.",
+                    isTablet = isTablet,
+                    actions = {
+                        SettingsGlassButton(
+                            text = if (importing && wholeYear) "Importing…" else "Import",
+                            enabled = !importing && YouTubeMusicAuth.isSignedIn,
+                            onClick = { startImport(true) },
                         )
                     },
                 )
@@ -68,7 +86,7 @@ internal fun LazyListScope.musicPlayLogSettingsContent(isTablet: Boolean) {
                     },
                 )
             }
-            SettingsSectionNote(text = note ?: "${plays.size} plays kept (the newest 3000).", isTablet = isTablet)
+            SettingsSectionNote(text = note ?: "${plays.size} plays kept (the newest 20000)." /* fork:your-year */, isTablet = isTablet)
         }
     }
 }

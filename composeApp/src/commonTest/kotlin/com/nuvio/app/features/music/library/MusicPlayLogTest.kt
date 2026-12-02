@@ -4,6 +4,10 @@ import com.nuvio.app.features.music.MusicArtistRef
 import com.nuvio.app.features.music.MusicHistoryItem
 import com.nuvio.app.features.music.MusicTrack
 import com.nuvio.app.features.music.parseHistory
+import com.nuvio.app.features.player.skip.DateComponents
+import com.nuvio.app.features.youtube.daysFromCivil
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -77,5 +81,54 @@ class MusicPlayLogTest {
         assertTrue(historyEntries(items, now, first).isEmpty())
         // The same song a week earlier is another play.
         assertEquals(1, historyEntries(listOf(item("This week", "a")), now, first.filter { it.videoId == "a" }.map { it.copy(atMs = now - 8 * day) }).size)
+    }
+
+    // fork:your-year: track length and History flag in the log, month headings, the whole-year import.
+
+    private val day = 24L * 60 * 60 * 1000
+    private fun noon(y: Int, m: Int, d: Int, offset: Long = 0) = daysFromCivil(DateComponents(y, m, d)) * day + day / 2 - offset
+
+    @Test
+    fun durationAndHistoryFlagRoundTripAndOldLogsStillLoad() {
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+        val entry = PlayEntry(atMs = 5, videoId = "v", title = "t", durationMs = 215_000, fromHistory = true)
+        assertEquals(entry, json.decodeFromString<List<PlayEntry>>(json.encodeToString(listOf(entry))).single())
+        val old = json.decodeFromString<List<PlayEntry>>("""[{"atMs":7,"videoId":"w","title":"u","sourceKind":"Album"}]""").single()
+        assertEquals(null, old.durationMs)
+        assertEquals(false, old.fromHistory)
+        assertTrue("durationMs" !in json.encodeToString(listOf(old)), "defaults are not written")
+    }
+
+    @Test
+    fun monthHeadingsDateToTheMiddleOfTheMonth() {
+        val dec2 = noon(2026, 12, 2)
+        assertEquals(noon(2026, 10, 15), historyHeadingDateMs("October", dec2))
+        assertEquals(noon(2025, 11, 15), historyHeadingDateMs("November 2025", dec2))
+        assertEquals(noon(2026, 11, 15), historyHeadingDateMs("Last month", dec2))
+        assertEquals(noon(2025, 12, 15), historyHeadingDateMs("December", noon(2026, 3, 10)))
+        assertEquals(noon(2026, 10, 15, offset = 3_600_000), historyHeadingDateMs("October", dec2, offsetMs = 3_600_000))
+        assertEquals(noon(2026, 10, 12), historyHeadingDateMs("Oct 12", dec2))
+        assertEquals(dec2 - day, historyHeadingDateMs("Yesterday", dec2))
+        // A heading it does not know never dates newer than the row above it.
+        assertEquals(noon(2026, 9, 1), historyHeadingDateMs("Some time ago", dec2, previousMs = noon(2026, 9, 1)))
+    }
+
+    @Test
+    fun wholeYearImportKeepsOrderDatesNeverGoUpAndAddsNothingTwice() {
+        val now = noon(2026, 12, 2)
+        val items = listOf(
+            item("Today", "a"), item("Yesterday", "b"), item("November", "c"), item("November", "d"),
+            item("Mystery heading", "e"), item("October", "f"), item("October", "f"), item("November 2025", "g"),
+        ).map { it.copy(track = it.track.copy(durationSeconds = 200)) }
+        val first = historyEntries(items, now, emptyList())
+        assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), first.map { it.videoId })
+        assertTrue(first.zipWithNext().all { (newer, older) -> newer.atMs > older.atMs }, "dates go down the page")
+        assertEquals(noon(2026, 10, 15), first.single { it.videoId == "f" }.atMs)
+        assertTrue(first.all { it.fromHistory && it.durationMs == 200_000L })
+        assertTrue(historyEntries(items, now, first + listOf(play(now, null))).isEmpty(), "a second import adds nothing")
+        // Played in Nuvio on 2 October: the October row is that song again, not another play. One in September is.
+        val nuvio = PlayEntry(atMs = noon(2026, 10, 2), videoId = "f", title = "tf")
+        assertTrue(historyEntries(listOf(item("October", "f")), now, listOf(nuvio)).isEmpty())
+        assertEquals(1, historyEntries(listOf(item("October", "f")), now, listOf(nuvio.copy(atMs = noon(2026, 9, 28)))).size)
     }
 }

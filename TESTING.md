@@ -698,6 +698,12 @@ Settings > Lights out > Goal lights on, with a WiZ or Govee LAN light ticked und
 - [ ] A second goal within 20 seconds of the first does not flash again
 - [ ] With beat lights on and music playing, a goal leaves the beat lights' bulbs to the music
 
+## Your Year in Nuvio (Dec 2)
+
+Settings > Music > Play history, signed in under YouTube account.
+
+- [ ] (must) Import the whole year adds months of plays (the Shelf's Recently played and Most played reach back to earlier months), and pressing it a second time says Nothing new to add
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

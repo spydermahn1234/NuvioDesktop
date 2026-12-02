@@ -264,19 +264,20 @@ object MusicMetadataClient {
     }
 
     /** fork:music-account - see [MusicCatalog.accountHistory]. */
-    suspend fun accountHistory(): List<MusicHistoryItem>? {
+    suspend fun accountHistory(maxPages: Int = 3): List<MusicHistoryItem>? {
         val first = TrailerPlaybackResolver.musicRequestSigned("browse", mapOf("browseId" to "FEmusic_history"))
             ?.let(::parseHistory) ?: return null
         val items = first.items.toMutableList()
         var token = first.continuation
+        val tokens = HashSet<String>() // fork:your-year: stop on a token seen before, not only the last one
         var pages = 1
-        while (token != null && pages < 3) {
+        while (token != null && pages < maxPages && tokens.add(token)) {
             val page = TrailerPlaybackResolver.musicRequestSigned("browse", mapOf("continuation" to token))?.let(::parseHistory) ?: break
             items += page.items
             token = page.continuation?.takeIf { it != token }
             pages++
         }
-        log.i { "account history: ${items.size} songs" }
+        log.i { "account history: ${items.size} songs from $pages pages" }
         return items
     }
 

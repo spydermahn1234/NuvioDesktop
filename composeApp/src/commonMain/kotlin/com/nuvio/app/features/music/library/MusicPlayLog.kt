@@ -6,7 +6,13 @@ import com.nuvio.app.features.library.LibraryClock
 import com.nuvio.app.features.music.MusicCatalog
 import com.nuvio.app.features.music.MusicHistoryItem
 import com.nuvio.app.features.music.MusicPlayer
+import com.nuvio.app.features.music.year.YearClocks
+import com.nuvio.app.features.player.skip.DateComponents
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.youtube.civilFromDays
+import com.nuvio.app.features.youtube.daysFromCivil
+import com.nuvio.app.features.youtube.parseIsoDate
+import com.nuvio.app.features.youtube.youTubeHistoryDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,7 +33,7 @@ import kotlinx.serialization.json.Json
  */
 
 private const val PLAY_COUNTS_AFTER_MS = 30_000L
-private const val PLAY_LOG_MAX = 3_000
+private const val PLAY_LOG_MAX = 20_000 // fork:your-year: a whole year fits (was 3000)
 
 /** One play: the track, its album when it has one, and what it was played from (an album, a playlist, a radio). */
 @Serializable
@@ -46,6 +52,10 @@ internal data class PlayEntry(
     val sourceTitle: String? = null,
     /** "Album", "Single", "Playlist", "Radio", "Mix"... as the queue was named. */
     val sourceKind: String? = null,
+    /** fork:your-year: the track's length when it played (or History's), so a year's minutes are real; null in older logs. */
+    val durationMs: Long? = null,
+    /** fork:your-year: added by the YouTube Music History import, not heard in Nuvio. */
+    val fromHistory: Boolean = false,
 )
 
 internal object MusicPlayLog {
@@ -109,6 +119,7 @@ internal object MusicPlayLog {
                             sourceId = album?.browseId,
                             sourceTitle = album?.title,
                             sourceKind = album?.kind,
+                            durationMs = duration.takeIf { it > 0 }, // fork:your-year
                         ),
                     )
                 }
@@ -125,13 +136,16 @@ internal object MusicPlayLog {
     }
 
     /**
-     * Adds what YouTube Music's History lists for the signed-in account (about three pages), dated as well as its headings say.
-     * Plays already in the log are not added twice. Returns how many were added, or null when YouTube Music could not be read.
+     * Adds what YouTube Music's History lists for the signed-in account (about three pages, or all of it when [wholeYear]),
+     * dated as well as its headings say. Plays already in the log are not added twice. Returns how many were added, or null
+     * when YouTube Music could not be read.
      */
-    suspend fun importHistory(catalog: MusicCatalog): Int? {
-        val items = runCatching { catalog.accountHistory() }.getOrNull() ?: return null
+    suspend fun importHistory(catalog: MusicCatalog, wholeYear: Boolean = false): Int? {
+        // fork:your-year: "Import the whole year" pages through all of History (it stops at its last page).
+        val items = runCatching { catalog.accountHistory(maxPages = if (wholeYear) 400 else 3) }.getOrNull() ?: return null
         ensureLoaded()
-        val added = historyEntries(items, LibraryClock.nowEpochMs(), _entries.value)
+        val now = LibraryClock.nowEpochMs()
+        val added = historyEntries(items, now, _entries.value, YearClocks.local.offsetOf(now))
         if (added.isEmpty()) return 0
         val profile = loadedProfile ?: return 0
         val next = (added + _entries.value).sortedByDescending { it.atMs }.take(PLAY_LOG_MAX)
@@ -163,21 +177,66 @@ internal fun historyHeadingAgeMs(heading: String): Long = when (heading.trim().l
     else -> 21 * DAY_MS
 }
 
+// fork:your-year: month headings ("October", "November 2025", "Last month") and day headings ("Oct 12") get real dates.
+private val MONTH_NAMES = listOf("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
+private val MONTH_HEADING = Regex("""^([a-z]+)(?:\s+(\d{4}))?$""")
+private val RELATIVE_HEADINGS = setOf("today", "yesterday", "this week", "last week", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+private const val ROW_GAP_MS = 4 * 60_000L
+
+private fun localToday(nowMs: Long, offsetMs: Long): DateComponents = civilFromDays((nowMs + offsetMs).floorDiv(DAY_MS))
+private fun localDayStartMs(date: DateComponents, offsetMs: Long): Long = daysFromCivil(date) * DAY_MS - offsetMs
+
+/** The (year, month) a month heading stands for; a month without a year that is after this month is last year's. */
+private fun historyHeadingMonth(heading: String, today: DateComponents): Pair<Int, Int>? {
+    val text = heading.trim().lowercase()
+    if (text == "last month") return if (today.month == 1) today.year - 1 to 12 else today.year to today.month - 1
+    val match = MONTH_HEADING.matchEntire(text) ?: return null
+    val month = MONTH_NAMES.indexOf(match.groupValues[1]) + 1
+    if (month == 0) return null
+    return (match.groupValues[2].toIntOrNull() ?: if (month > today.month) today.year - 1 else today.year) to month
+}
+
 /**
- * Plays for the songs of YouTube Music's History (newest first within each heading), dated by their heading and four minutes
- * apart so their order is kept. A song already in [existing] within a day and a half of that date is skipped, so importing
- * twice adds nothing.
+ * When a History heading's songs were played, as epoch ms: today, yesterday, a weekday, this week and last week as
+ * [historyHeadingAgeMs] says; "Last month" and month headings the 15th of that month at 12:00 local ([offsetMs] is the
+ * local zone's offset); "Oct 12[, 2025]" that day at 12:00. Never later than now or than [previousMs] (the row above it).
  */
-internal fun historyEntries(items: List<MusicHistoryItem>, nowMs: Long, existing: List<PlayEntry>): List<PlayEntry> {
+internal fun historyHeadingDateMs(heading: String, nowMs: Long, offsetMs: Long = 0, previousMs: Long? = null): Long {
+    val text = heading.trim().lowercase()
+    val today = localToday(nowMs, offsetMs)
+    val date = if (text in RELATIVE_HEADINGS) null else {
+        historyHeadingMonth(text, today)?.let { (year, month) -> DateComponents(year, month, 15) }
+            ?: youTubeHistoryDate(text, today)?.let(::parseIsoDate)
+    }
+    val at = date?.let { localDayStartMs(it, offsetMs) + DAY_MS / 2 } ?: (nowMs - historyHeadingAgeMs(text))
+    return minOf(at, nowMs, previousMs ?: Long.MAX_VALUE)
+}
+
+/**
+ * Plays for the songs of YouTube Music's History (newest first within each heading), dated by their heading
+ * ([historyHeadingDateMs]) and four minutes apart so their order is kept and dates never go up down the page. A song is
+ * skipped when [existing] already has it within that heading's span (its whole month for a month heading, a day and a
+ * half either side otherwise) or it was already added under the same heading, so importing twice adds nothing.
+ */
+internal fun historyEntries(items: List<MusicHistoryItem>, nowMs: Long, existing: List<PlayEntry>, offsetMs: Long = 0): List<PlayEntry> {
     val byVideo = existing.groupBy { it.videoId }
+    val today = localToday(nowMs, offsetMs)
     val seen = HashSet<String>()
     val index = HashMap<String, Int>()
+    val headingAt = HashMap<String, Long>()
+    var previous: Long? = null
     val out = ArrayList<PlayEntry>()
     for (item in items) {
         val n = index.merge(item.section, 1, Int::plus)!! - 1
-        val at = nowMs - historyHeadingAgeMs(item.section) - n * 4 * 60_000L
+        val start = headingAt.getOrPut(item.section) { historyHeadingDateMs(item.section, nowMs, offsetMs, previous?.minus(ROW_GAP_MS)) }
+        val at = start - n * ROW_GAP_MS
+        previous = at
+        val month = historyHeadingMonth(item.section, today)?.let { (year, m) ->
+            localDayStartMs(DateComponents(year, m, 1), offsetMs) until
+                localDayStartMs(if (m == 12) DateComponents(year + 1, 1, 1) else DateComponents(year, m + 1, 1), offsetMs)
+        }
         val t = item.track
-        val duplicate = byVideo[t.videoId].orEmpty().any { kotlin.math.abs(it.atMs - at) < DAY_MS * 3 / 2 }
+        val duplicate = byVideo[t.videoId].orEmpty().any { if (month != null) it.atMs in month else kotlin.math.abs(it.atMs - at) < DAY_MS * 3 / 2 }
         if (duplicate || !seen.add("${t.videoId}@${item.section}")) continue
         out += PlayEntry(
             atMs = at,
@@ -188,6 +247,8 @@ internal fun historyEntries(items: List<MusicHistoryItem>, nowMs: Long, existing
             albumBrowseId = t.albumBrowseId?.takeIf { it.startsWith("MPREb_") },
             albumTitle = t.albumTitle,
             coverUrl = t.coverUrl,
+            durationMs = t.durationSeconds.takeIf { it > 0 }?.let { it * 1000L },
+            fromHistory = true,
         )
     }
     return out
