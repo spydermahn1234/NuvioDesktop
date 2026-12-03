@@ -704,6 +704,16 @@ Settings > Music > Play history, signed in under YouTube account.
 
 - [ ] (must) Import the whole year adds months of plays (the Shelf's Recently played and Most played reach back to earlier months), and pressing it a second time says Nothing new to add
 
+## Your Year in Nuvio (Dec 3)
+
+Settings > Music > Your Year in Nuvio on (off until switched on); optionally Import the whole year under Play history first.
+
+- [ ] (must) Play your 2026 in Settings > Music: the story opens full screen and the slides advance by themselves; OK pauses and resumes, Left and Right step back and on, Back leaves
+- [ ] (must) On Top songs each song plays a 15 second clip, fading out and the next fading in as the slide counts down to #1; afterwards the clips are not in the Shelf's Recently played or Most played
+- [ ] The music home shows a YOUR 2026 card under the greeting, and the Shelf home's shelves overlay a Your 2026 entry after Library; OK on either opens the story
+- [ ] While the story plays, Nuvio Remote shows the current slide (heading, big words, "N of M") and follows it as it moves or pauses
+- [ ] Without Trakt signed in, the films and series acts have no biggest binge, most rewatched or busiest month slides
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

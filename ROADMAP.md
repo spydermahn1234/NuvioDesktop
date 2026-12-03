@@ -77,7 +77,7 @@ toggle. 3. Event → button mapping screen and the two new buttons. 4. README �
 
 ## 2. Your Year in Nuvio
 
-- [ ] Done
+- [x] Done
 
 **Why:** it's December. Nuvio keeps a music play log (the Shelf's Recently played / Most played), watch progress and
 Trakt/Simkl history. Turn the year into a show on the TV, Spotify Wrapped style: music, films and series.
@@ -116,6 +116,7 @@ OK pauses, Left/Right steps, Back leaves. Nuvio Remote shows the current slide.
 - Fewer than 30 plays in the year → the music act is skipped; fewer than 3 films or 20 episodes → that act is skipped;
   nothing at all → the entry doesn't show.
 - Look: dark, big type, the shelf home's spaced capitals and accent slashes. No sharing/export in v1.
+- Defaults as built (Dec 3): slides 7 s, lists 9 s, each Top songs clip 15 s fading over 0.8 s at each end (a one-track copy through the music player, never logged as a play or a skip); the summary waits for a key; the decade reads at most 80 album pages a load; the December cards show only with the switch on and something to show; built in 14 phases rather than 8.
 
 **Phases:**
 1. `YearRules`: stats from a list of plays and watches (music tops, decade, top day; films' hours, genres, rewatches,
