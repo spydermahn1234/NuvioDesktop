@@ -148,7 +148,7 @@ class YearStoryRenderTest {
     fun drawsTheSlides() {
         assertNotBlank(render(first(0), "year_minutes.png"), "minutes")
         assertNotBlank(render(first(2) + 4, null), "top songs")
-        assertNotBlank(render(first(12), "year_top_shows.png"), "top shows")
+        assertNotBlank(render(first(12), null), "top shows")
         assertNotBlank(render(first(17), "year_summary.png"), "summary")
     }
 
@@ -180,9 +180,11 @@ class YearStoryRenderTest {
 
     @Test
     fun drawsSharpBackdropsBesideADarkTextColumn() {
-        listOf(first(8) to "year_rewatched.png", first(1) to "year_top_artists.png").forEach { (index, name) ->
+        // year_top_artists.png is saved with every row's photo by drawsThumbnailsBesideRankedRows.
+        listOf<Pair<Int, String?>>(first(8) to "year_rewatched.png", first(1) to null).forEach { (index, name) ->
             val what = steps[index].slide.kicker
-            val plain = render(index, null)
+            // The same cards and thumbnails with no backdrop, so the comparison is the backdrop's alone.
+            val plain = render(index, null) { s, l -> withArt(s, l).copy(backdrop = null, sharp = false) }
             val pictured = render(index, name, picturesFor = withArt)
             assertNotBlank(pictured, what)
             val dark = darkLeft(pictured)
@@ -268,6 +270,46 @@ class YearStoryRenderTest {
         val points = samples(cardRegion(YearCardShape.Square))
         val differ = points.count { (x, y) -> fifth.getColor(x, y) != pictured.getColor(x, y) }
         assertTrue(differ > points.size / 2, "top songs: #5 and #1 show the same cover ($differ of ${points.size} samples differ)")
+    }
+
+    /**
+     * Samples of the thumbnail column of a ranked list, from the layout: each row starts at the content box's left
+     * (x 96) with a 120 dp rank, then the thumbnail (72 wide for a poster, 96 for a square); every row lies in the
+     * content box's height (y 180 to 960). Inset 8 px from the column's sides.
+     */
+    private fun thumbColumn(shape: YearCardShape): List<Pair<Int, Int>> {
+        val left = 96 + 120
+        val w = (yearThumbHeight(shape).value * shape.ratio).roundToInt()
+        return (180 until 960 step 4).flatMap { y -> (left + 8 until left + w - 8 step 4).map { x -> x to y } }
+    }
+
+    /** How many [thumbColumn] samples differ between [a] and [b]. */
+    private fun thumbsDiffer(a: Bitmap, b: Bitmap, shape: YearCardShape) = thumbColumn(shape).count { (x, y) -> a.getColor(x, y) != b.getColor(x, y) }
+
+    @Test
+    fun drawsThumbnailsBesideRankedRows() {
+        // Top shows: posters for four of the five rows, the fifth a placeholder tile.
+        val posters: @Composable (YearSlide, YearLine) -> YearPictures = { s, l ->
+            if (s is YearSlide.TopShows && l.title != shows.last().title) YearPictures("test:poster:${l.title}", null, sharp = false) else YearPictures(null, null, false)
+        }
+        val firstOnly: @Composable (YearSlide, YearLine) -> YearPictures = { s, l ->
+            if (l.title == shows.first().title) posters(s, l) else YearPictures(null, null, false)
+        }
+        val shown = render(first(12), "year_top_shows.png", picturesFor = posters)
+        assertNotBlank(shown, "top shows")
+        // Rows 2 to 4 show their posters where the other render has placeholder tiles (about 1,100 samples).
+        val showsDiffer = thumbsDiffer(shown, render(first(12), null, picturesFor = firstOnly), YearCardShape.Poster)
+        assertTrue(showsDiffer > 600, "top shows: the posters changed only $showsDiffer samples of the thumbnail column")
+
+        // Top artists: every artist's photo (cropped square), Bon Iver's (the same as withArt's) and fanart behind.
+        val photos: @Composable (YearSlide, YearLine) -> YearPictures = { s, l ->
+            if (s is YearSlide.TopArtists) YearPictures(pictures[l.title]?.card ?: "test:photo:${l.title}", pictures[l.title]?.backdrop, sharp = pictures[l.title] != null) else YearPictures(null, null, false)
+        }
+        val artists = render(first(1), "year_top_artists.png", picturesFor = photos)
+        assertNotBlank(artists, "top artists")
+        // Rows 2 to 5 show photos where the other render (Bon Iver's photo only) has placeholder tiles (about 1,900).
+        val artistsDiffer = thumbsDiffer(artists, render(first(1), null, picturesFor = withArt), YearCardShape.Square)
+        assertTrue(artistsDiffer > 1000, "top artists: the photos changed only $artistsDiffer samples of the thumbnail column")
     }
 
     @Test

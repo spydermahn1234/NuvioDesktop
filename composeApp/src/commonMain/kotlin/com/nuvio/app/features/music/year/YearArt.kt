@@ -57,6 +57,16 @@ object YearArtRules {
         else -> null
     }
 
+    /**
+     * The thumbnail beside each row of a ranked list: square for artists (their photo, cropped) and songs (the album
+     * cover), a 2:3 poster for shows; genres and the rest have none.
+     */
+    fun thumbShape(slide: YearSlide): YearCardShape? = when (slide) {
+        is YearSlide.TopArtists, is YearSlide.TopSongs -> YearCardShape.Square
+        is YearSlide.TopShows, is YearSlide.Finished -> YearCardShape.Poster
+        else -> null
+    }
+
     /** TMDB's answer: the poster is the card, the textless backdrop (else the title's own) the backdrop. Null when empty. */
     fun fromTmdb(poster: String?, backdrop: String?, textless: String?): YearPictures? {
         val wide = textless ?: backdrop

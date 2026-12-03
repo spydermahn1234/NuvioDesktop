@@ -139,4 +139,15 @@ class YearArtTest {
         assertEquals(2f / 3f, YearCardShape.Poster.ratio)
         assertEquals(1f, YearCardShape.Square.ratio)
     }
+
+    @Test
+    fun rankedListsGetSquareThumbsForMusicAndPostersForShows() {
+        listOf(YearSlide.TopArtists(listOf(song)), YearSlide.TopSongs(listOf(song)))
+            .forEach { assertEquals(YearCardShape.Square, YearArtRules.thumbShape(it), it.kicker) }
+        listOf(YearSlide.TopShows(listOf(show)), YearSlide.Finished(listOf(show)))
+            .forEach { assertEquals(YearCardShape.Poster, YearArtRules.thumbShape(it), it.kicker) }
+        listOf(YearSlide.FilmGenres(listOf(film)), YearSlide.Rewatched(film), YearSlide.Binge(show), YearSlide.MusicTopDay(song),
+            YearSlide.FirstAndLast(song, song), YearSlide.BusiestMonth("OCTOBER"))
+            .forEach { assertNull(YearArtRules.thumbShape(it), it.kicker) }
+    }
 }

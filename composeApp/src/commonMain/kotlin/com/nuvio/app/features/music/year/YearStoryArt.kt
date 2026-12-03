@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -22,8 +24,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.features.home.shelves.LocalShelfPalette
 import com.nuvio.app.features.home.shelves.ShelfAccentRules
@@ -130,5 +134,38 @@ internal fun YearCard(url: String, shape: YearCardShape, accent: Color, modifier
             .border(2.dp, accent.copy(alpha = 0.6f), corners),
     ) {
         LocalYearPicture.current.Draw(url, Modifier.fillMaxSize(), ContentScale.Crop)
+    }
+}
+
+/** A ranked row's thumbnail height: a 108 dp poster (72 wide), a 96 dp square. */
+internal fun yearThumbHeight(shape: YearCardShape): Dp = when (shape) {
+    YearCardShape.Poster -> 108.dp
+    YearCardShape.Square -> 96.dp
+}
+
+/** The gap between a ranked row's thumbnail and its words. */
+internal const val YEAR_THUMB_GAP = 28
+
+/**
+ * A ranked row's thumbnail: the picture at [url] cropped to [shape] (an artist's portrait photo is cropped square) with
+ * the cards' 2 dp corners, at [alpha] (an unlit Top songs row dims it with its words). Until its picture arrives, or
+ * without one, the palette's placeholder tile with [title]'s first letter, as the Shelf home's cards with no poster,
+ * so a list never looks half-filled.
+ */
+@Composable
+internal fun YearThumb(url: String?, title: String, shape: YearCardShape, alpha: Float = 1f) {
+    val height = yearThumbHeight(shape)
+    val palette = LocalShelfPalette.current
+    Box(
+        Modifier.size(width = height * shape.ratio, height = height).alpha(alpha).clip(RoundedCornerShape(2.dp)).background(palette.placeholder),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (url != null) {
+            LocalYearPicture.current.Draw(url, Modifier.fillMaxSize(), ContentScale.Crop)
+        } else {
+            title.trim().firstOrNull()?.let {
+                Text(it.uppercase(), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = palette.placeholderInk, maxLines = 1)
+            }
+        }
     }
 }

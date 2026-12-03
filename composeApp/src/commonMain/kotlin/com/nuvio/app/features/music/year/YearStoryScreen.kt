@@ -170,12 +170,12 @@ fun YearStoryScreen(
                 is YearSlide.MusicMinutes -> Figure(slide.figure, accent, state.index, slide.source)
                 is YearSlide.FilmHours -> Figure(slide.figure, accent, state.index)
                 is YearSlide.SeriesEpisodes -> Figure(slide.figure, accent, state.index)
-                is YearSlide.TopArtists -> Ranked(slide.artists, accent)
+                is YearSlide.TopArtists -> Ranked(slide.artists, accent, thumbs = slide.artists.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide))
                 is YearSlide.TopSongs -> {
-                    // Every song's cover, so the slot stays put for a step whose song has none.
+                    // Every song's cover, so the slot stays put for a step whose song has none; each row's thumbnail too.
                     val covers = slide.songs.map { picturesFor(slide, it).card }
                     val rank = slide.rankAt(step.stepInSlide)
-                    WithCard(covers.any { it != null }, words = { Ranked(slide.songs, accent, rank, upTo = rank) }) {
+                    WithCard(covers.any { it != null }, words = { Ranked(slide.songs, accent, rank, upTo = rank, thumbs = covers, thumbShape = YearArtRules.thumbShape(slide)) }) {
                         Crossfade(targetState = covers.getOrNull(rank - 1), animationSpec = tween(600), label = "yearSongCover") { url ->
                             if (url != null) YearCard(url, YearCardShape.Square, accent)
                             else Spacer(Modifier.size(yearCardHeight(YearCardShape.Square)))
@@ -183,8 +183,8 @@ fun YearStoryScreen(
                     }
                 }
                 is YearSlide.FilmGenres -> Ranked(slide.genres, accent)
-                is YearSlide.TopShows -> Ranked(slide.shows, accent)
-                is YearSlide.Finished -> Ranked(slide.shows, accent)
+                is YearSlide.TopShows -> Ranked(slide.shows, accent, thumbs = slide.shows.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide))
+                is YearSlide.Finished -> Ranked(slide.shows, accent, thumbs = slide.shows.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide))
                 is YearSlide.MusicEra -> Title(YearLine(slide.era, detail = slide.detail), accent)
                 is YearSlide.MusicTopDay -> TitleCard(card, cardShape, accent) { Title(slide.song, accent) }
                 is YearSlide.Rewatched -> TitleCard(card, cardShape, accent) { Title(slide.film, accent) }
@@ -266,9 +266,17 @@ private fun Figure(figure: YearFigure, accent: Color, index: Int, source: String
     }
 }
 
-/** #1 first; with [upTo], only ranks from the bottom up to it are shown, and [current] is lit. */
+/**
+ * #1 first; with [upTo], only ranks from the bottom up to it are shown, and [current] is lit. With a [thumbShape] and
+ * at least one of [thumbs] (each row's picture, by index), every row gets a thumbnail between its rank and its words
+ * ([YearThumb]: a placeholder tile for a row whose picture is missing, dimmed with an unlit row's words), so the words
+ * stay aligned; without, the rows are exactly as before. The 22 dp gap is kept: five 108 dp poster rows take
+ * 5 x 108 + 4 x 22 = 628 dp of the 780 dp content height, and the words ellipsize in what is left of the width (with
+ * Top songs' cover beside them too).
+ */
 @Composable
-private fun Ranked(lines: List<YearLine>, accent: Color, current: Int? = null, upTo: Int = 1) {
+private fun Ranked(lines: List<YearLine>, accent: Color, current: Int? = null, upTo: Int = 1, thumbs: List<String?> = emptyList(), thumbShape: YearCardShape? = null) {
+    val thumbed = thumbShape?.takeIf { thumbs.any { it != null } }
     Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
         lines.forEachIndexed { i, line ->
             val rank = i + 1
@@ -276,6 +284,10 @@ private fun Ranked(lines: List<YearLine>, accent: Color, current: Int? = null, u
             val lit = current == null || current == rank
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("$rank", fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, color = if (lit) accent else accent.copy(alpha = 0.45f), maxLines = 1, modifier = Modifier.width(120.dp))
+                if (thumbed != null) {
+                    YearThumb(thumbs.getOrNull(i), line.title, thumbed, alpha = if (lit) 1f else 0.55f)
+                    Spacer(Modifier.width(YEAR_THUMB_GAP.dp))
+                }
                 Column {
                     Text(line.title, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = if (lit) 1f else 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     listOfNotNull(line.subtitle?.uppercase(), line.detail).joinToString(" · ").takeIf { it.isNotEmpty() }
