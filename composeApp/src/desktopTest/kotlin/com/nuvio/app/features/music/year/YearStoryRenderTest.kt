@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * fork:your-year - story slides at 1920x1080, density 1, seven saved into build/test-screenshots. No network art: every
+ * fork:your-year - story slides at 1920x1080, density 1, eight saved into build/test-screenshots. No network art: every
  * picture goes through [TestPictures], which draws a generated bitmap for a fake "test:..." URL.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -310,6 +310,61 @@ class YearStoryRenderTest {
         // Rows 2 to 5 show photos where the other render (Bon Iver's photo only) has placeholder tiles (about 1,900).
         val artistsDiffer = thumbsDiffer(artists, render(first(1), null, picturesFor = withArt), YearCardShape.Square)
         assertTrue(artistsDiffer > 1000, "top artists: the photos changed only $artistsDiffer samples of the thumbnail column")
+    }
+
+    /** Samples whose luma differs from the sample 8 px to the right or below by more than 8: tile edges, type. */
+    private fun edges(bitmap: Bitmap): Int {
+        var edges = 0
+        for (y in 200 until 1000 step 8) for (x in 1100 until 1880 step 8) {
+            val here = luma(bitmap.getColor(x, y))
+            if (kotlin.math.abs(here - luma(bitmap.getColor(x + 8, y))) > 8 || kotlin.math.abs(here - luma(bitmap.getColor(x, y + 8))) > 8) edges++
+        }
+        return edges
+    }
+
+    /** White samples (the figures' type) in the content box. */
+    private fun whiteInk(bitmap: Bitmap): Int {
+        var white = 0
+        for (y in 180 until 960 step 4) for (x in 96 until 1824 step 4) if (luma(bitmap.getColor(x, y)) > 200) white++
+        return white
+    }
+
+    @Test
+    fun drawsTheSummaryOnAWallOfTheYearsPictures() {
+        val index = first(17)
+        // Twelve of the story's titles have a picture: the two films, the five shows, three artists and two songs.
+        val walled = setOf("Heat", "Collateral") + shows.map { it.title } + artists.take(3).map { it.title } + songs.take(2).map { it.title }
+        val wall: @Composable (YearSlide, YearLine) -> YearPictures = { s, l ->
+            if (l.title !in walled) YearPictures(null, null, false)
+            else {
+                val kind = when {
+                    YearArtRules.wallShape(s) == YearCardShape.Poster -> "poster"
+                    s is YearSlide.TopArtists -> "photo"
+                    else -> "cover"
+                }
+                YearPictures("test:$kind:${l.title}", null, sharp = false)
+            }
+        }
+        val plain = render(index, null)
+        val pictured = render(index, "year_summary_wall.png", picturesFor = wall)
+        assertNotBlank(pictured, "summary wall")
+        // The wall's tiles show on the right: many more edges than the plain summary's type alone.
+        val wallEdges = edges(pictured)
+        val plainEdges = edges(plain)
+        assertTrue(wallEdges > plainEdges + 150, "summary wall: only $wallEdges edges on the right against $plainEdges plain")
+        // The figures are drawn as before, white over the dimmed wall: none of their type is lost, and the wall adds no
+        // white of its own (it never gets near white; only the type's soft edges read a little brighter over it).
+        val wallWhite = whiteInk(pictured)
+        val plainWhite = whiteInk(plain)
+        assertTrue(plainWhite > 400, "summary: only $plainWhite white samples in the figures")
+        assertTrue(wallWhite >= plainWhite * 95 / 100, "summary wall: the figures lost ink ($wallWhite white samples against $plainWhite plain)")
+        assertTrue(wallWhite <= plainWhite * 5 / 4 + 20, "summary wall: the wall reads as white ($wallWhite white samples against $plainWhite plain)")
+        // Three pictures are not a wall: the summary stays plain.
+        val three = setOf("Heat", "Collateral", "Severance")
+        val few: @Composable (YearSlide, YearLine) -> YearPictures = { s, l -> if (l.title in three) wall(s, l) else YearPictures(null, null, false) }
+        val sparse = render(index, null, picturesFor = few)
+        val differ = (0 until 1080 step 8).sumOf { y -> (0 until 1920 step 8).count { x -> sparse.getColor(x, y) != plain.getColor(x, y) } }
+        assertEquals(0, differ, "summary with three pictures: $differ samples differ from the plain summary")
     }
 
     @Test

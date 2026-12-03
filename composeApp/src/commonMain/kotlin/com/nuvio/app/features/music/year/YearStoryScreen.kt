@@ -112,6 +112,16 @@ fun YearStoryScreen(
     // fork:your-year: the poster or cover beside the words, on the slides that have a card shape.
     val cardShape = YearArtRules.cardShape(slide)
     val card = pictures?.card?.takeIf { cardShape != null }
+    // fork:your-year: the summary's wall of the year's pictures, from every slide's titles; shown with four or more.
+    val wallLines = remember(state.steps) { YearArtRules.wallLines(state.steps) }
+    val wall = if (slide is YearSlide.Summary) {
+        wallLines.mapNotNull { (s, l) -> (picturesFor(s, l).card ?: l.art)?.let { it to YearArtRules.wallShape(s) } }
+            .distinctBy { it.first }
+            .take(YearArtRules.WALL_MAX)
+    } else {
+        emptyList()
+    }
+    val walled = YearArtRules.wallShown(wall.size)
     val accent by rememberShelfAccent(slide.art, enabled = true, fallback = LocalShelfPalette.current.accent)
     LaunchedEffect(Unit) {
         var last = withFrameMillis { it }
@@ -131,14 +141,15 @@ fun YearStoryScreen(
     val ground = ShelfAccentRules.SCRIM
     Box(modifier.fillMaxSize().background(ground).onPreviewKeyEvent(::yearStoryKey).focusable()) {
         pictures?.let { YearBackdrop(it, state) }
+        if (walled) YearWall(wall)
         // The words' ground: unchanged over the text column (to 36%, as the old 0.92 -> 0.4 line), lighter on the
-        // right only under a sharp backdrop, so the art shows there.
+        // right only under a sharp backdrop or the summary's wall, so the art shows there.
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(
                     0f to ground.copy(alpha = 0.92f),
                     0.36f to ground.copy(alpha = 0.733f),
-                    1f to ground.copy(alpha = if (sharp) 0.08f else 0.4f),
+                    1f to ground.copy(alpha = if (sharp || walled) 0.08f else 0.4f),
                 ),
             ),
         )

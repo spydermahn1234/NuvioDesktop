@@ -150,4 +150,65 @@ class YearArtTest {
             YearSlide.FirstAndLast(song, song), YearSlide.BusiestMonth("OCTOBER"))
             .forEach { assertNull(YearArtRules.thumbShape(it), it.kicker) }
     }
+
+    @Test
+    fun theWallMixesFilmsArtistsAndSongsOncePerTitle() {
+        val songs = YearSlide.TopSongs(listOf(song, song.copy(title = "Skinny Love")))
+        val artists = YearSlide.TopArtists(listOf(YearLine("Bon Iver"), YearLine("Adele")))
+        val steps = listOf(
+            YearStep(YearSlide.FilmGenres(listOf(YearLine("Thriller"))), 0, 9_000L),
+            YearStep(songs, 0, 15_000L), YearStep(songs, 1, 15_000L),
+            YearStep(artists, 0, 9_000L),
+            YearStep(YearSlide.MusicTopDay(song), 0, 7_000L),
+            YearStep(YearSlide.TopShows(shows), 0, 9_000L),
+            YearStep(YearSlide.Binge(show), 0, 7_000L),
+            YearStep(YearSlide.Summary(2026, null, null, null), 0, 0L),
+        )
+        assertEquals(
+            listOf("Severance", "Bon Iver", "Holocene", "Andor", "Adele", "Skinny Love", "Slow Horses"),
+            YearArtRules.wallLines(steps).map { it.second.title },
+        )
+        // A title keeps its first slide: the top songs list, not the biggest day.
+        assertTrue(YearArtRules.wallLines(steps).first { it.second.title == "Holocene" }.first is YearSlide.TopSongs)
+    }
+
+    @Test
+    fun theWallKeepsAtMost24Candidates() {
+        val many = (1..30).map { YearLine("Show $it", tmdbId = it) }
+        assertEquals(24, YearArtRules.wallLines(listOf(YearStep(YearSlide.TopShows(many), 0, 9_000L))).size)
+        assertTrue(YearArtRules.wallLines(emptyList()).isEmpty())
+        assertEquals(15, YearArtRules.WALL_MAX)
+    }
+
+    @Test
+    fun theWallShowsWithFourPictures() {
+        assertTrue(!YearArtRules.wallShown(0))
+        assertTrue(!YearArtRules.wallShown(3))
+        assertTrue(YearArtRules.wallShown(4))
+        assertTrue(YearArtRules.wallShown(15))
+    }
+
+    @Test
+    fun wallTilesArePostersForFilmsAndShowsAndSquareForMusic() {
+        assertEquals(YearCardShape.Poster, YearArtRules.wallShape(YearSlide.Rewatched(film)))
+        assertEquals(YearCardShape.Poster, YearArtRules.wallShape(YearSlide.TopShows(listOf(show))))
+        assertEquals(YearCardShape.Square, YearArtRules.wallShape(YearSlide.TopArtists(listOf(song))))
+        assertEquals(YearCardShape.Square, YearArtRules.wallShape(YearSlide.FirstAndLast(song, song)))
+    }
+
+    @Test
+    fun theSummaryLooksUpItsWallAhead() {
+        val steps = listOf(
+            YearStep(YearSlide.TopArtists(listOf(YearLine("Bon Iver"))), 0, 9_000L),
+            YearStep(YearSlide.Rewatched(film), 0, 7_000L),
+            YearStep(YearSlide.UsualHour("10 PM"), 0, 7_000L),
+            YearStep(YearSlide.Summary(2026, null, null, null), 0, 0L),
+        )
+        val wall = listOf(YearArtRequest.Title(949, "movie"), YearArtRequest.Artist("Bon Iver"))
+        // The slide before the summary, and the summary itself (reached by skipping with Right).
+        assertEquals(wall, YearArtRules.ahead(steps, 2))
+        assertEquals(wall, YearArtRules.ahead(steps, 3))
+        // Earlier slides look only one slide ahead.
+        assertEquals(listOf(YearArtRequest.Artist("Bon Iver"), YearArtRequest.Title(949, "movie")), YearArtRules.ahead(steps, 0))
+    }
 }

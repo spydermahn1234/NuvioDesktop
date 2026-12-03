@@ -106,14 +106,56 @@ object YearArtRules {
         )
     }
 
-    /** The distinct look-ups for every line of the slide at [index] and of the slide after it. */
+    /**
+     * The distinct look-ups for every line of the slide at [index] and of the slide after it. When either is the
+     * summary, its wall's titles ([wallLines], from every slide) too, so a story skipped through with Right still has
+     * them looked up (one at a time, as the rest) by the time the summary shows.
+     */
     fun ahead(steps: List<YearStep>, index: Int): List<YearArtRequest> {
         val current = steps.getOrNull(index)?.slide ?: return emptyList()
         val next = steps.drop(index + 1).firstOrNull { it.slide != current }?.slide
-        return listOfNotNull(current, next)
-            .flatMap { slide -> lines(slide).mapNotNull { request(slide, it) } }
+        val slides = listOfNotNull(current, next)
+        val wall = if (slides.any { it is YearSlide.Summary }) wallLines(steps) else emptyList()
+        return (slides.flatMap { slide -> lines(slide).map { slide to it } } + wall)
+            .mapNotNull { (slide, line) -> request(slide, line) }
             .distinct()
     }
+
+    /** The most pictures on the summary's wall. */
+    const val WALL_MAX = 15
+    private const val WALL_CANDIDATES = 24
+
+    /** The wall needs at least four pictures; with fewer the summary stays plain. */
+    fun wallShown(count: Int): Boolean = count >= 4
+
+    /**
+     * The titles behind the summary: every film, show, artist and song line of the story, once per title (its first
+     * slide), interleaved films and shows, artists, songs so the wall mixes them, at most [WALL_CANDIDATES] (the
+     * screen keeps the first [WALL_MAX] that have a picture). Genres have no pictures.
+     */
+    fun wallLines(steps: List<YearStep>): List<Pair<YearSlide, YearLine>> {
+        val seen = HashSet<String>()
+        val groups = List(3) { ArrayList<Pair<YearSlide, YearLine>>() }
+        for (slide in steps.map { it.slide }.distinct()) {
+            val group = when (slide) {
+                is YearSlide.Rewatched, is YearSlide.LateNight, is YearSlide.TopShows, is YearSlide.Binge, is YearSlide.Finished,
+                is YearSlide.Dropped -> 0
+                is YearSlide.TopArtists -> 1
+                is YearSlide.TopSongs, is YearSlide.MusicTopDay, is YearSlide.FirstAndLast -> 2
+                else -> null
+            } ?: continue
+            for (line in lines(slide)) {
+                val key = line.title.trim().lowercase()
+                if (key.isNotEmpty() && seen.add(key)) groups[group] += slide to line
+            }
+        }
+        val mixed = ArrayList<Pair<YearSlide, YearLine>>()
+        for (i in 0 until (groups.maxOfOrNull { it.size } ?: 0)) groups.forEach { g -> g.getOrNull(i)?.let { mixed += it } }
+        return mixed.take(WALL_CANDIDATES)
+    }
+
+    /** A wall tile's shape: a film's or show's poster, an artist's photo or a song's cover cropped square. */
+    fun wallShape(slide: YearSlide): YearCardShape = cardShape(slide) ?: thumbShape(slide) ?: YearCardShape.Square
 
     private fun lines(slide: YearSlide): List<YearLine> = when (slide) {
         is YearSlide.TopArtists -> slide.artists
