@@ -93,8 +93,22 @@ class YearStoryRenderTest {
 
     private val withArt: @Composable (YearSlide, YearLine) -> YearPictures = { _, line -> pictures[line.title] ?: YearPictures(null, null, false) }
 
-    /** Renders the step at [index]; saved as [name] when it has one. */
-    private fun render(index: Int, name: String?, picturesFor: @Composable (YearSlide, YearLine) -> YearPictures = noArt): Bitmap {
+    /**
+     * Frame times (ns) for the settled frame. The entrance and count-up (YearMotionRules: 400 and 900 ms) start on the
+     * first frame their effect sees (the 0 frame, or at the latest the 1.5 s one), so by 3 s they have finished; the
+     * last render repeats that time to draw the settled values (a single render can draw a layer's value from before
+     * that frame's step: see HeroBackdropCrossfadeTest.renderSettled). The story's tick loop only moves
+     * YearStory.state, which is null here.
+     */
+    private val settle = listOf(0L, 1_500_000_000L, 3_000_000_000L, 3_000_000_000L)
+
+    /** Renders the step at [index], settled (see [settle]); saved as [name] when it has one. */
+    private fun render(
+        index: Int,
+        name: String?,
+        picturesFor: @Composable (YearSlide, YearLine) -> YearPictures = noArt,
+        steps: List<YearStep> = this.steps,
+    ): Bitmap {
         val state = YearStoryState(steps, index = index, elapsedMs = 2_000L)
         val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(1f)) {
             CompositionLocalProvider(LocalYearPicture provides TestPictures) {
@@ -102,7 +116,8 @@ class YearStoryRenderTest {
             }
         }
         try {
-            val image = scene.render(0L)
+            var image = scene.render(settle.first())
+            for (t in settle.drop(1)) { image.close(); image = scene.render(t) }
             if (name != null) {
                 runCatching { File(File("build/test-screenshots").apply { mkdirs() }, name).writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
             }
@@ -133,6 +148,21 @@ class YearStoryRenderTest {
         assertNotBlank(render(first(2) + 4, "year_top_songs.png"), "top songs")
         assertNotBlank(render(first(12), "year_top_shows.png"), "top shows")
         assertNotBlank(render(first(17), "year_summary.png"), "summary")
+    }
+
+    /** Bright samples where a figure's number is drawn (left half, under the breadcrumb). */
+    private fun numberInk(bitmap: Bitmap): Int {
+        var bright = 0
+        for (y in 200 until 900 step 4) for (x in 96 until 1100 step 4) if (luma(bitmap.getColor(x, y)) > 128) bright++
+        return bright
+    }
+
+    @Test
+    fun savesFiguresCountedUpInFull() {
+        val zero = listOf(YearStep(YearSlide.MusicMinutes(YearFigure("0", "MINUTES", "1,032 PLAYS"), YearTimeline.IMPORTED_SOURCE), 0, YearTimeline.SLIDE_MS))
+        val full = numberInk(render(first(0), null))
+        val none = numberInk(render(0, null, steps = zero))
+        assertTrue(full > none * 3 / 2, "the minutes slide was saved mid-count: $full bright samples against $none for a plain 0")
     }
 
     /** The share of the text column (x < 700) that is dark. */

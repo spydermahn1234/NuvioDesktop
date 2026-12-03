@@ -1,6 +1,9 @@
 // FORK (Spyder): Nick's Your Year in Nuvio, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.music.year
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,12 +31,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,6 +116,11 @@ fun YearStoryScreen(
             last = now
         }
     }
+    // fork:your-year: each step slides its words in (fade up, ENTER_DP from the right); keyed on the index, so
+    // stepping, Left and Right replay it. The breadcrumb, progress row and backdrop stay put.
+    val enter = remember(state.index) { Animatable(0f) }
+    LaunchedEffect(state.index) { enter.animateTo(1f, tween(YearMotionRules.ENTER_MS, easing = FastOutSlowInEasing)) }
+    val enterShiftPx = with(LocalDensity.current) { YearMotionRules.ENTER_DP.dp.toPx() }
     val ground = ShelfAccentRules.SCRIM
     Box(modifier.fillMaxSize().background(ground).onPreviewKeyEvent(::yearStoryKey).focusable()) {
         pictures?.let { YearBackdrop(it, state) }
@@ -142,11 +152,17 @@ fun YearStoryScreen(
             if (state.paused) Caps("· PAUSED", Color.White.copy(alpha = 0.55f))
         }
 
-        Box(Modifier.fillMaxSize().padding(start = 96.dp, end = 96.dp, top = 180.dp, bottom = 120.dp), contentAlignment = Alignment.CenterStart) {
+        Box(
+            Modifier.fillMaxSize().padding(start = 96.dp, end = 96.dp, top = 180.dp, bottom = 120.dp).graphicsLayer {
+                alpha = enter.value
+                translationX = enterShiftPx * (1f - enter.value)
+            },
+            contentAlignment = Alignment.CenterStart,
+        ) {
             when (slide) {
-                is YearSlide.MusicMinutes -> Figure(slide.figure, accent, slide.source)
-                is YearSlide.FilmHours -> Figure(slide.figure, accent)
-                is YearSlide.SeriesEpisodes -> Figure(slide.figure, accent)
+                is YearSlide.MusicMinutes -> Figure(slide.figure, accent, state.index, slide.source)
+                is YearSlide.FilmHours -> Figure(slide.figure, accent, state.index)
+                is YearSlide.SeriesEpisodes -> Figure(slide.figure, accent, state.index)
                 is YearSlide.TopArtists -> Ranked(slide.artists, accent)
                 is YearSlide.TopSongs -> slide.rankAt(step.stepInSlide).let { rank -> Ranked(slide.songs, accent, rank, upTo = rank) }
                 is YearSlide.FilmGenres -> Ranked(slide.genres, accent)
@@ -171,7 +187,7 @@ fun YearStoryScreen(
                 }
                 is YearSlide.Summary -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(96.dp)) {
                     listOfNotNull(slide.music, slide.films, slide.series).forEach { figure ->
-                        Column(Modifier.weight(1f)) { Figure(figure, accent, size = 140) }
+                        Column(Modifier.weight(1f)) { Figure(figure, accent, state.index, size = 140) }
                     }
                 }
             }
@@ -208,11 +224,16 @@ private fun Caps(text: String, color: Color, size: Int = 17) {
     Text(text, fontSize = size.sp, letterSpacing = (size * 0.28f).sp, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** A big number, its unit in the accent, the line under it. */
+/**
+ * A big number, its unit in the accent, the line under it. The number counts up from zero over COUNT_MS each time the
+ * story reaches [index]; by time, not the step's clock, as the Summary waits at duration 0.
+ */
 @Composable
-private fun Figure(figure: YearFigure, accent: Color, source: String? = null, size: Int = 240) {
+private fun Figure(figure: YearFigure, accent: Color, index: Int, source: String? = null, size: Int = 240) {
+    val share = remember(index) { Animatable(0f) }
+    LaunchedEffect(index) { share.animateTo(1f, tween(YearMotionRules.COUNT_MS, easing = FastOutSlowInEasing)) }
     Column {
-        Text(figure.number, fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-size * 0.02f).sp, color = Color.White, maxLines = 1)
+        Text(YearMotionRules.countUp(figure.number, share.value), fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-size * 0.02f).sp, color = Color.White, maxLines = 1)
         Caps(figure.unit, accent, size / 9)
         figure.detail?.let { Spacer(Modifier.height(24.dp)); Caps(it, Color.White.copy(alpha = 0.75f), 22) }
         source?.let { Spacer(Modifier.height(32.dp)); Text(it, fontSize = 24.sp, color = Color.White.copy(alpha = 0.6f), maxLines = 1) }
