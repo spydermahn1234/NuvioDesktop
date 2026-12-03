@@ -44,8 +44,18 @@ internal fun SongStat?.plus(played: Boolean, atMs: Long): SongStat {
 /** How long a song must be heard to count as played. */
 internal fun playThresholdMs(durationMs: Long): Long = if (durationMs > 0) minOf(30_000L, durationMs / 2) else 30_000L
 
-/** What the player is doing at one moment: [key] is the song's history key, null when nothing is loaded. */
-internal data class ListenSample(val key: String?, val positionMs: Long, val durationMs: Long, val playing: Boolean, val atMs: Long)
+/**
+ * What the player is doing at one moment: [key] is the song's history key, null when nothing is loaded. [source] is the
+ * object the song was loaded from (its album, compared by identity), so a listen can be [ListenTracker.forget]ten later.
+ */
+internal data class ListenSample(
+    val key: String?,
+    val positionMs: Long,
+    val durationMs: Long,
+    val playing: Boolean,
+    val atMs: Long,
+    val source: Any? = null,
+)
 
 /** A song's listen ended or crossed the line: [played] true for a play, false for a skip. */
 internal data class ListenVerdict(val key: String, val played: Boolean)
@@ -57,6 +67,7 @@ internal data class ListenVerdict(val key: String, val played: Boolean)
  */
 internal class ListenTracker {
     private var key: String? = null
+    private var source: Any? = null
     private var heardMs = 0L
     private var counted = false
     private var lastAtMs = 0L
@@ -69,6 +80,7 @@ internal class ListenTracker {
             val old = key
             if (old != null && !counted && heardMs >= 1_000) out += ListenVerdict(old, played = false)
             key = s.key
+            source = s.source
             heardMs = 0
             counted = false
             lastAtMs = s.atMs
@@ -84,6 +96,18 @@ internal class ListenTracker {
             out += ListenVerdict(k, played = true)
         }
         return out
+    }
+
+    /**
+     * fork:your-year: drops the listen under way, with no play or skip, when it started from [from] (by identity). The
+     * year story's clip is marked only after the player shows it, so its first moments may already have begun a listen.
+     */
+    fun forget(from: Any) {
+        if (key == null || source !== from) return
+        key = null
+        source = null
+        heardMs = 0
+        counted = false
     }
 }
 

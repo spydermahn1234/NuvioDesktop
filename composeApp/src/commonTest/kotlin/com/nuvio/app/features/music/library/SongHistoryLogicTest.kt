@@ -53,6 +53,33 @@ class SongHistoryLogicTest {
     }
 
     @Test
+    fun theYearClipMarkedWithinASecondIsNothing() {
+        // The clip's load shows as the song, then (marked as the clip) as nothing.
+        val t = ListenTracker()
+        assertTrue(run(t, "a", 0, 750).isEmpty())
+        assertTrue(run(t, null, 1_000, 16_000).isEmpty())
+    }
+
+    @Test
+    fun aListenTheClipBeganIsForgottenHoweverLongTheGap() {
+        val clip = Any()
+        val t = ListenTracker()
+        var at = 0L
+        while (at <= 3_000) { assertTrue(t.feed(ListenSample("a", at, 240_000, true, at, clip)).isEmpty()); at += 250 }
+        t.forget(clip) // marked 3 s late: still no skip
+        assertTrue(run(t, null, 3_250, 18_000).isEmpty())
+    }
+
+    @Test
+    fun forgetLeavesAnotherAlbumsListenAlone() {
+        val t = ListenTracker()
+        assertTrue(t.feed(ListenSample("a", 0, 240_000, true, 0, Any())).isEmpty())
+        run(t, "a", 250, 10_000)
+        t.forget(Any())
+        assertEquals(listOf(ListenVerdict("a", false)), t.feed(ListenSample(null, 0, 0, false, 10_250)))
+    }
+
+    @Test
     fun statsAddUpAndSurviveStorage() {
         val s = null.plus(true, 100).plus(false, 200).plus(true, 300)
         assertEquals(SongStat(2, 1, 100, 300), s)

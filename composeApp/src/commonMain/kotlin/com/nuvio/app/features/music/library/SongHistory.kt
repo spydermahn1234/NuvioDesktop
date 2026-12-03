@@ -36,9 +36,14 @@ internal object SongHistory {
     suspend fun run() {
         val tracker = ListenTracker()
         MusicPlayback.player.state.collect { s ->
+            // fork:your-year: the year story's clip is nothing loaded, never a play or a skip. It is marked a moment after
+            // the player shows it, so a listen its load already began is dropped as well.
+            val clip = MusicPlayback.clip.value
+            val isClip = s.isClipOf(clip)
+            if (isClip && clip != null) tracker.forget(clip.album)
             val albumId = s.album?.browseId?.takeIf { it.startsWith("MPRE") }
-            val key = if (albumId != null && s.track != null) songHistoryKey(albumId, s.track.title) else null
-            tracker.feed(ListenSample(key, s.positionMs, s.durationMs, s.isPlaying, now())).forEach(::keep)
+            val key = if (isClip) null else if (albumId != null && s.track != null) songHistoryKey(albumId, s.track.title) else null
+            tracker.feed(ListenSample(key, s.positionMs, s.durationMs, s.isPlaying, now(), s.album)).forEach(::keep)
         }
     }
 }
