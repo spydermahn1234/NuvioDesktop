@@ -687,6 +687,13 @@ Upstream's windows-tv-adaptive (569b2510, release 1.17.1) merged into Spyder: Li
 - [ ] (must) Nuvio starts; the Shelf home, music Stage, Live TV stages and the phone remote work as before
 - [ ] With Settings > Keyboard shortcuts > Dismiss rebound away from Escape, that key (and Escape) still closes menus, leaves the player, and on the INTERMISSION card brings the film back early
 
+## Upstream merge (Dec 3)
+
+Upstream's windows-tv-adaptive (a63b3087) merged into Spyder: TV Mode's Two rows, the YouTube "not a bot" fallback and message, centred stacked logos. No code conflicts; nothing of the fork's was replaced.
+
+- [ ] (must) Nuvio starts; the Shelf home (switch on) still replaces the classic home, and with it off the classic TV Mode home works as before
+- [ ] With TV Mode and Landscape posters on, Settings > Home screen > Two rows shows the next row dimmed under the focused one, and the title and details move up above it
+
 ## Goal lights (Dec 2)
 
 Settings > Lights out > Goal lights on, with a WiZ or Govee LAN light ticked under Lights to flash; Settings > Live TV > Live scores on with a favourite team.
