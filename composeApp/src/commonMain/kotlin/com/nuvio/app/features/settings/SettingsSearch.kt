@@ -2987,6 +2987,8 @@ private fun settingsSearchEntries(
             // fork:side-a-side-b
             PlaybackSearchRow("record-play", "Play albums as records", RECORD_PLAY_DESCRIPTION, RECORD_SECTION),
             PlaybackSearchRow("record-crackle", "Crackle", RECORD_CRACKLE_DESCRIPTION, RECORD_SECTION), // fork:side-a-side-b
+            PlaybackSearchRow("year-enabled", "Your Year in Nuvio", YEAR_ENABLED_DESCRIPTION, YEAR_SECTION), // fork:your-year
+            PlaybackSearchRow("year-play", "Play your year", YEAR_PLAY_DESCRIPTION, YEAR_SECTION), // fork:your-year
         ).forEach { row ->
             addRow(
                 page = SettingsPage.Music,

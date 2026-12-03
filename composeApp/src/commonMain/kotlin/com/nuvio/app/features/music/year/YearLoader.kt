@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-// fork:your-year: gathers the year (play log, album years, Trakt or local history) into YearStats. Nothing calls it yet.
+// fork:your-year: gathers the year (play log, album years, Trakt or local history) into YearStats. Loaded by YearEntry and the Settings > Music play row.
 
 /** The year's three acts; an act is null when there is too little of it. [watchSource] is "trakt" or "local". */
 data class YearStats(

@@ -1205,6 +1205,7 @@ internal fun ShelfHome(
             }
 
             // ---- Shelves: Up on the first row, Menu, or Back on a row's first card ----
+            val yearCard = com.nuvio.app.features.music.year.rememberYearCardShown() // fork:your-year
             androidx.compose.animation.AnimatedVisibility(
                 visible = mode == ShelfScreenMode.Shelves,
                 enter = fadeIn(tween(ShelfMotion.SHELVES_FADE_MS)),
@@ -1230,6 +1231,15 @@ internal fun ShelfHome(
                             mode = ShelfScreenMode.Browse
                             open()
                         }
+                    },
+                    // fork:your-year - December's "Your <year>" entry, only when YearEntryRules.showsCard.
+                    onOpenYear = if (yearCard) {
+                        {
+                            mode = ShelfScreenMode.Browse
+                            com.nuvio.app.features.music.year.YearEntry.open()
+                        }
+                    } else {
+                        null
                     },
                     onViewAs = { s -> pickerFor = s },
                     onNewShelf = {

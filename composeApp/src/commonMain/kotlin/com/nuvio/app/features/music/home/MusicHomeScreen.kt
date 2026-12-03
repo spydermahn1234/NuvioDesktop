@@ -544,6 +544,7 @@ internal fun MusicHomeScreen(
                 animationSpec = tween(if (reducedMotion) 0 else 450, delayMillis = if (expanded && !reducedMotion) 150 else 0),
                 label = "homePanels",
             )
+            val yearCard = com.nuvio.app.features.music.year.rememberYearCardShown() // fork:your-year
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (panelsShown > 0f) {
                     Box(
@@ -582,6 +583,11 @@ internal fun MusicHomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     HomeGreeting(top = greetingTop, kind = parsed.kind)
+                    // fork:your-year - December's card, only on the centred search (YearEntryRules.showsCard).
+                    if (yearCard && !expanded) {
+                        Spacer(Modifier.height(12.dp))
+                        YearHomeCard()
+                    }
                     Spacer(Modifier.height(16.dp))
                     HomeSearchLine(
                         query = query,
@@ -706,6 +712,27 @@ private fun HomeGreeting(top: MusicTopResult?, kind: QueryKind?) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp, start = 24.dp, end = 24.dp),
         )
+    }
+}
+
+/** fork:your-year - "YOUR 2026" under the greeting in December; OK opens the year's story. */
+@Composable
+private fun YearHomeCard() {
+    val colors = MaterialTheme.nuvio.colors
+    val year = remember { com.nuvio.app.features.music.year.YearEntry.thisYear() }
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier
+            .height(36.dp)
+            .musicKeyFocusRing(shape)
+            .clip(shape)
+            .background(colors.accent.copy(alpha = 0.18f), shape)
+            .border(1.dp, colors.accent.copy(alpha = 0.6f), shape)
+            .clickable { com.nuvio.app.features.music.year.YearEntry.open() }
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("YOUR $year", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp, color = colors.textPrimary, maxLines = 1)
     }
 }
 

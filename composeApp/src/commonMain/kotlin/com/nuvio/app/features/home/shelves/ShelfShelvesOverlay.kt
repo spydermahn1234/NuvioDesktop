@@ -156,6 +156,8 @@ internal fun ShelfShelvesOverlay(
     previewFor: (Shelf) -> List<ShelfCard>,
     onPick: (tabId: String, shelfKey: String) -> Unit,
     onOpenLibrary: (() -> Unit)?,
+    /** fork:your-year - a "Your <year>" entry after the tabs; null (no entry) unless YearEntryRules.showsCard. */
+    onOpenYear: (() -> Unit)? = null,
     onViewAs: (Shelf) -> Unit,
     onNewShelf: () -> Unit,
     onDismiss: () -> Unit,
@@ -255,7 +257,9 @@ internal fun ShelfShelvesOverlay(
         if (tabLine) {
             when (key) {
                 Key.DirectionLeft, Key.DirectionRight -> {
-                    val to = (tabFocus + if (key == Key.DirectionLeft) -1 else 1).coerceIn(0, (model.tabs.size - 1).coerceAtLeast(0))
+                    // The year's entry, when there is one, sits one past the last tab.
+                    val last = model.tabs.size - 1 + if (onOpenYear != null) 1 else 0
+                    val to = (tabFocus + if (key == Key.DirectionLeft) -1 else 1).coerceIn(0, last.coerceAtLeast(0))
                     tabFocus = to
                     model.tabs.getOrNull(to)?.takeIf { it.kind != ShelfTabKind.Library }?.let { showTab(it.id) }
                 }
@@ -284,6 +288,7 @@ internal fun ShelfShelvesOverlay(
 
     fun enter() {
         if (tabLine) {
+            if (tabFocus == model.tabs.size) { onOpenYear?.invoke(); return } // fork:your-year
             val t = model.tabs.getOrNull(tabFocus) ?: return
             if (t.kind == ShelfTabKind.Library) {
                 onOpenLibrary?.invoke()
@@ -390,6 +395,23 @@ internal fun ShelfShelvesOverlay(
                                 showTab(t.id)
                             }
                         },
+                )
+            }
+            // fork:your-year - December's entry, after Library.
+            if (onOpenYear != null) {
+                val year = remember { com.nuvio.app.features.music.year.YearEntry.thisYear() }
+                Text("/", fontSize = 40.sp, fontWeight = FontWeight.Light, color = accent, maxLines = 1, modifier = Modifier.alignByBaseline())
+                Text(
+                    "Your $year",
+                    fontSize = 40.sp,
+                    fontWeight = FontWeight.Light,
+                    color = accent,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .alignByBaseline()
+                        .underline(tabLine && tabFocus == model.tabs.size, accent)
+                        .onTap { onOpenYear() },
                 )
             }
         }
