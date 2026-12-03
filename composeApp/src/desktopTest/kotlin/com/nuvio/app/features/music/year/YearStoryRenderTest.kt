@@ -106,8 +106,8 @@ class YearStoryRenderTest {
     private fun render(
         index: Int,
         name: String?,
-        picturesFor: @Composable (YearSlide, YearLine) -> YearPictures = noArt,
         steps: List<YearStep> = this.steps,
+        picturesFor: @Composable (YearSlide, YearLine) -> YearPictures = noArt,
     ): Bitmap {
         val state = YearStoryState(steps, index = index, elapsedMs = 2_000L)
         val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(1f)) {
@@ -181,7 +181,7 @@ class YearStoryRenderTest {
         listOf(first(8) to "year_rewatched.png", first(1) to "year_top_artists.png").forEach { (index, name) ->
             val what = steps[index].slide.kicker
             val plain = render(index, null)
-            val pictured = render(index, name, withArt)
+            val pictured = render(index, name, picturesFor = withArt)
             assertNotBlank(pictured, what)
             val dark = darkLeft(pictured)
             assertTrue(dark > 0.7f, "$what: the text column is only ${(dark * 100).toInt()}% dark")

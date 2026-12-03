@@ -116,10 +116,12 @@ fun YearStoryScreen(
             last = now
         }
     }
-    // fork:your-year: each step slides its words in (fade up, ENTER_DP from the right); keyed on the index, so
-    // stepping, Left and Right replay it. The breadcrumb, progress row and backdrop stay put.
-    val enter = remember(state.index) { Animatable(0f) }
-    LaunchedEffect(state.index) { enter.animateTo(1f, tween(YearMotionRules.ENTER_MS, easing = FastOutSlowInEasing)) }
+    // fork:your-year: each slide slides its words in (fade up, ENTER_DP from the right); keyed on the slide's first
+    // step, so stepping between slides and Left/Right onto another slide replay it, but Top songs' clip steps do not.
+    // The breadcrumb, progress row and backdrop stay put.
+    val slideStart = state.index - step.stepInSlide
+    val enter = remember(slideStart) { Animatable(0f) }
+    LaunchedEffect(slideStart) { enter.animateTo(1f, tween(YearMotionRules.ENTER_MS, easing = FastOutSlowInEasing)) }
     val enterShiftPx = with(LocalDensity.current) { YearMotionRules.ENTER_DP.dp.toPx() }
     val ground = ShelfAccentRules.SCRIM
     Box(modifier.fillMaxSize().background(ground).onPreviewKeyEvent(::yearStoryKey).focusable()) {
