@@ -117,6 +117,7 @@ fun MusicPlayerHost(
 ) {
     val state by player.state.collectAsStateWithLifecycle()
     val seek by player.seekRequests.collectAsStateWithLifecycle()
+    val duck by MusicPlayback.duck.collectAsStateWithLifecycle() // fork:your-year - the year's clips fade through it
     val view by MusicPlayback.videoView.collectAsStateWithLifecycle()
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
     val collapsed by MusicPlayback.barCollapsed.collectAsStateWithLifecycle()
@@ -282,7 +283,7 @@ fun MusicPlayerHost(
             videoVisible = videoVisible,
             startPositionMs = state.startPositionMs,
             playWhenReady = state.playWhenReady,
-            volume = state.volume,
+            volume = (state.volume * duck.coerceIn(0f, 1f)).roundToInt(), // fork:your-year
             seekRequestId = seek?.id ?: 0L,
             seekRequestMs = seek?.positionMs ?: 0L,
             letterbox = big || inline,

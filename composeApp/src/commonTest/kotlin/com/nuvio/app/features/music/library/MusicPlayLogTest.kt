@@ -1,7 +1,10 @@
 package com.nuvio.app.features.music.library
 
+import com.nuvio.app.features.music.MusicAlbum
 import com.nuvio.app.features.music.MusicArtistRef
+import com.nuvio.app.features.music.MusicClip
 import com.nuvio.app.features.music.MusicHistoryItem
+import com.nuvio.app.features.music.MusicPlayerState
 import com.nuvio.app.features.music.MusicTrack
 import com.nuvio.app.features.music.parseHistory
 import com.nuvio.app.features.player.skip.DateComponents
@@ -10,6 +13,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MusicPlayLogTest {
@@ -133,5 +137,34 @@ class MusicPlayLogTest {
         val nuvio = PlayEntry(atMs = noon(2026, 10, 2), videoId = "f", title = "tf")
         assertTrue(historyEntries(listOf(item("October", "f")), now, listOf(nuvio)).isEmpty())
         assertEquals(1, historyEntries(listOf(item("October", "f")), now, listOf(nuvio.copy(atMs = noon(2026, 9, 28)))).size)
+    }
+
+    // fork:your-year: when a load counts, and the year story's clips never do.
+
+    @Test
+    fun aLoadCountsOnceAfterThirtySecondsOrHalfAShortTrack() {
+        assertEquals(PlayLogStep.Wait, playLogStep(true, false, loadId = 4, countedLoadId = 3, positionMs = 29_999, durationMs = 200_000))
+        assertEquals(PlayLogStep.Count, playLogStep(true, false, 4, 3, 30_000, 200_000))
+        assertEquals(PlayLogStep.Count, playLogStep(true, false, 4, 3, 20_000, 40_000))
+        assertEquals(PlayLogStep.Wait, playLogStep(false, false, 4, 3, 90_000, 200_000))
+        assertEquals(PlayLogStep.Wait, playLogStep(true, false, 4, 4, 90_000, 200_000))
+    }
+
+    @Test
+    fun aClipLoadIsNeverCountedEvenOpenedPastTheThreshold() {
+        assertEquals(PlayLogStep.Never, playLogStep(true, true, 4, 3, 75_000, 200_000))
+        assertEquals(PlayLogStep.Never, playLogStep(false, true, 4, 3, 75_000, 200_000))
+        assertEquals(PlayLogStep.Wait, playLogStep(true, true, 4, 4, 75_000, 200_000))
+    }
+
+    @Test
+    fun onlyTheClipsOwnAlbumIsTheClipNotTheSameSongStartedAnotherWay() {
+        val track = MusicTrack("v1", "Song", listOf(MusicArtistRef("A")), 200, 1, true)
+        val clipAlbum = MusicAlbum("MPREb_a", "Album", emptyList(), null, "Album", null, listOf(track), null)
+        val clip = MusicClip(clipAlbum, "v1")
+        assertTrue(MusicPlayerState(album = clipAlbum, track = track).isClipOf(clip))
+        assertFalse(MusicPlayerState(album = clipAlbum.copy(), track = track).isClipOf(clip), "Nick's own play of the song")
+        assertFalse(MusicPlayerState(album = clipAlbum, track = track).isClipOf(null), "no clip marked (a failed or stopped clip)")
+        assertFalse(MusicPlayerState().isClipOf(clip))
     }
 }

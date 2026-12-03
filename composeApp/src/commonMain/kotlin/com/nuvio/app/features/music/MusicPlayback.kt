@@ -81,6 +81,18 @@ object MusicPlayback {
     /** True while the player's glass bezel is laid over the Now Playing video, so the page leaves out the rim it draws itself. */
     val inlineBezel = MutableStateFlow(false)
 
+    /**
+     * fork:your-year - the share of the volume the surface plays at (0..1), multiplied into [MusicPlayerState.volume] by
+     * [MusicPlayerHost]. Only the year story's song clips lower it, to fade between steps; it is 1 whenever no clip plays.
+     */
+    val duck = MutableStateFlow(1f)
+
+    /**
+     * fork:your-year - the year story's song clip, set only once the player shows that clip loaded and cleared after it is
+     * stopped. [com.nuvio.app.features.music.library.MusicPlayLog] never counts a load of it as a play.
+     */
+    val clip = MutableStateFlow<MusicClip?>(null)
+
     val player: MusicPlayer by lazy {
         MusicPlayer(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
@@ -101,6 +113,12 @@ object MusicPlayback {
         ).also { com.nuvio.app.features.music.library.MusicPlayLog.watch(it) } // fork:shelf - the play log
     }
 }
+
+/**
+ * fork:your-year - a clip the year story plays: [album] is its own one-track copy, so only a queue started from that very
+ * object (compared by identity) is the clip; the same song started any other way is an ordinary play.
+ */
+class MusicClip(val album: MusicAlbum, val videoId: String)
 
 /** Where a first ever session starts: loud enough to hear, not the full-scale blast it used to be. */
 private const val DEFAULT_MUSIC_VOLUME = 50

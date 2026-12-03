@@ -5,7 +5,10 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.features.library.LibraryClock
 import com.nuvio.app.features.music.MusicCatalog
 import com.nuvio.app.features.music.MusicHistoryItem
+import com.nuvio.app.features.music.MusicClip
+import com.nuvio.app.features.music.MusicPlayback
 import com.nuvio.app.features.music.MusicPlayer
+import com.nuvio.app.features.music.MusicPlayerState
 import com.nuvio.app.features.music.year.YearClocks
 import com.nuvio.app.features.player.skip.DateComponents
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -99,12 +102,15 @@ internal object MusicPlayLog {
                 .map { s -> Triple(s.loadId, s.track != null && s.playWhenReady && !s.isLoading, s.positionMs) }
                 .distinctUntilChanged()
                 .collect { (loadId, playing, position) ->
-                    if (!playing || loadId == counted) return@collect
                     val s = player.state.value
-                    val track = s.track ?: return@collect
                     val duration = s.durationMs
-                    val threshold = if (duration in 1 until PLAY_COUNTS_AFTER_MS * 2) duration / 2 else PLAY_COUNTS_AFTER_MS
-                    if (position < threshold) return@collect
+                    // fork:your-year: a load of the year story's clip is never a play, not even once the clip is over.
+                    when (playLogStep(playing, s.isClipOf(MusicPlayback.clip.value), loadId, counted, position, duration)) {
+                        PlayLogStep.Wait -> return@collect
+                        PlayLogStep.Never -> { counted = loadId; return@collect }
+                        PlayLogStep.Count -> Unit
+                    }
+                    val track = s.track ?: return@collect
                     counted = loadId
                     val album = s.album
                     val albumId = track.albumBrowseId ?: album?.browseId?.takeIf { it.startsWith("MPREb_") }
@@ -171,6 +177,25 @@ internal object MusicPlayLog {
             .onFailure { log.w { "could not keep the play log: ${it.message}" } }
     }
 }
+
+/** fork:your-year: what the play log does with the player's state: wait, count this load, or never count it. */
+internal enum class PlayLogStep { Wait, Count, Never }
+
+/**
+ * fork:your-year: a load counts once it has played for [PLAY_COUNTS_AFTER_MS] (or half of a shorter track), once only; a
+ * load of the year story's clip ([isClip]) is never counted, whatever its position (it opens part way into the song).
+ */
+internal fun playLogStep(playing: Boolean, isClip: Boolean, loadId: Long, countedLoadId: Long, positionMs: Long, durationMs: Long): PlayLogStep {
+    if (loadId == countedLoadId) return PlayLogStep.Wait
+    if (isClip) return PlayLogStep.Never
+    if (!playing) return PlayLogStep.Wait
+    val threshold = if (durationMs in 1 until PLAY_COUNTS_AFTER_MS * 2) durationMs / 2 else PLAY_COUNTS_AFTER_MS
+    return if (positionMs < threshold) PlayLogStep.Wait else PlayLogStep.Count
+}
+
+/** fork:your-year: true when this state is [clip]'s own load: its very one-track album (by identity) and its song. */
+internal fun MusicPlayerState.isClipOf(clip: MusicClip?): Boolean =
+    clip != null && album === clip.album && track?.videoId == clip.videoId
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 

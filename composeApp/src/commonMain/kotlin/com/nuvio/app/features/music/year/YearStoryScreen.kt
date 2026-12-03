@@ -182,6 +182,8 @@ fun YearStoryHost(modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     YearStoryScreen(story, modifier = modifier.focusRequester(focus))
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // fork:your-year: the Top songs clips; leaving the story cancels this, which stops its clip and resets the duck.
+    LaunchedEffect(Unit) { YearClips.follow(YearStory.state) }
 }
 
 /** The Shelf home's spaced capitals (17 sp at .28 em, as its breadcrumb). */
