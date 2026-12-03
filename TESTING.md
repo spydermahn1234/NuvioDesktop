@@ -714,6 +714,13 @@ Settings > Music > Your Year in Nuvio on (off until switched on); optionally Imp
 - [ ] While the story plays, Nuvio Remote shows the current slide (heading, big words, "N of M") and follows it as it moves or pauses
 - [ ] Without Trakt signed in, the films and series acts have no biggest binge, most rewatched or busiest month slides
 
+## Your Year: real pictures (Dec 3)
+
+Settings > Music > Your Year in Nuvio on, then Play your 2026 (with Trakt signed in, so the most rewatched and biggest binge slides are there).
+
+- [ ] (must) On the TV, film, show and artist slides show sharp (not blurred) backdrops that slowly push in, with the film's or show's poster or the album cover beside the words
+- [ ] Top artists, songs and shows have a picture on each row, and the summary ends on a tilted wall of the year's pictures
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.
