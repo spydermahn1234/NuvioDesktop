@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * fork:your-year - story slides at 1920x1080, density 1, four saved into build/test-screenshots. No network art: every
+ * fork:your-year - story slides at 1920x1080, density 1, six saved into build/test-screenshots. No network art: every
  * picture goes through [TestPictures], which draws a generated bitmap for a fake "test:..." URL.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -85,6 +85,14 @@ class YearStoryRenderTest {
 
     private val noArt: @Composable (YearSlide, YearLine) -> YearPictures = { _, _ -> YearPictures(null, null, false) }
 
+    /** Looked-up pictures for some of the steps' titles, as generated bitmaps; their backdrops are sharp. */
+    private val pictures = mapOf(
+        "Heat" to YearPictures("test:poster:949", "test:backdrop:949", sharp = true),
+        "Bon Iver" to YearPictures("test:photo:bon-iver", "test:fanart:bon-iver", sharp = true),
+    )
+
+    private val withArt: @Composable (YearSlide, YearLine) -> YearPictures = { _, line -> pictures[line.title] ?: YearPictures(null, null, false) }
+
     /** Renders the step at [index]; saved as [name] when it has one. */
     private fun render(index: Int, name: String?, picturesFor: @Composable (YearSlide, YearLine) -> YearPictures = noArt): Bitmap {
         val state = YearStoryState(steps, index = index, elapsedMs = 2_000L)
@@ -125,6 +133,33 @@ class YearStoryRenderTest {
         assertNotBlank(render(first(2) + 4, "year_top_songs.png"), "top songs")
         assertNotBlank(render(first(12), "year_top_shows.png"), "top shows")
         assertNotBlank(render(first(17), "year_summary.png"), "summary")
+    }
+
+    /** The share of the text column (x < 700) that is dark. */
+    private fun darkLeft(bitmap: Bitmap): Float {
+        var dark = 0
+        var all = 0
+        for (y in 0 until 1080 step 4) for (x in 0 until 700 step 4) {
+            all++
+            if (luma(bitmap.getColor(x, y)) < 60) dark++
+        }
+        return dark.toFloat() / all
+    }
+
+    @Test
+    fun drawsSharpBackdropsBesideADarkTextColumn() {
+        listOf(first(8) to "year_rewatched.png", first(1) to "year_top_artists.png").forEach { (index, name) ->
+            val what = steps[index].slide.kicker
+            val plain = render(index, null)
+            val pictured = render(index, name, withArt)
+            assertNotBlank(pictured, what)
+            val dark = darkLeft(pictured)
+            assertTrue(dark > 0.7f, "$what: the text column is only ${(dark * 100).toInt()}% dark")
+            assertTrue(dark >= darkLeft(plain) - 0.02f, "$what: the backdrop lightens the text column ($dark against ${darkLeft(plain)})")
+            var lit = 0
+            for (y in 200 until 1000 step 8) for (x in 1300 until 1900 step 8) if (luma(pictured.getColor(x, y)) > 40) lit++
+            assertTrue(lit > 200, "$what: the sharp backdrop shows in only $lit samples on the right")
+        }
     }
 
     @Test

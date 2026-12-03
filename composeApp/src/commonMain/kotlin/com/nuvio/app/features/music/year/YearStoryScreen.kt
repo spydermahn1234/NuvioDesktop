@@ -23,20 +23,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,7 +100,8 @@ fun YearStoryScreen(
 ) {
     val step = state.step
     val slide = step.slide
-    val backdrop = YearStoryLayout.line(slide, step.stepInSlide)?.let { picturesFor(slide, it).backdrop }
+    val pictures = YearStoryLayout.line(slide, step.stepInSlide)?.let { picturesFor(slide, it) }
+    val sharp = pictures != null && pictures.sharp && pictures.backdrop != null
     val accent by rememberShelfAccent(slide.art, enabled = true, fallback = LocalShelfPalette.current.accent)
     LaunchedEffect(Unit) {
         var last = withFrameMillis { it }
@@ -115,10 +113,18 @@ fun YearStoryScreen(
     }
     val ground = ShelfAccentRules.SCRIM
     Box(modifier.fillMaxSize().background(ground).onPreviewKeyEvent(::yearStoryKey).focusable()) {
-        if (backdrop != null) {
-            LocalYearPicture.current.Draw(backdrop, Modifier.fillMaxSize().blur(72.dp).graphicsLayer { alpha = 0.4f }, ContentScale.Crop)
-        }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to ground.copy(alpha = 0.92f), 1f to ground.copy(alpha = 0.4f))))
+        pictures?.let { YearBackdrop(it, state) }
+        // The words' ground: unchanged over the text column (to 36%, as the old 0.92 -> 0.4 line), lighter on the
+        // right only under a sharp backdrop, so the art shows there.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    0f to ground.copy(alpha = 0.92f),
+                    0.36f to ground.copy(alpha = 0.733f),
+                    1f to ground.copy(alpha = if (sharp) 0.08f else 0.4f),
+                ),
+            ),
+        )
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(accent.copy(alpha = 0.2f), Color.Transparent), radius = 1400f)))
 
         Row(Modifier.fillMaxWidth().padding(start = 96.dp, end = 96.dp, top = 40.dp).height(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
