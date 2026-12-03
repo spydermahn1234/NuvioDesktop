@@ -160,6 +160,8 @@ fun BoxScope.MusicRootHosts(
     )
     // fork:music-playlists - the "Add to playlist" picker and its confirmation, over everything.
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().zIndex(16f)) { PlaylistPickerHost() }
+    // fork:your-year - the year's story, over everything while it is open (nothing opens it yet).
+    com.nuvio.app.features.music.year.YearStoryHost(Modifier.fillMaxSize().zIndex(17f))
 }
 
 /**

@@ -19,11 +19,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.features.home.shelves.LocalShelfPalette
 import com.nuvio.app.features.home.shelves.ShelfAccentRules
@@ -46,7 +50,7 @@ import com.nuvio.app.features.player.AppShortcutAction
 import com.nuvio.app.features.player.appShortcutMatches
 
 // fork:your-year: the story's slides, drawn in the Shelf home's dark look (its 96 dp margins, its spaced-capitals
-// breadcrumb with the accent slash, the accent taken from the art). Not hosted anywhere yet.
+// breadcrumb with the accent slash, the accent taken from the art). [YearStoryHost] draws it while a story is open.
 
 internal object YearStoryLayout {
     /** Each slide's share played, for the progress row: past slides full, later ones empty, the current by step and clock. */
@@ -83,16 +87,19 @@ internal object YearStoryLayout {
     }
 }
 
-/** The story at [state]: OK pauses, Left and Right step, Back leaves. [artFor] gives a title's picture. */
+/**
+ * The story at [state]: OK pauses, Left and Right step, Back leaves. [artFor] gives a title's picture: by default the
+ * artist's fanart or the film's or show's backdrop once looked up ([rememberYearArt]), the title's own art until then.
+ */
 @Composable
 fun YearStoryScreen(
     state: YearStoryState,
-    artFor: (YearLine) -> String? = { it.art },
+    artFor: @Composable (YearLine) -> String? = { rememberYearArt(state.step.slide, it) },
     modifier: Modifier = Modifier,
 ) {
     val step = state.step
     val slide = step.slide
-    val backdrop = YearStoryLayout.line(slide, step.stepInSlide)?.let(artFor)
+    val backdrop = YearStoryLayout.line(slide, step.stepInSlide)?.let { artFor(it) }
     val accent by rememberShelfAccent(slide.art, enabled = true, fallback = LocalShelfPalette.current.accent)
     LaunchedEffect(Unit) {
         var last = withFrameMillis { it }
@@ -165,6 +172,16 @@ fun YearStoryScreen(
             }
         }
     }
+}
+
+/** The open story over the app, focused so its keys reach it; nothing while [YearStory] is closed. */
+@Composable
+fun YearStoryHost(modifier: Modifier = Modifier) {
+    val state by YearStory.state.collectAsStateWithLifecycle()
+    val story = state ?: return
+    val focus = remember { FocusRequester() }
+    YearStoryScreen(story, modifier = modifier.focusRequester(focus))
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 /** The Shelf home's spaced capitals (17 sp at .28 em, as its breadcrumb). */

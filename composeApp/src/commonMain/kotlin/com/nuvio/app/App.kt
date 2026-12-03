@@ -1745,6 +1745,11 @@ private fun MainAppContent(
             DesktopNavigationGestureBridge.backRequests.collect { source ->
                 // fork:auditorium - Back during a film's closing hall finishes it (back to Details, as its end does).
                 if (com.nuvio.app.features.auditorium.AuditoriumClosingController.finishFromBack()) return@collect
+                // fork:your-year - Back leaves the year's story before anything behind it.
+                if (com.nuvio.app.features.music.year.YearStory.state.value != null) {
+                    com.nuvio.app.features.music.year.YearStory.close()
+                    return@collect
+                }
                 // Back leaves game mode rather than navigating the app hidden behind it. Read
                 // straight off the flow: this collector is not re-keyed on the toggle.
                 if (GameModeController.active.value) {
