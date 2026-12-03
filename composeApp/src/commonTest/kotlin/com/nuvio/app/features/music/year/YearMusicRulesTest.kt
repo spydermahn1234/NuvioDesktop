@@ -105,8 +105,8 @@ class YearMusicRulesTest {
             play(day(10, 0, 30), "x"),
         )
         val plays = song + filler(26)
-        assertEquals(YearTopDay("Song x", "Artist x", utc.dayKey(day(9)), 3), assertNotNull(music(plays)).topDay)
-        assertEquals(YearTopDay("Song x", "Artist x", utc.dayKey(day(10)), 3), assertNotNull(music(plays, plusHour)).topDay)
+        assertEquals(YearTopDay("Song x", "Artist x", utc.dayKey(day(9)), 3, "cover:x"), assertNotNull(music(plays)).topDay)
+        assertEquals(YearTopDay("Song x", "Artist x", utc.dayKey(day(10)), 3, "cover:x"), assertNotNull(music(plays, plusHour)).topDay)
         assertNull(assertNotNull(music(filler(30))).topDay) // never twice in a day
     }
 

@@ -9,8 +9,8 @@ data class YearRanked(val key: String, val title: String, val subtitle: String?,
 /** The most-played decade (1980 for 1987) and its share (0..1) of the plays whose album year is known. */
 data class YearDecade(val decade: Int, val share: Float)
 
-/** The song played most in one local day ([dayKey]: days since 1970-01-01). */
-data class YearTopDay(val title: String, val artist: String?, val dayKey: Long, val plays: Int)
+/** The song played most in one local day ([dayKey]: days since 1970-01-01); [art] its cover that day. */
+data class YearTopDay(val title: String, val artist: String?, val dayKey: Long, val plays: Int, val art: String? = null)
 
 data class YearMusicStats(
     val year: Int,
@@ -113,7 +113,10 @@ object YearRules {
 
         val topDay = ranked(inYear) { "${it.videoId}|${clock.dayKey(it.atMs)}" }.firstOrNull()
             ?.second?.takeIf { it.size >= 2 }
-            ?.let { group -> YearTopDay(group.last().title, group.last().artist, clock.dayKey(group.last().atMs), group.size) }
+            ?.let { group ->
+                YearTopDay(group.last().title, group.last().artist, clock.dayKey(group.last().atMs), group.size,
+                    group.lastOrNull { it.coverUrl != null }?.coverUrl)
+            }
 
         return YearMusicStats(
             year = year,

@@ -4,6 +4,7 @@ package com.nuvio.app.features.music.year
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class YearArtTest {
     private val film = YearLine("Heat", "1995", "3 TIMES", tmdbId = 949)
@@ -23,14 +24,14 @@ class YearArtTest {
     }
 
     @Test
-    fun filmsGetAMovieBackdrop() {
-        assertEquals(YearArtRequest.Backdrop(949, "movie"), YearArtRules.request(YearSlide.Rewatched(film), film))
-        assertEquals(YearArtRequest.Backdrop(949, "movie"), YearArtRules.request(YearSlide.LateNight(film), film))
+    fun filmsGetAMovieLookUp() {
+        assertEquals(YearArtRequest.Title(949, "movie"), YearArtRules.request(YearSlide.Rewatched(film), film))
+        assertEquals(YearArtRequest.Title(949, "movie"), YearArtRules.request(YearSlide.LateNight(film), film))
     }
 
     @Test
-    fun showsGetATvBackdrop() {
-        val tv = YearArtRequest.Backdrop(95396, "tv")
+    fun showsGetATvLookUp() {
+        val tv = YearArtRequest.Title(95396, "tv")
         assertEquals(tv, YearArtRules.request(YearSlide.TopShows(listOf(show)), show))
         assertEquals(tv, YearArtRules.request(YearSlide.Binge(show), show))
         assertEquals(tv, YearArtRules.request(YearSlide.Finished(listOf(show)), show))
@@ -48,5 +49,71 @@ class YearArtTest {
         assertNull(YearArtRules.request(YearSlide.TopSongs(listOf(song)), song))
         assertNull(YearArtRules.request(YearSlide.MusicTopDay(song), song))
         assertNull(YearArtRules.request(YearSlide.FirstAndLast(song, song), song))
+    }
+
+    @Test
+    fun tmdbPrefersTheTextlessBackdropThenItsOwn() {
+        assertEquals(YearPictures("p.jpg", "textless.jpg", sharp = true), YearArtRules.fromTmdb("p.jpg", "b.jpg", "textless.jpg"))
+        assertEquals(YearPictures("p.jpg", "b.jpg", sharp = true), YearArtRules.fromTmdb("p.jpg", "b.jpg", null))
+        assertEquals(YearPictures("p.jpg", null, sharp = false), YearArtRules.fromTmdb("p.jpg", null, null))
+        assertNull(YearArtRules.fromTmdb(null, null, null))
+    }
+
+    @Test
+    fun anArtistsPhotoIsTheCardAndTheirFanartTheBackdrop() {
+        assertEquals(YearPictures("thumb.jpg", "fan.jpg", sharp = true), YearArtRules.fromArtist("thumb.jpg", "fan.jpg", listOf("other.jpg")))
+        assertEquals(YearPictures("thumb.jpg", "other.jpg", sharp = true), YearArtRules.fromArtist("thumb.jpg", null, listOf("other.jpg")))
+        assertEquals(YearPictures(null, "fan.jpg", sharp = true), YearArtRules.fromArtist(null, "fan.jpg", emptyList()))
+        assertNull(YearArtRules.fromArtist(null, null, emptyList()))
+    }
+
+    @Test
+    fun theFallbackGivesSongsACoverCardArtistsNoCardAndFilmsNothing() {
+        val cover = YearPictures("cover.jpg", "cover.jpg", sharp = false)
+        assertEquals(cover, YearArtRules.fallback(YearSlide.TopSongs(listOf(song)), song))
+        assertEquals(cover, YearArtRules.fallback(YearSlide.MusicTopDay(song), song))
+        assertEquals(cover, YearArtRules.fallback(YearSlide.FirstAndLast(song, song), song))
+        val artist = YearLine("Bon Iver", art = "song-cover.jpg")
+        assertEquals(YearPictures(null, "song-cover.jpg", sharp = false), YearArtRules.fallback(YearSlide.TopArtists(listOf(artist)), artist))
+        val none = YearPictures(null, null, sharp = false)
+        assertEquals(none, YearArtRules.fallback(YearSlide.Rewatched(film), film.copy(art = "x.jpg")))
+        assertEquals(none, YearArtRules.fallback(YearSlide.Binge(show), show))
+    }
+
+    private val shows = listOf(show, YearLine("Andor", tmdbId = 83867), YearLine("Slow Horses", tmdbId = 95480))
+    private val story = listOf(
+        YearStep(YearSlide.TopArtists(listOf(YearLine("Bon Iver"), YearLine("Adele"))), 0, 9_000L),
+        YearStep(YearSlide.TopShows(shows), 0, 9_000L),
+        YearStep(YearSlide.Binge(show), 0, 7_000L),
+        YearStep(YearSlide.Rewatched(film), 0, 7_000L),
+    )
+
+    @Test
+    fun aheadTakesEveryRowOfTheSlideAndTheNextSlide() {
+        assertEquals(
+            listOf(YearArtRequest.Artist("Bon Iver"), YearArtRequest.Artist("Adele")) +
+                listOf(95396, 83867, 95480).map { YearArtRequest.Title(it, "tv") },
+            YearArtRules.ahead(story, 0),
+        )
+    }
+
+    @Test
+    fun aheadDropsDuplicates() {
+        // The binge's show is already on the top shows list.
+        assertEquals(listOf(95396, 83867, 95480).map { YearArtRequest.Title(it, "tv") }, YearArtRules.ahead(story, 1))
+    }
+
+    @Test
+    fun theLastStepHasNoNextSlide() {
+        assertEquals(listOf(YearArtRequest.Title(949, "movie")), YearArtRules.ahead(story, 3))
+        assertTrue(YearArtRules.ahead(story, 4).isEmpty())
+        assertTrue(YearArtRules.ahead(emptyList(), 0).isEmpty())
+    }
+
+    @Test
+    fun aheadSkipsTheOtherStepsOfTheSameSlide() {
+        val songs = YearSlide.TopSongs(listOf(song, song.copy(title = "Skinny Love")))
+        val steps = listOf(YearStep(songs, 0, 15_000L), YearStep(songs, 1, 15_000L), YearStep(YearSlide.Dropped(show), 0, 7_000L))
+        assertEquals(listOf(YearArtRequest.Title(95396, "tv")), YearArtRules.ahead(steps, 0))
     }
 }

@@ -108,7 +108,7 @@ object YearTimeline {
         m.topArtists.takeIf { it.isNotEmpty() }?.let { a -> YearSlide.TopArtists(a.map { YearLine(it.title, detail = plays(it.count), art = it.art, key = it.key) }) },
         YearSlide.TopSongs(m.topSongs.map { YearLine(it.title, it.subtitle, plays(it.count), it.art, it.key) }),
         m.decade?.let { YearSlide.MusicEra("THE ${it.decade}s", "${(it.share * 100).toInt()}% OF YOUR PLAYS") },
-        m.topDay?.let { YearSlide.MusicTopDay(YearLine(it.title, it.artist, "${plays(it.plays)} ON ${date(it.dayKey)}")) },
+        m.topDay?.let { YearSlide.MusicTopDay(YearLine(it.title, it.artist, "${plays(it.plays)} ON ${date(it.dayKey)}", it.art)) },
         YearSlide.FirstAndLast(m.first.line(clock), m.last.line(clock)),
     )
 
