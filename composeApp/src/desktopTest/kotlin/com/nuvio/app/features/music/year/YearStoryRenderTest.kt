@@ -1,37 +1,103 @@
 // FORK (Spyder): Nick's Your Year in Nuvio, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.music.year
 
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** fork:your-year - four story slides at 1920x1080, density 1, into build/test-screenshots. No network art. */
+/**
+ * fork:your-year - story slides at 1920x1080, density 1, four saved into build/test-screenshots. No network art: every
+ * picture goes through [TestPictures], which draws a generated bitmap for a fake "test:..." URL.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 class YearStoryRenderTest {
     private val songs = listOf("Midnight City" to "M83", "Holocene" to "Bon Iver", "Dreams" to "Fleetwood Mac",
         "Archangel" to "Burial", "Teardrop" to "Massive Attack").map { (t, a) -> YearLine(t, a, "42 PLAYS") }
     private val shows = listOf("Severance", "The Bear", "Slow Horses", "Andor", "Shogun").map { YearLine(it, detail = "24 EPISODES") }
+    private val artists = listOf("Bon Iver", "M83", "Burial", "Fleetwood Mac", "Massive Attack").map { YearLine(it, detail = "300 PLAYS") }
+    private val genres = listOf("Thriller", "Drama", "Science Fiction", "Crime", "Comedy").map { YearLine(it, detail = "12 FILMS") }
+    private val film = YearLine("Heat", "1995", "3 TIMES", tmdbId = 949)
+
+    /** One step of every slide type (Top songs plays all five of its steps), in the story's order. */
     private val steps = buildList {
-        add(YearStep(YearSlide.MusicMinutes(YearFigure("4,210", "MINUTES", "1,032 PLAYS"), YearTimeline.IMPORTED_SOURCE), 0, YearTimeline.SLIDE_MS))
+        val slide = { s: YearSlide, ms: Long -> add(YearStep(s, 0, ms)) }
+        slide(YearSlide.MusicMinutes(YearFigure("4,210", "MINUTES", "1,032 PLAYS"), YearTimeline.IMPORTED_SOURCE), YearTimeline.SLIDE_MS)
+        slide(YearSlide.TopArtists(artists), YearTimeline.LIST_MS)
         val top = YearSlide.TopSongs(songs)
         songs.indices.forEach { add(YearStep(top, it, YearTimeline.CLIP_MS)) }
-        add(YearStep(YearSlide.TopShows(shows), 0, YearTimeline.LIST_MS))
-        add(YearStep(YearSlide.Summary(2026, YearFigure("4,210", "MINUTES"), YearFigure("38", "FILMS"), YearFigure("212", "EPISODES")), 0, 0L))
+        slide(YearSlide.MusicEra("THE 2010S", "62% OF YOUR PLAYS"), YearTimeline.SLIDE_MS)
+        slide(YearSlide.MusicTopDay(YearLine("Holocene", "Bon Iver", "MARCH 14 · 212 MINUTES")), YearTimeline.SLIDE_MS)
+        slide(YearSlide.FirstAndLast(songs[2], songs[0]), YearTimeline.SLIDE_MS)
+        slide(YearSlide.FilmHours(YearFigure("96", "HOURS", "38 FILMS")), YearTimeline.SLIDE_MS)
+        slide(YearSlide.FilmGenres(genres), YearTimeline.LIST_MS)
+        slide(YearSlide.Rewatched(film), YearTimeline.SLIDE_MS)
+        slide(YearSlide.LateNight(YearLine("Collateral", "2004", "STARTED AT 1:40 AM", tmdbId = 1538)), YearTimeline.SLIDE_MS)
+        slide(YearSlide.BusiestMonth("OCTOBER"), YearTimeline.SLIDE_MS)
+        slide(YearSlide.SeriesEpisodes(YearFigure("212", "EPISODES", "14 SHOWS")), YearTimeline.SLIDE_MS)
+        slide(YearSlide.TopShows(shows), YearTimeline.LIST_MS)
+        slide(YearSlide.Binge(YearLine("Severance", detail = "9 EPISODES IN ONE DAY", tmdbId = 95396)), YearTimeline.SLIDE_MS)
+        slide(YearSlide.Finished(shows.take(3)), YearTimeline.LIST_MS)
+        slide(YearSlide.Dropped(YearLine("Andor", detail = "2 OF 12 EPISODES", tmdbId = 83867)), YearTimeline.SLIDE_MS)
+        slide(YearSlide.UsualHour("10 PM"), YearTimeline.SLIDE_MS)
+        slide(YearSlide.Summary(2026, YearFigure("4,210", "MINUTES"), YearFigure("38", "FILMS"), YearFigure("212", "EPISODES")), 0L)
     }
 
-    private fun render(index: Int, name: String): Bitmap {
+    /** Each slide type's number; exhaustive, so a new type fails to compile here until it is added to [steps]. */
+    private fun kind(slide: YearSlide): Int = when (slide) {
+        is YearSlide.MusicMinutes -> 0
+        is YearSlide.TopArtists -> 1
+        is YearSlide.TopSongs -> 2
+        is YearSlide.MusicEra -> 3
+        is YearSlide.MusicTopDay -> 4
+        is YearSlide.FirstAndLast -> 5
+        is YearSlide.FilmHours -> 6
+        is YearSlide.FilmGenres -> 7
+        is YearSlide.Rewatched -> 8
+        is YearSlide.LateNight -> 9
+        is YearSlide.BusiestMonth -> 10
+        is YearSlide.SeriesEpisodes -> 11
+        is YearSlide.TopShows -> 12
+        is YearSlide.Binge -> 13
+        is YearSlide.Finished -> 14
+        is YearSlide.Dropped -> 15
+        is YearSlide.UsualHour -> 16
+        is YearSlide.Summary -> 17
+    }
+
+    private fun first(kind: Int) = steps.indexOfFirst { kind(it.slide) == kind }
+
+    private val noArt: @Composable (YearSlide, YearLine) -> YearPictures = { _, _ -> YearPictures(null, null, false) }
+
+    /** Renders the step at [index]; saved as [name] when it has one. */
+    private fun render(index: Int, name: String?, picturesFor: @Composable (YearSlide, YearLine) -> YearPictures = noArt): Bitmap {
         val state = YearStoryState(steps, index = index, elapsedMs = 2_000L)
         val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(1f)) {
-            YearStoryScreen(state, artFor = { null })
+            CompositionLocalProvider(LocalYearPicture provides TestPictures) {
+                YearStoryScreen(state, picturesFor = picturesFor)
+            }
         }
         try {
             val image = scene.render(0L)
-            runCatching { File(File("build/test-screenshots").apply { mkdirs() }, name).writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            if (name != null) {
+                runCatching { File(File("build/test-screenshots").apply { mkdirs() }, name).writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            }
             return Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }
         } finally {
             scene.close()
@@ -55,9 +121,64 @@ class YearStoryRenderTest {
 
     @Test
     fun drawsTheSlides() {
-        assertNotBlank(render(0, "year_minutes.png"), "minutes")
-        assertNotBlank(render(1 + 4, "year_top_songs.png"), "top songs")
-        assertNotBlank(render(6, "year_top_shows.png"), "top shows")
-        assertNotBlank(render(7, "year_summary.png"), "summary")
+        assertNotBlank(render(first(0), "year_minutes.png"), "minutes")
+        assertNotBlank(render(first(2) + 4, "year_top_songs.png"), "top songs")
+        assertNotBlank(render(first(12), "year_top_shows.png"), "top shows")
+        assertNotBlank(render(first(17), "year_summary.png"), "summary")
+    }
+
+    @Test
+    fun drawsEverySlideTypeWithNoArt() {
+        assertEquals((0..17).toSet(), steps.map { kind(it.slide) }.toSet(), "steps lacks a slide type")
+        for (kind in 0..17) {
+            val index = first(kind)
+            assertNotBlank(render(index, null), steps[index].slide.kicker)
+        }
+    }
+
+    @Test
+    fun drawsPicturesThroughTheTestDrawer() {
+        val index = first(8)
+        val plain = render(index, null)
+        val pictured = render(index, null) { _, _ -> YearPictures("test:poster:1", "test:backdrop:1", sharp = true) }
+        var changed = 0
+        for (y in 200 until 1000 step 8) for (x in 1300 until 1900 step 8) if (plain.getColor(x, y) != pictured.getColor(x, y)) changed++
+        assertTrue(changed > 500, "the test backdrop changed only $changed samples")
+    }
+}
+
+/** Generated pictures for fake "test:<kind>:<n>" URLs: posters 2:3, covers and photos square, the rest wide. */
+private object TestPictures : YearPictureDrawer {
+    @Composable
+    override fun Draw(url: String, modifier: Modifier, contentScale: ContentScale) {
+        val painter = remember(url) { testPicture(url) }
+        Image(painter, null, modifier, contentScale = contentScale)
+    }
+
+    /** Vertical bands blending two colours taken from [url], with a pale stripe across, so every picture differs. */
+    private fun testPicture(url: String): BitmapPainter {
+        val (w, h) = when {
+            url.startsWith("test:poster:") -> 400 to 600
+            url.startsWith("test:cover:") || url.startsWith("test:photo:") -> 600 to 600
+            else -> 1280 to 720
+        }
+        val seed = url.hashCode()
+        val from = seed and 0xFFFFFF
+        val to = (seed * 31 + 0x5A3C1E).inv() and 0xFFFFFF
+        val bitmap = Bitmap().apply { allocN32Pixels(w, h) }
+        val canvas = Canvas(bitmap)
+        val bands = 32
+        for (i in 0 until bands) {
+            val colour = mix(from, to, i / (bands - 1f))
+            canvas.drawRect(Rect.makeXYWH(w * i / bands.toFloat(), 0f, w / bands.toFloat() + 1f, h.toFloat()), Paint().apply { color = colour })
+        }
+        canvas.drawRect(Rect.makeXYWH(0f, h * 0.6f, w.toFloat(), h * 0.08f), Paint().apply { color = 0xFFF0E6C8.toInt() })
+        bitmap.setImmutable()
+        return BitmapPainter(bitmap.asComposeImageBitmap())
+    }
+
+    private fun mix(a: Int, b: Int, t: Float): Int {
+        fun channel(shift: Int) = (((a shr shift) and 0xFF) * (1 - t) + ((b shr shift) and 0xFF) * t).toInt().coerceIn(0, 255) shl shift
+        return (0xFF shl 24) or channel(16) or channel(8) or channel(0)
     }
 }

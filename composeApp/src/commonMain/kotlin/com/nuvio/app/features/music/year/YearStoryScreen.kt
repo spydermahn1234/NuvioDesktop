@@ -42,7 +42,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.NuvioAsyncImage
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import com.nuvio.app.core.ui.nuvioArtworkRequestSize
 import com.nuvio.app.features.home.shelves.LocalShelfPalette
 import com.nuvio.app.features.home.shelves.ShelfAccentRules
 import com.nuvio.app.features.home.shelves.rememberShelfAccent
@@ -88,18 +91,19 @@ internal object YearStoryLayout {
 }
 
 /**
- * The story at [state]: OK pauses, Left and Right step, Back leaves. [artFor] gives a title's picture: by default the
- * artist's fanart or the film's or show's backdrop once looked up ([rememberYearArt]), the title's own art until then.
+ * The story at [state]: OK pauses, Left and Right step, Back leaves. [picturesFor] gives a title's pictures: by default
+ * the looked-up ones once they arrive ([rememberYearPictures]), the title's own art until then. Every picture is drawn
+ * through [LocalYearPicture].
  */
 @Composable
 fun YearStoryScreen(
     state: YearStoryState,
-    artFor: @Composable (YearLine) -> String? = { rememberYearArt(state.step.slide, it) },
+    picturesFor: @Composable (YearSlide, YearLine) -> YearPictures = { s, l -> rememberYearPictures(s, l) },
     modifier: Modifier = Modifier,
 ) {
     val step = state.step
     val slide = step.slide
-    val backdrop = YearStoryLayout.line(slide, step.stepInSlide)?.let { artFor(it) }
+    val backdrop = YearStoryLayout.line(slide, step.stepInSlide)?.let { picturesFor(slide, it).backdrop }
     val accent by rememberShelfAccent(slide.art, enabled = true, fallback = LocalShelfPalette.current.accent)
     LaunchedEffect(Unit) {
         var last = withFrameMillis { it }
@@ -112,12 +116,7 @@ fun YearStoryScreen(
     val ground = ShelfAccentRules.SCRIM
     Box(modifier.fillMaxSize().background(ground).onPreviewKeyEvent(::yearStoryKey).focusable()) {
         if (backdrop != null) {
-            NuvioAsyncImage(
-                model = backdrop,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize().blur(72.dp).graphicsLayer { alpha = 0.4f },
-                contentScale = ContentScale.Crop,
-            )
+            LocalYearPicture.current.Draw(backdrop, Modifier.fillMaxSize().blur(72.dp).graphicsLayer { alpha = 0.4f }, ContentScale.Crop)
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to ground.copy(alpha = 0.92f), 1f to ground.copy(alpha = 0.4f))))
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(accent.copy(alpha = 0.2f), Color.Transparent), radius = 1400f)))
@@ -184,6 +183,17 @@ fun YearStoryHost(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // fork:your-year: the Top songs clips; leaving the story cancels this, which stops its clip and resets the duck.
     LaunchedEffect(Unit) { YearClips.follow(YearStory.state) }
+    // fork:your-year: this slide's and the next slide's pictures, looked up a slide ahead and their bytes warmed.
+    val platformContext = LocalPlatformContext.current
+    val imageLoader = SingletonImageLoader.get(platformContext)
+    LaunchedEffect(Unit) {
+        val warmed = HashSet<String>()
+        YearArt.follow(YearStory.state) { pictures ->
+            listOfNotNull(pictures.card, pictures.backdrop).filter { warmed.add(it) }.forEach { url ->
+                imageLoader.enqueue(ImageRequest.Builder(platformContext).data(url).nuvioArtworkRequestSize().build())
+            }
+        }
+    }
 }
 
 /** The Shelf home's spaced capitals (17 sp at .28 em, as its breadcrumb). */

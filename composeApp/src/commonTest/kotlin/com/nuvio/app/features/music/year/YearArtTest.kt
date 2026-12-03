@@ -116,4 +116,14 @@ class YearArtTest {
         val steps = listOf(YearStep(songs, 0, 15_000L), YearStep(songs, 1, 15_000L), YearStep(YearSlide.Dropped(show), 0, 7_000L))
         assertEquals(listOf(YearArtRequest.Title(95396, "tv")), YearArtRules.ahead(steps, 0))
     }
+
+    @Test
+    fun mergeKeepsTheFallbackForWhatTheLookUpLacks() {
+        val cover = YearPictures(null, "cover.jpg", sharp = false)
+        // An artist with a photo but no fanart keeps their cover's blurred wash.
+        assertEquals(YearPictures("thumb.jpg", "cover.jpg", sharp = false), YearArtRules.merge(YearPictures("thumb.jpg", null, sharp = false), cover))
+        assertEquals(YearPictures("thumb.jpg", "fanart.jpg", sharp = true), YearArtRules.merge(YearPictures("thumb.jpg", "fanart.jpg", sharp = true), cover))
+        assertEquals(YearPictures("cover.jpg", "cover.jpg", sharp = false), YearArtRules.merge(null, YearPictures("cover.jpg", "cover.jpg", sharp = false)))
+        assertEquals(YearPictures("cover.jpg", "wide.jpg", sharp = true), YearArtRules.merge(YearPictures(null, "wide.jpg", sharp = true), YearPictures("cover.jpg", "cover.jpg", sharp = false)))
+    }
 }

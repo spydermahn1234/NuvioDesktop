@@ -12,6 +12,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -66,6 +70,20 @@ object YearArtRules {
         is YearSlide.Rewatched, is YearSlide.LateNight, is YearSlide.TopShows, is YearSlide.Binge, is YearSlide.Finished,
         is YearSlide.Dropped -> YearPictures(null, null, sharp = false)
         else -> YearPictures(null, line.art, sharp = false)
+    }
+
+    /**
+     * What a line shows: each looked-up picture, else the line's own ([fallback]) for that one, so an artist with a
+     * photo but no fanart keeps their cover's blurred wash. Sharp only with a looked-up backdrop.
+     */
+    fun merge(looked: YearPictures?, fallback: YearPictures): YearPictures {
+        if (looked == null) return fallback
+        val wide = looked.backdrop
+        return YearPictures(
+            card = looked.card ?: fallback.card,
+            backdrop = wide ?: fallback.backdrop,
+            sharp = if (wide != null) looked.sharp else fallback.sharp,
+        )
     }
 
     /** The distinct look-ups for every line of the slide at [index] and of the slide after it. */
@@ -133,6 +151,22 @@ object YearArt {
         return pictures
     }
 
+    /**
+     * While the story is open: on each new step, looks up this slide's and the next slide's titles one at a time,
+     * skipping cached ones, so about 20 look-ups spread over the story (TmdbHttp and AudioDbGate pace them). A newer
+     * step cancels the older step's walk. [onPictures] gets each found one (cached or new), to warm its image bytes.
+     */
+    suspend fun follow(story: StateFlow<YearStoryState?>, onPictures: (YearPictures) -> Unit = {}) {
+        story.map { s -> s?.let { it.steps to it.index } }
+            .distinctUntilChanged { a, b -> a?.first === b?.first && a?.second == b?.second }
+            .collectLatest { at ->
+                val (steps, index) = at ?: return@collectLatest
+                for (request in YearArtRules.ahead(steps, index)) {
+                    (peek(request) ?: resolve(request))?.let(onPictures)
+                }
+            }
+    }
+
     /** [block]'s result, or null when it fails; cancellation still propagates. */
     private suspend fun <T> quietly(block: suspend () -> T?): T? = try {
         block()
@@ -145,7 +179,7 @@ object YearArt {
 
 /**
  * [line]'s pictures on [slide]: the looked-up ones once they arrive (straight away when already cached), the line's
- * own art ([YearArtRules.fallback]) until then, or for good.
+ * own art ([YearArtRules.fallback]) until then, or for good, and for any picture the look-up lacks ([YearArtRules.merge]).
  */
 @Composable
 fun rememberYearPictures(slide: YearSlide, line: YearLine): YearPictures {
@@ -156,9 +190,5 @@ fun rememberYearPictures(slide: YearSlide, line: YearLine): YearPictures {
         value = YearArt.resolve(asked)?.let { asked to it }
     }
     val looked = found?.takeIf { it.first == request }?.second ?: request?.let { YearArt.peek(it) }
-    return looked ?: fallback
+    return YearArtRules.merge(looked, fallback)
 }
-
-/** [line]'s backdrop on [slide]; YearStoryScreen still draws only this. */
-@Composable
-fun rememberYearArt(slide: YearSlide, line: YearLine): String? = rememberYearPictures(slide, line).backdrop
