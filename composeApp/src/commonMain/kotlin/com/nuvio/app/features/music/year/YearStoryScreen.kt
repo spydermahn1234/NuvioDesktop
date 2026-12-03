@@ -1,6 +1,7 @@
 // FORK (Spyder): Nick's Your Year in Nuvio, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.music.year
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -107,6 +109,9 @@ fun YearStoryScreen(
     val slide = step.slide
     val pictures = YearStoryLayout.line(slide, step.stepInSlide)?.let { picturesFor(slide, it) }
     val sharp = pictures != null && pictures.sharp && pictures.backdrop != null
+    // fork:your-year: the poster or cover beside the words, on the slides that have a card shape.
+    val cardShape = YearArtRules.cardShape(slide)
+    val card = pictures?.card?.takeIf { cardShape != null }
     val accent by rememberShelfAccent(slide.art, enabled = true, fallback = LocalShelfPalette.current.accent)
     LaunchedEffect(Unit) {
         var last = withFrameMillis { it }
@@ -166,21 +171,40 @@ fun YearStoryScreen(
                 is YearSlide.FilmHours -> Figure(slide.figure, accent, state.index)
                 is YearSlide.SeriesEpisodes -> Figure(slide.figure, accent, state.index)
                 is YearSlide.TopArtists -> Ranked(slide.artists, accent)
-                is YearSlide.TopSongs -> slide.rankAt(step.stepInSlide).let { rank -> Ranked(slide.songs, accent, rank, upTo = rank) }
+                is YearSlide.TopSongs -> {
+                    // Every song's cover, so the slot stays put for a step whose song has none.
+                    val covers = slide.songs.map { picturesFor(slide, it).card }
+                    val rank = slide.rankAt(step.stepInSlide)
+                    WithCard(covers.any { it != null }, words = { Ranked(slide.songs, accent, rank, upTo = rank) }) {
+                        Crossfade(targetState = covers.getOrNull(rank - 1), animationSpec = tween(600), label = "yearSongCover") { url ->
+                            if (url != null) YearCard(url, YearCardShape.Square, accent)
+                            else Spacer(Modifier.size(yearCardHeight(YearCardShape.Square)))
+                        }
+                    }
+                }
                 is YearSlide.FilmGenres -> Ranked(slide.genres, accent)
                 is YearSlide.TopShows -> Ranked(slide.shows, accent)
                 is YearSlide.Finished -> Ranked(slide.shows, accent)
                 is YearSlide.MusicEra -> Title(YearLine(slide.era, detail = slide.detail), accent)
-                is YearSlide.MusicTopDay -> Title(slide.song, accent)
-                is YearSlide.Rewatched -> Title(slide.film, accent)
-                is YearSlide.LateNight -> Title(slide.film, accent)
+                is YearSlide.MusicTopDay -> TitleCard(card, cardShape, accent) { Title(slide.song, accent) }
+                is YearSlide.Rewatched -> TitleCard(card, cardShape, accent) { Title(slide.film, accent) }
+                is YearSlide.LateNight -> TitleCard(card, cardShape, accent) { Title(slide.film, accent) }
                 is YearSlide.BusiestMonth -> Title(YearLine(slide.month), accent)
-                is YearSlide.Binge -> Title(slide.show, accent)
-                is YearSlide.Dropped -> Title(slide.show, accent)
+                is YearSlide.Binge -> TitleCard(card, cardShape, accent) { Title(slide.show, accent) }
+                is YearSlide.Dropped -> TitleCard(card, cardShape, accent) { Title(slide.show, accent) }
                 is YearSlide.UsualHour -> Title(YearLine(slide.time), accent)
                 is YearSlide.FirstAndLast -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(96.dp)) {
-                    listOf("FIRST" to slide.first, "LAST" to slide.last).forEach { (label, line) ->
+                    val sides = listOf("FIRST" to slide.first, "LAST" to slide.last)
+                    // Each song's own cover above its label; when only one has a cover, the other keeps its space.
+                    val covers = sides.map { (_, line) -> picturesFor(slide, line).card }
+                    sides.forEachIndexed { i, (label, line) ->
                         Column(Modifier.weight(1f)) {
+                            if (covers.any { it != null }) {
+                                val url = covers[i]
+                                if (url != null) YearCard(url, YearCardShape.Square, accent, height = 300.dp)
+                                else Spacer(Modifier.size(300.dp))
+                                Spacer(Modifier.height(40.dp))
+                            }
                             Caps(label, accent, 22)
                             Spacer(Modifier.height(20.dp))
                             Title(line, accent, size = 72)
@@ -259,6 +283,34 @@ private fun Ranked(lines: List<YearLine>, accent: Color, current: Int? = null, u
                 }
             }
         }
+    }
+}
+
+/**
+ * [words] on the left, then, when [card] is set, the poster or cover on the right: [YEAR_CARD_GAP] apart, both centred
+ * vertically, the words taking what is left (their lines ellipsize before the card). Without a card, just [words],
+ * exactly as before.
+ */
+@Composable
+private fun TitleCard(card: String?, shape: YearCardShape?, accent: Color, words: @Composable () -> Unit) {
+    if (card == null || shape == null) {
+        words()
+        return
+    }
+    WithCard(true, words) { YearCard(card, shape, accent) }
+}
+
+/** [words] beside [side] (on the right, [YEAR_CARD_GAP] apart, centred vertically) when [shown]; else [words] alone. */
+@Composable
+private fun WithCard(shown: Boolean, words: @Composable () -> Unit, side: @Composable () -> Unit) {
+    if (!shown) {
+        words()
+        return
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { words() }
+        Spacer(Modifier.width(YEAR_CARD_GAP.dp))
+        side()
     }
 }
 

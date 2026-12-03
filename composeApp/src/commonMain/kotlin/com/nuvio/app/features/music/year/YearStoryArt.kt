@@ -2,22 +2,30 @@
 package com.nuvio.app.features.music.year
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.features.home.shelves.LocalShelfPalette
 import com.nuvio.app.features.home.shelves.ShelfAccentRules
 
 // fork:your-year: how the story draws a picture. Every picture on a slide goes through [LocalYearPicture], so the
@@ -93,5 +101,34 @@ internal fun YearBackdrop(pictures: YearPictures, state: YearStoryState) {
                 ),
             )
         }
+    }
+}
+
+/** The gap between a slide's words and its card. */
+internal const val YEAR_CARD_GAP = 80
+
+/** A card's height beside the words: a 600 dp poster (400 wide), a 560 dp square cover. */
+internal fun yearCardHeight(shape: YearCardShape): Dp = when (shape) {
+    YearCardShape.Poster -> 600.dp
+    YearCardShape.Square -> 560.dp
+}
+
+/**
+ * A title card, as a premium TV title card: the picture at [url] cropped to [shape] at [height], with the Shelf home's
+ * square-ish corners, a soft drop shadow lifting it off the ground and a thin edge in the slide's [accent]. The
+ * palette's placeholder fills it until the picture loads.
+ */
+@Composable
+internal fun YearCard(url: String, shape: YearCardShape, accent: Color, modifier: Modifier = Modifier, height: Dp = yearCardHeight(shape)) {
+    val corners = RoundedCornerShape(2.dp)
+    Box(
+        modifier
+            .size(width = height * shape.ratio, height = height)
+            .shadow(24.dp, corners, clip = false)
+            .clip(corners)
+            .background(LocalShelfPalette.current.placeholder)
+            .border(2.dp, accent.copy(alpha = 0.6f), corners),
+    ) {
+        LocalYearPicture.current.Draw(url, Modifier.fillMaxSize(), ContentScale.Crop)
     }
 }

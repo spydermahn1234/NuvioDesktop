@@ -18,12 +18,13 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import java.io.File
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * fork:your-year - story slides at 1920x1080, density 1, six saved into build/test-screenshots. No network art: every
+ * fork:your-year - story slides at 1920x1080, density 1, seven saved into build/test-screenshots. No network art: every
  * picture goes through [TestPictures], which draws a generated bitmap for a fake "test:..." URL.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -88,6 +89,7 @@ class YearStoryRenderTest {
     /** Looked-up pictures for some of the steps' titles, as generated bitmaps; their backdrops are sharp. */
     private val pictures = mapOf(
         "Heat" to YearPictures("test:poster:949", "test:backdrop:949", sharp = true),
+        "Collateral" to YearPictures("test:poster:1538", "test:backdrop:1538", sharp = true),
         "Bon Iver" to YearPictures("test:photo:bon-iver", "test:fanart:bon-iver", sharp = true),
     )
 
@@ -145,7 +147,7 @@ class YearStoryRenderTest {
     @Test
     fun drawsTheSlides() {
         assertNotBlank(render(first(0), "year_minutes.png"), "minutes")
-        assertNotBlank(render(first(2) + 4, "year_top_songs.png"), "top songs")
+        assertNotBlank(render(first(2) + 4, null), "top songs")
         assertNotBlank(render(first(12), "year_top_shows.png"), "top shows")
         assertNotBlank(render(first(17), "year_summary.png"), "summary")
     }
@@ -197,8 +199,75 @@ class YearStoryRenderTest {
         assertEquals((0..17).toSet(), steps.map { kind(it.slide) }.toSet(), "steps lacks a slide type")
         for (kind in 0..17) {
             val index = first(kind)
-            assertNotBlank(render(index, null), steps[index].slide.kicker)
+            val bitmap = render(index, null)
+            assertNotBlank(bitmap, steps[index].slide.kicker)
+            // A short title with no poster leaves the card's place as dark ground: no space kept, nothing drawn.
+            if (kind == 8) {
+                val bright = samples(cardRegion(YearCardShape.Poster)).count { (x, y) -> luma(bitmap.getColor(x, y)) > 100 }
+                assertTrue(bright == 0, "Rewatched with no art: $bright bright samples where the poster would be")
+            }
         }
+    }
+
+    /**
+     * Where a card is drawn at 1920x1080, density 1, from the screen's layout: right-aligned in the content box (96 dp
+     * side margins, 180 dp top, 120 dp bottom, so 1728 x 780 from (96, 180)) and centred in its height; inset 12 px so
+     * the edge, the shadow and rounding are left out. A poster is 400 x 600 at x 1424, a cover 560 x 560 at x 1264.
+     */
+    private fun cardRegion(shape: YearCardShape): IntArray {
+        val h = yearCardHeight(shape).value.toInt()
+        val w = (h * shape.ratio).roundToInt()
+        val right = 1920 - 96
+        val top = 180 + (780 - h) / 2
+        return intArrayOf(right - w + 12, top + 12, right - 12, top + h - 12)
+    }
+
+    /** Every 8th pixel of a [cardRegion]. */
+    private fun samples(region: IntArray): List<Pair<Int, Int>> {
+        val (left, top, right, bottom) = region.toList()
+        return (top until bottom step 8).flatMap { y -> (left until right step 8).map { x -> x to y } }
+    }
+
+    /**
+     * The card is drawn in [shape]'s region of [pictured]: almost every sample differs from [without] (the same slide
+     * and backdrop with no card), and the generated picture shows (its pale stripe gives bright samples, its bands
+     * many colours).
+     */
+    private fun assertCardShows(pictured: Bitmap, without: Bitmap, shape: YearCardShape, what: String) {
+        val points = samples(cardRegion(shape))
+        val changed = points.count { (x, y) -> pictured.getColor(x, y) != without.getColor(x, y) }
+        assertTrue(changed > points.size * 85 / 100, "$what: the card changed only $changed of ${points.size} samples in its place")
+        val bright = points.count { (x, y) -> luma(pictured.getColor(x, y)) > 100 }
+        assertTrue(bright > points.size * 3 / 100, "$what: only $bright of ${points.size} bright samples in the card")
+        val colours = points.map { (x, y) -> pictured.getColor(x, y) }.toSet().size
+        assertTrue(colours > 8, "$what: only $colours colours in the card")
+    }
+
+    @Test
+    fun drawsThePosterBesideASingleTitle() {
+        val index = first(9)
+        val noCard: @Composable (YearSlide, YearLine) -> YearPictures = { s, l -> withArt(s, l).copy(card = null) }
+        val pictured = render(index, "year_late_night.png", picturesFor = withArt)
+        assertNotBlank(pictured, "late night")
+        assertCardShows(pictured, render(index, null, picturesFor = noCard), YearCardShape.Poster, "late night")
+        assertTrue(darkLeft(pictured) > 0.7f, "late night: the text column is not dark beside the poster")
+    }
+
+    @Test
+    fun drawsEachTopSongsCover() {
+        val covers: @Composable (YearSlide, YearLine) -> YearPictures = { s, l ->
+            if (s is YearSlide.TopSongs) YearPictures("test:cover:${l.title}", "test:cover:${l.title}", sharp = false) else YearPictures(null, null, false)
+        }
+        val noCard: @Composable (YearSlide, YearLine) -> YearPictures = { s, l -> covers(s, l).copy(card = null) }
+        val last = first(2) + 4
+        val pictured = render(last, "year_top_songs.png", picturesFor = covers)
+        assertNotBlank(pictured, "top songs")
+        assertCardShows(pictured, render(last, null, picturesFor = noCard), YearCardShape.Square, "top songs")
+        // Each step shows its own song's cover: #5's differs from #1's.
+        val fifth = render(first(2), null, picturesFor = covers)
+        val points = samples(cardRegion(YearCardShape.Square))
+        val differ = points.count { (x, y) -> fifth.getColor(x, y) != pictured.getColor(x, y) }
+        assertTrue(differ > points.size / 2, "top songs: #5 and #1 show the same cover ($differ of ${points.size} samples differ)")
     }
 
     @Test

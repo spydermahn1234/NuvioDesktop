@@ -126,4 +126,17 @@ class YearArtTest {
         assertEquals(YearPictures("cover.jpg", "cover.jpg", sharp = false), YearArtRules.merge(null, YearPictures("cover.jpg", "cover.jpg", sharp = false)))
         assertEquals(YearPictures("cover.jpg", "wide.jpg", sharp = true), YearArtRules.merge(YearPictures(null, "wide.jpg", sharp = true), YearPictures("cover.jpg", "cover.jpg", sharp = false)))
     }
+
+    @Test
+    fun singleTitleSlidesGetPostersAndSongSlidesCovers() {
+        listOf(YearSlide.Rewatched(film), YearSlide.LateNight(film), YearSlide.Binge(show), YearSlide.Dropped(show))
+            .forEach { assertEquals(YearCardShape.Poster, YearArtRules.cardShape(it), it.kicker) }
+        listOf(YearSlide.MusicTopDay(song), YearSlide.FirstAndLast(song, song), YearSlide.TopSongs(listOf(song)))
+            .forEach { assertEquals(YearCardShape.Square, YearArtRules.cardShape(it), it.kicker) }
+        listOf(YearSlide.TopArtists(listOf(song)), YearSlide.TopShows(listOf(show)), YearSlide.Finished(listOf(show)),
+            YearSlide.FilmGenres(listOf(film)), YearSlide.MusicEra("THE 2010S", "62%"), YearSlide.BusiestMonth("OCTOBER"))
+            .forEach { assertNull(YearArtRules.cardShape(it), it.kicker) }
+        assertEquals(2f / 3f, YearCardShape.Poster.ratio)
+        assertEquals(1f, YearCardShape.Square.ratio)
+    }
 }

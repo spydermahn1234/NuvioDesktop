@@ -37,6 +37,9 @@ sealed interface YearArtRequest {
  */
 data class YearPictures(val card: String?, val backdrop: String?, val sharp: Boolean)
 
+/** A card's width over its height: a film's or show's 2:3 poster, a song's square cover. */
+enum class YearCardShape(val ratio: Float) { Poster(2f / 3f), Square(1f) }
+
 object YearArtRules {
     /** Artists get their photos, films and shows their TMDB art; songs, genres and the rest keep their own art. */
     fun request(slide: YearSlide, line: YearLine): YearArtRequest? = when (slide) {
@@ -44,6 +47,13 @@ object YearArtRules {
         is YearSlide.Rewatched, is YearSlide.LateNight -> line.tmdbId?.takeIf { it > 0 }?.let { YearArtRequest.Title(it, "movie") }
         is YearSlide.TopShows, is YearSlide.Binge, is YearSlide.Finished, is YearSlide.Dropped ->
             line.tmdbId?.takeIf { it > 0 }?.let { YearArtRequest.Title(it, "tv") }
+        else -> null
+    }
+
+    /** The card beside a slide's words: posters for the one-film and one-show slides, covers for the song ones. */
+    fun cardShape(slide: YearSlide): YearCardShape? = when (slide) {
+        is YearSlide.Rewatched, is YearSlide.LateNight, is YearSlide.Binge, is YearSlide.Dropped -> YearCardShape.Poster
+        is YearSlide.MusicTopDay, is YearSlide.FirstAndLast, is YearSlide.TopSongs -> YearCardShape.Square
         else -> null
     }
 
