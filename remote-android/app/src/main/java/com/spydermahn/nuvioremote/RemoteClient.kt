@@ -170,6 +170,8 @@ sealed interface ServerLine {
     data class Intermission(val info: IntermissionInfo?) : ServerLine
     /** fork:side-a-side-b - an album playing as a record on the TV (RecordLines); null when none. */
     data class Record(val info: RecordInfo?) : ServerLine
+    /** fork:your-year - the slide Your Year in Nuvio shows on the TV (YearLines); null once the story closes. */
+    data class Year(val info: YearInfo?) : ServerLine
     /** The PC's quick settings (QuickSettings.kt), when asked with QUICK and again whenever one changes. */
     data class Quick(val settings: QuickSettings) : ServerLine
     data object Other : ServerLine
@@ -206,6 +208,7 @@ sealed interface ServerLine {
                 "SEATS" -> LibraryLines.parseSeats(line) ?: Other // fork:auditorium seat
                 "INTERMISSION" -> IntermissionLines.parse(line, nowMs) ?: Other // fork:intermission
                 "RECORD" -> RecordLines.parse(line) ?: Other // fork:side-a-side-b
+                "YEAR" -> YearLines.parse(line) ?: Other // fork:your-year
                 "QUICK" -> QuickLines.parse(line) ?: Other
                 "WAKE" -> Wake(
                     macs = parts.getOrNull(1)?.takeUnless { it == "-" }?.split(',')?.filter { WakeOnLan.macBytes(it) != null }.orEmpty(),

@@ -68,6 +68,10 @@ import java.nio.charset.StandardCharsets
  * pc:    RECORD 0 | RECORD 1 <side> <awaiting> <title>   an album playing as a record: the side's letter, 1 while it
  *                                       waits to be turned over (fork:side-a-side-b; PhoneRemoteLibraryLines.recordLine)
  * phone: FLIP                           turn the record over (the phone's Turn it over)
+ * pc:    YEAR 0 | YEAR 1 <slide> <slides> <paused 0|1> <kicker> <big> <small>   Your Year in Nuvio's story while it is
+ *                                       open: the step from 1 of how many, then its heading, big words and the line
+ *                                       under them, each encoded, '-' for none (fork:your-year;
+ *                                       PhoneRemoteLibraryLines.yearLine), on change; YEAR 0 once it closes
  * phone: OPEN <url>                     a link from the phone's share menu
  * phone: POINT <dx> <dy>                the gyro pointer: move the PC's mouse cursor, in ten-thousandths of the
  *                                       screen's width (PhoneRemotePointer); POINT_CENTRE puts it mid-screen

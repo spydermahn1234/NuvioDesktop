@@ -1,5 +1,11 @@
 package com.nuvio.app.features.remote
 
+import com.nuvio.app.features.music.year.YearFigure
+import com.nuvio.app.features.music.year.YearLine
+import com.nuvio.app.features.music.year.YearSlide
+import com.nuvio.app.features.music.year.YearStep
+import com.nuvio.app.features.music.year.YearStoryState
+
 /**
  * fork:phone-remote — the library as the phone sees it, and how it travels.
  *
@@ -422,6 +428,48 @@ internal object PhoneRemoteLibraryLines {
         return listOf("RECORD", "1", letter.toString(), if (record.awaitingFlip) "1" else "0", text(state.album?.title))
             .joinToString(" ")
     }
+
+    /**
+     * fork:your-year: `YEAR 1 <slide> <slides> <paused> <kicker> <big> <small>` while the story is open (the step from
+     * 1, of how many, 1 while paused, then [yearFace]'s words), else `YEAR 0`. Sent on change, not on every tick.
+     */
+    fun yearLine(state: YearStoryState?): String {
+        if (state == null || state.steps.isEmpty()) return "YEAR 0"
+        val i = state.index.coerceIn(0, state.steps.lastIndex)
+        val (kicker, big, small) = yearFace(state.steps[i])
+        return listOf("YEAR", "1", (i + 1).toString(), state.steps.size.toString(), flag(state.paused), text(kicker), text(big), text(small))
+            .joinToString(" ")
+    }
+
+    /** fork:your-year: a step's heading, its big words and the line under them, worded as the TV's slide words them. */
+    internal fun yearFace(step: YearStep): Triple<String, String, String?> {
+        val slide = step.slide
+        fun under(vararg parts: String?) = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ").ifEmpty { null }
+        fun figure(f: YearFigure, extra: String? = null) = Triple(slide.kicker, "${f.number} ${f.unit}", under(f.detail, extra))
+        fun line(l: YearLine?, rank: Int? = null) = Triple(slide.kicker, l?.title.orEmpty(), l?.let { under(rank?.toString(), it.subtitle, it.detail) })
+        return when (slide) {
+            is YearSlide.MusicMinutes -> figure(slide.figure, slide.source)
+            is YearSlide.FilmHours -> figure(slide.figure)
+            is YearSlide.SeriesEpisodes -> figure(slide.figure)
+            is YearSlide.TopArtists -> line(slide.artists.firstOrNull(), 1)
+            is YearSlide.TopSongs -> line(slide.songAt(step.stepInSlide), slide.rankAt(step.stepInSlide))
+            is YearSlide.FilmGenres -> line(slide.genres.firstOrNull(), 1)
+            is YearSlide.TopShows -> line(slide.shows.firstOrNull(), 1)
+            is YearSlide.Finished -> line(slide.shows.firstOrNull(), 1)
+            is YearSlide.MusicEra -> Triple(slide.kicker, slide.era, slide.detail)
+            is YearSlide.MusicTopDay -> line(slide.song)
+            is YearSlide.FirstAndLast -> Triple(slide.kicker, slide.first.title, under("LAST", slide.last.title))
+            is YearSlide.Rewatched -> line(slide.film)
+            is YearSlide.LateNight -> line(slide.film)
+            is YearSlide.BusiestMonth -> Triple(slide.kicker, slide.month, null)
+            is YearSlide.Binge -> line(slide.show)
+            is YearSlide.Dropped -> line(slide.show)
+            is YearSlide.UsualHour -> Triple(slide.kicker, slide.time, null)
+            is YearSlide.Summary -> Triple(slide.kicker, listOfNotNull(slide.music, slide.films, slide.series)
+                .joinToString(" · ") { "${it.number} ${it.unit}" }, null)
+        }
+    }
+
     private const val MAX_SEAT_COLS = 80
 
     /**

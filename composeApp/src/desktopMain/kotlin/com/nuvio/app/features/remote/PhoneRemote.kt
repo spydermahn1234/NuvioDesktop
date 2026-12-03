@@ -92,6 +92,7 @@ internal object PhoneRemote {
     private var seatsWatch: Job? = null // fork:auditorium seat
     private var intermissionWatch: Job? = null // fork:intermission
     private var recordWatch: Job? = null // fork:side-a-side-b
+    private var yearWatch: Job? = null // fork:your-year
     private var quickWatch: Job? = null // fork:phone-remote quick settings
 
     @Synchronized
@@ -175,6 +176,7 @@ internal object PhoneRemote {
         watchSeats(created) // fork:auditorium seat
         watchIntermission(created) // fork:intermission
         watchRecord(created) // fork:side-a-side-b
+        watchYear(created) // fork:your-year
         watchQuick(created)
         _state.update { it.copy(listening = created.port != null, port = created.port, addresses = localAddresses()) }
     }
@@ -202,6 +204,8 @@ internal object PhoneRemote {
         intermissionWatch = null
         recordWatch?.cancel() // fork:side-a-side-b
         recordWatch = null
+        yearWatch?.cancel() // fork:your-year
+        yearWatch = null
         quickWatch?.cancel()
         quickWatch = null
         server?.stop()
@@ -569,6 +573,17 @@ internal object PhoneRemote {
         val musicState = MusicPlayback.player.state
         recordWatch = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             musicState.map(PhoneRemoteLibraryLines::recordLine).distinctUntilChanged().collect(target::publishRecord)
+        }
+    }
+
+    /** fork:your-year: the story's current slide for the phone, when it moves, pauses, opens or closes (not every tick). */
+    private fun watchYear(target: PhoneRemoteServer) {
+        yearWatch?.cancel()
+        yearWatch = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            com.nuvio.app.features.music.year.YearStory.state
+                .map(PhoneRemoteLibraryLines::yearLine)
+                .distinctUntilChanged()
+                .collect(target::publishYear)
         }
     }
 

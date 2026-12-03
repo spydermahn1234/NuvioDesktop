@@ -52,6 +52,8 @@ data class UiState(
     val intermission: IntermissionInfo? = null,
     /** fork:side-a-side-b - the album playing as a record on the TV; Turn it over shows while it waits. */
     val record: RecordInfo? = null,
+    /** fork:your-year - the slide Your Year in Nuvio shows on the TV; the remote shows it as a card. */
+    val year: YearInfo? = null,
     /** fork:watch-along - the film companion so far, for the Along tab; null when none is running. */
     val along: AlongInfo? = null,
     /** fork:watch-along extras - Wikipedia and IMDb facts the phone looked up for that film (AlongExtras). */
@@ -565,6 +567,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                     is ServerLine.Seats -> _state.update { it.copy(seats = line.info) } // fork:auditorium seat
                     is ServerLine.Intermission -> _state.update { it.copy(intermission = line.info) } // fork:intermission
                     is ServerLine.Record -> _state.update { it.copy(record = line.info) } // fork:side-a-side-b
+                    is ServerLine.Year -> _state.update { it.copy(year = line.info) } // fork:your-year
                     is ServerLine.Along -> {
                         _state.update { it.copy(along = line.info) }
                         line.info?.let { lookUpAlongExtras(it.title) }
@@ -668,7 +671,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     private fun closeSession() {
         session?.close()
         session = null
-        _state.update { it.copy(nowPlaying = null, cover = null, sources = null, tonight = null, liveTv = null, seats = null, intermission = null, record = null, along = null, alongExtras = null, home = null, shelves = emptyList()) }
+        _state.update { it.copy(nowPlaying = null, cover = null, sources = null, tonight = null, liveTv = null, seats = null, intermission = null, record = null, year = null, along = null, alongExtras = null, home = null, shelves = emptyList()) }
     }
 
     /** A ping every few seconds, so a PC that went to sleep shows as offline before the next press. */

@@ -233,6 +233,10 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
     var padOverSeats by rememberSaveable { mutableStateOf(false) }
     val seatsOpen = state.seats != null
     LaunchedEffect(seatsOpen) { if (!seatsOpen) padOverSeats = false }
+    // fork:your-year - the story's slide shows as a card; the header's tag brings the pad up to steer it.
+    var padOverYear by rememberSaveable { mutableStateOf(false) }
+    val yearOpen = state.year != null
+    LaunchedEffect(yearOpen) { if (!yearOpen) padOverYear = false }
     // The shelf home (v3 phase 9) opens as its mirror too, behind Tonight and Live TV.
     var padOverHome by rememberSaveable { mutableStateOf(false) }
     val homeOpen = state.home != null
@@ -245,6 +249,7 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
                 state.sources != null -> "Choosing a source"
                 state.seats != null -> "Choosing a seat" // fork:auditorium seat
                 state.intermission != null -> "Intermission" // fork:intermission
+                state.year != null -> "Your year" // fork:your-year
                 state.tonight != null -> "Choosing tonight"
                 state.liveTv != null && showing == Showing.Browsing -> "Live TV"
                 state.home != null && showing == Showing.Browsing -> "On the home"
@@ -269,6 +274,13 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
                         if (padOverSeats) "Seats" else state.padMode.label,
                         icon = if (padOverSeats) Icons.Rounded.Movie else Icons.Rounded.CropSquare,
                         onClick = { padOverSeats = !padOverSeats },
+                    )
+                } else if (state.year != null) {
+                    // fork:your-year
+                    GlassTag(
+                        if (padOverYear) "Your year" else state.padMode.label,
+                        icon = if (padOverYear) Icons.Rounded.AutoAwesome else Icons.Rounded.CropSquare,
+                        onClick = { padOverYear = !padOverYear },
                     )
                 } else if (state.tonight != null && showing == Showing.Browsing) {
                     GlassTag(
@@ -319,6 +331,8 @@ private fun RemoteTab(state: UiState, viewModel: RemoteViewModel) {
             state.seats != null && !padOverSeats -> SeatsBody(state.seats, viewModel)
             // fork:intermission - only while the TV's interval card is up; the header's tag still brings the pad up.
             state.intermission != null && !padOverPlaying -> IntermissionBody(state.intermission, viewModel)
+            // fork:your-year - only while the TV's story is open; the header's tag still brings the pad up.
+            state.year != null && !padOverYear -> YearBody(state.year)
             // Only while nothing plays: once a card starts a film, the film screen takes over.
             tonight != null && showing == Showing.Browsing && !padOverTonight -> TonightBody(tonight, viewModel)
             state.liveTv != null && showing == Showing.Browsing && !padOverLiveTv -> LiveTvBody(state.liveTv, viewModel)
@@ -1558,6 +1572,30 @@ private fun DemoLogStrip() {
             fontSize = 13.sp,
             maxLines = 1,
             modifier = Modifier.padding(top = 4.dp).basicMarquee(initialDelayMillis = 800),
+        )
+    }
+}
+
+/** fork:your-year - the TV's current Your Year slide as a plain card: its heading, big words and the line under them. */
+@Composable
+private fun YearBody(info: YearInfo) {
+    val g = LocalGlass.current
+    Column(
+        Modifier.fillMaxSize().padding(top = 8.dp, bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        GlassLabel(info.kicker.ifEmpty { "Your year" })
+        Spacer(Modifier.height(18.dp))
+        if (info.big.isNotEmpty()) DisplayTitle(info.big, size = 30, maxLines = 3)
+        if (info.small.isNotEmpty()) {
+            Text(info.small, color = g.textSecondary, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+        }
+        Spacer(Modifier.height(28.dp))
+        Text(
+            if (info.paused) "Paused · ${info.slide} of ${info.slides}" else "${info.slide} of ${info.slides}",
+            color = g.textMuted,
+            fontSize = 12.sp,
         )
     }
 }

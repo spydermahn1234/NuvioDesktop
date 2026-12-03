@@ -227,6 +227,15 @@ internal class PhoneRemoteServer(
         clients.forEach { session -> if (session.subscribed) session.trySend(line) }
     }
 
+    @Volatile
+    private var lastYear: String? = null
+
+    /** fork:your-year: the story's current slide, as the phone shows it (PhoneRemoteLibraryLines.yearLine). */
+    fun publishYear(line: String) {
+        lastYear = line
+        clients.forEach { session -> if (session.subscribed) session.trySend(line) }
+    }
+
     /** fork:intermission: a film's interval as the phone shows it (PhoneRemoteLibraryLines.intermissionLine). */
     fun publishIntermission(line: String) {
         lastIntermission = line
@@ -429,6 +438,7 @@ internal class PhoneRemoteServer(
                                 lastSeats?.let(::send) // fork:auditorium seat
                                 (intermissionNow?.invoke() ?: lastIntermission)?.let(::send) // fork:intermission
                                 lastRecord?.let(::send) // fork:side-a-side-b
+                                lastYear?.let(::send) // fork:your-year
                                 wakeLine?.let(::send)
                             }
                             is RemoteMessage.Seek -> listener.onSeek(message.positionMs)
