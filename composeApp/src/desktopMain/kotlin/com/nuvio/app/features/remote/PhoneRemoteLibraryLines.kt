@@ -233,6 +233,8 @@ internal object PhoneRemoteLibraryLines {
             records(songs) { s -> listOf(text(s.videoId), text(s.title), text(s.artist), s.seconds.coerceAtLeast(0).toString(), url(s.cover), flag(s.video)) } + " " +
             records(artists) { a -> listOf(text(a.id), text(a.name), url(a.photo)) } + " " +
             records(albums) { a -> listOf(text(a.browseId), text(a.title), text(a.artist), text(a.artistId), text(a.year), text(a.kind), url(a.cover)) }
+
+    /**
      * `YOUTUBE <feed> <ready 0|1> <error or -> <videos>`: the signed-in YouTube account feed
      * (`home`, `subscriptions`, or `history`) from [YouTubeFeedRepository]. Each video is
      * `videoId,title,channel,details,duration,thumbnailUrl,watchedPercent`.
