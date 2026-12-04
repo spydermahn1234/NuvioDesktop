@@ -687,6 +687,17 @@ Upstream's windows-tv-adaptive (569b2510, release 1.17.1) merged into Spyder: Li
 - [ ] (must) Nuvio starts; the Shelf home, music Stage, Live TV stages and the phone remote work as before
 - [ ] With Settings > Keyboard shortcuts > Dismiss rebound away from Escape, that key (and Escape) still closes menus, leaves the player, and on the INTERMISSION card brings the film back early
 
+## Upstream merge (Dec 4)
+
+Upstream's windows-tv-adaptive (88e66450) merged into Spyder: Usenet downloads, Adaptive Full backdrop, Live TV stages with Sport/Fixtures/Films and Fix Channel, catch-up from the Guide and M3U, seeking in catch-up, YouTube on the phone remote. The phone remote conflicted (both sides kept).
+
+- [ ] (must) Nuvio starts; Live TV opens on the stages, and the Home Live TV row still shows your favourites on Home
+- [ ] (must) Nuvio Remote shows six tabs (Remote, Watch, Music, YouTube, Along, Forge); the Music tab's search still finds songs, and the YouTube tab's Home loads and plays a video on the TV
+- [ ] Live TV > Fixtures lists today's matches for your Live Scores competitions, with channels
+- [ ] Live TV > Guide: a finished programme with a replay mark plays from its start, and the seek bar covers the whole programme
+- [ ] Right-clicking a built-in Usenet result in the sources list offers Download, and it downloads into the library folder
+- [ ] With Adaptive, Settings > Home screen > Full backdrop on: the hero dissolves into a blurred copy filling the window behind the rows
+
 ## Upstream merge (Dec 3)
 
 Upstream's windows-tv-adaptive (a63b3087) merged into Spyder: TV Mode's Two rows, the YouTube "not a bot" fallback and message, centred stacked logos. No code conflicts; nothing of the fork's was replaced.

@@ -79,6 +79,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.Construction
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
@@ -131,7 +132,7 @@ import java.util.Date
 
 // Checks (Nov 16), the Forge tab since Nov 28: the Spyder Forge's last run and TESTING.md answered on the phone (ChecksScreen.kt). DEV ONLY, not for end users: leave Checks out of
 // any merge or cherry-pick into UmbraProjects/NuvioDesktop (see CLAUDE.md).
-private enum class Tab(val label: String) { Remote("Remote"), Watch("Watch"), Music("Music"), Along("Along"), Checks("Forge") }
+private enum class Tab(val label: String) { Remote("Remote"), Watch("Watch"), Music("Music"), YouTube("YouTube"), Along("Along"), Checks("Forge") }
 
 /**
  * Once connected: the remote, and the PC's library to browse, under Nuvio's pill tab bar. Choosing a title or playing an
@@ -151,6 +152,7 @@ fun ConnectedScreen(state: UiState, viewModel: RemoteViewModel) {
                 Tab.Music -> MusicLibraryScreen(state, viewModel, onPlayed = { tab = Tab.Remote })
                 Tab.Along -> AlongScreen(state) // fork:watch-along
                 Tab.Checks -> ChecksScreen()
+                Tab.YouTube -> YouTubeScreen(state, viewModel, onPlayed = { tab = Tab.Remote })
             }
             state.notice?.let { notice ->
                 Text(
@@ -178,6 +180,7 @@ fun ConnectedScreen(state: UiState, viewModel: RemoteViewModel) {
                     Tab.Music -> Icons.Rounded.LibraryMusic
                     Tab.Along -> Icons.Rounded.AutoAwesome
                     Tab.Checks -> Icons.Rounded.Construction
+                    Tab.YouTube -> Icons.Rounded.SmartDisplay
                 }
             },
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
