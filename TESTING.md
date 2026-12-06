@@ -244,9 +244,9 @@ Needs the new Nuvio Remote build (it updates itself); nothing changes on the PC.
 
 Needs the new Nuvio on the PC (build.cmd) and the new Nuvio Remote build (it updates itself). The gear is in the Remote tab's header while connected.
 
-- [ ] (must) With the gear sheet open, switching Binge Mode, Skip Intro, Trailers and The Auditorium on the phone flips the same switches on the TV's Settings pages at once, and flipping one on the TV moves the phone's switch
+- [x] (must) With the gear sheet open, switching Binge Mode, Skip Intro, Trailers and The Auditorium on the phone flips the same switches on the TV's Settings pages at once, and flipping one on the TV moves the phone's switch (2026-12-06)
 - [ ] Picking a subtitle language in the gear sheet changes Settings › Playback › Preferred Language on the TV, and the next film picks subtitles in that language
-- [ ] (must) With Lights out on and Films, TV and music each get their own room off, setting When playback starts to Dim and Dim to 40% on the phone dims the room to about 40% when a film starts; Turn off from the phone turns them off on the next film
+- [x] (must) With Lights out on and Films, TV and music each get their own room off, setting When playback starts to Dim and Dim to 40% on the phone dims the room to about 40% when a film starts; Turn off from the phone turns them off on the next film (2026-12-06)
 
 ## Music playback
 
@@ -529,7 +529,7 @@ Upstream's windows-tv-adaptive (94a5b339) merged into Spyder: the phone as a poi
 ## Lights out: Govee Movie DreamView (Nov 18)
 
 - Movie DreamView in Settings > Lights out: dropped, Switchboard on the phone starts and stops it (2026-11-21)
-- [ ] (must) With Lights out on, play and pause a film: the lights ticked under Lights to control still dim and come back
+- [x] (must) With Lights out on, play and pause a film: the lights ticked under Lights to control still dim and come back (2026-12-06)
 
 ## Phone remote: picture shape (Nov 21)
 
@@ -628,19 +628,19 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 
 ## Shelf details (Nov 29)
 
-- [ ] (must) With Shelf home on, OK on a film or show on the home opens its page in the home's look (art, crumb with the row's name, clock, logo, scores, pills) with Play picked; with Shelf home off the classic page opens unchanged
-- [ ] (must) With the remote or controller only: Down goes pills, tabs, row and Up comes back; Back steps back to the pills and then out to Home on the same card
+- [x] (must) With Shelf home on, OK on a film or show on the home opens its page in the home's look (art, crumb with the row's name, clock, logo, scores, pills) with Play picked; with Shelf home off the classic page opens unchanged (2026-12-06)
+- [x] (must) With the remote or controller only: Down goes pills, tabs, row and Up comes back; Back steps back to the pills and then out to Home on the same card (2026-12-06)
 - [ ] A show: Play reads Resume or Play S·E and plays that episode; moving along Episodes changes the story, the Play pill and the crumb (/ S1 E3), and [ ] changes season
-- [ ] (must) OK on a home card in the logo view: the art stays, the logo glides up into the page and the rest rises in; Back glides it back down and the row rises, with no flash or black frame
+- [x] (must) OK on a home card in the logo view: the art stays, the logo glides up into the page and the rest rises in; Back glides it back down and the row rises, with no flash or black frame (2026-12-06)
 - [ ] Shelf details on a bright, busy backdrop (a party or cast photo): the story reads cleanly; on a dark backdrop nothing extra darkens
 
 ## The Auditorium: the crowd (Nov 29)
 
 Settings > Pre-show > The Auditorium on, hall Modern big screen. New switches: An audience fills the hall, Crowd murmur, Someone tall in front of you.
 
-- [ ] (must) Play a new, popular film: with the lights up the hall fills with silhouettes who walk down the aisles, squeeze along the rows (neighbours half-stand) and sit, then the lights dim and the curtains part; it runs smoothly at 4K
-- [ ] (must) The crowd sounds like a real audience, hushes as the lights go down, stays as a faint murmur under the trailers and fades at the glide into the film; the amp shows no audio dip or Dolby flash when the trailers or the film start
-- [ ] (must) With the crowd on, every trailer in the hall shows its picture, not only its sound (several films, the whole pre-show)
+- [x] (must) Play a new, popular film: with the lights up the hall fills with silhouettes who walk down the aisles, squeeze along the rows (neighbours half-stand) and sit, then the lights dim and the curtains part; it runs smoothly at 4K (2026-12-06)
+- [x] (must) The crowd sounds like a real audience, hushes as the lights go down, stays as a faint murmur under the trailers and fades at the glide into the film; the amp shows no audio dip or Dolby flash when the trailers or the film start (2026-12-06)
+- [x] (must) With the crowd on, every trailer in the hall shows its picture, not only its sound (several films, the whole pre-show) (2026-12-06)
 - [ ] People walk in at a believable pace, and latecomers keep coming in (crouched, some with torches) through the trivia and trailers, not all at the start
 - [ ] The tall person in front covers the bottom of the picture as the curtains open, then sinks out of the way before the trailers; latecomers with torches come in during the trailers; at a film's natural end everyone files out (a few stay for an after-credits film like a Marvel one)
 
@@ -648,51 +648,51 @@ Settings > Pre-show > The Auditorium on, hall Modern big screen. New switches: A
 
 Settings > Pre-show > The Auditorium: the new switches are all on by default.
 
-- [ ] (must) During the trailers the hall and the audience take the trailer's colours and brightness (a red scene reddens the walls, an explosion lights the room), the trailers still play smoothly, and the art-light bulbs follow the screen
-- [ ] (must) The audience reacts during the trailers (a flinch at a jump scare, a gasp, laughter in a comedy) and applauds at the end of a well-rated film, without spamming
-- [ ] (must) Choosing a seat (arrows during the doors, or Nuvio Remote's seating plan) redraws the hall from that seat, and the trailers still sit exactly on the drawn screen through the glide into the film
+- [x] (must) During the trailers the hall and the audience take the trailer's colours and brightness (a red scene reddens the walls, an explosion lights the room), the trailers still play smoothly, and the art-light bulbs follow the screen (2026-12-06)
+- [x] (must) The audience reacts during the trailers (a flinch at a jump scare, a gasp, laughter in a comedy) and applauds at the end of a well-rated film, without spamming (2026-12-06)
+- [x] (must) Choosing a seat (arrows during the doors, or Nuvio Remote's seating plan) redraws the hall from that seat, and the trailers still sit exactly on the drawn screen through the glide into the film (2026-12-06)
 - [ ] Each film leaves a ticket stub (torn at the door) and Your ticket stubs shows the box; nuvio.log says whether the crowd got 5.1/7.1 or stereo, and footsteps and applause move around you
 ## Era idents (Nov 29)
 
 Settings > Pre-show > Era ident on (off until switched on).
 
-- [ ] (must) A 1970s film (e.g. Jaws) plays the countdown leader with grain and a beep on 2 after the trailers, before the rating card, then the film starts
+- [x] (must) A 1970s film (e.g. Jaws) plays the countdown leader with grain and a beep on 2 after the trailers, before the rating card, then the film starts (2026-12-06)
 - [ ] OK during an ident skips straight to the next part of the pre-show and the sting stops
 - [ ] With Grain on the whole pre-show on, a pre-1980 film's trailers and cards have film grain, and a 2010s film's do not
-- [ ] (must) With The Auditorium on (pre-show on the hall's screen), an 80s film's VHS ident plays on the hall's screen with the curtains open and its sting, then the glide into the film
+- [x] (must) With The Auditorium on (pre-show on the hall's screen), an 80s film's VHS ident plays on the hall's screen with the curtains open and its sting, then the glide into the film (2026-12-06)
 
 ## Intermission (Nov 30)
 
 Settings > Pre-show > Intermission on (off until switched on).
 
-- [ ] (must) A film over 2h30 shows the "Intermission coming up" pill near the middle, then the INTERMISSION card with its countdown, and at zero carries on from the same frame
+- [x] (must) A film over 2h30 shows the "Intermission coming up" pill near the middle, then the INTERMISSION card with its countdown, and at zero carries on from the same frame (2026-12-06)
 - [ ] OK on the "Intermission coming up" pill skips the interval and the film plays straight on
 - [ ] With The Auditorium on, the curtains close for the interval and the interval tune plays, then the curtains reopen and the film carries on
 - [ ] Back on the INTERMISSION card (remote, keyboard or the HUD's back arrow) brings the film back early without leaving the player
-- [ ] (must) During the interval the phone's Remote tab shows the countdown card with the film's title, Back now on it plays the film on at once, and the card goes when the interval ends
+- [x] (must) During the interval the phone's Remote tab shows the countdown card with the film's title, Back now on it plays the film on at once, and the card goes when the interval ends (2026-12-06)
 
 ## Side A, side B (Dec 1)
 
 Settings > Music > Play albums as records on (off until switched on), Crackle on under it.
 
-- [ ] (must) Play as a record on an album (album page button, or the album's menu): the Stage shows the turntable with the sleeve in place of the CD case, the record drops and the needle lands with a quiet crackle, and the label reads "SIDE A · 1. <song>" and turns with the music
-- [ ] (must) At the end of side A the music stops, the needle lifts with a click and the "Turn it over" card waits (Next on the last song of a side waits too); OK turns it over and side B plays from its first song
-- [ ] (must) While the record waits, Nuvio Remote's music screen shows Turn it over · Side B and tapping it plays side B on the TV; with beat lights on, the bulbs breathe slowly while it waits and flash on the beat again once side B plays
+- [x] (must) Play as a record on an album (album page button, or the album's menu): the Stage shows the turntable with the sleeve in place of the CD case, the record drops and the needle lands with a quiet crackle, and the label reads "SIDE A · 1. <song>" and turns with the music (2026-12-06)
+- [x] (must) At the end of side A the music stops, the needle lifts with a click and the "Turn it over" card waits (Next on the last song of a side waits too); OK turns it over and side B plays from its first song (2026-12-06)
+- [x] (must) While the record waits, Nuvio Remote's music screen shows Turn it over · Side B and tapping it plays side B on the TV; with beat lights on, the bulbs breathe slowly while it waits and flash on the beat again once side B plays (2026-12-06)
 - [ ] An album with a vinyl release on MusicBrainz turns to side B (and C, D on a double album) at the song where that record's side starts on its MusicBrainz track list; an album with none is split in two by length
 
 ## Upstream merge (Dec 2)
 
 Upstream's windows-tv-adaptive (569b2510, release 1.17.1) merged into Spyder: Library History row, the Dismiss key rebinding fix, V2 badge packs, VRR in setup. Nothing of the fork's was replaced; Intermission's Back now follows the new Dismiss key handling.
 
-- [ ] (must) Nuvio starts; the Shelf home, music Stage, Live TV stages and the phone remote work as before
+- [x] (must) Nuvio starts; the Shelf home, music Stage, Live TV stages and the phone remote work as before (2026-12-06)
 - [ ] With Settings > Keyboard shortcuts > Dismiss rebound away from Escape, that key (and Escape) still closes menus, leaves the player, and on the INTERMISSION card brings the film back early
 
 ## Upstream merge (Dec 4)
 
 Upstream's windows-tv-adaptive (88e66450) merged into Spyder: Usenet downloads, Adaptive Full backdrop, Live TV stages with Sport/Fixtures/Films and Fix Channel, catch-up from the Guide and M3U, seeking in catch-up, YouTube on the phone remote. The phone remote conflicted (both sides kept).
 
-- [ ] (must) Nuvio starts; Live TV opens on the stages, and the Home Live TV row still shows your favourites on Home
-- [ ] (must) Nuvio Remote shows six tabs (Remote, Watch, Music, YouTube, Along, Forge); the Music tab's search still finds songs, and the YouTube tab's Home loads and plays a video on the TV
+- [x] (must) Nuvio starts; Live TV opens on the stages, and the Home Live TV row still shows your favourites on Home (2026-12-06)
+- [x] (must) Nuvio Remote shows six tabs (Remote, Watch, Music, YouTube, Along, Forge); the Music tab's search still finds songs, and the YouTube tab's Home loads and plays a video on the TV (2026-12-06)
 - [ ] Live TV > Fixtures lists today's matches for your Live Scores competitions, with channels
 - [ ] Live TV > Guide: a finished programme with a replay mark plays from its start, and the seek bar covers the whole programme
 - [ ] Right-clicking a built-in Usenet result in the sources list offers Download, and it downloads into the library folder
@@ -702,15 +702,15 @@ Upstream's windows-tv-adaptive (88e66450) merged into Spyder: Usenet downloads, 
 
 Upstream's windows-tv-adaptive (a63b3087) merged into Spyder: TV Mode's Two rows, the YouTube "not a bot" fallback and message, centred stacked logos. No code conflicts; nothing of the fork's was replaced.
 
-- [ ] (must) Nuvio starts; the Shelf home (switch on) still replaces the classic home, and with it off the classic TV Mode home works as before
+- [x] (must) Nuvio starts; the Shelf home (switch on) still replaces the classic home, and with it off the classic TV Mode home works as before (2026-12-06)
 - [ ] With TV Mode and Landscape posters on, Settings > Home screen > Two rows shows the next row dimmed under the focused one, and the title and details move up above it
 
 ## Goal lights (Dec 2)
 
 Settings > Lights out > Goal lights on, with a WiZ or Govee LAN light ticked under Lights to flash; Settings > Live TV > Live scores on with a favourite team.
 
-- [ ] (must) Flash a test goal: the picked lights flash the team's two colours for about 4 seconds, then go back to exactly how they were
-- [ ] (must) A real favourite goal during Live TV flashes the room once, and an opponent's goal only dims it briefly
+- [x] (must) Flash a test goal: the picked lights flash the team's two colours for about 4 seconds, then go back to exactly how they were (2026-12-06)
+- [x] (must) A real favourite goal during Live TV flashes the room once, and an opponent's goal only dims it briefly (2026-12-06)
 - [ ] With During films too off, a favourite's goal while a film plays leaves the lights alone
 - [ ] With During films too on, a favourite's goal while a film plays flashes the WiZ bulb, and the Govee lights in Movie DreamView are left alone
 - [ ] A second goal within 20 seconds of the first does not flash again
@@ -720,14 +720,14 @@ Settings > Lights out > Goal lights on, with a WiZ or Govee LAN light ticked und
 
 Settings > Music > Play history, signed in under YouTube account.
 
-- [ ] (must) Import the whole year adds months of plays (the Shelf's Recently played and Most played reach back to earlier months), and pressing it a second time says Nothing new to add
+- [x] (must) Import the whole year adds months of plays (the Shelf's Recently played and Most played reach back to earlier months), and pressing it a second time says Nothing new to add (2026-12-06)
 
 ## Your Year in Nuvio (Dec 3)
 
 Settings > Music > Your Year in Nuvio on (off until switched on); optionally Import the whole year under Play history first.
 
-- [ ] (must) Play your 2026 in Settings > Music: the story opens full screen and the slides advance by themselves; OK pauses and resumes, Left and Right step back and on, Back leaves
-- [ ] (must) On Top songs each song plays a 15 second clip, fading out and the next fading in as the slide counts down to #1; afterwards the clips are not in the Shelf's Recently played or Most played
+- [x] (must) Play your 2026 in Settings > Music: the story opens full screen and the slides advance by themselves; OK pauses and resumes, Left and Right step back and on, Back leaves (2026-12-06)
+- [x] (must) On Top songs each song plays a 15 second clip, fading out and the next fading in as the slide counts down to #1; afterwards the clips are not in the Shelf's Recently played or Most played (2026-12-06)
 - [ ] The music home shows a YOUR 2026 card under the greeting, and the Shelf home's shelves overlay a Your 2026 entry after Library; OK on either opens the story
 - [ ] While the story plays, Nuvio Remote shows the current slide (heading, big words, "N of M") and follows it as it moves or pauses
 - [ ] Without Trakt signed in, the films and series acts have no biggest binge, most rewatched or busiest month slides
@@ -736,7 +736,7 @@ Settings > Music > Your Year in Nuvio on (off until switched on); optionally Imp
 
 Settings > Music > Your Year in Nuvio on, then Play your 2026 (with Trakt signed in, so the most rewatched and biggest binge slides are there).
 
-- [ ] (must) On the TV, film, show and artist slides show sharp (not blurred) backdrops that slowly push in, with the film's or show's poster or the album cover beside the words
+- [ ] **BROKEN** (must) On the TV, film, show and artist slides show sharp (not blurred) backdrops that slowly push in, with the film's or show's poster or the album cover beside the words (2026-12-06 09:42): No film art
 - [ ] Top artists, songs and shows have a picture on each row, and the summary ends on a tilted wall of the year's pictures
 
 # Archived (not testing)
