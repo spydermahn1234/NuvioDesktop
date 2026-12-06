@@ -245,7 +245,7 @@ Needs the new Nuvio Remote build (it updates itself); nothing changes on the PC.
 Needs the new Nuvio on the PC (build.cmd) and the new Nuvio Remote build (it updates itself). The gear is in the Remote tab's header while connected.
 
 - [x] (must) With the gear sheet open, switching Binge Mode, Skip Intro, Trailers and The Auditorium on the phone flips the same switches on the TV's Settings pages at once, and flipping one on the TV moves the phone's switch (2026-12-06)
-- [ ] Picking a subtitle language in the gear sheet changes Settings › Playback › Preferred Language on the TV, and the next film picks subtitles in that language
+- [x] Picking a subtitle language in the gear sheet changes Settings › Playback › Preferred Language on the TV, and the next film picks subtitles in that language (2026-12-06)
 - [x] (must) With Lights out on and Films, TV and music each get their own room off, setting When playback starts to Dim and Dim to 40% on the phone dims the room to about 40% when a film starts; Turn off from the phone turns them off on the next film (2026-12-06)
 
 ## Music playback
@@ -630,9 +630,9 @@ Settings > Lights out > Film hooks (Switchboard) on (off until switched on).
 
 - [x] (must) With Shelf home on, OK on a film or show on the home opens its page in the home's look (art, crumb with the row's name, clock, logo, scores, pills) with Play picked; with Shelf home off the classic page opens unchanged (2026-12-06)
 - [x] (must) With the remote or controller only: Down goes pills, tabs, row and Up comes back; Back steps back to the pills and then out to Home on the same card (2026-12-06)
-- [ ] A show: Play reads Resume or Play S·E and plays that episode; moving along Episodes changes the story, the Play pill and the crumb (/ S1 E3), and [ ] changes season
+- [x] A show: Play reads Resume or Play S·E and plays that episode; moving along Episodes changes the story, the Play pill and the crumb (/ S1 E3), and [ ] changes season (2026-12-06)
 - [x] (must) OK on a home card in the logo view: the art stays, the logo glides up into the page and the rest rises in; Back glides it back down and the row rises, with no flash or black frame (2026-12-06)
-- [ ] Shelf details on a bright, busy backdrop (a party or cast photo): the story reads cleanly; on a dark backdrop nothing extra darkens
+- [x] Shelf details on a bright, busy backdrop (a party or cast photo): the story reads cleanly; on a dark backdrop nothing extra darkens (2026-12-06)
 
 ## The Auditorium: the crowd (Nov 29)
 
@@ -641,8 +641,8 @@ Settings > Pre-show > The Auditorium on, hall Modern big screen. New switches: A
 - [x] (must) Play a new, popular film: with the lights up the hall fills with silhouettes who walk down the aisles, squeeze along the rows (neighbours half-stand) and sit, then the lights dim and the curtains part; it runs smoothly at 4K (2026-12-06)
 - [x] (must) The crowd sounds like a real audience, hushes as the lights go down, stays as a faint murmur under the trailers and fades at the glide into the film; the amp shows no audio dip or Dolby flash when the trailers or the film start (2026-12-06)
 - [x] (must) With the crowd on, every trailer in the hall shows its picture, not only its sound (several films, the whole pre-show) (2026-12-06)
-- [ ] People walk in at a believable pace, and latecomers keep coming in (crouched, some with torches) through the trivia and trailers, not all at the start
-- [ ] The tall person in front covers the bottom of the picture as the curtains open, then sinks out of the way before the trailers; latecomers with torches come in during the trailers; at a film's natural end everyone files out (a few stay for an after-credits film like a Marvel one)
+- [x] People walk in at a believable pace, and latecomers keep coming in (crouched, some with torches) through the trivia and trailers, not all at the start (2026-12-06)
+- [x] The tall person in front covers the bottom of the picture as the curtains open, then sinks out of the way before the trailers; latecomers with torches come in during the trailers; at a film's natural end everyone files out (a few stay for an after-credits film like a Marvel one) (2026-12-06)
 
 ## The Auditorium: the extras (Nov 29)
 
