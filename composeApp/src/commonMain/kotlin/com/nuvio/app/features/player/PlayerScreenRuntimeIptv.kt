@@ -26,6 +26,7 @@ import com.nuvio.app.features.iptv.IptvReminderEngine
 import com.nuvio.app.features.iptv.IptvStage
 import com.nuvio.app.features.iptv.IptvStageNav
 import com.nuvio.app.features.iptv.IptvPlaybackSession
+import com.nuvio.app.features.iptv.IptvLinkFailure
 import com.nuvio.app.features.iptv.redactIptvCredentials
 import com.nuvio.app.features.iptv.requestHeaders
 import java.time.Instant
@@ -383,6 +384,8 @@ private suspend fun PlayerScreenRuntime.reconnectIptvSource() {
 
 /** Opens [url] as a fresh attempt; the same URL again is a reconnect (the engine keys on the attempt). */
 private fun PlayerScreenRuntime.reopenIptvSource(url: String) {
+    // Each link may bring its own headers (an add-on stream's proxy headers); the channel's are the base.
+    IptvPlaybackSession.headersFor(url)?.let { activeSourceHeaders = sanitizePlaybackHeaders(it) }
     activeInitialPositionMs = 0L
     activeInitialProgressFraction = null
     errorMessage = null
@@ -407,6 +410,9 @@ internal fun PlayerScreenRuntime.handleIptvControlsEvent(type: String, value: Do
         "previousEpisode" -> switchIptvChannel(-1)
         "iptvChannel" -> switchIptvChannel(if (value < 0) -1 else 1)
         "iptvChannelNumber" -> switchIptvChannelNumber(value.toInt())
+        // fork:live-tv-stream-picker - the Sources panel's rows are the channel's streams; there is nothing to reload.
+        "selectSource" -> playIptvStream(value.toInt())
+        "reloadSources" -> Unit
         // fork:live-tv-brakes - the answer to the HUD's choice card.
         // fork:live-tv-reminder-card - the reminder card shares the HUD's choice card; it answers first when it is up.
         "iptvChoice" -> if (!IptvReminderEngine.answer(value.toInt())) when (IptvBrakeEngine.answer(value.toInt())) {
@@ -449,16 +455,49 @@ private fun PlayerScreenRuntime.playFromIptvPanel(uid: Int) {
     val content = IptvRepository.contentState(current.playlist.id).value.content ?: return
     val groupId = if (iptvPanelQuery.isNotBlank()) IptvGroups.ALL else iptvPanelGroupId(current)
     val group = IptvGroups.channels(content, groupId, IptvRepository.settings.value)
-    val channel = group.firstOrNull { it.uid == uid } ?: content.channels.getOrNull(uid) ?: return
+    val channel = group.firstOrNull { it.uid == uid } ?: content.channels.firstOrNull { it.uid == uid } ?: return
     if (group.isNotEmpty()) IptvPlaybackSession.setZapList(group)
     zapTo(channel)
 }
 
-/** The Sources and Episodes actions mean nothing for a channel; they step channels instead. */
+/**
+ * fork:live-tv-stream-picker - an add-on channel's streams as the Sources panel's rows (PenguPlay answers an event with
+ * every feed it found): the add-on's own name for each, the playing one marked. Empty when there is nothing to choose.
+ */
+internal fun iptvStreamSourceItems(active: IptvPlaybackSession.Active?): List<PlayerControlSourceItem> {
+    val choices = IptvPlaybackSession.streamChoices(active)
+    if (active == null || choices.isEmpty()) return emptyList()
+    return choices.mapIndexed { index, stream ->
+        PlayerControlSourceItem(
+            index = index,
+            label = stream.label.ifBlank { "Stream ${index + 1}" },
+            subtitle = stream.detail,
+            addonName = active.playlist.name,
+            isCurrent = index == active.index,
+        )
+    }
+}
+
+/** Plays the [index]th of the channel's streams, picked in the Sources panel. */
+private fun PlayerScreenRuntime.playIptvStream(index: Int) {
+    val active = IptvPlaybackSession.active.value ?: return
+    if (index == active.index) return
+    val stream = IptvPlaybackSession.selectCandidate(index) ?: return
+    IptvPlaybackLog.i { "stream ${index + 1} of ${IptvPlaybackSession.streamChoices().size} picked for '${active.channel.name}'" }
+    iptvReconnectTimesMs.clear()
+    playbackSourceFailureActive = false
+    reopenIptvSource(stream.url)
+}
+
+/**
+ * The Sources and Episodes actions mean nothing for a channel; they step channels instead. An add-on channel with
+ * several streams is the exception: Sources opens the panel listing them.
+ */
 internal fun PlayerScreenRuntime.handleIptvControlsAction(action: PlayerControlsAction): Boolean {
     if (!isIptvPlayback) return false
     when (action) {
-        PlayerControlsAction.Sources -> switchIptvChannel(1)
+        PlayerControlsAction.Sources ->
+            if (IptvPlaybackSession.streamChoices().isNotEmpty()) showSourcesPanel = true else switchIptvChannel(1)
         PlayerControlsAction.Episodes -> switchIptvChannel(-1)
         // Catch-up: a step past what mpv holds reopens the recording there instead of stopping at the cache's edge.
         PlayerControlsAction.SeekBack, PlayerControlsAction.KeyboardSeekBack -> return stepIptvRecording(-seekStepMs)
@@ -556,7 +595,15 @@ private fun PlayerScreenRuntime.zapTo(channel: IptvChannel) {
     }
     IptvPlaybackSession.setOpening(channel)
     iptvLinkJob = scope.launch {
-        openIptvChannel(channel, IptvPlaybackSession.switchTo(channel, IptvPlaybackSession.linkCandidates(channel)))
+        val url = IptvPlaybackSession.switchTo(channel, IptvPlaybackSession.linkCandidates(channel))
+        if (url == null) {
+            // No link (an add-on that answered with nothing playable): the playing channel stays, and the
+            // opening marker goes, or channel up/down would keep stepping from the dead one.
+            IptvPlaybackSession.setOpening(null)
+            IptvLinkFailure.show(channel)
+            return@launch
+        }
+        openIptvChannel(channel, url)
     }
 }
 

@@ -135,6 +135,7 @@ import com.nuvio.app.features.livescores.LiveScoreTeams
 import com.nuvio.app.features.livescores.LiveTeam
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.selectionTextColor
 import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.core.ui.smoothBorder
 import com.nuvio.app.features.settings.panelBackground
@@ -383,9 +384,11 @@ internal fun buildIptvStage(
         on.entries.filter { it.endMs > now - 5 * 60_000L && it.startMs < now + 180 * 60_000L }.map { IptvWallProgramme(on.channel, it) }
     }
     val sportFix = iptvSportFix(playlist, settings, byRef)
+    // fork:live-tv-sport-names - event channels named for the game, which often have no guide.
+    val matchNames = if (followedMatches.isEmpty()) null else IptvSportMatch.ChannelNames.of(merged)
     val matchProgrammes = followedMatches.mapNotNull { match ->
         val (pinned, excluded) = sportFix(match)
-        IptvSportMatch.programmeFor(match, matchPool, now, usuals.map { it.primary.uid }, pinned, excluded)?.let { match.id to it }
+        IptvSportMatch.programmeFor(match, matchPool, now, usuals.map { it.primary.uid }, pinned, excluded, matchNames)?.let { match.id to it }
     }.toMap()
     val followedLive = followedMatches.filter { it.phase == MatchPhase.Live || it.phase == MatchPhase.HalfTime }.mapNotNull { matchProgrammes[it.id] }
     val doorCandidates = IptvDoorRules.candidates(picks, settings.follows, followedLive, lineupUids, usuals, now, rank)
@@ -503,8 +506,9 @@ internal fun IptvStageScreen(
     keptCategories: Set<String>? = null,
 ) {
     val tokens = MaterialTheme.nuvio
-    // fork:live-tv-front-door - Live TV opens on the front door.
-    var stage by rememberSaveable(playlist.id) { mutableStateOf(IptvStage.Door.name) }
+    // fork:live-tv-front-door - Live TV opens on the front door. Kept across a switch of playlist and a channel
+    // watched from here: coming back lands on the stage that was left.
+    var stage by rememberSaveable { mutableStateOf(IptvStage.Door.name) }
     // fork:live-tv-brakes - "Pick something for me" on the zap card opens a stage.
     val requested by IptvStageNav.requested.collectAsStateWithLifecycle()
     LaunchedEffect(requested) {
@@ -585,8 +589,10 @@ internal fun IptvStageScreen(
             matchShape = matchShape,
         )
     }
+    // Coming back a few minutes later shows the last model at once; the producer below then builds this minute's.
     val cachedStageModel = remember(stageCacheKey, content, merged) {
         IptvStageModelCache.get(stageCacheKey, content, merged)
+            ?: IptvStageModelCache.recent(stageCacheKey, content, merged, System.currentTimeMillis())
     }
     val model by produceState(
         initialValue = cachedStageModel,
@@ -605,11 +611,9 @@ internal fun IptvStageScreen(
 
     val zapList = remember(lineup, merged) { (lineup.ifEmpty { merged }).map { it.primary } }
     fun play(channel: IptvMergedChannel) {
-        IptvStageNav.leftForPlayer()
         IptvPlaybackRequests.play(playlist, channel.primary, zapList = zapList, alternates = alternates)
     }
     fun playFromStart(p: IptvWallProgramme) {
-        IptvStageNav.leftForPlayer()
         if (!IptvPlaybackRequests.playCatchup(playlist, p.channel, p.entry, zapList, alternates)) play(p.channel)
     }
     fun remind(p: IptvWallProgramme, autoSwitch: Boolean, quiet: Boolean = false) {
@@ -706,7 +710,7 @@ internal fun IptvStageScreen(
     }
     val storedLineup = settings.lineup[playlist.id].orEmpty()
     val menuActions = remember(menuChannel, storedLineup) {
-        menuChannel?.let { IptvLineupAction.forChannel(IptvLineupRules.position(storedLineup, it), storedLineup.size) }.orEmpty()
+        menuChannel?.let { IptvLineupAction.forChannel(IptvLineupRules.position(storedLineup, it), storedLineup.size) + IptvLineupAction.HIDING }.orEmpty()
     }
     fun runMenu(action: IptvLineupAction) {
         val whole = menuChannel ?: return
@@ -716,6 +720,10 @@ internal fun IptvStageScreen(
             IptvLineupAction.Add -> IptvLineupRules.add(storedLineup, whole)?.let { IptvRepository.setLineup(playlist.id, it) }
             IptvLineupAction.Remove -> IptvRepository.setLineup(playlist.id, IptvLineupRules.remove(storedLineup, whole))
             IptvLineupAction.Never -> IptvRepository.neverAgain(playlist.id, whole)
+            IptvLineupAction.HideChannel -> IptvRepository.hideChannel(playlist.id, whole)
+            IptvLineupAction.HideGroup -> whole.primary.categoryId.let { id ->
+                IptvRepository.hideGroup(playlist.id, id, content.categoryNames[id] ?: id)
+            }
         }
         menuChannel = null
     }
@@ -935,15 +943,6 @@ internal fun IptvStageScreen(
         dialJump = null
     }
 
-    // fork:live-tv-front-door - back from the player always lands on the front door.
-    val playingNow by IptvPlaybackSession.active.collectAsStateWithLifecycle()
-    LaunchedEffect(playingNow == null) {
-        if (playingNow == null && IptvStageNav.consumeReturn()) {
-            stage = IptvStage.Door.name
-            focus = null
-            onStrip = false
-        }
-    }
 
     var editing by remember { mutableStateOf<String?>(null) }
     val askFocus = remember { FocusRequester() }
@@ -1674,8 +1673,10 @@ internal fun IptvStageScreen(
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text(
                                         text = when {
+                                            // Built Fixtures rows always hold at least a note, so none yet means they are still being worked out.
+                                            current == IptvStage.Fixtures -> "Looking up the fixtures…"
+                                            stageWall == null -> "Reading the guide…"
                                             current == IptvStage.Films -> "No films on right now, or this playlist's guide doesn't say what is a film."
-                                            stageWall == null && current != IptvStage.Fixtures -> "Reading the guide…"
                                             else -> "No sport in the guide right now. Follow teams or competitions under Settings > Live TV > Live scores to see their matches here."
                                         },
                                         style = MaterialTheme.typography.bodyLarge,
@@ -1825,6 +1826,7 @@ internal fun IptvStageScreen(
             Box(Modifier.iptvScrim { menuChannel = null }, contentAlignment = Alignment.Center) {
                 IptvLineupMenu(
                     channelName = menuFor.primary.name.ifBlank { "Channel ${menuFor.primary.num}" },
+                    groupName = menuFor.primary.categoryId.let { content.categoryNames[it] ?: it },
                     note = IptvLineupRules.position(storedLineup, menuFor).let { if (it >= 0) "Number ${it + 1} in Your 40" else "Not in Your 40" },
                     actions = menuActions,
                     focused = menuIndex,
@@ -1863,15 +1865,6 @@ private fun IptvOnDemandChoice(
 
 /** fork:live-tv-brakes - a stage asked for from outside (the zap card's "Pick something for me"). */
 object IptvStageNav {
-    /** fork:live-tv-front-door - set when a stage starts playback, so coming back opens the front door. */
-    @Volatile private var returning = false
-
-    fun leftForPlayer() {
-        returning = true
-    }
-
-    fun consumeReturn(): Boolean = returning.also { returning = false }
-
     private val _requested = MutableStateFlow<IptvStage?>(null)
     val requested: StateFlow<IptvStage?> = _requested.asStateFlow()
 
@@ -3173,7 +3166,7 @@ private fun SoonSegmentPill(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (active) Color.White else tokens.colors.textMuted,
+            color = if (active && accentFill) tokens.colors.onAccent else if (active) Color.White else tokens.colors.textMuted,
             maxLines = 1,
         )
     }
@@ -4894,7 +4887,7 @@ private fun topBadges(p: IptvWallProgramme, now: Long): List<StageBadge> = build
 internal fun StageBadgeView(badge: StageBadge) {
     val tokens = MaterialTheme.nuvio
     val (bg, fg) = when (badge.kind) {
-        BadgeKind.Live -> tokens.colors.accent to Color.White
+        BadgeKind.Live -> tokens.colors.accent to tokens.colors.onAccent
         BadgeKind.New -> Color.White.copy(alpha = 0.92f) to Color(0xFF101014)
         BadgeKind.Plain -> Color.White.copy(alpha = 0.10f) to Color(0xFFDDE1E5)
         BadgeKind.Dark -> Color.Black.copy(alpha = 0.55f) to Color.White
@@ -5426,16 +5419,21 @@ private fun StageField(
     height: Dp = 44.dp,
 ) {
     val tokens = MaterialTheme.nuvio
+    // The text field draws its own outline while it has focus; the stage's keyboard outline is only for when it does not.
+    var editing by remember { mutableStateOf(false) }
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
-            .then(if (focused) Modifier.smoothBorder(1.5.dp, tokens.colors.borderFocus, NuvioGlass.Shape) else Modifier),
+            .then(if (focused && !editing) Modifier.smoothBorder(1.5.dp, tokens.colors.borderFocus, NuvioGlass.Shape) else Modifier),
     ) {
         NuvioTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) onEditing() },
+            modifier = Modifier.fillMaxSize().onFocusChanged {
+                editing = it.hasFocus
+                if (it.hasFocus) onEditing()
+            },
             placeholder = placeholder,
             focusRequester = focusRequester,
             onImeAction = onSubmit,
@@ -5571,7 +5569,11 @@ internal object IptvStageModelCache {
         val content: IptvPlaylistContent,
         val merged: List<IptvMergedChannel>,
         val value: IptvStageModel,
+        val builtAt: Long,
     )
+
+    /** How old a model may be to show on return while its fresh one is built (it is rebuilt every minute on screen anyway). */
+    const val STALE_SHOWN_MS = 10 * 60_000L
 
     @Volatile
     private var entry: Entry? = null
@@ -5585,8 +5587,20 @@ internal object IptvStageModelCache {
         }
     }
 
+    /**
+     * The last model built for the same playlist and answers when only the clock or the guide has moved on since,
+     * and it is under [STALE_SHOWN_MS] old: what coming back to Live TV shows while the fresh one is built, instead
+     * of "Reading the guide...".
+     */
+    fun recent(key: Key, content: IptvPlaylistContent, merged: List<IptvMergedChannel>, now: Long): IptvStageModel? {
+        val current = entry ?: return null
+        if (current.content !== content || current.merged !== merged || now - current.builtAt > STALE_SHOWN_MS) return null
+        val same = current.key.copy(minuteBucket = 0L, guideVersion = 0) == key.copy(minuteBucket = 0L, guideVersion = 0)
+        return current.value.takeIf { same }
+    }
+
     fun put(key: Key, content: IptvPlaylistContent, merged: List<IptvMergedChannel>, value: IptvStageModel) {
-        entry = Entry(key, content, merged, value)
+        entry = Entry(key, content, merged, value, System.currentTimeMillis())
     }
 
     fun clear() {

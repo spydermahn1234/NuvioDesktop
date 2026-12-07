@@ -25,7 +25,7 @@ object IptvProgrammeKind {
     private val film = listOf("movie", "film", "cinema")
     private val sport = listOf(
         "sport", "football", "soccer", "rugby", "cricket", "tennis", "golf", "boxing", "motorsport", "formula",
-        "basketball", "darts", "snooker", "cycling", "athletics", "hockey", "racing", "wrestling", "martial",
+        "basketball", "baseball", "darts", "snooker", "cycling", "athletics", "hockey", "racing", "wrestling", "martial",
     )
     private val news = listOf("news", "current affairs")
     private val kids = listOf("children", "kids")
@@ -65,7 +65,7 @@ object IptvOnNow {
 
     private const val MINUTE = 60_000L
     private val filmPlace = Regex("""\b(movies?|films?|cinema|cine|kino)\b""")
-    private val sportPlace = Regex("""\b(sports?|espn|dazn|eurosport|bein|racing|golf|cricket|nba|nfl|nhl|mlb|ufc|wwe|f1|tennis|football|futbol|rugby)\b""")
+    private val sportPlace = Regex("""\b(sports?|espn|dazn|eurosport|bein|racing|golf|cricket|nba|wnba|nfl|nhl|mlb|ufc|wwe|f1|tennis|football|futbol|rugby)\b""")
     private val filmLead = Regex("""^\s*(film|movie)\s*[:\-]\s*""", RegexOption.IGNORE_CASE)
     private val titleLead = Regex("""^\s*(new|live|film|movie|premiere)\s*[:\-]\s*""", RegexOption.IGNORE_CASE)
     private val titleYear = Regex("""\s*[(\[]\s*((?:19|20)\d{2})\s*[)\]]\s*$""")
@@ -95,7 +95,8 @@ object IptvOnNow {
     /** Sport that is an event rather than a studio show: "Live: ...", or one side against another. */
     fun looksLikeEvent(title: String): Boolean {
         val text = title.lowercase()
-        return text.startsWith("live") || versus.containsMatchIn(text)
+        // fork:live-tv-us-sports - US guides write "Away at Home" / "AWY @ HOM" instead of a versus.
+        return text.startsWith("live") || versus.containsMatchIn(text) || IptvTeamRules.teamsIn(title, null).isNotEmpty()
     }
 
     /** A guide title as something to look up: "New: Heat (1995)" is "Heat", 1995. */
@@ -249,6 +250,71 @@ object IptvSportMatch {
     /** fork:live-tv-sports-hub - a channel showing a match, and how sure that is. */
     data class Candidate(val programme: IptvWallProgramme, val level: Level)
 
+    /** Words that put two sides against each other in a channel's name ("Arsenal v Chelsea", "LAL @ BOS"). */
+    private val versusWords = setOf("v", "vs", "versus")
+
+    /**
+     * fork:live-tv-sport-names - channel names in the form [candidatesFor] compares, worked out once per build.
+     *
+     * Add-on and event playlists often name a channel for the game it carries ("EPL 03: Arsenal vs Chelsea 15:00")
+     * and give it no guide, so a match is looked for in the names as well as in the guide's titles. Names that cannot
+     * be a game are left out here: one word ("Arsenal"), or a word such as "highlights".
+     */
+    class ChannelNames(channels: List<IptvMergedChannel>) {
+        internal class Named(val channel: IptvMergedChannel, val names: List<List<String>>, val versus: Boolean)
+
+        internal val named: List<Named> = channels.mapNotNull { channel ->
+            val raw = channel.sources.asSequence().map { it.name }.filter(String::isNotBlank).distinct().toList()
+            var versus = false
+            val names = raw.mapNotNull { name ->
+                val all = words(name)
+                if (all.any { it in notTheGame }) return@mapNotNull null
+                val kept = all.filter { it != "live" }
+                if (kept.size < 2) return@mapNotNull null
+                if ('@' in name || kept.any { it in versusWords }) versus = true
+                kept
+            }
+            if (names.isEmpty()) null else Named(channel, names, versus)
+        }
+
+        companion object {
+            @Volatile private var last: Pair<List<IptvMergedChannel>, ChannelNames>? = null
+
+            /** The names of [channels], worked out once per list: the pages rebuild every 30 s, the list rarely changes. */
+            fun of(channels: List<IptvMergedChannel>): ChannelNames {
+                last?.let { (list, names) -> if (list === channels) return names }
+                return ChannelNames(channels).also { last = channels to it }
+            }
+        }
+    }
+
+    /**
+     * Channels whose name names [match]: both sides, or one side and a "v", "vs" or "@" (the other spelt in a way the
+     * feed does not recognise). A club's own channel ("Arsenal TV") names one side and no opponent, so it is not one.
+     */
+    private fun namedChannels(match: LiveMatch, names: ChannelNames, skipUids: Set<Int>, now: Long): List<Candidate> {
+        val start = match.startEpochMs ?: now
+        val live = match.phase == MatchPhase.Live || match.phase == MatchPhase.HalfTime
+        val begins = if (live) minOf(start, now) else start
+        return names.named.mapNotNull { named ->
+            if (named.channel.primary.uid in skipUids) return@mapNotNull null
+            val level = named.names.mapNotNull { title ->
+                val home = namedBy(title, match.home.name) || (match.home.shortName != match.home.name && namedBy(title, match.home.shortName))
+                val away = namedBy(title, match.away.name) || (match.away.shortName != match.away.name && namedBy(title, match.away.shortName))
+                when {
+                    home && away -> Level.Showing
+                    (home || away) && named.versus -> Level.Maybe
+                    else -> null
+                }
+            }.minByOrNull { it.ordinal } ?: return@mapNotNull null
+            val programme = IptvWallProgramme(
+                named.channel,
+                IptvEpgEntry(IptvSportLinks.matchLabel(match), begins, begins + 2 * 3_600_000L, IptvProgrammeKind.SPORT),
+            )
+            Candidate(programme, level)
+        }
+    }
+
     /**
      * fork:live-tv-sports-hub - every channel showing [match], the best first. Only programmes on at kick-off (or on
      * now, once the match has begun) count, so "Match of the Day" later that night and the classic repeat do not.
@@ -257,6 +323,9 @@ object IptvSportMatch {
      *
      * Fix Channel ([IptvSportLinks]): [pinned] channels come first, in the order given, whatever their guide says (with
      * no programme of their own at that time they get one made up from the match); [excludedUids] are left out.
+     *
+     * [names]: channels whose own name names the match count too, with a programme made up from the match
+     * ([ChannelNames]). A channel the guide already places comes from the guide.
      */
     fun candidatesFor(
         match: LiveMatch,
@@ -265,6 +334,7 @@ object IptvSportMatch {
         usualUids: List<Int> = emptyList(),
         pinned: List<IptvMergedChannel> = emptyList(),
         excludedUids: Set<Int> = emptySet(),
+        names: ChannelNames? = null,
     ): List<Candidate> {
         val start = match.startEpochMs ?: now
         val live = match.phase == MatchPhase.Live || match.phase == MatchPhase.HalfTime
@@ -284,7 +354,9 @@ object IptvSportMatch {
             }
             .toList()
         val pickedUids = picked.mapTo(HashSet()) { it.programme.channel.primary.uid }
-        return picked + around.asSequence()
+        // After the guide's own candidates, so a sort tie keeps the channel's real programme.
+        val byName = names?.let { namedChannels(match, it, excludedUids + pickedUids, now) }.orEmpty()
+        return picked + (around.asSequence()
             .filter { it.channel.primary.uid !in pickedUids }
             .mapNotNull { programme ->
                 val title = programme.entry.title
@@ -298,7 +370,7 @@ object IptvSportMatch {
                     else -> return@mapNotNull null
                 }
                 Candidate(programme, level)
-            }
+            } + byName)
             .sortedWith(
                 compareBy<Candidate> { it.level.ordinal }
                     .thenByDescending { it.programme.onNow(now) }
@@ -320,7 +392,8 @@ object IptvSportMatch {
         usualUids: List<Int> = emptyList(),
         pinned: List<IptvMergedChannel> = emptyList(),
         excludedUids: Set<Int> = emptySet(),
-    ): IptvWallProgramme? = candidatesFor(match, programmes, now, usualUids, pinned, excludedUids).firstOrNull()?.programme
+        names: ChannelNames? = null,
+    ): IptvWallProgramme? = candidatesFor(match, programmes, now, usualUids, pinned, excludedUids, names).firstOrNull()?.programme
 }
 
 /** A link into the provider's recordings: [url] plays from [startMs], the asked-for start as near as the link can name it. */
@@ -334,7 +407,7 @@ object IptvCatchup {
     fun source(playlist: IptvPlaylist, channel: IptvMergedChannel): IptvChannel? = when (playlist.type) {
         IptvPlaylistType.Xtream -> channel.sources.firstOrNull { it.archiveDays > 0 && it.streamId != null }
         IptvPlaylistType.M3u -> channel.sources.firstOrNull { it.archiveDays > 0 && IptvM3uCatchup.supports(it) }
-        IptvPlaylistType.Stalker -> null
+        IptvPlaylistType.Stalker, IptvPlaylistType.Addon -> null
     }
 
     /** Whether [entry] has begun and is still inside the days the provider keeps. */
@@ -373,7 +446,7 @@ object IptvCatchup {
                 IptvCatchupLink(url, start, IptvStreamFormat.TS)
             }
             IptvPlaylistType.M3u -> IptvM3uCatchup.link(source, from, entry.endMs, nowMs)
-            IptvPlaylistType.Stalker -> null
+            IptvPlaylistType.Stalker, IptvPlaylistType.Addon -> null
         }
     }
 }
@@ -499,6 +572,8 @@ object IptvWall {
         sections: Map<String, List<IptvWallRow>> = emptyMap(),
         /** fork:live-tv-sports-hub - Fix Channel for a match: the channels it is pinned to, and the uids it is not on. */
         fix: (LiveMatch) -> Pair<List<IptvMergedChannel>, Set<Int>> = { emptyList<IptvMergedChannel>() to emptySet() },
+        /** fork:live-tv-sport-names - every channel's name, for matches on channels the guide says nothing about. */
+        names: IptvSportMatch.ChannelNames? = null,
     ): IptvWallModel {
         val byUid = channels.associateBy { it.channel.primary.uid }
         val usualUids = usuals.map { it.primary.uid }
@@ -512,7 +587,7 @@ object IptvWall {
             .sortedWith(compareBy<LiveMatch> { if (it.phase == MatchPhase.Before) 1 else 0 }.thenBy { it.startEpochMs ?: Long.MAX_VALUE })
             .map { match ->
                 val (pinned, excluded) = fix(match)
-                IptvWallItem.Match(match, IptvSportMatch.candidatesFor(match, candidates, now, usualUids, pinned, excluded))
+                IptvWallItem.Match(match, IptvSportMatch.candidatesFor(match, candidates, now, usualUids, pinned, excluded, names))
             }
         // fork:live-tv-sports-hub - every channel listed under a match, not only the one it plays.
         val taken = current.flatMapTo(HashSet()) { item -> item.channels.map { it.programme } }

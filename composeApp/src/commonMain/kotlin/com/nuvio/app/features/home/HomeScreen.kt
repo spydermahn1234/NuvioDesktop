@@ -737,6 +737,37 @@ fun HomeScreen(
         if (contentMode !is HomeContentMode.Library) return@LaunchedEffect
         libraryServerSections = loadLibraryServerSections()
     }
+    // Load-more for the rows Search, Library and Discover draw: a media-server row in Library reads
+    // its server's next page here (Library has no catalog pager of its own); anything else goes to
+    // the caller's pager as before.
+    val libraryServerRowScope = rememberCoroutineScope()
+    val onLoadMoreResultRow: ((HomeCatalogSection) -> Unit)? = if (contentMode is HomeContentMode.Library) {
+        { section ->
+            if (section.isLibraryServerRow()) {
+                val current = libraryServerSections.firstOrNull { it.key == section.key }
+                if (current != null && current.hasMore && !current.isLoadingMore) {
+                    libraryServerSections = libraryServerSections.map { row ->
+                        if (row.key == current.key) row.copy(isLoadingMore = true) else row
+                    }
+                    libraryServerRowScope.launch {
+                        val next = loadMoreLibraryServerSection(current)
+                        libraryServerSections = libraryServerSections.map { row ->
+                            when {
+                                row.key != current.key -> row
+                                next != null -> next
+                                // Failed: stop here rather than asking again at every scroll to the end.
+                                else -> row.copy(isLoadingMore = false, hasMore = false)
+                            }
+                        }
+                    }
+                }
+            } else {
+                onLoadMoreCatalog?.invoke(section)
+            }
+        }
+    } else {
+        onLoadMoreCatalog
+    }
 
     // fork:home-live-tv - Live TV favourites as a row on Home.
     LaunchedEffect(Unit) { HomeLiveTvRow.start() }
@@ -2927,7 +2958,7 @@ fun HomeScreen(
                                 // supplies, so in TV mode this row used to stop at page one.
                                 section.key == DISCOVER_BROWSER_ROW_KEY ->
                                     { { SearchRepository.loadMoreDiscover() } }
-                                else -> onLoadMoreCatalog?.let { callback -> { callback(section) } }
+                                else -> onLoadMoreResultRow?.let { callback -> { callback(section) } }
                             },
                             onRightAtEnd = if (
                                 !usesInfiniteScroll && section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)
@@ -3442,6 +3473,54 @@ fun HomeScreen(
         } else {
             null
         }
+    // Adaptive's row-jump dots (same setting as TV Mode's): drawn at the hero's bottom edge, in the
+    // Bottom of backdrop badges' slot (those badges move to Top centre). The active row is the
+    // first one whose middle is below the hero, since the rows scroll up under it.
+    val adaptiveRowDotsEnabled = adaptiveHeroEnabled && !tvModeEnabled &&
+        homeSettingsUiState.tvRowDotsEnabled && tvRowDots.size > 1
+    val adaptiveRowDotsActiveIndex by remember(currentListState) {
+        derivedStateOf {
+            val heroBottom = adaptiveHeroScrollClearancePx
+            currentListState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.index >= 1 && it.offset + it.size / 2 > heroBottom }
+                ?.let { it.index - 1 }
+                ?: 0
+        }
+    }
+
+    /** Jumps Adaptive to a row: focus moves there and the list scrolls it up to the hero's edge. */
+    fun jumpToAdaptiveRow(rowIndex: Int) {
+        if (tvRows.isEmpty()) return
+        val section = rowIndex.coerceIn(0, tvRows.lastIndex) + if (heroFocusable) 1 else 0
+        tvFocus.sectionIndex = section
+        tvFocus.itemIndex = tvFocus.itemIndex
+            .coerceIn(0, (tvItemCountForSection(section) - 1).coerceAtLeast(0))
+        val target = homeTvLazyScrollTarget(
+            sectionIndex = section,
+            heroFocusable = heroFocusable,
+            adaptiveHeroHeightPx = adaptiveHeroScrollClearancePx,
+        )
+        val log = co.touchlab.kermit.Logger.withTag("AdaptiveRowDots")
+        log.i {
+            "jump to row $rowIndex (section $section) -> item ${target.itemIndex} offset ${target.scrollOffset}; " +
+                "list at ${currentListState.firstVisibleItemIndex}/${currentListState.firstVisibleItemScrollOffset}"
+        }
+        tvCoroutineScope.launch {
+            try {
+                currentListState.animateScrollToItem(index = target.itemIndex, scrollOffset = target.scrollOffset)
+                log.i {
+                    "row $rowIndex reached: list at ${currentListState.firstVisibleItemIndex}/" +
+                        "${currentListState.firstVisibleItemScrollOffset}"
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                log.i {
+                    "row $rowIndex jump cut short at ${currentListState.firstVisibleItemIndex}/" +
+                        "${currentListState.firstVisibleItemScrollOffset}"
+                }
+                throw cancelled
+            }
+        }
+    }
 
     val tvFocusedRowIndex = when {
         tvModeEnabled -> getImmersiveRowIndex()
@@ -4495,7 +4574,13 @@ fun HomeScreen(
                     },
                     heroInfoLines = homeSettingsUiState.heroInfoLines,
                     heroInfoPriority = homeSettingsUiState.heroInfoPriority,
-                    heroBadgePlacement = homeSettingsUiState.heroBadgePlacement,
+                    heroBadgePlacement = homeSettingsUiState.heroBadgePlacement.let { placement ->
+                        if (adaptiveRowDotsEnabled && adaptiveHeroLayout != null && placement == HeroBadgePlacement.BottomBackdrop) {
+                            HeroBadgePlacement.TopCenter
+                        } else {
+                            placement
+                        }
+                    },
                     heroReleaseStatusUnavailableOnly = homeSettingsUiState.heroReleaseStatusUnavailableOnly,
                     trailersEnabledInCurrentMode = trailersEnabledForCurrentMode,
                     immersiveContentBottomPadding = immersiveShelfHeight - 20.dp,
@@ -4517,7 +4602,10 @@ fun HomeScreen(
                         }
                     },
                     onHeroTrailerSurfaceDisposed = {
-                        requestHomeFocus()
+                        // Only while Home is still the foreground: a trailer stopped because something opened over
+                        // it (the search box, the source picker) must not pull focus back from that. Opening search
+                        // over a playing trailer took the box's focus the moment it opened.
+                        if (HomeHeroTrailerGate.homeActive.value) requestHomeFocus()
                         // Re-arm the "ignore next mouse move" guard right here, at the moment
                         // the native surface actually goes away and its synthetic re-entry
                         // event is imminent. The guard set at key-press time (see
@@ -5025,7 +5113,7 @@ fun HomeScreen(
                                         isDiscoverBrowserRow && usesInfiniteScroll && section.hasMore ->
                                             { { SearchRepository.loadMoreDiscover() } }
                                         usesInfiniteScroll && section.hasMore ->
-                                            onLoadMoreCatalog?.let { callback -> { callback(section) } }
+                                            onLoadMoreResultRow?.let { callback -> { callback(section) } }
                                         else -> null
                                     },
                                     isLoadingMore = section.isLoadingMore,
@@ -5288,7 +5376,7 @@ fun HomeScreen(
                                                             // has its own pager.
                                                             section.key == DISCOVER_BROWSER_ROW_KEY && section.hasMore ->
                                                                 { { SearchRepository.loadMoreDiscover() } }
-                                                            else -> onLoadMoreCatalog?.let { callback -> { callback(section) } }
+                                                            else -> onLoadMoreResultRow?.let { callback -> { callback(section) } }
                                                         },
                                                         isLoadingMore = section.isLoadingMore,
                                                         watchedKeys = watchedUiState.watchedKeys,
@@ -5395,6 +5483,19 @@ fun HomeScreen(
                     },
                 ) {
                     renderHero(null)
+                    if (adaptiveRowDotsEnabled && !heroTrailerFullscreenActive) {
+                        HomeTvRowDotStrip(
+                            dots = tvRowDots,
+                            activeIndex = adaptiveRowDotsActiveIndex.coerceIn(0, tvRowDots.lastIndex),
+                            onDotClick = ::jumpToAdaptiveRow,
+                            listState = tvRowDotsListState,
+                            anchor = homeSettingsUiState.tvRowDotsAnchor,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .padding(bottom = AdaptiveRowDotsBottomPadding),
+                        )
+                    }
                 }
             }
         } else {
@@ -5519,6 +5620,9 @@ internal const val LIBRARY_FILTER_EMPTY_ROW_KEY = "library:filters-empty"
 private val LibraryFilterEmptyText: String get() = localizedString(Res.string.library_filter_empty)
 
 /** Space kept between a title-replacing header and the TV row-jump dots. */
+/** Adaptive's row-jump dots: how far above the hero's bottom edge they sit (the badges' Bottom of backdrop padding). */
+private val AdaptiveRowDotsBottomPadding = 42.dp
+
 private val TvRowDotsTitleGap = 24.dp
 private const val HOME_NEXT_UP_SECTION_KEY = "home:next-up"
 private const val HOME_UPCOMING_SECTION_KEY = "home:upcoming"

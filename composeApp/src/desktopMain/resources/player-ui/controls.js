@@ -3906,10 +3906,14 @@ const positionSubmenu = group => {
   submenu.style.top = "";
   submenu.style.maxHeight = "";
   submenu.style.overflowY = "";
+  submenu.style.overflowX = "";
   submenu.style.maxWidth = "";
   if (!hasNested) {
     submenu.style.maxHeight = `${Math.max(120, window.innerHeight - margin * 2)}px`;
     submenu.style.overflowY = "auto";
+    // Scrolling on y makes x "auto" too, and a menu opened to the left has its hover bridge (::before) poking
+    // 10px past the flyout's right edge: that drew a sideways scrollbar under the list.
+    submenu.style.overflowX = "hidden";
   }
   let rect = submenu.getBoundingClientRect();
   if (rect.height <= 0) return;
@@ -8013,7 +8017,7 @@ window.nuvioShowScoreCard = card => {
     const size = big ? 30 : 18;
     if (card.away) {
       row.appendChild(text("span", card.home, `flex:1;text-align:right;font-weight:700;font-size:${size}px;${scored("home")}`));
-      row.appendChild(text("span", scoreText, `flex:none;width:${big ? 130 : 70}px;text-align:center;font-weight:800;font-size:${size + (big ? 10 : 2)}px`));
+      row.appendChild(text("span", scoreText, `flex:none;min-width:${big ? 130 : 70}px;padding:0 6px;white-space:nowrap;text-align:center;font-weight:800;font-size:${size + (big ? 10 : 2)}px`));
       row.appendChild(text("span", card.away, `flex:1;font-weight:700;font-size:${size}px;${scored("away")}`));
     } else {
       row.appendChild(text("span", card.home, `flex:1;font-weight:700;font-size:${size}px`));
@@ -8776,8 +8780,9 @@ document.querySelectorAll("[data-command]").forEach(button => {
       return;
     }
     if (command === "sources") {
-      // Live TV's Sources notch is the channel switcher's: same edge, same hover rule.
-      if (state.iptv) {
+      // Live TV's Sources notch is the channel switcher's: same edge, same hover rule. The Sources button itself only
+      // shows for an add-on channel with several streams, and opens the list of them (fork:live-tv-stream-picker).
+      if (state.iptv && button !== sourcesButton) {
         if (activeModal !== "iptvChannels") openIptvPanel(false);
         return;
       }

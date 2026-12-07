@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioGlass
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.selectionTextColor
 import com.nuvio.app.core.ui.smoothBorder
 import com.nuvio.app.features.livescores.LiveMatch
 import com.nuvio.app.features.livescores.LiveScoreEngine
@@ -287,7 +288,11 @@ internal fun buildIptvWall(
     } else {
         emptyMap()
     }
-    return IptvWall.build(channels, matches, usuals, now, soon, sections + evening, fix = iptvSportFix(playlist, settings, byRef))
+    return IptvWall.build(
+        channels, matches, usuals, now, soon, sections + evening,
+        fix = iptvSportFix(playlist, settings, byRef),
+        names = if (matches.isEmpty()) null else IptvSportMatch.ChannelNames.of(merged),
+    )
 }
 
 /**
@@ -308,8 +313,15 @@ internal fun rememberIptvWall(
 ): IptvWallModel? {
     val matches by LiveScoreEngine.followed.collectAsStateWithLifecycle()
     val tick = now / 120_000L
-    val model = produceState<IptvWallModel?>(
-        null,
+    // What the wall is built from, less the clock, the guide and the scores: a wall built from the same answers a
+    // few minutes ago is shown on return while the fresh one is built.
+    val answers = listOf(
+        playlist.id, shownCategories, settings.plays.size, settings.favourites, settings.recents, settings.departure,
+        settings.lineup[playlist.id], settings.decide, settings.minutes, settings.shuffle, settings.follows,
+        settings.evening, settings.reminders.size, ask, askSkips,
+    )
+    val model = produceState(
+        remember { merged?.let { IptvWallCache.recent(answers, it, System.currentTimeMillis()) } },
         playlist.id, merged, guideVersion, tick, matches, settings.plays.size, settings.favourites, settings.recents, shownCategories,
         settings.departure, settings.lineup[playlist.id],
         settings.decide, settings.minutes, settings.shuffle, settings.follows,
@@ -319,9 +331,36 @@ internal fun rememberIptvWall(
             null
         } else {
             withContext(Dispatchers.Default) { buildIptvWall(playlist, content, merged, settings, matches, System.currentTimeMillis(), shownCategories, ask, askSkips) }
+                .also { IptvWallCache.put(answers, merged, it) }
         }
     }
     return model.value
+}
+
+/**
+ * The last wall built, so coming back to the Sport or Films stage (or On Now) shows it on the first frame instead of
+ * "Reading the guide..." while a fresh one is built. Cleared with the stage cache when idle Live TV is released.
+ */
+internal object IptvWallCache {
+    private class Entry(val answers: List<Any?>, val merged: List<IptvMergedChannel>, val value: IptvWallModel, val builtAt: Long)
+
+    @Volatile
+    private var entry: Entry? = null
+
+    fun recent(answers: List<Any?>, merged: List<IptvMergedChannel>, now: Long): IptvWallModel? {
+        val current = entry ?: return null
+        return current.value.takeIf {
+            current.merged === merged && current.answers == answers && now - current.builtAt <= IptvStageModelCache.STALE_SHOWN_MS
+        }
+    }
+
+    fun put(answers: List<Any?>, merged: List<IptvMergedChannel>, value: IptvWallModel) {
+        entry = Entry(answers, merged, value, System.currentTimeMillis())
+    }
+
+    fun clear() {
+        entry = null
+    }
 }
 
 /** Film artwork and blurb from TMDB by title; nothing without a TMDB key, and the card then shows the channel's logo. */
@@ -425,7 +464,7 @@ internal fun SportCardBackgroundToggle(tinted: Boolean, onChange: (Boolean) -> U
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (active) Color.White else tokens.colors.textMuted,
+                    color = if (active) tokens.colors.onAccent else tokens.colors.textMuted,
                     maxLines = 1,
                 )
             }
@@ -1261,14 +1300,14 @@ private fun FixtureDayPill(item: IptvWallItem.Action, focused: Boolean, onClick:
             text = item.label,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (item.selected) Color.White else tokens.colors.textPrimary,
+            color = if (item.selected) tokens.colors.onAccent else tokens.colors.textPrimary,
             maxLines = 1,
         )
         if (!item.note.isNullOrBlank()) {
             Text(
                 text = item.note,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (item.selected) Color.White.copy(alpha = 0.85f) else tokens.colors.textMuted,
+                color = if (item.selected) tokens.colors.onAccent.copy(alpha = 0.85f) else tokens.colors.textMuted,
                 maxLines = 1,
             )
         }
