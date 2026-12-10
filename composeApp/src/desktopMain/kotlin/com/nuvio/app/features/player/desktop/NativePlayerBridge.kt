@@ -126,9 +126,6 @@ internal object NativePlayerBridge {
     external fun bufferedPositionMs(handle: Long): Long
     external fun isLoading(handle: Long): Boolean
     external fun isEnded(handle: Long): Boolean
-    /** Hero trailers: true once the quick Auto Crop has locked and is on screen (or Auto Crop is off). */
-    external fun isAutoCropSettled(handle: Long): Boolean
-
     // Software-rendered trailer for Basic's hover preview card (SoftwareTrailerPlayer in player_bridge.cpp): libmpv draws
     // frames into memory, copied into a Compose bitmap. Not the windowed player: no host, no HUD.
     /** Starts one; [options] are "name=value" mpv options. Returns its id. */

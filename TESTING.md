@@ -739,6 +739,11 @@ Settings > Music > Your Year in Nuvio on, then Play your 2026 (with Trakt signed
 - [ ] **BROKEN** (must) On the TV, film, show and artist slides show sharp (not blurred) backdrops that slowly push in, with the film's or show's poster or the album cover beside the words (2026-12-06 09:42): No film art
 - [ ] Top artists, songs and shows have a picture on each row, and the summary ends on a tilted wall of the year's pictures
 
+## Auto Crop revert (Dec 10)
+
+- [ ] (must) A 2.39 film with Auto Crop on: the black bars are removed and the picture fills the screen
+- [ ] A Home hero trailer with black bars shows, then crops to fill the hero
+
 # Archived (not testing)
 
 Set aside on 2026-11-22 (Nick): upstream merge checks for upstream's own features, and the old Live TV views that Stage replaced. Kept for the record; the phone's Checks tab asks nothing below this heading. To test one again, move it back up.

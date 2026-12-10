@@ -169,7 +169,7 @@ internal actual fun HomePosterHoverTrailerSurface(
                     }
                     if (!showing && serial > 0L) {
                         val positionMs = NativePlayerBridge.swTrailerPositionMs(playerId)
-                        // Moving and cropped, as the hero trailers wait (heroTrailerCropReady), so it appears already
+                        // Moving and cropped, so it appears already
                         // filling the picture.
                         if (positionMs >= 150L &&
                             (NativePlayerBridge.swTrailerCropSettled(playerId) || positionMs >= CropWaitCapMs)
