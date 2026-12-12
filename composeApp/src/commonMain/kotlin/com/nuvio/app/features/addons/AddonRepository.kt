@@ -9,6 +9,8 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
+import com.nuvio.app.features.iptv.IptvVodRules
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,6 +64,26 @@ object AddonRepository {
     // Written on the caller's thread and removed from the job's finally on a worker thread.
     private val activeRefreshJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
 
+    /**
+     * fork:iptv-vod - add-ons the app makes itself (an IPTV provider's movies and series). They sit after the
+     * installed ones and are never stored, synced, moved or removed here.
+     */
+    @Volatile
+    private var builtIn: List<ManagedAddon> = emptyList()
+
+    private fun installed(): List<ManagedAddon> = _uiState.value.addons.filterNot(::isBuiltIn)
+
+    private fun isBuiltIn(addon: ManagedAddon): Boolean = IptvVodRules.handles(addon.manifestUrl)
+
+    private fun publish(addons: List<ManagedAddon>) {
+        _uiState.value = AddonsUiState(addons = addons.filterNot(::isBuiltIn) + builtIn)
+    }
+
+    fun setBuiltInAddons(addons: List<ManagedAddon>) {
+        builtIn = addons
+        _uiState.update { current -> AddonsUiState(addons = current.addons.filterNot(::isBuiltIn) + addons) }
+    }
+
     fun initialize() {
         val effectiveProfileId = resolveEffectiveProfileId(ProfileRepository.activeProfileId)
         if (initialized) return
@@ -75,8 +97,8 @@ object AddonRepository {
         if (storedUrls.isEmpty()) return
 
         val existingByUrl = _uiState.value.addons.associateBy(ManagedAddon::manifestUrl)
-        _uiState.value = AddonsUiState(
-            addons = storedUrls.map { manifestUrl ->
+        publish(
+            storedUrls.map { manifestUrl ->
                 existingByUrl[manifestUrl].toPendingAddon(
                     manifestUrl = manifestUrl,
                     enabled = enabledByUrl[manifestUrl],
@@ -100,7 +122,7 @@ object AddonRepository {
         currentProfileId = effectiveProfileId
         initialized = false
         pulledFromServer = false
-        _uiState.value = AddonsUiState()
+        publish(emptyList())
     }
 
     fun clearLocalState() {
@@ -108,7 +130,7 @@ object AddonRepository {
         currentProfileId = 1
         initialized = false
         pulledFromServer = false
-        _uiState.value = AddonsUiState()
+        publish(emptyList())
     }
 
     suspend fun pullFromServer(profileId: Int) {
@@ -172,8 +194,8 @@ object AddonRepository {
                     log.w { "pullFromServer() — remote empty while local has ${localUrls.size} addons; preserving local addons" }
                     val enabledByUrl = loadLocalEnabledStates()
                     val existingByUrl = _uiState.value.addons.associateBy(ManagedAddon::manifestUrl)
-                    _uiState.value = AddonsUiState(
-                        addons = localUrls.map { url ->
+                    publish(
+                        localUrls.map { url ->
                             existingByUrl[url].toPendingAddon(
                                 manifestUrl = url,
                                 enabled = enabledByUrl[url],
@@ -205,11 +227,11 @@ object AddonRepository {
             }
             // The foreground pull runs this on window focus; when nothing changed on the server,
             // leave the state and the stored list alone.
-            if (initialized && pulledFromServer && pulledAddons == _uiState.value.addons) {
+            if (initialized && pulledFromServer && pulledAddons == installed()) {
                 log.d { "pullFromServer() — remote matches local, no update needed" }
                 return
             }
-            _uiState.value = AddonsUiState(addons = pulledAddons)
+            publish(pulledAddons)
             persist()
             urls.forEach { url ->
                 val existing = existingByUrl[url]
@@ -308,6 +330,7 @@ object AddonRepository {
 
     fun removeAddon(manifestUrl: String) {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+        if (IptvVodRules.handles(manifestUrl)) return
         log.i { "removeAddon() — ${com.nuvio.app.core.network.redactAddonUrl(manifestUrl)}" }
         _uiState.update { current ->
             current.copy(
@@ -430,7 +453,7 @@ object AddonRepository {
                     return@runCatching
                 }
                 val profileId = currentProfileId
-                val addons = _uiState.value.addons
+                val addons = installed()
                     .distinctBy { it.manifestUrl }
                     .mapIndexed { index, addon ->
                         AddonPushItem(
@@ -471,7 +494,7 @@ object AddonRepository {
     }
 
     private fun persist() {
-        val addons = _uiState.value.addons
+        val addons = installed()
         AddonStorage.saveInstalledAddonUrls(
             currentProfileId,
             dedupeManifestUrls(addons.map { it.manifestUrl }),

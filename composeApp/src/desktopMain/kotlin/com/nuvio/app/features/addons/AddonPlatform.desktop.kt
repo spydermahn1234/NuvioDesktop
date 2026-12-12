@@ -10,6 +10,8 @@ import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.network_empty_response_body
 import nuvio.composeapp.generated.resources.network_request_failed_http
+import com.nuvio.app.features.iptv.IptvVodRules
+import com.nuvio.app.features.iptv.IptvVodSource
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -67,7 +69,8 @@ private const val MAX_FILE_RESPONSE_BODY_BYTES = 256 * 1024 * 1024
 private const val RAW_RESPONSE_TRUNCATION_SUFFIX = "\n$RAW_HTTP_TRUNCATION_MARKER"
 
 actual suspend fun httpGetText(url: String): String =
-    executeTextRequest("GET", url, mapOf("Accept" to "application/json"))
+    if (IptvVodRules.handles(url)) IptvVodSource.respond(url) // fork:iptv-vod
+    else executeTextRequest("GET", url, mapOf("Accept" to "application/json"))
 
 actual suspend fun httpPostJson(url: String, body: String): String =
     executeTextRequest(
@@ -80,7 +83,9 @@ actual suspend fun httpPostJson(url: String, body: String): String =
 actual suspend fun httpGetTextWithHeaders(
     url: String,
     headers: Map<String, String>,
-): String = executeTextRequest("GET", url, mapOf("Accept" to "application/json") + headers)
+): String =
+    if (IptvVodRules.handles(url)) IptvVodSource.respond(url) // fork:iptv-vod
+    else executeTextRequest("GET", url, mapOf("Accept" to "application/json") + headers)
 
 actual suspend fun httpPostJsonWithHeaders(
     url: String,

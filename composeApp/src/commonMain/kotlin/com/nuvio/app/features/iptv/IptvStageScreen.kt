@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Movie
@@ -93,6 +94,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import nuvio.composeapp.generated.resources.iptv_vod_movies
+import nuvio.composeapp.generated.resources.iptv_vod_shows
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.setValue
@@ -467,6 +470,8 @@ private fun wallProgramme(item: IptvWallItem?): IptvWallProgramme? = when (item)
 
 /** fork:live-tv-polish - the strip's one chip for the six views. */
 private const val STRIP_VIEWS = "views"
+private const val STRIP_MOVIES = "vod-movies"
+private const val STRIP_SHOWS = "vod-shows"
 private val AskExamples = listOf("a film, an hour", "the football", "news, ten minutes")
 
 private fun digitOf(key: Key): Int? = when (key) {
@@ -879,7 +884,11 @@ internal fun IptvStageScreen(
             listOf(stageWallRows.mapIndexed { i, row -> IptvStageGroup("$WALL_GROUP$i", row.items.size, columns = row.columns) })
     }
     // fork:live-tv-polish - the strip: the stages, then one Views chip for the six views, then All channels.
-    val strip = shownStages.filter { it !in IptvViewRules.VIEWS }.map { it.name } + STRIP_VIEWS + "all"
+    // fork:iptv-vod - Movies and TV shows open their own pages, so they sit with All channels and wait for OK.
+    val vodChips = if (IptvVodOpen.offered(playlist, settings)) listOf(STRIP_MOVIES, STRIP_SHOWS) else emptyList()
+    val strip = shownStages.filter { it !in IptvViewRules.VIEWS }.map { it.name } + STRIP_VIEWS + vodChips + "all"
+    val moviesLabel = stringResource(Res.string.iptv_vod_movies)
+    val showsLabel = stringResource(Res.string.iptv_vod_shows)
     fun stripIndexOf(name: String): Int = strip.indexOf(if (IptvStage.entries.any { it.name == name && it in IptvViewRules.VIEWS }) STRIP_VIEWS else name).coerceAtLeast(0)
     var viewsOpen by remember { mutableStateOf(false) }
     var viewsIndex by remember { mutableIntStateOf(0) }
@@ -978,6 +987,14 @@ internal fun IptvStageScreen(
     fun pickStage(name: String) {
         if (name == "all") {
             onAllChannels()
+            return
+        }
+        if (name == STRIP_MOVIES || name == STRIP_SHOWS) {
+            if (name == STRIP_MOVIES) {
+                IptvVodOpen.open(playlist, IptvVodRules.MOVIE, moviesLabel)
+            } else {
+                IptvVodOpen.open(playlist, IptvVodRules.SERIES, showsLabel)
+            }
             return
         }
         if (name == STRIP_VIEWS) {
@@ -1405,7 +1422,7 @@ internal fun IptvStageScreen(
                 else -> return false
             }
             // The strip switches stages as the highlight moves over it, like tabs; "All channels" waits for OK.
-            strip[stripIndex].takeIf { it != "all" && it != STRIP_VIEWS }?.let { if (it != stage) pickStage(it) }
+            strip[stripIndex].takeIf { it != "all" && it != STRIP_VIEWS && it !in vodChips }?.let { if (it != stage) pickStage(it) }
             return true
         }
         val start = at ?: run {
@@ -1558,6 +1575,7 @@ internal fun IptvStageScreen(
                                 when (strip[stripIndex]) {
                                     "all" -> onAllChannels()
                                     STRIP_VIEWS -> pickStage(STRIP_VIEWS)
+                                    STRIP_MOVIES, STRIP_SHOWS -> pickStage(strip[stripIndex])
                                     else -> onStrip = false
                                 }
                             } else {
@@ -1598,6 +1616,8 @@ internal fun IptvStageScreen(
                 when (name) {
                     "all" -> allChannelsLabel to Icons.Rounded.ViewList
                     STRIP_VIEWS -> viewsActiveLabel to Icons.Rounded.Dashboard
+                    STRIP_MOVIES -> moviesLabel to Icons.Rounded.Movie
+                    STRIP_SHOWS -> showsLabel to Icons.Rounded.VideoLibrary
                     else -> {
                         val s = IptvStage.valueOf(name)
                         (if (s == IptvStage.Minutes) minutesChipLabel else s.localizedLabel()) to stageIcon(s)

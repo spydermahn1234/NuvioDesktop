@@ -40,6 +40,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flag
@@ -113,6 +115,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import nuvio.composeapp.generated.resources.iptv_vod_movies
+import nuvio.composeapp.generated.resources.iptv_vod_shows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.iptv_category_all
 import nuvio.composeapp.generated.resources.iptv_category_favourites
@@ -154,7 +158,7 @@ fun rememberLiveTvTabVisible(): Boolean {
 /** Where the arrow keys are: the tab is driven by one virtual focus, like the Calendar. */
 private enum class IptvZone { Header, Regions, Sidebar, Channels }
 
-private enum class IptvHeaderAction { Search, Regions, Guide, Refresh, Triage, Settings }
+private enum class IptvHeaderAction { Movies, Shows, Search, Regions, Guide, Refresh, Triage, Settings }
 
 /** One sidebar line: a playlist to switch to (only with several) or a section of the current one. */
 private data class IptvSidebarItem(
@@ -485,6 +489,11 @@ fun IptvScreen(
         add(IptvHeaderAction.Guide)
         if (!state.loading) add(IptvHeaderAction.Refresh)
         if (content != null) add(IptvHeaderAction.Triage)
+        // fork:iptv-vod
+        if (IptvVodOpen.offered(playlist, settings)) {
+            add(IptvHeaderAction.Movies)
+            add(IptvHeaderAction.Shows)
+        }
         add(IptvHeaderAction.Settings)
     }
 
@@ -695,8 +704,12 @@ fun IptvScreen(
         screenFocus.requestFocusLogged()
     }
 
+    val moviesLabel = stringResource(Res.string.iptv_vod_movies)
+    val showsLabel = stringResource(Res.string.iptv_vod_shows)
     fun activateHeader(action: IptvHeaderAction) {
         when (action) {
+            IptvHeaderAction.Movies -> IptvVodOpen.open(playlist, IptvVodRules.MOVIE, moviesLabel)
+            IptvHeaderAction.Shows -> IptvVodOpen.open(playlist, IptvVodRules.SERIES, showsLabel)
             IptvHeaderAction.Search -> {
                 searchOpen = true
                 focusSearchRequests++
@@ -1198,6 +1211,12 @@ private fun IptvHeader(
         actions.forEach { action ->
             val focused = action == focusedAction
             when (action) {
+                IptvHeaderAction.Movies -> IptvHeaderButton(Icons.Rounded.Movie, stringResource(Res.string.iptv_vod_movies), focused) {
+                    onAction(action)
+                }
+                IptvHeaderAction.Shows -> IptvHeaderButton(Icons.Rounded.VideoLibrary, stringResource(Res.string.iptv_vod_shows), focused) {
+                    onAction(action)
+                }
                 IptvHeaderAction.Search -> if (searchOpen) {
                     NuvioTextField(
                         value = filter,

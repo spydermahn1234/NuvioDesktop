@@ -22,13 +22,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.decodeToSequence
 
 /**
- * Xtream Codes client, live TV only.
+ * Xtream Codes client for live TV. Movies and series are read by [IptvVodSource].
  *
  * Ported from GoatTV's `XtreamSource`. Its Gson models read every scalar as a String because servers
  * mix numbers and strings (`"stream_id": "123"` vs `123`); here [LooseString] does the same.
@@ -148,6 +149,10 @@ internal object XtreamClient {
         }
     }
 
+    /** fork:iptv-vod - one title's details; a panel that answers `[]` for an unknown id gives an empty object. */
+    internal fun decodeJson(input: InputStream): JsonObject =
+        decodeObject(input, JsonElement.serializer()) as? JsonObject ?: JsonObject(emptyMap())
+
     private fun decodeBase64(s: String): String =
         try {
             String(java.util.Base64.getMimeDecoder().decode(s), Charsets.UTF_8).trim()
@@ -180,6 +185,11 @@ internal object XtreamUrls {
 
     fun streamUrl(playlist: IptvPlaylist, streamId: String, ext: String): String =
         base(playlist) + "/live/" + segment(playlist.username.orEmpty()) + "/" + segment(playlist.password.orEmpty().withoutLineBreaks()) +
+            "/" + segment("$streamId.$ext")
+
+    /** fork:iptv-vod - a movie (`movie`) or a series episode (`series`). */
+    fun vodUrl(playlist: IptvPlaylist, type: String, streamId: String, ext: String): String =
+        base(playlist) + "/" + type + "/" + segment(playlist.username.orEmpty()) + "/" + segment(playlist.password.orEmpty().withoutLineBreaks()) +
             "/" + segment("$streamId.$ext")
 
     /**

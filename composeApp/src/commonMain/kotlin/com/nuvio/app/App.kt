@@ -3398,6 +3398,14 @@ private fun MainAppContent(
             }
         }
 
+        // fork:iptv-vod - Live TV's Movies and TV shows buttons.
+        val iptvVodRequest by com.nuvio.app.features.iptv.IptvVodOpen.requested.collectAsStateWithLifecycle()
+        LaunchedEffect(iptvVodRequest) {
+            val request = iptvVodRequest ?: return@LaunchedEffect
+            com.nuvio.app.features.iptv.IptvVodOpen.consume()
+            navController.navigate(CatalogRoute(title = request.title, subtitle = request.subtitle, target = request.target))
+        }
+
         val onCatalogClick: (HomeCatalogSection) -> Unit = onCatalogClick@ { section ->
             val target = section.target ?: return@onCatalogClick
             navController.navigate(

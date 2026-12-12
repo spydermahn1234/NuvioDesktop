@@ -340,6 +340,7 @@ object ProfileRepository {
         CollectionRepository.onProfileChanged()
         com.nuvio.app.features.playlist.PlaylistRepository.onProfileChanged()
         com.nuvio.app.features.iptv.IptvRepository.onProfileChanged()
+        com.nuvio.app.features.iptv.IptvVodSource.onProfileChanged() // fork:iptv-vod
         CollectionMobileSettingsRepository.onProfileChanged()
         DownloadsRepository.onProfileChanged()
         com.nuvio.app.features.servers.ServerRepository.onProfileChanged()

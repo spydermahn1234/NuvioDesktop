@@ -638,6 +638,8 @@ private fun settingsSearchEntries(
         ),
         // fork:live-tv-front-door
         PlaybackSearchRow("iptv-door-preview", resolve(Res.string.iptv_settings_door_preview), resolve(Res.string.iptv_settings_door_preview_description), resolve(Res.string.iptv_settings_section_general)),
+        // fork:iptv-vod
+        PlaybackSearchRow("iptv-vod", resolve(Res.string.iptv_settings_vod), resolve(Res.string.iptv_settings_vod_description), resolve(Res.string.iptv_settings_section_general)),
         // fork:live-tv-on-demand
         PlaybackSearchRow("iptv-on-demand", resolve(Res.string.iptv_settings_on_demand), resolve(Res.string.iptv_settings_on_demand_description), resolve(Res.string.iptv_settings_section_general)),
         // fork:live-tv-weed

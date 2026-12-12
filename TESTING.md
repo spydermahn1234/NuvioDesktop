@@ -23,6 +23,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Live TV: your provider's movies and TV shows (Dec 12)
+
+Your Xtream playlist added; Settings > Live TV > Movies and TV shows on (it is by default).
+
+- [ ] (must) Live TV > Movies opens your provider's films with posters; picking one opens its page and Play starts it
+- [ ] (must) Live TV > TV shows: a series lists its seasons and episodes, and an episode plays
+- [ ] Home has IPTV Movies and IPTV TV Shows rows, newest first (move them in the Home catalog order if wanted)
+- [ ] Search finds a film that only your provider has
+- [ ] A half-watched IPTV film shows in Continue Watching and carries on from the same place
+
 ## Phone remote
 
 - [x] Pairing with the code; D-pad, OK, Back, play/pause and typing into search drive the TV (2026-11-08)

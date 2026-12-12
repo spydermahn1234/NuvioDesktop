@@ -5530,6 +5530,10 @@
     <string name="iptv_settings_home_country_from_triage">From the triage</string>
     <string name="iptv_settings_door_preview">Front door picture</string>
     <string name="iptv_settings_door_preview_description">The front door's pick plays its channel, muted, instead of the programme's art, only while nothing else is playing. It uses a connection to your provider while it shows. Off: the art only.</string>
+    <string name="iptv_settings_vod">Movies and TV shows</string>
+    <string name="iptv_settings_vod_description">Shows your Xtream provider's own movies and TV shows: rows on Home, results in search, and buttons in Live TV. Adult groups stay hidden.</string>
+    <string name="iptv_vod_movies">Movies</string>
+    <string name="iptv_vod_shows">TV shows</string>
     <string name="iptv_settings_on_demand">From the start, on demand</string>
     <string name="iptv_settings_on_demand_description">On the stages and the channel list (Your 40 and the guide too): picking a film or episode that started a few minutes ago asks first: join live, or play it from the beginning through your add-ons (your TorBox cache and the like), found by its title on TMDB. Episodes need the guide's series and episode numbers; without them the series' page opens to pick one. News, sport and anything marked Live are always joined live.</string>
     <string name="iptv_settings_weed">Overnight weeding</string>

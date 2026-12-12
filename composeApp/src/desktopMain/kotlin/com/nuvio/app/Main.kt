@@ -1160,6 +1160,7 @@ fun main(args: Array<String>) {
                 }
                 com.nuvio.app.features.iptv.IptvReminderEngine.start()
                 com.nuvio.app.features.iptv.IptvWeedEngine.start() // fork:live-tv-weed
+                com.nuvio.app.features.iptv.IptvVodSource.start() // fork:iptv-vod
                 // fork:live-tv-brakes - the choice card (zap budget, end card) drawn by the player's HUD.
                 com.nuvio.app.features.iptv.IptvBrakeEngine.showChoice = { title, line, options, focused ->
                     val handles = runCatching { com.nuvio.app.features.player.desktop.NativeAudioDuck.liveHandles() }.getOrDefault(emptyList())

@@ -52,6 +52,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.iptv_settings_vod
+import nuvio.composeapp.generated.resources.iptv_settings_vod_description
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_delete
@@ -240,6 +242,16 @@ internal fun LazyListScope.iptvSettingsContent(
                     isTablet = isTablet,
                     modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-door-preview")),
                     onCheckedChange = IptvRepository::setDoorPreview,
+                )
+                // fork:iptv-vod
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.iptv_settings_vod),
+                    description = stringResource(Res.string.iptv_settings_vod_description),
+                    checked = settings.vod,
+                    isTablet = isTablet,
+                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-vod")),
+                    onCheckedChange = IptvRepository::setVod,
                 )
                 // fork:live-tv-on-demand
                 SettingsGroupDivider(isTablet = isTablet)
