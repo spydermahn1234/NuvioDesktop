@@ -421,6 +421,10 @@ Every mode below has a "← Back" button in a strip under its content (hint line
 
 - [ ] (must) Note the three cards from Three Cards (or Coin Toss's pick). Reopening it the same evening shows the same; the next evening it shows different titles, while The Pile still lists the old ones
 
+### Tonight picker: taste from what you finish (Dec 14)
+
+- [ ] (must) After finishing several films or episodes of one genre, Three Cards' SAFE and NEW TO YOU cards lean to that genre rather than to one you have only saved to the library
+
 ### Tonight picker: Ends By and The Pile (phase 4, Nov 10)
 
 ### Tonight picker: The Map and the AI (phase 5, Nov 10)

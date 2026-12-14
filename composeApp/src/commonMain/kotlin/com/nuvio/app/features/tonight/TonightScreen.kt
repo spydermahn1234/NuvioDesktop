@@ -143,7 +143,9 @@ fun TonightHost(
     }
     // The dealing modes rest what was lately shown or skipped; The Map, Ends By and The Pile keep everything.
     val pool = remember(bedtimePool, clock) { tonightFresh(bedtimePool, TonightLedger.load(), System.currentTimeMillis()) }
-    val taste = remember(poolState.titles) { TonightTaste.from(poolState.titles) }
+    val taste = remember(poolState.titles, poolState.finished) {
+        TonightTaste.fromFinished(poolState.finished, poolState.titles, System.currentTimeMillis())
+    }
 
     var view by remember { mutableStateOf(TonightView.Launcher) }
     // Three Questions: the pool narrowed so far, the questions asked and the answers given.

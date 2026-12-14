@@ -14,6 +14,7 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
 import com.nuvio.app.features.watched.watchedItemKey
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -47,6 +49,8 @@ data class TonightPoolState(
     val loadedAtEpochMs: Long = 0L,
     /** Whether the library had loaded when this pool was gathered (its started and watched titles are in it). */
     val withLibrary: Boolean = false,
+    /** What was finished lately, newest first; arrives after the titles. */
+    val finished: List<TonightFinished> = emptyList(),
 )
 
 object TonightPool {
@@ -98,7 +102,20 @@ object TonightPool {
                 .onFailure { log.w { "Tonight: could not gather titles: ${it.message}" } }
                 .getOrDefault(current.titles)
             log.i { "Tonight: pool of ${titles.size} (" + titles.groupingBy { it.kind }.eachCount() + ")" }
-            _state.value = TonightPoolState(titles = titles, loading = false, loadedAtEpochMs = nowEpochMs, withLibrary = libraryLoaded)
+            _state.value = TonightPoolState(
+                titles = titles,
+                loading = false,
+                loadedAtEpochMs = nowEpochMs,
+                withLibrary = libraryLoaded,
+                finished = _state.value.finished,
+            )
+            // After the titles are up, so the screen never waits for it.
+            // Its own job, so it never holds back a rebuild either.
+            scope.launch {
+                runCatching { finishes(titles) }
+                    .onSuccess { finished -> _state.update { it.copy(finished = finished) } }
+                    .onFailure { log.w { "Tonight: could not gather what was finished: ${it.message}" } }
+            }
         }.also { started ->
             started.invokeOnCompletion {
                 if (rebuildWithLibrary) {
@@ -188,6 +205,28 @@ object TonightPool {
         val kept = snapshotFilteredAndPeeked()
         publishIntermediate(kept)
         return enrich(kept)
+    }
+
+    /** What was watched to the end, with genres from the pool or the cached lightweight meta. */
+    private suspend fun finishes(pool: List<TonightTitle>): List<TonightFinished> = coroutineScope {
+        val watched = WatchedRepository.uiState.value.items.map {
+            TonightFinishMark(it.type.lowercase(), it.id, normalizeWatchedMarkedAtEpochMs(it.markedAtEpochMs))
+        }
+        val completed = WatchProgressRepository.uiState.value.entries.filter { it.isEffectivelyCompleted }.map {
+            TonightFinishMark(it.parentMetaType.lowercase(), it.parentMetaId, it.lastUpdatedEpochMs)
+        }
+        val inPool = pool.associateBy { it.key }
+        val gate = Semaphore(ENRICH_PARALLEL)
+        tonightNewestFinishes(watched + completed).map { mark ->
+            async {
+                val genres = inPool[mark.key]?.genres?.ifEmpty { null }
+                    ?: MetaDetailsRepository.peekAny(mark.type, mark.id)?.genres?.ifEmpty { null }
+                    ?: gate.withPermit {
+                        runCatching { MetaDetailsRepository.fetchLightweightMeta(mark.type, mark.id) }.getOrNull()?.genres
+                    }.orEmpty()
+                TonightFinished(genres, mark.atEpochMs)
+            }
+        }.awaitAll()
     }
 
     /** Fills missing fields synchronously from the in-memory meta cache without any network I/O. */
