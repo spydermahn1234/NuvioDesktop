@@ -204,6 +204,7 @@ internal fun TonightCoinTossView(
     // Re-picked only by a veto (or once the first titles arrive): the pool grows while it gathers
     // and re-filters every minute towards bedtime, and the coin must not flip under the viewer.
     val current = remember(pool.isEmpty(), vetoes.size) { tonightToss(pool, taste, vetoes, tossSeed) }
+    LaunchedEffect(current?.key) { current?.let { TonightLedger.shown(listOf(it.key)) } }
     var secondsLeft by remember(current?.key) { mutableIntStateOf(TONIGHT_COIN_SECONDS) }
     var paused by remember(current?.key) { mutableStateOf(false) }
     val focus = rememberScreenFocus(Unit)
@@ -372,6 +373,8 @@ internal fun TonightKnockoutView(
     val accent = MaterialTheme.nuvio.colors.accent
     val entrants = remember(pool.isEmpty()) { tonightKnockoutEntrants(pool, taste, clock.night.hashCode().toLong()) }
     var bracket by remember(entrants) { mutableStateOf(TonightBracket(entrants)) }
+    // The bracket puts every entrant's poster up from the start.
+    LaunchedEffect(entrants) { TonightLedger.shown(entrants.map { it.key }) }
     val champion = bracket.champion
     var secondsLeft by remember(champion?.key) { mutableIntStateOf(KNOCKOUT_WINNER_SECONDS) }
     // Phase 3: Down plays a 20 s taste of each side of the match, left then right.

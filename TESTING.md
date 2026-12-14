@@ -417,6 +417,10 @@ Every mode below has a "← Back" button in a strip under its content (hint line
   - [x] (must) Re-check after the fix (signed-in fallback, ed0e022): Channel Flick plays trailers again while YouTube is asking for a sign-in; `nuvio.log` shows `TrailerSignedIn … trailer opened signed in` for the ones it rescued (2026-11-28)
   - [x] (must) The same while YouTube is asking for a sign-in: a new Home hero trailer, a details page trailer and the pre-show trailers play (2026-11-29)
 
+### Tonight picker: no repeats night after night (Dec 14)
+
+- [ ] (must) Note the three cards from Three Cards (or Coin Toss's pick). Reopening it the same evening shows the same; the next evening it shows different titles, while The Pile still lists the old ones
+
 ### Tonight picker: Ends By and The Pile (phase 4, Nov 10)
 
 ### Tonight picker: The Map and the AI (phase 5, Nov 10)

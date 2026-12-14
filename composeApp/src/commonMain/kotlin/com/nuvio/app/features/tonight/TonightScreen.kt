@@ -138,9 +138,11 @@ fun TonightHost(
     val minutesUntilBed = tonightMinutesUntilBed(clock.minuteOfDay, settings.bedMinuteOfDay)
     // With bedtime (nearly) here, the filter would leave nothing; it simply stops filtering.
     val bedtimeFilters = minutesUntilBed >= 20
-    val pool = remember(poolState.titles, minutesUntilBed, bedtimeFilters) {
+    val bedtimePool = remember(poolState.titles, minutesUntilBed, bedtimeFilters) {
         if (bedtimeFilters) poolState.titles.filter { it.fitsBedtime(minutesUntilBed) } else poolState.titles
     }
+    // The dealing modes rest what was lately shown or skipped; The Map, Ends By and The Pile keep everything.
+    val pool = remember(bedtimePool, clock) { tonightFresh(bedtimePool, TonightLedger.load(), System.currentTimeMillis()) }
     val taste = remember(poolState.titles) { TonightTaste.from(poolState.titles) }
 
     var view by remember { mutableStateOf(TonightView.Launcher) }
@@ -162,6 +164,7 @@ fun TonightHost(
         )
         if (!reshuffle) dealt.clear()
         dealt += hand.map { it.title.key }
+        TonightLedger.shown(hand.map { it.title.key })
         dealtFrom = from
         view = TonightView.Cards
     }
@@ -397,7 +400,7 @@ fun TonightHost(
                 onBack = { view = TonightView.Launcher },
             )
             TonightView.Map -> TonightMapView(
-                pool = pool,
+                pool = bedtimePool,
                 clock = clock,
                 settings = settings,
                 minutesUntilBed = minutesUntilBed,

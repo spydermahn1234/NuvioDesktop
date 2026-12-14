@@ -12,6 +12,22 @@ internal expect object TonightStorage {
     fun putString(key: String, value: String)
 }
 
+/** What the dealing modes have shown or skipped (TonightFreshness.kt). Read each time, so a profile switch needs nothing. */
+internal object TonightLedger {
+    fun load(): Map<String, TonightSeen> =
+        runCatching { decodeTonightLedger(TonightStorage.getString("ledger")) }.getOrDefault(emptyMap())
+
+    fun shown(keys: List<String>) {
+        if (keys.isNotEmpty()) save(tonightShown(load(), keys, System.currentTimeMillis()))
+    }
+
+    fun skipped(key: String) = save(tonightSkipped(load(), key, System.currentTimeMillis()))
+
+    private fun save(ledger: Map<String, TonightSeen>) {
+        runCatching { TonightStorage.putString("ledger", encodeTonightLedger(ledger)) }
+    }
+}
+
 data class TonightSettings(
     /** Off by default: new screens stay behind a switch until the user is happy with them. */
     val enabled: Boolean = false,

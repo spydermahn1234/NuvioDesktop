@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -66,6 +67,7 @@ internal fun TonightFlickView(
     var note by remember { mutableStateOf<String?>(null) }
     val focus = rememberScreenFocus(Unit)
     val current = if (channels.isEmpty()) null else channels[index % channels.size]
+    LaunchedEffect(current?.key) { current?.let { TonightLedger.shown(listOf(it.key)) } }
 
     fun next() {
         note = null
@@ -76,6 +78,7 @@ internal fun TonightFlickView(
         val title = current ?: return
         DiscoverRecommendationsRepository.markNotInterested(title.toMetaPreview())
         TonightPool.forget(title.key)
+        TonightLedger.skipped(title.key)
         gone += title.key
         note = "${title.name} won't come up again"
     }
