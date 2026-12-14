@@ -46,6 +46,12 @@ internal interface PhoneRemoteListener {
     /** The whole CONTINUE reply line, or null when there is none to give. */
     fun onContinue(): String? = null
     fun onResume(parentId: String, videoId: String): String? = null
+    /** fork:tonight - hands the PICKS line to [reply] (this phone only) once tonight's pool is gathered. */
+    fun onPicks(reply: (String) -> Unit) = Unit
+    /** Rests a pick the phone passed over, then hands the fresh PICKS line to [reply]. */
+    fun onPicksSkip(type: String, id: String, reply: (String) -> Unit) = Unit
+    /** Plays a title on the TV; what is opening, or null when it cannot. */
+    fun onPlayTitle(type: String, id: String): String? = null
     /** Plays the [number]th source on screen; what is opening, or null when it cannot. */
     fun onPickSource(number: Int): String? = null
     /** Hands the SUBTITLES line to [reply] (this phone only); again when the add-ons answer. */
@@ -455,6 +461,9 @@ internal class PhoneRemoteServer(
                             is RemoteMessage.Artist -> sendOpening(listener.onArtist(message.artistId, message.action))
                             RemoteMessage.Continue -> listener.onContinue()?.let(::send)
                             is RemoteMessage.Resume -> sendOpening(listener.onResume(message.parentId, message.videoId))
+                            RemoteMessage.Picks -> listener.onPicks(::trySend) // fork:tonight
+                            is RemoteMessage.PicksSkip -> listener.onPicksSkip(message.type, message.id, ::trySend)
+                            is RemoteMessage.PlayTitle -> sendOpening(listener.onPlayTitle(message.type, message.id))
                             is RemoteMessage.PickSource -> sendOpening(listener.onPickSource(message.number))
                             RemoteMessage.AudioRequest -> listener.onAudio(::trySend)
                             is RemoteMessage.PickAudio -> listener.onPickAudio(message.number, ::trySend)

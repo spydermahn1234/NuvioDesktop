@@ -86,6 +86,10 @@ import java.nio.charset.StandardCharsets
  * phone: QUICK
  * pc:    QUICK <key=value;...> <subtitle choices>  quick settings, when asked and again on change
  * phone: QUICK_SET <key> <value>  one of the allow-list (PhoneRemoteQuick.QuickKey); anything else is ignored
+ * phone: PICKS                          tonight's three picks (fork:tonight; PhoneRemoteLibraryLines.picksLine)
+ * pc:    PICKS <bedMinuteOfDay> <picks>   to that phone only, once the pool is gathered (up to a minute)
+ * phone: PICKS_SKIP <type> <id>         not this one; the PC then sends PICKS again
+ * phone: PLAY_TITLE <type> <id>         play it on the TV; the PC answers OPENING <name> or CANT_OPEN
  * ```
  * The phone moves the position on by itself while playing; the PC re-sends STATE when anything but the position
  * changes, when the position jumps (a seek), and every few seconds as a check.
@@ -299,6 +303,17 @@ internal object PhoneRemoteProtocol {
             "HSCROLL" -> parts.getOrNull(1)?.toIntOrNull()?.takeIf { it != 0 }?.let { RemoteMessage.ScrollSideways(it.coerceIn(-MAX_SCROLL, MAX_SCROLL)) }
             "PRESS" -> parts.getOrNull(1)?.let(PointerButton::fromWire)?.let { RemoteMessage.Press(it) }
             "RELEASE" -> parts.getOrNull(1)?.let(PointerButton::fromWire)?.let { RemoteMessage.Release(it) }
+            // fork:tonight - "Tonight, on Brain": the picks, skipping one and playing one.
+            "PICKS" -> RemoteMessage.Picks
+            "PICKS_SKIP", "PLAY_TITLE" -> if (parts.size >= 3) {
+                val type = decode(parts[1])
+                val id = decode(parts[2])
+                when {
+                    type.isBlank() || id.isBlank() -> null
+                    parts[0] == "PICKS_SKIP" -> RemoteMessage.PicksSkip(type, id)
+                    else -> RemoteMessage.PlayTitle(type, id)
+                }
+            } else null
             "RESUME" -> if (parts.size >= 3) {
                 RemoteMessage.Resume(parentId = decode(parts[1]), videoId = decode(parts[2]))
                     .takeIf { it.parentId.isNotBlank() && it.videoId.isNotBlank() }
@@ -332,6 +347,9 @@ internal sealed interface RemoteMessage {
     data class Artist(val artistId: String, val action: ArtistAction) : RemoteMessage
     data object Continue : RemoteMessage
     data class Resume(val parentId: String, val videoId: String) : RemoteMessage
+    data object Picks : RemoteMessage // fork:tonight
+    data class PicksSkip(val type: String, val id: String) : RemoteMessage
+    data class PlayTitle(val type: String, val id: String) : RemoteMessage
     data class PickSource(val number: Int) : RemoteMessage
     data object SubtitlesRequest : RemoteMessage
     data object AudioRequest : RemoteMessage

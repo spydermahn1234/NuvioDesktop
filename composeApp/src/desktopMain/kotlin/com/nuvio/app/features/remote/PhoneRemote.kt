@@ -300,6 +300,9 @@ internal object PhoneRemote {
         override fun onArtist(artistId: String, action: ArtistAction): String? = PhoneRemoteLibrary.artist(artistId, action)
         override fun onContinue(): String? = PhoneRemoteLibrary.continueLine()
         override fun onResume(parentId: String, videoId: String): String? = PhoneRemoteLibrary.resume(parentId, videoId)
+        override fun onPicks(reply: (String) -> Unit) = PhoneRemoteLibrary.picks(reply) // fork:tonight
+        override fun onPicksSkip(type: String, id: String, reply: (String) -> Unit) = PhoneRemoteLibrary.skipPick(type, id, reply)
+        override fun onPlayTitle(type: String, id: String): String? = PhoneRemoteLibrary.playTitle(type, id)
         override fun onPickSource(number: Int): String? = pickSource(number)
         override fun onAudio(reply: (String) -> Unit) = reply(PhoneRemoteLibraryLines.audioLine(RemotePlayerHub.filmControls?.audioChoices()))
         override fun onPickAudio(number: Int, reply: (String) -> Unit) = pickAudio(number, reply)

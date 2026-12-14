@@ -14,6 +14,19 @@ import com.nuvio.app.features.music.library.playArtistMix
 import com.nuvio.app.features.music.library.shelfAlbumsOf
 import com.nuvio.app.features.music.library.shelfSortKey
 import com.nuvio.app.features.music.loadArtistRadio
+import com.nuvio.app.features.tonight.TonightClock
+import com.nuvio.app.features.tonight.TonightLedger
+import com.nuvio.app.features.tonight.TonightPick
+import com.nuvio.app.features.tonight.TonightPool
+import com.nuvio.app.features.tonight.TonightSettingsRepository
+import com.nuvio.app.features.tonight.TonightTaste
+import com.nuvio.app.features.tonight.fromFinished
+import com.nuvio.app.features.tonight.tonightKey
+import com.nuvio.app.features.tonight.tonightMinutesUntilBed
+import com.nuvio.app.features.tonight.tonightMood
+import com.nuvio.app.features.tonight.tonightOpenableId
+import com.nuvio.app.features.tonight.tonightPicks
+import com.nuvio.app.features.watched.WatchedIdAliases
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.details.effectiveEpisodeNumber
 import com.nuvio.app.features.details.effectiveSeasonNumber
@@ -32,6 +45,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 /**
  * fork:phone-remote — the libraries the phone browses, and what it asks for from them. Reads the same repositories the
@@ -168,6 +183,87 @@ internal object PhoneRemoteLibrary {
         log.i { "Phone remote: resuming ${entry.parentMetaType} $parentId ($videoId)" }
         RemotePlayerHub.resume(entry.toContinueWatchingItem())
         return entry.title
+    }
+
+    // --- fork:tonight - "Tonight, on Brain": the three picks for the phone, passing one over and playing one. ---
+
+    private const val PICKS_TIMEOUT_MS = 60_000L
+    private const val PICKS_REPOSITORY_WAIT_MS = 15_000L
+    private const val PICKS_FINISHED_WAIT_MS = 10_000L
+
+    fun picks(reply: (String) -> Unit) {
+        mainScope.launch { sendPicks(reply) }
+    }
+
+    fun skipPick(type: String, id: String, reply: (String) -> Unit) {
+        mainScope.launch {
+            TonightLedger.skipped(tonightKey(type, id))
+            sendPicks(reply)
+        }
+    }
+
+    /** Runs on Main. Waits for the history and the pool (a PC just woken has neither), records what it offers. */
+    private suspend fun sendPicks(reply: (String) -> Unit) {
+        runCatching {
+            LibraryRepository.ensureLoaded()
+            WatchedRepository.ensureLoaded()
+            WatchProgressRepository.ensureLoaded()
+            TonightSettingsRepository.ensureLoaded()
+            withTimeoutOrNull(PICKS_TIMEOUT_MS) {
+                withTimeoutOrNull(PICKS_REPOSITORY_WAIT_MS) {
+                    LibraryRepository.uiState.first { it.isLoaded }
+                    WatchedRepository.uiState.first { it.isLoaded }
+                }
+                val libraryLoaded = LibraryRepository.uiState.value.isLoaded
+                TonightPool.refresh(System.currentTimeMillis(), libraryLoaded = libraryLoaded)
+                TonightPool.state.first { !it.loading && (it.withLibrary || !libraryLoaded) }
+                // What was finished lands after the titles, and the mood comes from it.
+                if (WatchedRepository.uiState.value.items.isNotEmpty()) {
+                    withTimeoutOrNull(PICKS_FINISHED_WAIT_MS) { TonightPool.state.first { it.finished.isNotEmpty() } }
+                }
+            }
+            val settings = TonightSettingsRepository.state.value
+            val clock = TonightClock.now()
+            val now = System.currentTimeMillis()
+            val pool = TonightPool.state.value
+            val history = WatchedRepository.uiState.value.items.map { it.id } +
+                WatchProgressRepository.uiState.value.entries.map { it.parentMetaId }
+            val seenIds = HashSet(history)
+            history.forEach { seenIds += WatchedIdAliases.aliasesOf(it) }
+            val night = LocalDate.parse(clock.night).dayOfWeek
+            var picks: List<TonightPick>
+            while (true) {
+                picks = tonightPicks(
+                    pool = pool.titles,
+                    seenIds = seenIds,
+                    taste = TonightTaste.fromFinished(pool.finished, pool.titles, now),
+                    mood = tonightMood(pool.finished, night == DayOfWeek.FRIDAY || night == DayOfWeek.SATURDAY, now),
+                    ledger = TonightLedger.load(),
+                    minutesUntilBed = tonightMinutesUntilBed(clock.minuteOfDay, settings.bedMinuteOfDay),
+                    nightSeed = clock.night.hashCode().toLong(),
+                    pickFrom = settings.pickFromTop,
+                    nowEpochMs = now,
+                )
+                // A trending title goes by its TMDB id and the history mostly by IMDb's: check the picks under both.
+                val seenElsewhere = picks.map { it.title }
+                    .filter { it.id.startsWith("tmdb:") && tonightOpenableId(it.type, it.id).second in seenIds }
+                if (seenElsewhere.isEmpty()) break
+                seenElsewhere.forEach { seenIds += it.id }
+            }
+            TonightLedger.shown(picks.map { it.title.key })
+            log.i { "Phone remote: tonight's picks: ${picks.joinToString { it.title.name }}" }
+            val line = PhoneRemoteLibraryLines.picksLine(settings.bedMinuteOfDay, picks)
+            withContext(Dispatchers.Default) { reply(line) }
+        }.onFailure { error -> log.w { "Phone remote: could not pick for tonight: ${error.message}" } }
+    }
+
+    /** Plays a title on the TV as choosing it in What to watch does. A PC just woken may not know its name. */
+    fun playTitle(type: String, id: String): String? {
+        val name = TonightPool.state.value.titles.firstOrNull { it.id == id && it.type == type }?.name
+            ?: LibraryRepository.uiState.value.items.firstOrNull { it.id == id && it.type == type }?.name
+        log.i { "Phone remote: playing $type $id" }
+        if (!RemotePlayerHub.playTitle(type, id)) return null
+        return name ?: "the title"
     }
 
     // --- Search (phase 6): Nuvio's own catalog search, run for the phone. ---

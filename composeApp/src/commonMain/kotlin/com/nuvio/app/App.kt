@@ -3639,6 +3639,29 @@ private fun MainAppContent(
             }
         }
 
+        // fork:tonight - a pick tapped on the phone plays as one chosen in What to watch does (its details page, which
+        // starts it). A player already open is closed first.
+        LaunchedEffect(navController) {
+            com.nuvio.app.features.remote.RemotePlayerHub.titlePlays.collectLatest { request ->
+                if (navController.currentDestination?.hasRoute<PlayerRoute>() == true) {
+                    PlayerHandoff.holdShield()
+                    ResumePromptRepository.markPlayerExitedNormally()
+                    navController.popBackStack()
+                    withTimeoutOrNull(PLAYLIST_HANDOFF_DISPOSE_TIMEOUT_MS) {
+                        PlayerHandoff.activeRoutes.first { it == 0 }
+                    }
+                }
+                val (type, id) = com.nuvio.app.features.tonight.tonightOpenableId(request.type, request.id)
+                // Not navigateIfResumed, which drops it while the closed player is still leaving. The same title's page
+                // already on top is replaced, so that it plays again without stacking on itself.
+                val top = navController.currentBackStackEntry
+                if (top != null && top.destination.hasRoute<DetailRoute>() && top.toRoute<DetailRoute>().id == id) {
+                    navController.popBackStack()
+                }
+                navController.navigate(DetailRoute(type = type, id = id, autoPlay = true))
+            }
+        }
+
         val onContinueWatchingLongPress: (ContinueWatchingItem) -> Unit = { item ->
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             selectedContinueWatchingAnchor = PosterZoomAnchorHolder.consume()

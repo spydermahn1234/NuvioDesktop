@@ -128,6 +128,15 @@ object RemotePlayerHub {
         _resumes.tryEmit(RemoteResumeRequest(item, mode))
     }
 
+    private val _titlePlays = MutableSharedFlow<RemoteTitlePlay>(extraBufferCapacity = 2)
+
+    /** fork:tonight - films and series the phone asked to play: the app root plays them as What to watch does. */
+    val titlePlays: SharedFlow<RemoteTitlePlay> = _titlePlays.asSharedFlow()
+
+    /** False when the app root is not up to play it. */
+    fun playTitle(type: String, id: String): Boolean =
+        _titlePlays.subscriptionCount.value > 0 && _titlePlays.tryEmit(RemoteTitlePlay(type, id))
+
     private val _episodePlays = MutableSharedFlow<RemoteEpisodePlay>(extraBufferCapacity = 2)
 
     /** Episodes the phone asked to play (its season list): the app root plays them as the details page's episode does. */
@@ -160,6 +169,9 @@ data class RemoteEpisodePlay(
 
 /** How the phone asked for something to play: as a click, from the start, or through the source list. */
 enum class RemotePlayMode { Normal, FromStart, ChooseSource }
+
+/** fork:tonight - a title to open and play, picked on the phone. */
+data class RemoteTitlePlay(val type: String, val id: String)
 
 data class RemoteResumeRequest(
     val item: com.nuvio.app.features.watchprogress.ContinueWatchingItem,

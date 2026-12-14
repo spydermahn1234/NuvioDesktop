@@ -152,6 +152,7 @@ source lines are built in `PhoneRemoteLibraryLines.kt` and answered in `PhoneRem
 | Music | `PLAY_ALBUM`, `ALBUM_TRACKS`, `PLAY_TRACK`, `ARTIST`, `QUEUE`, `QUEUE_PLAY`, `QUEUE_NEXT`, `QUEUE_REMOVE`, `MUSIC_SEARCH`, `PLAY_SONG` | `ALBUM_TRACKS`, `QUEUE`, `MUSIC_RESULTS` |
 | Sources | `PICK_SOURCE` | `SOURCES` |
 | Tonight | `TONIGHT_DO` | `TONIGHT` (after `SUBSCRIBE`, whenever it changes) |
+| Tonight's picks | `PICKS`, `PICKS_SKIP <type> <id>` (not this one), `PLAY_TITLE <type> <id>` (used by Spyder's Brain, not by this app) | `PICKS <bedMinuteOfDay> <picks>` (to the phone that asked, also after a skip; up to three `type,id,name,year,minutes,why,poster` joined by `;`, `-` for none, or `-` alone for no picks), `OPENING <name>` / `CANT_OPEN` for `PLAY_TITLE` |
 | Live TV | `LIVETV_DO` | `LIVETV` (after `SUBSCRIBE`, whenever it changes) |
 | Shelf home | `HOME_DO move <delta>` / `pick <index>` / `row <delta>` / `play [<index> <title>]` / `info [<index> <title>]` / `shelves` / `view` / `shelf <tabId> <shelfKey>` | `HOME`, `SHELVES` (after `SUBSCRIBE`, whenever they change) |
 | Live scores | (none) | `SCORE <sport> <kind> <title> <text>` (after `SUBSCRIBE`, a favourite team's event; shown as a notification) |

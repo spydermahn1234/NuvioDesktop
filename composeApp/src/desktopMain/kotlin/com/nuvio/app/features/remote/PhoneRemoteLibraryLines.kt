@@ -5,6 +5,7 @@ import com.nuvio.app.features.music.year.YearLine
 import com.nuvio.app.features.music.year.YearSlide
 import com.nuvio.app.features.music.year.YearStep
 import com.nuvio.app.features.music.year.YearStoryState
+import com.nuvio.app.features.tonight.minutesTonight
 
 /**
  * fork:phone-remote — the library as the phone sees it, and how it travels.
@@ -326,6 +327,19 @@ internal object PhoneRemoteLibraryLines {
                     text(album.year), url(album.cover), flag(album.starred),
                 )
             }
+
+    /**
+     * fork:tonight - `PICKS <bedMinuteOfDay> <picks>`: each `type,id,name,year,minutes,why,poster`, `-` for none. The
+     * phone plays one with `PLAY_TITLE <type> <id>` and passes one over with `PICKS_SKIP <type> <id>`.
+     */
+    fun picksLine(bedMinuteOfDay: Int, picks: List<com.nuvio.app.features.tonight.TonightPick>): String =
+        "PICKS $bedMinuteOfDay " + records(picks) { pick ->
+            val title = pick.title
+            listOf(
+                text(title.type), text(title.id), text(title.name), title.year?.toString() ?: "-",
+                title.minutesTonight()?.toString() ?: "-", text(pick.why), url(title.poster),
+            )
+        }
 
     fun continueLine(items: List<RemoteResume>): String =
         "CONTINUE " + records(items) { item ->

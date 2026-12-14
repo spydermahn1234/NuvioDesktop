@@ -33,6 +33,12 @@ Your Xtream playlist added; Settings > Live TV > Movies and TV shows on (it is b
 - [ ] Search finds a film that only your provider has
 - [ ] A half-watched IPTV film shows in Continue Watching and carries on from the same place
 
+## Tonight on Brain: picks over the phone remote (Dec 14)
+
+A paired phone that can tap a pick (the card in Spyder's Brain).
+
+- [ ] (must) Tap a pick on the phone and the TV starts it, both for a film and a series, also while something else is playing
+
 ## Phone remote
 
 - [x] Pairing with the code; D-pad, OK, Back, play/pause and typing into search drive the TV (2026-11-08)
