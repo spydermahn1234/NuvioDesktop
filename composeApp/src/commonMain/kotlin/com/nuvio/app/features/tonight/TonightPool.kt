@@ -61,8 +61,9 @@ object TonightPool {
     private var job: Job? = null
 
     private const val REFRESH_AFTER_MS = 10 * 60_000L
-    private const val TRENDING_PER_KIND = 20
-    private const val ENRICH_MAX = 90
+    // Two TMDB pages of each, so there are enough unseen titles to pick from.
+    private const val TRENDING_PER_KIND = 40
+    private const val ENRICH_MAX = 130
     private const val DISCOVER_WAIT_MS = 20_000L
     private const val RECOMMENDED_PER_ROW = 15
     private const val RECOMMENDED_MAX = 80

@@ -6,7 +6,7 @@ package com.nuvio.app.features.tonight
  */
 
 /** A shown title stays dealable this long after it was first shown, so tonight's deal holds still. */
-private const val STABLE_MS = 12 * 3_600_000L
+internal const val TONIGHT_STABLE_MS = 12 * 3_600_000L
 private const val STARTED_REST_MS = 3 * 86_400_000L
 private const val REST_MS = 21 * 86_400_000L
 private const val FRESH_MIN = 12
@@ -17,7 +17,7 @@ data class TonightSeen(val firstShownEpochMs: Long, val skipped: Boolean = false
 /** Both ends of a rest are counted from the first showing; a started title is back after three days. */
 private fun TonightSeen.rests(started: Boolean, nowEpochMs: Long): Boolean {
     val age = nowEpochMs - firstShownEpochMs
-    return if (skipped) age < REST_MS else age >= STABLE_MS && age < (if (started) STARTED_REST_MS else REST_MS)
+    return if (skipped) age < REST_MS else age >= TONIGHT_STABLE_MS && age < (if (started) STARTED_REST_MS else REST_MS)
 }
 
 private fun Map<String, TonightSeen>.pruned(nowEpochMs: Long) = filterValues { nowEpochMs - it.firstShownEpochMs < REST_MS }
@@ -27,7 +27,7 @@ fun tonightShown(ledger: Map<String, TonightSeen>, keys: List<String>, nowEpochM
     val next = ledger.pruned(nowEpochMs).toMutableMap()
     for (key in keys) {
         val seen = next[key]
-        if (seen == null || (!seen.skipped && nowEpochMs - seen.firstShownEpochMs >= STABLE_MS)) {
+        if (seen == null || (!seen.skipped && nowEpochMs - seen.firstShownEpochMs >= TONIGHT_STABLE_MS)) {
             next[key] = TonightSeen(nowEpochMs)
         }
     }
