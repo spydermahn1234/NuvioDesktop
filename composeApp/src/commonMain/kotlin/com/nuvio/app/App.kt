@@ -6261,7 +6261,8 @@ private fun MainAppContent(
                 val streamPickerPlacement = streamPickerDock
                     ?.takeIf { dock -> streamPickerDockKey != null && dock.ownerKey == streamPickerDockKey }
                     ?.let { dock -> StreamPickerPlacement.Docked(dock.bounds) }
-                    ?: StreamPickerPlacement.Modal
+                    // fork:picker home-style - from Home with no dock: full window, in the home's look.
+                    ?: if (streamPickerDockKey == StreamPickerDock.HOME) StreamPickerPlacement.Home else StreamPickerPlacement.Modal
 
                 if (!hasResolvedVideoId) {
                     if (!streamPickerHidden) {
@@ -6716,15 +6717,20 @@ private fun MainAppContent(
                                     end = 28.dp,
                                     bottom = 12.dp,
                                 )
+                            } else if (streamPickerPlacement is StreamPickerPlacement.Home) {
+                                // The home screen's own margins, so the breadcrumb and clock sit where they did.
+                                PaddingValues(start = 96.dp, top = 52.dp, end = 96.dp, bottom = 40.dp)
                             } else {
                                 PaddingValues(16.dp)
                             },
                             panelGlass = streamPickerPlacement is StreamPickerPlacement.Docked,
+                            panelHome = streamPickerPlacement is StreamPickerPlacement.Home,
                             // Two source cards side by side need ~600dp; a dock squeezed by a
                             // small window falls back to one column (the toggle stays saved).
                             panelTwoColumnsFit = (streamPickerPlacement as? StreamPickerPlacement.Docked)
                                 ?.let { with(LocalDensity.current) { it.bounds.width.toDp() } >= 600.dp }
-                                ?: true,
+                                // The home style is one row per source, so no layout toggle.
+                                ?: (streamPickerPlacement !is StreamPickerPlacement.Home),
                             modifier = Modifier.fillMaxSize(),
                         )
                     }

@@ -76,6 +76,9 @@ internal enum class StreamCardStyle {
 
     /** Docked in the details hero over an already darkened, frosted backdrop: barely a card. */
     Glass,
+
+    /** fork:picker home-style - full window from the TV home: a plain row, no card (StreamPickerHomeStyle.kt). */
+    Home,
 }
 
 internal val LocalStreamCardStyle = staticCompositionLocalOf { StreamCardStyle.Solid }
@@ -141,6 +144,19 @@ internal fun StreamCard(
     val highlightLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val marked = isCurrent || highlightLabel != null
     val markedLabel = if (isCurrent) currentLabel else highlightLabel
+    if (LocalStreamCardStyle.current == StreamCardStyle.Home) {
+        HomeStreamRow(
+            stream = stream,
+            enabled = enabled,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            focused = focused,
+            markedLabel = markedLabel.takeIf { marked },
+            clickFix = Modifier.clickSwallowedByScrollingList(enabled = enabled, onClick = onClick),
+            modifier = modifier,
+        )
+        return
+    }
     val cardShape = RoundedCornerShape(12.dp)
     // Diagnostic overlay, opt-in from the scoring settings page. Computed here rather than passed
     // in so all three source lists (picker, player sources, player episodes) get it for free.
@@ -592,7 +608,7 @@ private fun StreamItem.instantServiceLabel(): String? {
  * up exactly those presses (already consumed when they reach the card, primary button) and clicks on
  * release inside the card. A normal press arrives unconsumed and is left to [combinedClickable].
  */
-private fun Modifier.clickSwallowedByScrollingList(
+internal fun Modifier.clickSwallowedByScrollingList(
     enabled: Boolean,
     onClick: () -> Unit,
 ): Modifier = if (!enabled) this else composed {

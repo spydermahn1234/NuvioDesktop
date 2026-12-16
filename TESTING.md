@@ -23,6 +23,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Sources picker in the home screen's look (Dec 16)
+
+Open a title's sources from Home (for example, Continue watching).
+
+- [ ] (must) The sources fill the window in the home style (clock top right, logo, capital tabs, one row per source), and OK or a click on a row plays it
+- [ ] Each row shows the size with a thin bar, and READY or NOT CACHED; the selected tab and the sort are underlined
+- [ ] Back and the close button leave the picker and Home is as it was
+
 ## Live TV: your provider's movies and TV shows (Dec 12)
 
 Your Xtream playlist added; Settings > Live TV > Movies and TV shows on (it is by default).

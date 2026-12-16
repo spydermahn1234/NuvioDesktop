@@ -484,10 +484,30 @@ internal fun PanelStreamsLayout(
     twoColumnsFit: Boolean = true,
     displayGroups: List<AddonStreamGroup>? = null,
     showHtpcChip: Boolean = false,
+    /** fork:picker home-style - full window over the TV home, in its look (StreamPickerHomeStyle.kt). */
+    home: Boolean = false,
+    /** The title's logo, drawn by the home-style header in place of the title text. */
+    logo: String? = null,
 ) {
     val resumeText = resumeLabel(resumePositionMs, resumeProgressFraction)
+    // The largest file in view, so each home-style row draws its size bar against it.
+    val homeMaxSize = if (home) {
+        remember(displayGroups, uiState.groups) {
+            (displayGroups ?: uiState.groups).asSequence()
+                .flatMap { it.streams.asSequence() }
+                .mapNotNull { StreamTraitDetector.detect(it).size }
+                .maxOrNull()
+        }
+    } else {
+        null
+    }
     CompositionLocalProvider(
-        LocalStreamCardStyle provides if (glass) StreamCardStyle.Glass else StreamCardStyle.Solid,
+        LocalStreamCardStyle provides when {
+            home -> StreamCardStyle.Home
+            glass -> StreamCardStyle.Glass
+            else -> StreamCardStyle.Solid
+        },
+        LocalHomePickerMaxSize provides homeMaxSize,
     ) {
     Column(
         modifier = modifier
@@ -498,7 +518,23 @@ internal fun PanelStreamsLayout(
     ) {
         // Docked, the details page around the panel already names the show and the episode (whose
         // card is outlined), so the panel opens straight on the chips.
-        if (!glass) Row(
+        if (home) HomePickerHeader(
+            title = title,
+            logo = logo,
+            episodeLine = if (isEpisode && seasonNumber != null && episodeNumber != null) {
+                stringResource(
+                    Res.string.streams_episode_title_with_name,
+                    seasonNumber,
+                    episodeNumber,
+                    episodeTitle?.takeIf { it.isNotBlank() }
+                        ?: stringResource(Res.string.streams_episode_fallback_title),
+                )
+            } else {
+                null
+            },
+            resumePositionMs = resumePositionMs,
+            resumeProgressFraction = resumeProgressFraction,
+        ) else if (!glass) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 // The provider chips and the list below both inset 12dp; matching it puts the
@@ -585,6 +621,11 @@ internal fun PanelStreamsLayout(
             },
         )
 
+        if (home) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(HomePickerInk.Rule))
+            Spacer(Modifier.height(12.dp))
+        }
+
         ActiveScrapersStatusBlock(
             groups = uiState.groups,
             modifier = Modifier.padding(bottom = 4.dp),
@@ -607,8 +648,9 @@ internal fun PanelStreamsLayout(
             modifier = Modifier
                 .weight(1f)
                 .scrollEdgeFade(streamListState),
-            columns = if (twoColumns) 2 else 1,
+            columns = if (twoColumns && !home) 2 else 1,
         )
+        if (home) HomePickerKeyHints()
     }
     }
 }
@@ -654,6 +696,10 @@ private fun PanelHeaderIconButton(
     onClick: () -> Unit,
     focused: Boolean = false,
 ) {
+    if (LocalStreamCardStyle.current == StreamCardStyle.Home) {
+        HomePickerIconButton(icon = icon, contentDescription = contentDescription, onClick = onClick, focused = focused)
+        return
+    }
     val glass = LocalStreamCardStyle.current == StreamCardStyle.Glass
     Box(
         modifier = Modifier

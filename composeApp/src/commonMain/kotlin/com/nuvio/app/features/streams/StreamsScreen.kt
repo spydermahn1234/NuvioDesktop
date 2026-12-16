@@ -251,6 +251,8 @@ fun StreamsScreen(
     panelGlass: Boolean = false,
     /** Panel only: false when the panel is too narrow for two columns (a squeezed dock). */
     panelTwoColumnsFit: Boolean = true,
+    /** Panel only: full window over the TV home, in its look (fork:picker home-style). */
+    panelHome: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val isPanel = presentation == StreamsPresentation.Panel
@@ -1191,6 +1193,8 @@ fun StreamsScreen(
                 glass = panelGlass,
                 twoColumns = twoColumns,
                 twoColumnsFit = panelTwoColumnsFit,
+                home = panelHome,
+                logo = logo,
             )
         } else if (isTabletLayout) {
             TabletStreamsLayout(
@@ -2041,15 +2045,19 @@ internal fun ProviderFilterRow(
         },
     )
     val addonGroups = chips.addonGroups
+    // fork:picker home-style - text tabs need more room between them than pills, and no inset.
+    val homeStyle = LocalStreamCardStyle.current == StreamCardStyle.Home
+    val chipGap = if (homeStyle) 36.dp else 8.dp
+    val rowPadding = if (homeStyle) Modifier else Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
     if (addonGroups.isEmpty()) {
         // Nothing to filter yet, but the panel's own controls still need a home.
         if (trailing != null) {
             Row(
                 modifier = modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .then(rowPadding),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(chipGap, Alignment.End),
                 content = trailing,
             )
         }
@@ -2059,9 +2067,9 @@ internal fun ProviderFilterRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .then(rowPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(chipGap),
     ) {
     LazyRow(
         state = listState,
@@ -2073,7 +2081,7 @@ internal fun ProviderFilterRow(
                 treatPlainScrollAsHorizontal = true,
                 handlePageAndEdgeKeys = true,
             ),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(chipGap),
     ) {
         item(key = "all") {
             FilterChip(
@@ -2173,6 +2181,10 @@ private fun FilterChip(
     /** The picker's keyboard highlight (see [LocalStreamPickerHeaderFocus]). */
     focused: Boolean = false,
 ) {
+    if (LocalStreamCardStyle.current == StreamCardStyle.Home) {
+        HomePickerTab(label = label, selected = isSelected, onClick = onClick, focused = focused)
+        return
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(

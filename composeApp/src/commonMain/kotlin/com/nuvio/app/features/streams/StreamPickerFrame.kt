@@ -56,6 +56,12 @@ sealed interface StreamPickerPlacement {
 
     /** In the details hero's trailer area, leaving the rest of the page usable. */
     data class Docked(val bounds: Rect) : StreamPickerPlacement
+
+    /**
+     * fork:picker home-style - opened from the TV home with no dock: the whole window, over the
+     * home backdrop darkened from the left, in the home screen's look (StreamPickerHomeStyle.kt).
+     */
+    data object Home : StreamPickerPlacement
 }
 
 private val PanelShape = RoundedCornerShape(20.dp)
@@ -125,6 +131,27 @@ fun StreamPickerFrame(
                     ) {
                         content()
                     }
+                }
+            }
+            StreamPickerPlacement.Home -> {
+                // No card and no tap-to-close: the picker is the screen. Back or the close button
+                // leaves it. The home backdrop shows through on the right, as on the home screen.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = reveal.value }
+                        .drawBehind {
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    0f to Color.Black.copy(alpha = 0.96f),
+                                    0.6f to Color.Black.copy(alpha = 0.9f),
+                                    1f to Color.Black.copy(alpha = 0.72f),
+                                ),
+                            )
+                        }
+                        .swallowPointerInput(),
+                ) {
+                    content()
                 }
             }
             StreamPickerPlacement.Modal -> {
