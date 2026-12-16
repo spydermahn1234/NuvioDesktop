@@ -25,11 +25,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 
 ## Sources picker in the home screen's look (Dec 16)
 
-Open a title's sources from Home (for example, Continue watching).
+Open a title's sources from Home (for example, Continue watching), then from a title's details page.
 
 - [ ] (must) The sources fill the window in the home style (clock top right, logo, capital tabs, one row per source), and OK or a click on a row plays it
 - [ ] Each row shows the size with a thin bar, and READY or NOT CACHED; the selected tab and the sort are underlined
 - [ ] Back and the close button leave the picker and Home is as it was
+- [ ] (must) From a details page (Play or Sources) the same full-window screen opens, with DETAILS / SOURCES at the top, and Back returns to the details page
 
 ## Live TV: your provider's movies and TV shows (Dec 12)
 

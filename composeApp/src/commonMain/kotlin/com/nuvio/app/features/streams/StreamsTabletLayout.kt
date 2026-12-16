@@ -488,6 +488,8 @@ internal fun PanelStreamsLayout(
     home: Boolean = false,
     /** The title's logo, drawn by the home-style header in place of the title text. */
     logo: String? = null,
+    /** The breadcrumb's first part in the home style ("HOME", "DETAILS"), or null for SOURCES alone. */
+    crumb: String? = null,
 ) {
     val resumeText = resumeLabel(resumePositionMs, resumeProgressFraction)
     // The largest file in view, so each home-style row draws its size bar against it.
@@ -521,6 +523,7 @@ internal fun PanelStreamsLayout(
         if (home) HomePickerHeader(
             title = title,
             logo = logo,
+            crumb = crumb,
             episodeLine = if (isEpisode && seasonNumber != null && episodeNumber != null) {
                 stringResource(
                     Res.string.streams_episode_title_with_name,

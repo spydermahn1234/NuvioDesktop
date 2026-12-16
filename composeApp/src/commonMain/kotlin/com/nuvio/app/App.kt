@@ -5630,7 +5630,6 @@ private fun MainAppContent(
 
             // The source picker. It used to be a route of its own; now it is drawn over whatever
             // opened it (see StreamPickerController), above the NavHost and below the toasts.
-            val streamPickerDock by StreamPickerController.dock.collectAsStateWithLifecycle()
             val streamPickerSession: @Composable (StreamPickerRequest) -> Unit = session@{ request ->
                 val launch = request.launch
                 val pauseDescription = launch.pauseDescription
@@ -6258,11 +6257,16 @@ private fun MainAppContent(
                         selectedTab == AppScreenTab.Home -> StreamPickerDock.HOME
                     else -> null
                 }
-                val streamPickerPlacement = streamPickerDock
-                    ?.takeIf { dock -> streamPickerDockKey != null && dock.ownerKey == streamPickerDockKey }
-                    ?.let { dock -> StreamPickerPlacement.Docked(dock.bounds) }
-                    // fork:picker home-style - from Home with no dock: full window, in the home's look.
-                    ?: if (streamPickerDockKey == StreamPickerDock.HOME) StreamPickerPlacement.Home else StreamPickerPlacement.Modal
+                // fork:picker home-style - the picker is always the full-window home-style screen,
+                // from Home, a details page or anywhere else (Nick, Dec 16). The Docked and Modal
+                // placements stay in StreamPickerFrame for upstream but are not used on this branch.
+                val streamPickerPlacement: StreamPickerPlacement = StreamPickerPlacement.Home
+                // Where it was opened from, for the breadcrumb: "HOME / SOURCES", "DETAILS / SOURCES".
+                val streamPickerCrumb = when (streamPickerDockKey) {
+                    null -> null
+                    StreamPickerDock.HOME -> "HOME"
+                    else -> "DETAILS"
+                }
 
                 if (!hasResolvedVideoId) {
                     if (!streamPickerHidden) {
@@ -6725,6 +6729,7 @@ private fun MainAppContent(
                             },
                             panelGlass = streamPickerPlacement is StreamPickerPlacement.Docked,
                             panelHome = streamPickerPlacement is StreamPickerPlacement.Home,
+                            panelCrumb = streamPickerCrumb,
                             // Two source cards side by side need ~600dp; a dock squeezed by a
                             // small window falls back to one column (the toggle stays saved).
                             panelTwoColumnsFit = (streamPickerPlacement as? StreamPickerPlacement.Docked)

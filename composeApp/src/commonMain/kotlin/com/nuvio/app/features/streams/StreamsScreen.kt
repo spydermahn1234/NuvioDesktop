@@ -253,6 +253,8 @@ fun StreamsScreen(
     panelTwoColumnsFit: Boolean = true,
     /** Panel only: full window over the TV home, in its look (fork:picker home-style). */
     panelHome: Boolean = false,
+    /** Panel only, home style: where it was opened from ("HOME", "DETAILS"), or null. */
+    panelCrumb: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val isPanel = presentation == StreamsPresentation.Panel
@@ -1195,6 +1197,7 @@ fun StreamsScreen(
                 twoColumnsFit = panelTwoColumnsFit,
                 home = panelHome,
                 logo = logo,
+                crumb = panelCrumb,
             )
         } else if (isTabletLayout) {
             TabletStreamsLayout(

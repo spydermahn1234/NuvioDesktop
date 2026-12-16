@@ -57,8 +57,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-// fork:picker home-style - the source picker opened from the TV home (Continue watching and the
-// other home rows) in the home screen's own look: letter-spaced capitals, the title's logo, the
+// fork:picker home-style - the source picker, wherever it opens (Home, a details page, other
+// screens), in the home screen's own look: letter-spaced capitals, the title's logo, the
 // clock top right, plain text tabs with an underline, and one row per source with a thin size bar
 // drawn like the home progress bars. Mockup: Nuvio source picker ideas, layout A (Dec 16 2026).
 
@@ -228,6 +228,7 @@ private fun Caps(
 internal fun HomePickerHeader(
     title: String,
     logo: String?,
+    crumb: String?,
     episodeLine: String?,
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
@@ -249,8 +250,10 @@ internal fun HomePickerHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Caps("HOME", HomePickerInk.Soft)
-                Text("/", fontSize = 17.sp, color = HomePickerInk.Dim)
+                if (!crumb.isNullOrBlank()) {
+                    Caps(crumb.uppercase(), HomePickerInk.Soft)
+                    Text("/", fontSize = 17.sp, color = HomePickerInk.Dim)
+                }
                 Caps("SOURCES", HomePickerInk.Ink)
             }
             ShelfClock(nowMinute = nowMinute, hourSize = 44, minuteSize = 34, color = HomePickerInk.Ink)
