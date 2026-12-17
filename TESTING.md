@@ -33,6 +33,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
 - [ ] "HDR Only HDR" now reads "HDR Only"
 
+## Still downloading clips (Dec 17)
+
+- [ ] (must) Play a source that is not cached yet (it plays a short "Torrent is being downloaded to debrid..." clip): with failover on, Nuvio moves to the next source by itself; with it off, the clip pauses and a card asks Other sources / Play it anyway
+- [ ] Other sources on that card opens the source list; Play it anyway plays the clip
+- [ ] A normal film or episode, and a trailer, never show the card
+
 ## Player's Home controls: fixes after the first look (Dec 17)
 
 Settings → Playback → Controls layout: Home.

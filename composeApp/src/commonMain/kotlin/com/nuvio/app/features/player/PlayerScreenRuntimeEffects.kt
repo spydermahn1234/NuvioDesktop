@@ -260,6 +260,33 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
+    // fork:placeholder-clip - a debrid "still downloading" clip that no link pattern caught, spotted by its length
+    // once it is known (PlaceholderClipRules). With failover on it is failed over from like a known placeholder;
+    // otherwise the clip is paused and a card asks: Other sources (opens the list) or Play it anyway.
+    LaunchedEffect(activeSourceUrl) {
+        val url = activeSourceUrl
+        val isTrailer = disableProgressTracking && providerName.equals("YouTube", ignoreCase = true)
+        if (url.isNullOrBlank() || isIptvPlayback || isYouTubeVideoPlayback || isTrailer || isPlaylistPlayback ||
+            isProviderDiagnosticVideoPlayback || url == placeholderHeldSourceUrl
+        ) return@LaunchedEffect
+        val durationMs = withTimeoutOrNull(30_000) {
+            snapshotFlow { playbackSnapshot.durationMs }.first { it > 0L }
+        } ?: return@LaunchedEffect
+        if (activeSourceUrl != url) return@LaunchedEffect
+        val expected = com.nuvio.app.features.details.MetaDetailsRepository.runtimeMinutesOf(
+            parentMetaType, parentMetaId, activeSeasonNumber, activeEpisodeNumber,
+        )
+        if (!PlaceholderClipRules.looksLikePlaceholder(durationMs, expected)) return@LaunchedEffect
+        if (shouldSkipProviderDiagnosticVideo(playerSettingsUiState.streamFailoverEnabled)) {
+            failOverFromPlaceholder(url)
+            return@LaunchedEffect
+        }
+        playerController?.pause()
+        PlaceholderClipCard.ask { choice ->
+            if (choice == 0) openSourcesPanel() else playerController?.play()
+        }
+    }
+
     // Keeps a placeholder clip paused while failover looks for its replacement. Its startup can
     // undo a single pause (the probe answers after the clip begins loading), and a clip left
     // playing showed its error card, with sound, through every failed pick that followed.
