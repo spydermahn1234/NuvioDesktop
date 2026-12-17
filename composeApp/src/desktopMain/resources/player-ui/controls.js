@@ -2024,12 +2024,18 @@ const renderPauseMetadataOverlay = showOpening => {
   if (pauseWatchingLabel) {
     pauseWatchingLabel.textContent = state.pauseOverlayWatchingLabel || "You're watching";
   }
-  pauseLogo.hidden = !logoUrl;
+  // fork:home-style player - the Home layout's pause screen shows the title as heavy text (never the logo) and the
+  // episode as "S1 E2", like every home-look screen.
+  const pauseHome = root.classList.contains("home-hud");
+  pauseLogo.hidden = pauseHome || !logoUrl;
   pauseTitle.textContent = titleText;
-  pauseTitle.hidden = Boolean(logoUrl || !titleText);
+  pauseTitle.hidden = pauseHome ? !titleText : Boolean(logoUrl || !titleText);
   // Episode title • Season X Episode X share one line; the bullet only earns its place when both
   // sides of it are present.
-  pauseEpisodeInfo.textContent = episodeInfo;
+  pauseEpisodeInfo.textContent = pauseHome
+    ? String(episodeInfo || "").replace(/Season\s+(\d+)\s+Episode\s+(\d+)/i, "S$1 E$2")
+    : episodeInfo;
+  pauseEpisodeSeparator.textContent = pauseHome ? "·" : "•";
   pauseEpisodeInfo.hidden = !episodeInfo;
   pauseEpisodeTitle.textContent = episodeTitleText;
   pauseEpisodeTitle.hidden = !episodeTitleText;
@@ -8149,6 +8155,23 @@ const renderAlongPanel = () => {
     ].join(";");
     document.body.appendChild(alongPanelEl);
   }
+  // fork:home-style player - in the Home layout the panel is a solid black card with the white line on top, under
+  // the clock, ending above the cast band; otherwise the floating column as before.
+  if (alongHome()) {
+    const place = alongHomePlace();
+    const cast = document.getElementById("pauseCast");
+    const castTop = cast && !cast.hidden ? cast.getBoundingClientRect().top : window.innerHeight;
+    Object.assign(alongPanelEl.style, {
+      top: `${place.top}px`, right: `${place.right}px`, marginTop: "0", height: "auto",
+      maxHeight: `${Math.max(160, Math.round(castTop - place.top - 24))}px`,
+      background: "#000", boxShadow: "inset 0 2px 0 #fff", padding: "20px 22px 14px",
+    });
+  } else {
+    Object.assign(alongPanelEl.style, {
+      top: "50%", right: "56px", marginTop: "-260px", height: "520px", maxHeight: "",
+      background: "", boxShadow: "", padding: "",
+    });
+  }
   const data = alongPanelData;
   // The observer below fires on every class change of the root: rebuild only for new contents, so photos never flicker.
   if (alongPanelBuiltFor === data) {
@@ -8165,8 +8188,11 @@ const renderAlongPanel = () => {
       const row = document.createElement("div");
       row.style.cssText = "display:flex;gap:14px;align-items:center;margin-top:12px;height:64px";
       const photo = document.createElement("div");
-      photo.style.cssText = "flex:none;width:56px;height:56px;border-radius:50%;background:#2a2b36 center/cover no-repeat;" +
-        "display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#c8c8d0;border:1px solid rgba(255,255,255,.18)";
+      photo.style.cssText = alongHome()
+        ? "flex:none;width:56px;height:56px;border-radius:0;background:#2a2d33 center/cover no-repeat;" +
+          "display:flex;align-items:center;justify-content:center;font-weight:300;font-size:18px;color:rgba(255,255,255,.6)"
+        : "flex:none;width:56px;height:56px;border-radius:50%;background:#2a2b36 center/cover no-repeat;" +
+          "display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#c8c8d0;border:1px solid rgba(255,255,255,.18)";
       const url = String(person.photo || "").trim();
       if (url) photo.style.backgroundImage = `url("${url.replace(/"/g, "%22")}")`;
       else photo.textContent = String(person.character || "?").trim().slice(0, 1).toUpperCase();
@@ -8187,7 +8213,9 @@ const renderAlongPanel = () => {
     alongPanelEl.appendChild(alongText("div", "So far", `margin-top:${people.length ? 26 : 0}px;${alongLabelCss()}`));
     sofar.slice(0, 3).forEach(note => {
       const row = document.createElement("div");
-      row.style.cssText = "margin-top:10px;padding:10px 14px;border-radius:12px;background:rgba(14,14,20,.62);border:1px solid rgba(255,255,255,.1)";
+      row.style.cssText = alongHome()
+        ? "margin-top:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.12)"
+        : "margin-top:10px;padding:10px 14px;border-radius:12px;background:rgba(14,14,20,.62);border:1px solid rgba(255,255,255,.1)";
       row.appendChild(alongText("div", `${note.at} · ${note.kind}`, "font-size:12px;color:#9a9aa6;font-weight:700"));
       row.appendChild(alongText("div", note.title ? `${note.title}: ${note.text}` : note.text,
         "margin-top:3px;font-size:14px;line-height:1.35;color:#e4e4ea;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"));

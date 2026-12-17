@@ -33,6 +33,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
 - [ ] "HDR Only HDR" now reads "HDR Only"
 
+## Pause screen in the home look (Dec 17)
+
+Home controls layout, pause a film or episode and wait for the pause screen.
+
+- [ ] (must) The pause screen has the title in large heavy type (not the logo), the line S1 E2 · MOUNTAINS, the description, and PAUSED 00:29 / 47:52 as plain capitals (no pill); the picture is dimmed evenly, with no bands
+- [ ] (must) The cast is square tiles with the name and role under each, on a solid black band with a thin white line along its top showing how far through you are
+- [ ] With the watch-along on, Around now is a solid black card under the clock, with square photos, ending above the cast
+
 ## Still downloading clips (Dec 17)
 
 - [ ] (must) Play a source that is not cached yet (it plays a short "Torrent is being downloaded to debrid..." clip): with failover on, Nuvio moves to the next source by itself; with it off, the clip pauses and a card asks Other sources / Play it anyway
