@@ -1,0 +1,298 @@
+package com.nuvio.app.features.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.HomeStyle
+import com.nuvio.app.features.home.shelves.ShelfClock
+import com.nuvio.app.features.tonight.TonightClock
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
+
+// fork:home-style settings - Settings in the home screen's look (mockup "Nuvio home-style screens", board
+// "Settings B · Menu screen first", Dec 17 2026). Shown when the Shelf home is on. Settings opens on a menu
+// screen with every category under its group heading; a category opens full width with no sidebar, and Back
+// returns to the menu screen. The favourites and recent searches panel is not shown in this look.
+
+/** True on the Settings pages drawn in the home look: the shared rows, switches and menus read it. */
+internal val LocalSettingsHomeStyle = staticCompositionLocalOf { false }
+
+/** The shape of a settings control (On/Off pair, button, dropdown): square in the home look, glass elsewhere. */
+@Composable
+internal fun settingsControlShape(): Shape =
+    if (LocalSettingsHomeStyle.current) RectangleShape else SettingsSectionGlassShape
+
+/** The page's side margin in the home look, as on the home screen. */
+internal val HomeSettingsSideMargin = 96.dp
+
+/** The widest a page's rows run in the home look, so a switch does not end up a whole TV away from its name. */
+internal val HomeSettingsPageMaxWidth = 1280.dp
+
+/** The home look's page background: true black at the left, lifting a little to the right. */
+internal val HomeSettingsBackground = Brush.horizontalGradient(
+    0f to Color.Black,
+    1f to Color(0xFF0A0C10),
+)
+
+/** One group on the menu screen: its heading and its categories, in the sidebar's order. */
+internal data class HomeSettingsGroup<T>(val group: DesktopSettingsGroup, val items: List<T>)
+
+internal object HomeSettingsRules {
+    /**
+     * The menu screen's groups: each group once, in the order its first category appears, with its categories in
+     * the shown order. The sidebar can be reordered so that a group is split up; the menu screen still shows one
+     * column per group rather than repeating a heading.
+     */
+    fun <T> groups(items: List<T>, groupOf: (T) -> DesktopSettingsGroup): List<HomeSettingsGroup<T>> {
+        val byGroup = LinkedHashMap<DesktopSettingsGroup, MutableList<T>>()
+        items.forEach { byGroup.getOrPut(groupOf(it)) { mutableListOf() } += it }
+        return byGroup.map { (group, list) -> HomeSettingsGroup(group, list) }
+    }
+
+    /** The breadcrumb's words: SETTINGS, then the category's name on a page. */
+    fun crumbs(pageTitle: String?): List<String> =
+        listOfNotNull("SETTINGS", pageTitle?.takeIf { it.isNotBlank() }?.uppercase())
+
+    /** How many columns the menu screen uses for [groupCount] groups: four at most, as in the mockup. */
+    fun columns(groupCount: Int): Int = groupCount.coerceIn(1, 4)
+}
+
+@Composable
+private fun HomeCaps(text: String, color: Color, size: TextUnit, modifier: Modifier = Modifier) {
+    Text(
+        text = text.uppercase(),
+        fontSize = size,
+        letterSpacing = HomeStyle.CapsSpacing,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun rememberSettingsNowMinute(): Int {
+    var nowMinute by remember { mutableIntStateOf(TonightClock.now().minuteOfDay) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20_000)
+            nowMinute = TonightClock.now().minuteOfDay
+        }
+    }
+    return nowMinute
+}
+
+/** The top of every Settings screen in the home look: the breadcrumb, the search box and the clock. */
+@Composable
+internal fun HomeSettingsHeader(
+    pageTitle: String?,
+    search: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val nowMinute = rememberSettingsNowMinute()
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            val crumbs = HomeSettingsRules.crumbs(pageTitle)
+            crumbs.forEachIndexed { index, crumb ->
+                if (index > 0) Text("/", fontSize = 17.sp, color = HomeStyle.Dim)
+                HomeCaps(crumb, if (index == crumbs.lastIndex) HomeStyle.Ink else HomeStyle.Soft, 17.sp)
+            }
+        }
+        Box(modifier = Modifier.padding(end = 40.dp).width(300.dp)) { search() }
+        ShelfClock(nowMinute = nowMinute, hourSize = 44, minuteSize = 34, color = HomeStyle.Ink)
+    }
+}
+
+/** A page's title in the home look: large and light, as the mockup's page title. */
+@Composable
+internal fun HomeSettingsPageTitle(title: String) {
+    Text(
+        text = title,
+        fontSize = 64.sp,
+        fontWeight = FontWeight.Light,
+        letterSpacing = (-0.02).em,
+        color = HomeStyle.Ink,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+    )
+}
+
+/**
+ * The menu screen: a large title naming the category the highlight is on, then one column block per group with
+ * its categories as plain words. OK opens a category. [current] gets the keyboard entry point, so the arrows start
+ * from the category last opened.
+ */
+@Composable
+internal fun HomeSettingsMenu(
+    items: List<DesktopSettingsSidebarItem>,
+    current: SettingsPage?,
+    onOpen: (SettingsPage) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val groups = remember(items) { HomeSettingsRules.groups(items) { it.group } }
+    var lit by remember(current) { mutableIntStateOf(-1) }
+    val flat = remember(groups) { groups.flatMap { it.items } }
+    val titleItem = flat.getOrNull(lit) ?: flat.firstOrNull { it.page == current } ?: flat.firstOrNull()
+    val entryPage = current?.takeIf { page -> flat.any { it.page == page } } ?: flat.firstOrNull()?.page
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = titleItem?.label.orEmpty(),
+            fontSize = 72.sp,
+            fontWeight = FontWeight.Light,
+            letterSpacing = (-0.02).em,
+            color = HomeStyle.Ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Spacer(Modifier.height(44.dp))
+        val columns = HomeSettingsRules.columns(groups.size)
+        groups.chunked(columns).forEach { line ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 40.dp),
+                horizontalArrangement = Arrangement.spacedBy(56.dp),
+            ) {
+                line.forEach { group ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .drawBehind {
+                                drawRect(HomeStyle.Rule, size = Size(size.width, 1.dp.toPx()))
+                            }
+                            .padding(top = 14.dp),
+                    ) {
+                        HomeCaps(stringResource(group.group.labelRes), HomeStyle.Dim, 12.sp)
+                        Spacer(Modifier.height(10.dp))
+                        group.items.forEach { item ->
+                            HomeSettingsMenuEntry(
+                                label = item.label,
+                                selected = item.page == current,
+                                isEntry = item.page == entryPage,
+                                onLit = { lit = flat.indexOf(item) },
+                                onClick = { onOpen(item.page) },
+                            )
+                        }
+                    }
+                }
+                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSettingsMenuEntry(
+    label: String,
+    selected: Boolean,
+    isEntry: Boolean,
+    onLit: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val lit = focused || hovered
+    LaunchedEffect(lit) { if (lit) onLit() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .then(if (isEntry) Modifier.focusRequester(SettingsKeyboard.entry) else Modifier)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .background(if (lit) HomeStyle.Focus else Color.Transparent),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(26.dp)
+                .background(if (lit || selected) HomeStyle.Ink else Color.Transparent),
+        )
+        Spacer(Modifier.width(14.dp))
+        Text(
+            text = label,
+            fontSize = 24.sp,
+            fontWeight = if (lit) FontWeight.Normal else FontWeight.Light,
+            color = if (lit || selected) HomeStyle.Ink else HomeStyle.Dim,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** The keys hint along the bottom of the home look. */
+@Composable
+internal fun HomeSettingsHints(onMenu: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+        HomeCaps(if (onMenu) "OK  OPEN" else "OK  CHANGE", HomeStyle.Dim, 13.sp)
+        HomeCaps(if (onMenu) "BACK  HOME" else "BACK  SETTINGS", HomeStyle.Dim, 13.sp)
+    }
+}
+
+/** The keyboard highlight on a row in the home look: a white edge at the left and a faint wash. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHomeSettingsRowHighlight(
+    rect: androidx.compose.ui.geometry.Rect,
+) {
+    drawRect(HomeStyle.Focus.copy(alpha = 0.06f), topLeft = rect.topLeft, size = rect.size)
+    drawRect(HomeStyle.Ink, topLeft = rect.topLeft, size = Size(3.dp.toPx(), rect.height))
+}
+
+/** A section heading in the home look: small, spaced capitals, dimmed. */
+internal fun homeSettingsHeadingStyle(): androidx.compose.ui.text.TextStyle =
+    androidx.compose.ui.text.TextStyle(
+        fontSize = 13.sp,
+        letterSpacing = 0.32.em,
+        fontWeight = FontWeight.Medium,
+    )
+
+/** The selected half of an On/Off pair in the home look: a soft white wash with a white line under it. */
+internal fun Modifier.homeSegmentSelected(): Modifier = this
+    .background(Color.White.copy(alpha = 0.12f))
+    .drawBehind {
+        val line = 2.dp.toPx()
+        drawRect(Color.White, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+    }

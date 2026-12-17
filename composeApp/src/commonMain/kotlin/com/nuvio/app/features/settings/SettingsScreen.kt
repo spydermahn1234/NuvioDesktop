@@ -735,10 +735,17 @@ fun SettingsScreen(
             onRequestedPageConsumed()
         }
 
+        // fork:home-style settings: with the Shelf home on, Settings opens on a menu screen and every page goes
+        // back to it, since there is no sidebar to get there.
+        LaunchedEffect(Unit) { com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.ensureLoaded() }
+        val shelfHomeForBack by com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
+            .collectAsStateWithLifecycle()
+        val homeStyleBack = shelfHomeForBack.enabled && page != SettingsPage.Root
         PlatformBackHandler(
-            enabled = rootActionsEnabled && previousPage != null,
+            enabled = rootActionsEnabled && (previousPage != null || homeStyleBack),
             onBack = {
                 val dest = SettingsScrollAnchor.consumeBackTo() ?: previousPage
+                    ?: SettingsPage.Root.takeIf { homeStyleBack }
                 dest?.let { currentPage = it.name }
             },
         )
@@ -1656,19 +1663,30 @@ private fun TabletSettingsScreen(
     val saveableStateHolder = rememberSaveableStateHolder()
     val activeSidebarPage = remember(page) { page.desktopSidebarPage() }
     val profileState by remember { ProfileRepository.state }.collectAsStateWithLifecycle()
+    // fork:home-style settings: the Shelf home's switch also turns on Settings in the home look.
+    val shelfHomeSettings by com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
+        .collectAsStateWithLifecycle()
+    val homeStyle = shelfHomeSettings.enabled
+    val contextPanelOn = showContextPanel && !homeStyle
+    // The category last opened, so the menu screen starts its highlight there on the way back.
+    var homeLastCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(page) {
+        if (page != SettingsPage.Root) homeLastCategory = page.desktopSidebarPage().name
+    }
 
+    HomeSettingsLook(enabled = homeStyle) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .panelBackground(),
+            .then(if (homeStyle) Modifier.background(HomeSettingsBackground) else Modifier.panelBackground()),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val contextPanelWidth = if (showContextPanel) DesktopSettingsContextPanelWidth else 0.dp
+        val contextPanelWidth = if (contextPanelOn) DesktopSettingsContextPanelWidth else 0.dp
         val desiredShellWidth = DesktopSettingsSidebarWidth + DesktopSettingsMainColumnWidth + contextPanelWidth
         // Full width: the shell takes the whole window and the main column absorbs the slack;
         // otherwise the fixed column set sits centred with the window's spare width as gutters.
-        val shellWidth = if (desktopSettingsFullWidth || maxWidth < desiredShellWidth) maxWidth else desiredShellWidth
-        val contentWidth = shellWidth - DesktopSettingsSidebarWidth
+        val shellWidth = if (homeStyle || desktopSettingsFullWidth || maxWidth < desiredShellWidth) maxWidth else desiredShellWidth
+        val contentWidth = if (homeStyle) shellWidth else shellWidth - DesktopSettingsSidebarWidth
 
         saveableStateHolder.SaveableStateProvider(page.name) {
             val localLibraryUiState by LocalLibraryRepository.uiState.collectAsStateWithLifecycle()
@@ -1793,6 +1811,24 @@ private fun TabletSettingsScreen(
                 .fillMaxHeight()
                 .then(columnGuideModifier),
         ) {
+            if (homeStyle) {
+                HomeSettingsHeader(
+                    pageTitle = if (page == SettingsPage.Root) null else stringResource(page.titleRes),
+                    search = {
+                        SettingsSearchField(
+                            query = settingsSearchQuery,
+                            onQueryChange = { settingsSearchQuery = it },
+                            onFocusChange = onSettingsSearchFocusChange,
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                        )
+                    },
+                    modifier = Modifier.padding(
+                        start = HomeSettingsSideMargin,
+                        end = HomeSettingsSideMargin,
+                        top = 52.dp,
+                    ),
+                )
+            } else
             DesktopSettingsTopBar(
                 query = settingsSearchQuery,
                 activeProfile = profileState.activeProfile,
@@ -1826,7 +1862,7 @@ private fun TabletSettingsScreen(
                 )
             }
             Row(modifier = Modifier.fillMaxSize()) {
-            Box(
+            if (!homeStyle) Box(
                 modifier = Modifier
                     .width(DesktopSettingsSidebarWidth)
                     .fillMaxSize(),
@@ -1921,9 +1957,27 @@ private fun TabletSettingsScreen(
             }
 
             BoxWithConstraints(modifier = Modifier.width(contentWidth).fillMaxHeight()) {
-                    val contextPanelWidth = if (showContextPanel) DesktopSettingsContextPanelWidth else 0.dp
+                    val contextPanelWidth = if (contextPanelOn) DesktopSettingsContextPanelWidth else 0.dp
                     val remainingForMain = maxWidth - contextPanelWidth
-                    val mainColumnWidth = if (desktopSettingsFullWidth || remainingForMain < DesktopSettingsMainColumnWidth) {
+                    // fork:home-style settings: the categories for the menu screen, in the sidebar's order.
+                    LaunchedEffect(homeStyle) {
+                        if (homeStyle) {
+                            SettingsCategoryOrderRepository.ensureLoaded()
+                            SettingsHiddenCategoriesRepository.ensureLoaded()
+                        }
+                    }
+                    val homeMenuItems = if (homeStyle) {
+                        val order by SettingsCategoryOrderRepository.order.collectAsStateWithLifecycle()
+                        val hidden by SettingsHiddenCategoriesRepository.hiddenPages.collectAsStateWithLifecycle()
+                        val items = desktopSettingsSidebarItems()
+                        remember(items, order, hidden) {
+                            orderDesktopSettingsSidebarItems(items, order).filterNot { it.page.name in hidden }
+                        }
+                    } else {
+                        emptyList()
+                    }
+                    val homeMenuCurrent = homeLastCategory?.let { name -> runCatching { SettingsPage.valueOf(name) }.getOrNull() }
+                    val mainColumnWidth = if (homeStyle || desktopSettingsFullWidth || remainingForMain < DesktopSettingsMainColumnWidth) {
                         remainingForMain
                     } else {
                         DesktopSettingsMainColumnWidth
@@ -1947,7 +2001,7 @@ private fun TabletSettingsScreen(
                         // stable favorite/scroll-anchor id and be pinned via right-click.
                         CompositionLocalProvider(
                             LocalSettingsPage provides page,
-                            LocalSettingsSectionCards provides true,
+                            LocalSettingsSectionCards provides !homeStyle,
                             LocalSettingsAnchorViewport provides anchorViewport,
                         ) {
                         // A gentle settle rather than a fade up from nothing: starting at 0, the content area blinked
@@ -1975,17 +2029,36 @@ private fun TabletSettingsScreen(
                                     SettingsKeyboardScroll.listState = listState
                                 }
                                 .nestedScroll(rootSearchRevealConnection),
-                            contentPadding = PaddingValues(
-                                start = 32.dp,
-                                top = DesktopSettingsPageTopInset,
-                                end = 32.dp,
-                                bottom = 40.dp + bottomOverlayPadding,
-                            ),
+                            contentPadding = if (homeStyle) {
+                                // The menu screen uses the full width; a page's rows stop at a readable width.
+                                val pageEnd = if (page == SettingsPage.Root) {
+                                    HomeSettingsSideMargin
+                                } else {
+                                    max(HomeSettingsSideMargin, mainColumnWidth - HomeSettingsSideMargin - HomeSettingsPageMaxWidth)
+                                }
+                                PaddingValues(
+                                    start = HomeSettingsSideMargin,
+                                    top = 36.dp,
+                                    end = pageEnd,
+                                    bottom = 40.dp + bottomOverlayPadding,
+                                )
+                            } else {
+                                PaddingValues(
+                                    start = 32.dp,
+                                    top = DesktopSettingsPageTopInset,
+                                    end = 32.dp,
+                                    bottom = 40.dp + bottomOverlayPadding,
+                                )
+                            },
                             verticalArrangement = Arrangement.spacedBy(SettingsSectionGap),
                         ) {
                 // Sub-pages keep their title but no back control: the sidebar already shows the
                 // parent category unfolded with this page marked current, and is the way back.
-                if (page.desktopBackPage() != null) {
+                if (homeStyle && page != SettingsPage.Root && settingsSearchQuery.isBlank()) {
+                    item {
+                        HomeSettingsPageTitle(stringResource(page.titleRes))
+                    }
+                } else if (page.desktopBackPage() != null) {
                     item {
                         TabletPageHeader(
                             title = stringResource(page.titleRes),
@@ -2004,6 +2077,14 @@ private fun TabletSettingsScreen(
                         isTablet = true,
                         onTargetClick = { openSearchTarget(it) },
                     )
+                } else if (homeStyle && page == SettingsPage.Root) {
+                    item(key = "home-style-settings-menu") {
+                        HomeSettingsMenu(
+                            items = homeMenuItems,
+                            current = homeMenuCurrent,
+                            onOpen = ::openInlinePage,
+                        )
+                    }
                 } else when (page) {
                     SettingsPage.Root -> {
                         settingsSearchRootContent(
@@ -2371,7 +2452,7 @@ private fun TabletSettingsScreen(
                 }
                     }
                     }
-                    if (showContextPanel) {
+                    if (contextPanelOn) {
                         DesktopSettingsContextPanel(
                             page = page,
                             selectedTheme = selectedTheme,
@@ -2398,6 +2479,19 @@ private fun TabletSettingsScreen(
     }
     }
 }
+}
+}
+
+/** fork:home-style settings - the home look's tokens (white accent, black panels) and the flag the shared rows read. */
+@Composable
+private fun HomeSettingsLook(enabled: Boolean, content: @Composable () -> Unit) {
+    if (!enabled) {
+        content()
+        return
+    }
+    CompositionLocalProvider(LocalSettingsHomeStyle provides true) {
+        com.nuvio.app.core.ui.HomeDialogTheme(content)
+    }
 }
 
 internal data class DesktopSettingsSidebarItem(

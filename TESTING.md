@@ -29,6 +29,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] The Sort menu in the source picker is square and black
 - [ ] The home-style Library shows the sort and filter bar; changing the sort or a filter changes the cards, and a filter that leaves nothing says so
 
+## Settings in the home screen's look (Dec 17)
+
+The Shelf home switched on.
+
+- [ ] (must) Settings opens on a menu screen: SETTINGS and the clock at the top, a large title, and every category under its group heading in columns; OK opens a category
+- [ ] (must) A category opens full width with SETTINGS / <NAME>, a large title and the rows; Back returns to the menu screen with the highlight on that category
+- [ ] On a page, the On/Off pairs, buttons and drop-downs are square and white (no purple), headings are spaced capitals, and the row reached with the keys has a white edge at its left
+- [ ] Search settings (top right) finds a setting and opens its page
+
 ## Library and Search in the home screen's look (Dec 17)
 
 The Shelf home switched on.

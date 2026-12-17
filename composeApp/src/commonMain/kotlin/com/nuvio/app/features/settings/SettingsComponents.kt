@@ -100,6 +100,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -836,6 +837,7 @@ internal class SettingsRowHighlight(val container: LayoutCoordinates, val rect: 
 internal fun Modifier.settingsRowContainer(): Modifier = composed {
     val self = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val color = MaterialTheme.nuvio.colors.focusRing
+    val homeStyle = LocalSettingsHomeStyle.current // fork:home-style settings
     onGloballyPositioned {
         self[0] = it
         SettingsFocusRows.register(it)
@@ -843,7 +845,7 @@ internal fun Modifier.settingsRowContainer(): Modifier = composed {
         val highlight = SettingsFocusRows.highlight ?: return@drawBehind
         if (highlight.container !== self[0]) return@drawBehind
         // Square: the card's clip rounds the first and last rows, and the middle ones are square cards.
-        drawSettingsFocusHighlight(highlight.rect, color, cornerRadius = 0f)
+        if (homeStyle) drawHomeSettingsRowHighlight(highlight.rect) else drawSettingsFocusHighlight(highlight.rect, color, cornerRadius = 0f)
     }
 }
 
@@ -1269,11 +1271,13 @@ internal fun SettingsSection(
                 if (cards) Spacer(modifier = Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                 Box {
+                    // fork:home-style settings: small spaced capitals, dimmed, as the home screen's labels.
+                    val homeHeading = LocalSettingsHomeStyle.current
                     Text(
-                        text = displayTitle,
-                        style = MaterialTheme.nuvioTypeScale.titleSm,
-                        color = titleColor,
-                        fontWeight = FontWeight.SemiBold,
+                        text = if (homeHeading) displayTitle.uppercase() else displayTitle,
+                        style = if (homeHeading) homeSettingsHeadingStyle() else MaterialTheme.nuvioTypeScale.titleSm,
+                        color = if (homeHeading && !titleHighlighted) com.nuvio.app.core.ui.HomeStyle.Dim else titleColor,
+                        fontWeight = if (homeHeading) FontWeight.Medium else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = sectionHighlight.modifier
@@ -1628,7 +1632,7 @@ internal fun SettingsGlassButton(
     fillControlWidth: Boolean = true,
 ) {
     val tokens = MaterialTheme.nuvio
-    val shape = SettingsSectionGlassShape
+    val shape = settingsControlShape() // fork:home-style settings: square in the home look
     Box(
         modifier = modifier
             .then(if (fillControlWidth) Modifier.width(DesktopControlWidth) else Modifier)
@@ -1768,9 +1772,10 @@ internal fun SettingsSquareSwitch(
     val trackHeight = 22.dp
     val thumbSize = 16.dp
     val thumbInset = 3.dp
-    // Pill track and round thumb, to sit with the rounded glass cards.
-    val trackShape = RoundedCornerShape(percent = 50)
-    val thumbShape = CircleShape
+    // Pill track and round thumb, to sit with the rounded glass cards; square in the home look (fork:home-style settings).
+    val homeStyle = LocalSettingsHomeStyle.current
+    val trackShape = if (homeStyle) RectangleShape else RoundedCornerShape(percent = 50)
+    val thumbShape = if (homeStyle) RectangleShape else CircleShape
     val trackColor by animateColorAsState(
         targetValue = if (checked) tokens.colors.accent else tokens.colors.borderDefault,
         label = "settingsSquareSwitchTrack",
@@ -2039,8 +2044,10 @@ internal fun <T> SettingsSegmentedControl(
     val tokens = MaterialTheme.nuvio
     // The settings glass, like the dropdowns beside it; the selected half is tinted glass in the
     // accent, inset by the track padding so its corners follow the track's.
-    val controlShape = SettingsSectionGlassShape
-    val segmentShape = RoundedCornerShape(SettingsGlassRadius - SegmentedTrackPadding)
+    // fork:home-style settings: square, and the selected half a white wash with a white line under it.
+    val homeStyle = LocalSettingsHomeStyle.current
+    val controlShape = settingsControlShape()
+    val segmentShape = if (homeStyle) RectangleShape else RoundedCornerShape(SettingsGlassRadius - SegmentedTrackPadding)
     val selectedIndex = options.indexOfFirst { it.value == selectedValue }
     Row(
         modifier = modifier
@@ -2071,7 +2078,9 @@ internal fun <T> SettingsSegmentedControl(
                 modifier = Modifier
                     .weight(1f)
                     .then(
-                        if (selected) {
+                        if (selected && homeStyle) {
+                            Modifier.homeSegmentSelected()
+                        } else if (selected) {
                             // Accent seen through glass rather than painted on: a translucent tint
                             // (a brush, so gradient accents keep both stops), a soft sheen across
                             // the top half, and a brighter accent edge.
@@ -2203,7 +2212,7 @@ private val MenuWindowMargin = 12.dp
 
 /** Which side of its trigger a menu opened on, and how much room it was given. */
 @Immutable
-private data class MenuPlacement(val openUp: Boolean, val maxHeight: Dp) {
+private data class MenuPlacement(val openUp: Boolean, val maxHeight: Dp, val square: Boolean = false) {
     /** The trigger's shape: square on the edge the menu is joined to, rounded elsewhere. */
     fun triggerShape(expanded: Boolean): Shape = joinedShape(expanded, squareOnTop = openUp)
 
@@ -2212,7 +2221,7 @@ private data class MenuPlacement(val openUp: Boolean, val maxHeight: Dp) {
 
     private fun joinedShape(joined: Boolean, squareOnTop: Boolean): Shape {
         val square = 0.dp
-        val round = SettingsGlassRadius
+        val round = if (square) 0.dp else SettingsGlassRadius // fork:home-style settings: square in the home look
         val top = if (joined && squareOnTop) square else round
         val bottom = if (joined && !squareOnTop) square else round
         return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
@@ -2235,9 +2244,10 @@ private data class MenuPlacement(val openUp: Boolean, val maxHeight: Dp) {
 private fun rememberMenuPlacement(anchorBounds: Rect?, optionCount: Int): MenuPlacement {
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val density = LocalDensity.current
-    return remember(anchorBounds, optionCount, windowHeight, density) {
+    val square = LocalSettingsHomeStyle.current // fork:home-style settings
+    return remember(anchorBounds, optionCount, windowHeight, density, square) {
         with(density) {
-            if (anchorBounds == null) return@with MenuPlacement(openUp = false, maxHeight = MenuMinHeight)
+            if (anchorBounds == null) return@with MenuPlacement(openUp = false, maxHeight = MenuMinHeight, square = square)
             val margin = MenuWindowMargin.toPx()
             val below = (windowHeight - anchorBounds.bottom - margin).coerceAtLeast(0f)
             val above = (anchorBounds.top - margin).coerceAtLeast(0f)
@@ -2248,7 +2258,7 @@ private fun rememberMenuPlacement(anchorBounds: Rect?, optionCount: Int): MenuPl
             val openUp = below < wanted && above > below
             val room = if (openUp) above else below
             val height = minOf(room, MenuPreferredMaxHeight.toPx())
-            MenuPlacement(openUp, height.coerceAtLeast(MenuMinHeight.toPx()).toDp())
+            MenuPlacement(openUp, height.coerceAtLeast(MenuMinHeight.toPx()).toDp(), square)
         }
     }
 }
