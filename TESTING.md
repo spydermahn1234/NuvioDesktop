@@ -35,6 +35,7 @@ Settings → Playback → Controls layout: Home.
 
 ## Home look: one frame for every screen (Dec 17)
 
+- [ ] (must) What to watch, its modes and Settings have a plain black background: no shading or bands across the screen
 - [ ] (must) Go from What to watch to Three Questions, Knockout and Settings: the crumbs, clock, big title and the line under it sit in exactly the same place on each, and the key hints sit at the very bottom
 - [ ] Buttons on the What to watch screens say only the words (PLAY NOW, not OK PLAY NOW); the keys are said once, in the hint line, and the arrows sit level with the words
 - [ ] (must) The source picker over a details page: nothing of the details page shows through (no second DETAILS crumb or logo), and "Still searching" is a thin line of capitals, not a rounded chip

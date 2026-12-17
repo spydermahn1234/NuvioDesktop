@@ -409,8 +409,6 @@ private val HomeTonightCardTextHeight = 151.dp
 
 private val HomeTonightSide = 96.dp
 
-private val HomeTonightBackground = androidx.compose.ui.graphics.Brush.horizontalGradient(
-    0f to Color.Black,
-    1f to Color(0xFF0A0C10),
-)
+// Plain black: no gradients, they band (Nick, Dec 17).
+private val HomeTonightBackground = androidx.compose.ui.graphics.SolidColor(Color.Black)
 

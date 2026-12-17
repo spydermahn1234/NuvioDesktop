@@ -99,11 +99,8 @@ internal fun HomeModeHeader(mode: String, title: String, line: String, modifier:
     )
 }
 
-/** The background of every Tonight screen in the home look: true black, lifting a little to the right. */
-internal val TonightHomeBackground = Brush.horizontalGradient(
-    0f to Color.Black,
-    1f to Color(0xFF0A0C10),
-)
+/** The background of every Tonight screen in the home look: plain black (no gradients, they band; Nick, Dec 17). */
+internal val TonightHomeBackground = androidx.compose.ui.graphics.SolidColor(Color.Black)
 
 /** A wide picture in the home look, with the white line under it while [lit] (transparent otherwise, so nothing moves). */
 @Composable

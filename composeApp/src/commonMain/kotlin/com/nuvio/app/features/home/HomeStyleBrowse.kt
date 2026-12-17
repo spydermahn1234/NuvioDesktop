@@ -338,10 +338,8 @@ private fun HomeStyleLandscapeCard(
                     Modifier
                         .fillMaxSize()
                         .background(
-                            Brush.verticalGradient(
-                                0.45f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = 0.78f),
-                            ),
+                            // Blended properly (eased, pure black, many steps): a two-stop ramp banded.
+                            Brush.verticalGradient(*com.nuvio.app.core.ui.homeShadeStops(0.78f, from = 0.4f)),
                         ),
                 )
                 Text(

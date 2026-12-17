@@ -107,3 +107,16 @@ fun homeLookScreensOn(): Boolean {
         .collectAsState()
     return settings.value.enabled && settings.value.homeLook
 }
+
+/**
+ * A shade from clear to [maxAlpha] black, for words over a picture, blended properly (Nick, Dec 17: no gradients
+ * that band). Pure black only, on an eased cosine curve in many small steps between [from] and the end, so the ramp
+ * has no visible start, end or steps. Use only where a picture really needs a shade behind words.
+ */
+fun homeShadeStops(maxAlpha: Float, from: Float = 0f, steps: Int = 24): Array<Pair<Float, androidx.compose.ui.graphics.Color>> =
+    Array(steps + 1) { i ->
+        val t = i / steps.toFloat()
+        val eased = (1f - kotlin.math.cos(kotlin.math.PI.toFloat() * t)) / 2f
+        (from + (1f - from) * t) to androidx.compose.ui.graphics.Color.Black.copy(alpha = maxAlpha * eased)
+    }
+
