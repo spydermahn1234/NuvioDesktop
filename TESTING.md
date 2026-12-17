@@ -23,6 +23,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Player's Home controls: fixes after the first look (Dec 17)
+
+Settings → Playback → Controls layout: Home.
+
+- [ ] (must) The tools (Subs, Audio, Sources and the rest) show as capital words at the bottom right, with a white line under the one you reach
+- [ ] (must) The play/pause button is a neat white ring with a small glyph in its centre
+- [ ] The volume is a thin line, white up to the level, with a short white tick you can drag
+- [ ] Under the title, quality and subtitles are spaced capitals with a dot between (4K HDR · CC OPENSUBTITLES …), not boxes
+
 ## Home look: one frame for every screen (Dec 17)
 
 - [ ] (must) Go from What to watch to Three Questions, Knockout and Settings: the crumbs, clock, big title and the line under it sit in exactly the same place on each, and the key hints sit at the very bottom

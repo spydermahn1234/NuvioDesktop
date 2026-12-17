@@ -9185,3 +9185,84 @@ svg {
 .player.home-hud .action-row .action-overflow-menu .action {
   border-radius: 0;
 }
+
+/* fork:home-style player, Dec 17 fixes after Nick's first look. */
+
+/* The tools showed nothing: Standard hides each tool's name (.desktop-control-row .action span) and the home
+   look hides its icon, which left empty buttons. The name is the button here. */
+.player.home-hud .desktop-control-row .action-row > .action span { display: inline; }
+
+/* The badges under the title (quality, subtitles): plain spaced capitals with a dot between, not bordered boxes. */
+.player.home-hud .title-badges {
+  gap: 0;
+  margin-top: calc(var(--user-scale) * 10px);
+}
+.player.home-hud .title-badge {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, .82);
+  font-size: calc(var(--user-scale) * 14px);
+  font-weight: 400;
+  letter-spacing: var(--home-caps);
+  text-transform: uppercase;
+  max-width: calc(var(--user-scale) * 520px);
+}
+.player.home-hud .title-badge + .title-badge::before,
+.player.home-hud .title-badge-chip + .title-badge::before {
+  content: "·";
+  margin: 0 calc(var(--user-scale) * 14px);
+  letter-spacing: 0;
+  color: rgba(255, 255, 255, .5);
+}
+.player.home-hud .title-badge-icon {
+  font-size: inherit;
+  font-weight: 400;
+  letter-spacing: inherit;
+  opacity: .6;
+}
+.player.home-hud .title-badge-chip { border-radius: 0; }
+
+/* The play button: one fixed white ring with a small glyph centred in it. The shared rules size the glyph by
+   --control-icon-scale, which made the pause bars fill the ring. */
+.player.home-hud .center-controls .play-control {
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--user-scale) * 60px);
+  height: calc(var(--user-scale) * 60px);
+  padding: 0;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.player.home-hud .center-controls .play-control svg {
+  width: calc(var(--user-scale) * 22px);
+  height: calc(var(--user-scale) * 22px);
+}
+.player.home-hud .center-controls .play-control:hover { background: rgba(255, 255, 255, .1); }
+
+/* The volume: a thin line like the seek bar, white up to the level, with a short white tick for a handle. */
+.player.home-hud .player-volume-control .player-volume {
+  height: 2px;
+  border-radius: 0;
+  background: linear-gradient(to right, #fff var(--volume-position, 50%), rgba(255, 255, 255, .25) var(--volume-position, 50%));
+}
+.player.home-hud .player-volume-control .player-volume::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 0;
+  background: transparent;
+}
+.player.home-hud .player-volume-control .player-volume::-webkit-slider-thumb {
+  width: 2px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  transform: none;
+}
+.player.home-hud .volume-mute-button:hover { background: transparent; }
