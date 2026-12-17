@@ -8199,8 +8199,14 @@ const renderAlongPanel = () => {
       row.appendChild(photo);
       const text = document.createElement("div");
       text.style.cssText = "flex:1;min-width:0";
-      text.appendChild(alongText("div", person.character, "font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
-      text.appendChild(alongText("div", person.actor, "font-size:14px;color:#b9b9c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
+      if (alongHome()) {
+        // As the mockup: the role in small capitals, the name bold, the note dim.
+        text.appendChild(alongText("div", person.character, "font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
+        text.appendChild(alongText("div", person.actor, "margin-top:3px;font-size:18px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
+      } else {
+        text.appendChild(alongText("div", person.character, "font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
+        text.appendChild(alongText("div", person.actor, "font-size:14px;color:#b9b9c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
+      }
       if (person.note && person.note !== `Played by ${person.actor}.`) {
         text.appendChild(alongText("div", person.note, "font-size:13px;color:#8f8f9c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
       }

@@ -9419,7 +9419,8 @@ svg {
   text-transform: uppercase;
   color: rgba(255, 255, 255, .82);
 }
-.player.home-hud .pause-episode-info { order: -1; }
+.player.home-hud .pause-episode-info { order: -2; }
+.player.home-hud .pause-episode-separator { order: -1; }
 .player.home-hud .pause-episode-title,
 .player.home-hud .pause-episode-info { font-size: inherit; font-weight: 400; color: inherit; }
 .player.home-hud .pause-episode-separator { color: rgba(255, 255, 255, .5); }
@@ -9525,3 +9526,13 @@ svg {
   text-transform: uppercase;
   color: rgba(255, 255, 255, .6);
 }
+
+/* fork:home-style player - pause screen, after the first look (Dec 17). */
+/* The crumbs on the clock's line (the clock's row is centred about 48 px down). */
+.player.home-hud .pause-metadata-content { padding-top: calc(var(--user-scale) * 22px); }
+/* No shadows on the words: the even dim already carries them. */
+.player.home-hud .pause-title,
+.player.home-hud .pause-description { text-shadow: none; }
+/* Wide enough for a full name ("Sigourney Weaver", "David Attenborough"). */
+.player.home-hud .pause-cast-member { width: calc(var(--user-scale) * 172px); }
+.player.home-hud .pause-cast-photo { width: calc(var(--user-scale) * 172px); height: calc(var(--user-scale) * 172px); }
