@@ -144,8 +144,7 @@ internal fun TonightMapView(
                 mode = "The map",
                 title = "The Map",
                 line = "${spots.size} titles · " +
-                    (if (bedtimeFilters) "ends before ${clockLabel(settings.bedMinuteOfDay)}" else "bedtime ${clockLabel(settings.bedMinuteOfDay)} · not filtering") +
-                    " · arrows steer the lens · OK plays",
+                    (if (bedtimeFilters) "ends before ${clockLabel(settings.bedMinuteOfDay)}" else "bedtime ${clockLabel(settings.bedMinuteOfDay)} · not filtering"),
             )
         } else {
         Row(modifier = Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -161,7 +160,7 @@ internal fun TonightMapView(
             )
         }
         }
-        Spacer(Modifier.height(if (home) 30.dp else 16.dp))
+        Spacer(Modifier.height(if (home) com.nuvio.app.core.ui.HomeFrame.UnderHeader else 16.dp))
         Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
             MapField(
                 spots = spots,
@@ -186,6 +185,13 @@ internal fun TonightMapView(
                 accent = accent,
                 onPlay = { under?.let { onPlay(it.title) } },
             )
+        }
+        // fork:home-style tonight: the shared buttons and hint line; the panel's own button and hint are not shown.
+        if (home) {
+            TonightControls(hint = "Arrows Steer the lens · OK Play it · Back The cards") {
+                GlassPill("OK Play it", selected = true, accent = accent, onClick = { under?.let { onPlay(it.title) } }, enabled = under != null, pill = true)
+                TonightBackPill(onBack = onBack)
+            }
         }
     }
 }
@@ -311,7 +317,7 @@ private fun MapPanel(
             color = TextDim, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(44.dp),
         )
         Spacer(Modifier.weight(1f))
-        GlassPill("OK · Play it", selected = true, accent = accent, onClick = onPlay, enabled = under != null)
+        if (!home) GlassPill("OK · Play it", selected = true, accent = accent, onClick = onPlay, enabled = under != null)
         Spacer(Modifier.height(14.dp))
         Text(
             when {
@@ -321,6 +327,6 @@ private fun MapPanel(
             },
             color = TextFaint, fontSize = 13.sp, maxLines = 2, modifier = Modifier.height(36.dp),
         )
-        Text("Arrows steer the lens · OK plays · Back", color = TextFaint, fontSize = 13.sp, maxLines = 1, modifier = Modifier.height(18.dp))
+        if (!home) Text("Arrows steer the lens · OK plays · Back", color = TextFaint, fontSize = 13.sp, maxLines = 1, modifier = Modifier.height(18.dp))
     }
 }

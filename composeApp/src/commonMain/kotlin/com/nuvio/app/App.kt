@@ -25,6 +25,7 @@ import com.nuvio.app.features.streams.StreamPickerPlacement
 import com.nuvio.app.features.streams.StreamPickerFrame
 import com.nuvio.app.features.streams.StreamPickerRequest
 import com.nuvio.app.features.streams.StreamPickerController
+import com.nuvio.app.core.ui.homeTopLine
 import com.nuvio.app.features.streams.StreamPickerDock
 import co.touchlab.kermit.Logger
 import androidx.compose.animation.AnimatedContent
@@ -8161,16 +8162,26 @@ private fun TabletFloatingTopBar(
             }
         }
         val navEdgeColor = androidx.compose.ui.graphics.lerp(dividerColor, glowColor, (glowStrength * 2f).coerceAtMost(1f))
+        // fork:home-style frame - while searching with the home look on, the bar is a square black panel with the
+        // home's white line on top, like its menus and dialogs, not the rounded pill.
+        val homeSearchBar = isSearchActive && com.nuvio.app.core.ui.homeLookScreensOn()
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Surface(
-            color = floatingSearchSurfaceColor,
-            shape = if (attachedPanelVisible) androidx.compose.foundation.shape.RoundedCornerShape(topStartPercent = 50, topEndPercent = 50) else tokens.shapes.chip,
+            color = if (homeSearchBar) com.nuvio.app.core.ui.HomeStyle.Panel else floatingSearchSurfaceColor,
+            shape = if (homeSearchBar) {
+                androidx.compose.ui.graphics.RectangleShape
+            } else if (attachedPanelVisible) {
+                androidx.compose.foundation.shape.RoundedCornerShape(topStartPercent = 50, topEndPercent = 50)
+            } else {
+                tokens.shapes.chip
+            },
             tonalElevation = 0.dp,
-            shadowElevation = if (attachedPanelVisible) 0.dp else tokens.elevation.overlay,
-            border = BorderStroke(1.dp, navEdgeColor),
+            shadowElevation = if (attachedPanelVisible || homeSearchBar) 0.dp else tokens.elevation.overlay,
+            border = if (homeSearchBar) BorderStroke(1.dp, com.nuvio.app.core.ui.HomeStyle.Rule) else BorderStroke(1.dp, navEdgeColor),
             modifier = Modifier
                 .height(NavBarHeight)
                 .width(topBarWidth)
+                .then(if (homeSearchBar) Modifier.homeTopLine() else Modifier)
                 .then(navGlowModifier)
                 .onPointerEvent(PointerEventType.Enter) {
                     activationZoneHovered = true

@@ -143,9 +143,12 @@ fun StreamPickerFrame(
                         .drawBehind {
                             drawRect(
                                 Brush.horizontalGradient(
-                                    0f to Color.Black.copy(alpha = 0.96f),
-                                    0.6f to Color.Black.copy(alpha = 0.9f),
-                                    1f to Color.Black.copy(alpha = 0.72f),
+                                    // Dark enough that the page under it (a details page's words, buttons and
+                                    // episodes) cannot be read through the list; only its picture shows faintly
+                                    // at the right (Nick, Dec 17).
+                                    0f to Color.Black.copy(alpha = 0.98f),
+                                    0.6f to Color.Black.copy(alpha = 0.95f),
+                                    1f to Color.Black.copy(alpha = 0.88f),
                                 ),
                             )
                         }

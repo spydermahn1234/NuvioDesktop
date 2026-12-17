@@ -125,25 +125,33 @@ internal fun HomeSettingsHeader(
     search: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val nowMinute = rememberSettingsNowMinute()
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            val crumbs = HomeSettingsRules.crumbs(pageTitle)
-            crumbs.forEachIndexed { index, crumb ->
-                if (index > 0) Text("/", fontSize = 17.sp, color = HomeStyle.Dim)
-                HomeCaps(crumb, if (index == crumbs.lastIndex) HomeStyle.Ink else HomeStyle.Soft, 17.sp)
-            }
-        }
-        Box(modifier = Modifier.padding(end = 40.dp).width(300.dp)) { search() }
-        ShelfClock(nowMinute = nowMinute, hourSize = 44, minuteSize = 34, color = HomeStyle.Ink)
-    }
+    // fork:home-style frame - the shared header: crumbs, clock and search on one row, then the title in the same
+    // place as on every other home-look screen. On the menu screen the title is the category under the highlight.
+    com.nuvio.app.core.ui.HomeFrameHeader(
+        crumbs = HomeSettingsRules.crumbs(pageTitle),
+        title = pageTitle ?: HomeSettingsMenuLit.label.ifBlank { "Settings" },
+        line = if (pageTitle == null) "Choose what to change" else null,
+        beside = { Box(modifier = Modifier.width(300.dp)) { search() } },
+        modifier = modifier,
+    )
+}
+
+/** The category the menu screen's highlight is on, for the header's title. */
+internal object HomeSettingsMenuLit {
+    var label by androidx.compose.runtime.mutableStateOf("")
+}
+
+/** The hint line at the foot of the settings screens. */
+@Composable
+internal fun HomeSettingsHintLine(onMenu: Boolean, modifier: Modifier = Modifier) {
+    com.nuvio.app.core.ui.HomeHintLine(
+        hints = if (onMenu) {
+            listOf("Arrows Choose", "OK Open", "Back Home")
+        } else {
+            listOf("Arrows Choose", "OK Change", "Back The menu")
+        },
+        modifier = modifier,
+    )
 }
 
 /** A page's title in the home look: large and light, as the mockup's page title. */
@@ -179,17 +187,9 @@ internal fun HomeSettingsMenu(
     val titleItem = flat.getOrNull(lit) ?: flat.firstOrNull { it.page == current } ?: flat.firstOrNull()
     val entryPage = current?.takeIf { page -> flat.any { it.page == page } } ?: flat.firstOrNull()?.page
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = titleItem?.label.orEmpty(),
-            fontSize = 72.sp,
-            fontWeight = FontWeight.Light,
-            letterSpacing = (-0.02).em,
-            color = HomeStyle.Ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Spacer(Modifier.height(44.dp))
+        // The highlighted category is the header's title (HomeSettingsHeader), not a second title here.
+        val litLabel = titleItem?.label.orEmpty()
+        androidx.compose.runtime.SideEffect { HomeSettingsMenuLit.label = litLabel }
         val columns = HomeSettingsRules.columns(groups.size)
         groups.chunked(columns).forEach { line ->
             Row(

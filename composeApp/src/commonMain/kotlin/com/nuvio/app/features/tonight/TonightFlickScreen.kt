@@ -136,10 +136,10 @@ internal fun TonightFlickView(
                     ?: if (loading) "Still gathering tonight's titles…" else "No channels left tonight.",
                 line = note ?: ("Trailers, back to back · ${channels.size} channels tonight"),
             )
-            Spacer(Modifier.height(30.dp))
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            HomeModeBody {
                 val frameWidth = maxWidth - 340.dp - 56.dp
-                val frameHeight = min(frameWidth * 9f / 16f, maxHeight - TonightControlsHeight - 40.dp)
+                // The trailer as large as fits above its facts line (14 + 20).
+                val frameHeight = min(frameWidth * 9f / 16f, maxHeight - 34.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
                     Column(modifier = Modifier.width(frameHeight * 16f / 9f)) {
                         if (current == null) {
@@ -157,13 +157,6 @@ internal fun TonightFlickView(
                                 (current?.flickOriginLine()?.let { " · $it" } ?: ""),
                             com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.padding(top = 14.dp).height(20.dp),
                         )
-                        TonightControls(hint = "OK plays · ▶ next channel · ◀ never show me this · ▲ save for later · Back returns to the cards") {
-                            GlassPill("OK That one, play it", selected = true, accent = accent, onClick = { current?.let(onPlay) }, enabled = current != null, pill = true)
-                            GlassPill("Next channel ▶", selected = false, accent = accent, onClick = ::next, enabled = channels.size > 1, pill = true)
-                            GlassPill("◀ Never", selected = false, accent = accent, onClick = ::never, enabled = current != null, pill = true)
-                            GlassPill("▲ Save", selected = false, accent = accent, onClick = ::save, enabled = current != null, pill = true)
-                            TonightBackPill(onBack = onBack)
-                        }
                     }
                     Column(modifier = Modifier.width(340.dp)) {
                         TonightHomeCaps("Up next", com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.height(20.dp))
@@ -187,6 +180,13 @@ internal fun TonightFlickView(
                         }
                     }
                 }
+            }
+            TonightControls(hint = "OK Play it · ▶ Next channel · ◀ Never show me this · ▲ Save for later · Back The cards") {
+                GlassPill("OK That one, play it", selected = true, accent = accent, onClick = { current?.let(onPlay) }, enabled = current != null, pill = true)
+                GlassPill("Next channel ▶", selected = false, accent = accent, onClick = ::next, enabled = channels.size > 1, pill = true)
+                GlassPill("◀ Never", selected = false, accent = accent, onClick = ::never, enabled = current != null, pill = true)
+                GlassPill("▲ Save", selected = false, accent = accent, onClick = ::save, enabled = current != null, pill = true)
+                TonightBackPill(onBack = onBack)
             }
             return@Column
         }

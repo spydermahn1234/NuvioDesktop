@@ -3295,13 +3295,26 @@ internal fun SettingsSearchField(
             .fillMaxWidth()
             .height(38.dp)
             .focusRequester(fieldFocus)
-            // The section cards' frosted glass, so the field belongs to the page under it.
-            .ditheredBackground(SettingsSectionGlassFill, SettingsSectionGlassShape)
-            .border(
-                // A full pixel: a half-pixel stroke steps visibly round the corners at 100% scale.
-                width = tokens.borders.thin,
-                brush = if (focused.value) SolidColor(tokens.colors.borderFocus) else SettingsSectionGlassEdge,
-                shape = SettingsSectionGlassShape,
+            .then(
+                if (LocalSettingsHomeStyle.current) {
+                    // fork:home-style frame - a square black field with a hairline, white when focused.
+                    Modifier
+                        .background(com.nuvio.app.core.ui.HomeStyle.Panel)
+                        .border(
+                            width = tokens.borders.thin,
+                            color = if (focused.value) com.nuvio.app.core.ui.HomeStyle.Ink else com.nuvio.app.core.ui.HomeStyle.Rule,
+                        )
+                } else {
+                    // The section cards' frosted glass, so the field belongs to the page under it.
+                    Modifier
+                        .ditheredBackground(SettingsSectionGlassFill, SettingsSectionGlassShape)
+                        .border(
+                            // A full pixel: a half-pixel stroke steps visibly round the corners at 100% scale.
+                            width = tokens.borders.thin,
+                            brush = if (focused.value) SolidColor(tokens.colors.borderFocus) else SettingsSectionGlassEdge,
+                            shape = SettingsSectionGlassShape,
+                        )
+                },
             )
             .trackTextInputFocus()
             .onFocusChanged {

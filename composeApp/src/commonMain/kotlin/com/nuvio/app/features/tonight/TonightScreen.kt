@@ -912,7 +912,7 @@ internal fun GlassPill(text: String, selected: Boolean, accent: Color, onClick: 
     // fork:home-style tonight: a capital word with a white line under it when chosen, as on the home screen.
     if (LocalTonightHome.current) {
         TonightHomeCaps(
-            text = text,
+            text = com.nuvio.app.core.ui.HomeFrameRules.buttonWords(text),
             color = when {
                 !enabled -> com.nuvio.app.core.ui.HomeStyle.Dim.copy(alpha = 0.35f)
                 selected -> com.nuvio.app.core.ui.HomeStyle.Ink
@@ -1007,22 +1007,26 @@ private fun TonightQuestions(
                     question == null -> "Dealing your cards…"
                     else -> question.prompt
                 },
-                line = "Question ${number.coerceAtMost(TONIGHT_QUESTION_COUNT)} of $TONIGHT_QUESTION_COUNT · $leftCount titles left of $totalCount",
+                line = "Question ${number.coerceAtMost(TONIGHT_QUESTION_COUNT)} of $TONIGHT_QUESTION_COUNT · $leftCount titles left of $totalCount" +
+                    (if (answers.isEmpty()) "" else " · so far " + answers.joinToString(" · ")),
             )
-            Spacer(Modifier.height(36.dp))
+            HomeModeBody {
+            // The pictures take the height left after their words (3 + 18 + 20 + 8 + 52 + 6 + 24).
+            val pictureHeight = (maxHeight - 131.dp).coerceAtLeast(120.dp)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                 HomeAnswerCard(
-                    answer = question?.left, keyLabel = "◀ Left", art = leftArt, lit = leaning == TonightSide.Left,
+                    answer = question?.left, keyLabel = "◀ Left", art = leftArt, lit = leaning == TonightSide.Left, pictureHeight = pictureHeight,
                     modifier = Modifier.weight(1f),
                     onHover = { leaning = if (it) TonightSide.Left else leaning.takeIf { s -> s != TonightSide.Left } },
                 ) { question?.let { onAnswer(it, TonightSide.Left) } }
                 HomeAnswerCard(
-                    answer = question?.right, keyLabel = "Right ▶", art = rightArt, lit = leaning == TonightSide.Right,
+                    answer = question?.right, keyLabel = "Right ▶", art = rightArt, lit = leaning == TonightSide.Right, pictureHeight = pictureHeight,
                     modifier = Modifier.weight(1f),
                     onHover = { leaning = if (it) TonightSide.Right else leaning.takeIf { s -> s != TonightSide.Right } },
                 ) { question?.let { onAnswer(it, TonightSide.Right) } }
             }
-            TonightControls(hint = "◀ ▶ answer · ▼ either is fine · Back goes back a question") {
+            }
+            TonightControls(hint = "◀ ▶ Answer · ▼ Either is fine · Back A question back") {
                 GlassPill(
                     text = "▼ Either is fine",
                     selected = false,
@@ -1030,11 +1034,6 @@ private fun TonightQuestions(
                     enabled = question != null,
                     pill = true,
                     onClick = { question?.let { onAnswer(it, TonightSide.Skip) } },
-                )
-                TonightHomeCaps(
-                    "So far: " + (0 until TONIGHT_QUESTION_COUNT).joinToString(" · ") { answers.getOrNull(it) ?: "?" },
-                    com.nuvio.app.core.ui.HomeStyle.Soft,
-                    14.sp,
                 )
                 TonightBackPill(onBack = onBack)
             }
@@ -1125,6 +1124,7 @@ private fun HomeAnswerCard(
     keyLabel: String,
     art: String?,
     lit: Boolean,
+    pictureHeight: androidx.compose.ui.unit.Dp,
     modifier: Modifier,
     onHover: (Boolean) -> Unit,
     onClick: () -> Unit,
@@ -1137,7 +1137,7 @@ private fun HomeAnswerCard(
             .hoverable(hover)
             .clickable(enabled = answer != null, onClick = onClick),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(300.dp).background(Color.White.copy(alpha = 0.05f))) {
+        Box(modifier = Modifier.fillMaxWidth().height(pictureHeight).background(Color.White.copy(alpha = 0.05f))) {
             if (art != null) {
                 NuvioAsyncImage(
                     model = art,

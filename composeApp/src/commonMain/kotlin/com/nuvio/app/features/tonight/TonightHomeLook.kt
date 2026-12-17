@@ -72,18 +72,10 @@ internal fun Modifier.smoothBorder(width: Dp, brush: Brush, shape: Shape): Modif
     coreSmoothBorder(width, brush, if (LocalTonightHome.current) RectangleShape else shape)
 }
 
-/** Capital words with the home screen's spacing. */
+/** Capital words with the home screen's spacing (arrows sit on the line). */
 @Composable
 internal fun TonightHomeCaps(text: String, color: Color, size: TextUnit, modifier: Modifier = Modifier) {
-    Text(
-        text = text.uppercase(),
-        fontSize = size,
-        letterSpacing = HomeStyle.CapsSpacing,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
-    )
+    com.nuvio.app.core.ui.HomeCaps(text, color, size, modifier)
 }
 
 /** A white line under a lit word. */
@@ -93,55 +85,18 @@ internal fun Modifier.homeUnderline(on: Boolean): Modifier = drawBehind {
     drawRect(Color.White, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
 }
 
-@Composable
-private fun rememberTonightNowMinute(): Int {
-    var nowMinute by remember { mutableIntStateOf(TonightClock.now().minuteOfDay) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(20_000)
-            nowMinute = TonightClock.now().minuteOfDay
-        }
-    }
-    return nowMinute
-}
+/** Height of [HomeModeHeader]: the shared home frame's header. */
+internal val HomeModeHeaderHeight = com.nuvio.app.core.ui.HomeFrame.HeaderHeight
 
-/** Height of [HomeModeHeader]: the crumb row 52, the title 12 + 64, its line 6 + 24. */
-internal val HomeModeHeaderHeight = 158.dp
-
-/**
- * The top of a mode screen in the home look: HOME / WHAT TO WATCH / [mode] and the clock, the screen's [title] in
- * large heavy type, and [line] in spaced capitals. Fixed height whatever it holds.
- */
+/** The top of a mode screen in the home look: the shared header, HOME / WHAT TO WATCH / [mode]. */
 @Composable
 internal fun HomeModeHeader(mode: String, title: String, line: String, modifier: Modifier = Modifier) {
-    val nowMinute = rememberTonightNowMinute()
-    Column(modifier = modifier.fillMaxWidth().height(HomeModeHeaderHeight)) {
-        Row(modifier = Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                TonightHomeCaps("Home", HomeStyle.Soft, 17.sp)
-                Text("/", fontSize = 17.sp, color = HomeStyle.Dim)
-                TonightHomeCaps("What to watch", HomeStyle.Soft, 17.sp)
-                Text("/", fontSize = 17.sp, color = HomeStyle.Dim)
-                TonightHomeCaps(mode, HomeStyle.Ink, 17.sp)
-            }
-            ShelfClock(nowMinute = nowMinute, hourSize = 44, minuteSize = 34, color = HomeStyle.Ink)
-        }
-        Text(
-            text = title,
-            fontSize = 52.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.02).em,
-            color = HomeStyle.Ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 12.dp).height(64.dp),
-        )
-        TonightHomeCaps(line, HomeStyle.Soft, 16.sp, Modifier.padding(top = 6.dp).height(24.dp))
-    }
+    com.nuvio.app.core.ui.HomeFrameHeader(
+        crumbs = listOf("Home", "What to watch", mode),
+        title = title,
+        line = line,
+        modifier = modifier,
+    )
 }
 
 /** The background of every Tonight screen in the home look: true black, lifting a little to the right. */
@@ -198,5 +153,22 @@ internal fun HomeBar(fraction: Float, modifier: Modifier = Modifier, height: Dp 
                 drawRect(Color.White.copy(alpha = 0.2f))
                 drawRect(Color.White, size = Size(size.width * fraction.coerceIn(0f, 1f), size.height))
             },
+    )
+}
+
+/**
+ * The body of a mode screen in the home look: everything between the shared header and the buttons, as tall as the
+ * frame leaves, so a screen is filled to its buttons and the hint line sits on the bottom edge.
+ */
+@Composable
+internal fun androidx.compose.foundation.layout.ColumnScope.HomeModeBody(
+    content: @Composable androidx.compose.foundation.layout.BoxWithConstraintsScope.() -> Unit,
+) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .padding(top = com.nuvio.app.core.ui.HomeFrame.UnderHeader),
+        content = content,
     )
 }

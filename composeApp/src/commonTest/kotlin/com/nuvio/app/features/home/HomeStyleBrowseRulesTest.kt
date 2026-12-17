@@ -71,4 +71,12 @@ class HomeStyleBrowseRulesTest {
         kotlin.test.assertEquals("LIVE TV", HomeStyleBrowseRules.typeLabel("live_tv_channel"))
         kotlin.test.assertEquals("MUSIC VIDEO", HomeStyleBrowseRules.typeLabel("music_video"))
     }
+
+    @Test
+    fun tilesWithNoArtShowInitials() {
+        assertEquals("IL", HomeStyleBrowseRules.initials("ITV1 London"))
+        assertEquals("C4", HomeStyleBrowseRules.initials("Channel 4"))
+        assertEquals("D", HomeStyleBrowseRules.initials("Dune"))
+        assertEquals("·", HomeStyleBrowseRules.initials("  "))
+    }
 }

@@ -108,15 +108,7 @@ private enum class HomeTonightArea { Bed, Tabs, Cards, Controls }
 
 @Composable
 private fun TonightCaps(text: String, color: Color, size: TextUnit, modifier: Modifier = Modifier) {
-    Text(
-        text = text.uppercase(),
-        fontSize = size,
-        letterSpacing = HomeStyle.CapsSpacing,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
-    )
+    com.nuvio.app.core.ui.HomeCaps(text, color, size, modifier)
 }
 
 /** A white line under a lit tab or button. */
@@ -172,8 +164,6 @@ internal fun HomeTonightScreen(
             .fillMaxSize()
             .background(HomeTonightBackground),
     ) {
-        // Everything above and below the cards has a fixed height, so the cards take what is left and nothing moves.
-        val artHeight = (maxHeight - HomeTonightFixedHeight).coerceIn(160.dp, 340.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -232,50 +222,30 @@ internal fun HomeTonightScreen(
                 }
                 .padding(start = HomeTonightSide, end = HomeTonightSide, top = 52.dp, bottom = 40.dp),
         ) {
-            // HOME / WHAT TO WATCH and the clock.
-            Row(modifier = Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    TonightCaps("Home", HomeStyle.Soft, 17.sp)
-                    Text("/", fontSize = 17.sp, color = HomeStyle.Dim)
-                    TonightCaps("What to watch", HomeStyle.Ink, 17.sp)
-                }
-                ShelfClock(nowMinute = clock.minuteOfDay, hourSize = 44, minuteSize = 34, color = HomeStyle.Ink)
-            }
-            Text(
-                text = "Three for tonight",
-                fontSize = 56.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.02).em,
-                color = HomeStyle.Ink,
-                maxLines = 1,
-                modifier = Modifier.padding(top = 20.dp).height(72.dp),
-            )
-            // The bedtime is the first words of this line; Up from the tabs reaches it, Left and Right move it.
+            // The shared home frame's header: HOME / WHAT TO WATCH, the clock, the title, and the bedtime line
+            // (Up from the tabs reaches the bedtime; Left and Right move it).
             val bedLit = area == HomeTonightArea.Bed
-            Text(
-                text = HomeTonightRules.subline(
-                    bed = (if (bedLit) "◀ " else "") + clockLabel(settings.bedMinuteOfDay) + (if (bedLit) " ▶" else ""),
-                    filtering = bedtimeFilters,
-                    answers = answers,
-                ),
-                fontSize = 17.sp,
-                letterSpacing = HomeStyle.CapsSpacing,
-                color = if (bedLit) HomeStyle.Ink else HomeStyle.Soft,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .height(26.dp)
-                    .clickable { area = HomeTonightArea.Bed },
+            com.nuvio.app.core.ui.HomeFrameHeader(
+                crumbs = listOf("Home", "What to watch"),
+                title = "Three for tonight",
+                line = null,
+                lineContent = {
+                    com.nuvio.app.core.ui.HomeCaps(
+                        text = HomeTonightRules.subline(
+                            bed = (if (bedLit) "◀ " else "") + clockLabel(settings.bedMinuteOfDay) + (if (bedLit) " ▶" else ""),
+                            filtering = bedtimeFilters,
+                            answers = answers,
+                        ),
+                        color = if (bedLit) HomeStyle.Ink else HomeStyle.Soft,
+                        size = 17.sp,
+                        modifier = Modifier.clickable { area = HomeTonightArea.Bed },
+                    )
+                },
             )
             // Every way of choosing, as tabs.
             Row(
                 modifier = Modifier
-                    .padding(top = 28.dp)
+                    .padding(top = com.nuvio.app.core.ui.HomeFrame.UnderHeader)
                     .fillMaxWidth()
                     .height(40.dp)
                     .drawBehind {
@@ -298,9 +268,10 @@ internal fun HomeTonightScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(36.dp))
-            // The cards, or the held card's trailer in their place: a fixed box, so the buttons under it never move.
-            Box(modifier = Modifier.fillMaxWidth().height(artHeight + HomeTonightCardTextHeight)) {
+            // The cards, or the held card's trailer in their place. They take all the height the frame leaves, so the
+            // screen is filled to the buttons and nothing moves.
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 36.dp)) {
+                val artHeight = (maxHeight - HomeTonightCardTextHeight).coerceAtLeast(120.dp)
                 val showing = trailerOf
                 when {
                     showing != null -> Column {
@@ -308,7 +279,7 @@ internal fun HomeTonightScreen(
                         Spacer(Modifier.height(10.dp))
                         TonightTrailerFrame(
                             title = showing.title,
-                            modifier = Modifier.fillMaxWidth().height(artHeight + HomeTonightCardTextHeight - 32.dp),
+                            modifier = Modifier.fillMaxWidth().height(maxHeight - 32.dp),
                             onFinished = { trailerOf = null },
                             onReclaimFocus = { focus.requestFocusLogged() },
                         )
@@ -340,9 +311,10 @@ internal fun HomeTonightScreen(
                     }
                 }
             }
-            // The card's other actions, as capital words.
+            // The card's other actions, as capital words, then the key hints along the bottom: the shared frame's
+            // buttons row and hint line, as on every mode.
             Row(
-                modifier = Modifier.padding(top = 20.dp).height(36.dp),
+                modifier = Modifier.padding(top = 24.dp).height(54.dp),
                 horizontalArrangement = Arrangement.spacedBy(40.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -351,30 +323,24 @@ internal fun HomeTonightScreen(
                     text = "Details",
                     color = if (onControls && control == 0) HomeStyle.Ink else HomeStyle.Dim,
                     size = 14.sp,
-                    modifier = Modifier.height(36.dp).underline(onControls && control == 0)
-                        .clickable(enabled = lit != null) { lit?.let(onDetails) },
+                    modifier = Modifier.height(54.dp).underline(onControls && control == 0)
+                        .clickable(enabled = lit != null) { lit?.let(onDetails) }
+                        .padding(top = 18.dp),
                 )
                 TonightCaps(
                     text = if (reshuffleLeft) "Reshuffle · 1 left tonight" else "No reshuffles left tonight",
                     color = if (onControls && control == 1) HomeStyle.Ink else HomeStyle.Dim,
                     size = 14.sp,
-                    modifier = Modifier.height(36.dp).underline(onControls && control == 1)
-                        .clickable(enabled = reshuffleLeft) { onReshuffle() },
+                    modifier = Modifier.height(54.dp).underline(onControls && control == 1)
+                        .clickable(enabled = reshuffleLeft) { onReshuffle() }
+                        .padding(top = 18.dp),
                 )
             }
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(48.dp), modifier = Modifier.height(20.dp)) {
-                if (trailerOf != null) {
-                    TonightCaps("OK  Play", HomeStyle.Dim, 13.sp)
-                    TonightCaps("Back  The cards", HomeStyle.Dim, 13.sp)
-                } else {
-                    TonightCaps("OK  Play", HomeStyle.Dim, 13.sp)
-                    TonightCaps("Hold OK  Trailer", HomeStyle.Dim, 13.sp)
-                    TonightCaps("▲  Ways to choose", HomeStyle.Dim, 13.sp)
-                    TonightCaps("▼  Details", HomeStyle.Dim, 13.sp)
-                    TonightCaps("Back  Close", HomeStyle.Dim, 13.sp)
-                }
-            }
+            com.nuvio.app.core.ui.HomeHintLine(
+                hints = if (trailerOf != null) listOf("OK  Play", "Back  The cards")
+                else listOf("OK  Play", "Hold OK  Trailer", "▲  Ways to choose", "▼  Details", "Back  Close"),
+                modifier = Modifier.padding(top = com.nuvio.app.core.ui.HomeFrame.AboveHints),
+            )
         }
     }
 }
@@ -438,12 +404,6 @@ private fun HomeTonightCard(
 
 /** Room for a card's text under its picture: line 3, title 18 + 44, facts 8 + 20, why 10 + 48. */
 private val HomeTonightCardTextHeight = 151.dp
-
-/**
- * Everything on the screen but the cards' pictures: padding 52 + 40, header 52, title 20 + 72, line 8 + 26, tabs 28 + 40,
- * gap 36, the card text, buttons 20 + 36, and the hints 20 with room above them.
- */
-private val HomeTonightFixedHeight = 52.dp + 40.dp + 52.dp + 92.dp + 34.dp + 68.dp + 36.dp + HomeTonightCardTextHeight + 56.dp + 60.dp
 
 private val HomeTonightSide = 96.dp
 

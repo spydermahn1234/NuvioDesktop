@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -113,6 +114,12 @@ internal object HomeStyleBrowseRules {
             listOfNotNull(left, finish).joinToString(" · ")
         }
     }
+
+    /** Up to two initials of a name, for a tile with no picture: "ITV1 London" -> "IL", "Channel 4" -> "C4". */
+    fun initials(name: String): String =
+        name.split(Regex("[\\s_\\-]+")).filter { it.isNotBlank() }.take(2)
+            .joinToString("") { it.first().uppercase() }
+            .ifEmpty { "·" }
 
     fun typeLabel(type: String): String = when (type.lowercase()) {
         "movie" -> "FILM"
@@ -212,8 +219,37 @@ private fun HomeStyleTabs(
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            // The row fades out at an edge where more tabs wait, rather than cutting a word in half.
+            val tabScroll = rememberScrollState()
             Row(
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        val fade = 96.dp.toPx()
+                        if (tabScroll.canScrollForward) {
+                            drawRect(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    listOf(Color.Black, Color.Transparent),
+                                    startX = size.width - fade,
+                                    endX = size.width,
+                                ),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                        }
+                        if (tabScroll.canScrollBackward) {
+                            drawRect(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    listOf(Color.Transparent, Color.Black),
+                                    startX = 0f,
+                                    endX = fade,
+                                ),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                        }
+                    }
+                    .horizontalScroll(tabScroll),
                 horizontalArrangement = Arrangement.spacedBy(40.dp),
             ) {
                 tabs.forEach { tab ->
@@ -358,14 +394,17 @@ private fun HomeStylePosterTile(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
-            } else {
-                Text(
-                    text = item.name,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = HomeStyleInk.Soft,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+            } else if (!item.logo.isNullOrBlank()) {
+                // A channel or title with only a logo: the logo centred on the tile.
+                NuvioAsyncImage(
+                    model = item.logo,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxSize().padding(20.dp),
+                    contentScale = ContentScale.Fit,
                 )
+            } else {
+                // No art: its initials, centred; the name is said once, under the tile.
+                HomeStyleMonogram(item.name, Modifier.align(Alignment.Center))
             }
         }
         Box(Modifier.fillMaxWidth().height(2.dp).background(if (lit) HomeStyleInk.Ink else Color.Transparent))
@@ -381,13 +420,29 @@ private fun HomeStylePosterTile(
     }
 }
 
+/** A title's initials, large and light, for a tile with no picture. */
+@Composable
+private fun HomeStyleMonogram(name: String, modifier: Modifier = Modifier) {
+    Text(
+        text = HomeStyleBrowseRules.initials(name),
+        fontSize = 40.sp,
+        fontWeight = FontWeight.Light,
+        color = HomeStyleInk.Dim,
+        modifier = modifier,
+    )
+}
+
 @Composable
 private fun HomeStyleHints(hints: List<String>, position: String) {
-    Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The shared frame's hint line, with the position mirrored at the right.
+    Row(
+        Modifier.fillMaxWidth().padding(top = com.nuvio.app.core.ui.HomeFrame.AboveHints).height(com.nuvio.app.core.ui.HomeFrame.HintLine),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-            hints.forEach { Caps(it, HomeStyleInk.Dim, 13.sp) }
+            hints.forEach { com.nuvio.app.core.ui.HomeCaps(it, HomeStyleInk.Dim, 13.sp) }
         }
-        Caps(position, HomeStyleInk.Dim, 13.sp)
+        com.nuvio.app.core.ui.HomeCaps(position, HomeStyleInk.Dim, 13.sp)
     }
 }
 
@@ -438,10 +493,19 @@ internal fun HomeStyleLibrary(
             .fillMaxSize()
             .background(HomeStyleInk.Page)
             .homeStyleArrowFocus()
-            .padding(start = 96.dp, end = 96.dp, top = topPadding, bottom = 40.dp),
+            .padding(start = com.nuvio.app.core.ui.HomeFrame.Side, end = com.nuvio.app.core.ui.HomeFrame.Side, top = com.nuvio.app.core.ui.HomeFrame.Top, bottom = com.nuvio.app.core.ui.HomeFrame.Bottom),
     ) {
-        HomeStyleHeader(listOf("Library", selected?.label ?: "Library"), nowMinute)
-        Spacer(Modifier.height(24.dp))
+        // fork:home-style frame - the shared header in the same place as every other home-look screen.
+        com.nuvio.app.core.ui.HomeFrameHeader(
+            crumbs = listOf("Library"),
+            title = selected?.label ?: "Library",
+            line = when {
+                isLoading -> "Loading"
+                selected?.key == CONTINUE_TAB -> "${continueWatching.size} to carry on with"
+                else -> "${shownSections.firstOrNull { it.key == selected?.key }?.items?.size ?: 0} titles"
+            },
+        )
+        Spacer(Modifier.height(com.nuvio.app.core.ui.HomeFrame.UnderHeader))
         if (filterBar != null) {
             filterBar()
             Spacer(Modifier.height(20.dp))
@@ -551,22 +615,15 @@ internal fun HomeStyleSearch(
             .fillMaxSize()
             .background(HomeStyleInk.Page)
             .homeStyleArrowFocus()
-            .padding(start = 96.dp, end = 96.dp, top = topPadding, bottom = 40.dp),
+            .padding(start = com.nuvio.app.core.ui.HomeFrame.Side, end = com.nuvio.app.core.ui.HomeFrame.Side, top = com.nuvio.app.core.ui.HomeFrame.Top, bottom = com.nuvio.app.core.ui.HomeFrame.Bottom),
     ) {
-        HomeStyleHeader(listOf("Search"), nowMinute)
-        Spacer(Modifier.height(28.dp))
-        Caps("Results for", HomeStyleInk.Dim, 13.sp)
-        Text(
-            text = query,
-            fontSize = 64.sp,
-            lineHeight = 72.sp,
-            fontWeight = FontWeight.Light,
-            color = HomeStyleInk.Ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
+        // fork:home-style frame - the query is the title of the shared header.
+        com.nuvio.app.core.ui.HomeFrameHeader(
+            crumbs = listOf("Search"),
+            title = query,
+            line = if (isLoading && top == null) "Searching" else "${HomeStyleBrowseRules.allItems(shownSections).size} results",
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(com.nuvio.app.core.ui.HomeFrame.UnderHeader))
         if (top == null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(HomeStyleInk.Rule))
             HomeStyleMessage(
@@ -580,6 +637,21 @@ internal fun HomeStyleSearch(
             Column(Modifier.width(440.dp)) {
                 Caps("Top result", HomeStyleInk.Dim, 13.sp)
                 Spacer(Modifier.height(14.dp))
+                // The top result's picture, 16:9, so the column is not a few words over an empty space.
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(HomeStyleInk.Tile)) {
+                    val art = top.banner ?: top.landscapePoster ?: top.poster ?: top.logo
+                    if (!art.isNullOrBlank()) {
+                        NuvioAsyncImage(
+                            model = art,
+                            contentDescription = top.name,
+                            modifier = Modifier.fillMaxSize().then(if (art == top.logo) Modifier.padding(32.dp) else Modifier),
+                            contentScale = if (art == top.logo) ContentScale.Fit else ContentScale.Crop,
+                        )
+                    } else {
+                        HomeStyleMonogram(top.name, Modifier.align(Alignment.Center))
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
                 Text(
                     text = top.name,
                     fontSize = 44.sp,

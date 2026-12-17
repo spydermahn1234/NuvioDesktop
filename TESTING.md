@@ -23,6 +23,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Home look: one frame for every screen (Dec 17)
+
+- [ ] (must) Go from What to watch to Three Questions, Knockout and Settings: the crumbs, clock, big title and the line under it sit in exactly the same place on each, and the key hints sit at the very bottom
+- [ ] Buttons on the What to watch screens say only the words (PLAY NOW, not OK PLAY NOW); the keys are said once, in the hint line, and the arrows sit level with the words
+- [ ] (must) The source picker over a details page: nothing of the details page shows through (no second DETAILS crumb or logo), and "Still searching" is a thin line of capitals, not a rounded chip
+- [ ] Search: the words you typed are the big title, a long row of tabs fades out at the right edge instead of cutting a word, the Top result has a picture, and a Live TV channel with no picture shows its initials once with its name under it
+- [ ] Search with the home look: the search bar at the top is square and black with a white line, not the rounded pill
+- [ ] Settings: the menu screen's title is the category you are on; a page fills the width to both margins, and its title stays put when you scroll
+- [ ] Settings → Addons: the table, filters, Order box and buttons are square and black, the heading is in capitals and the bins are grey, not pink
+
 ## Home look: the small leftovers (Dec 17)
 
 - [ ] (must) Open a dialog with a main button (for example, a confirm in Settings): the button is white with black text, nothing purple

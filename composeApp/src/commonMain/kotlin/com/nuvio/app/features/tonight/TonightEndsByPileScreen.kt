@@ -163,7 +163,7 @@ internal fun TonightEndsByView(
             Text("best fit first", color = TextDim, fontSize = 15.sp)
         }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (home) com.nuvio.app.core.ui.HomeFrame.UnderHeader else 20.dp))
         // The rows fill the page (user, Nov 12: it stopped after six), and the wheel runs down them.
         BoxWithConstraints(
             modifier = Modifier
@@ -285,7 +285,7 @@ internal fun TonightEndsByView(
                 modifier = Modifier.offset(y = rowsTop + rowsHeight + 8.dp).height(20.dp),
             )
         }
-        TonightControls(hint = "▲▼ or the wheel choose · OK plays · ◀ ▶ moves bedtime") {
+        TonightControls(hint = if (home) "▲ ▼ Choose · OK Play it · ◀ ▶ Bedtime · Back The cards" else "▲▼ or the wheel choose · OK plays · ◀ ▶ moves bedtime") {
             TonightBackPill(onBack = onBack)
             GlassPill("◀ Bed earlier", selected = false, accent = accent, pill = true, onClick = { TonightSettingsRepository.nudgeBedtime(-1) })
             GlassPill("Bed later ▶", selected = false, accent = accent, pill = true, onClick = { TonightSettingsRepository.nudgeBedtime(1) })
@@ -440,11 +440,14 @@ internal fun TonightPileView(
                 title = "The Pile",
                 line = if (pile.isEmpty()) "Nothing on the pile" else "${pile.size} thing${if (pile.size == 1) "" else "s"} you meant to watch · ${selected + 1} of ${pile.size}",
             )
-            Spacer(Modifier.height(30.dp))
-            Row(modifier = Modifier.fillMaxWidth().height(333.dp), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+            HomeModeBody {
+            // The chosen title takes what the strip under it leaves (30 gap, picture 110 + 3, name 8 + 24, wait 4 + 16).
+            val bigHeight = (maxHeight - 195.dp).coerceAtLeast(140.dp)
+            Column {
+            Row(modifier = Modifier.fillMaxWidth().height(bigHeight), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
                 HomeWidePicture(
                     url = current?.title?.let { it.backdrop ?: it.poster },
-                    height = 330.dp,
+                    height = bigHeight - 3.dp,
                     lit = onControl == null && current != null,
                     emptyText = if (pile.isNotEmpty()) "" else if (loading) "Still gathering tonight's titles…" else "Nothing on the pile: everything you added has been started.",
                     modifier = Modifier.weight(1.2f).clickable(enabled = current != null) { current?.let { onPlay(it.title) } },
@@ -463,7 +466,7 @@ internal fun TonightPileView(
             }
             Spacer(Modifier.height(30.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().weight(1f).wheelSteps { step -> onControl = null; move(step) },
+                modifier = Modifier.fillMaxWidth().wheelSteps { step -> onControl = null; move(step) },
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
             ) {
                 for (i in 1..4) {
@@ -480,9 +483,11 @@ internal fun TonightPileView(
                     }
                 }
             }
+            }
+            }
             TonightControls(
                 hint = if (confirming) "OK again lets it go for good · Back keeps it"
-                else "◀ ▶ through the pile · OK finally watch it · ▼ to these buttons",
+                else "◀ ▶ Through the pile · OK Finally watch it · ▼ The buttons · Back The cards",
                 hintColor = if (confirming) Color.White else TextFaint,
             ) {
                 // In the order the arrows walk them: Back, then play, then let go.

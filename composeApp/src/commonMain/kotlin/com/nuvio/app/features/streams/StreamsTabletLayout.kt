@@ -396,6 +396,20 @@ private fun ActiveScrapersStatusBlock(
     val activeScrapers = remember(groups) {
         groups.filter { it.isLoading }.map { it.addonName }.distinct()
     }
+    // fork:picker home-style - one line of spaced capitals that keeps its height when nothing is searching, so
+    // the list under it never jumps when a scraper finishes.
+    if (LocalStreamCardStyle.current == StreamCardStyle.Home) {
+        Box(modifier = modifier.fillMaxWidth().padding(top = 14.dp).height(22.dp), contentAlignment = Alignment.CenterStart) {
+            if (activeScrapers.isNotEmpty()) {
+                com.nuvio.app.core.ui.HomeCaps(
+                    text = "Still searching · " + activeScrapers.joinToString(" · "),
+                    color = com.nuvio.app.core.ui.HomeStyle.Dim,
+                    size = 13.sp,
+                )
+            }
+        }
+        return
+    }
     if (activeScrapers.isEmpty()) return
 
     Column(

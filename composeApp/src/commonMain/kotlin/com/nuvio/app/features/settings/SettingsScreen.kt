@@ -1873,7 +1873,7 @@ private fun TabletSettingsScreen(
                         .background(settingsColumnGuideBrush(horizontal = true)),
                 )
             }
-            Row(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = if (homeStyle) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxSize()) {
             if (!homeStyle) Box(
                 modifier = Modifier
                     .width(DesktopSettingsSidebarWidth)
@@ -2043,16 +2043,13 @@ private fun TabletSettingsScreen(
                                 .nestedScroll(rootSearchRevealConnection),
                             contentPadding = if (homeStyle) {
                                 // The menu screen uses the full width; a page's rows stop at a readable width.
-                                val pageEnd = if (page == SettingsPage.Root) {
-                                    HomeSettingsSideMargin
-                                } else {
-                                    max(HomeSettingsSideMargin, mainColumnWidth - HomeSettingsSideMargin - HomeSettingsPageMaxWidth)
-                                }
+                                // fork:home-style frame - rows run margin to margin, so a page is balanced, not
+                                // stopped two thirds across.
                                 PaddingValues(
                                     start = HomeSettingsSideMargin,
-                                    top = 36.dp,
-                                    end = pageEnd,
-                                    bottom = 40.dp + bottomOverlayPadding,
+                                    top = com.nuvio.app.core.ui.HomeFrame.UnderHeader,
+                                    end = HomeSettingsSideMargin,
+                                    bottom = 24.dp + bottomOverlayPadding,
                                 )
                             } else {
                                 PaddingValues(
@@ -2066,10 +2063,9 @@ private fun TabletSettingsScreen(
                         ) {
                 // Sub-pages keep their title but no back control: the sidebar already shows the
                 // parent category unfolded with this page marked current, and is the way back.
-                if (homeStyle && page != SettingsPage.Root && settingsSearchQuery.isBlank()) {
-                    item {
-                        HomeSettingsPageTitle(stringResource(page.titleRes))
-                    }
+                // fork:home-style frame - in the home look the page's title is in the fixed header above.
+                if (homeStyle) {
+                    // no title row
                 } else if (page.desktopBackPage() != null) {
                     item {
                         TabletPageHeader(
@@ -2488,6 +2484,17 @@ private fun TabletSettingsScreen(
                 }
             }
         }
+            // fork:home-style frame - the hint line, pinned at the foot like on every home-look screen.
+            if (homeStyle) {
+                HomeSettingsHintLine(
+                    onMenu = page == SettingsPage.Root && settingsSearchQuery.isBlank(),
+                    modifier = Modifier.padding(
+                        start = HomeSettingsSideMargin,
+                        end = HomeSettingsSideMargin,
+                        bottom = com.nuvio.app.core.ui.HomeFrame.Bottom,
+                    ),
+                )
+            }
     }
     }
 }

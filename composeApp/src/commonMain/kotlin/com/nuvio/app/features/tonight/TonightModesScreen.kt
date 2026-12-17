@@ -267,10 +267,12 @@ internal fun TonightCoinTossView(
                     ?: if (loading) "Still gathering tonight's titles…" else "That's everything that fits tonight.",
                 line = "Toss ${vetoes.size + 1}" + (current?.let { " · " + it.tonightMetaLine(clock, minutesUntilBed) } ?: ""),
             )
-            Spacer(Modifier.height(30.dp))
-            Row(modifier = Modifier.fillMaxWidth().height(500.dp), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+            HomeModeBody {
+            // The picture takes the height left after the countdown under it (14 + 20 + 10 + 3).
+            val pictureHeight = (maxHeight - 50.dp).coerceAtLeast(120.dp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    HomeWidePicture(url = current?.let { it.backdrop ?: it.poster }, height = 400.dp, lit = false)
+                    HomeWidePicture(url = current?.let { it.backdrop ?: it.poster }, height = pictureHeight, lit = false)
                     Row(modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(20.dp)) {
                         TonightHomeCaps(
                             if (paused) "Countdown held" else "Do nothing and it plays",
@@ -310,7 +312,8 @@ internal fun TonightCoinTossView(
                     }
                 }
             }
-            TonightControls(hint = "◀ toss again · OK plays · ▲ holds · ▼ opens the detail page · Back returns to the cards") {
+            }
+            TonightControls(hint = "OK Play now · ◀ Toss again · ▲ Hold the clock · ▼ Details · Back The cards") {
                 GlassPill("OK Play now", selected = true, accent = accent, onClick = { current?.let(onPlay) }, enabled = current != null, pill = true)
                 GlassPill("◀ Toss again", selected = false, accent = accent, onClick = ::veto, enabled = current != null, pill = true)
                 GlassPill(if (paused) "▲ Start the clock" else "▲ Hold the clock", selected = false, accent = accent, onClick = { paused = !paused }, enabled = current != null, pill = true)
@@ -541,8 +544,9 @@ internal fun TonightKnockoutView(
                     },
                     line = if (champion != null) "The last one standing plays" else "Keep one of each pair · the last one standing plays",
                 )
-                Spacer(Modifier.height(30.dp))
-                Box(modifier = Modifier.fillMaxWidth().height(500.dp)) {
+                HomeModeBody {
+                    // The pictures take the height left after their words (18 + 20 + 6 + 44 + 8 + 20).
+                    val pictureHeight = (maxHeight - 116.dp).coerceAtLeast(120.dp)
                     when {
                         bracket.entrants.size < 2 -> Text(
                             if (loading) "Still gathering tonight's titles…" else "Knockout needs at least two titles that fit tonight.",
@@ -551,7 +555,7 @@ internal fun TonightKnockoutView(
                         )
                         champion != null -> Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
                             HomeWidePicture(
-                                url = champion.backdrop ?: champion.poster, height = 380.dp, lit = true,
+                                url = champion.backdrop ?: champion.poster, height = maxHeight - 3.dp, lit = true,
                                 modifier = Modifier.weight(1f).clickable { onPlay(champion) },
                             )
                             Column(modifier = Modifier.width(420.dp)) {
@@ -569,7 +573,7 @@ internal fun TonightKnockoutView(
                                 Spacer(Modifier.height(10.dp))
                                 TonightTrailerFrame(
                                     title = tasted,
-                                    modifier = Modifier.fillMaxWidth().height(440.dp),
+                                    modifier = Modifier.fillMaxWidth().height(maxHeight - 32.dp),
                                     limitMs = 20_000L,
                                     onFinished = { tasting = if (side == 0) 1 else null },
                                     onReclaimFocus = { focus.requestFocusLogged() },
@@ -581,7 +585,7 @@ internal fun TonightKnockoutView(
                                 if (index == 1) {
                                     Text(
                                         "vs", color = com.nuvio.app.core.ui.HomeStyle.Dim, fontSize = 40.sp, fontWeight = FontWeight.Light,
-                                        textAlign = TextAlign.Center, modifier = Modifier.width(120.dp).padding(top = 140.dp),
+                                        textAlign = TextAlign.Center, modifier = Modifier.width(120.dp).padding(top = pictureHeight / 2 - 26.dp),
                                     )
                                 }
                                 Column(
@@ -589,7 +593,7 @@ internal fun TonightKnockoutView(
                                         .weight(1f)
                                         .clickable { bracket = bracket.keep(left = index == 0) },
                                 ) {
-                                    HomeWidePicture(url = title.backdrop ?: title.poster, height = 320.dp, lit = false)
+                                    HomeWidePicture(url = title.backdrop ?: title.poster, height = pictureHeight, lit = false)
                                     TonightHomeCaps(if (index == 0) "◀ Keep" else "Keep ▶", com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.padding(top = 18.dp).height(20.dp))
                                     Text(title.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp).height(44.dp))
                                     TonightHomeCaps(title.tonightMetaLine(clock, minutesUntilBed), com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.padding(top = 8.dp))
@@ -599,9 +603,9 @@ internal fun TonightKnockoutView(
                     }
                 }
                 TonightControls(
-                    hint = if (champion != null) "OK plays now · Back undoes the final"
-                    else if (tasting != null) "◀ ▶ keep one · ▼ next taste · Back stops the tastes"
-                    else "◀ ▶ keep one · ▼ a 20 second taste of each · Back undoes the last pick",
+                    hint = if (champion != null) "OK Play now · Back Undo the final"
+                    else if (tasting != null) "◀ ▶ Keep one · ▼ Next taste · Back Stop the tastes"
+                    else "◀ ▶ Keep one · ▼ A 20 second taste of each · Back Undo the last pick",
                 ) {
                     if (champion != null) {
                         GlassPill("OK Play now", selected = true, accent = accent, pill = true, onClick = { onPlay(champion) })

@@ -34,6 +34,9 @@ import com.nuvio.app.core.ui.nuvio
 /** Height of [TonightControls], for screens that size their content from what is left. */
 internal val TonightControlsHeight = 149.dp
 
+/** Height of [TonightControls] in the home look: the buttons (24 + 54) and the hint line (30 + 20). */
+internal val HomeControlsHeight = 128.dp
+
 /**
  * The strip under a screen's content: [hint] centred between two fading rules, a separator, then [buttons] centred
  * beneath it. Fixed height whatever it holds.
@@ -48,18 +51,19 @@ internal fun TonightControls(
     // fork:home-style tonight: the buttons as capital words from the left, then the hint as one capital line under
     // them, as on the home screen. Same height, so nothing above moves.
     if (LocalTonightHome.current) {
-        Column(modifier = modifier.fillMaxWidth().height(TonightControlsHeight)) {
+        // The buttons are words only; the keys are said once, in the hint line pinned along the bottom (the shared
+        // home frame's hint line, 30 under the buttons).
+        Column(modifier = modifier.fillMaxWidth().height(HomeControlsHeight)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(54.dp),
                 horizontalArrangement = Arrangement.spacedBy(40.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = buttons,
             )
-            TonightHomeCaps(
-                hint,
-                if (hintColor == TextFaint) com.nuvio.app.core.ui.HomeStyle.Dim else com.nuvio.app.core.ui.HomeStyle.Ink,
-                13.sp,
-                Modifier.padding(top = 30.dp).height(20.dp),
+            com.nuvio.app.core.ui.HomeHintLine(
+                hints = com.nuvio.app.core.ui.HomeFrameRules.hints(hint),
+                modifier = Modifier.padding(top = com.nuvio.app.core.ui.HomeFrame.AboveHints),
+                color = if (hintColor == TextFaint) com.nuvio.app.core.ui.HomeStyle.Dim else com.nuvio.app.core.ui.HomeStyle.Ink,
             )
         }
         return
