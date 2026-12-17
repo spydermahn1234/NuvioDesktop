@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -321,7 +323,7 @@ private fun ContextMenuRow(
         targetValue = when {
             !enabled -> Color.White.copy(alpha = 0.26f)
             action.isDestructive -> MaterialTheme.nuvio.colors.danger
-            highlighted -> MaterialTheme.colorScheme.primary
+            highlighted -> Color.White // fork:home-style menus - white, not the accent
             else -> Color.White.copy(alpha = 0.76f)
         },
         animationSpec = tween(100),
@@ -336,10 +338,8 @@ private fun ContextMenuRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (tv) TvMenuRowHeight else ContextMenuRowHeight)
-            .background(
-                color = rowBackground,
-                shape = RoundedCornerShape(if (tv) 14.dp else 7.dp),
-            )
+            // fork:home-style menus - a square highlight across the whole row.
+            .background(color = rowBackground)
             // Hovering moves keyboard focus too, so arrow keys continue from under the pointer
             // and only one row is ever lit.
             .pointerInput(enabled) {
@@ -367,20 +367,30 @@ private fun ContextMenuRow(
             .secondaryClick(onSecondaryClick?.takeIf { enabled })
             .padding(horizontal = if (tv) 18.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        // TV-style menus: a settings sheet's rows, icon and label centred together, larger.
-        horizontalArrangement = if (tv) Arrangement.Center else Arrangement.Start,
+        // fork:home-style menus - TV-style menus (keyboard or pad) are the home's list: large light words
+        // from the left, no icon. The mouse menu keeps its icons, small.
+        horizontalArrangement = Arrangement.Start,
     ) {
-        Icon(
-            imageVector = action.icon,
-            contentDescription = null,
-            modifier = Modifier.size(if (tv) 22.dp else 18.dp),
-            tint = iconTint,
-        )
+        if (!tv) {
+            Icon(
+                imageVector = action.icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = iconTint,
+            )
+        }
         Text(
             text = action.label,
-            modifier = Modifier.padding(start = if (tv) 14.dp else 11.dp, end = 6.dp),
-            color = labelColor,
-            style = if (tv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(start = if (tv) 4.dp else 11.dp, end = 6.dp),
+            color = if (tv && enabled && !action.isDestructive && !highlighted) Color.White.copy(alpha = 0.72f) else labelColor,
+            style = if (tv) {
+                MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Light,
+                )
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -443,19 +453,16 @@ internal fun NuvioGlassMenuSurface(
     shape: Shape = ContextMenuShape,
     content: @Composable () -> Unit,
 ) {
-    // A menu the keyboard or a pad opened is the TV sheet, rounder (see CursorMenuPositionProvider).
-    val keyboardOpened = remember { KeyboardInputMode.active }
-    @Suppress("NAME_SHADOWING")
-    val shape = if (keyboardOpened) TvMenuShape else shape
-    val colors = MaterialTheme.nuvio.colors
+    // fork:home-style menus - a square true-black panel with a hairline edge and a white line on top,
+    // as on the home screen, from the mouse and from the keyboard; [shape] stays for upstream's callers.
+    val square = androidx.compose.ui.graphics.RectangleShape
     Surface(
         modifier = modifier
-            .shadow(elevation = 16.dp, shape = shape, clip = false)
-            // No clip around the edge (see NuvioDialogSurface); Surface clips the content.
-            .background(nuvioBackdropBrush(NuvioGlass.night(colors.background, colors.accent), NuvioBackdropDirection.Vertical), shape)
-            .ditheredBackground(NuvioGlass.Fill, shape)
-            .border(width = 1.dp, brush = NuvioGlass.Edge, shape = shape),
-        shape = shape,
+            .shadow(elevation = 16.dp, shape = square, clip = false)
+            .background(HomeStyle.Panel, square)
+            .border(width = 1.dp, color = HomeStyle.Rule, shape = square)
+            .homeTopLine(),
+        shape = square,
         color = Color.Transparent,
         contentColor = Color.White,
         content = content,
@@ -465,9 +472,9 @@ internal fun NuvioGlassMenuSurface(
 internal val ContextMenuShape = RoundedCornerShape(12.dp)
 /** A menu opened from the keyboard or a pad (the TV sheet) takes this rounder panel. */
 internal val TvMenuShape = RoundedCornerShape(24.dp)
-private val TvMenuMinWidth = 340.dp
+private val TvMenuMinWidth = 420.dp // fork:home-style menus
 private val TvMenuMaxWidth = 480.dp
-private val TvMenuRowHeight = 52.dp
+private val TvMenuRowHeight = 60.dp // fork:home-style menus - the home list's taller rows
 private val ContextMenuMinWidth = 220.dp
 private val ContextMenuMaxWidth = 380.dp
 internal val ContextMenuRowHeight = 38.dp

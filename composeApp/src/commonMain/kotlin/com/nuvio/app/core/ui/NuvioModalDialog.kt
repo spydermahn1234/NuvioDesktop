@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -49,12 +50,14 @@ fun NuvioDialogSurface(
     shape: Shape = RoundedCornerShape(DIALOG_CORNER),
     content: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.nuvio.colors
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         UiMotion.markBusy(150L)
         entrance.animateTo(1f, tween(durationMillis = 150, easing = FastOutSlowInEasing))
     }
+    // fork:home-style menus - every dialog on this branch is a square true-black panel with a white
+    // line on top, as on the home screen. [shape] stays in the signature for upstream's callers.
+    val square = androidx.compose.ui.graphics.RectangleShape
     Surface(
         modifier = modifier
             .graphicsLayer {
@@ -64,26 +67,15 @@ fun NuvioDialogSurface(
                 scaleX = s
                 scaleY = s
             }
-            .shadow(elevation = 32.dp, shape = shape, clip = false)
-            // A dark top-to-bottom ramp rather than one flat fill. An earlier attempt at this was
-            // reverted for banding — a ~5% sheen crosses too few 8-bit levels to look continuous —
-            // so the ramp is both wider and dithered now. Both halves matter: read the notes on
-            // [nuvioBackdropBrush] before narrowing either.
-            // The settings glass on the settings sky's night blue: a modal floats over busy
-            // content, so it needs an opaque base, and this one is the colour the glass cards are
-            // seen against, which the old grey ramp was not.
-            // Fill and edge each drawn in the shape, with no clip around them: a clip is not
-            // anti-aliased here, and with the edge drawn inside one the corners stair-stepped.
-            // Surface still clips the content to [shape], inside all of this.
-            .background(nuvioBackdropBrush(NuvioGlass.night(colors.background, colors.accent), NuvioBackdropDirection.Vertical), shape)
-            .ditheredBackground(NuvioGlass.Fill, shape)
-            .border(width = 1.dp, brush = NuvioGlass.Edge, shape = shape),
-        shape = shape,
-        // The gradient above is the fill; Surface only carries shape + content colour from here.
+            .shadow(elevation = 32.dp, shape = square, clip = false)
+            .background(HomeStyle.Panel, square)
+            .homeTopLine(),
+        shape = square,
         color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        content = content,
-    )
+        contentColor = Color.White,
+    ) {
+        HomeDialogTheme(content)
+    }
 }
 
 /**
@@ -127,11 +119,14 @@ fun NuvioModalDialog(
                 modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
+                // fork:home-style menus - the home's light title.
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary,
+                    fontSize = 28.sp,
+                    lineHeight = 34.sp,
+                    fontWeight = FontWeight.Light,
+                    color = HomeStyle.Ink,
                 )
                 subtitle?.takeIf { it.isNotBlank() }?.let {
                     Text(
@@ -245,9 +240,12 @@ fun NuvioAlertDialog(
 @Composable
 private fun ProvideDialogTitleStyle(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(
+        // fork:home-style menus - the home's light title.
         androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.nuvio.colors.textPrimary,
+            fontSize = 28.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Light,
+            color = HomeStyle.Ink,
         ),
         content = content,
     )
@@ -259,8 +257,9 @@ private fun DialogHairline() {
         modifier = Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(NuvioGlass.EdgeColor),
+            .background(HomeStyle.Rule),
     )
 }
 
-private val DIALOG_CORNER = 20.dp
+// fork:home-style menus - square, like the home screen.
+private val DIALOG_CORNER = 0.dp

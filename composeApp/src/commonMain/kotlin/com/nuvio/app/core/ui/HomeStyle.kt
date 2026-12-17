@@ -1,0 +1,62 @@
+package com.nuvio.app.core.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+
+// fork:home-style menus - menus, dialogs and messages in the home screen's look (mockup "Nuvio
+// home-style screens", Menus, dialogs and messages, Dec 17 2026): square black panels with a white
+// line on top, light type, white instead of the accent, and no rounded corners or glass.
+
+/** The home style's colours, shared by the dialogs, menus and messages. */
+object HomeStyle {
+    val Ink = Color.White
+    val Soft = Color.White.copy(alpha = 0.78f)
+    val Dim = Color.White.copy(alpha = 0.6f)
+    val Rule = Color.White.copy(alpha = 0.14f)
+    val Focus = Color.White.copy(alpha = 0.10f)
+
+    /**
+     * True black, not a near-black grey: on the HTPC's VRR OLED, large near-black greys flicker when
+     * hover redraws make the frame rate uneven (see StreamPickerFrame), and a switched-off pixel cannot.
+     */
+    val Panel = Color.Black
+
+    /** The letter spacing of the home screen's capital labels. */
+    val CapsSpacing = 0.28.em
+}
+
+/** The white line along the top of a home-style panel. */
+fun Modifier.homeTopLine(): Modifier = drawWithContent {
+    drawContent()
+    drawRect(Color.White, size = Size(size.width, 2.dp.toPx()))
+}
+
+/**
+ * Inside a home-style dialog: the accent becomes white, so Material buttons, switches and text buttons
+ * in the dialog draw white (a filled button white with black text) as the home screen does, and button
+ * labels get a little letter spacing.
+ */
+@Composable
+fun HomeDialogTheme(content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    MaterialTheme(
+        colorScheme = scheme.copy(
+            primary = Color.White,
+            onPrimary = Color.Black,
+            primaryContainer = Color.White.copy(alpha = 0.16f),
+            onPrimaryContainer = Color.White,
+        ),
+        typography = type.copy(
+            labelLarge = type.labelLarge.copy(letterSpacing = 0.12.em),
+        ),
+        shapes = MaterialTheme.shapes,
+        content = content,
+    )
+}

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -607,38 +608,50 @@ fun NuvioToastHost(
                 ),
             contentAlignment = if (isTopEnd) Alignment.TopEnd else Alignment.TopCenter,
         ) {
+            // fork:home-style menus - a square black note with a white bar at its left and the title in the
+            // home's spaced capitals.
             Surface(
                 modifier = Modifier.widthIn(max = 560.dp),
-                shape = RoundedCornerShape(NuvioTokens.Radius.xl),
-                color = tokens.colors.surfacePopover,
-                tonalElevation = tokens.elevation.raised,
+                shape = androidx.compose.ui.graphics.RectangleShape,
+                color = HomeStyle.Panel,
+                tonalElevation = 0.dp,
                 shadowElevation = tokens.elevation.overlay,
             ) {
+              Row(
+                  modifier = Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+              ) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(HomeStyle.Ink),
+                )
                 Column(
                     modifier = Modifier.padding(
-                        horizontal = NuvioTokens.Space.s16,
-                        vertical = NuvioTokens.Space.s12,
+                        horizontal = NuvioTokens.Space.s16 + NuvioTokens.Space.s4,
+                        vertical = NuvioTokens.Space.s16,
                     ),
                 ) {
                     currentToast.title?.let { title ->
                         Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = tokens.colors.textPrimary,
-                            fontWeight = FontWeight.Bold,
+                            text = title.uppercase(),
+                            style = MaterialTheme.typography.labelLarge,
+                            letterSpacing = HomeStyle.CapsSpacing,
+                            color = HomeStyle.Ink,
                         )
-                        Spacer(modifier = Modifier.height(NuvioTokens.Space.s4))
+                        Spacer(modifier = Modifier.height(NuvioTokens.Space.s4 + NuvioTokens.Space.s2))
                     }
                     Text(
                         text = currentToast.message,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (currentToast.title == null) {
-                            tokens.colors.textPrimary
+                            HomeStyle.Ink
                         } else {
-                            tokens.colors.textMuted
+                            HomeStyle.Soft
                         },
                     )
                 }
+              }
             }
         }
     }

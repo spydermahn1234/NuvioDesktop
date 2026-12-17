@@ -23,6 +23,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Menus, dialogs and messages in the home screen's look (Dec 17)
+
+- [ ] (must) Hold OK on a Continue watching card: the menu is a square black panel with a white line on top and large light words, and each choice still works
+- [ ] A confirm dialog (for example, Remove from Continue watching) is square and black with white buttons, and Back closes it
+- [ ] A short message (for example, after Mark as watched) shows as a black note with a white bar at its left
+
 ## Sources picker in the home screen's look (Dec 16)
 
 Open a title's sources from Home (for example, Continue watching), then from a title's details page.
