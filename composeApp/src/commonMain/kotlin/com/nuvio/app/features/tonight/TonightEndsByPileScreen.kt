@@ -13,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
-import com.nuvio.app.core.ui.smoothRoundClip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,10 +52,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.smoothBorder
 import com.nuvio.app.features.discover.DiscoverRecommendationsRepository
 import kotlin.math.absoluteValue
 
@@ -87,7 +86,9 @@ internal fun TonightEndsByView(
     onPlay: (TonightTitle) -> Unit,
     onBack: () -> Unit,
 ) {
-    val accent = MaterialTheme.nuvio.colors.accent
+    val home = LocalTonightHome.current
+    // fork:home-style tonight: white in place of the accent, as on the home screen.
+    val accent = if (home) Color.White else MaterialTheme.nuvio.colors.accent
     val rows = remember(titles, minutesUntilBed) { tonightEndsByRows(titles, taste, minutesUntilBed) }
     var selected by remember { mutableIntStateOf(0) }
     if (selected > rows.lastIndex) selected = rows.lastIndex.coerceAtLeast(0)
@@ -140,8 +141,15 @@ internal fun TonightEndsByView(
                 }
                 true
             }
-            .padding(horizontal = Side, vertical = 36.dp),
+            .then(if (home) Modifier.padding(start = HomeSide, end = HomeSide, top = 52.dp, bottom = 40.dp) else Modifier.padding(horizontal = Side, vertical = 36.dp)),
     ) {
+        if (home) {
+            HomeModeHeader(
+                mode = "Ends by",
+                title = "It's ${clockLabel(clock.minuteOfDay)}. Bed at ${clockLabel(settings.bedMinuteOfDay)}.",
+                line = "Best fit first · ${rows.count { it.fits }} titles fit · ◀ ▶ moves bedtime",
+            )
+        } else {
         Text("ENDS BY", color = TextDim, fontSize = 15.sp, letterSpacing = 2.sp, modifier = Modifier.height(22.dp))
         Row(modifier = Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -153,6 +161,7 @@ internal fun TonightEndsByView(
                 color = Color.White, fontSize = 46.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
             )
             Text("best fit first", color = TextDim, fontSize = 15.sp)
+        }
         }
         Spacer(Modifier.height(20.dp))
         // The rows fill the page (user, Nov 12: it stopped after six), and the wheel runs down them.
@@ -213,7 +222,18 @@ internal fun TonightEndsByView(
                             .fillMaxSize()
                             .graphicsLayer { alpha = if (row.fits) 1f else 0.45f }
                             .smoothRoundClip(14.dp)
-                            .then(if (isSelected) Modifier.background(Ground).background(Color.White.copy(alpha = 0.05f)) else Modifier)
+                            .then(
+                                if (isSelected && home) {
+                                    // The home screen's keyboard row: a faint wash and a white edge at the left.
+                                    Modifier.background(Color.White.copy(alpha = 0.06f)).drawBehind {
+                                        drawRect(Color.White, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+                                    }
+                                } else if (isSelected) {
+                                    Modifier.background(Ground).background(Color.White.copy(alpha = 0.05f))
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .clickable { selected = index; onPlay(row.title) },
                     ) {
                         Column(modifier = Modifier.width(EndsByLabelWidth).fillMaxHeight().padding(start = 14.dp), verticalArrangement = Arrangement.Center) {
@@ -241,15 +261,15 @@ internal fun TonightEndsByView(
                                     .background(
                                         when {
                                             pastBed -> Color.White.copy(alpha = 0.08f)
-                                            row.title.kind == TonightKind.Show -> Color(0xFF6FD3C9).copy(alpha = 0.35f)
-                                            else -> accent.copy(alpha = if (isSelected) 0.6f else 0.35f)
+                                            row.title.kind == TonightKind.Show -> if (home) Color.White.copy(alpha = if (isSelected) 0.9f else 0.45f) else Color(0xFF6FD3C9).copy(alpha = 0.35f)
+                                            else -> accent.copy(alpha = if (home) (if (isSelected) 0.9f else 0.45f) else if (isSelected) 0.6f else 0.35f)
                                         },
                                     ),
                                 contentAlignment = Alignment.CenterEnd,
                             ) {
                                 if (isLast && !pastBed) {
                                     Text(
-                                        row.endLabel(clock.minuteOfDay), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                        row.endLabel(clock.minuteOfDay), color = if (home) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                                         maxLines = 1, modifier = Modifier.padding(end = 10.dp),
                                     )
                                 }
@@ -301,6 +321,7 @@ internal fun TonightPileView(
     onBack: () -> Unit,
 ) {
     val accent = MaterialTheme.nuvio.colors.accent
+    val home = LocalTonightHome.current
     val letGo = remember { mutableStateListOf<String>() }
     val now = remember { System.currentTimeMillis() }
     val pile = remember(titles, letGo.size) { tonightPile(titles, now).filter { it.title.key !in letGo } }
@@ -385,6 +406,18 @@ internal fun TonightPileView(
                     }
                     return@tonightKeys true
                 }
+                // fork:home-style tonight: one title at a time, so Left and Right walk the pile and Down reaches the buttons.
+                if (home) {
+                    when (key) {
+                        TonightKey.Left -> move(-1)
+                        TonightKey.Right -> move(1)
+                        TonightKey.Down -> if (current != null) onControl = PILE_SEL_PLAY
+                        TonightKey.Up -> Unit
+                        TonightKey.Ok -> current?.let { onPlay(it.title) }
+                        TonightKey.Back -> if (confirming) confirming = false else onBack()
+                    }
+                    return@tonightKeys true
+                }
                 val col = selected % PILE_COLUMNS
                 when (key) {
                     TonightKey.Left -> if (col > 0) move(-1)
@@ -398,8 +431,71 @@ internal fun TonightPileView(
                 }
                 true
             }
-            .padding(horizontal = Side, vertical = 36.dp),
+            .then(if (home) Modifier.padding(start = HomeSide, end = HomeSide, top = 52.dp, bottom = 40.dp) else Modifier.padding(horizontal = Side, vertical = 36.dp)),
     ) {
+        // fork:home-style tonight: the chosen title large with its wait, and the next ones in a strip under it.
+        if (home) {
+            HomeModeHeader(
+                mode = "The pile",
+                title = "The Pile",
+                line = if (pile.isEmpty()) "Nothing on the pile" else "${pile.size} thing${if (pile.size == 1) "" else "s"} you meant to watch · ${selected + 1} of ${pile.size}",
+            )
+            Spacer(Modifier.height(30.dp))
+            Row(modifier = Modifier.fillMaxWidth().height(333.dp), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+                HomeWidePicture(
+                    url = current?.title?.let { it.backdrop ?: it.poster },
+                    height = 330.dp,
+                    lit = onControl == null && current != null,
+                    emptyText = if (pile.isNotEmpty()) "" else if (loading) "Still gathering tonight's titles…" else "Nothing on the pile: everything you added has been started.",
+                    modifier = Modifier.weight(1.2f).clickable(enabled = current != null) { current?.let { onPlay(it.title) } },
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    if (current != null) {
+                        TonightHomeCaps(pileAgeLabel(current.waitedDays), com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.height(20.dp))
+                        Text(
+                            current.title.name, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 46.sp, modifier = Modifier.padding(top = 10.dp).height(100.dp),
+                        )
+                        TonightHomeCaps(current.title.tonightMetaLine(clock, minutesUntilBed), com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.padding(top = 10.dp))
+                        TonightHomeCaps(current.title.genres.take(3).joinToString(" · "), com.nuvio.app.core.ui.HomeStyle.Dim, 13.sp, Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(30.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().weight(1f).wheelSteps { step -> onControl = null; move(step) },
+                horizontalArrangement = Arrangement.spacedBy(32.dp),
+            ) {
+                for (i in 1..4) {
+                    val item = pile.getOrNull(selected + i)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer { alpha = if (item == null) 0f else 0.6f }
+                            .clickable(enabled = item != null) { selected += i; onControl = null },
+                    ) {
+                        HomeWidePicture(url = item?.title?.let { it.backdrop ?: it.poster }, height = 110.dp, lit = false)
+                        Text(item?.title?.name.orEmpty(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Light, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                        TonightHomeCaps(item?.let { pileAgeLabel(it.waitedDays) }.orEmpty(), com.nuvio.app.core.ui.HomeStyle.Dim, 11.sp, Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+            TonightControls(
+                hint = if (confirming) "OK again lets it go for good · Back keeps it"
+                else "◀ ▶ through the pile · OK finally watch it · ▼ to these buttons",
+                hintColor = if (confirming) Color.White else TextFaint,
+            ) {
+                // In the order the arrows walk them: Back, then play, then let go.
+                TonightBackPill(onBack = onBack, selected = onControl == PILE_SEL_BACK)
+                GlassPill("OK Finally watch it", selected = onControl == PILE_SEL_PLAY, accent = accent, enabled = current != null, pill = true, onClick = { current?.let { onPlay(it.title) } })
+                GlassPill(
+                    if (confirming) "Again to let it go for good" else "Let it go",
+                    selected = onControl == PILE_SEL_LET_GO || confirming, accent = accent, enabled = current != null, pill = true,
+                    onClick = ::letItGo,
+                )
+            }
+            return@Column
+        }
         Text(
             if (pile.isEmpty()) "THE PILE" else "THE PILE · ${pile.size} THING${if (pile.size == 1) "" else "S"} YOU MEANT TO WATCH",
             color = TextDim, fontSize = 15.sp, letterSpacing = 2.sp, modifier = Modifier.height(24.dp),

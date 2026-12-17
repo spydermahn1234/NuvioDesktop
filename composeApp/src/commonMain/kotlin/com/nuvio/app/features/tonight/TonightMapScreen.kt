@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.smoothBorder
 
 /*
  * fork:tonight - phase 5: The Map. No rows: every title that fits tonight sits on a field, Light
@@ -74,7 +73,9 @@ internal fun TonightMapView(
     onPlay: (TonightTitle) -> Unit,
     onBack: () -> Unit,
 ) {
-    val accent = MaterialTheme.nuvio.colors.accent
+    val home = LocalTonightHome.current
+    // fork:home-style tonight: white in place of the accent, as on the home screen.
+    val accent = if (home) Color.White else MaterialTheme.nuvio.colors.accent
     remember { TonightMapAi.ensureLoaded() }
     val tones by TonightMapAi.tones.collectAsStateWithLifecycle()
     // Laid out from the pool as first shown: it grows while it gathers and re-filters every minute
@@ -136,8 +137,17 @@ internal fun TonightMapView(
                 }
                 true
             }
-            .padding(horizontal = Side, vertical = 32.dp),
+            .then(if (home) Modifier.padding(start = HomeSide, end = HomeSide, top = 52.dp, bottom = 40.dp) else Modifier.padding(horizontal = Side, vertical = 32.dp)),
     ) {
+        if (home) {
+            HomeModeHeader(
+                mode = "The map",
+                title = "The Map",
+                line = "${spots.size} titles · " +
+                    (if (bedtimeFilters) "ends before ${clockLabel(settings.bedMinuteOfDay)}" else "bedtime ${clockLabel(settings.bedMinuteOfDay)} · not filtering") +
+                    " · arrows steer the lens · OK plays",
+            )
+        } else {
         Row(modifier = Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("THE MAP · ${spots.size} TITLES", color = TextDim, fontSize = 15.sp, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
             Text(
@@ -150,7 +160,8 @@ internal fun TonightMapView(
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
-        Spacer(Modifier.height(16.dp))
+        }
+        Spacer(Modifier.height(if (home) 30.dp else 16.dp))
         Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
             MapField(
                 spots = spots,
@@ -164,7 +175,7 @@ internal fun TonightMapView(
                 },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
-            Spacer(Modifier.width(24.dp))
+            Spacer(Modifier.width(if (home) 56.dp else 24.dp))
             MapPanel(
                 under = under,
                 nearby = ranked.drop(1).filter { it.distanceTo(lensX, lensY) <= LENS_RADIUS }.take(2),
@@ -190,7 +201,7 @@ private fun MapField(
     onSpotClick: (MapSpot) -> Unit,
     modifier: Modifier,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = if (LocalTonightHome.current) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(20.dp)
     BoxWithConstraints(
         modifier = modifier
             .clip(shape)
@@ -274,25 +285,24 @@ private fun MapPanel(
     onPlay: () -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
+    // fork:home-style tonight: no glass panel in the home look, only the words and the picture.
+    val home = LocalTonightHome.current
     Column(
         modifier = Modifier
             .width(MapPanelWidth)
             .fillMaxHeight()
-            .clip(shape)
-            .background(GlassFill)
-            .smoothBorder(1.dp, GlassEdge, shape)
-            .padding(24.dp),
+            .then(if (home) Modifier else Modifier.clip(shape).background(GlassFill).smoothBorder(1.dp, GlassEdge, shape).padding(24.dp)),
     ) {
         Text("UNDER THE LENS", color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.8.sp, modifier = Modifier.height(20.dp))
         Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.05f))) {
+        Box(Modifier.fillMaxWidth().height(260.dp).clip(if (home) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.05f))) {
             val art = under?.title?.backdrop ?: under?.title?.poster
             if (art != null) {
                 NuvioAsyncImage(model = art, contentDescription = under?.title?.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text(under?.title?.name.orEmpty(), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 32.sp, modifier = Modifier.height(68.dp))
+        Text(under?.title?.name.orEmpty(), color = Color.White, fontSize = if (home) 32.sp else 28.sp, fontWeight = if (home) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 32.sp, modifier = Modifier.height(68.dp))
         Text(under?.title?.tonightMetaLine(clock, minutesUntilBed).orEmpty(), color = Color(0xFFCFCCC3), fontSize = 15.sp, maxLines = 1, modifier = Modifier.height(22.dp))
         Spacer(Modifier.height(8.dp))
         Text(under?.readingLabel().orEmpty(), color = TextDim, fontSize = 15.sp, maxLines = 1, modifier = Modifier.height(22.dp))

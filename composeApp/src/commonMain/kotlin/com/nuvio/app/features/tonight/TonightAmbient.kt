@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -148,6 +149,11 @@ internal fun washColourOf(colour: Color): Color {
  */
 @Composable
 internal fun TonightAmbientWash(colours: List<Color>?, modifier: Modifier = Modifier) {
+    // fork:home-style tonight: no coloured wash in the home look, only its black ground.
+    if (LocalTonightHome.current) {
+        Box(modifier.fillMaxSize().background(TonightHomeBackground))
+        return
+    }
     val main = colours?.getOrNull(0)
     val second = colours?.getOrNull(1) ?: main
     val third = colours?.getOrNull(2) ?: second
@@ -210,6 +216,18 @@ internal fun AmbientGlow(
     spread: Dp = 5.5.dp,
     strength: Float = 0.75f,
 ) {
+    // fork:home-style tonight: in the home look the chosen item gets the home screen's white line along its foot.
+    if (LocalTonightHome.current) {
+        if (lit) {
+            Box(
+                modifier.fillMaxSize().drawBehind {
+                    val line = 3.dp.toPx()
+                    drawRect(Color.White, topLeft = Offset(0f, size.height - line), size = androidx.compose.ui.geometry.Size(size.width, line))
+                }.zIndex(2f),
+            )
+        }
+        return
+    }
     val alpha by animateFloatAsState(if (lit) 1f else 0f, tween(260), label = "glow-alpha")
     val shown by animateColorAsState(colour, tween(260), label = "glow-colour")
     if (alpha <= 0.001f) return

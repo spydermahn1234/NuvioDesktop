@@ -65,8 +65,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.smoothBorder
-import com.nuvio.app.core.ui.smoothRoundClip
 import com.nuvio.app.features.library.LibraryRepository
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -343,15 +341,23 @@ fun TonightHost(
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalTonightHome provides homeStyle) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Ground)
-            .background(
-                Brush.radialGradient(
-                    listOf(MaterialTheme.nuvio.colors.accent.copy(alpha = 0.10f), Color.Transparent),
-                    radius = 1400f,
-                ),
+            .then(
+                if (homeStyle) {
+                    Modifier.background(TonightHomeBackground)
+                } else {
+                    Modifier
+                        .background(Ground)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(MaterialTheme.nuvio.colors.accent.copy(alpha = 0.10f), Color.Transparent),
+                                radius = 1400f,
+                            ),
+                        )
+                },
             )
     ) {
         if (homeStyle && (view == TonightView.Launcher || view == TonightView.Cards)) {
@@ -464,6 +470,7 @@ fun TonightHost(
                 onBack = { view = TonightView.Launcher },
             )
         }
+    }
     }
     // An empty hand is dealt again whenever there is something to deal: a hand dealt before the pool arrived, or one
     // that came out empty any other way. Keyed on the view and the pool too, not only on the pool landing: Three Cards
@@ -902,6 +909,24 @@ private fun ModeTile(
 
 @Composable
 internal fun GlassPill(text: String, selected: Boolean, accent: Color, onClick: () -> Unit, enabled: Boolean = true, pill: Boolean = false) {
+    // fork:home-style tonight: a capital word with a white line under it when chosen, as on the home screen.
+    if (LocalTonightHome.current) {
+        TonightHomeCaps(
+            text = text,
+            color = when {
+                !enabled -> com.nuvio.app.core.ui.HomeStyle.Dim.copy(alpha = 0.35f)
+                selected -> com.nuvio.app.core.ui.HomeStyle.Ink
+                else -> com.nuvio.app.core.ui.HomeStyle.Dim
+            },
+            size = 14.sp,
+            modifier = Modifier
+                .height(if (pill) 54.dp else 48.dp)
+                .homeUnderline(selected && enabled)
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(top = if (pill) 18.dp else 15.dp),
+        )
+        return
+    }
     val shape = RoundedCornerShape(if (pill) 999.dp else 14.dp)
     Box(
         modifier = Modifier
@@ -939,6 +964,7 @@ private fun TonightQuestions(
     onBack: () -> Unit,
 ) {
     val accent = MaterialTheme.nuvio.colors.accent
+    val home = LocalTonightHome.current
     val focus = rememberScreenFocus(question?.id)
     // The answer under the mouse (the remote answers at once, so only the mouse ever leans).
     var leaning by remember(question?.id) { mutableStateOf<TonightSide?>(null) }
@@ -969,9 +995,51 @@ private fun TonightQuestions(
                 }
                 true
             }
-            .padding(horizontal = Side, vertical = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .then(if (home) Modifier.padding(start = HomeSide, end = HomeSide, top = 52.dp, bottom = 40.dp) else Modifier.padding(horizontal = Side, vertical = 40.dp)),
+        horizontalAlignment = if (home) Alignment.Start else Alignment.CenterHorizontally,
     ) {
+        // fork:home-style tonight: the question is the title, and the answers are two wide pictures.
+        if (home) {
+            HomeModeHeader(
+                mode = "Three questions",
+                title = when {
+                    loading -> "Still gathering tonight's titles…"
+                    question == null -> "Dealing your cards…"
+                    else -> question.prompt
+                },
+                line = "Question ${number.coerceAtMost(TONIGHT_QUESTION_COUNT)} of $TONIGHT_QUESTION_COUNT · $leftCount titles left of $totalCount",
+            )
+            Spacer(Modifier.height(36.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                HomeAnswerCard(
+                    answer = question?.left, keyLabel = "◀ Left", art = leftArt, lit = leaning == TonightSide.Left,
+                    modifier = Modifier.weight(1f),
+                    onHover = { leaning = if (it) TonightSide.Left else leaning.takeIf { s -> s != TonightSide.Left } },
+                ) { question?.let { onAnswer(it, TonightSide.Left) } }
+                HomeAnswerCard(
+                    answer = question?.right, keyLabel = "Right ▶", art = rightArt, lit = leaning == TonightSide.Right,
+                    modifier = Modifier.weight(1f),
+                    onHover = { leaning = if (it) TonightSide.Right else leaning.takeIf { s -> s != TonightSide.Right } },
+                ) { question?.let { onAnswer(it, TonightSide.Right) } }
+            }
+            TonightControls(hint = "◀ ▶ answer · ▼ either is fine · Back goes back a question") {
+                GlassPill(
+                    text = "▼ Either is fine",
+                    selected = false,
+                    accent = accent,
+                    enabled = question != null,
+                    pill = true,
+                    onClick = { question?.let { onAnswer(it, TonightSide.Skip) } },
+                )
+                TonightHomeCaps(
+                    "So far: " + (0 until TONIGHT_QUESTION_COUNT).joinToString(" · ") { answers.getOrNull(it) ?: "?" },
+                    com.nuvio.app.core.ui.HomeStyle.Soft,
+                    14.sp,
+                )
+                TonightBackPill(onBack = onBack)
+            }
+            return@Column
+        }
         Row(modifier = Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("WHAT TONIGHT?", color = TextDim, fontSize = 15.sp, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
             for (i in 1..TONIGHT_QUESTION_COUNT) {
@@ -1044,6 +1112,52 @@ private fun TonightQuestions(
             Text("$totalCount → $leftCount titles left", color = TextDim, fontSize = 17.sp)
         }
     }
+    }
+}
+
+/** fork:home-style tonight - the page margin of the home look, as on the home screen. */
+internal val HomeSide = 96.dp
+
+/** An answer in the home look: a wide picture of what it would leave, a white line when chosen, the key, the answer and its detail. */
+@Composable
+private fun HomeAnswerCard(
+    answer: TonightAnswer?,
+    keyLabel: String,
+    art: String?,
+    lit: Boolean,
+    modifier: Modifier,
+    onHover: (Boolean) -> Unit,
+    onClick: () -> Unit,
+) {
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    LaunchedEffect(hovered) { onHover(hovered) }
+    Column(
+        modifier = modifier
+            .hoverable(hover)
+            .clickable(enabled = answer != null, onClick = onClick),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().height(300.dp).background(Color.White.copy(alpha = 0.05f))) {
+            if (art != null) {
+                NuvioAsyncImage(
+                    model = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = if (lit) 1f else 0.8f,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(3.dp).background(if (lit) Color.White else Color.Transparent))
+        TonightHomeCaps(keyLabel, com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.padding(top = 18.dp).height(20.dp))
+        Text(
+            answer?.label.orEmpty(), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).height(52.dp),
+        )
+        Text(
+            answer?.detail.orEmpty(), color = com.nuvio.app.core.ui.HomeStyle.Soft, fontSize = 17.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp).height(24.dp),
+        )
     }
 }
 

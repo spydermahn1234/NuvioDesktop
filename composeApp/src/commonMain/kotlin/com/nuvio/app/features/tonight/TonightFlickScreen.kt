@@ -35,10 +35,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.smoothBorder
 import com.nuvio.app.features.discover.DiscoverRecommendationsRepository
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.toLibraryItem
@@ -60,6 +60,7 @@ internal fun TonightFlickView(
     onBack: () -> Unit,
 ) {
     val accent = MaterialTheme.nuvio.colors.accent
+    val home = LocalTonightHome.current
     val order = remember(pool.isEmpty()) { tonightFlickOrder(pool, taste, clock.night.hashCode().toLong()) }
     val gone = remember { mutableStateListOf<String>() }
     val channels = order.filter { it.key !in gone }
@@ -125,8 +126,70 @@ internal fun TonightFlickView(
                 }
                 true
             }
-            .padding(horizontal = Side, vertical = 28.dp),
+            .then(if (home) Modifier.padding(start = HomeSide, end = HomeSide, top = 52.dp, bottom = 40.dp) else Modifier.padding(horizontal = Side, vertical = 28.dp)),
     ) {
+        // fork:home-style tonight: the channel and title as the title, the trailer large on the left, up next on the right.
+        if (home) {
+            HomeModeHeader(
+                mode = "Channel flick",
+                title = current?.let { "CH ${index + 1} · ${it.name}" }
+                    ?: if (loading) "Still gathering tonight's titles…" else "No channels left tonight.",
+                line = note ?: ("Trailers, back to back · ${channels.size} channels tonight"),
+            )
+            Spacer(Modifier.height(30.dp))
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                val frameWidth = maxWidth - 340.dp - 56.dp
+                val frameHeight = min(frameWidth * 9f / 16f, maxHeight - TonightControlsHeight - 40.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+                    Column(modifier = Modifier.width(frameHeight * 16f / 9f)) {
+                        if (current == null) {
+                            androidx.compose.foundation.layout.Box(Modifier.width(frameHeight * 16f / 9f).height(frameHeight))
+                        } else {
+                            TonightTrailerFrame(
+                                title = current,
+                                modifier = Modifier.width(frameHeight * 16f / 9f).height(frameHeight),
+                                onFinished = { played -> if (played) next() else gone += current.key },
+                                onReclaimFocus = { focus.requestFocusLogged() },
+                            )
+                        }
+                        TonightHomeCaps(
+                            current?.tonightMetaLine(clock, minutesUntilBed).orEmpty() +
+                                (current?.flickOriginLine()?.let { " · $it" } ?: ""),
+                            com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.padding(top = 14.dp).height(20.dp),
+                        )
+                        TonightControls(hint = "OK plays · ▶ next channel · ◀ never show me this · ▲ save for later · Back returns to the cards") {
+                            GlassPill("OK That one, play it", selected = true, accent = accent, onClick = { current?.let(onPlay) }, enabled = current != null, pill = true)
+                            GlassPill("Next channel ▶", selected = false, accent = accent, onClick = ::next, enabled = channels.size > 1, pill = true)
+                            GlassPill("◀ Never", selected = false, accent = accent, onClick = ::never, enabled = current != null, pill = true)
+                            GlassPill("▲ Save", selected = false, accent = accent, onClick = ::save, enabled = current != null, pill = true)
+                            TonightBackPill(onBack = onBack)
+                        }
+                    }
+                    Column(modifier = Modifier.width(340.dp)) {
+                        TonightHomeCaps("Up next", com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.height(20.dp))
+                        for (i in 1..4) {
+                            val upcoming = if (channels.size > i) channels[(index + i) % channels.size] else null
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(76.dp)
+                                    .drawBehind {
+                                        drawRect(Color.White.copy(alpha = 0.1f), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1f), size = androidx.compose.ui.geometry.Size(size.width, 1f))
+                                    }
+                                    .padding(top = 14.dp),
+                            ) {
+                                TonightHomeCaps(if (upcoming != null) "CH ${(index + i) % channels.size + 1}" else "", com.nuvio.app.core.ui.HomeStyle.Dim, 12.sp)
+                                Text(
+                                    upcoming?.name.orEmpty(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
         Row(modifier = Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "CH " + (index + 1).toString().padStart(2, '0'),

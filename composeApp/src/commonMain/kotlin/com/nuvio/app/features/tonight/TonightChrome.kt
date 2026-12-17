@@ -45,6 +45,25 @@ internal fun TonightControls(
     hintColor: Color = TextFaint,
     buttons: @Composable RowScope.() -> Unit,
 ) {
+    // fork:home-style tonight: the buttons as capital words from the left, then the hint as one capital line under
+    // them, as on the home screen. Same height, so nothing above moves.
+    if (LocalTonightHome.current) {
+        Column(modifier = modifier.fillMaxWidth().height(TonightControlsHeight)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(54.dp),
+                horizontalArrangement = Arrangement.spacedBy(40.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = buttons,
+            )
+            TonightHomeCaps(
+                hint,
+                if (hintColor == TextFaint) com.nuvio.app.core.ui.HomeStyle.Dim else com.nuvio.app.core.ui.HomeStyle.Ink,
+                13.sp,
+                Modifier.padding(top = 30.dp).height(20.dp),
+            )
+        }
+        return
+    }
     Column(modifier = modifier.fillMaxWidth().height(TonightControlsHeight)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 28.dp).height(22.dp),

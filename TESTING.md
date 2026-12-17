@@ -29,6 +29,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] The Sort menu in the source picker is square and black
 - [ ] The home-style Library shows the sort and filter bar; changing the sort or a filter changes the cards, and a filter that leaves nothing says so
 
+## What to watch's other modes in the home screen's look (Dec 17)
+
+The Shelf home switched on; open each mode from the tabs on What to watch.
+
+- [ ] (must) Every mode (Three Questions, Knockout, The Map, Ends By, Channel Flick, Coin Toss, The Pile) has HOME / WHAT TO WATCH / <MODE> and the clock at the top, a large heavy title and a capital line, square pictures with no purple and no coloured glow, and its buttons as capital words
+- [ ] (must) Each mode still works with the keys as before (answer, keep, steer the lens, move bedtime, next channel, toss again, through the pile), and Back returns to the three cards
+- [ ] Three Questions shows the two answers as wide pictures; Knockout shows the match as two wide pictures with "vs"; Coin Toss counts down with a thin bar and PLAYS IN
+- [ ] The Pile: Left and Right walk the pile one title at a time with the next four in a strip; Down reaches the buttons; Let it go still asks twice
+
 ## What to watch in the home screen's look (Dec 17)
 
 The Shelf home switched on.

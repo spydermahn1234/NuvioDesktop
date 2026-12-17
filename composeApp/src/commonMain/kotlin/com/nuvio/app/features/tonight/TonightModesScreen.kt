@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.zIndex
-import com.nuvio.app.core.ui.smoothRoundClip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.smoothBorder
 import kotlinx.coroutines.delay
 
 /*
@@ -199,6 +197,7 @@ internal fun TonightCoinTossView(
     onBack: () -> Unit,
 ) {
     val accent = MaterialTheme.nuvio.colors.accent
+    val home = LocalTonightHome.current
     val vetoes = remember { mutableStateListOf<TonightVeto>() }
     val tossSeed = (clock.night.hashCode().toLong() shl 8) + vetoes.size
     // Re-picked only by a veto (or once the first titles arrive): the pool grows while it gathers
@@ -258,8 +257,67 @@ internal fun TonightCoinTossView(
                 }
                 true
             }
-            .padding(horizontal = Side, vertical = 36.dp),
+            .then(if (home) Modifier.padding(start = HomeSide, end = HomeSide, top = 52.dp, bottom = 40.dp) else Modifier.padding(horizontal = Side, vertical = 36.dp)),
     ) {
+        // fork:home-style tonight: Nuvio's pick as the title, a wide picture with a thin countdown bar, the "no"s beside it.
+        if (home) {
+            HomeModeHeader(
+                mode = "Coin toss",
+                title = current?.let { "Nuvio picked ${it.name}" }
+                    ?: if (loading) "Still gathering tonight's titles…" else "That's everything that fits tonight.",
+                line = "Toss ${vetoes.size + 1}" + (current?.let { " · " + it.tonightMetaLine(clock, minutesUntilBed) } ?: ""),
+            )
+            Spacer(Modifier.height(30.dp))
+            Row(modifier = Modifier.fillMaxWidth().height(500.dp), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    HomeWidePicture(url = current?.let { it.backdrop ?: it.poster }, height = 400.dp, lit = false)
+                    Row(modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(20.dp)) {
+                        TonightHomeCaps(
+                            if (paused) "Countdown held" else "Do nothing and it plays",
+                            com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.weight(1f),
+                        )
+                        TonightHomeCaps(
+                            if (current == null) "" else if (paused) "Held" else "Plays in 0:${secondsLeft.toString().padStart(2, '0')}",
+                            com.nuvio.app.core.ui.HomeStyle.Ink, 13.sp,
+                        )
+                    }
+                    HomeBar(
+                        fraction = if (current == null) 0f else secondsLeft / TONIGHT_COIN_SECONDS.toFloat(),
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+                Column(modifier = Modifier.width(360.dp)) {
+                    TonightHomeCaps("What your \"no\"s said", com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.height(20.dp))
+                    if (vetoes.isEmpty()) {
+                        Text(
+                            "Nothing yet. Each ◀ teaches the next toss.",
+                            color = com.nuvio.app.core.ui.HomeStyle.Dim, fontSize = 17.sp, fontWeight = FontWeight.Light,
+                            modifier = Modifier.padding(top = 14.dp),
+                        )
+                    } else {
+                        for (veto in vetoes.takeLast(5)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(30.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(veto.title.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Light, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                veto.trait?.let { TonightHomeCaps("  → ${it.reason}", com.nuvio.app.core.ui.HomeStyle.Dim, 11.sp) }
+                            }
+                        }
+                        tonightLeanLabel(vetoes)?.let {
+                            TonightHomeCaps("→ $it", com.nuvio.app.core.ui.HomeStyle.Ink, 13.sp, Modifier.padding(top = 16.dp))
+                        }
+                    }
+                }
+            }
+            TonightControls(hint = "◀ toss again · OK plays · ▲ holds · ▼ opens the detail page · Back returns to the cards") {
+                GlassPill("OK Play now", selected = true, accent = accent, onClick = { current?.let(onPlay) }, enabled = current != null, pill = true)
+                GlassPill("◀ Toss again", selected = false, accent = accent, onClick = ::veto, enabled = current != null, pill = true)
+                GlassPill(if (paused) "▲ Start the clock" else "▲ Hold the clock", selected = false, accent = accent, onClick = { paused = !paused }, enabled = current != null, pill = true)
+                TonightBackPill(onBack = onBack)
+            }
+            return@Column
+        }
         Text("COIN TOSS · TOSS ${vetoes.size + 1}", color = TextDim, fontSize = 15.sp, letterSpacing = 2.sp, modifier = Modifier.height(24.dp))
         Spacer(Modifier.height(36.dp))
         // Centred as one block (user, Nov 12: aligned like the other pages), its buttons in the shared strip below.
@@ -371,6 +429,7 @@ internal fun TonightKnockoutView(
     onBack: () -> Unit,
 ) {
     val accent = MaterialTheme.nuvio.colors.accent
+    val home = LocalTonightHome.current
     val entrants = remember(pool.isEmpty()) { tonightKnockoutEntrants(pool, taste, clock.night.hashCode().toLong()) }
     var bracket by remember(entrants) { mutableStateOf(TonightBracket(entrants)) }
     // The bracket puts every entrant's poster up from the start.
@@ -467,8 +526,94 @@ internal fun TonightKnockoutView(
                 }
                 true
             }
-            .padding(horizontal = Side, vertical = 36.dp),
+            .then(if (home) Modifier.padding(start = HomeSide, end = HomeSide, top = 52.dp, bottom = 40.dp) else Modifier.padding(horizontal = Side, vertical = 36.dp)),
     ) {
+        // fork:home-style tonight: the round as the title, the match as two wide pictures with "vs" between them.
+        if (home) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                HomeModeHeader(
+                    mode = "Knockout",
+                    title = when {
+                        champion != null -> "Tonight's winner"
+                        bracket.entrants.size < 2 -> "Knockout"
+                        bracket.roundNumber == bracket.roundCount -> "The final"
+                        else -> "Round ${bracket.roundNumber} of ${bracket.roundCount}"
+                    },
+                    line = if (champion != null) "The last one standing plays" else "Keep one of each pair · the last one standing plays",
+                )
+                Spacer(Modifier.height(30.dp))
+                Box(modifier = Modifier.fillMaxWidth().height(500.dp)) {
+                    when {
+                        bracket.entrants.size < 2 -> Text(
+                            if (loading) "Still gathering tonight's titles…" else "Knockout needs at least two titles that fit tonight.",
+                            color = com.nuvio.app.core.ui.HomeStyle.Soft, fontSize = 22.sp, fontWeight = FontWeight.Light,
+                            modifier = Modifier.align(Alignment.CenterStart),
+                        )
+                        champion != null -> Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+                            HomeWidePicture(
+                                url = champion.backdrop ?: champion.poster, height = 380.dp, lit = true,
+                                modifier = Modifier.weight(1f).clickable { onPlay(champion) },
+                            )
+                            Column(modifier = Modifier.width(420.dp)) {
+                                Text(champion.name, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(104.dp))
+                                TonightHomeCaps(champion.tonightMetaLine(clock, minutesUntilBed), com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.padding(top = 8.dp))
+                                TonightHomeCaps("Plays in 0:${secondsLeft.toString().padStart(2, '0')}", Color.White, 13.sp, Modifier.padding(top = 28.dp))
+                                HomeBar(secondsLeft / KNOCKOUT_WINNER_SECONDS.toFloat(), Modifier.padding(top = 10.dp))
+                            }
+                        }
+                        match != null && tasting != null -> {
+                            val side = tasting ?: 0
+                            val tasted = if (side == 0) match.first else match.second
+                            Column {
+                                TonightHomeCaps("Taste ${side + 1} of 2 · ${tasted.name}", com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.height(22.dp))
+                                Spacer(Modifier.height(10.dp))
+                                TonightTrailerFrame(
+                                    title = tasted,
+                                    modifier = Modifier.fillMaxWidth().height(440.dp),
+                                    limitMs = 20_000L,
+                                    onFinished = { tasting = if (side == 0) 1 else null },
+                                    onReclaimFocus = { focus.requestFocusLogged() },
+                                )
+                            }
+                        }
+                        match != null -> Row(verticalAlignment = Alignment.Top) {
+                            for ((index, title) in listOf(match.first, match.second).withIndex()) {
+                                if (index == 1) {
+                                    Text(
+                                        "vs", color = com.nuvio.app.core.ui.HomeStyle.Dim, fontSize = 40.sp, fontWeight = FontWeight.Light,
+                                        textAlign = TextAlign.Center, modifier = Modifier.width(120.dp).padding(top = 140.dp),
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { bracket = bracket.keep(left = index == 0) },
+                                ) {
+                                    HomeWidePicture(url = title.backdrop ?: title.poster, height = 320.dp, lit = false)
+                                    TonightHomeCaps(if (index == 0) "◀ Keep" else "Keep ▶", com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.padding(top = 18.dp).height(20.dp))
+                                    Text(title.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp).height(44.dp))
+                                    TonightHomeCaps(title.tonightMetaLine(clock, minutesUntilBed), com.nuvio.app.core.ui.HomeStyle.Soft, 13.sp, Modifier.padding(top = 8.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                TonightControls(
+                    hint = if (champion != null) "OK plays now · Back undoes the final"
+                    else if (tasting != null) "◀ ▶ keep one · ▼ next taste · Back stops the tastes"
+                    else "◀ ▶ keep one · ▼ a 20 second taste of each · Back undoes the last pick",
+                ) {
+                    if (champion != null) {
+                        GlassPill("OK Play now", selected = true, accent = accent, pill = true, onClick = { onPlay(champion) })
+                    } else {
+                        GlassPill(if (tasting == null) "▼ Taste each" else "▼ Next taste", selected = false, accent = accent, enabled = match != null, pill = true, onClick = ::taste)
+                    }
+                    GlassPill("Undo last pick", selected = false, accent = accent, enabled = bracket.winners.isNotEmpty(), pill = true, onClick = { tasting = null; bracket = bracket.undo() })
+                    TonightBackPill(onBack = onBack)
+                }
+            }
+            return@BoxWithConstraints
+        }
         if (bracket.entrants.size >= 2) {
             // The posters fill the left from under the heading to the bottom (eight down the first column at most),
             // and never reach into the centre band.
