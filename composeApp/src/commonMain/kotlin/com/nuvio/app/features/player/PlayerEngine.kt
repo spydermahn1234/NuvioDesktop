@@ -490,6 +490,8 @@ data class PlayerHudSettings(
     val dockPanelFromBarEnabled: Boolean = false,
     val ultraHudEnabled: Boolean = false,
     val officialHudEnabled: Boolean = false,
+    /** fork:home-style player - the Home controls layout. */
+    val homeHudEnabled: Boolean = false,
     val seekHandleEnabled: Boolean = true,
     val hudVignetteEnabled: Boolean = true,
     // Comma-separated controls.html `data-command`s the user hid from the HUD.

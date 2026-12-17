@@ -9053,3 +9053,135 @@ svg {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, .3) transparent;
 }
+
+/* ===========================================================================================
+ * fork:home-style player - the Home controls layout (Settings > Playback > Controls layout >
+ * Home, or the player's own Controls layout menu). A skin over the Standard bar in the home
+ * screen's look, from the Dec 17 2026 mockup "Nuvio home-style screens" (Player controls): a large
+ * heavy title, spaced capitals for every small label, the home clock, a thin white seek bar with a
+ * line for a handle, a ringed play button, and the tools as plain capital words with a white
+ * underline instead of icons in pills. Only rules under .player.home-hud; the other layouts are
+ * untouched.
+ * =========================================================================================== */
+.player.home-hud {
+  --theme-timeline-fill: #fff;
+  --theme-timeline-track: rgba(255, 255, 255, .2);
+  --theme-timeline-buffered: rgba(255, 255, 255, .38);
+  --theme-control-foreground: #fff;
+  --home-caps: .28em;
+}
+
+/* Darker towards the bottom, where the words sit, as on the home screen. */
+.player.home-hud .bottom-gradient {
+  height: calc(var(--user-scale) * 420px);
+  background: linear-gradient(to bottom, rgba(6, 7, 10, 0), rgba(6, 7, 10, .55) 45%, rgba(6, 7, 10, .94));
+}
+.player.home-hud .top-gradient {
+  height: calc(var(--user-scale) * 200px);
+  background: linear-gradient(to bottom, rgba(6, 7, 10, .72), rgba(6, 7, 10, 0));
+}
+
+/* The title block. */
+.player.home-hud .title {
+  max-width: min(1100px, 100%);
+  font-size: calc(var(--user-scale) * 44px);
+  line-height: 1.04;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  -webkit-line-clamp: 1;
+}
+.player.home-hud .episode,
+.player.home-hud .stream-title,
+.player.home-hud .provider,
+.player.home-hud .player-end-time,
+.player.home-hud .iptv-next {
+  font-size: calc(var(--user-scale) * 14px);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: var(--home-caps);
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .82);
+}
+.player.home-hud .episode { margin-top: calc(var(--user-scale) * 10px); }
+.player.home-hud.source-visible .meta-row { margin-top: calc(var(--user-scale) * 8px); }
+
+/* The home clock, larger and SemiBold; the end time under it in spaced capitals. */
+.player.home-hud .player-clock { gap: calc(var(--user-scale) * 8px); }
+.player.home-hud .player-clock-time {
+  font-size: calc(var(--user-scale) * 40px);
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.player.home-hud .player-end-time { color: rgba(255, 255, 255, .82); }
+.player.home-hud .player-end-time:hover { color: #fff; }
+
+/* Close and the other header buttons: bare icons, no dark discs. */
+.player.home-hud .header-button { background: transparent; }
+
+/* The seek bar: thin, square ends, a short white line for a handle. */
+.player.home-hud .scrub::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 0;
+}
+.player.home-hud .scrub::-webkit-slider-thumb {
+  width: 2px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+}
+.player.home-hud .scrub:active::-webkit-slider-thumb {
+  transform: scaleY(1.25);
+  box-shadow: none;
+}
+.player.home-hud .timeline-time {
+  font-size: calc(var(--user-scale) * 16px);
+  font-weight: 600;
+  color: #fff;
+}
+.player.home-hud .timeline-time-duration { color: rgba(255, 255, 255, .7); font-weight: 400; }
+
+/* The play button: a white ring; the others plain white glyphs. */
+.player.home-hud .play-control {
+  border: 1.5px solid #fff;
+  background: transparent;
+}
+.player.home-hud .side-control,
+.player.home-hud .play-control { color: #fff; }
+.player.home-hud .side-control svg { opacity: .78; }
+.player.home-hud .side-control:hover svg { opacity: 1; }
+
+/* The tools: plain capital words, white underline when selected, hovered or reached by keys. */
+.player.home-hud .action-row { gap: calc(var(--user-scale) * 26px); }
+.player.home-hud .action-row > .action {
+  padding: calc(var(--user-scale) * 6px) 0 calc(var(--user-scale) * 8px);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 transparent;
+  color: rgba(255, 255, 255, .68);
+}
+.player.home-hud .action-row > .action svg { display: none; }
+.player.home-hud .action-row > .action span {
+  font-size: calc(var(--user-scale) * 13px);
+  font-weight: 400;
+  letter-spacing: var(--home-caps);
+  text-transform: uppercase;
+}
+.player.home-hud .action-row > .action:hover,
+.player.home-hud .action-row > .action.kbd-nav-focus,
+.player.home-hud .action-row > .action.selected,
+.player.home-hud .action-row > .action[aria-expanded="true"] {
+  color: #fff;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 #fff;
+}
+/* The overflow menu keeps its own rows, square and black like the app's menus. */
+.player.home-hud .action-overflow-menu {
+  border-radius: 0;
+  background: #000;
+  box-shadow: inset 0 2px 0 #fff, 0 16px 40px rgba(0, 0, 0, .5);
+}
+.player.home-hud .action-row .action-overflow-menu .action {
+  border-radius: 0;
+}

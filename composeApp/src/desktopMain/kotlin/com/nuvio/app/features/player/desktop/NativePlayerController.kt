@@ -3751,6 +3751,8 @@ internal fun PlayerControlsState.toControlsJson(
         append(',')
         appendJsonField("officialHudEnabled", hud.officialHudEnabled)
         append(',')
+        appendJsonField("homeHudEnabled", hud.homeHudEnabled)
+        append(',')
         appendJsonField("seekHandleEnabled", hud.seekHandleEnabled)
         append(',')
         appendJsonField("hudVignetteEnabled", hud.hudVignetteEnabled)

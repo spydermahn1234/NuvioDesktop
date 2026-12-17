@@ -1989,6 +1989,8 @@
     <string name="settings_playback_hud_layout_ultra">Ultra Minimal</string>
     <string name="settings_playback_hud_layout_ultra_description">Just the seek bar, a fullscreen switch and a gear that opens a frosted-glass options popover. Click the picture to play or pause.</string>
     <string name="settings_playback_hud_layout_official">Official Nuvio</string>
+    <string name="settings_playback_hud_layout_home">Home</string>
+    <string name="settings_playback_hud_layout_home_description">The player in the home screen's look: a large title, spaced capitals, a thin white seek bar with time left and Finish by, and plain word buttons with a white underline.</string>
     <string name="settings_playback_hud_layout_official_description">The bottom bar from the official Nuvio Desktop player: an accent play button and round tool icons on the left, volume and time on the right, under a bold seek bar.</string>
     <string name="settings_playback_always_show_clock">Always Show Playback Clock</string>
     <string name="settings_playback_always_show_clock_description">Keep the clock visible in the top-right corner when the player controls fade out.</string>
@@ -5066,6 +5068,7 @@
     <string name="player_hud_minimal">Minimal</string>
     <string name="player_hud_ultra_minimal">Ultra Minimal</string>
     <string name="player_hud_official_nuvio">Official Nuvio</string>
+    <string name="player_hud_home">Home</string>
     <string name="player_hud_default_0">Default (0%)</string>
     <string name="player_hud_color_white">White</string>
     <string name="player_hud_color_gold">Gold</string>

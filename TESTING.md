@@ -23,6 +23,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Player controls in the home screen's look (Dec 17)
+
+Settings > Playback > Controls layout > Home.
+
+- [ ] (must) Play a film: the title is large, the small lines are spaced capitals, the seek bar is thin and white, and the tools are capital words without icons
+- [ ] Move along the tools with the arrow keys: the one reached gets a white underline, and OK opens it (Subs, Audio, Sources)
+- [ ] The player's Controls layout menu lists Home, and switching to another layout and back works
+
 ## Menus, dialogs and messages in the home screen's look (Dec 17)
 
 - [ ] (must) Hold OK on a Continue watching card: the menu is a square black panel with a white line on top and large light words, and each choice still works

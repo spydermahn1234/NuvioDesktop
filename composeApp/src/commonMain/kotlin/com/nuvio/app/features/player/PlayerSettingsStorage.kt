@@ -19,6 +19,8 @@ internal expect object PlayerSettingsStorage {
     fun saveDesktopUltraHudEnabled(enabled: Boolean)
     fun loadDesktopOfficialHudEnabled(): Boolean?
     fun saveDesktopOfficialHudEnabled(enabled: Boolean)
+    fun loadDesktopHomeHudEnabled(): Boolean?
+    fun saveDesktopHomeHudEnabled(enabled: Boolean)
     fun loadDesktopMinimalHudPillsEnabled(): Boolean?
     fun saveDesktopMinimalHudPillsEnabled(enabled: Boolean)
     fun loadDesktopDockPanelFromBarEnabled(): Boolean?

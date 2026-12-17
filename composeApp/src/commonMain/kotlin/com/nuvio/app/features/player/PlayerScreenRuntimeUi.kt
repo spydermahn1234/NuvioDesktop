@@ -575,6 +575,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
             dockPanelFromBarEnabled = playerSettingsUiState.desktopDockPanelFromBarEnabled,
             ultraHudEnabled = playerSettingsUiState.desktopUltraHudEnabled,
             officialHudEnabled = playerSettingsUiState.desktopOfficialHudEnabled,
+            homeHudEnabled = playerSettingsUiState.desktopHomeHudEnabled,
             seekHandleEnabled = playerSettingsUiState.desktopSeekHandleEnabled,
             hudVignetteEnabled = playerSettingsUiState.desktopHudVignetteEnabled,
             hiddenHudButtons = playerSettingsUiState.desktopHiddenHudButtons.sorted().joinToString(","),

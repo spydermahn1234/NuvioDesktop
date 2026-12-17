@@ -75,6 +75,8 @@ data class PlayerSettingsUiState(
     val desktopMinimalHudEnabled: Boolean = true,
     val desktopUltraHudEnabled: Boolean = false,
     val desktopOfficialHudEnabled: Boolean = false,
+    // fork:home-style player - the Home controls layout.
+    val desktopHomeHudEnabled: Boolean = false,
     // Minimal layout only: each control group sits on its own translucent pill.
     val desktopMinimalHudPillsEnabled: Boolean = true,
     // Minimal + pills only: the player panels grow out of the tool pill, at its width.
@@ -303,6 +305,7 @@ data class PlayerSettingsUiState(
 ) {
     val desktopHudLayout: DesktopHudLayout
         get() = when {
+            desktopHomeHudEnabled -> DesktopHudLayout.Home
             desktopOfficialHudEnabled -> DesktopHudLayout.Official
             desktopUltraHudEnabled -> DesktopHudLayout.Ultra
             desktopMinimalHudEnabled -> DesktopHudLayout.Minimal
@@ -324,6 +327,7 @@ object PlayerSettingsRepository {
     private var desktopMinimalHudEnabled = true
     private var desktopUltraHudEnabled = false
     private var desktopOfficialHudEnabled = false
+    private var desktopHomeHudEnabled = false
     private var desktopMinimalHudPillsEnabled = true
     private var desktopDockPanelFromBarEnabled = false
     private var desktopSeekHandleEnabled = true
@@ -488,6 +492,7 @@ object PlayerSettingsRepository {
         desktopMinimalHudEnabled = true
         desktopUltraHudEnabled = false
         desktopOfficialHudEnabled = false
+        desktopHomeHudEnabled = false
         desktopMinimalHudPillsEnabled = true
         desktopDockPanelFromBarEnabled = false
         desktopSeekHandleEnabled = true
@@ -640,13 +645,15 @@ object PlayerSettingsRepository {
         val storedLegacyHud = PlayerSettingsStorage.loadDesktopLegacyHudEnabled()
         val storedUltraHud = PlayerSettingsStorage.loadDesktopUltraHudEnabled()
         val storedOfficialHud = PlayerSettingsStorage.loadDesktopOfficialHudEnabled()
+        val storedHomeHud = PlayerSettingsStorage.loadDesktopHomeHudEnabled()
         desktopLegacyHudEnabled = storedLegacyHud ?: false
         // Minimal is the default layout, but only when no layout was ever stored: an install that
         // predates the minimal flag and picked Legacy/Ultra/Official must keep that pick.
         desktopMinimalHudEnabled = PlayerSettingsStorage.loadDesktopMinimalHudEnabled()
-            ?: (storedLegacyHud == null && storedUltraHud == null && storedOfficialHud == null)
+            ?: (storedLegacyHud == null && storedUltraHud == null && storedOfficialHud == null && storedHomeHud == null)
         desktopUltraHudEnabled = storedUltraHud ?: false
         desktopOfficialHudEnabled = storedOfficialHud ?: false
+        desktopHomeHudEnabled = storedHomeHud ?: false
         desktopMinimalHudPillsEnabled = PlayerSettingsStorage.loadDesktopMinimalHudPillsEnabled() ?: true
         desktopDockPanelFromBarEnabled = PlayerSettingsStorage.loadDesktopDockPanelFromBarEnabled() ?: false
         desktopSeekHandleEnabled = PlayerSettingsStorage.loadDesktopSeekHandleEnabled() ?: true
@@ -663,8 +670,14 @@ object PlayerSettingsRepository {
             ?.filter(String::isNotEmpty)
             ?.toSet()
             .orEmpty()
-        // Four stored flags, one layout: official beats ultra beats minimal beats legacy if several
-        // were ever set.
+        // The stored flags, one layout: home beats official beats ultra beats minimal beats legacy if
+        // several were ever set.
+        if (desktopHomeHudEnabled) {
+            desktopOfficialHudEnabled = false
+            desktopUltraHudEnabled = false
+            desktopMinimalHudEnabled = false
+            desktopLegacyHudEnabled = false
+        }
         if (desktopOfficialHudEnabled) desktopUltraHudEnabled = false
         if (desktopOfficialHudEnabled || desktopUltraHudEnabled) desktopMinimalHudEnabled = false
         if (desktopOfficialHudEnabled || desktopMinimalHudEnabled || desktopUltraHudEnabled) {
@@ -1063,11 +1076,13 @@ object PlayerSettingsRepository {
         val minimal = layout == DesktopHudLayout.Minimal
         val ultra = layout == DesktopHudLayout.Ultra
         val official = layout == DesktopHudLayout.Official
+        val home = layout == DesktopHudLayout.Home
         if (
             desktopLegacyHudEnabled == legacy &&
             desktopMinimalHudEnabled == minimal &&
             desktopUltraHudEnabled == ultra &&
-            desktopOfficialHudEnabled == official
+            desktopOfficialHudEnabled == official &&
+            desktopHomeHudEnabled == home
         ) {
             return
         }
@@ -1075,11 +1090,13 @@ object PlayerSettingsRepository {
         desktopMinimalHudEnabled = minimal
         desktopUltraHudEnabled = ultra
         desktopOfficialHudEnabled = official
+        desktopHomeHudEnabled = home
         publish()
         PlayerSettingsStorage.saveDesktopLegacyHudEnabled(legacy)
         PlayerSettingsStorage.saveDesktopMinimalHudEnabled(minimal)
         PlayerSettingsStorage.saveDesktopUltraHudEnabled(ultra)
         PlayerSettingsStorage.saveDesktopOfficialHudEnabled(official)
+        PlayerSettingsStorage.saveDesktopHomeHudEnabled(home)
     }
 
     fun setDesktopAlwaysShowClockEnabled(enabled: Boolean) {
@@ -1929,6 +1946,7 @@ object PlayerSettingsRepository {
             desktopMinimalHudEnabled = desktopMinimalHudEnabled,
             desktopUltraHudEnabled = desktopUltraHudEnabled,
             desktopOfficialHudEnabled = desktopOfficialHudEnabled,
+            desktopHomeHudEnabled = desktopHomeHudEnabled,
             desktopMinimalHudPillsEnabled = desktopMinimalHudPillsEnabled,
             desktopDockPanelFromBarEnabled = desktopDockPanelFromBarEnabled,
             desktopSeekHandleEnabled = desktopSeekHandleEnabled,

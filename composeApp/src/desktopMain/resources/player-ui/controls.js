@@ -3187,6 +3187,8 @@ const hudLayoutItems = [
   ["minimal", "Minimal", "player_hud_minimal"],
   ["ultra", "Ultra Minimal", "player_hud_ultra_minimal"],
   ["official", "Official Nuvio", "player_hud_official_nuvio"],
+  // fork:home-style player - the Standard bar in the home screen's look (.player.home-hud).
+  ["home", "Home", "player_hud_home"],
 ].map(([value, label, textKey], index) => ({
   label,
   textKey,
@@ -3195,6 +3197,7 @@ const hudLayoutItems = [
   selectedValue: value,
 }));
 const currentHudLayoutValue = () => {
+  if (state.homeHudEnabled) return "home";
   if (state.officialHudEnabled) return "official";
   if (state.ultraHudEnabled) return "ultra";
   if (state.minimalHudEnabled) return "minimal";
@@ -3808,6 +3811,7 @@ const executeContextAction = action => {
       minimalHudEnabled: value === "minimal",
       ultraHudEnabled: value === "ultra",
       officialHudEnabled: value === "official",
+      homeHudEnabled: value === "home",
     };
     renderChrome();
     refreshContextMenuIndicators();
@@ -7152,6 +7156,8 @@ const renderChrome = () => {
   root.classList.toggle("minimal-pills", minimalHud && Boolean(state.minimalHudPillsEnabled));
   root.classList.toggle("ultra-hud", ultraHud);
   root.classList.toggle("official-hud", officialHud);
+  // fork:home-style player - a skin over the Standard bar: the repository clears the other flags.
+  root.classList.toggle("home-hud", Boolean(state.homeHudEnabled) && !officialHud && !ultraHud && !minimalHud);
   root.classList.toggle("seek-handle-hidden", state.seekHandleEnabled === false);
   root.classList.toggle("vignette-hidden", state.hudVignetteEnabled === false);
   applyHiddenHudButtons(state.hiddenHudButtons);

@@ -355,6 +355,8 @@ enum class DesktopHudLayout {
     Minimal,
     Ultra,
     Official,
+    /** fork:home-style player - the Standard bar in the home screen's look (controls.css `.player.home-hud`). */
+    Home,
 }
 
 enum class DesktopBufferPreset(val labelRes: StringResource, val descriptionRes: StringResource) {

@@ -27,6 +27,7 @@ internal actual object PlayerSettingsStorage {
     private const val desktopMinimalHudEnabledKey = "desktop_minimal_hud_enabled"
     private const val desktopUltraHudEnabledKey = "desktop_ultra_hud_enabled"
     private const val desktopOfficialHudEnabledKey = "desktop_official_hud_enabled"
+    private const val desktopHomeHudEnabledKey = "desktop_home_hud_enabled"
     private const val desktopMinimalHudPillsEnabledKey = "desktop_minimal_hud_pills_enabled"
     private const val desktopDockPanelFromBarEnabledKey = "desktop_dock_panel_from_bar_enabled"
     private const val desktopSeekHandleEnabledKey = "desktop_seek_handle_enabled"
@@ -299,6 +300,8 @@ internal actual object PlayerSettingsStorage {
     actual fun saveDesktopUltraHudEnabled(enabled: Boolean) = saveBoolean(desktopUltraHudEnabledKey, enabled)
     actual fun loadDesktopOfficialHudEnabled(): Boolean? = loadBoolean(desktopOfficialHudEnabledKey)
     actual fun saveDesktopOfficialHudEnabled(enabled: Boolean) = saveBoolean(desktopOfficialHudEnabledKey, enabled)
+    actual fun loadDesktopHomeHudEnabled(): Boolean? = loadBoolean(desktopHomeHudEnabledKey)
+    actual fun saveDesktopHomeHudEnabled(enabled: Boolean) = saveBoolean(desktopHomeHudEnabledKey, enabled)
     actual fun loadDesktopMinimalHudPillsEnabled(): Boolean? = loadBoolean(desktopMinimalHudPillsEnabledKey)
     actual fun saveDesktopMinimalHudPillsEnabled(enabled: Boolean) = saveBoolean(desktopMinimalHudPillsEnabledKey, enabled)
     actual fun loadDesktopDockPanelFromBarEnabled(): Boolean? = loadBoolean(desktopDockPanelFromBarEnabledKey)
