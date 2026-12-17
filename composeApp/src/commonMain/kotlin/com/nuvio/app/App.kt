@@ -7225,10 +7225,11 @@ private fun AppTabHost(
                         },
                         onPosterLongClick = onPosterLongClick,
                         onLocalLibraryPosterClick = onLocalLibraryPosterClick,
-                        onContinueWatchingClick = if (isHomeOnlySurface) onContinueWatchingClick else null,
+                        // fork:home-style browse - Library has a Continue watching tab in the home style.
+                        onContinueWatchingClick = if (isHomeOnlySurface || isLib) onContinueWatchingClick else null,
                         onContinueWatchingPlay = if (isHomeOnlySurface) onContinueWatchingPlay else null,
                         onContinueWatchingSourceShortcut = if (isHomeOnlySurface) onContinueWatchingSourceShortcut else null,
-                        onContinueWatchingLongPress = if (isHomeOnlySurface) onContinueWatchingLongPress else null,
+                        onContinueWatchingLongPress = if (isHomeOnlySurface || isLib) onContinueWatchingLongPress else null,
                         onFolderClick = if (isHomeOnlySurface) onFolderClick else null,
                         onFirstCatalogRendered = if (isHomeOnlySurface) onInitialHomeContentRendered else null,
                         onNavigateToSearch = onNavigateToSearch,

@@ -2323,6 +2323,35 @@ fun HomeScreen(
         return
     }
 
+    // fork:home-style browse - with the Shelf home on, Library and Search (once a query is submitted) are
+    // drawn in the home screen's look (HomeStyleBrowse.kt) from the same rows the classic screens show.
+    if (shelfHomeSettings.enabled && contentMode is HomeContentMode.Library) {
+        HomeStyleLibrary(
+            sections = effectiveSections.filterNot { it.key == LIBRARY_FILTER_EMPTY_ROW_KEY },
+            continueWatching = if (continueWatchingPreferences.isVisible) continueWatchingRowItems + nextUpRowItems else emptyList(),
+            isLoading = !libraryUiState.isLoaded || libraryUiState.isLoading,
+            topPadding = topChromePadding ?: 72.dp,
+            onPosterClick = posterClickHandler,
+            onPosterLongClick = onPosterLongClick,
+            onContinueWatchingClick = onContinueWatchingClick,
+            onContinueWatchingLongPress = onContinueWatchingLongPress,
+            modifier = modifier,
+        )
+        return
+    }
+    if (shelfHomeSettings.enabled && contentMode is HomeContentMode.Search && searchQuery.isNotBlank()) {
+        HomeStyleSearch(
+            query = searchQuery,
+            sections = effectiveSections,
+            isLoading = searchUiState.isLoading,
+            topPadding = topChromePadding ?: 72.dp,
+            onPosterClick = posterClickHandler,
+            onPosterLongClick = onPosterLongClick,
+            modifier = modifier,
+        )
+        return
+    }
+
     // Row shuffle. The order is session state (HomeRowShuffleState), never the saved catalog order,
     // so it is applied per render rather than folded into the section itself — and the whole
     // feature collapses to null when the setting is off, leaving the header untouched.
