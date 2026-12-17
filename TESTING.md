@@ -28,6 +28,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 Settings → Playback → Controls layout: Home.
 
 - [ ] (must) The tools (Subs, Audio, Sources and the rest) show as capital words at the bottom right, with a white line under the one you reach
+- [ ] (must) With the controls showing over a dark scene, the shade at the top and bottom has no visible bands or steps
 - [ ] (must) The play/pause button is a neat white ring with a small glyph in its centre
 - [ ] The volume is a thin line, white up to the level, with a short white tick you can drag
 - [ ] Under the title, quality and subtitles are spaced capitals with a dot between (4K HDR · CC OPENSUBTITLES …), not boxes

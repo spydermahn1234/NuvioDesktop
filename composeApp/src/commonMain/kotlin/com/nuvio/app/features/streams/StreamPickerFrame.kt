@@ -141,16 +141,9 @@ fun StreamPickerFrame(
                         .fillMaxSize()
                         .graphicsLayer { alpha = reveal.value }
                         .drawBehind {
-                            drawRect(
-                                Brush.horizontalGradient(
-                                    // Dark enough that the page under it (a details page's words, buttons and
-                                    // episodes) cannot be read through the list; only its picture shows faintly
-                                    // at the right (Nick, Dec 17).
-                                    0f to Color.Black.copy(alpha = 0.98f),
-                                    0.6f to Color.Black.copy(alpha = 0.95f),
-                                    1f to Color.Black.copy(alpha = 0.88f),
-                                ),
-                            )
+                            // One even shade, no gradient (Nick, Dec 17: gradients band). Dark enough that the
+                            // page under it cannot be read through the list; its picture shows only faintly.
+                            drawRect(Color.Black.copy(alpha = 0.95f))
                         }
                         .swallowPointerInput(),
                 ) {

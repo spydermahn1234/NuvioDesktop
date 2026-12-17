@@ -9071,14 +9071,34 @@ svg {
   --home-caps: .28em;
 }
 
-/* Darker towards the bottom, where the words sit, as on the home screen. */
+/* The shade behind the words. A straight two-stop ramp of near-black over dark video banded badly (Nick, Dec 17),
+   so it is blended properly: pure black only (no tint), an eased curve in 16 steps so the ramp has no visible
+   start or end, and a faint grain on its own layer, faded in with the same curve, that dithers the 8-bit steps
+   away without leaving an edge of its own. */
 .player.home-hud .bottom-gradient {
-  height: calc(var(--user-scale) * 420px);
-  background: linear-gradient(to bottom, rgba(6, 7, 10, 0), rgba(6, 7, 10, .55) 45%, rgba(6, 7, 10, .94));
+  height: calc(var(--user-scale) * 360px);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.008) 6.2%, rgba(0, 0, 0, 0.031) 12.5%, rgba(0, 0, 0, 0.069) 18.8%, rgba(0, 0, 0, 0.120) 25.0%, rgba(0, 0, 0, 0.182) 31.2%, rgba(0, 0, 0, 0.253) 37.5%, rgba(0, 0, 0, 0.330) 43.8%, rgba(0, 0, 0, 0.410) 50.0%, rgba(0, 0, 0, 0.490) 56.2%, rgba(0, 0, 0, 0.567) 62.5%, rgba(0, 0, 0, 0.638) 68.8%, rgba(0, 0, 0, 0.700) 75.0%, rgba(0, 0, 0, 0.751) 81.2%, rgba(0, 0, 0, 0.789) 87.5%, rgba(0, 0, 0, 0.812) 93.8%, rgba(0, 0, 0, 0.820) 100.0%);
 }
 .player.home-hud .top-gradient {
-  height: calc(var(--user-scale) * 200px);
-  background: linear-gradient(to bottom, rgba(6, 7, 10, .72), rgba(6, 7, 10, 0));
+  height: calc(var(--user-scale) * 220px);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.027) 12.5%, rgba(0, 0, 0, 0.059) 18.8%, rgba(0, 0, 0, 0.103) 25.0%, rgba(0, 0, 0, 0.156) 31.2%, rgba(0, 0, 0, 0.216) 37.5%, rgba(0, 0, 0, 0.282) 43.8%, rgba(0, 0, 0, 0.350) 50.0%, rgba(0, 0, 0, 0.418) 56.2%, rgba(0, 0, 0, 0.484) 62.5%, rgba(0, 0, 0, 0.544) 68.8%, rgba(0, 0, 0, 0.597) 75.0%, rgba(0, 0, 0, 0.641) 81.2%, rgba(0, 0, 0, 0.673) 87.5%, rgba(0, 0, 0, 0.693) 93.8%, rgba(0, 0, 0, 0.700) 100.0%);
+}
+.player.home-hud .bottom-gradient::after,
+.player.home-hud .top-gradient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  pointer-events: none;
+}
+.player.home-hud .bottom-gradient::after {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.008) 6.2%, rgba(0, 0, 0, 0.031) 12.5%, rgba(0, 0, 0, 0.069) 18.8%, rgba(0, 0, 0, 0.120) 25.0%, rgba(0, 0, 0, 0.182) 31.2%, rgba(0, 0, 0, 0.253) 37.5%, rgba(0, 0, 0, 0.330) 43.8%, rgba(0, 0, 0, 0.410) 50.0%, rgba(0, 0, 0, 0.490) 56.2%, rgba(0, 0, 0, 0.567) 62.5%, rgba(0, 0, 0, 0.638) 68.8%, rgba(0, 0, 0, 0.700) 75.0%, rgba(0, 0, 0, 0.751) 81.2%, rgba(0, 0, 0, 0.789) 87.5%, rgba(0, 0, 0, 0.812) 93.8%, rgba(0, 0, 0, 1) 100.0%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.008) 6.2%, rgba(0, 0, 0, 0.031) 12.5%, rgba(0, 0, 0, 0.069) 18.8%, rgba(0, 0, 0, 0.120) 25.0%, rgba(0, 0, 0, 0.182) 31.2%, rgba(0, 0, 0, 0.253) 37.5%, rgba(0, 0, 0, 0.330) 43.8%, rgba(0, 0, 0, 0.410) 50.0%, rgba(0, 0, 0, 0.490) 56.2%, rgba(0, 0, 0, 0.567) 62.5%, rgba(0, 0, 0, 0.638) 68.8%, rgba(0, 0, 0, 0.700) 75.0%, rgba(0, 0, 0, 0.751) 81.2%, rgba(0, 0, 0, 0.789) 87.5%, rgba(0, 0, 0, 0.812) 93.8%, rgba(0, 0, 0, 0.820) 100.0%);
+}
+.player.home-hud .top-gradient::after {
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.027) 12.5%, rgba(0, 0, 0, 0.059) 18.8%, rgba(0, 0, 0, 0.103) 25.0%, rgba(0, 0, 0, 0.156) 31.2%, rgba(0, 0, 0, 0.216) 37.5%, rgba(0, 0, 0, 0.282) 43.8%, rgba(0, 0, 0, 0.350) 50.0%, rgba(0, 0, 0, 0.418) 56.2%, rgba(0, 0, 0, 0.484) 62.5%, rgba(0, 0, 0, 0.544) 68.8%, rgba(0, 0, 0, 0.597) 75.0%, rgba(0, 0, 0, 0.641) 81.2%, rgba(0, 0, 0, 0.673) 87.5%, rgba(0, 0, 0, 0.693) 93.8%, rgba(0, 0, 0, 0.700) 100.0%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.027) 12.5%, rgba(0, 0, 0, 0.059) 18.8%, rgba(0, 0, 0, 0.103) 25.0%, rgba(0, 0, 0, 0.156) 31.2%, rgba(0, 0, 0, 0.216) 37.5%, rgba(0, 0, 0, 0.282) 43.8%, rgba(0, 0, 0, 0.350) 50.0%, rgba(0, 0, 0, 0.418) 56.2%, rgba(0, 0, 0, 0.484) 62.5%, rgba(0, 0, 0, 0.544) 68.8%, rgba(0, 0, 0, 0.597) 75.0%, rgba(0, 0, 0, 0.641) 81.2%, rgba(0, 0, 0, 0.673) 87.5%, rgba(0, 0, 0, 0.693) 93.8%, rgba(0, 0, 0, 0.700) 100.0%);
 }
 
 /* The title block. */
