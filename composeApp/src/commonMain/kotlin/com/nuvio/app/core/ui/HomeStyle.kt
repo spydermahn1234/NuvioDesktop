@@ -40,12 +40,31 @@ fun Modifier.homeTopLine(): Modifier = drawWithContent {
 /**
  * Inside a home-style dialog: the accent becomes white, so Material buttons, switches and text buttons
  * in the dialog draw white (a filled button white with black text) as the home screen does, and button
- * labels get a little letter spacing.
+ * labels get a little letter spacing. The app's accent tokens are white there too.
  */
 @Composable
 fun HomeDialogTheme(content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
+    // The app's own tokens too, so custom controls that paint the accent directly (NuvioPrimaryButton,
+    // selected rows, focus rings) are white inside a dialog as well. The danger colour is kept.
+    val tokens = MaterialTheme.nuvio
+    val homeTokens = tokens.copy(
+        colors = tokens.colors.copy(
+            accent = Color.White,
+            accentStrong = Color.White,
+            accentFill = androidx.compose.ui.graphics.SolidColor(Color.White),
+            accentGradientEnd = null,
+            onAccent = Color.Black,
+            selectionTextFallback = Color.Black,
+            focusRing = Color.White,
+            borderFocus = Color.White,
+            borderSelected = Color.White,
+            surfaceDialog = HomeStyle.Panel,
+            surfacePopover = HomeStyle.Panel,
+        ),
+    )
+    androidx.compose.runtime.CompositionLocalProvider(LocalNuvioThemeTokens provides homeTokens) {
     MaterialTheme(
         colorScheme = scheme.copy(
             primary = Color.White,
@@ -59,4 +78,5 @@ fun HomeDialogTheme(content: @Composable () -> Unit) {
         shapes = MaterialTheme.shapes,
         content = content,
     )
+    }
 }

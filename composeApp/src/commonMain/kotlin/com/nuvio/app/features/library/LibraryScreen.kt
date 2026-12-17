@@ -608,8 +608,9 @@ private val LibraryNavMenuRowSelectedColor = Color.White.copy(alpha = 0.1f)
 
 @Composable
 internal fun libraryNavMenuSurfaceColor(): Color {
-    val tokens = MaterialTheme.nuvio
-    return tokens.colors.surface.copy(alpha = tokens.opacity.strong)
+    // fork:home-style menus - the drop-down menus (sort, library display) are true black like the
+    // other menus; the translucent theme surface was the last rounded purple-tinted menu.
+    return com.nuvio.app.core.ui.HomeStyle.Panel
 }
 
 internal val LibrarySortEntries: List<Pair<LibrarySortOption, String>> = listOf(
@@ -635,7 +636,7 @@ fun LibraryDisplayDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit) 
     DropdownMenu(
         expanded = expanded && !LocalScreenCovered.current,
         onDismissRequest = onDismissRequest,
-        shape = RoundedCornerShape(20.dp),
+        shape = androidx.compose.ui.graphics.RectangleShape, // fork:home-style menus
         containerColor = libraryNavMenuSurfaceColor(),
         tonalElevation = 0.dp,
         shadowElevation = MaterialTheme.nuvio.elevation.overlay,

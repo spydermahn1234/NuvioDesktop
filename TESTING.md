@@ -23,6 +23,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Home look: the small leftovers (Dec 17)
+
+- [ ] (must) Open a dialog with a main button (for example, a confirm in Settings): the button is white with black text, nothing purple
+- [ ] The Sort menu in the source picker is square and black
+- [ ] The home-style Library shows the sort and filter bar; changing the sort or a filter changes the cards, and a filter that leaves nothing says so
+
 ## Library and Search in the home screen's look (Dec 17)
 
 The Shelf home switched on.

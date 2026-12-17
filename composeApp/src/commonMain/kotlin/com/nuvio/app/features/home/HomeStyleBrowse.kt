@@ -412,6 +412,10 @@ internal fun HomeStyleLibrary(
     onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)?,
     onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** The Library's sort and filter bar (LibraryFilterBar), under the header. */
+    filterBar: (@Composable () -> Unit)? = null,
+    /** True while filters are set, so an empty grid says so instead of "empty". */
+    filtersActive: Boolean = false,
 ) {
     val nowMinute = rememberNowMinute()
     val shownSections = sections.filter { it.items.isNotEmpty() }
@@ -436,11 +440,23 @@ internal fun HomeStyleLibrary(
             .padding(start = 96.dp, end = 96.dp, top = topPadding, bottom = 40.dp),
     ) {
         HomeStyleHeader(listOf("Library", selected?.label ?: "Library"), nowMinute)
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
+        if (filterBar != null) {
+            filterBar()
+            Spacer(Modifier.height(20.dp))
+        }
         if (tabs.isEmpty()) {
             HomeStyleMessage(
-                title = if (isLoading) "Loading your library" else "Your library is empty",
-                line = if (isLoading) null else "Titles you save appear here.",
+                title = when {
+                    isLoading -> "Loading your library"
+                    filtersActive -> "Nothing matches these filters"
+                    else -> "Your library is empty"
+                },
+                line = when {
+                    isLoading -> null
+                    filtersActive -> "Change or clear the filters above."
+                    else -> "Titles you save appear here."
+                },
             )
         } else {
         HomeStyleTabs(tabs, selected?.key, onSelect = { selectedKey = it })

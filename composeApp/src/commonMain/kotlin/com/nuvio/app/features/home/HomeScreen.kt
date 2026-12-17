@@ -2336,6 +2336,17 @@ fun HomeScreen(
             onContinueWatchingClick = onContinueWatchingClick,
             onContinueWatchingLongPress = onContinueWatchingLongPress,
             modifier = modifier,
+            filterBar = {
+                LibraryFilterBar(
+                    rowTitle = null,
+                    settings = libraryDisplaySettings,
+                    sourceMode = libraryUiState.sourceMode,
+                    shownCount = filteredLibrarySections.sumOf { it.items.size },
+                    factsLoading = libraryTitleFactsLoading,
+                    onMenuOpenChange = { browseFilterMenuOpen = it },
+                )
+            },
+            filtersActive = libraryFiltersActive,
         )
         return
     }
