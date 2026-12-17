@@ -2221,7 +2221,7 @@ private data class MenuPlacement(val openUp: Boolean, val maxHeight: Dp, val squ
 
     private fun joinedShape(joined: Boolean, squareOnTop: Boolean): Shape {
         val square = 0.dp
-        val round = if (square) 0.dp else SettingsGlassRadius // fork:home-style settings: square in the home look
+        val round = if (this.square) 0.dp else SettingsGlassRadius // fork:home-style settings: square in the home look
         val top = if (joined && squareOnTop) square else round
         val bottom = if (joined && !squareOnTop) square else round
         return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
