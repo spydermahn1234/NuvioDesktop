@@ -33,6 +33,13 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
 - [ ] "HDR Only HDR" now reads "HDR Only"
 
+## Home screen: evening pass (Dec 17)
+
+- [ ] (must) The top bar is a square black bar with a white line on top; the page you are on has a white icon with a white line under it, no purple and no glow
+- [ ] The slash in HOME / CONTINUE WATCHING is white (dim), not blue
+- [ ] (must) Under the title or logo there is one line of capitals: S1 E2 · MOUNTAINS · 16M LEFT · FINISH BY 20:39 (a film: year, genres, length, finish by)
+- [ ] The dark shading behind the words and the row is smooth, with no bands, over dark and bright art
+
 ## Player, Home layout: evening pass (Dec 17)
 
 - [ ] (must) The player's title and clock sit at the same margins as the app's screens (no sideways jump when the player opens or closes); the pause screen too

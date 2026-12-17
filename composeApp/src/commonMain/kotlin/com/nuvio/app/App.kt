@@ -8127,7 +8127,7 @@ private fun TabletFloatingTopBar(
         // strong; 0 is the plain bar. Clipped to the outside, so the icons sit on the plain glass; gone while searching.
         val navGlowPercent by com.nuvio.app.features.settings.ThemeSettingsRepository.navBarGlowPercent.collectAsState()
         val glowStrength by animateFloatAsState(
-            targetValue = if (navGlowPercent > 0 && !isSearchActive && !attachedPanelVisible) navGlowPercent / 100f else 0f,
+            targetValue = if (navGlowPercent > 0 && !isSearchActive && !attachedPanelVisible && !com.nuvio.app.core.ui.homeLookScreensOn()) navGlowPercent / 100f else 0f,
             animationSpec = tween(durationMillis = 220),
             label = "nav_glow_strength",
         )
@@ -8162,9 +8162,9 @@ private fun TabletFloatingTopBar(
             }
         }
         val navEdgeColor = androidx.compose.ui.graphics.lerp(dividerColor, glowColor, (glowStrength * 2f).coerceAtMost(1f))
-        // fork:home-style frame - while searching with the home look on, the bar is a square black panel with the
-        // home's white line on top, like its menus and dialogs, not the rounded pill.
-        val homeSearchBar = isSearchActive && com.nuvio.app.core.ui.homeLookScreensOn()
+        // fork:home-style frame - with the home look on, the bar is a square black panel with the home's white line
+        // on top, like its menus and dialogs, not the rounded glass pill (Nick, Dec 17: searching or not).
+        val homeSearchBar = com.nuvio.app.core.ui.homeLookScreensOn()
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Surface(
             color = if (homeSearchBar) com.nuvio.app.core.ui.HomeStyle.Panel else floatingSearchSurfaceColor,
@@ -8692,7 +8692,10 @@ private fun RowScope.NavQuadrant(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState() // fork:shelf-home
-    val shape = androidx.compose.foundation.shape.CircleShape
+    // fork:home-style - in the home look: square, the current page white with a white line under it (no accent
+    // glass, no purple), the keyboard's entry marked by the same line at half strength instead of a disc.
+    val homeLook = com.nuvio.app.core.ui.homeLookScreensOn()
+    val shape = if (homeLook) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.CircleShape
     // State lives in the glyph rather than a highlight behind it: dim at rest, white on hover, and
     // the current page in the accent glass (which recolours whatever tint the icon is given).
     val iconTint by animateColorAsState(
@@ -8701,7 +8704,7 @@ private fun RowScope.NavQuadrant(
     )
     val iconModifier = Modifier
         .size(NavBarIconSize)
-        .then(if (selected) Modifier.settingsGlassGlyph() else Modifier)
+        .then(if (selected && !homeLook) Modifier.settingsGlassGlyph() else Modifier)
     Box(
         modifier = modifier
             .weight(1f)
@@ -8710,7 +8713,20 @@ private fun RowScope.NavQuadrant(
             // fork:shelf-home - the selected entry is where the keyboard lands (TopBarKeys); a focused entry gets a
             // soft disc, since the glyph alone does not show which one OK would open.
             .then(if (selected) Modifier.focusRequester(com.nuvio.app.features.navbar.TopBarKeys.entry) else Modifier)
-            .then(if (focused) Modifier.background(Color.White.copy(alpha = 0.16f), shape) else Modifier)
+            .then(
+                when {
+                    homeLook && (selected || focused) -> Modifier.drawBehind {
+                        val w = NavBarIconSize.toPx()
+                        drawRect(
+                            Color.White.copy(alpha = if (selected) 1f else 0.5f),
+                            topLeft = androidx.compose.ui.geometry.Offset((size.width - w) / 2f, size.height - 2.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(w, 2.dp.toPx()),
+                        )
+                    }
+                    focused -> Modifier.background(Color.White.copy(alpha = 0.16f), shape)
+                    else -> Modifier
+                },
+            )
             .then(if (onSecondaryClick != null) Modifier.secondaryClick(onSecondaryClick) else Modifier)
             .hoverable(interaction)
             .clickable(

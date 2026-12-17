@@ -120,6 +120,22 @@ internal object ShelfFrameRules {
      *  - a Continue Watching card: "S4 E1 · 1H 16M LEFT" (the episode's name is its own line, [episodeTitle]);
      *  - a folder: nothing.
      */
+    /**
+     * fork:home-style - the title block's one line of capitals (Nick, Dec 17): the facts, with the episode's name
+     * after its "S1 E2", then when it ends and the time to spare. "S1 E2 · MOUNTAINS · 16M LEFT · FINISH BY 20:39".
+     */
+    fun oneLine(facts: String, episodeTitle: String?, ends: String?, spare: String?): String {
+        val parts = facts.split(" · ").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        val name = episodeTitle?.trim()?.takeIf { it.isNotEmpty() }
+        if (name != null) {
+            val afterEpisode = parts.firstOrNull()?.let { Regex("^S\\d+ E\\d+$", RegexOption.IGNORE_CASE).matches(it) } == true
+            if (afterEpisode) parts.add(1, name) else parts.add(name)
+        }
+        ends?.trim()?.takeIf { it.isNotEmpty() }?.let(parts::add)
+        spare?.trim()?.takeIf { it.isNotEmpty() }?.let(parts::add)
+        return parts.joinToString(" · ").uppercase()
+    }
+
     fun facts(card: ShelfCard): String = when (card) {
         is ShelfCard.Meta -> {
             val item = card.item

@@ -919,10 +919,9 @@ internal fun ShelfHome(
             // (smoothstep) so its start never shows as a line. Under it the art can never fight the row.
             Box(
                 Modifier.fillMaxSize().alpha(browseAlpha).background(
+                    // fork:home-style - blended properly (Nick, Dec 17: no gradients that band): eased in many steps.
                     Brush.horizontalGradient(
-                        0f to scrimOf(palette, 0.82f),
-                        0.30f to scrimOf(palette, 0.45f),
-                        0.55f to scrimOf(palette, 0f),
+                        *ShelfBand.eased(from = 0.82f, to = 0f, end = 0.55f).map { (at, a) -> at to scrimOf(palette, a) }.toTypedArray(),
                     ),
                 ),
             )
@@ -959,7 +958,11 @@ internal fun ShelfHome(
                     .fillMaxWidth()
                     .height(260.dp)
                     .alpha(galleryAlpha)
-                    .background(Brush.verticalGradient(0f to scrimOf(palette, 0f), 1f to scrimOf(palette, 0.7f))),
+                    .background(
+                        Brush.verticalGradient(
+                            *ShelfBand.eased(from = 0f, to = 0.7f).map { (at, a) -> at to scrimOf(palette, a) }.toTypedArray(),
+                        ),
+                    ),
             )
             // fork:shelf-home v3 - the evening's amber wash, over the art and under the words (V3Evening).
             ShelfEveningWash(eveningWarmth)
@@ -1018,7 +1021,8 @@ internal fun ShelfHome(
                             maxLines = 1,
                         )
                         if (shelf != null) {
-                            Text("/", fontSize = 17.sp, color = accent, maxLines = 1)
+                            // fork:home-style - the slash in the crumbs' own ink, never the theme colour.
+                            Text("/", fontSize = 17.sp, color = crumbInk.copy(alpha = 0.5f), maxLines = 1)
                             Crossfade(targetState = shelf.title, animationSpec = tween(ShelfMotion.WORDS_FADE_MS), label = "shelfCrumb") { title ->
                                 Text(
                                     title.uppercase(),
@@ -1364,11 +1368,28 @@ internal object ShelfBand {
     /** Gradient stops (position 0..1 in the band, alpha): smoothstep up to [full], then [DARK] to the end. */
     fun stops(full: Float): List<Pair<Float, Float>> {
         val f = full.coerceIn(0.05f, 1f)
-        val eased = (0..8).map { i ->
-            val t = i / 8f
+        val eased = (0..STEPS).map { i ->
+            val t = i / STEPS.toFloat()
             (t * f) to DARK * t * t * (3f - 2f * t)
         }
         return if (f < 1f) eased + (1f to DARK) else eased
+    }
+
+    /** Enough steps that an 8-bit screen shows no step in a ramp this long. */
+    const val STEPS = 24
+
+    /**
+     * An eased ramp from [from] to [to] alpha over 0..[end] of the box (then [to] to the end), as stops: a cosine ease
+     * in [STEPS] steps, so neither end shows as a line and no band appears in between.
+     */
+    fun eased(from: Float, to: Float, end: Float = 1f): List<Pair<Float, Float>> {
+        val e = end.coerceIn(0.05f, 1f)
+        val ramp = (0..STEPS).map { i ->
+            val t = i / STEPS.toFloat()
+            val k = (1f - kotlin.math.cos(kotlin.math.PI.toFloat() * t)) / 2f
+            (t * e) to (from + (to - from) * k)
+        }
+        return if (e < 1f) ramp + (1f to to) else ramp
     }
 }
 
@@ -1383,7 +1404,8 @@ internal val ShelfTextAreas = listOf(ShelfToneRules.CRUMB, ShelfToneRules.CLOCK)
 
 internal fun scrimOf(palette: ShelfPalette, alpha: Float): Color =
     // Dark uses the mockups' near-black; Paper keeps its own page colour.
-    (if (palette.backdropAlpha > 0f) MockScrim else palette.scrim).copy(alpha = alpha)
+    // fork:home-style - pure black on the dark palette (a tinted near-black bands more readily over dark art).
+    (if (palette.backdropAlpha > 0f) Color.Black else palette.scrim).copy(alpha = alpha)
 
 /**
  * One card's art: its fan-art over its own poster enlarged and blurred, so a missing or failed
@@ -1510,8 +1532,18 @@ private fun TitleBlock(
             )
             Spacer(Modifier.height(18.dp))
         }
+        // fork:home-style - one line of spaced capitals for everything about it (Nick, Dec 17): "S1 E2 · MOUNTAINS ·
+        // 16M LEFT · FINISH BY 20:39", in place of three lines in three styles.
+        val line = remember(facts, episodeTitle, ends, spare, isLive) {
+            ShelfFrameRules.oneLine(
+                facts = facts,
+                episodeTitle = episodeTitle,
+                ends = if (isLive) null else ends?.let { "${it.first} ${it.second}" },
+                spare = if (isLive) null else spare,
+            )
+        }
         Text(
-            facts,
+            line,
             fontSize = 19.sp,
             letterSpacing = 4.56.sp,
             color = ink.copy(alpha = 0.85f),
@@ -1519,62 +1551,36 @@ private fun TitleBlock(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.height(28.dp),
         )
-        // The episode's name on its own line, as written: kept out of the capitals above so it is easy
-        // to read and its own "/" is never taken for the breadcrumb's. Always 36 high (empty for a film).
-        Spacer(Modifier.height(8.dp))
-        Text(
-            episodeTitle,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Normal,
-            color = ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.height(36.dp),
-        )
-        Spacer(Modifier.height(4.dp))
         if (isLive) {
-            // fork:shelf-home live-tv - [progress bar] Until 09:10 · Next: Heat, on the "ends" line's 32.
+            Spacer(Modifier.height(12.dp))
+            // fork:shelf-home live-tv - [progress bar] Until 09:10 · Next: Heat.
             Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (liveProgress != null) {
                     Box(
                         Modifier
                             .width(ShelfLiveRules.BAR_W.dp)
                             .height(ShelfLiveRules.BAR_H.dp)
-                            .background(ink.copy(alpha = 0.22f), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
+                            .background(ink.copy(alpha = 0.22f)),
                     ) {
                         Box(
                             Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(liveProgress)
-                                .background(accent, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
+                                .background(ink),
                         )
                     }
                     Spacer(Modifier.width(18.dp))
                 }
                 Text(
-                    liveUntil.orEmpty(),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Light,
+                    liveUntil.orEmpty().uppercase(),
+                    fontSize = 17.sp,
+                    letterSpacing = 4.08.sp,
                     color = ink.copy(alpha = 0.85f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        } else Text(
-            buildAnnotatedString {
-                if (ends != null) {
-                    append(ends.first)
-                    append(' ')
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = ink)) { append(ends.second) }
-                    if (spare != null) withStyle(SpanStyle(color = accent)) { append(" · $spare") }
-                }
-            },
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Light,
-            color = ink.copy(alpha = 0.85f),
-            maxLines = 1,
-            modifier = Modifier.height(32.dp),
-        )
+        }
         if (view.mode == ShelfViewMode.Posters) {
             Spacer(Modifier.height(12.dp))
             Text(
