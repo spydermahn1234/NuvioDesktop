@@ -740,7 +740,7 @@ fun SettingsScreen(
         LaunchedEffect(Unit) { com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.ensureLoaded() }
         val shelfHomeForBack by com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
             .collectAsStateWithLifecycle()
-        val homeStyleBack = shelfHomeForBack.enabled && page != SettingsPage.Root
+        val homeStyleBack = shelfHomeForBack.enabled && shelfHomeForBack.homeLook && page != SettingsPage.Root
         PlatformBackHandler(
             enabled = rootActionsEnabled && (previousPage != null || homeStyleBack),
             onBack = {
@@ -1666,7 +1666,7 @@ private fun TabletSettingsScreen(
     // fork:home-style settings: the Shelf home's switch also turns on Settings in the home look.
     val shelfHomeSettings by com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
         .collectAsStateWithLifecycle()
-    val homeStyle = shelfHomeSettings.enabled
+    val homeStyle = shelfHomeSettings.enabled && shelfHomeSettings.homeLook
     val contextPanelOn = showContextPanel && !homeStyle
     // The category last opened, so the menu screen starts its highlight there on the way back.
     var homeLastCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -2490,7 +2490,7 @@ private fun HomeSettingsLook(enabled: Boolean, content: @Composable () -> Unit) 
         return
     }
     CompositionLocalProvider(LocalSettingsHomeStyle provides true) {
-        com.nuvio.app.core.ui.HomeDialogTheme(content)
+        com.nuvio.app.core.ui.HomeDialogTheme(content = content)
     }
 }
 

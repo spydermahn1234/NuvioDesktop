@@ -149,7 +149,7 @@ fun TonightHost(
     // fork:home-style tonight - with the Shelf home on, Tonight opens on tonight's three cards in the home look, with
     // the ways of choosing as tabs (HomeTonight.kt); the launcher and the classic Three Cards are not shown.
     val shelfHome by com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state.collectAsStateWithLifecycle()
-    val homeStyle = shelfHome.enabled
+    val homeStyle = shelfHome.enabled && shelfHome.homeLook
     // Three Questions: the pool narrowed so far, the questions asked and the answers given.
     val asked = remember { mutableStateListOf<String>() }
     val answers = remember { mutableStateListOf<String>() }

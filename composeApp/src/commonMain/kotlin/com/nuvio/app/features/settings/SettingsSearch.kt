@@ -2341,6 +2341,7 @@ private fun settingsSearchEntries(
         PlaybackSearchRow("home-catalog-see-more", resolve(Res.string.settings_home_see_more_arrows), resolve(Res.string.settings_home_see_more_arrows_description)),
         PlaybackSearchRow("home-catalog-row-numbers", resolve(Res.string.settings_home_number_catalog_rows), resolve(Res.string.settings_search_append_each_rows_position_to_its)),
         PlaybackSearchRow("home-shelf-home", resolve(Res.string.settings_home_shelf_home), resolve(Res.string.settings_home_shelf_home_description)), // fork:shelf-home
+        PlaybackSearchRow("home-look-everywhere", resolve(Res.string.settings_home_look_everywhere), resolve(Res.string.settings_home_look_everywhere_description)), // fork:home-style
         PlaybackSearchRow("home-shelf-home-look", resolve(Res.string.settings_home_shelf_home_look), resolve(Res.string.settings_home_shelf_home_look_description)), // fork:shelf-home
         PlaybackSearchRow("home-shelf-textless-art", resolve(Res.string.settings_home_shelf_textless_art), resolve(Res.string.settings_home_shelf_textless_art_description)), // fork:shelf-home
         PlaybackSearchRow("home-shelf-art-accent", resolve(Res.string.settings_home_shelf_art_accent), resolve(Res.string.settings_home_shelf_art_accent_description)), // fork:shelf-home

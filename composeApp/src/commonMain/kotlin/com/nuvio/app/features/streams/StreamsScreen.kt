@@ -2152,7 +2152,7 @@ private fun StreamSortChip() {
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            shape = androidx.compose.ui.graphics.RectangleShape, // fork:home-style menus
+            shape = if (com.nuvio.app.core.ui.homeLookOn()) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(20.dp), // fork:home-style menus
             containerColor = libraryNavMenuSurfaceColor(),
             tonalElevation = 0.dp,
             shadowElevation = MaterialTheme.nuvio.elevation.overlay,

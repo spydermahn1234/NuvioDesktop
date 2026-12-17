@@ -3954,6 +3954,8 @@
     <string name="settings_home_number_catalog_rows">Number catalog rows</string>
     <string name="settings_home_number_catalog_rows_description">Adds the row number to your catalogs name.</string>
     <string name="settings_home_shelf_home">Shelf home</string>
+    <string name="settings_home_look_everywhere">Home look everywhere</string>
+    <string name="settings_home_look_everywhere_description">The source picker, menus, dialogs and messages in the home screen's look; with the Shelf home on, also Library, Search, Settings and What to watch. Off shows their classic look. The player's look is under Playback, Controls layout.</string>
     <string name="settings_home_shelf_home_look">Shelf home look</string>
     <string name="settings_home_shelf_home_look_description">Dark shows the focused title's picture behind everything. Paper is light: warm paper and dark type, with the posters as the only colour.</string>
     <string name="settings_home_shelf_home_description">A Kodi-style home: one row at a time, each in its own view. Your rows and collections stay as they are. Off shows the classic home.</string>

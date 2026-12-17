@@ -29,6 +29,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] The Sort menu in the source picker is square and black
 - [ ] The home-style Library shows the sort and filter bar; changing the sort or a filter changes the cards, and a filter that leaves nothing says so
 
+## Home look everywhere switch (Dec 17)
+
+Settings → Home screen, under Shelf home.
+
+- [ ] (must) With Home look everywhere off (Shelf home on): Library, Search, Settings and What to watch are back in their classic look, the source picker docks on a details page and floats elsewhere as before, and menus, dialogs and messages are rounded glass with the theme colour again
+- [ ] (must) Switched back on, all of them are in the home look again without a restart
+- [ ] The switch is found by searching Settings for "home look"
+
 ## What to watch's other modes in the home screen's look (Dec 17)
 
 The Shelf home switched on; open each mode from the tabs on What to watch.

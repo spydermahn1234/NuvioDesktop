@@ -2325,7 +2325,7 @@ fun HomeScreen(
 
     // fork:home-style browse - with the Shelf home on, Library and Search (once a query is submitted) are
     // drawn in the home screen's look (HomeStyleBrowse.kt) from the same rows the classic screens show.
-    if (shelfHomeSettings.enabled && contentMode is HomeContentMode.Library) {
+    if (shelfHomeSettings.enabled && shelfHomeSettings.homeLook && contentMode is HomeContentMode.Library) {
         HomeStyleLibrary(
             sections = effectiveSections.filterNot { it.key == LIBRARY_FILTER_EMPTY_ROW_KEY },
             continueWatching = if (continueWatchingPreferences.isVisible) continueWatchingRowItems + nextUpRowItems else emptyList(),
@@ -2350,7 +2350,7 @@ fun HomeScreen(
         )
         return
     }
-    if (shelfHomeSettings.enabled && contentMode is HomeContentMode.Search && searchQuery.isNotBlank()) {
+    if (shelfHomeSettings.enabled && shelfHomeSettings.homeLook && contentMode is HomeContentMode.Search && searchQuery.isNotBlank()) {
         HomeStyleSearch(
             query = searchQuery,
             sections = effectiveSections,

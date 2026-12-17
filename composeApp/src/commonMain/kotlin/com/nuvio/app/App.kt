@@ -5630,6 +5630,9 @@ private fun MainAppContent(
 
             // The source picker. It used to be a route of its own; now it is drawn over whatever
             // opened it (see StreamPickerController), above the NavHost and below the toasts.
+            // fork:home-style: with Home look everywhere off, the picker docks and floats as it did before.
+            val streamPickerDock by StreamPickerController.dock.collectAsStateWithLifecycle()
+            val streamPickerHomeLook = com.nuvio.app.core.ui.homeLookOn()
             val streamPickerSession: @Composable (StreamPickerRequest) -> Unit = session@{ request ->
                 val launch = request.launch
                 val pauseDescription = launch.pauseDescription
@@ -6260,7 +6263,14 @@ private fun MainAppContent(
                 // fork:picker home-style - the picker is always the full-window home-style screen,
                 // from Home, a details page or anywhere else (Nick, Dec 16). The Docked and Modal
                 // placements stay in StreamPickerFrame for upstream but are not used on this branch.
-                val streamPickerPlacement: StreamPickerPlacement = StreamPickerPlacement.Home
+                val streamPickerPlacement: StreamPickerPlacement = if (streamPickerHomeLook) {
+                    StreamPickerPlacement.Home
+                } else {
+                    streamPickerDock
+                        ?.takeIf { dock -> streamPickerDockKey != null && dock.ownerKey == streamPickerDockKey }
+                        ?.let { dock -> StreamPickerPlacement.Docked(dock.bounds) }
+                        ?: StreamPickerPlacement.Modal
+                }
                 // Where it was opened from, for the breadcrumb: "HOME / SOURCES", "DETAILS / SOURCES".
                 val streamPickerCrumb = when (streamPickerDockKey) {
                     null -> null

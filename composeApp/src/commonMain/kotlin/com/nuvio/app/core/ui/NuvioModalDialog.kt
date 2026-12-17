@@ -55,8 +55,30 @@ fun NuvioDialogSurface(
         UiMotion.markBusy(150L)
         entrance.animateTo(1f, tween(durationMillis = 150, easing = FastOutSlowInEasing))
     }
-    // fork:home-style menus - every dialog on this branch is a square true-black panel with a white
-    // line on top, as on the home screen. [shape] stays in the signature for upstream's callers.
+    // fork:home-style menus - with Home look everywhere on, every dialog is a square true-black panel with a
+    // white line on top, as on the home screen ([shape] is then unused); off, the classic settings glass.
+    if (!homeLookOn()) {
+        val colors = MaterialTheme.nuvio.colors
+        Surface(
+            modifier = modifier
+                .graphicsLayer {
+                    val p = entrance.value
+                    alpha = p
+                    val s = 0.96f + 0.04f * p
+                    scaleX = s
+                    scaleY = s
+                }
+                .shadow(elevation = 32.dp, shape = shape, clip = false)
+                .background(nuvioBackdropBrush(NuvioGlass.night(colors.background, colors.accent), NuvioBackdropDirection.Vertical), shape)
+                .ditheredBackground(NuvioGlass.Fill, shape)
+                .border(width = 1.dp, brush = NuvioGlass.Edge, shape = shape),
+            shape = shape,
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            content = content,
+        )
+        return
+    }
     val square = androidx.compose.ui.graphics.RectangleShape
     Surface(
         modifier = modifier
@@ -74,7 +96,7 @@ fun NuvioDialogSurface(
         color = Color.Transparent,
         contentColor = Color.White,
     ) {
-        HomeDialogTheme(content)
+        HomeDialogTheme(content = content)
     }
 }
 
@@ -119,14 +141,15 @@ fun NuvioModalDialog(
                 modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                // fork:home-style menus - the home's light title.
+                // fork:home-style menus - the home's light title (the classic bold one with Home look everywhere off).
+                val homeTitle = homeLookOn()
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    fontSize = 28.sp,
-                    lineHeight = 34.sp,
-                    fontWeight = FontWeight.Light,
-                    color = HomeStyle.Ink,
+                    fontSize = if (homeTitle) 28.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                    lineHeight = if (homeTitle) 34.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                    fontWeight = if (homeTitle) FontWeight.Light else FontWeight.Bold,
+                    color = if (homeTitle) HomeStyle.Ink else MaterialTheme.nuvio.colors.textPrimary,
                 )
                 subtitle?.takeIf { it.isNotBlank() }?.let {
                     Text(
@@ -240,13 +263,20 @@ fun NuvioAlertDialog(
 @Composable
 private fun ProvideDialogTitleStyle(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(
-        // fork:home-style menus - the home's light title.
-        androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(
-            fontSize = 28.sp,
-            lineHeight = 34.sp,
-            fontWeight = FontWeight.Light,
-            color = HomeStyle.Ink,
-        ),
+        // fork:home-style menus - the home's light title (the classic bold one with Home look everywhere off).
+        androidx.compose.material3.LocalTextStyle provides if (homeLookOn()) {
+            MaterialTheme.typography.titleLarge.copy(
+                fontSize = 28.sp,
+                lineHeight = 34.sp,
+                fontWeight = FontWeight.Light,
+                color = HomeStyle.Ink,
+            )
+        } else {
+            MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.nuvio.colors.textPrimary,
+            )
+        },
         content = content,
     )
 }
@@ -257,9 +287,9 @@ private fun DialogHairline() {
         modifier = Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(HomeStyle.Rule),
+            .background(if (homeLookOn()) HomeStyle.Rule else NuvioGlass.EdgeColor),
     )
 }
 
-// fork:home-style menus - square, like the home screen.
-private val DIALOG_CORNER = 0.dp
+// The classic dialog's corner; the home look draws square whatever the shape (fork:home-style menus).
+private val DIALOG_CORNER = 20.dp

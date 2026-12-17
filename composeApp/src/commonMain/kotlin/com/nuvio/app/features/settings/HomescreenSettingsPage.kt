@@ -541,6 +541,18 @@ internal fun LazyListScope.homescreenSettingsContent(
                         ),
                         onCheckedChange = com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository::setEnabled,
                     )
+                    // fork:home-style - one switch for every screen restyled after the Shelf home. On by default.
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_home_look_everywhere),
+                        description = stringResource(Res.string.settings_home_look_everywhere_description),
+                        checked = shelfHome.homeLook,
+                        isTablet = isTablet,
+                        modifier = Modifier.settingsScrollAnchor(
+                            SettingsScrollAnchor.searchKey("home-look-everywhere"),
+                        ),
+                        onCheckedChange = com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository::setHomeLook,
+                    )
                     // fork:shelf-home - the shelf home's look (Dark / Paper), shown while it is on.
                     if (shelfHome.enabled) {
                         remember { com.nuvio.app.features.home.shelves.ShelfThemeRepository.ensureLoaded() }

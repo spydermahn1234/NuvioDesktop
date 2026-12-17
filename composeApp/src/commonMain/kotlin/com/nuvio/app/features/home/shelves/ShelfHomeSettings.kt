@@ -19,6 +19,12 @@ internal expect object ShelfHomeStorage {
 data class ShelfHomeSettings(
     /** Off by default: with it off the classic home runs exactly as upstream's. */
     val enabled: Boolean = false,
+    /**
+     * fork:home-style - Home look everywhere (Nick, Dec 17): the screens restyled after the Shelf home (source
+     * picker, menus, dialogs and messages, and with the Shelf home on also Library, Search, Settings and What to
+     * watch). On by default, so turning it off is the way back to their classic look.
+     */
+    val homeLook: Boolean = true,
 )
 
 object ShelfHomeSettingsRepository {
@@ -32,6 +38,7 @@ object ShelfHomeSettingsRepository {
         _state.value = runCatching {
             ShelfHomeSettings(
                 enabled = ShelfHomeStorage.getString("enabled") == "true",
+                homeLook = ShelfHomeStorage.getString("home_look") != "false",
             )
         }.getOrDefault(ShelfHomeSettings())
     }
@@ -47,5 +54,12 @@ object ShelfHomeSettingsRepository {
         if (_state.value.enabled == on) return
         _state.value = _state.value.copy(enabled = on)
         ShelfHomeStorage.putString("enabled", on.toString())
+    }
+
+    fun setHomeLook(on: Boolean) {
+        ensureLoaded()
+        if (_state.value.homeLook == on) return
+        _state.value = _state.value.copy(homeLook = on)
+        ShelfHomeStorage.putString("home_look", on.toString())
     }
 }

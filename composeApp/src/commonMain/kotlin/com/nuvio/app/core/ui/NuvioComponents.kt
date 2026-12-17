@@ -609,7 +609,39 @@ fun NuvioToastHost(
             contentAlignment = if (isTopEnd) Alignment.TopEnd else Alignment.TopCenter,
         ) {
             // fork:home-style menus - a square black note with a white bar at its left and the title in the
-            // home's spaced capitals.
+            // home's spaced capitals; with Home look everywhere off, the classic rounded note.
+            if (!homeLookOn()) {
+                Surface(
+                    modifier = Modifier.widthIn(max = 560.dp),
+                    shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                    color = tokens.colors.surfacePopover,
+                    tonalElevation = tokens.elevation.raised,
+                    shadowElevation = tokens.elevation.overlay,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal = NuvioTokens.Space.s16,
+                            vertical = NuvioTokens.Space.s12,
+                        ),
+                    ) {
+                        currentToast.title?.let { title ->
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = tokens.colors.textPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.height(NuvioTokens.Space.s4))
+                        }
+                        Text(
+                            text = currentToast.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (currentToast.title == null) tokens.colors.textPrimary else tokens.colors.textMuted,
+                        )
+                    }
+                }
+                return@Box
+            }
             Surface(
                 modifier = Modifier.widthIn(max = 560.dp),
                 shape = androidx.compose.ui.graphics.RectangleShape,

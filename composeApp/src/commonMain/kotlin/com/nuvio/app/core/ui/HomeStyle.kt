@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.runtime.collectAsState
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -43,7 +45,11 @@ fun Modifier.homeTopLine(): Modifier = drawWithContent {
  * labels get a little letter spacing. The app's accent tokens are white there too.
  */
 @Composable
-fun HomeDialogTheme(content: @Composable () -> Unit) {
+fun HomeDialogTheme(enabled: Boolean = true, content: @Composable () -> Unit) {
+    if (!enabled) {
+        content()
+        return
+    }
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     // The app's own tokens too, so custom controls that paint the accent directly (NuvioPrimaryButton,
@@ -79,4 +85,25 @@ fun HomeDialogTheme(content: @Composable () -> Unit) {
         content = content,
     )
     }
+}
+
+/**
+ * fork:home-style - the Home look everywhere switch (Settings > Home screen, beside Shelf home). True: the source
+ * picker, menus, dialogs and messages are drawn in the home look. On by default.
+ */
+@androidx.compose.runtime.Composable
+fun homeLookOn(): Boolean {
+    androidx.compose.runtime.remember { com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.ensureLoaded() }
+    val settings = com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
+        .collectAsState()
+    return settings.value.homeLook
+}
+
+/** True where a screen restyled after the Shelf home (Library, Search, Settings, What to watch) shows its new look: the Shelf home is on and so is Home look everywhere. */
+@androidx.compose.runtime.Composable
+fun homeLookScreensOn(): Boolean {
+    androidx.compose.runtime.remember { com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.ensureLoaded() }
+    val settings = com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
+        .collectAsState()
+    return settings.value.enabled && settings.value.homeLook
 }

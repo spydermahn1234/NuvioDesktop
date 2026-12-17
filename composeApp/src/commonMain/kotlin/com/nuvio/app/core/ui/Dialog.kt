@@ -34,6 +34,11 @@ import androidx.compose.ui.window.DialogProperties
 // Upstream's shared dialog building blocks, ported for the watch party screens. The fork's own
 // dialogs use NuvioDialogSurface / NuvioModalDialog; these stay for party code to match upstream.
 
+/** Upstream's Gradients.SurfaceEdge, which this fork does not have (the classic look's edge). */
+private val DialogSurfaceEdge = Brush.verticalGradient(
+    listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f)),
+)
+
 enum class DialogButtonStyle {
     Primary,
     Secondary,
@@ -51,18 +56,21 @@ fun DialogSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    // fork:home-style menus - square true-black panel with a white line on top; with Home look everywhere
+    // off, upstream's rounded panel.
+    val home = homeLookOn()
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
-        // fork:home-style menus - square true-black panel with a white line on top.
         Surface(
             modifier = modifier
                 .fillMaxWidth()
                 .widthIn(max = tokens.components.dialogMaxWidth)
-                .homeTopLine(),
-            shape = androidx.compose.ui.graphics.RectangleShape,
-            color = HomeStyle.Panel,
-            contentColor = HomeStyle.Ink,
+                .then(if (home) Modifier.homeTopLine() else Modifier),
+            shape = if (home) androidx.compose.ui.graphics.RectangleShape else tokens.shapes.dialog,
+            color = if (home) HomeStyle.Panel else tokens.colors.surfaceDialog,
+            contentColor = if (home) HomeStyle.Ink else tokens.colors.textPrimary,
+            border = if (home) null else BorderStroke(tokens.borders.thin, DialogSurfaceEdge),
         ) {
-          HomeDialogTheme {
+          HomeDialogTheme(enabled = home) {
             Column(
                 modifier = Modifier.padding(tokens.spacing.dialogPadding),
                 verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
@@ -70,11 +78,15 @@ fun DialogSurface(
                 if (title != null) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 28.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Light,
-                        ),
-                        color = HomeStyle.Ink,
+                        style = if (home) {
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 28.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Light,
+                            )
+                        } else {
+                            MaterialTheme.typography.titleLarge
+                        },
+                        color = if (home) HomeStyle.Ink else tokens.colors.textPrimary,
                     )
                 }
                 if (message != null) {
@@ -137,14 +149,15 @@ fun DialogButton(
 ) {
     val tokens = MaterialTheme.nuvio
     // fork:home-style menus - white, not the accent: a white button with black text, or plain white text.
+    val home = homeLookOn()
     val containerColor = when (style) {
-        DialogButtonStyle.Primary -> Color.White
-        DialogButtonStyle.Secondary -> Color.White.copy(alpha = 0.10f)
+        DialogButtonStyle.Primary -> if (home) Color.White else tokens.colors.accent
+        DialogButtonStyle.Secondary -> if (home) Color.White.copy(alpha = 0.10f) else tokens.colors.textPrimary.copy(alpha = tokens.opacity.hover)
         DialogButtonStyle.Destructive -> tokens.colors.danger
     }
     val contentColor = when (style) {
-        DialogButtonStyle.Primary -> Color.Black
-        DialogButtonStyle.Secondary -> Color.White
+        DialogButtonStyle.Primary -> if (home) Color.Black else tokens.colors.onAccent
+        DialogButtonStyle.Secondary -> if (home) Color.White else tokens.colors.textPrimary
         DialogButtonStyle.Destructive -> tokens.colors.onAccent
     }
     Button(
@@ -154,7 +167,7 @@ fun DialogButton(
         elevation = ButtonDefaults.buttonElevation(
             hoveredElevation = 0.dp,
         ),
-        shape = androidx.compose.ui.graphics.RectangleShape,
+        shape = if (home) androidx.compose.ui.graphics.RectangleShape else tokens.shapes.button,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
