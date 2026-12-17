@@ -65,10 +65,8 @@ internal val HomeSettingsSideMargin = 96.dp
 internal val HomeSettingsPageMaxWidth = 1280.dp
 
 /** The home look's page background: true black at the left, lifting a little to the right. */
-internal val HomeSettingsBackground = Brush.horizontalGradient(
-    0f to Color.Black,
-    1f to Color(0xFF0A0C10),
-)
+// Plain black, as Search, Library and What to watch: a side-to-side shade made the page lopsided (Nick, Dec 17).
+internal val HomeSettingsBackground = androidx.compose.ui.graphics.SolidColor(Color.Black)
 
 /** One group on the menu screen: its heading and its categories, in the sidebar's order. */
 internal data class HomeSettingsGroup<T>(val group: DesktopSettingsGroup, val items: List<T>)
