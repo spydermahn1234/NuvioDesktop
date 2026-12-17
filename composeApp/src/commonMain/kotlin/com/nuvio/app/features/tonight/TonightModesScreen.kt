@@ -546,7 +546,9 @@ internal fun TonightKnockoutView(
                 )
                 HomeModeBody {
                     // The pictures take the height left after their words (18 + 20 + 6 + 44 + 8 + 20).
-                    val pictureHeight = (maxHeight - 116.dp).coerceAtLeast(120.dp)
+                    // Taken here: inside Row's and Column's lambdas maxHeight is out of reach (DslMarker).
+                    val bodyHeight = maxHeight
+                    val pictureHeight = (bodyHeight - 116.dp).coerceAtLeast(120.dp)
                     when {
                         bracket.entrants.size < 2 -> Text(
                             if (loading) "Still gathering tonight's titles…" else "Knockout needs at least two titles that fit tonight.",
@@ -555,7 +557,7 @@ internal fun TonightKnockoutView(
                         )
                         champion != null -> Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
                             HomeWidePicture(
-                                url = champion.backdrop ?: champion.poster, height = maxHeight - 3.dp, lit = true,
+                                url = champion.backdrop ?: champion.poster, height = bodyHeight - 3.dp, lit = true,
                                 modifier = Modifier.weight(1f).clickable { onPlay(champion) },
                             )
                             Column(modifier = Modifier.width(420.dp)) {
@@ -573,7 +575,7 @@ internal fun TonightKnockoutView(
                                 Spacer(Modifier.height(10.dp))
                                 TonightTrailerFrame(
                                     title = tasted,
-                                    modifier = Modifier.fillMaxWidth().height(maxHeight - 32.dp),
+                                    modifier = Modifier.fillMaxWidth().height(bodyHeight - 32.dp),
                                     limitMs = 20_000L,
                                     onFinished = { tasting = if (side == 0) 1 else null },
                                     onReclaimFocus = { focus.requestFocusLogged() },

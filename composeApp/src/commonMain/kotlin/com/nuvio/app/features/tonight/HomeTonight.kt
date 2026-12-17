@@ -271,7 +271,9 @@ internal fun HomeTonightScreen(
             // The cards, or the held card's trailer in their place. They take all the height the frame leaves, so the
             // screen is filled to the buttons and nothing moves.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 36.dp)) {
-                val artHeight = (maxHeight - HomeTonightCardTextHeight).coerceAtLeast(120.dp)
+                // Taken here: inside Column's lambda the box's maxHeight is out of reach (DslMarker).
+                val boxHeight = maxHeight
+                val artHeight = (boxHeight - HomeTonightCardTextHeight).coerceAtLeast(120.dp)
                 val showing = trailerOf
                 when {
                     showing != null -> Column {
@@ -279,7 +281,7 @@ internal fun HomeTonightScreen(
                         Spacer(Modifier.height(10.dp))
                         TonightTrailerFrame(
                             title = showing.title,
-                            modifier = Modifier.fillMaxWidth().height(maxHeight - 32.dp),
+                            modifier = Modifier.fillMaxWidth().height(boxHeight - 32.dp),
                             onFinished = { trailerOf = null },
                             onReclaimFocus = { focus.requestFocusLogged() },
                         )
