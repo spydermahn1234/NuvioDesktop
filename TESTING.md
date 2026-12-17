@@ -33,6 +33,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
 - [ ] "HDR Only HDR" now reads "HDR Only"
 
+## Settings and Search bugs (Dec 17 evening)
+
+- [ ] (must) Settings menu: move with the keys while the mouse rests on another row: only one row is highlighted, and the big title always names it
+- [ ] Settings menu: the groups fill four even columns, with no empty corner at the bottom right
+- [ ] (must) Search "room for romeo": while it searches it says Searching; then only matching titles show (no Live TV, Random Play or For You tabs)
+
 ## Pause screen in the home look (Dec 17)
 
 Home controls layout, pause a film or episode and wait for the pause screen.

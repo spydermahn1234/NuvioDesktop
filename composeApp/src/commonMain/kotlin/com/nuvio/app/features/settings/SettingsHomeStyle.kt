@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -89,6 +90,23 @@ internal object HomeSettingsRules {
 
     /** How many columns the menu screen uses for [groupCount] groups: four at most, as in the mockup. */
     fun columns(groupCount: Int): Int = groupCount.coerceIn(1, 4)
+
+    /**
+     * The groups stacked into [columns] columns of about equal height, so no corner of the screen is left empty
+     * (Nick, Dec 17): each group, in order, goes under the shortest column so far (counting its heading as a row).
+     * Returns the group indices per column, each column in reading order.
+     */
+    fun stack(groupSizes: List<Int>, columns: Int): List<List<Int>> {
+        val count = columns.coerceIn(1, maxOf(1, groupSizes.size))
+        val heights = IntArray(count)
+        val out = List(count) { mutableListOf<Int>() }
+        groupSizes.forEachIndexed { index, size ->
+            val target = if (index < count) index else heights.indices.minBy { heights[it] }
+            out[target] += index
+            heights[target] += size + 2
+        }
+        return out
+    }
 }
 
 @Composable
@@ -182,43 +200,48 @@ internal fun HomeSettingsMenu(
     modifier: Modifier = Modifier,
 ) {
     val groups = remember(items) { HomeSettingsRules.groups(items) { it.group } }
-    var lit by remember(current) { mutableIntStateOf(-1) }
     val flat = remember(groups) { groups.flatMap { it.items } }
-    val titleItem = flat.getOrNull(lit) ?: flat.firstOrNull { it.page == current } ?: flat.firstOrNull()
     val entryPage = current?.takeIf { page -> flat.any { it.page == page } } ?: flat.firstOrNull()?.page
+    // One highlight only (Nick, Dec 17: the keys and the mouse each lit a row, and the title named a third): the row
+    // the keys or the mouse reached last. The title always names that row.
+    var litPage by remember(entryPage) { mutableStateOf(entryPage) }
     Column(modifier = modifier.fillMaxWidth()) {
         // The highlighted category is the header's title (HomeSettingsHeader), not a second title here.
-        val litLabel = titleItem?.label.orEmpty()
+        val litLabel = flat.firstOrNull { it.page == litPage }?.label.orEmpty()
         androidx.compose.runtime.SideEffect { HomeSettingsMenuLit.label = litLabel }
         val columns = HomeSettingsRules.columns(groups.size)
-        groups.chunked(columns).forEach { line ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 40.dp),
-                horizontalArrangement = Arrangement.spacedBy(56.dp),
-            ) {
-                line.forEach { group ->
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .drawBehind {
-                                drawRect(HomeStyle.Rule, size = Size(size.width, 1.dp.toPx()))
+        val stacks = remember(groups, columns) { HomeSettingsRules.stack(groups.map { it.items.size }, columns) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(56.dp),
+        ) {
+            stacks.forEach { stack ->
+                Column(modifier = Modifier.weight(1f)) {
+                    stack.forEach { index ->
+                        val group = groups[index]
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 40.dp)
+                                .drawBehind {
+                                    drawRect(HomeStyle.Rule, size = Size(size.width, 1.dp.toPx()))
+                                }
+                                .padding(top = 14.dp),
+                        ) {
+                            HomeCaps(stringResource(group.group.labelRes), HomeStyle.Dim, 12.sp)
+                            Spacer(Modifier.height(10.dp))
+                            group.items.forEach { item ->
+                                HomeSettingsMenuEntry(
+                                    label = item.label,
+                                    lit = item.page == litPage,
+                                    isEntry = item.page == entryPage,
+                                    onLit = { litPage = item.page },
+                                    onClick = { onOpen(item.page) },
+                                )
                             }
-                            .padding(top = 14.dp),
-                    ) {
-                        HomeCaps(stringResource(group.group.labelRes), HomeStyle.Dim, 12.sp)
-                        Spacer(Modifier.height(10.dp))
-                        group.items.forEach { item ->
-                            HomeSettingsMenuEntry(
-                                label = item.label,
-                                selected = item.page == current,
-                                isEntry = item.page == entryPage,
-                                onLit = { lit = flat.indexOf(item) },
-                                onClick = { onOpen(item.page) },
-                            )
                         }
                     }
                 }
-                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -227,7 +250,7 @@ internal fun HomeSettingsMenu(
 @Composable
 private fun HomeSettingsMenuEntry(
     label: String,
-    selected: Boolean,
+    lit: Boolean,
     isEntry: Boolean,
     onLit: () -> Unit,
     onClick: () -> Unit,
@@ -235,8 +258,8 @@ private fun HomeSettingsMenuEntry(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val hovered by interaction.collectIsHoveredAsState()
-    val lit = focused || hovered
-    LaunchedEffect(lit) { if (lit) onLit() }
+    LaunchedEffect(focused) { if (focused) onLit() }
+    LaunchedEffect(hovered) { if (hovered) onLit() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -250,14 +273,14 @@ private fun HomeSettingsMenuEntry(
             modifier = Modifier
                 .width(3.dp)
                 .height(26.dp)
-                .background(if (lit || selected) HomeStyle.Ink else Color.Transparent),
+                .background(if (lit) HomeStyle.Ink else Color.Transparent),
         )
         Spacer(Modifier.width(14.dp))
         Text(
             text = label,
             fontSize = 24.sp,
             fontWeight = if (lit) FontWeight.Normal else FontWeight.Light,
-            color = if (lit || selected) HomeStyle.Ink else HomeStyle.Dim,
+            color = if (lit) HomeStyle.Ink else HomeStyle.Dim,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

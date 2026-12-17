@@ -2351,10 +2351,14 @@ fun HomeScreen(
         return
     }
     if (shelfHomeSettings.enabled && shelfHomeSettings.homeLook && contentMode is HomeContentMode.Search && searchQuery.isNotBlank()) {
+        // fork:home-style frame - only the search's own results (Nick, Dec 17). Before the search has run,
+        // effectiveSections are still the home's rows (displayMode stays Normal while the search is pristine), which
+        // showed Live TV, Random Play and For You as "results".
+        val searchRan = displayMode is HomeContentMode.Search
         HomeStyleSearch(
             query = searchQuery,
-            sections = effectiveSections,
-            isLoading = searchUiState.isLoading,
+            sections = if (searchRan) effectiveSections else emptyList(),
+            isLoading = searchUiState.isLoading || !searchRan,
             topPadding = topChromePadding ?: 72.dp,
             onPosterClick = posterClickHandler,
             onPosterLongClick = onPosterLongClick,

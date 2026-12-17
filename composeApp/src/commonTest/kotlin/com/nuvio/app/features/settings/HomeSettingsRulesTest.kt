@@ -42,4 +42,11 @@ class HomeSettingsRulesTest {
         assertEquals(3, HomeSettingsRules.columns(3))
         assertEquals(4, HomeSettingsRules.columns(7))
     }
+
+    @Test
+    fun stacksFillEveryColumnEvenly() {
+        // Sources 7, Home and look 4, Playback 4, Home theatre 3, More to watch 3, Account 2, System 2.
+        val stacks = HomeSettingsRules.stack(listOf(7, 4, 4, 3, 3, 2, 2), 4)
+        assertEquals(listOf(listOf(0), listOf(1, 5), listOf(2, 6), listOf(3, 4)), stacks)
+    }
 }
