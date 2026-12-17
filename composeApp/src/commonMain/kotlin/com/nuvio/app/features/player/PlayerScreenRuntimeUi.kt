@@ -2363,13 +2363,8 @@ private fun <T> findCurrentPlayerControlStream(
     return null
 }
 
-/**
- * Display name of the subtitle track actually on screen, or empty when there is none. Reads the same
- * two selections the subtitle panel marks — an addon subtitle wins whenever [useCustomSubtitles] is
- * set, because that is the flag mpv's own track selection is turned off by.
- */
-@Composable
 /** fork:home-style player - the language of the subtitle on screen ("English"), or empty when off or unknown. */
+@Composable
 internal fun PlayerScreenRuntime.activePlaybackSubtitleLanguage(): String = if (useCustomSubtitles) {
     visibleAddonSubtitles.firstOrNull { subtitle ->
         subtitle.id == selectedAddonSubtitleId || subtitle.url == selectedAddonSubtitleId
@@ -2379,6 +2374,12 @@ internal fun PlayerScreenRuntime.activePlaybackSubtitleLanguage(): String = if (
         ?.language?.takeIf { it.isNotBlank() }?.let { languageLabelForCode(it) }.orEmpty()
 }
 
+/**
+ * Display name of the subtitle track actually on screen, or empty when there is none. Reads the same
+ * two selections the subtitle panel marks — an addon subtitle wins whenever [useCustomSubtitles] is
+ * set, because that is the flag mpv's own track selection is turned off by.
+ */
+@Composable
 internal fun PlayerScreenRuntime.activePlaybackSubtitleLabel(): String = if (useCustomSubtitles) {
     visibleAddonSubtitles.firstOrNull { subtitle ->
         subtitle.id == selectedAddonSubtitleId || subtitle.url == selectedAddonSubtitleId
