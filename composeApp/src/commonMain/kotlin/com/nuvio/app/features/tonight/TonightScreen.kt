@@ -148,6 +148,10 @@ fun TonightHost(
     }
 
     var view by remember { mutableStateOf(TonightView.Launcher) }
+    // fork:home-style tonight - with the Shelf home on, Tonight opens on tonight's three cards in the home look, with
+    // the ways of choosing as tabs (HomeTonight.kt); the launcher and the classic Three Cards are not shown.
+    val shelfHome by com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state.collectAsStateWithLifecycle()
+    val homeStyle = shelfHome.enabled
     // Three Questions: the pool narrowed so far, the questions asked and the answers given.
     val asked = remember { mutableStateListOf<String>() }
     val answers = remember { mutableStateListOf<String>() }
@@ -350,7 +354,24 @@ fun TonightHost(
                 ),
             )
     ) {
-        when (view) {
+        if (homeStyle && (view == TonightView.Launcher || view == TonightView.Cards)) {
+            HomeTonightScreen(
+                clock = clock,
+                settings = settings,
+                bedtimeFilters = bedtimeFilters,
+                minutesUntilBed = minutesUntilBed,
+                hand = hand,
+                answers = answers.toList(),
+                loading = poolState.loading && (poolState.titles.isEmpty() || hand.isEmpty()),
+                reshuffleLeft = reshuffleLeft,
+                modes = Tiles.map { it.mode to it.title },
+                onOpenMode = ::openMode,
+                onReshuffle = ::reshuffle,
+                onPlay = { card -> play(card.title.type, card.title.id) },
+                onDetails = { card -> openDetails(card.title.type, card.title.id) },
+                onClose = onClose,
+            )
+        } else when (view) {
             TonightView.Launcher -> TonightLauncher(
                 clock = clock,
                 settings = settings,
@@ -447,8 +468,13 @@ fun TonightHost(
     // An empty hand is dealt again whenever there is something to deal: a hand dealt before the pool arrived, or one
     // that came out empty any other way. Keyed on the view and the pool too, not only on the pool landing: Three Cards
     // showed "Nothing fits tonight yet" with a 246-title pool loaded (user, Nov 23).
-    LaunchedEffect(view, hand.isEmpty(), pool.size, poolState.loadedAtEpochMs) {
-        if (view == TonightView.Cards && hand.isEmpty() && pool.isNotEmpty()) deal(pool, reshuffle = false)
+    LaunchedEffect(view, hand.isEmpty(), pool.size, poolState.loadedAtEpochMs, homeStyle) {
+        // fork:home-style tonight: the home look opens on the cards, so it deals as soon as there is a pool.
+        val showsHand = view == TonightView.Cards || (homeStyle && view == TonightView.Launcher)
+        if (showsHand && hand.isEmpty() && pool.isNotEmpty()) {
+            if (view == TonightView.Launcher) answers.clear()
+            deal(pool, reshuffle = false)
+        }
     }
 }
 

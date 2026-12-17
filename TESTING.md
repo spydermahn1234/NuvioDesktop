@@ -29,6 +29,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] The Sort menu in the source picker is square and black
 - [ ] The home-style Library shows the sort and filter bar; changing the sort or a filter changes the cards, and a filter that leaves nothing says so
 
+## What to watch in the home screen's look (Dec 17)
+
+The Shelf home switched on.
+
+- [ ] (must) What to watch opens straight on three cards: HOME / WHAT TO WATCH and the clock, "Three for tonight", the bedtime line, capital tabs for every way of choosing, and three wide pictures with the title, the facts in capitals and why it was picked
+- [ ] (must) On the cards, Left and Right move the white line, OK plays the card, holding OK plays its trailer in place of the cards, and Back closes What to watch
+- [ ] Up to the tabs, then OK on another tab (Knockout, The Map...) opens that mode; Back from it returns to the three cards
+- [ ] Up from the tabs reaches the bedtime, and Left and Right move it; Down from the cards reaches Details and Reshuffle, which work
+
 ## Settings in the home screen's look (Dec 17)
 
 The Shelf home switched on.
