@@ -676,7 +676,15 @@ fun SettingsScreen(
             HomeCatalogSettingsRepository.syncCollections(collections)
         }
 
-        var currentPage by rememberSaveable { mutableStateOf(SettingsPage.Addons.name) }
+        // fork:home-style settings: in the home look Settings opens on its menu screen (Root), not on Addons.
+        val homeLookStart = remember {
+            com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.ensureLoaded()
+            com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state.value
+                .let { it.enabled && it.homeLook }
+        }
+        var currentPage by rememberSaveable {
+            mutableStateOf(if (homeLookStart) SettingsPage.Root.name else SettingsPage.Addons.name)
+        }
         LaunchedEffect(currentPage) {
             perfSettingsPage = currentPage
             PerfTelemetry.markScreen("Settings/$currentPage")
@@ -715,7 +723,11 @@ fun SettingsScreen(
         LaunchedEffect(rootActionRequests, rootActionsEnabled, page) {
             rootActionRequests.collect {
                 if (!rootActionsEnabled) return@collect
+                val homeLookNow = com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state.value
+                    .let { it.enabled && it.homeLook }
+                // fork:home-style settings: Settings pressed again goes back to the menu screen.
                 val pageToOpen = page.desktopBackPage()
+                    ?: SettingsPage.Root.takeIf { homeLookNow && page != SettingsPage.Root }
                 if (pageToOpen != null) {
                     currentPage = pageToOpen.name
                 } else {

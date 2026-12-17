@@ -65,4 +65,10 @@ class HomeStyleBrowseRulesTest {
         assertEquals("3 OF 27", HomeStyleBrowseRules.position(2, 27))
         assertEquals("", HomeStyleBrowseRules.position(-1, 27))
     }
+
+    @Test
+    fun liveChannelsReadAsLiveTv() {
+        kotlin.test.assertEquals("LIVE TV", HomeStyleBrowseRules.typeLabel("live_tv_channel"))
+        kotlin.test.assertEquals("MUSIC VIDEO", HomeStyleBrowseRules.typeLabel("music_video"))
+    }
 }

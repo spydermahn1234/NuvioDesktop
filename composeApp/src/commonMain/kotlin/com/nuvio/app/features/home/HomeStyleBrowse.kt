@@ -119,7 +119,8 @@ internal object HomeStyleBrowseRules {
         "series", "tv" -> "SHOW"
         "anime" -> "ANIME"
         "channel", "tv_channel" -> "CHANNEL"
-        else -> type.uppercase()
+        "live_tv_channel", "live_tv" -> "LIVE TV"
+        else -> type.replace('_', ' ').uppercase()
     }
 
     /** "1999 · FILM". */
