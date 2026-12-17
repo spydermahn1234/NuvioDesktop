@@ -80,4 +80,40 @@ class HomePickerRulesTest {
         assertEquals("NOT CACHED", row.state)
         assertTrue(!row.ready)
     }
+
+    @Test
+    fun cachedIsReadyAndUncachedTorrentsNeedDownloading() {
+        fun sec(
+            state: StreamDebridCacheState? = null,
+            tagged: Boolean = false,
+            direct: Boolean = false,
+            torrent: Boolean = false,
+            usenet: Boolean = false,
+            link: Boolean = false,
+        ) = HomePickerRules.section(state, tagged, direct, torrent, usenet, link)
+        assertEquals(HomePickerSection.Ready, sec(state = StreamDebridCacheState.CACHED, torrent = true))
+        assertEquals(HomePickerSection.Download, sec(state = StreamDebridCacheState.NOT_CACHED, link = true))
+        assertEquals(HomePickerSection.Ready, sec(tagged = true, link = true))
+        assertEquals(HomePickerSection.Ready, sec(direct = true))
+        assertEquals(HomePickerSection.Download, sec(torrent = true))
+        assertEquals(HomePickerSection.Download, sec(usenet = true, link = true))
+        assertEquals(HomePickerSection.Ready, sec(link = true))
+        assertEquals(HomePickerSection.Other, sec())
+    }
+
+    @Test
+    fun headingsGoWhereTheSectionChangesWithoutMovingRows() {
+        val r = HomePickerSection.Ready
+        val d = HomePickerSection.Download
+        assertEquals(listOf(0, 3), HomePickerRules.headingPlaces(listOf(r, r, r, d, d)))
+        assertEquals(listOf(0, 1, 2), HomePickerRules.headingPlaces(listOf(r, d, r)))
+        assertEquals(emptyList(), HomePickerRules.headingPlaces(emptyList()))
+    }
+
+    @Test
+    fun aTagAnotherAlreadySaysIsLeftOff() {
+        assertEquals("HDR Only", HomePickerRules.tidyTags(listOf("HDR Only", "HDR")))
+        assertEquals("HDR DV", HomePickerRules.tidyTags(listOf("HDR", "DV")))
+        assertEquals("HDR", HomePickerRules.tidyTags(listOf("HDR", "HDR")))
+    }
 }

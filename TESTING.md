@@ -23,6 +23,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Source picker: the designer's fixes (Dec 17)
+
+- [ ] (must) Open the sources from a details page and from Home: the background is solid black, nothing of the page under it shows (no second crumb, clock, title or logos)
+- [ ] (must) The header matches What to watch: the title in large heavy type in the same place, and one line of capitals with the episode, how many sources, and what is still searching
+- [ ] The rows line up with the title and tabs at the left; the row the keys are on has a white edge at the margin, as in Settings
+- [ ] With "cached first" sorting, the list has READY NOW and NEEDS DOWNLOADING headings, and the rows no longer each say READY; Up/Down still walks every row in order
+- [ ] A long name like BLURAY REMUX · 2160P is not cut off; a source with no known size shows nothing there (no dash, no empty bar)
+- [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
+- [ ] "HDR Only HDR" now reads "HDR Only"
+
 ## Player's Home controls: fixes after the first look (Dec 17)
 
 Settings → Playback → Controls layout: Home.

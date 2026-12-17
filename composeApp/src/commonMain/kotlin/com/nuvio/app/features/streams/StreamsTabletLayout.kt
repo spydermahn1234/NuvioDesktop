@@ -536,16 +536,12 @@ internal fun PanelStreamsLayout(
         // card is outlined), so the panel opens straight on the chips.
         if (home) HomePickerHeader(
             title = title,
-            logo = logo,
             crumb = crumb,
+            sourceCount = (displayGroups ?: uiState.groups).sumOf { it.streams.size },
+            stillSearching = uiState.groups.filter { it.isLoading }.map { it.addonName }.distinct(),
+            // "S1 E2 · Open Ocean", in the line's spaced capitals.
             episodeLine = if (isEpisode && seasonNumber != null && episodeNumber != null) {
-                stringResource(
-                    Res.string.streams_episode_title_with_name,
-                    seasonNumber,
-                    episodeNumber,
-                    episodeTitle?.takeIf { it.isNotBlank() }
-                        ?: stringResource(Res.string.streams_episode_fallback_title),
-                )
+                listOfNotNull("S$seasonNumber E$episodeNumber", episodeTitle?.takeIf { it.isNotBlank() }).joinToString(" · ")
             } else {
                 null
             },
@@ -608,6 +604,8 @@ internal fun PanelStreamsLayout(
             }
         }
 
+        // The tabs sit as far under the header as on What to watch (each tab has 10 dp of its own above it).
+        if (home) Spacer(Modifier.height(com.nuvio.app.core.ui.HomeFrame.UnderHeader - 10.dp))
         ProviderFilterRow(
             groups = uiState.groups,
             selectedFilter = uiState.selectedFilter,
@@ -617,7 +615,8 @@ internal fun PanelStreamsLayout(
             trailing = {
                 // Shows the layout a click switches to.
                 val keyFocus = LocalStreamPickerHeaderFocus.current.control
-                if (twoColumnsFit) PanelHeaderIconButton(
+                // The home style is always one column, so it has no layout switch.
+                if (twoColumnsFit && !home) PanelHeaderIconButton(
                     icon = if (twoColumns) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
                     contentDescription = if (twoColumns) stringResource(Res.string.streams_single_column) else stringResource(Res.string.streams_two_columns),
                     onClick = { StreamBadgeSettingsRepository.setListTwoColumns(!twoColumns) },
@@ -640,13 +639,15 @@ internal fun PanelStreamsLayout(
 
         if (home) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(HomePickerInk.Rule))
-            Spacer(Modifier.height(12.dp))
+            // The same gap under the tabs as the shared frame leaves under its header.
+            Spacer(Modifier.height(com.nuvio.app.core.ui.HomeFrame.UnderHeader))
+        } else {
+            // In the home style the header's line says what is still searching.
+            ActiveScrapersStatusBlock(
+                groups = uiState.groups,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
         }
-
-        ActiveScrapersStatusBlock(
-            groups = uiState.groups,
-            modifier = Modifier.padding(bottom = 4.dp),
-        )
 
         StreamList(
             uiState = uiState,
@@ -664,7 +665,7 @@ internal fun PanelStreamsLayout(
             contentType = contentType,
             modifier = Modifier
                 .weight(1f)
-                .scrollEdgeFade(streamListState),
+                .scrollEdgeFade(streamListState, eased = home),
             columns = if (twoColumns && !home) 2 else 1,
         )
         if (home) HomePickerKeyHints()
@@ -676,29 +677,34 @@ internal fun PanelStreamsLayout(
  * Fades the list out where it is cut off — the bottom while more rows follow, the top once
  * scrolled — so it runs into its surroundings instead of ending on a hard line.
  */
-private fun Modifier.scrollEdgeFade(state: LazyListState, fade: Dp = 48.dp): Modifier = this
+private fun Modifier.scrollEdgeFade(state: LazyListState, fade: Dp = 48.dp, eased: Boolean = false): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         val fadePx = fade.toPx().coerceAtMost(size.height / 2f)
         if (state.canScrollBackward) {
             drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, Color.Black),
-                    startY = 0f,
-                    endY = fadePx,
-                ),
+                // fork:home-style - eased in many steps in the home look, so the fade has no visible edge.
+                brush = if (eased) {
+                    Brush.verticalGradient(*com.nuvio.app.core.ui.homeShadeStops(1f), startY = 0f, endY = fadePx)
+                } else {
+                    Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Black), startY = 0f, endY = fadePx)
+                },
                 size = Size(size.width, fadePx),
                 blendMode = BlendMode.DstIn,
             )
         }
         if (state.canScrollForward) {
             drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Black, Color.Transparent),
-                    startY = size.height - fadePx,
-                    endY = size.height,
-                ),
+                brush = if (eased) {
+                    Brush.verticalGradient(
+                        *com.nuvio.app.core.ui.homeShadeStops(1f).map { (at, c) -> (1f - at) to c }.reversed().toTypedArray(),
+                        startY = size.height - fadePx,
+                        endY = size.height,
+                    )
+                } else {
+                    Brush.verticalGradient(colors = listOf(Color.Black, Color.Transparent), startY = size.height - fadePx, endY = size.height)
+                },
                 topLeft = Offset(0f, size.height - fadePx),
                 size = Size(size.width, fadePx),
                 blendMode = BlendMode.DstIn,

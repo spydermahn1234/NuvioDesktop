@@ -31,6 +31,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -87,8 +88,55 @@ internal data class HomePickerRow(
     val ready: Boolean,
 )
 
+/** Where a source sits in the home-style list: ready to play now, needs downloading first, or neither. */
+internal enum class HomePickerSection(val heading: String) {
+    Ready("Ready now"),
+    Download("Needs downloading"),
+    Other("Other sources"),
+}
+
+/** True while the list is split under Ready now / Needs downloading headings, so rows need not say READY. */
+internal val LocalHomePickerGrouped = staticCompositionLocalOf { false }
+
 internal object HomePickerRules {
     private const val GIB = 1024.0 * 1024.0 * 1024.0
+
+    /**
+     * Ready now: cached on the debrid service (checked, or tagged so by the addon), a debrid link the addon already
+     * resolved, or a plain link that plays as it is. Needs downloading: a torrent that is not cached, or Usenet.
+     */
+    fun section(
+        cacheState: StreamDebridCacheState?,
+        taggedCached: Boolean,
+        directDebrid: Boolean,
+        torrent: Boolean,
+        usenet: Boolean,
+        playableLink: Boolean,
+    ): HomePickerSection = when {
+        cacheState == StreamDebridCacheState.CACHED -> HomePickerSection.Ready
+        cacheState == StreamDebridCacheState.NOT_CACHED -> HomePickerSection.Download
+        taggedCached || directDebrid -> HomePickerSection.Ready
+        usenet || torrent -> HomePickerSection.Download
+        playableLink -> HomePickerSection.Ready
+        else -> HomePickerSection.Other
+    }
+
+    /**
+     * Where headings go in a flat list of rows with these sections: before the first row and wherever the section
+     * changes. The rows are never moved, so the list keeps the order the keys walk.
+     */
+    fun headingPlaces(sections: List<HomePickerSection>): List<Int> =
+        sections.indices.filter { i -> i == 0 || sections[i] != sections[i - 1] }
+
+    /** The picture tags, without one whose words another already says ("HDR Only", "HDR" -> "HDR Only"). */
+    fun tidyTags(labels: List<String>): String {
+        val words = labels.map { it.lowercase().split(" ").filter(String::isNotBlank).toSet() }
+        return labels.filterIndexed { i, _ ->
+            words.indices.none { j -> j != i && words[j].size > words[i].size && words[j].containsAll(words[i]) } &&
+                labels.indexOfFirst { it.equals(labels[i], ignoreCase = true) } == i
+        }.joinToString(" ")
+    }
+
     private const val MIB = 1024.0 * 1024.0
 
     fun row(
@@ -123,8 +171,7 @@ internal object HomePickerRules {
         ).joinToString(" ")
         val detail = listOfNotNull(
             traits.durationSeconds?.takeIf { it > 0 }?.let(::lengthLabel),
-            traits.visualTags.filter { it != DebridStreamVisualTag.UNKNOWN }.take(2)
-                .joinToString(" ") { it.label }.ifBlank { null },
+            tidyTags(traits.visualTags.filter { it != DebridStreamVisualTag.UNKNOWN }.take(2).map { it.label }).ifBlank { null },
             traits.encode.takeIf { it != DebridStreamEncode.UNKNOWN }?.label,
             audio.ifBlank { null },
             traits.languages.take(3).joinToString(" / ") { it.label }.ifBlank { null },
@@ -223,79 +270,40 @@ private fun Caps(
     )
 }
 
-/** Breadcrumb and clock, then the logo (or title), the episode, and the resume line. */
+/**
+ * fork:home-style frame - the shared header of every home-look screen: crumbs and clock, the title in large heavy
+ * type (text, not the logo, so it reads like every other screen), and one line of spaced capitals with the episode,
+ * how many sources there are, the resume point and what is still searching.
+ */
 @Composable
 internal fun HomePickerHeader(
     title: String,
-    logo: String?,
     crumb: String?,
     episodeLine: String?,
+    sourceCount: Int,
+    stillSearching: List<String>,
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
     modifier: Modifier = Modifier,
 ) {
-    // The wall clock, re-read every 20 s like the home screen's.
-    var nowMinute by remember { mutableIntStateOf(TonightClock.now().minuteOfDay) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(20_000)
-            nowMinute = TonightClock.now().minuteOfDay
-        }
-    }
+    val nowMinute = com.nuvio.app.core.ui.rememberHomeNowMinute()
     val facts = HomePickerRules.facts(resumePositionMs, resumeProgressFraction, nowMinute) { clockLabel(it) }
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                if (!crumb.isNullOrBlank()) {
-                    Caps(crumb.uppercase(), HomePickerInk.Soft)
-                    Text("/", fontSize = 17.sp, color = HomePickerInk.Dim)
-                }
-                Caps("SOURCES", HomePickerInk.Ink)
-            }
-            ShelfClock(nowMinute = nowMinute, hourSize = 44, minuteSize = 34, color = HomePickerInk.Ink)
-        }
-        Spacer(Modifier.height(24.dp))
-        if (!logo.isNullOrBlank()) {
-            NuvioAsyncImage(
-                model = logo,
-                contentDescription = title,
-                modifier = Modifier.height(96.dp).widthIn(max = 560.dp).fillMaxWidth(),
-                alignment = Alignment.CenterStart,
-                contentScale = ContentScale.Fit,
-            )
-        } else {
-            Text(
-                text = title,
-                fontSize = 56.sp,
-                lineHeight = 60.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-1.12).sp,
-                color = HomePickerInk.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (!episodeLine.isNullOrBlank()) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = episodeLine,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Light,
-                color = HomePickerInk.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (facts.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Caps(facts, HomePickerInk.Soft)
-        }
-        Spacer(Modifier.height(28.dp))
-    }
+    val line = listOfNotNull(
+        episodeLine?.takeIf { it.isNotBlank() },
+        when {
+            sourceCount == 1 -> "1 source"
+            sourceCount > 1 -> "$sourceCount sources"
+            else -> null
+        },
+        facts.takeIf { it.isNotEmpty() },
+        stillSearching.takeIf { it.isNotEmpty() }?.let { "Still searching " + it.joinToString(", ") },
+    ).joinToString(" · ")
+    com.nuvio.app.core.ui.HomeFrameHeader(
+        crumbs = listOfNotNull(crumb?.takeIf { it.isNotBlank() }, "Sources"),
+        title = title,
+        line = line,
+        modifier = modifier,
+    )
 }
 
 /** An addon tab or the sort control: plain capitals, underlined when selected. */
@@ -335,7 +343,11 @@ internal fun HomePickerTab(
     }
 }
 
-/** The layout, refresh and close buttons: a bare icon, ringed when the keyboard is on it. */
+/**
+ * The refresh and close buttons: words, like everything else on the screen (no icons), underlined when the keyboard
+ * is on them, as the tabs are. The icon is kept in the signature for the classic panel's caller.
+ */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun HomePickerIconButton(
     icon: ImageVector,
@@ -343,24 +355,7 @@ internal fun HomePickerIconButton(
     onClick: () -> Unit,
     focused: Boolean,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    Box(
-        modifier = Modifier
-            .padding(top = 4.dp)
-            .clip(CircleShape)
-            .then(if (focused) Modifier.border(1.5.dp, HomePickerInk.Ink, CircleShape) else Modifier)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (focused || hovered) HomePickerInk.Ink else HomePickerInk.Dim,
-            modifier = Modifier.width(22.dp).height(22.dp),
-        )
-    }
+    HomePickerTab(label = contentDescription, selected = false, onClick = onClick, focused = focused)
 }
 
 /** One source: what it is, its details, its size against the largest, and whether it is ready. */
@@ -391,17 +386,21 @@ internal fun HomeStreamRow(
     }
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val grouped = LocalHomePickerGrouped.current
     Column(modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
+                // As the Settings rows: a faint wash and a white edge at the margin on the row the keys are on.
+                .drawBehind {
                     when {
-                        focused -> HomePickerInk.Focus
-                        enabled && hovered -> HomePickerInk.Hover
-                        else -> Color.Transparent
-                    },
-                )
+                        focused -> {
+                            drawRect(HomePickerInk.Ink.copy(alpha = 0.06f))
+                            drawRect(HomePickerInk.Ink, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+                        }
+                        enabled && hovered -> drawRect(HomePickerInk.Hover)
+                    }
+                }
                 .then(clickFix)
                 .combinedClickable(
                     interactionSource = interaction,
@@ -414,8 +413,16 @@ internal fun HomeStreamRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            Column(Modifier.width(280.dp)) {
-                Caps(row.headline, HomePickerInk.Ink, 20.sp)
+            // Wide enough for "BLURAY REMUX · 2160P" without cutting it; tracked less than the small capitals.
+            Column(Modifier.width(400.dp)) {
+                Text(
+                    text = row.headline,
+                    fontSize = 20.sp,
+                    letterSpacing = 0.14.em,
+                    color = HomePickerInk.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (row.subline.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Caps(row.subline, HomePickerInk.Dim, 12.sp)
@@ -434,38 +441,56 @@ internal fun HomeStreamRow(
                 }
                 Caps(row.from, HomePickerInk.Dim, 12.sp)
             }
+            // The size and its bar against the largest file; blank (no dash, no empty bar) when the size is unknown.
+            // The column keeps its width either way, so nothing moves.
             Column(Modifier.width(150.dp)) {
-                Text(
-                    text = row.size ?: "—",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = HomePickerInk.Ink,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(3.dp).background(HomePickerInk.Track)) {
-                    if (row.bar > 0f) {
-                        Box(Modifier.fillMaxWidth(row.bar).height(3.dp).background(HomePickerInk.Ink))
+                if (row.size != null) {
+                    Text(
+                        text = row.size,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = HomePickerInk.Ink,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(HomePickerInk.Track)) {
+                        if (row.bar > 0f) {
+                            Box(Modifier.fillMaxWidth(row.bar).height(3.dp).background(HomePickerInk.Ink))
+                        }
                     }
                 }
             }
-            Caps(
-                text = row.state,
-                color = if (row.ready) HomePickerInk.Ink else HomePickerInk.Dim,
-                size = 13.sp,
-                modifier = Modifier.width(160.dp),
-                align = TextAlign.End,
-            )
+            // Under the Ready now / Needs downloading headings the state is said once, by the heading.
+            if (!grouped) {
+                Caps(
+                    text = row.state,
+                    color = if (row.ready) HomePickerInk.Ink else HomePickerInk.Dim,
+                    size = 13.sp,
+                    modifier = Modifier.width(160.dp),
+                    align = TextAlign.End,
+                )
+            }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(HomePickerInk.Rule.copy(alpha = 0.08f)))
     }
 }
 
-/** The keys, along the bottom like the home screen's hints. */
+/** The keys, in the shared hint line at the foot, as on every home-look screen. */
 @Composable
 internal fun HomePickerKeyHints(modifier: Modifier = Modifier) {
-    Row(modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-        Caps("OK  PLAY", HomePickerInk.Dim, 13.sp)
-        Caps("BACK  CLOSE", HomePickerInk.Dim, 13.sp)
-    }
+    com.nuvio.app.core.ui.HomeHintLine(
+        hints = listOf("OK Play", "Hold OK More", "◀ ▶ Addons", "▲ Sort, refresh, close", "Back Close"),
+        modifier = modifier.padding(top = com.nuvio.app.core.ui.HomeFrame.AboveHints),
+    )
+}
+
+/** A Ready now / Needs downloading heading in the list. */
+@Composable
+internal fun HomePickerSectionHeading(text: String, first: Boolean) {
+    Caps(
+        text = text.uppercase(),
+        color = HomePickerInk.Dim,
+        size = 13.sp,
+        modifier = Modifier.padding(top = if (first) 4.dp else 32.dp, bottom = 10.dp),
+    )
 }

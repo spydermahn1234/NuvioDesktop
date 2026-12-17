@@ -433,7 +433,7 @@ fun StreamsScreen(
     val headerControls = buildList {
         add(StreamPickerHeaderControl.Sort)
         if (isPanel) {
-            if (panelTwoColumnsFit) add(StreamPickerHeaderControl.Layout)
+            if (panelTwoColumnsFit && !panelHome) add(StreamPickerHeaderControl.Layout)
             add(StreamPickerHeaderControl.Refresh)
             add(StreamPickerHeaderControl.Close)
         }
@@ -535,6 +535,7 @@ fun StreamsScreen(
             showGroupHeaders = uiState.selectedFilter == null,
             target = target,
             twoColumns = twoColumns,
+            homeHeadings = panelHome,
         )
         if (lazyIndex >= 0) {
             val layoutInfo = streamListState.layoutInfo
@@ -2333,10 +2334,14 @@ internal fun StreamList(
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     // Live, not held: the footer spinner should stop when the last source answers.
     val anyLoading = liveGroups.any { it.isLoading }
-    val entries = remember(filteredGroups, showGroupHeaders, columns) {
+    // fork:picker home-style - Ready now / Needs downloading headings in the home style's flat list.
+    val homeStyle = LocalStreamCardStyle.current == StreamCardStyle.Home
+    val entries = remember(filteredGroups, showGroupHeaders, columns, homeStyle) {
         buildStreamListEntries(groups = filteredGroups, showGroupHeaders = showGroupHeaders)
             .let { if (columns >= 2) pairStreamRows(it) else it }
+            .let { if (homeStyle && columns < 2) withHomeReadyHeadings(it) else it }
     }
+    val homeGrouped = homeStyle && entries.any { it is StreamListEntry.SourceHeader && it.key.startsWith(HOME_HEADING_KEY) }
     // One context for every card's badge and right-click breakdown, so the number on a row and the
     // explanation behind it can never be computed differently — and so a list of two hundred rows
     // builds it once instead of once per row.
@@ -2444,13 +2449,17 @@ internal fun StreamList(
             )
         }
     }
-    CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
+    CompositionLocalProvider(
+        LocalStreamSizeLabelFormat provides formatStreamSize,
+        LocalHomePickerGrouped provides homeGrouped,
+    ) {
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth().trackListPointerActivity(pointerActivity),
+        // fork:picker home-style - no inset, so the rows line up with the header and tabs at the margin.
         contentPadding = PaddingValues(
-            horizontal = 12.dp,
-            vertical = 12.dp,
+            horizontal = if (homeStyle) 0.dp else 12.dp,
+            vertical = if (homeStyle) 0.dp else 12.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
@@ -2506,7 +2515,11 @@ internal fun StreamList(
                             cachedAtMs = entry.cachedAtMs,
                         )
 
-                        is StreamListEntry.SourceHeader -> StreamSourceHeader(sourceName = entry.sourceName)
+                        is StreamListEntry.SourceHeader -> if (entry.key.startsWith(HOME_HEADING_KEY)) {
+                            HomePickerSectionHeading(entry.sourceName, first = entry.key == "${HOME_HEADING_KEY}0")
+                        } else {
+                            StreamSourceHeader(sourceName = entry.sourceName)
+                        }
 
                         is StreamListEntry.Stream -> {
                             streamCard(entry.stream, Modifier)
@@ -2827,13 +2840,51 @@ private fun orderedStreams(groups: List<AddonStreamGroup>): List<StreamItem> =
         }
     }
 
+private const val HOME_HEADING_KEY = "home_section_"
+
+/** Which home-style section a source belongs in (see [HomePickerRules.section]). */
+internal fun homePickerSectionOf(stream: StreamItem): HomePickerSection = HomePickerRules.section(
+    cacheState = stream.debridCacheStatus?.state,
+    taggedCached = StreamTraitDetector.detect(stream).isDebridCached,
+    directDebrid = stream.isDirectDebridStream,
+    torrent = stream.isTorrentStream,
+    usenet = stream.needsUsenetPreparation,
+    playableLink = stream.playableDirectUrl != null,
+)
+
+/**
+ * fork:picker home-style - a heading (Ready now, Needs downloading) before the first row and wherever the section
+ * changes, in a flat list only (a list already split by addon keeps its own headings). Rows never move, so the
+ * keys walk the order drawn; [streamLazyListIndex] adds the same headings so scrolling to a row still lands on it.
+ */
+internal fun withHomeReadyHeadings(entries: List<StreamListEntry>): List<StreamListEntry> {
+    if (entries.isEmpty() || entries.any { it !is StreamListEntry.Stream }) return entries
+    val streams = entries.map { (it as StreamListEntry.Stream).stream }
+    val sections = streams.map(::homePickerSectionOf)
+    val places = HomePickerRules.headingPlaces(sections).toSet()
+    // One heading only, and it says Ready now or Other sources: nothing to tell apart, so no heading at all.
+    if (places.size == 1 && sections.first() != HomePickerSection.Download) return entries
+    val out = ArrayList<StreamListEntry>(entries.size + places.size)
+    var n = 0
+    entries.forEachIndexed { i, entry ->
+        if (i in places) {
+            out += StreamListEntry.SourceHeader(key = "$HOME_HEADING_KEY$n", sourceName = sections[i].heading)
+            n++
+        }
+        out += entry
+    }
+    return out
+}
+
 private fun streamLazyListIndex(
     groups: List<AddonStreamGroup>,
     showGroupHeaders: Boolean,
     target: StreamItem,
     twoColumns: Boolean = false,
+    homeHeadings: Boolean = false,
 ): Int = buildStreamListEntries(groups = groups, showGroupHeaders = showGroupHeaders)
     .let { if (twoColumns) pairStreamRows(it) else it }
+    .let { if (homeHeadings && !twoColumns) withHomeReadyHeadings(it) else it }
     .indexOfFirst { entry ->
         when (entry) {
             is StreamListEntry.Stream -> entry.stream === target

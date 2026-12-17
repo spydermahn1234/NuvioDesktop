@@ -141,9 +141,9 @@ fun StreamPickerFrame(
                         .fillMaxSize()
                         .graphicsLayer { alpha = reveal.value }
                         .drawBehind {
-                            // One even shade, no gradient (Nick, Dec 17: gradients band). Dark enough that the
-                            // page under it cannot be read through the list; its picture shows only faintly.
-                            drawRect(Color.Black.copy(alpha = 0.95f))
+                            // Solid black (Nick, Dec 17): any see-through let the page under it show (a second
+                            // crumb, clock and title). A list you choose from sits on a clean page.
+                            drawRect(Color.Black)
                         }
                         .swallowPointerInput(),
                 ) {
