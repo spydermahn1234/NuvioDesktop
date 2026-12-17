@@ -39,6 +39,9 @@ Settings → Playback → Controls layout: Home.
 
 - [ ] (must) The tools (Subs, Audio, Sources and the rest) show as capital words at the bottom right, with a white line under the one you reach
 - [ ] (must) With the controls showing over a dark scene, the shade at the top and bottom has no visible bands or steps
+- [ ] (must) A watch-along card in the Home layout sits under the clock and end time (never over them), as a solid black square card with a white line on top and no yellow
+- [ ] Every tool in the bottom row fits on screen; the names read HDR MODE, COLOUR and MINI PLAYER
+- [ ] Over a bright scene, the clock, title and tools are easy to read, and the shade still has no bands
 - [ ] (must) The play/pause button is a neat white ring with a small glyph in its centre
 - [ ] The volume is a thin line, white up to the level, with a short white tick you can drag
 - [ ] Under the title, quality and subtitles are spaced capitals with a dot between (4K HDR · CC OPENSUBTITLES …), not boxes

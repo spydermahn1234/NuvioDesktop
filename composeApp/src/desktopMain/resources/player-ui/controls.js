@@ -8060,6 +8060,27 @@ const alongText = (tag, value, css) => {
   node.style.cssText = css;
   return node;
 };
+// fork:home-style player - in the Home controls layout the watch-along speaks the home look: white spaced capitals
+// for its labels in place of the yellow, a solid square black card with the white line on top, and a place under the
+// clock and end time rather than over them.
+const alongHome = () => root.classList.contains("home-hud");
+const alongLabelCss = () => (alongHome()
+  ? "font-size:12px;font-weight:400;letter-spacing:.28em;text-transform:uppercase;color:rgba(255,255,255,.7)"
+  : "font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#f5c84c");
+let alongClockBottom = 0;
+let alongClockRight = 0;
+// Where the clock block ends, read while it shows; the card keeps that place when the controls hide, so it never moves.
+const alongHomePlace = () => {
+  const clock = document.getElementById("playerClock");
+  const rect = clock ? clock.getBoundingClientRect() : null;
+  if (rect && rect.height > 0) {
+    alongClockBottom = rect.bottom;
+    alongClockRight = Math.max(0, window.innerWidth - rect.right);
+  }
+  const top = alongClockBottom > 0 ? Math.round(alongClockBottom + 24) : 170;
+  const right = alongClockBottom > 0 ? Math.round(alongClockRight) : 48;
+  return { top, right };
+};
 window.nuvioShowAlongCard = card => {
   if (isHeroTrailerSurface) return;
   window.clearTimeout(alongCardTimer);
@@ -8071,7 +8092,15 @@ window.nuvioShowAlongCard = card => {
   }
   if (!card || typeof card !== "object") return;
   const el = document.createElement("div");
-  el.style.cssText = [
+  const home = alongHome();
+  const place = home ? alongHomePlace() : null;
+  el.style.cssText = home ? [
+    "position:fixed", `top:${place.top}px`, `right:${place.right}px`, "width:460px", "z-index:2147483000",
+    "pointer-events:none", "box-sizing:border-box", "padding:18px 22px 20px", "color:#fff", "border-radius:0",
+    "background:#000", "border:0", "box-shadow:inset 0 2px 0 #fff",
+    "font-family:var(--nuvio-ui-font,system-ui,sans-serif)", "opacity:0", "transform:translateY(-8px)",
+    "transition:opacity 320ms ease, transform 320ms ease",
+  ].join(";") : [
     "position:fixed", "top:40px", "right:40px", "width:460px", "z-index:2147483000", "pointer-events:none",
     "box-sizing:border-box", "padding:16px 20px 18px", "color:#fff", "border-radius:18px",
     "background:rgba(12,12,18,0.74)", "border:1px solid rgba(255,255,255,0.14)", "border-left:4px solid #f5c84c",
@@ -8079,16 +8108,16 @@ window.nuvioShowAlongCard = card => {
     "font-family:var(--nuvio-ui-font,system-ui,sans-serif)", "opacity:0", "transform:translateX(24px)",
     "transition:opacity 320ms ease, transform 320ms ease",
   ].join(";");
-  el.appendChild(alongText("div", card.kind, "font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#f5c84c"));
+  el.appendChild(alongText("div", card.kind, alongLabelCss()));
   if (card.title) {
     el.appendChild(alongText("div", card.title, "margin-top:6px;font-size:21px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
   }
-  el.appendChild(alongText("div", card.text, "margin-top:6px;font-size:16px;line-height:1.38;color:#dcdce4;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden"));
+  el.appendChild(alongText("div", card.text, `margin-top:${home ? 8 : 6}px;font-size:16px;line-height:1.38;color:${home ? "rgba(255,255,255,.82)" : "#dcdce4"};display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden`));
   document.body.appendChild(el);
   alongCardEl = el;
   window.requestAnimationFrame(() => {
     el.style.opacity = "1";
-    el.style.transform = "translateX(0)";
+    el.style.transform = "none";
   });
   const hold = Number.isFinite(card.durationMs) && card.durationMs > 0 ? card.durationMs : 9000;
   alongCardTimer = window.setTimeout(() => window.nuvioShowAlongCard(null), hold);
@@ -8129,7 +8158,7 @@ const renderAlongPanel = () => {
   alongPanelEl.replaceChildren();
   const people = Array.isArray(data.people) ? data.people : [];
   if (people.length) {
-    alongPanelEl.appendChild(alongText("div", "Around now", "font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#f5c84c"));
+    alongPanelEl.appendChild(alongText("div", "Around now", alongLabelCss()));
     people.slice(0, 4).forEach(person => {
       const row = document.createElement("div");
       row.style.cssText = "display:flex;gap:14px;align-items:center;margin-top:12px;height:64px";
@@ -8153,7 +8182,7 @@ const renderAlongPanel = () => {
   }
   const sofar = Array.isArray(data.sofar) ? data.sofar : [];
   if (sofar.length) {
-    alongPanelEl.appendChild(alongText("div", "So far", `margin-top:${people.length ? 26 : 0}px;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#f5c84c`));
+    alongPanelEl.appendChild(alongText("div", "So far", `margin-top:${people.length ? 26 : 0}px;${alongLabelCss()}`));
     sofar.slice(0, 3).forEach(note => {
       const row = document.createElement("div");
       row.style.cssText = "margin-top:10px;padding:10px 14px;border-radius:12px;background:rgba(14,14,20,.62);border:1px solid rgba(255,255,255,.1)";

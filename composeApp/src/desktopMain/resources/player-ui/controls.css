@@ -9076,12 +9076,12 @@ svg {
    start or end, and a faint grain on its own layer, faded in with the same curve, that dithers the 8-bit steps
    away without leaving an edge of its own. */
 .player.home-hud .bottom-gradient {
-  height: calc(var(--user-scale) * 360px);
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.008) 6.2%, rgba(0, 0, 0, 0.031) 12.5%, rgba(0, 0, 0, 0.069) 18.8%, rgba(0, 0, 0, 0.120) 25.0%, rgba(0, 0, 0, 0.182) 31.2%, rgba(0, 0, 0, 0.253) 37.5%, rgba(0, 0, 0, 0.330) 43.8%, rgba(0, 0, 0, 0.410) 50.0%, rgba(0, 0, 0, 0.490) 56.2%, rgba(0, 0, 0, 0.567) 62.5%, rgba(0, 0, 0, 0.638) 68.8%, rgba(0, 0, 0, 0.700) 75.0%, rgba(0, 0, 0, 0.751) 81.2%, rgba(0, 0, 0, 0.789) 87.5%, rgba(0, 0, 0, 0.812) 93.8%, rgba(0, 0, 0, 0.820) 100.0%);
+  height: calc(var(--user-scale) * 400px);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.009) 6.2%, rgba(0, 0, 0, 0.034) 12.5%, rgba(0, 0, 0, 0.076) 18.8%, rgba(0, 0, 0, 0.132) 25.0%, rgba(0, 0, 0, 0.200) 31.2%, rgba(0, 0, 0, 0.278) 37.5%, rgba(0, 0, 0, 0.362) 43.8%, rgba(0, 0, 0, 0.450) 50.0%, rgba(0, 0, 0, 0.538) 56.2%, rgba(0, 0, 0, 0.622) 62.5%, rgba(0, 0, 0, 0.700) 68.8%, rgba(0, 0, 0, 0.768) 75.0%, rgba(0, 0, 0, 0.824) 81.2%, rgba(0, 0, 0, 0.866) 87.5%, rgba(0, 0, 0, 0.891) 93.8%, rgba(0, 0, 0, 0.900) 100.0%);
 }
 .player.home-hud .top-gradient {
   height: calc(var(--user-scale) * 220px);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.027) 12.5%, rgba(0, 0, 0, 0.059) 18.8%, rgba(0, 0, 0, 0.103) 25.0%, rgba(0, 0, 0, 0.156) 31.2%, rgba(0, 0, 0, 0.216) 37.5%, rgba(0, 0, 0, 0.282) 43.8%, rgba(0, 0, 0, 0.350) 50.0%, rgba(0, 0, 0, 0.418) 56.2%, rgba(0, 0, 0, 0.484) 62.5%, rgba(0, 0, 0, 0.544) 68.8%, rgba(0, 0, 0, 0.597) 75.0%, rgba(0, 0, 0, 0.641) 81.2%, rgba(0, 0, 0, 0.673) 87.5%, rgba(0, 0, 0, 0.693) 93.8%, rgba(0, 0, 0, 0.700) 100.0%);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.030) 12.5%, rgba(0, 0, 0, 0.066) 18.8%, rgba(0, 0, 0, 0.114) 25.0%, rgba(0, 0, 0, 0.173) 31.2%, rgba(0, 0, 0, 0.241) 37.5%, rgba(0, 0, 0, 0.314) 43.8%, rgba(0, 0, 0, 0.390) 50.0%, rgba(0, 0, 0, 0.466) 56.2%, rgba(0, 0, 0, 0.539) 62.5%, rgba(0, 0, 0, 0.607) 68.8%, rgba(0, 0, 0, 0.666) 75.0%, rgba(0, 0, 0, 0.714) 81.2%, rgba(0, 0, 0, 0.750) 87.5%, rgba(0, 0, 0, 0.773) 93.8%, rgba(0, 0, 0, 0.780) 100.0%);
 }
 .player.home-hud .bottom-gradient::after,
 .player.home-hud .top-gradient::after {
@@ -9093,12 +9093,12 @@ svg {
   pointer-events: none;
 }
 .player.home-hud .bottom-gradient::after {
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.008) 6.2%, rgba(0, 0, 0, 0.031) 12.5%, rgba(0, 0, 0, 0.069) 18.8%, rgba(0, 0, 0, 0.120) 25.0%, rgba(0, 0, 0, 0.182) 31.2%, rgba(0, 0, 0, 0.253) 37.5%, rgba(0, 0, 0, 0.330) 43.8%, rgba(0, 0, 0, 0.410) 50.0%, rgba(0, 0, 0, 0.490) 56.2%, rgba(0, 0, 0, 0.567) 62.5%, rgba(0, 0, 0, 0.638) 68.8%, rgba(0, 0, 0, 0.700) 75.0%, rgba(0, 0, 0, 0.751) 81.2%, rgba(0, 0, 0, 0.789) 87.5%, rgba(0, 0, 0, 0.812) 93.8%, rgba(0, 0, 0, 1) 100.0%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.008) 6.2%, rgba(0, 0, 0, 0.031) 12.5%, rgba(0, 0, 0, 0.069) 18.8%, rgba(0, 0, 0, 0.120) 25.0%, rgba(0, 0, 0, 0.182) 31.2%, rgba(0, 0, 0, 0.253) 37.5%, rgba(0, 0, 0, 0.330) 43.8%, rgba(0, 0, 0, 0.410) 50.0%, rgba(0, 0, 0, 0.490) 56.2%, rgba(0, 0, 0, 0.567) 62.5%, rgba(0, 0, 0, 0.638) 68.8%, rgba(0, 0, 0, 0.700) 75.0%, rgba(0, 0, 0, 0.751) 81.2%, rgba(0, 0, 0, 0.789) 87.5%, rgba(0, 0, 0, 0.812) 93.8%, rgba(0, 0, 0, 0.820) 100.0%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.009) 6.2%, rgba(0, 0, 0, 0.034) 12.5%, rgba(0, 0, 0, 0.076) 18.8%, rgba(0, 0, 0, 0.132) 25.0%, rgba(0, 0, 0, 0.200) 31.2%, rgba(0, 0, 0, 0.278) 37.5%, rgba(0, 0, 0, 0.362) 43.8%, rgba(0, 0, 0, 0.450) 50.0%, rgba(0, 0, 0, 0.538) 56.2%, rgba(0, 0, 0, 0.622) 62.5%, rgba(0, 0, 0, 0.700) 68.8%, rgba(0, 0, 0, 0.768) 75.0%, rgba(0, 0, 0, 0.824) 81.2%, rgba(0, 0, 0, 0.866) 87.5%, rgba(0, 0, 0, 0.891) 93.8%, rgba(0, 0, 0, 0.900) 100.0%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.009) 6.2%, rgba(0, 0, 0, 0.034) 12.5%, rgba(0, 0, 0, 0.076) 18.8%, rgba(0, 0, 0, 0.132) 25.0%, rgba(0, 0, 0, 0.200) 31.2%, rgba(0, 0, 0, 0.278) 37.5%, rgba(0, 0, 0, 0.362) 43.8%, rgba(0, 0, 0, 0.450) 50.0%, rgba(0, 0, 0, 0.538) 56.2%, rgba(0, 0, 0, 0.622) 62.5%, rgba(0, 0, 0, 0.700) 68.8%, rgba(0, 0, 0, 0.768) 75.0%, rgba(0, 0, 0, 0.824) 81.2%, rgba(0, 0, 0, 0.866) 87.5%, rgba(0, 0, 0, 0.891) 93.8%, rgba(0, 0, 0, 0.900) 100.0%);
 }
 .player.home-hud .top-gradient::after {
-  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.027) 12.5%, rgba(0, 0, 0, 0.059) 18.8%, rgba(0, 0, 0, 0.103) 25.0%, rgba(0, 0, 0, 0.156) 31.2%, rgba(0, 0, 0, 0.216) 37.5%, rgba(0, 0, 0, 0.282) 43.8%, rgba(0, 0, 0, 0.350) 50.0%, rgba(0, 0, 0, 0.418) 56.2%, rgba(0, 0, 0, 0.484) 62.5%, rgba(0, 0, 0, 0.544) 68.8%, rgba(0, 0, 0, 0.597) 75.0%, rgba(0, 0, 0, 0.641) 81.2%, rgba(0, 0, 0, 0.673) 87.5%, rgba(0, 0, 0, 0.693) 93.8%, rgba(0, 0, 0, 0.700) 100.0%);
-  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.027) 12.5%, rgba(0, 0, 0, 0.059) 18.8%, rgba(0, 0, 0, 0.103) 25.0%, rgba(0, 0, 0, 0.156) 31.2%, rgba(0, 0, 0, 0.216) 37.5%, rgba(0, 0, 0, 0.282) 43.8%, rgba(0, 0, 0, 0.350) 50.0%, rgba(0, 0, 0, 0.418) 56.2%, rgba(0, 0, 0, 0.484) 62.5%, rgba(0, 0, 0, 0.544) 68.8%, rgba(0, 0, 0, 0.597) 75.0%, rgba(0, 0, 0, 0.641) 81.2%, rgba(0, 0, 0, 0.673) 87.5%, rgba(0, 0, 0, 0.693) 93.8%, rgba(0, 0, 0, 0.700) 100.0%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.030) 12.5%, rgba(0, 0, 0, 0.066) 18.8%, rgba(0, 0, 0, 0.114) 25.0%, rgba(0, 0, 0, 0.173) 31.2%, rgba(0, 0, 0, 0.241) 37.5%, rgba(0, 0, 0, 0.314) 43.8%, rgba(0, 0, 0, 0.390) 50.0%, rgba(0, 0, 0, 0.466) 56.2%, rgba(0, 0, 0, 0.539) 62.5%, rgba(0, 0, 0, 0.607) 68.8%, rgba(0, 0, 0, 0.666) 75.0%, rgba(0, 0, 0, 0.714) 81.2%, rgba(0, 0, 0, 0.750) 87.5%, rgba(0, 0, 0, 0.773) 93.8%, rgba(0, 0, 0, 0.780) 100.0%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.030) 12.5%, rgba(0, 0, 0, 0.066) 18.8%, rgba(0, 0, 0, 0.114) 25.0%, rgba(0, 0, 0, 0.173) 31.2%, rgba(0, 0, 0, 0.241) 37.5%, rgba(0, 0, 0, 0.314) 43.8%, rgba(0, 0, 0, 0.390) 50.0%, rgba(0, 0, 0, 0.466) 56.2%, rgba(0, 0, 0, 0.539) 62.5%, rgba(0, 0, 0, 0.607) 68.8%, rgba(0, 0, 0, 0.666) 75.0%, rgba(0, 0, 0, 0.714) 81.2%, rgba(0, 0, 0, 0.750) 87.5%, rgba(0, 0, 0, 0.773) 93.8%, rgba(0, 0, 0, 0.780) 100.0%);
 }
 
 /* The title block. */
@@ -9286,3 +9286,26 @@ svg {
   transform: none;
 }
 .player.home-hud .volume-mute-button:hover { background: transparent; }
+
+/* fork:home-style player, Dec 17 designer pass: a tighter tools row, so every tool fits without cutting off
+   (wide tracking at this size made seven words fill the width). */
+.player.home-hud .action-row { gap: calc(var(--user-scale) * 22px); }
+.player.home-hud .action-row > .action span { letter-spacing: .16em; }
+
+/* Clearer names in the Home layout only (the other layouts keep theirs): the label is swapped for words that say
+   what the tool does, in British spelling. */
+.player.home-hud .action[data-command="keyboardCycleHdrMode"] > span,
+.player.home-hud .action[data-command="keyboardCycleColorProfile"] > span,
+.player.home-hud .action[data-command="pictureInPicture"] > span {
+  font-size: 0 !important;
+  letter-spacing: 0 !important;
+}
+.player.home-hud .action[data-command="keyboardCycleHdrMode"] > span::after,
+.player.home-hud .action[data-command="keyboardCycleColorProfile"] > span::after,
+.player.home-hud .action[data-command="pictureInPicture"] > span::after {
+  font-size: calc(var(--user-scale) * 13px);
+  letter-spacing: .16em;
+}
+.player.home-hud .action[data-command="keyboardCycleHdrMode"] > span::after { content: "HDR mode"; }
+.player.home-hud .action[data-command="keyboardCycleColorProfile"] > span::after { content: "Colour"; }
+.player.home-hud .action[data-command="pictureInPicture"] > span::after { content: "Mini player"; }
