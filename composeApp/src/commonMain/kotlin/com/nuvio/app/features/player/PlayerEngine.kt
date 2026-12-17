@@ -353,6 +353,8 @@ data class PlayerControlSubtitlesState(
      * change mid-playback.
      */
     val activeSubtitleLabel: String = "",
+    /** fork:home-style player - the on-screen subtitle's language ("English"), for the Home layout's tag line. */
+    val activeSubtitleLanguage: String = "",
     // The *current* mode's name, not a caption: the context menu ticks whichever of its three
     // entries matches this, the same way the HDR and colour-profile menus work. It is the enum's
     // own English label rather than a localized string, because those menu entries are hardcoded

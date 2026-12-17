@@ -9309,3 +9309,68 @@ svg {
 .player.home-hud .action[data-command="keyboardCycleHdrMode"] > span::after { content: "HDR mode"; }
 .player.home-hud .action[data-command="keyboardCycleColorProfile"] > span::after { content: "Colour"; }
 .player.home-hud .action[data-command="pictureInPicture"] > span::after { content: "Mini player"; }
+
+/* fork:home-style player, Dec 17 third pass. */
+
+/* The content warnings in the home look: spaced capitals, a white edge (no theme colour), a proper gap under the
+   tags line. */
+.player.home-hud .parental-guide { top: calc(100% + var(--user-scale) * 16px); }
+.player.home-hud .parental-guide-line {
+  width: 2px;
+  border-radius: 0;
+  background: #fff;
+}
+.player.home-hud .parental-guide-list { gap: calc(var(--user-scale) * 4px); padding-left: calc(var(--user-scale) * 14px); }
+.player.home-hud .parental-guide-row { height: calc(var(--user-scale) * 20px); }
+.player.home-hud .parental-guide-label,
+.player.home-hud .parental-guide-separator,
+.player.home-hud .parental-guide-severity {
+  font-size: calc(var(--user-scale) * 12px);
+  line-height: calc(var(--user-scale) * 20px);
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.player.home-hud .parental-guide-label { font-weight: 400; color: rgba(255, 255, 255, .88); }
+.player.home-hud .parental-guide-separator { margin: 0 calc(var(--user-scale) * 8px); color: rgba(255, 255, 255, .4); }
+.player.home-hud .parental-guide-severity { color: rgba(255, 255, 255, .6); }
+
+/* The episodes and sources pull tabs: no rounded glass handles. A short white line on the edge they open from;
+   the word shows, in spaced capitals, while the mouse is on it. They still open their panels as before. */
+.player.home-hud .episode-notch,
+.player.home-hud .source-notch {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #fff;
+}
+.player.home-hud .episode-notch { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45); }
+.player.home-hud .episode-notch:hover { box-shadow: inset 0 2px 0 #fff; }
+/* The sources tab's visible part is its ::after: a plain 2 px white line on the right edge. */
+.player.home-hud .source-notch::after {
+  width: 2px;
+  border: 0;
+  border-radius: 0;
+  background: rgba(255, 255, 255, .45);
+  box-shadow: none;
+  opacity: 1;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.player.home-hud .source-notch:hover::after { background: #fff; opacity: 1; }
+.player.home-hud .episode-notch svg,
+.player.home-hud .source-notch svg { display: none; }
+.player.home-hud .episode-notch span,
+.player.home-hud .source-notch span {
+  opacity: 0;
+  font-size: calc(var(--user-scale) * 12px);
+  font-weight: 400;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+}
+.player.home-hud .episode-notch:hover span,
+.player.home-hud .source-notch:hover span { opacity: 1; }
+
+/* The speed tool says what it is: SPEED 1X. */
+.player.home-hud #speedLabel::before { content: "Speed "; }

@@ -7206,7 +7206,9 @@ const renderChrome = () => {
   title.textContent = state.title || "";
   renderTitleBadges();
   renderPlaylistPeek();
-  setText(episode, normalizeEpisodeDisplayText(state.episodeText));
+  // fork:home-style player - "S1 E2 · Mountains" in the Home layout, as on every home-look screen.
+  const episodeShown = normalizeEpisodeDisplayText(state.episodeText);
+  setText(episode, root.classList.contains("home-hud") ? homeEpisodeText(episodeShown) : episodeShown);
   setText(streamTitle, state.streamTitle);
   setText(providerName, state.providerName);
   resizeLabel.textContent = state.resizeModeLabel || "Fit";
@@ -8337,12 +8339,29 @@ window.nuvioSetPlayerBadges = list => {
   renderTitleBadges();
 };
 
+// fork:home-style player - "S1E2 • Mountains" -> "S1 E2 · Mountains".
+function homeEpisodeText(text) {
+  return String(text || "")
+    .replace(/\bS(\d+)\s*E(\d+)\b/gi, "S$1 E$2")
+    .replace(/\s*•\s*/g, " · ");
+}
+// fork:home-style player - the subtitle tag says the language ("English"), not the addon's file name. Without a
+// language, a label made of addon, format and file name keeps its first part (the addon).
+const homeSubtitleText = (label, language) => {
+  const lang = String(language || "").trim();
+  if (lang) return lang;
+  const parts = String(label || "").split(" · ").map(part => part.trim()).filter(Boolean);
+  const words = parts.filter(part => !/^\[.*\]$/.test(part) && !/^[^\s]+\.[^\s]+$/.test(part));
+  return words[0] || parts[0] || "";
+};
 let titleBadgesSignature = null;
 const renderTitleBadges = () => {
   if (!titleBadges) return;
   const badges = [];
   const quality = String(playbackInfo.quality || "").trim();
-  const subtitle = String(state.activeSubtitleLabel || "").trim();
+  const subtitle = root.classList.contains("home-hud")
+    ? homeSubtitleText(state.activeSubtitleLabel, state.activeSubtitleLanguage)
+    : String(state.activeSubtitleLabel || "").trim();
   playerPackBadges.forEach(item => badges.push({
     kind: "image",
     text: item.name,

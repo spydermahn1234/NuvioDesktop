@@ -3534,6 +3534,8 @@ internal fun PlayerControlsState.toControlsJson(
         append(',')
         appendJsonField("activeSubtitleLabel", subtitles.activeSubtitleLabel)
         append(',')
+        appendJsonField("activeSubtitleLanguage", subtitles.activeSubtitleLanguage)
+        append(',')
         appendJsonField("seekThumbnailsEnabled", seekPreview.seekThumbnailsEnabled)
         append(',')
         appendJsonField("seekrVttUrl", hudImage(seekPreview.seekrVttUrl))

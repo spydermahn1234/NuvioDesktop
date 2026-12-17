@@ -39,6 +39,9 @@ Settings → Playback → Controls layout: Home.
 
 - [ ] (must) The tools (Subs, Audio, Sources and the rest) show as capital words at the bottom right, with a white line under the one you reach
 - [ ] (must) With the controls showing over a dark scene, the shade at the top and bottom has no visible bands or steps
+- [ ] (must) Home layout: the content warnings are spaced capitals with a white edge and a gap above them; the episode line reads S1 E2 · MOUNTAINS
+- [ ] Home layout with an addon subtitle: the tag line says CC ENGLISH (the language), not the file name
+- [ ] Home layout: the episodes tab at the top and the sources tab at the right are thin white lines (no rounded handles) and still open their panels; the speed tool reads SPEED 1X
 - [ ] (must) A watch-along card in the Home layout sits under the clock and end time (never over them), as a solid black square card with a white line on top and no yellow
 - [ ] Every tool in the bottom row fits on screen; the names read HDR MODE, COLOUR and MINI PLAYER
 - [ ] Over a bright scene, the clock, title and tools are easy to read, and the shade still has no bands

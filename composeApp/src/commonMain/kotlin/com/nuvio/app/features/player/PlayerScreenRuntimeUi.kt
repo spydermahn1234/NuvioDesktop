@@ -597,6 +597,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
         ),
         subtitles = PlayerControlSubtitlesState(
             activeSubtitleLabel = activePlaybackSubtitleLabel(),
+            activeSubtitleLanguage = activePlaybackSubtitleLanguage(),
             assStyleModeValueLabel = subtitleStyle.assStyleMode.label,
             subtitleActiveTab = activeSubtitleTab.name,
             addonSubtitleItems = playerControlAddonSubtitles,
@@ -2366,6 +2367,16 @@ private fun <T> findCurrentPlayerControlStream(
  * set, because that is the flag mpv's own track selection is turned off by.
  */
 @Composable
+/** fork:home-style player - the language of the subtitle on screen ("English"), or empty when off or unknown. */
+internal fun PlayerScreenRuntime.activePlaybackSubtitleLanguage(): String = if (useCustomSubtitles) {
+    visibleAddonSubtitles.firstOrNull { subtitle ->
+        subtitle.id == selectedAddonSubtitleId || subtitle.url == selectedAddonSubtitleId
+    }?.language?.takeIf { it.isNotBlank() }?.let { languageLabelForCode(it) }.orEmpty()
+} else {
+    visibleSubtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }
+        ?.language?.takeIf { it.isNotBlank() }?.let { languageLabelForCode(it) }.orEmpty()
+}
+
 internal fun PlayerScreenRuntime.activePlaybackSubtitleLabel(): String = if (useCustomSubtitles) {
     visibleAddonSubtitles.firstOrNull { subtitle ->
         subtitle.id == selectedAddonSubtitleId || subtitle.url == selectedAddonSubtitleId
