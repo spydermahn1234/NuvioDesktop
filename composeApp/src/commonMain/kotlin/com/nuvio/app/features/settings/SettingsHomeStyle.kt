@@ -122,6 +122,7 @@ internal fun HomeSettingsHeader(
     pageTitle: String?,
     search: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onMenu: (() -> Unit)? = null,
 ) {
     // fork:home-style frame - the shared header: crumbs, clock and search on one row, then the title in the same
     // place as on every other home-look screen. On the menu screen the title is the category under the highlight.
@@ -131,6 +132,7 @@ internal fun HomeSettingsHeader(
         line = if (pageTitle == null) "Choose what to change" else null,
         beside = { Box(modifier = Modifier.width(300.dp)) { search() } },
         modifier = modifier,
+        onCrumb = { index -> if (index == 0) onMenu?.invoke() },
     )
 }
 

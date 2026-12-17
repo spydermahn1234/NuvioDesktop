@@ -761,6 +761,12 @@ fun SettingsScreen(
                 dest?.let { currentPage = it.name }
             },
         )
+        // fork:home-style settings: on the PC, Esc and the mouse's back button come through the tab's back, not
+        // PlatformBackHandler (a no-op on desktop), so without this a page had no way back to the menu screen.
+        com.nuvio.app.core.ui.TabBackHandler(enabled = rootActionsEnabled && homeStyleBack) {
+            val dest = SettingsScrollAnchor.consumeBackTo() ?: previousPage ?: SettingsPage.Root
+            currentPage = dest.name
+        }
 
         if (maxWidth >= 768.dp) {
             // A page merged into another (Plugins, Continue Watching, Downloads) opens its host.
@@ -1826,6 +1832,8 @@ private fun TabletSettingsScreen(
             if (homeStyle) {
                 HomeSettingsHeader(
                     pageTitle = if (page == SettingsPage.Root) null else stringResource(page.titleRes),
+                    // Clicking SETTINGS in the crumbs goes back to the menu screen.
+                    onMenu = { if (page != SettingsPage.Root) onPageChange(SettingsPage.Root) },
                     search = {
                         SettingsSearchField(
                             query = settingsSearchQuery,

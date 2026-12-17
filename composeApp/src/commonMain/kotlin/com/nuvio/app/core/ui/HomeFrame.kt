@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -132,6 +133,7 @@ fun HomeFrameHeader(
     beside: (@Composable () -> Unit)? = null,
     titleContent: (@Composable () -> Unit)? = null,
     lineContent: (@Composable () -> Unit)? = null,
+    onCrumb: ((Int) -> Unit)? = null,
 ) {
     val nowMinute = rememberHomeNowMinute()
     Column(modifier = modifier.fillMaxWidth().height(HomeFrame.HeaderHeight)) {
@@ -143,7 +145,14 @@ fun HomeFrameHeader(
             ) {
                 crumbs.forEachIndexed { index, crumb ->
                     if (index > 0) Text("/", fontSize = 17.sp, color = HomeStyle.Dim)
-                    HomeCaps(crumb, if (index == crumbs.lastIndex) HomeStyle.Ink else HomeStyle.Soft, 17.sp)
+                    // A crumb before the last can be clicked to go back to it, when the screen says how.
+                    val clickable = onCrumb != null && index < crumbs.lastIndex
+                    HomeCaps(
+                        crumb,
+                        if (index == crumbs.lastIndex) HomeStyle.Ink else HomeStyle.Soft,
+                        17.sp,
+                        if (clickable) Modifier.clickable { onCrumb?.invoke(index) } else Modifier,
+                    )
                 }
             }
             if (beside != null) {

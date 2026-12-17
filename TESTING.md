@@ -30,6 +30,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] (must) The source picker over a details page: nothing of the details page shows through (no second DETAILS crumb or logo), and "Still searching" is a thin line of capitals, not a rounded chip
 - [ ] Search: the words you typed are the big title, a long row of tabs fades out at the right edge instead of cutting a word, the Top result has a picture, and a Live TV channel with no picture shows its initials once with its name under it
 - [ ] Search with the home look: the search bar at the top is square and black with a white line, not the rounded pill
+- [ ] (must) Settings: open a category, then press Esc (or the mouse's back button): you are back on the menu screen; clicking SETTINGS in the crumbs at the top does the same
 - [ ] Settings: the menu screen's title is the category you are on; a page fills the width to both margins, and its title stays put when you scroll
 - [ ] Settings → Addons: the table, filters, Order box and buttons are square and black, the heading is in capitals and the bins are grey, not pink
 
