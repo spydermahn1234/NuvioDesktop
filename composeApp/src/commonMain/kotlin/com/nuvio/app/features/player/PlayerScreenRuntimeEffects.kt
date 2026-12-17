@@ -420,8 +420,10 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
-    LaunchedEffect(playerController, subtitleStyle) {
-        playerController?.applySubtitleStyle(subtitleStyle)
+    // fork:home-style player - the Home layout's own subtitle edge and shadow (HomeSubtitleLook.kt).
+    val homeSubtitles = playerSettingsUiState.desktopHomeHudEnabled
+    LaunchedEffect(playerController, subtitleStyle, homeSubtitles) {
+        playerController?.applySubtitleStyle(if (homeSubtitles) subtitleStyle.homeLook() else subtitleStyle)
     }
 
     LaunchedEffect(

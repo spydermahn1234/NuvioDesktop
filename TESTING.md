@@ -33,6 +33,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
 - [ ] "HDR Only HDR" now reads "HDR Only"
 
+## Player, Home layout: evening pass (Dec 17)
+
+- [ ] (must) The player's title and clock sit at the same margins as the app's screens (no sideways jump when the player opens or closes); the pause screen too
+- [ ] Over a bright sky, the title and the two lines under it are easy to read, with no bands in the shade
+- [ ] (must) Subtitles are white with a thin soft edge and a soft shadow, not a heavy black outline (a subtitle with a background box keeps it)
+- [ ] There is a clear gap between the skip buttons and the tools; tools that do not fit go under MORE
+- [ ] No bars at the top centre; on a series, EPISODES is one of the tools and opens the episodes
+- [ ] Pause screen: the cast tiles spread evenly across the whole band
+
 ## Settings and Search bugs (Dec 17 evening)
 
 - [ ] (must) Settings menu: move with the keys while the mouse rests on another row: only one row is highlighted, and the big title always names it

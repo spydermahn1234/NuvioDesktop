@@ -9080,8 +9080,8 @@ svg {
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.009) 6.2%, rgba(0, 0, 0, 0.034) 12.5%, rgba(0, 0, 0, 0.076) 18.8%, rgba(0, 0, 0, 0.132) 25.0%, rgba(0, 0, 0, 0.200) 31.2%, rgba(0, 0, 0, 0.278) 37.5%, rgba(0, 0, 0, 0.362) 43.8%, rgba(0, 0, 0, 0.450) 50.0%, rgba(0, 0, 0, 0.538) 56.2%, rgba(0, 0, 0, 0.622) 62.5%, rgba(0, 0, 0, 0.700) 68.8%, rgba(0, 0, 0, 0.768) 75.0%, rgba(0, 0, 0, 0.824) 81.2%, rgba(0, 0, 0, 0.866) 87.5%, rgba(0, 0, 0, 0.891) 93.8%, rgba(0, 0, 0, 0.900) 100.0%);
 }
 .player.home-hud .top-gradient {
-  height: calc(var(--user-scale) * 220px);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.030) 12.5%, rgba(0, 0, 0, 0.066) 18.8%, rgba(0, 0, 0, 0.114) 25.0%, rgba(0, 0, 0, 0.173) 31.2%, rgba(0, 0, 0, 0.241) 37.5%, rgba(0, 0, 0, 0.314) 43.8%, rgba(0, 0, 0, 0.390) 50.0%, rgba(0, 0, 0, 0.466) 56.2%, rgba(0, 0, 0, 0.539) 62.5%, rgba(0, 0, 0, 0.607) 68.8%, rgba(0, 0, 0, 0.666) 75.0%, rgba(0, 0, 0, 0.714) 81.2%, rgba(0, 0, 0, 0.750) 87.5%, rgba(0, 0, 0, 0.773) 93.8%, rgba(0, 0, 0, 0.780) 100.0%);
+  height: calc(var(--user-scale) * 320px);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.008) 6.2%, rgba(0, 0, 0, 0.033) 12.5%, rgba(0, 0, 0, 0.072) 18.8%, rgba(0, 0, 0, 0.126) 25.0%, rgba(0, 0, 0, 0.191) 31.2%, rgba(0, 0, 0, 0.265) 37.5%, rgba(0, 0, 0, 0.346) 43.8%, rgba(0, 0, 0, 0.430) 50.0%, rgba(0, 0, 0, 0.514) 56.2%, rgba(0, 0, 0, 0.595) 62.5%, rgba(0, 0, 0, 0.669) 68.8%, rgba(0, 0, 0, 0.734) 75.0%, rgba(0, 0, 0, 0.788) 81.2%, rgba(0, 0, 0, 0.827) 87.5%, rgba(0, 0, 0, 0.852) 93.8%, rgba(0, 0, 0, 0.860) 100.0%);
 }
 .player.home-hud .bottom-gradient::after,
 .player.home-hud .top-gradient::after {
@@ -9097,8 +9097,8 @@ svg {
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.009) 6.2%, rgba(0, 0, 0, 0.034) 12.5%, rgba(0, 0, 0, 0.076) 18.8%, rgba(0, 0, 0, 0.132) 25.0%, rgba(0, 0, 0, 0.200) 31.2%, rgba(0, 0, 0, 0.278) 37.5%, rgba(0, 0, 0, 0.362) 43.8%, rgba(0, 0, 0, 0.450) 50.0%, rgba(0, 0, 0, 0.538) 56.2%, rgba(0, 0, 0, 0.622) 62.5%, rgba(0, 0, 0, 0.700) 68.8%, rgba(0, 0, 0, 0.768) 75.0%, rgba(0, 0, 0, 0.824) 81.2%, rgba(0, 0, 0, 0.866) 87.5%, rgba(0, 0, 0, 0.891) 93.8%, rgba(0, 0, 0, 0.900) 100.0%);
 }
 .player.home-hud .top-gradient::after {
-  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.030) 12.5%, rgba(0, 0, 0, 0.066) 18.8%, rgba(0, 0, 0, 0.114) 25.0%, rgba(0, 0, 0, 0.173) 31.2%, rgba(0, 0, 0, 0.241) 37.5%, rgba(0, 0, 0, 0.314) 43.8%, rgba(0, 0, 0, 0.390) 50.0%, rgba(0, 0, 0, 0.466) 56.2%, rgba(0, 0, 0, 0.539) 62.5%, rgba(0, 0, 0, 0.607) 68.8%, rgba(0, 0, 0, 0.666) 75.0%, rgba(0, 0, 0, 0.714) 81.2%, rgba(0, 0, 0, 0.750) 87.5%, rgba(0, 0, 0, 0.773) 93.8%, rgba(0, 0, 0, 0.780) 100.0%);
-  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.007) 6.2%, rgba(0, 0, 0, 0.030) 12.5%, rgba(0, 0, 0, 0.066) 18.8%, rgba(0, 0, 0, 0.114) 25.0%, rgba(0, 0, 0, 0.173) 31.2%, rgba(0, 0, 0, 0.241) 37.5%, rgba(0, 0, 0, 0.314) 43.8%, rgba(0, 0, 0, 0.390) 50.0%, rgba(0, 0, 0, 0.466) 56.2%, rgba(0, 0, 0, 0.539) 62.5%, rgba(0, 0, 0, 0.607) 68.8%, rgba(0, 0, 0, 0.666) 75.0%, rgba(0, 0, 0, 0.714) 81.2%, rgba(0, 0, 0, 0.750) 87.5%, rgba(0, 0, 0, 0.773) 93.8%, rgba(0, 0, 0, 0.780) 100.0%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.008) 6.2%, rgba(0, 0, 0, 0.033) 12.5%, rgba(0, 0, 0, 0.072) 18.8%, rgba(0, 0, 0, 0.126) 25.0%, rgba(0, 0, 0, 0.191) 31.2%, rgba(0, 0, 0, 0.265) 37.5%, rgba(0, 0, 0, 0.346) 43.8%, rgba(0, 0, 0, 0.430) 50.0%, rgba(0, 0, 0, 0.514) 56.2%, rgba(0, 0, 0, 0.595) 62.5%, rgba(0, 0, 0, 0.669) 68.8%, rgba(0, 0, 0, 0.734) 75.0%, rgba(0, 0, 0, 0.788) 81.2%, rgba(0, 0, 0, 0.827) 87.5%, rgba(0, 0, 0, 0.852) 93.8%, rgba(0, 0, 0, 0.860) 100.0%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.000) 0.0%, rgba(0, 0, 0, 0.008) 6.2%, rgba(0, 0, 0, 0.033) 12.5%, rgba(0, 0, 0, 0.072) 18.8%, rgba(0, 0, 0, 0.126) 25.0%, rgba(0, 0, 0, 0.191) 31.2%, rgba(0, 0, 0, 0.265) 37.5%, rgba(0, 0, 0, 0.346) 43.8%, rgba(0, 0, 0, 0.430) 50.0%, rgba(0, 0, 0, 0.514) 56.2%, rgba(0, 0, 0, 0.595) 62.5%, rgba(0, 0, 0, 0.669) 68.8%, rgba(0, 0, 0, 0.734) 75.0%, rgba(0, 0, 0, 0.788) 81.2%, rgba(0, 0, 0, 0.827) 87.5%, rgba(0, 0, 0, 0.852) 93.8%, rgba(0, 0, 0, 0.860) 100.0%);
 }
 
 /* The title block. */
@@ -9536,3 +9536,26 @@ svg {
 /* Wide enough for a full name ("Sigourney Weaver", "David Attenborough"). */
 .player.home-hud .pause-cast-member { width: calc(var(--user-scale) * 172px); }
 .player.home-hud .pause-cast-photo { width: calc(var(--user-scale) * 172px); height: calc(var(--user-scale) * 172px); }
+
+/* fork:home-style player - Dec 17 evening pass (Nick's answers). */
+
+/* The app's margins: 96 at the sides and the clock's row 52 down, as every home-look screen, so the title does
+   not jump sideways between the player and the rest of the app. */
+.player.home-hud {
+  --hp: calc(var(--user-scale) * 96px);
+  --vp: calc(var(--user-scale) * 52px);
+}
+/* The pause screen's crumbs back on the clock's row at the new top. */
+.player.home-hud .pause-metadata-content { padding-top: calc(var(--user-scale) * 52px); }
+
+/* The episodes pull tab at the top centre is gone in this layout (its line and its little handle read as two stray
+   bars); Episodes is one of the tools instead, for series. */
+.player.home-hud .episode-notch { display: none !important; }
+.player.home-hud:not(.iptv-live) #episodesButton:not([hidden]) { display: inline-flex !important; }
+
+/* A clear gap between the play controls and the tools (a margin, so the fold-into-MORE measure, which reads
+   clientWidth, sees the narrower row); tools that do not fit fold into MORE. */
+.player.home-hud .desktop-control-row .action-row { margin-left: calc(var(--user-scale) * 72px); }
+
+/* The cast shares the band's whole width, tiles evenly spaced, so the right half is not left empty. */
+.player.home-hud .pause-cast-list { justify-content: space-between; overflow-x: hidden; }
