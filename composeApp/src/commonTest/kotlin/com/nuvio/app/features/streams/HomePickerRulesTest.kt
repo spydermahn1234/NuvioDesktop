@@ -116,4 +116,10 @@ class HomePickerRulesTest {
         assertEquals("HDR DV", HomePickerRules.tidyTags(listOf("HDR", "DV")))
         assertEquals("HDR", HomePickerRules.tidyTags(listOf("HDR", "HDR")))
     }
+
+    @Test
+    fun refreshIsOneWord() {
+        assertEquals("Refresh", HomePickerRules.buttonWord("Refresh streams"))
+        assertEquals("Close", HomePickerRules.buttonWord("Close"))
+    }
 }

@@ -66,6 +66,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -139,6 +141,12 @@ val LocalBrowseFilterStripFocus = compositionLocalOf<BrowseFilterStripFocus?> { 
 private val LocalBrowseMenuKeyboardOpened = compositionLocalOf { false }
 
 /**
+ * fork:home-style browse - true where the bar is drawn in the home look (the home-style Library): each filter is its
+ * name in spaced capitals, underlined when set or reached by the keys, in place of an icon (Nick, Dec 17).
+ */
+val LocalBrowseFilterWords = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
  * The bar itself: one line of small icons that scrolls sideways — drag it, or rest the pointer near
  * an end, as a poster row does — rather than wrapping, so it never pushes the shelf down or runs
  * into whatever sits beside it.
@@ -199,6 +207,7 @@ fun BrowseFilterTitle(text: String) {
 
 @Composable
 fun BrowseFilterSeparator() {
+    if (LocalBrowseFilterWords.current) return // fork:home-style browse - words need no divider
     Box(
         modifier = Modifier
             .padding(horizontal = 6.dp)
@@ -345,9 +354,10 @@ private fun BrowseFilterIconButton(
         delay(16)
         focusRequester.requestFocusLogged()
     }
+    val words = LocalBrowseFilterWords.current
     Box(
         modifier = Modifier
-            .size(IconButtonSize)
+            .then(if (words) Modifier.padding(end = 28.dp).height(IconButtonSize) else Modifier.size(IconButtonSize))
             .onGloballyPositioned {
                 windowOrigin = it.positionInWindow()
                 buttonWidthPx = it.size.width
@@ -364,15 +374,31 @@ private fun BrowseFilterIconButton(
                     }
                 }
             }
-            .clip(CircleShape)
-            .background(
-                when {
-                    open || focused -> Color.White.copy(alpha = 0.16f)
-                    hovered -> Color.White.copy(alpha = 0.10f)
-                    else -> Color.Transparent
+            .then(
+                if (words) {
+                    // A white line under the word while it is set, open, or reached by the keys.
+                    Modifier.drawBehind {
+                        if (on || open || focused) {
+                            drawRect(
+                                Color.White.copy(alpha = if (open || focused) 1f else 0.6f),
+                                topLeft = Offset(0f, size.height - 2.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()),
+                            )
+                        }
+                    }
+                } else {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                open || focused -> Color.White.copy(alpha = 0.16f)
+                                hovered -> Color.White.copy(alpha = 0.10f)
+                                else -> Color.Transparent
+                            },
+                        )
+                        .then(if (focused) Modifier.smoothBorder(1.5.dp, tokens.colors.borderFocus, CircleShape) else Modifier)
                 },
             )
-            .then(if (focused) Modifier.smoothBorder(1.5.dp, tokens.colors.borderFocus, CircleShape) else Modifier)
             .hoverable(interaction)
             .focusRequester(focusRequester)
             .clickable(interactionSource = interaction, indication = null, onClickLabel = label) { press() }
@@ -382,13 +408,19 @@ private fun BrowseFilterIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        if (words) {
+            com.nuvio.app.core.ui.HomeCaps(
+                label,
+                Color.White.copy(alpha = if (on || hovered || open || focused) 1f else 0.7f),
+                13.sp,
+            )
+        } else Icon(
             imageVector = icon,
             contentDescription = label,
             modifier = Modifier.size(IconSize),
             tint = if (on) tokens.colors.accent else Color.White.copy(alpha = if (hovered || open || focused) 1f else 0.82f),
         )
-        if (on && dot) {
+        if (on && dot && !words) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)

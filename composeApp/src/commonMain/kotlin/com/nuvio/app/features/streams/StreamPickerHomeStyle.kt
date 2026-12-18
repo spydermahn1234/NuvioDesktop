@@ -128,6 +128,10 @@ internal object HomePickerRules {
     fun headingPlaces(sections: List<HomePickerSection>): List<Int> =
         sections.indices.filter { i -> i == 0 || sections[i] != sections[i - 1] }
 
+    /** A word button's word: "Refresh streams" is just REFRESH beside CLOSE (Nick, Dec 17). */
+    fun buttonWord(label: String): String =
+        if (label.trim().lowercase().startsWith("refresh")) "Refresh" else label
+
     /** The picture tags, without one whose words another already says ("HDR Only", "HDR" -> "HDR Only"). */
     fun tidyTags(labels: List<String>): String {
         val words = labels.map { it.lowercase().split(" ").filter(String::isNotBlank).toSet() }
@@ -355,7 +359,7 @@ internal fun HomePickerIconButton(
     onClick: () -> Unit,
     focused: Boolean,
 ) {
-    HomePickerTab(label = contentDescription, selected = false, onClick = onClick, focused = focused)
+    HomePickerTab(label = HomePickerRules.buttonWord(contentDescription), selected = false, onClick = onClick, focused = focused)
 }
 
 /** One source: what it is, its details, its size against the largest, and whether it is ready. */
@@ -443,7 +447,8 @@ internal fun HomeStreamRow(
             }
             // The size and its bar against the largest file; blank (no dash, no empty bar) when the size is unknown.
             // The column keeps its width either way, so nothing moves.
-            Column(Modifier.width(150.dp)) {
+            // With no size known for any source in view, the column goes and the details take its room (Nick, Dec 17).
+            if (maxSize != null) Column(Modifier.width(150.dp)) {
                 if (row.size != null) {
                     Text(
                         text = row.size,

@@ -33,6 +33,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
 - [ ] "HDR Only HDR" now reads "HDR Only"
 
+## Library and Sources: evening pass (Dec 17)
+
+- [ ] (must) Library: the filters are words in spaced capitals (SORT: …, SHOW: …, GENRES …), underlined when set or reached by the keys, and still open their menus
+- [ ] Library: the card you are on has a white line along the foot of its picture, not a white box; the tab reads MOVIES, not MOVIE
+- [ ] Sources: REFRESH (not REFRESH STREAMS) beside CLOSE; when no source shows a size, there is no empty size column and the details sit closer
+
 ## Settings: evening pass (Dec 17)
 
 - [ ] (must) Sliders (for example Hero height) are a thin white line with a short white tick, not a round knob; Left and Right still move them

@@ -79,4 +79,11 @@ class HomeStyleBrowseRulesTest {
         assertEquals("D", HomeStyleBrowseRules.initials("Dune"))
         assertEquals("·", HomeStyleBrowseRules.initials("  "))
     }
+
+    @Test
+    fun tabsNameKindsInThePlural() {
+        assertEquals("Movies", HomeStyleBrowseRules.tabLabel("Movie"))
+        assertEquals("Series", HomeStyleBrowseRules.tabLabel("Series"))
+        assertEquals("History", HomeStyleBrowseRules.tabLabel("History"))
+    }
 }

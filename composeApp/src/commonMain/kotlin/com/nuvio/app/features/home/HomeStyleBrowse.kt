@@ -121,6 +121,15 @@ internal object HomeStyleBrowseRules {
             .joinToString("") { it.first().uppercase() }
             .ifEmpty { "·" }
 
+    /** A row's name as a tab: a single kind in the plural ("Movie" -> "Movies", "Show" -> "Shows"). */
+    fun tabLabel(title: String): String = when (title.trim().lowercase()) {
+        "movie" -> "Movies"
+        "show", "tv show" -> "Shows"
+        "film" -> "Films"
+        "channel" -> "Channels"
+        else -> title
+    }
+
     fun typeLabel(type: String): String = when (type.lowercase()) {
         "movie" -> "FILM"
         "series", "tv" -> "SHOW"
@@ -321,9 +330,19 @@ private fun HomeStyleLandscapeCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .then(if (lit) Modifier.border(2.dp, HomeStyleInk.Ink) else Modifier)
-                .padding(if (lit) 4.dp else 0.dp)
-                .background(HomeStyleInk.Tile),
+                .background(HomeStyleInk.Tile)
+                // fork:home-style frame - marked as everywhere else in the home look: a white line along the
+                // picture's foot (drawn over it), not a box round it that shrank the picture (Nick, Dec 17).
+                .drawWithContent {
+                    drawContent()
+                    if (lit) {
+                        drawRect(
+                            HomeStyleInk.Ink,
+                            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 4.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx()),
+                        )
+                    }
+                },
         ) {
             if (!image.isNullOrBlank()) {
                 NuvioAsyncImage(
@@ -477,7 +496,7 @@ internal fun HomeStyleLibrary(
         if (continueWatching.isNotEmpty() && onContinueWatchingClick != null) {
             add(HomeStyleTab(CONTINUE_TAB, "Continue watching", continueWatching.size))
         }
-        shownSections.forEach { add(HomeStyleTab(it.key, it.title, it.items.size)) }
+        shownSections.forEach { add(HomeStyleTab(it.key, HomeStyleBrowseRules.tabLabel(it.title), it.items.size)) }
     }
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = tabs.firstOrNull { it.key == selectedKey } ?: tabs.firstOrNull()
@@ -505,7 +524,10 @@ internal fun HomeStyleLibrary(
         )
         Spacer(Modifier.height(com.nuvio.app.core.ui.HomeFrame.UnderHeader))
         if (filterBar != null) {
-            filterBar()
+            // fork:home-style frame - the filters as words in spaced capitals, not icons (Nick, Dec 17).
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.nuvio.app.features.discover.LocalBrowseFilterWords provides true,
+            ) { filterBar() }
             Spacer(Modifier.height(20.dp))
         }
         if (tabs.isEmpty()) {
@@ -594,7 +616,7 @@ internal fun HomeStyleSearch(
     val allKey = "fork:all"
     val tabs = buildList {
         add(HomeStyleTab(allKey, "All", HomeStyleBrowseRules.allItems(shownSections).size))
-        shownSections.forEach { add(HomeStyleTab(it.key, it.title, it.items.size)) }
+        shownSections.forEach { add(HomeStyleTab(it.key, HomeStyleBrowseRules.tabLabel(it.title), it.items.size)) }
     }
     var selectedKey by remember(query) { mutableStateOf(allKey) }
     val items = if (selectedKey == allKey) {
