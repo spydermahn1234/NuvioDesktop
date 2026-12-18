@@ -48,11 +48,15 @@ Rules for every phase:
 
 ## 0. Pick the font
 
-- [ ] Done
+- [x] Done
 
 **What:** a design board with the same three screens (What to watch, Library, Sources) in three candidate sans fonts,
 each with a heavy weight for titles and a regular for spaced capitals. Nick picks one. Record it in `DESIGN.md`
 (Decided and section 3). Check its licence allows bundling; add it under `licenses/`.
+
+**Decided** (Nick, 18 Dec): **Schibsted Grotesk**, from the board "Nuvio font board"
+(https://claude.ai/artifact/A7fJ3JoQvSNbqacPmyYwoY; Geist and Archivo were the other two). SIL Open Font Licence, so
+it can be bundled. Phase 1 adds the font files and the licence.
 
 ## 1. Foundations
 
@@ -65,8 +69,9 @@ after this phase builds on one base.
 
 1. **Tokens.** Merge `HomeStyleInk` (`HomeStyleBrowse.kt`) and the Dark `ShelfPalette` inks into `HomeStyle`
    (Soft 78 %, Dim 60 %). Delete `HomeStyleInk`.
-2. **Type.** Add `HomeType` to `core/ui/HomeStyle.kt`: `Title` 56, `Item` 28, `Body` 17, `Label` 15, `Crumb` 17,
-   `Hint` 13, in the font from phase 0. Replace loose `fontSize` values in home-look files.
+2. **Type.** Bundle Schibsted Grotesk (Regular, SemiBold, ExtraBold TTFs in `composeResources/font/`, the OFL text
+   in `licenses/`). Add `HomeType` to `core/ui/HomeStyle.kt`: `Title` 56, `Item` 28, `Body` 17, `Label` 15,
+   `Crumb` 17, `Hint` 13, all in Schibsted Grotesk. Replace loose `fontSize` values in home-look files.
 3. **Frame.** Shelf home hero: breadcrumb and clock at the `HomeFrame` position (today about 37 dp lower). Player
    clock: `ShelfClock`.
 4. **Formats.** One helper for episodes (`S4 E7`; What to watch shows `S04E07` today). One separator constant

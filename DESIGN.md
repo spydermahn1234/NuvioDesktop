@@ -22,7 +22,7 @@ this file is a bug, not a variant.
 | Music colour | **White everywhere**, visualisers and the Beat Grid included. Album art stays as a picture |
 | Showpieces | The Auditorium, Era idents, Intermission card and Your Year story may keep their own colours (they are shows, like a film). Their text, buttons and hints follow this file |
 | Look options | Accent picker, font picker, Paper theme and the Home look everywhere switch are hidden. The home look is the only look |
-| Font | A new font, picked by Nick from three on a design board before phase 1 of RELEASE.md. Then locked |
+| Font | **Schibsted Grotesk** (Nick, 18 Dec, from the font board: Geist, Archivo, Schibsted Grotesk). Locked. SIL Open Font Licence |
 | Voice | **Plain and factual**, like a TV guide (section 6) |
 | Motion | **Big and impressive** (section 11). Nick accepts some OLED flicker; fix it case by case |
 | Focus size | A focused card grows about 4 %. Its neighbours do not move |
@@ -96,7 +96,9 @@ One sans family (the app font). Spaced capitals use `HomeStyle.CapsSpacing` (0.2
 
 Rules:
 
-1. The font is the one Nick picks before phase 1 (see Decided). Until then, the current app font.
+1. The font is **Schibsted Grotesk**, weights Regular 400, SemiBold 600 and ExtraBold 800 (Heavy in the table
+   means 800). It has no Light: the clock's minutes use Regular 400. Bundle its TTFs in
+   `composeResources/font/` and its OFL text in `licenses/` (RELEASE.md phase 1).
 2. Use only the sizes in this table. A new size needs a line here first.
 3. No serif. The Music home headline changes to the screen title style.
 4. The clock is always `ShelfClock`. The player clock too.
