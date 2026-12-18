@@ -29,7 +29,7 @@ Rules for every phase:
 | 1 | Foundations: one set of tokens, the frame everywhere | Small |
 | 2 | Components: one of each | Medium |
 | 3 | Fixes on screens already in the home look | Medium |
-| 4 | Port Live TV, YouTube and Music | Large |
+| 4 | Port Live TV, YouTube and every music page | Large |
 | 5 | Cut and clean | Small |
 | 6 | Sofa week | One week of use |
 
@@ -76,8 +76,9 @@ everywhere.
    too dark, progress bars on one baseline.
 7. `HomeNavBar`: the top bar with the label of the focused icon under it. The same on every top-level screen.
 
-**Decided:**
+**Decided** (Nick, 18 Dec):
 - Title under the picture, not inside it. Library changes to match What to watch.
+- Top navigation keeps its icons; the focused icon shows its name under it.
 - Use the new components in Library, What to watch and Sources in this phase. The ports in phase 4 use them too.
 
 ## 3. Fixes on screens already in the home look
@@ -91,12 +92,15 @@ everywhere.
 - **Shelf home:** the logo row uses `HomeLogoRow`. The Continue count is the same number as Library's.
 - **Sources:** show a status only when a source is not ready. Remove Close from the top row (Back closes). Only one
   row shows focus (clear the mouse hover when the remote moves). Sort "low-quality group" sources last, with no
-  label. Fill the empty middle with size and language, or narrow the columns.
-- **Player:** remove the "RTX HDR" text in the corner. Balance the bottom bar: move Episodes, Watch party and Mini
-  player into More, so there are three words each side of the transport keys. Lift subtitles when the controls show.
+  label. Fill the empty middle with audio, file size and language ("AAC 5.1 · 12.4 GB · EN").
+- **Player:** remove the "RTX HDR" text in the corner. Balance the bottom bar: Subs, Audio and Episodes to the left
+  of the transport keys; Volume and More to the right. Watch party and Mini player go into More. Lift subtitles when
+  the controls show.
 - **Library:** tabs above the filters. Continue watching hides items not touched for 60 days (Hold OK › Show all).
+  The count on the Shelf home and in Library then agree.
 - **Settings:** the big title says "Settings". Align the lower groups (Account, System, More to watch) to one top
-  line. Merge "Home Layout" and "Layout", or rename them so the difference is clear.
+  line. Merge "Home Layout" and "Layout" into one page,
+  "Home screen".
 - **Discover:** hide a fact that has no value (`IMDB N/A`).
 - **Search drop-down:** square, `HomeSearchField`; the "Clear history" button square.
 
@@ -104,7 +108,7 @@ everywhere.
 
 - [ ] Done
 
-**Why:** these three screens are a second app (purple, pills, glass, a serif, a gradient). This is the largest gap.
+**Why:** these screens are a second app (purple, pills, glass, a serif, a gradient). This is the largest gap.
 
 **What:** keep each screen's structure. Change its skin.
 
@@ -116,9 +120,17 @@ everywhere.
 - **Music home:** the screen title style in place of the serif, black page in place of the glow, content starts under
   the header (no empty top), `HomeTabs` in place of the three-icon sub-nav, `HomeKeyStrip`, square Recent chips.
 
-**Decided:**
-- The Now Playing stage, album, artist and Shelf music pages are not in this phase. They are fork UI with their own
-  design. Check them against `DESIGN.md` in phase 6 and list gaps only.
+- **Music album, artist and Shelf pages:** frame header and hint line, square panels and tiles, `HomeTabs` for the
+  lenses, white focus, no pills (the Edit and Lossless pills become square tags).
+- **Now Playing stage (last):** square panels, white type, the visualisers, Beat Grid, Song Map and turntable drawn
+  in white and greys. The album cover stays in colour (it is a picture).
+
+**Decided** (Nick, 18 Dec):
+- All music pages are in this phase. Order: Music home, album, artist, Shelf, then the stage.
+- Music is white everywhere, visualisers included. No colour from the album art in anything the app draws.
+- The stage keeps its own rules: symmetry, and nothing moves or resizes with content. Its files stay on CLAUDE.md's
+  fork-UI list.
+- This phase is large. Split it into one Forge mission per screen.
 
 ## 5. Cut and clean
 
@@ -137,7 +149,7 @@ everywhere.
 5. Empty, loading and error states for Library, Live TV, YouTube and Sources: the frame, one line in Soft, no spinner
    in the middle of an empty black page.
 
-**Decided** (suggested on 18 Dec; Nick edits here if wrong):
+**Decided** (Nick, 18 Dec):
 - The modes and tabs above. Anything hidden comes back after the release only if it was missed in the sofa week.
 
 ## 6. Sofa week
@@ -149,7 +161,8 @@ everywhere.
 1. Nick uses the build for one week of normal evenings.
 2. A screenshot of every top-level screen goes through the Spyder Forge screenshot review against `DESIGN.md`'s
    "Check before you finish a screen" list.
-3. Test the 13 sp hint line from the sofa. If it is hard to read, change `HomeType.Hint` to 15.
+3. Test the 13 sp hint line from the sofa (Nick, 18 Dec: decide then, not before). If it is hard to read, change
+   `HomeType.Hint` to 15.
 4. Each time Nick hesitates, presses the wrong key or sees something odd, it goes in `TESTING.md` as a check.
 5. Fix what the week finds. Then tick this box. The freeze ends and `ROADMAP.md` continues.
 

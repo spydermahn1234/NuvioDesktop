@@ -16,6 +16,10 @@ this file is a bug, not a variant.
 | Corners | **Square everywhere.** Radius 0 on every panel, card, row, chip, key, field and button |
 | Gradients | **None**, except the shade behind words on a picture, made with `homeShadeStops` |
 | Who it is for | Nick and his girlfriend, on the sofa, with one remote |
+| Card titles | Under the picture, never inside it |
+| Top navigation | Icons; the focused icon shows its name under it |
+| Music pages | All of them move to the home look, the Now Playing stage too |
+| Music colour | **White everywhere**, visualisers and the Beat Grid included. Album art stays as a picture |
 
 ## 1. The frame
 
@@ -56,7 +60,8 @@ There is one set of inks. Use `HomeStyle` only.
 
 Rules:
 
-1. No colour in the UI. Colour comes only from pictures (posters, backdrops, logos, channel icons).
+1. No colour in the UI. Colour comes only from pictures (posters, backdrops, logos, channel icons, album covers).
+   Anything drawn by the app (visualisers, the Beat Grid, the turntable, charts, bars) is white and greys.
 2. Text is never below 60% white. Use the Dim token, not a new grey.
 3. Red is allowed for one thing only: a danger action (delete, remove). Use the existing danger token.
 4. Today there are three ink sets: `HomeStyle`, `HomeStyleInk` (in `HomeStyleBrowse.kt`, Dim 62%, Soft 80%) and the
@@ -183,6 +188,8 @@ Make each of these one time, in `core/ui/`, and use it everywhere. Phase 2 of RE
 | Live TV | **No** | Full port: black, square, fewer chips, clean names |
 | YouTube | **No** | Full port: square cards, caps, hint line, clock |
 | Music home | **No** | Full port: no serif, no glow, tabs, key strip |
+| Music album, artist, Shelf | **No** | Port: square, white, frame header and hint line |
+| Now Playing stage | **No** | Port last: white visualiser, square panels; keep its symmetry rules |
 
 ## Check before you finish a screen
 
