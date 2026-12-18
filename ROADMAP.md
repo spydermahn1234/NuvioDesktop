@@ -1,5 +1,8 @@
 # NuvioDesktop roadmap (Spyder)
 
+> **Feature freeze from 18 Dec 2026.** Work `RELEASE.md` first (design rules in `DESIGN.md`). Take no feature from this
+> file until RELEASE.md's phase 6 is ticked.
+
 Written 28 Nov 2026 for the **Spyder Forge** (`Spyder-s-Brain/forge/`). Work it **top down, one feature at a time**
 (`autopilot.maxActiveFeatures` is 1). Each feature is one Forge feature mission; the phases below are the suggested
 split for the Planner, sized for `maxChangedLinesPerFix` (300 lines) and ordered logic → wiring → UI → docs.

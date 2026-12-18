@@ -25,6 +25,13 @@ is granted, before any git command, ask for delete permission on `D:\NuvioBuild\
 Windows line endings and `core.autocrlf=true` is set in this repo's own `.git/config`; if `git status` ever lists
 hundreds of changed files, check `git diff --ignore-cr-at-eol --stat` before touching anything.
 
+## Release first: RELEASE.md and DESIGN.md (feature freeze from Dec 18 2026)
+
+`DESIGN.md` is the rule book for every screen (the home look: white only, square, one frame, no gradients except
+`homeShadeStops`). `RELEASE.md` is the order of work to make the app one coherent look for Nick's sofa. Until its
+phase 6 is ticked there are no new features: the Spyder Forge and the Brain bridge take the first unticked phase of
+RELEASE.md, not a ROADMAP.md feature. Bug fixes are fine at any time.
+
 ## Roadmap: ROADMAP.md
 
 New features are planned in `ROADMAP.md` (Nov 28 2026), in order, one at a time, with each feature's suggested
