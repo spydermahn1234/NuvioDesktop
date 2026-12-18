@@ -2323,6 +2323,43 @@ fun HomeScreen(
         return
     }
 
+    // fork:home-style discover - with the Shelf home and the home look on, the Discover tab is the Shelf home's screen
+    // filled with Discover's rows (ShelfDiscover.kt); F, or Right past a row's last card, opens the row's full page,
+    // where the TMDB browser's filters are (Nick, Dec 18).
+    if (shelfHomeSettings.enabled && shelfHomeSettings.homeLook && contentMode is HomeContentMode.Discover) {
+        val discoverModel = remember(effectiveSections) {
+            com.nuvio.app.features.home.shelves.ShelfDiscoverRules.model(effectiveSections)
+        }
+        com.nuvio.app.features.home.shelves.ShelfHome(
+            model = discoverModel,
+            sections = sectionsMap,
+            collections = emptyMap(),
+            continueWatching = emptyList(),
+            upNext = emptyList(),
+            upcoming = emptyList(),
+            modifier = modifier,
+            topPadding = topChromePadding ?: 72.dp,
+            onPosterClick = onPosterClick,
+            onPosterLongClick = onPosterLongClick,
+            onOpenLibrary = onNavigateToLibrary,
+            // The TMDB browser row pages through the browser itself, as its classic row does.
+            onLoadMoreCatalog = { section ->
+                if (section.key == DISCOVER_BROWSER_ROW_KEY) SearchRepository.loadMoreDiscover()
+                else onLoadMoreCatalog?.invoke(section)
+            },
+            infoActions = com.nuvio.app.features.home.shelves.rememberShelfInfoActions(
+                onPosterClick = onPosterClick,
+                onContinueWatchingClick = onContinueWatchingClick,
+                onContinueWatchingPlay = onContinueWatchingPlay,
+                onFolderClick = onFolderClick,
+                onContinueWatchingSourceShortcut = onContinueWatchingSourceShortcut,
+                onCastClick = onCastClick,
+            ),
+            onSeeAll = onCatalogClick,
+        )
+        return
+    }
+
     // fork:home-style browse - with the Shelf home on, Library and Search (once a query is submitted) are
     // drawn in the home screen's look (HomeStyleBrowse.kt) from the same rows the classic screens show.
     if (shelfHomeSettings.enabled && shelfHomeSettings.homeLook && contentMode is HomeContentMode.Library) {

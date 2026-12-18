@@ -33,6 +33,13 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
 - [ ] "HDR Only HDR" now reads "HDR Only"
 
+## Discover as the Shelf home (Dec 18)
+
+- [ ] (must) With Shelf home and the home look on, the Discover tab looks like Home: the big art, title block and one row at a time, with Discover's rows (Trending, Because you watched …); the crumb says DISCOVER
+- [ ] (must) F on a Discover row, or Right past its last card, opens the row's full page; on the Trending browser row that page has the tabs and filters
+- [ ] Going between Home and Discover, each keeps the row you were on
+- [ ] Hold OK (Info) and OK on a card work on Discover as they do on Home
+
 ## Catalog pages in the home look (Dec 18)
 
 - [ ] (must) Open a "See all" catalog (for example Trending) with the home look on: black page, HOME / name at the top, the card you are on shown big at the top with its backdrop on the right, square posters seven to a row with FILM · YEAR · SCORE under each

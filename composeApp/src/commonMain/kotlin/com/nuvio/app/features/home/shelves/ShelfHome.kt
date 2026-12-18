@@ -267,6 +267,8 @@ internal fun ShelfHome(
     onOpenLibrary: (() -> Unit)? = null,
     onLoadMoreCatalog: ((HomeCatalogSection) -> Unit)? = null,
     infoActions: ShelfInfoActions = ShelfInfoActions(),
+    /** fork:home-style discover - opens a catalog row's full page (F, or Right past its last card); null: neither. */
+    onSeeAll: ((HomeCatalogSection) -> Unit)? = null,
 ) {
     remember { TonightSettingsRepository.ensureLoaded() }
     remember { ShelfThemeRepository.ensureLoaded() }
@@ -284,7 +286,8 @@ internal fun ShelfHome(
     var tabId by remember { mutableStateOf(ShelfHomeMemory.tabId) }
     val tab = contentTabs.firstOrNull { it.id == tabId } ?: contentTabs.firstOrNull()
     val shelves = tab?.shelves.orEmpty()
-    var shelfKey by remember { mutableStateOf(ShelfHomeMemory.shelfByTab[ShelfHomeMemory.tabId]) }
+    // The remembered row of the tab actually shown: Discover and Home share the memory but not a tab.
+    var shelfKey by remember { mutableStateOf(ShelfHomeMemory.shelfByTab[tab?.id ?: ShelfHomeMemory.tabId]) }
     val rowIndex = shelves.indexOfFirst { it.key == shelfKey }.takeIf { it >= 0 } ?: 0
     val shelf = shelves.getOrNull(rowIndex)
     val rowId = ShelfHomeMemory.rowId(tab?.id, shelf?.key)
@@ -538,8 +541,18 @@ internal fun ShelfHome(
         infoCard = card
         mode = ShelfScreenMode.Info
     }
+    // fork:home-style discover - the row's own catalog, when it has a full page to open.
+    val seeAllSection = (shelf?.source as? ShelfSource.Catalog)?.let { sections[it.sectionKey] }
+        ?.takeIf { it.target != null && onSeeAll != null }
     fun move(delta: Int) {
         if (cards.isEmpty()) return
+        val all = seeAllSection
+        if (delta > 0 && all != null &&
+            ShelfDiscoverRules.rightOpensSeeAll(cardIndex, cards.size, all.hasMore, canOpen = true)
+        ) {
+            onSeeAll?.invoke(all)
+            return
+        }
         setIndex(ShelfFrameRules.move(cardIndex, delta, cards.size))
     }
     fun changeRow(to: Int) {
@@ -639,6 +652,7 @@ internal fun ShelfHome(
             Key.I -> openInfo()
             Key.V -> toggleView()
             Key.Menu -> openShelves()
+            Key.F -> seeAllSection?.let { onSeeAll?.invoke(it) } ?: return false
             else -> return false
         }
         return true
@@ -1396,7 +1410,7 @@ internal object ShelfBand {
 /** The keys Browse uses, so their releases are taken too. */
 private val BrowseKeys = setOf(
     Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown,
-    Key.I, Key.V, Key.Menu,
+    Key.I, Key.V, Key.Menu, Key.F,
 )
 
 /** fork:shelf-home text-tone - the areas whose ink follows the art: the breadcrumb, then the clock and its lines. */

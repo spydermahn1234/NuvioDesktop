@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Discover As The Shelf Home** - with the Shelf home and the home look on, the Discover tab is drawn as the Shelf home, filled with Discover's rows. F, or Right past a row's last card, opens the row's full page, where the TMDB browser's tabs and filters now live. Not yet tried.
 - **Catalog Pages In The Home Look** - a catalog's full page ("See all", such as Trending) in the home look: the card you are on as a big title with its facts, story and backdrop at the top, a tab line (Trending, Popular, New and Top rated for Discover's TMDB browser), the filters as words, and square posters seven to a row with kind, year and score under each. Not yet tried.
 - **Library And Sources: Evening Pass** - in the home look the Library's filters are words in spaced capitals instead of icons (underlined when set or reached by the keys), the highlighted card has a white line along its picture's foot instead of a box, and a single kind reads in the plural (MOVIES). In the source picker, Refresh streams is just REFRESH, and when no source in view has a size the empty size column goes. Not yet tried.
 - **Settings: Evening Pass** - in the home look, sliders are a thin white line with a short white tick, like the player's seek bar; every page has a line under its title naming its group (and the page it sits inside); and the Source picker "In the hero / Pop-up" choice is hidden, since the picker always fills the screen in the home look. Not yet tried.
