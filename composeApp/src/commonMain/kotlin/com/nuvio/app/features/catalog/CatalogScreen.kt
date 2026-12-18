@@ -265,13 +265,21 @@ fun CatalogScreen(
 
     val browseBackgroundMode = rememberEffectiveBrowsePageBackgroundMode()
     val browseColors = MaterialTheme.nuvio.colors
+    // fork:home-style catalog - the page in the home look (HomeStyleCatalog.kt).
+    val homeLook = com.nuvio.app.core.ui.homeLookScreensOn()
+    val tmdbTabs = homeLook && discoverBrowser && discoverState.tmdbSelected
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .browsePageBackground(browseBackgroundMode, browseColors),
+            .then(
+                if (homeLook) Modifier.background(androidx.compose.ui.graphics.Color.Black)
+                else Modifier.browsePageBackground(browseBackgroundMode, browseColors),
+            ),
     ) {
-        val columns = remember(maxWidth) { catalogGridColumnsForWidth(maxWidth) }
+        val columns = remember(maxWidth, homeLook) {
+            if (homeLook) HomeCatalogRules.COLUMNS else catalogGridColumnsForWidth(maxWidth)
+        }
 
         // Keyed on the focused index only. Keying on the item count too made every page that
         // arrived while the user was wheel-scrolling re-check item 0 (the untouched keyboard
@@ -370,17 +378,18 @@ fun CatalogScreen(
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() } + 12.dp,
-                    end = 16.dp,
+                    start = if (homeLook) com.nuvio.app.core.ui.HomeFrame.Side else 16.dp,
+                    top = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() } + if (homeLook) 0.dp else 12.dp,
+                    end = if (homeLook) com.nuvio.app.core.ui.HomeFrame.Side else 16.dp,
                     bottom = nuvioSafeBottomPadding(28.dp),
                 ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (homeLook) 24.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (homeLook) 32.dp else 18.dp),
             ) {
                 if (shownItems.isEmpty() && uiState.isLoading) {
                     items(columns * 3) {
-                        CatalogSkeletonTile(cornerRadiusDp = posterCardStyle.cornerRadiusDp)
+                        if (homeLook) HomeCatalogSkeletonTile()
+                        else CatalogSkeletonTile(cornerRadiusDp = posterCardStyle.cornerRadiusDp)
                     }
                 } else if (uiState.items.isNotEmpty() && shownItems.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -412,7 +421,19 @@ fun CatalogScreen(
                         key = { _, keyedItem -> keyedItem.lazyKey },
                     ) { index, keyedItem ->
                         val item = keyedItem.value
-                        NuvioShelfItemSlot(
+                        if (homeLook) {
+                            HomeCatalogTile(
+                                item = item,
+                                lit = !filterBarHasFocus && !backHasFocus &&
+                                    index == if (mouseActivity.isMouseActive && hoveredItemIndex >= 0) hoveredItemIndex else focusedItemIndex,
+                                onHover = {
+                                    hoveredItemIndex = index
+                                    focusedItemIndex = index
+                                },
+                                onClick = onPosterClick?.let { { it(item) } },
+                                onLongClick = onPosterLongClick?.let { { it(item) } },
+                            )
+                        } else NuvioShelfItemSlot(
                             focused = keyboardGrid && !filterBarHasFocus &&
                                 index == if (mouseActivity.isMouseActive) hoveredItemIndex else focusedItemIndex,
                             // The keyboard carries on from the card the mouse left it on, as on Home.
@@ -450,32 +471,7 @@ fun CatalogScreen(
             }
 
             val allLabel = stringResource(Res.string.discover_all_filters)
-            CatalogTopBar(
-                title = title,
-                subtitle = subtitle,
-                onBack = onBack,
-                modifier = Modifier
-                    .background(
-                        if (browseBackgroundMode == BrowsePageBackgroundMode.MatchBackground) {
-                            MaterialTheme.colorScheme.background
-                        } else {
-                            browseColors.background.copy(alpha = 0.65f)
-                        },
-                    )
-                    .onSizeChanged { headerHeightPx = it.height },
-                backModifier = Modifier
-                    .focusRequester(backFocus)
-                    .onFocusChanged { backHasFocus = it.hasFocus }
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (event.navigationKey()) {
-                            Key.DirectionRight -> filterBarFocus.requestFocusLogged()
-                            Key.DirectionDown -> keyboardGrid && tvFocusRequester.requestFocusLogged()
-                            Key.DirectionLeft, Key.DirectionUp -> true
-                            else -> false
-                        }
-                    },
-            ) {
+            val filterContent: @Composable () -> Unit = {
                 // The bar's filters take focus from the grid's top row (Up) and give it back (Down).
                 val stripFocus = remember {
                     com.nuvio.app.features.discover.BrowseFilterStripFocus(requester = filterBarFocus, onFocusChanged = { filterBarHasFocus = it })
@@ -523,6 +519,82 @@ fun CatalogScreen(
                         )
                     }
                 }
+            }
+            if (homeLook) {
+                val sortTabs = HomeCatalogRules.SortTabs
+                val tabLabels = if (tmdbTabs) sortTabs.map { it.second } else listOf(title)
+                val selectedTab = if (tmdbTabs) sortTabs.indexOfFirst { it.first == discoverState.tmdbQuery.sort } else 0
+                fun pickTab(index: Int) {
+                    if (!tmdbTabs) return
+                    val sort = sortTabs.getOrNull(index)?.first ?: return
+                    com.nuvio.app.features.search.SearchRepository.updateTmdbQuery { it.copy(sort = sort) }
+                }
+                val heroIndex = if (mouseActivity.isMouseActive && hoveredItemIndex >= 0) hoveredItemIndex else focusedItemIndex
+                HomeCatalogHeader(
+                    title = title,
+                    focused = shownItems.getOrNull(heroIndex) ?: shownItems.firstOrNull(),
+                    tabs = tabLabels,
+                    selectedTab = selectedTab,
+                    onTab = { pickTab(it) },
+                    onBack = onBack,
+                    tabsFocused = backHasFocus,
+                    // The tabs take the back button's place for the keys: Left from the first filter reaches them,
+                    // Left and Right change the tab, Right past the last goes to the filters, Down to the posters.
+                    tabsModifier = Modifier
+                        .focusRequester(backFocus)
+                        .onFocusChanged { backHasFocus = it.hasFocus }
+                        .focusable()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            val last = tabLabels.lastIndex
+                            when (event.navigationKey()) {
+                                Key.DirectionLeft -> {
+                                    if (selectedTab > 0) pickTab(selectedTab - 1)
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    if (tmdbTabs && selectedTab in 0 until last) pickTab(selectedTab + 1)
+                                    else filterBarFocus.requestFocusLogged()
+                                    true
+                                }
+                                Key.DirectionDown, Key.Backspace -> keyboardGrid && tvFocusRequester.requestFocusLogged()
+                                Key.DirectionUp -> true
+                                else -> false
+                            }
+                        },
+                    modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
+                ) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.nuvio.app.features.discover.LocalBrowseFilterWords provides true,
+                    ) { filterContent() }
+                }
+            } else CatalogTopBar(
+                title = title,
+                subtitle = subtitle,
+                onBack = onBack,
+                modifier = Modifier
+                    .background(
+                        if (browseBackgroundMode == BrowsePageBackgroundMode.MatchBackground) {
+                            MaterialTheme.colorScheme.background
+                        } else {
+                            browseColors.background.copy(alpha = 0.65f)
+                        },
+                    )
+                    .onSizeChanged { headerHeightPx = it.height },
+                backModifier = Modifier
+                    .focusRequester(backFocus)
+                    .onFocusChanged { backHasFocus = it.hasFocus }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.navigationKey()) {
+                            Key.DirectionRight -> filterBarFocus.requestFocusLogged()
+                            Key.DirectionDown -> keyboardGrid && tvFocusRequester.requestFocusLogged()
+                            Key.DirectionLeft, Key.DirectionUp -> true
+                            else -> false
+                        }
+                    },
+            ) {
+                filterContent()
             }
         }
     }

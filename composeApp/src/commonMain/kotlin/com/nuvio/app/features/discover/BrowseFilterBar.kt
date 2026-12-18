@@ -195,6 +195,7 @@ fun BrowseFilterStrip(
 /** The row's own name at the head of the bar (the catalog, or the library row). */
 @Composable
 fun BrowseFilterTitle(text: String) {
+    if (LocalBrowseFilterWords.current) return // fork:home-style - the page's own header names it
     Text(
         text = text,
         modifier = Modifier.padding(end = 10.dp).widthIn(max = 360.dp),

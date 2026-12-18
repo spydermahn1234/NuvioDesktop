@@ -33,6 +33,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
 - [ ] "HDR Only HDR" now reads "HDR Only"
 
+## Catalog pages in the home look (Dec 18)
+
+- [ ] (must) Open a "See all" catalog (for example Trending) with the home look on: black page, HOME / name at the top, the card you are on shown big at the top with its backdrop on the right, square posters seven to a row with FILM · YEAR · SCORE under each
+- [ ] (must) Moving along the posters changes the big title, facts and story at the top, and nothing above the posters moves or resizes
+- [ ] The card you are on has a white line along its foot; the others are dimmed
+- [ ] Discover's TMDB browser opened out: tabs TRENDING, POPULAR, NEW, TOP RATED; Left from the first filter reaches them, Left and Right change the tab, Down goes back to the posters
+- [ ] The filters are words (GENRE …, TYPE …), not icons, and still open their menus
+- [ ] Home look off: the catalog page is the classic one again
+
 ## Library and Sources: evening pass (Dec 17)
 
 - [ ] (must) Library: the filters are words in spaced capitals (SORT: …, SHOW: …, GENRES …), underlined when set or reached by the keys, and still open their menus
