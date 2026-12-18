@@ -1830,7 +1830,21 @@ private fun TabletSettingsScreen(
                 .then(columnGuideModifier),
         ) {
             if (homeStyle) {
+                // fork:home-style settings - the line under a page's title: its group, and for a page inside
+                // another its parent ("SOURCES · INTEGRATIONS"), so the header never shows an empty gap.
+                val sidebarItems = desktopSettingsSidebarItems()
+                val pageLine = if (page == SettingsPage.Root) {
+                    null
+                } else {
+                    val chain = generateSequence(page) { it.desktopBackPage() }.toList()
+                    val owner = chain.firstNotNullOfOrNull { p -> sidebarItems.firstOrNull { it.page == p } }
+                    listOfNotNull(
+                        owner?.let { stringResource(it.group.labelRes) },
+                        owner?.label?.takeIf { owner.page != page },
+                    ).joinToString(" · ").ifBlank { null }
+                }
                 HomeSettingsHeader(
+                    pageLine = pageLine,
                     pageTitle = if (page == SettingsPage.Root) null else stringResource(page.titleRes),
                     // Clicking SETTINGS in the crumbs goes back to the menu screen.
                     onMenu = { if (page != SettingsPage.Root) onPageChange(SettingsPage.Root) },

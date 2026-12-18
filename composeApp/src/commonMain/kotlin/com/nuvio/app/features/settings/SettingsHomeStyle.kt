@@ -141,13 +141,14 @@ internal fun HomeSettingsHeader(
     search: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onMenu: (() -> Unit)? = null,
+    pageLine: String? = null,
 ) {
     // fork:home-style frame - the shared header: crumbs, clock and search on one row, then the title in the same
     // place as on every other home-look screen. On the menu screen the title is the category under the highlight.
     com.nuvio.app.core.ui.HomeFrameHeader(
         crumbs = HomeSettingsRules.crumbs(pageTitle),
         title = pageTitle ?: HomeSettingsMenuLit.label.ifBlank { "Settings" },
-        line = if (pageTitle == null) "Choose what to change" else null,
+        line = if (pageTitle == null) "Choose what to change" else pageLine,
         beside = { Box(modifier = Modifier.width(300.dp)) { search() } },
         modifier = modifier,
         onCrumb = { index -> if (index == 0) onMenu?.invoke() },

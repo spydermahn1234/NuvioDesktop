@@ -487,6 +487,8 @@ internal fun SettingsModernSlider(
         ((coercedValue - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
     }
     val activeBrush = tokens.colors.accentFill
+    val homeSliders = LocalSettingsHomeStyle.current // fork:home-style settings
+    val focusedNow = focused
     val inactiveColor = tokens.colors.borderDefault.copy(alpha = 0.72f)
 
     Box(
@@ -536,9 +538,31 @@ internal fun SettingsModernSlider(
             val trackStart = thumbRadius
             val trackEnd = (size.width.toFloat() - thumbRadius).coerceAtLeast(trackStart)
             val thumbX = trackStart + (trackEnd - trackStart) * progress
-            drawGlassSliderTrack(trackStart, trackEnd, centerY)
-            drawGlassSliderFill(activeBrush, trackStart, thumbX, centerY)
-            drawGlassSliderThumb(activeBrush, Offset(thumbX, centerY), thumbRadius)
+            if (homeSliders) {
+                // fork:home-style settings - a thin white line up to the value on a dim one, with a short white
+                // tick for a handle, like the player's seek bar; the tick grows while the keys are on it.
+                val line = 2.dp.toPx()
+                drawRect(
+                    Color.White.copy(alpha = 0.22f),
+                    topLeft = Offset(trackStart, centerY - line / 2f),
+                    size = androidx.compose.ui.geometry.Size(trackEnd - trackStart, line),
+                )
+                drawRect(
+                    Color.White,
+                    topLeft = Offset(trackStart, centerY - line / 2f),
+                    size = androidx.compose.ui.geometry.Size(thumbX - trackStart, line),
+                )
+                val tickH = (if (focusedNow) 20.dp else 14.dp).toPx()
+                drawRect(
+                    Color.White,
+                    topLeft = Offset(thumbX - 1.dp.toPx(), centerY - tickH / 2f),
+                    size = androidx.compose.ui.geometry.Size(2.dp.toPx(), tickH),
+                )
+            } else {
+                drawGlassSliderTrack(trackStart, trackEnd, centerY)
+                drawGlassSliderFill(activeBrush, trackStart, thumbX, centerY)
+                drawGlassSliderThumb(activeBrush, Offset(thumbX, centerY), thumbRadius)
+            }
         }
         if (valueLabel != null && (drag.active || drag.pressed || hovered || focused)) {
             // A press without a drag, or a hover, points at the thumb, where the value it reads is.

@@ -260,30 +260,34 @@ internal fun LazyListScope.homescreenSettingsContent(
                             ),
                             onCheckedChange = HomeCatalogSettingsRepository::setAdaptiveFullBackdropEnabled,
                         )
-                        // Docked in the hero (as TV Mode) or the pop-up: the dock follows the hero height,
-                        // so it gets tight on small heroes and people pick for themselves.
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsChoiceRow(
-                            title = stringResource(Res.string.settings_home_adaptive_source_picker),
-                            description = stringResource(
-                                if (homeSettings.adaptiveDockedPickerEnabled) {
-                                    Res.string.settings_home_adaptive_source_picker_hero_description
-                                } else {
-                                    Res.string.settings_home_adaptive_source_picker_popup_description
-                                },
-                            ),
-                            options = listOf(
-                                SettingsChoiceOption(true, stringResource(Res.string.settings_home_adaptive_source_picker_hero)),
-                                SettingsChoiceOption(false, stringResource(Res.string.settings_home_adaptive_source_picker_popup)),
-                            ),
-                            selectedValue = homeSettings.adaptiveDockedPickerEnabled,
-                            enabled = heroEnabled,
-                            isTablet = isTablet,
-                            modifier = Modifier.settingsScrollAnchor(
-                                SettingsScrollAnchor.searchKey("home-adaptive-source-picker"),
-                            ),
-                            onSelected = HomeCatalogSettingsRepository::setAdaptiveDockedPickerEnabled,
-                        )
+                        // fork:home-style settings - with the home look on, the source picker always fills the
+                        // window, so this choice does nothing there and is not shown (Nick, Dec 17).
+                        if (!com.nuvio.app.core.ui.homeLookOn()) {
+                            // Docked in the hero (as TV Mode) or the pop-up: the dock follows the hero height,
+                            // so it gets tight on small heroes and people pick for themselves.
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsChoiceRow(
+                                title = stringResource(Res.string.settings_home_adaptive_source_picker),
+                                description = stringResource(
+                                    if (homeSettings.adaptiveDockedPickerEnabled) {
+                                        Res.string.settings_home_adaptive_source_picker_hero_description
+                                    } else {
+                                        Res.string.settings_home_adaptive_source_picker_popup_description
+                                    },
+                                ),
+                                options = listOf(
+                                    SettingsChoiceOption(true, stringResource(Res.string.settings_home_adaptive_source_picker_hero)),
+                                    SettingsChoiceOption(false, stringResource(Res.string.settings_home_adaptive_source_picker_popup)),
+                                ),
+                                selectedValue = homeSettings.adaptiveDockedPickerEnabled,
+                                enabled = heroEnabled,
+                                isTablet = isTablet,
+                                modifier = Modifier.settingsScrollAnchor(
+                                    SettingsScrollAnchor.searchKey("home-adaptive-source-picker"),
+                                ),
+                                onSelected = HomeCatalogSettingsRepository::setAdaptiveDockedPickerEnabled,
+                            )
+                        }
                         // The same switch and position as TV Mode's: one preference, read by whichever
                         // mode is on. Adaptive draws the dots at the hero's bottom edge, in the badges'
                         // Bottom of backdrop slot, so those badges move to Top centre while it is on.

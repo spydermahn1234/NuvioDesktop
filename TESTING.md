@@ -33,6 +33,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
 - [ ] "HDR Only HDR" now reads "HDR Only"
 
+## Settings: evening pass (Dec 17)
+
+- [ ] (must) Sliders (for example Hero height) are a thin white line with a short white tick, not a round knob; Left and Right still move them
+- [ ] Every Settings page has a line under its title (for example HOME AND LOOK, or SOURCES · INTEGRATIONS on a page inside Integrations)
+- [ ] With the home look on, Home Layout no longer shows the Source picker "In the hero / Pop-up" choice
+
 ## Home screen: evening pass (Dec 17)
 
 - [ ] (must) The top bar is a square black bar with a white line on top; the page you are on has a white icon with a white line under it, no purple and no glow
