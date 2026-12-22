@@ -47,7 +47,13 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -111,7 +117,6 @@ import com.nuvio.app.features.home.shelves.ShelfTransitionCover
 import com.nuvio.app.features.home.shelves.ShelfViewMode
 import com.nuvio.app.features.home.shelves.fanartUrl
 import com.nuvio.app.features.home.shelves.posterUrl
-import com.nuvio.app.features.home.shelves.rasterize
 import com.nuvio.app.features.home.shelves.rememberShelfAccent
 import com.nuvio.app.features.home.shelves.rememberShelfArt
 import com.nuvio.app.features.home.shelves.rememberShelfFolderItems
@@ -757,7 +762,7 @@ internal fun FanartHome(
                 drawLayer(homeLayer)
                 val pending = snapshot.pending
                 if (wanted > 0 && pending != null && !pending.isCompleted) {
-                    pending.complete(ShelfSnapshots(art = rasterize(artLayer), whole = rasterize(homeLayer)))
+                    pending.complete(ShelfSnapshots(art = pictureOf(artLayer), whole = pictureOf(homeLayer)))
                 }
             }
             .background(FanartInk.Dark)
@@ -935,6 +940,18 @@ internal fun FanartHome(
             }
         }
     }
+}
+
+/** [layer] as a bitmap, during the frame that has just recorded it (never later: see ShelfHome's snapshotRequest). Null on any failure. */
+private fun DrawScope.pictureOf(layer: GraphicsLayer): ImageBitmap? {
+    val w = layer.size.width
+    val h = layer.size.height
+    if (w <= 0 || h <= 0) return null
+    return runCatching {
+        ImageBitmap(w, h).also { image ->
+            CanvasDrawScope().draw(this, layoutDirection, Canvas(image), Size(w.toFloat(), h.toFloat())) { drawLayer(layer) }
+        }
+    }.getOrNull()
 }
 
 private const val MAX_TRIES = 4

@@ -1711,7 +1711,7 @@ internal class ShelfSnapshotRequest {
 internal class ShelfSnapshots(val art: ImageBitmap?, val whole: ImageBitmap?)
 
 /** A layer drawn into a fresh bitmap, synchronously, during the frame that just recorded it. Null on any failure. */
-internal fun DrawScope.rasterize(layer: GraphicsLayer): ImageBitmap? = try {
+private fun DrawScope.rasterize(layer: GraphicsLayer): ImageBitmap? = try {
     val w = layer.size.width
     val h = layer.size.height
     if (w <= 0 || h <= 0) {
