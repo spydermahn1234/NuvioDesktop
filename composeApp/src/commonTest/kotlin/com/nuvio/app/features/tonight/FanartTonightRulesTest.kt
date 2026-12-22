@@ -96,4 +96,12 @@ class FanartTonightRulesTest {
         assertEquals(best, tonightRepresentativeTitle(listOf(best), best.key))
         assertNull(tonightRepresentativeTitle(listOf(bare), null))
     }
+
+    @Test
+    fun aPictureWithoutWordsStandsInOnlyForOneThatHasThem() {
+        val own = "https://image.tmdb.org/t/p/w780/titled.jpg"
+        assertEquals("p/a.jpg", FanartTonightRules.plainPicture(own, listOf("p/a.jpg", "p/b.jpg")))
+        assertEquals(null, FanartTonightRules.plainPicture(own, listOf("p/a.jpg", "https://image.tmdb.org/t/p/w1280/titled.jpg")))
+        assertEquals(null, FanartTonightRules.plainPicture(own, emptyList()))
+    }
 }

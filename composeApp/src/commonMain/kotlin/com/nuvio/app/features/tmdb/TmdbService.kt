@@ -1071,6 +1071,8 @@ object TmdbService {
         mediaType: String,
         size: String = "w1280",
         limit: Int = 12,
+        /** fork:fanart-look - nothing rather than art with words on it. */
+        textlessOnly: Boolean = false,
     ): List<String> {
         val apiKey = currentApiKey() ?: return emptyList()
         if (tmdbId <= 0) return emptyList()
@@ -1083,7 +1085,7 @@ object TmdbService {
                 .sortedByDescending { it.voteAverage }
                 .mapNotNull { tmdbImageUrl(it.filePath, size) }
         val textless = load(mapOf("include_image_language" to "null"))
-        return (textless.ifEmpty { load(emptyMap()) }).take(limit)
+        return (if (textlessOnly) textless else textless.ifEmpty { load(emptyMap()) }).take(limit)
     }
 
     // fork:auditorium crowd - one call for the Auditorium's crowd: how popular the title is, its year and its keywords

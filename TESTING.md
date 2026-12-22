@@ -38,6 +38,13 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: first fixes from the TV (Dec 22)
+
+- [ ] (must) In Live TV, over a bright picture with faces (Midsomer Murders was the bad one), every channel, programme and time can be read from the sofa
+- [ ] In What to watch, the line from Deal again to The Pile is on black under the pictures and no pink slash crosses it
+- [ ] In What to watch, a picture does not have the film's own title painted in it under Nuvio's title (some titles have no other picture)
+- [ ] On the Stage, Visual has thin lettering like the rest of the look, square corners and bright pink
+
 ## New look: Music (Dec 22)
 
 - [ ] (must) Music opens on the line of words; open an album from the Albums wall, and its cover flies to full height; OK on a song plays it, and Back returns to the same cover

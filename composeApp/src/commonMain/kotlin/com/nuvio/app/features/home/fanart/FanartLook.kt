@@ -3,16 +3,21 @@ package com.nuvio.app.features.home.fanart
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -145,6 +150,10 @@ internal fun fanartFontFamily(): FontFamily = FontFamily(
 /** Lifts light words off a picture; never used on a flat page. */
 internal val FanartShadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset.Zero, blurRadius = 18f)
 
+/** The dark edge of thin type: tight, and laid down more than once so a hairline has enough of it. */
+private val FanartEdge = Shadow(Color.Black, Offset.Zero, blurRadius = 7f)
+private const val FanartEdgePasses = 3
+
 @Composable
 internal fun FanartText(
     text: String,
@@ -157,9 +166,15 @@ internal fun FanartText(
     lineHeight: Float = 1.15f,
     align: androidx.compose.ui.text.style.TextAlign? = null,
 ) {
+    // Thin type casts next to no shadow of its own, so over a picture it gets a dark edge that hugs the letters as well.
+    val edge = shadow && weight <= FontWeight.Normal
+    var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
         text = text,
-        modifier = modifier,
+        modifier = if (!edge) modifier else modifier.drawBehind {
+            laid?.let { layout -> repeat(FanartEdgePasses) { drawText(layout, shadow = FanartEdge) } }
+        },
+        onTextLayout = if (edge) { it -> laid = it } else null,
         color = color,
         maxLines = maxLines,
         softWrap = maxLines > 1,

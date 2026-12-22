@@ -41,6 +41,8 @@ The Billboard's title may take its colour from the art (OLED only). No other col
 `FanartRules.brightness` reads how bright the art is under the words and darkens the whole picture only as far as they
 need (5:1), never brighter than the user's Fan-art brightness. Give each new screen its own areas. Never fix a hard-to-read
 screen with a box, a gradient or a colour change.
+Thin words (400 and under) over a picture also get a dark edge that hugs the letters; `FanartText(shadow = true)` does it by
+itself. A line of words that would cross a slash goes on a flat page under the pictures instead (What to watch's foot).
 
 ## 4. Type
 

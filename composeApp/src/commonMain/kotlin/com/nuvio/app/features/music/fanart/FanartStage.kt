@@ -431,7 +431,7 @@ internal fun FanartStage(
                     CompositionLocalProvider(LocalDensity provides Density(unit * VISUAL_SCALE, 1f)) {
                         VisualiserView(
                             settings.visualiserStyle, map, position, state.durationMs, remember(timed, state.durationMs) { songSections(timed.orEmpty(), state.durationMs) },
-                            cover, FanartInk.Accent, reduced, Modifier.fillMaxSize(),
+                            cover, FanartInk.Accent, reduced, Modifier.fillMaxSize(), plain = LocalFanartFont.current,
                         )
                     }
                 }

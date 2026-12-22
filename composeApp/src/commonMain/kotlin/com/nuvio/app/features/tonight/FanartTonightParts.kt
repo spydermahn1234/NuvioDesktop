@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -65,6 +66,7 @@ import com.nuvio.app.features.home.fanart.fanartFontFamily
 import com.nuvio.app.features.home.shelves.ShelfBackdropGrids
 import com.nuvio.app.features.home.shelves.ShelfToneArea
 import com.nuvio.app.features.home.shelves.ShelfToneRules
+import com.nuvio.app.features.tmdb.TmdbService
 import kotlinx.coroutines.CancellationException
 
 /*
@@ -81,8 +83,34 @@ internal class TonightStage {
 
 internal val LocalTonightStage = staticCompositionLocalOf { TonightStage() }
 
+/** Pictures without words, by title, for those whose own has the title painted in. Kept for the session. */
+private val plainArt = mutableStateMapOf<String, String>()
+private val plainAsked = HashSet<String>()
+
+/** Looks for a picture without words for each of [titles]: the look sets its own title over it. The one shown first fades into it. */
+@Composable
+internal fun TonightPlainArt(titles: List<TonightTitle>) {
+    LaunchedEffect(titles.map { it.key }) {
+        for (t in titles) {
+            val own = t.backdrop?.takeIf { it.isNotBlank() } ?: continue
+            if (t.key in plainAsked) continue
+            val kind = if (t.kind == TonightKind.Show) "series" else "movie"
+            val found = try {
+                val id = t.tmdbId ?: TmdbService.ensureTmdbId(t.id, kind)?.toIntOrNull() ?: continue
+                TmdbService.fetchBackdropUrls(id, kind, textlessOnly = true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                continue
+            }
+            plainAsked += t.key
+            FanartTonightRules.plainPicture(own, found)?.let { plainArt[t.key] = it }
+        }
+    }
+}
+
 internal fun TonightTitle.fanartPicture(): FanartPicture? =
-    backdrop?.takeIf { it.isNotBlank() }?.let { FanartPicture(it.replace("/t/p/w780/", "/t/p/w1280/")) }
+    (plainArt[key] ?: backdrop)?.takeIf { it.isNotBlank() }?.let { FanartPicture(it.replace("/t/p/w780/", "/t/p/w1280/")) }
         ?: poster?.takeIf { it.isNotBlank() }?.let { FanartPicture(it, blurred = true) }
 
 /** The 1920-wide page, its art and its clock. */
@@ -114,6 +142,7 @@ internal fun FanartTonightFrame(clock: TonightClock, modifier: Modifier = Modifi
 @Composable
 internal fun TonightArt(title: TonightTitle?, areas: List<ShelfToneArea>, bright: Float? = null) {
     val stage = LocalTonightStage.current
+    TonightPlainArt(listOfNotNull(title))
     val picture = title?.fanartPicture()
     val level = rememberTonightBright(picture, areas)
     SideEffect {

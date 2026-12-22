@@ -140,6 +140,8 @@ private const val DIGITS_WAIT_MS = 1_500L
 /** A look-up slower than this shows the logo meanwhile. */
 private const val LOOK_WAIT_MS = 900L
 private const val PAGE_STEP = 7
+/** The list covers the whole screen in small words, so a white shirt or a face counts, not only a pale sky. */
+private const val WORDS_END = 0.9f
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -310,7 +312,7 @@ internal fun FanartTv(
         logoLevel = logo?.let { ShelfBackdropGrids.cached(it) ?: ShelfBackdropGrids.load(context, it) }
             ?.let { Color(FanartTvRules.logoStage(it.argb, it.columns).page).luminance() } ?: 0f
         level = url?.let { ShelfBackdropGrids.cached(it) ?: ShelfBackdropGrids.load(context, it) }
-            ?.let { grid -> WordAreas.mapNotNull { ShelfToneRules.level(grid, it, 1920f, 1080f) }.maxOrNull() }
+            ?.let { grid -> WordAreas.mapNotNull { ShelfToneRules.level(grid, it, 1920f, 1080f, WORDS_END) }.maxOrNull() }
     }
     val bright by animateFloatAsState(
         when {

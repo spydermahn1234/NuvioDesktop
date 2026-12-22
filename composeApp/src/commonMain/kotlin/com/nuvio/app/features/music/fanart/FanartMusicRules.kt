@@ -264,7 +264,8 @@ internal object FanartMusicRules {
     fun wallSquare(i: Int, top: Int): MusicSquare =
         MusicSquare(60f + (i % WALL_COLUMNS) * WALL_STEP, WALL_TOP + (i / WALL_COLUMNS - top) * WALL_ROW, WALL_COVER)
 
-    fun wallShows(i: Int, top: Int): Boolean = i / WALL_COLUMNS - top in 0..1
+    /** Two whole rows, over the line that says what is playing; without it ([foot]) the next row looks in at the foot of the screen. */
+    fun wallShows(i: Int, top: Int, foot: Boolean = true): Boolean = i / WALL_COLUMNS - top in 0..(if (foot) 1 else 2)
 
     /** An arrow on the wall; null where there is no cover to go to. */
     fun wallMove(index: Int, dx: Int, dy: Int, count: Int): Int? {

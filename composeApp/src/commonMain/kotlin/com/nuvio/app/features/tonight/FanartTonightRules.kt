@@ -52,6 +52,12 @@ internal object FanartTonightRules {
         return "$n ${if (n == 1) "ep" else "eps"}, ${clock(nowMinute + first * n)}"
     }
 
+    /** The picture without words to use for a title whose own is [own], or null to keep its own: [plain] is TMDB's, best first. */
+    fun plainPicture(own: String, plain: List<String>): String? {
+        val file = own.substringAfterLast('/')
+        return if (plain.any { it.substringAfterLast('/') == file }) null else plain.firstOrNull()
+    }
+
     fun bedLine(bed: String, filtering: Boolean): String = if (filtering) "Bed at $bed" else "Bed at $bed, showing everything"
 
     /** Heavy title size for a place [large] suits up to 16 letters. */

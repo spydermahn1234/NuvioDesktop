@@ -5,6 +5,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,8 @@ import kotlinx.coroutines.delay
  * Where there is something to choose between, the screen itself is cut by a slash and each side is a picture.
  */
 
+/** The line of the other ways, under the pictures. */
+private const val FOOT_H = 150
 private val FootArea = listOf(ShelfToneArea(0.02f, 0.5f, 0.7f, 0.95f, 0f), ShelfToneRules.CLOCK)
 private val ListArea = listOf(ShelfToneArea(0.06f, 0.12f, 0.97f, 0.97f, 0f), ShelfToneRules.CLOCK)
 private val LeftHalf = listOf(ShelfToneArea(0.2f, 0.35f, 0.8f, 0.85f, 0f))
@@ -110,6 +113,7 @@ internal fun FanartTonightHome(
         }
     }
 
+    TonightPlainArt(hand.map { it.title })
     TonightArt(lit?.title, FootArea)
     TonightPane(
         focus,
@@ -154,10 +158,11 @@ internal fun FanartTonightHome(
             TonightPanels(
                 hand.map { it.title.fanartPicture() }, brights, { FanartTonightRules.edges(hand.size, place.value) },
                 onPanel = { i -> if (i == card && row == HomeRow.Cards) lit?.let { onPlay(it.title) } else { card = i.coerceIn(hand.indices); row = HomeRow.Cards } },
+                modifier = Modifier.height(LocalTonightStage.current.height - FOOT_H.dp),
             )
             hand.forEachIndexed { i, c ->
                 Column(
-                    Modifier.offset(y = 520.dp).size(1080.dp, 370.dp).graphicsLayer {
+                    Modifier.offset(y = 500.dp).size(1080.dp, 370.dp).graphicsLayer {
                         translationX = maxOf(60f, FanartTonightRules.edges(hand.size, place.value)[i] + 70f).dp.toPx()
                         alpha = FanartRules.swap(FanartRules.focus(i, place.value)) * away
                     },
@@ -177,7 +182,7 @@ internal fun FanartTonightHome(
                 }
                 // Standing back: what the card is, and its name.
                 Column(
-                    Modifier.offset(y = 520.dp).size(280.dp, 370.dp).graphicsLayer {
+                    Modifier.offset(y = 500.dp).size(280.dp, 370.dp).graphicsLayer {
                         translationX = maxOf(60f, FanartTonightRules.edges(hand.size, place.value)[i] + 34f).dp.toPx()
                         alpha = (1f - FanartRules.swap(FanartRules.focus(i, place.value))) * away
                     },
@@ -188,12 +193,13 @@ internal fun FanartTonightHome(
                 }
             }
         }
-        // Every other way to choose, one line along the foot.
+        // Every other way to choose, one line along the foot, on a page of its own: a slash never crosses the words.
+        Box(Modifier.offset(y = LocalTonightStage.current.height - FOOT_H.dp).size(1920.dp, FOOT_H.dp).background(FanartInk.Dark))
         val linePlace = rememberFanartPosition(if (row == HomeRow.Ways) way else -10, row == HomeRow.Ways)
         FanartWordLine(
             ways.map { it.second }, linePlace,
             onWord = { i -> if (row == HomeRow.Ways && i == way) openWay(i) else { way = i; row = HomeRow.Ways } },
-            modifier = Modifier.offset(y = 926.dp).size(1920.dp, 110.dp).graphicsLayer { alpha = if (row == HomeRow.Ways) 1f else 0.75f },
+            modifier = Modifier.offset(y = LocalTonightStage.current.height - FOOT_H.dp).size(1920.dp, FOOT_H.dp).graphicsLayer { alpha = if (row == HomeRow.Ways) 1f else 0.75f },
             thinSize = 35, heavySize = 60,
         )
         val from = answers.filter { it.isNotBlank() && it != "Either" }.joinToString(", ")
@@ -279,6 +285,7 @@ internal fun FanartQuestions(
         if (question == null) {
             TonightNote(if (loading) TONIGHT_GATHERING else "Nothing fits those answers tonight")
         } else {
+            TonightPlainArt(listOfNotNull(leftArt, rightArt))
             val pictures = listOf(leftArt, rightArt).map { it?.fanartPicture() }
             TonightPanels(
                 pictures, pictures.map { minOf(0.62f, rememberTonightBright(it, LeftHalf)) }, { FanartTonightRules.split(swing.share.value) },

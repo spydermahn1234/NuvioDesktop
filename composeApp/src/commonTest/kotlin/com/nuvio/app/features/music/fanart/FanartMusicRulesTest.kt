@@ -74,6 +74,7 @@ class FanartMusicRulesTest {
             assertTrue(FanartMusicRules.wallShows(i, top), "cover $i of $count")
             assertTrue(FanartMusicRules.wallSquare(i, top).let { it.y >= 160f && it.y + it.size <= 900f && it.x + it.size <= 1860f })
         }
+        assertTrue(!FanartMusicRules.wallShows(10, 0) && FanartMusicRules.wallShows(10, 0, foot = false), "the third row looks in only without the foot")
         assertEquals(6, FanartMusicRules.wallMove(1, 0, 1, 12))
         assertEquals(11, FanartMusicRules.wallMove(9, 0, 1, 12), "a short last row")
         assertNull(FanartMusicRules.wallMove(11, 0, 1, 12))

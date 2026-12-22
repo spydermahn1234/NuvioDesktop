@@ -75,8 +75,10 @@ internal fun VisualiserView(
     accent: Color,
     reduced: Boolean,
     modifier: Modifier = Modifier,
+    /** fork:fanart-look - the look's own type: thin words with one capital, square corners and pink at full strength. */
+    plain: FontFamily? = null,
 ) {
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer().let { m -> remember(m, plain) { Lettering(m, plain) } }
     val map = live?.map
     val scale = remember(map) { map?.let(::mapScale) }
     val status = when {
@@ -97,24 +99,34 @@ internal fun VisualiserView(
 
 // ---- shared ----
 
-private fun labelStyle(sizePx: Float, alpha: Float, density: DrawScope): TextStyle = with(density) {
+private class Lettering(val measurer: TextMeasurer, val plain: FontFamily?) {
+    /** "HATS" as it is, or "Hats" in the look; an abbreviation stays. */
+    fun word(text: String): String = if (plain == null || text.any { it.isLowerCase() }) text else text.lowercase().replaceFirstChar { it.uppercase() }
+        .replace(Regex("\\b(bpm|vu|lufs)\\b", RegexOption.IGNORE_CASE)) { it.value.uppercase() }
+}
+
+private fun labelStyle(sizePx: Float, alpha: Float, plain: FontFamily?, density: DrawScope): TextStyle = with(density) {
     TextStyle(
         color = Color.White.copy(alpha = alpha),
         fontSize = sizePx.toSp(),
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = (sizePx * 0.08f).toSp(),
+        fontFamily = plain ?: FontFamily.Monospace,
+        fontWeight = if (plain == null) FontWeight.Medium else FontWeight.Light,
+        letterSpacing = if (plain == null) (sizePx * 0.08f).toSp() else 0.sp,
     )
 }
 
+/** Thin type is set larger, and near full strength, to be as easy to read. */
+private fun DrawScope.lettered(m: Lettering, text: String, sizePx: Float, alpha: Float) =
+    m.measurer.measure(m.word(text), labelStyle(if (m.plain == null) sizePx else sizePx * 1.35f, if (m.plain == null) alpha else maxOf(alpha, 0.85f), m.plain, this), maxLines = 1)
+
 /** Draws [text] with its top at [y]; [align] 0 puts its left edge at [x], 0.5 its centre, 1 its right edge. */
-private fun DrawScope.label(m: TextMeasurer, text: String, x: Float, y: Float, sizePx: Float, alpha: Float, align: Float = 0f): Float {
-    val layout = m.measure(text, labelStyle(sizePx, alpha, this), maxLines = 1)
+private fun DrawScope.label(m: Lettering, text: String, x: Float, y: Float, sizePx: Float, alpha: Float, align: Float = 0f): Float {
+    val layout = lettered(m, text, sizePx, alpha)
     drawText(layout, topLeft = Offset(x - layout.size.width * align, y))
     return layout.size.width.toFloat()
 }
 
-private fun DrawScope.statusLine(m: TextMeasurer, status: String?) {
+private fun DrawScope.statusLine(m: Lettering, status: String?) {
     if (status == null) return
     label(m, status, size.width / 2f, size.height * 0.46f, labelSize(), 0.55f, align = 0.5f)
 }
@@ -146,7 +158,7 @@ private class SongMapColumns {
 }
 
 private fun DrawScope.drawSongMap(
-    m: TextMeasurer,
+    m: Lettering,
     map: TrackMap?,
     nowMs: Long,
     durationMs: Long,
@@ -213,7 +225,7 @@ private fun DrawScope.drawSongMap(
         drawRoundRect(fill, topLeft = Offset(x0, stripTop), size = Size((x1 - x0 - 1.dp.toPx()).coerceAtLeast(1f), stripH), cornerRadius = CornerRadius(3.dp.toPx()))
         val text = s.kind.label.uppercase()
         val small = ls * 0.82f
-        val width = m.measure(text, labelStyle(small, 1f, this), maxLines = 1).size.width
+        val width = lettered(m, text, small, 1f).size.width
         if (width + 6.dp.toPx() < x1 - x0) label(m, text, x0 + 3.dp.toPx(), stripTop + (stripH - small * 1.3f) / 2, small, if (here) 0.95f else 0.45f)
     }
     // What part this is, and how long until the next chorus.
@@ -232,7 +244,7 @@ private fun DrawScope.drawSongMap(
 
 @Composable
 private fun HaloView(
-    m: TextMeasurer,
+    m: Lettering,
     map: TrackMap?,
     scale: MapScale?,
     position: State<Long>,
@@ -320,14 +332,14 @@ private val VU_TICKS = listOf(-20.0, -10.0, -7.0, -5.0, -3.0, -2.0, -1.0, 0.0, 1
 private val VU_NUMBERS = listOf(-20.0 to "20", -10.0 to "10", -5.0 to "5", 0.0 to "0", 3.0 to "3")
 private val VU_RED = Color(0xFFF05A46)
 
-private fun DrawScope.drawTwinVu(m: TextMeasurer, map: TrackMap?, scale: MapScale?, nowMs: Long, lufs: Double?, accent: Color, status: String?) {
+private fun DrawScope.drawTwinVu(m: Lettering, map: TrackMap?, scale: MapScale?, nowMs: Long, lufs: Double?, accent: Color, status: String?) {
     val w = size.width
     val h = size.height
     val ls = labelSize()
     val gap = w * 0.06f
     val mw = (w - gap) / 2f
     val mh = h * 0.66f
-    val corner = CornerRadius(8.dp.toPx())
+    val corner = if (m.plain == null) CornerRadius(8.dp.toPx()) else CornerRadius.Zero
     for (side in 0..1) {
         val mx = side * (mw + gap)
         drawRoundRect(Color(0x0FFFF8E6), topLeft = Offset(mx, 0f), size = Size(mw, mh), cornerRadius = corner)
@@ -399,7 +411,7 @@ private fun DrawScope.drawTwinVu(m: TextMeasurer, map: TrackMap?, scale: MapScal
 
 private val GRID_ROWS = listOf("KICK" to Onset.KICK, "SNARE" to Onset.SNARE, "HATS" to Onset.HATS, "MELODY" to Onset.MELODY)
 
-private fun DrawScope.drawBeatGrid(m: TextMeasurer, map: TrackMap?, nowMs: Long, accent: Color, reduced: Boolean, status: String?) {
+private fun DrawScope.drawBeatGrid(m: Lettering, map: TrackMap?, nowMs: Long, accent: Color, reduced: Boolean, status: String?) {
     val w = size.width
     val h = size.height
     val ls = labelSize()
@@ -445,20 +457,20 @@ private fun DrawScope.drawBeatGrid(m: TextMeasurer, map: TrackMap?, nowMs: Long,
                         val since = (now - beat.stepStartMs(step)).toFloat().coerceAtLeast(0f)
                         if (reduced) 0.8f else 0.35f + 0.65f * exp(-since / 150f)
                     }
-                    inThisBar -> 0.32f
-                    else -> 0.12f
+                    inThisBar -> if (m.plain == null) 0.32f else 0.6f
+                    else -> if (m.plain == null) 0.12f else 0.22f
                 }
             } else {
                 val end = now - (15 - s) * stepMs
                 lit = map.hitsBetween(kind, end - stepMs, end)
                 alpha = if (lit) 0.32f + 0.3f * (s / 15f) else 0.06f
             }
-            val color = if (lit) lerp(accent, Color.White, if (s == cursor && beat != null) 0.35f else 0f) else Color.White
+            val color = if (lit) lerp(accent, Color.White, if (s == cursor && beat != null && m.plain == null) 0.35f else 0f) else Color.White
             drawRoundRect(
                 color.copy(alpha = alpha),
                 topLeft = Offset(x + 1.5.dp.toPx(), y + 2.dp.toPx()),
                 size = Size(cellW - 3.dp.toPx(), rowH - 4.dp.toPx()),
-                cornerRadius = CornerRadius(min(4.dp.toPx(), cellW * 0.2f)),
+                cornerRadius = if (m.plain == null) CornerRadius(min(4.dp.toPx(), cellW * 0.2f)) else CornerRadius.Zero,
             )
         }
     }
@@ -467,7 +479,7 @@ private fun DrawScope.drawBeatGrid(m: TextMeasurer, map: TrackMap?, nowMs: Long,
             Color.White.copy(alpha = 0.7f),
             topLeft = Offset(gridX + cursor * cellW + 0.5f, top),
             size = Size(cellW - 1f, rowH * GRID_ROWS.size),
-            cornerRadius = CornerRadius(4.dp.toPx()),
+            cornerRadius = if (m.plain == null) CornerRadius(4.dp.toPx()) else CornerRadius.Zero,
             style = Stroke(1.2.dp.toPx()),
         )
         for (b in 0 until 4) label(m, "${b + 1}", gridX + b * 4 * cellW + 2.dp.toPx(), top + rowH * GRID_ROWS.size + ls * 0.5f, ls * 0.85f, 0.4f)

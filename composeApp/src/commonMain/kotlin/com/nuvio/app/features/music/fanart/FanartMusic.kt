@@ -876,7 +876,7 @@ internal fun FanartMusic(
                     under == MusicPlace.Albums -> wall.orEmpty().let { all ->
                         val from = ((top - 1) * FanartMusicRules.WALL_COLUMNS).coerceAtLeast(0)
                         val to = ((top + 3) * FanartMusicRules.WALL_COLUMNS).coerceAtMost(all.size)
-                        (from until to).map { i -> all[i].let { MusicCoverSpot("a:${it.id}", it.cover, it.title, FanartMusicRules.wallSquare(i, top), if (FanartMusicRules.wallShows(i, top)) 1f else 0f, i == index) } }
+                        (from until to).map { i -> all[i].let { MusicCoverSpot("a:${it.id}", it.cover, it.title, FanartMusicRules.wallSquare(i, top), if (FanartMusicRules.wallShows(i, top, foot = playing.isActive)) 1f else 0f, i == index) } }
                     }
                     under is MusicPlace.Album -> listOf(MusicCoverSpot("a:${under.id}", under.known?.cover ?: albumCovers[under.id], under.known?.title.orEmpty(), FanartMusicRules.ALBUM_SQUARE, front = true))
                     under is MusicPlace.Artist -> shelf.indices.filter { abs(it - index) <= 8 }.map { i ->
