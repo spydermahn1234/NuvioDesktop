@@ -388,6 +388,35 @@ fun IptvScreen(
         )
         return
     }
+    // fork:fanart-look - Live TV in the fan-art look: groups, channels and the guide over what is on. The stages stay behind
+    // "Pick for me" in its groups, and Back in them comes back here.
+    val fanartTv = com.nuvio.app.features.home.fanart.fanartLookOn()
+    var fanartTvOpen by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(stageRequested) { if (stageRequested != null) fanartTvOpen = false }
+    if (fanartTv && fanartTvOpen) {
+        if (content != null && merged != null) {
+            FanartTvScreen(
+                playlist = playlist,
+                content = content,
+                merged = wallMerged ?: merged,
+                lineup = lineupChannels,
+                settings = settings,
+                alternates = alternates,
+                keptCategories = keptCategories,
+                guideVersion = guideVersion,
+                onStages = { stageOpen = true; fanartTvOpen = false },
+                onTriage = { triageOpen = true },
+                onPlaylist = { selectedPlaylistId = it },
+                modifier = modifier,
+            )
+            return
+        }
+        // A list that could not be read falls through to the plain page, which says why and offers Settings.
+        if (content != null || state.error == null || state.loading) {
+            FanartTvWaiting(stringResource(Res.string.iptv_loading_live_tv), modifier)
+            return
+        }
+    }
     if (stageOpen && content != null && merged != null) {
         IptvStageScreen(
             playlist = playlist,
@@ -397,9 +426,9 @@ fun IptvScreen(
             settings = settings,
             alternates = alternates,
             guideVersion = guideVersion,
-            modifier = modifier,
+            modifier = if (fanartTv) modifier.fanartTvBack { fanartTvOpen = true } else modifier,
             topChromePadding = topChromePadding,
-            onAllChannels = { stageOpen = false },
+            onAllChannels = { if (fanartTv) fanartTvOpen = true else stageOpen = false },
             onTriage = { triageOpen = true },
             keptCategories = keptCategories,
         )

@@ -38,6 +38,7 @@ internal data class FanartPageText(
     val story: String,
     /** "22:51", or null when the length is not known. */
     val ends: String?,
+    val endsLead: String = "Ends at",
 )
 
 /**
@@ -73,7 +74,7 @@ internal fun FanartTitlePage(text: FanartPageText, action: String, several: Bool
             maxLines = 4, lineHeight = 1.4f, align = TextAlign.Center,
         )
         Row(Modifier.offset(y = 930.dp).width(1920.dp), horizontalArrangement = Arrangement.Center) {
-            if (text.ends != null) FanartEnds("Ends at", text.ends, shadow = false)
+            if (text.ends != null) FanartEnds(text.endsLead, text.ends, shadow = false)
         }
     }
 }

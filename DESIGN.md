@@ -18,7 +18,7 @@ In code: `fork:fanart-look`, `features/home/fanart/`. A screen that is not porte
    units. Height may be more than 1080 (a 16:10 screen): anchor foot lines to the bottom.
 2. The margin is **60**. Lists start at **140**.
 3. Two kinds of page. **Fan-art pages** (Home, List, a title's page, Live TV, Settings, Search, Paused): one picture fills
-   the screen, words are always light. **Flat pages** (Strip, Grid, Billboard): the page colour, OLED or light.
+   the screen, words are always light. **Flat pages** (Strip, Grid, Billboard, the TV guide): the page colour, OLED or light.
 4. No panels, boxes, cards, borders, chips, pills or rounded corners. Words sit on the picture or the page.
 5. The clock is top right on every screen: heavy hour, thin minutes, no colon.
 
@@ -72,6 +72,18 @@ guide. Never show a missing value (`N/A`, `0`), a codec tag, a feed code or a to
 - Every key must do something at once, also in the middle of a movement. After a while without keys the gallery takes the
   screen; any key only wakes it.
 - The mouse always works: a click focuses, a second click opens, the wheel moves, a right click is the menu.
+
+**Live TV** is three places side by side, named by the line at the top left: Groups / the group / Guide. Left and Right go
+between them, Up and Down always go through a list, and going down the guide keeps the time. Holding a key never changes the
+place. Digits go to a channel.
+
+### Live TV's pictures and guide
+
+- The picture is what is on: a film's or a series' fan-art, by its **exact** title. A near match is never used: a wrong picture
+  is worse than none. Else the channel's logo: sharp beside the clock, very faint and large behind the words, on a flat
+  page of its own colour. Alone on the screen (the gallery) the logo is at full strength.
+- The guide has no boxes and no grid lines. A programme is its words after a pink slash, where it begins; on now is 600,
+  later is 300. The line of time is pink up to now. Only the programme in focus is a picture, with the 8 px pink frame.
 
 ## 7. Motion (`FanartMotion`)
 

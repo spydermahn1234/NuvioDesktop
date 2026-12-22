@@ -32,7 +32,7 @@ do not improve them, do not add settings for them, and do not make a new screen 
 | # | Phase | Size |
 |---|---|---|
 | 1 | Home, Films and Series, a title's page | Done 22 Dec |
-| 2 | Live TV | Large |
+| 2 | Live TV | Done 22 Dec |
 | 3 | Search and Discover | Medium |
 | 4 | Settings | Medium |
 | 5 | Player controls and the pause screen | Medium |
@@ -53,12 +53,13 @@ watching; Left and Right go to the next row.
 
 ## 2. Live TV
 
-- [ ] Done
+- [x] Done (22 Dec 2026; not yet tried on the TV)
 
-The same list: each line is a channel, thin, with "/ programme / until 21:00" on the one in focus; what is on now is the
-art. The foot says "Next: …". Left and Right change the group (favourites, Your 40, sport, films, each kept category).
-OK plays, hold OK opens the channel's menu. The Stage's other places (Tonight, scores, reminders, triage) stay reachable
-from a Home-style line at the top of the list. Clean names: no codec tags, no feed codes.
+`features/iptv/FanartTv*.kt`. Groups / the channels / Guide, side by side; Left and Right go between them (Nick approved the
+mockup, canvas page *Live TV*). **Decided** (Nick, 22 Dec): the picture is what is playing on the channel, a film's or a
+series' fan-art from TMDB, else the channel's logo. The Stages (Tonight, sport, scores, films) stay as they were behind
+Groups > Pick for me. Still to do: the channel list over the live picture belongs to phase 5 (the player), and the Stages'
+own screens to phase 9.
 
 ## 3. Search and Discover
 

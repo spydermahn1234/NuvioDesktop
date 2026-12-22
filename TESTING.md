@@ -38,6 +38,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Live TV (Dec 22)
+
+- [ ] (must) Live TV opens on the channels; a film or a series on a channel shows its own fan-art, and news, sport and the rest show the channel's logo
+- [ ] (must) Left goes to Groups and Right to the Guide; in the Guide, Right goes later, Down keeps the time, and OK on what is on now watches it
+- [ ] Holding Down through All channels stays smooth, with the right picture when you stop; typing a number goes to that channel
+
 ## Source picker: the designer's fixes (Dec 17)
 
 - [ ] (must) Open the sources from a details page and from Home: the background is solid black, nothing of the page under it shows (no second crumb, clock, title or logos)

@@ -67,6 +67,7 @@ internal fun FanartArt(
     modifier: Modifier = Modifier,
     /** 0..1 along the gallery's slow drift, read while drawing. */
     drift: () -> Float = { 0f },
+    onFailed: ((String) -> Unit)? = null,
     onShown: ((String, Painter) -> Unit)? = null,
 ) {
     val items = remember { mutableStateListOf<FanartArtItem>() }
@@ -111,7 +112,10 @@ internal fun FanartArt(
                         item.loaded = true
                         onShown?.invoke(item.picture.url, state.painter)
                     },
-                    onError = { item.failed = true },
+                    onError = {
+                        item.failed = true
+                        onFailed?.invoke(item.picture.url)
+                    },
                 )
             }
         }
