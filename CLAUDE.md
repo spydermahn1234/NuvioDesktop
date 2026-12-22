@@ -29,9 +29,10 @@ hundreds of changed files, check `git diff --ignore-cr-at-eol --stat` before tou
 
 Nick dropped the Dec 18 "home look" plan for a whole new UI after the Kodi skin Copacetic. `DESIGN.md` is the rule book
 for every screen (full-screen fan-art, Inter very thin and very heavy, one pink, OLED and light flat pages, no gradients
-at all). `RELEASE.md` is the order of work. Until its phase 9 is ticked there are no new features: the Spyder Forge and
+at all). `RELEASE.md` is the order of work. Until its phase 10 is ticked there are no new features: the Spyder Forge and
 the Brain bridge take the first unticked phase of RELEASE.md, not a ROADMAP.md feature. Bug fixes are fine at any time.
-Do not do any more work on the home look (`fork:home-style`); it stays only under screens that are not ported yet.
+It is the only look Nuvio will use (Nick, Dec 22): the original Nuvio UI and the Shelf home UI are removed in phase 10. Do
+not do any more work on either; they stay only under screens that are not ported yet.
 
 Since Dec 22 a cloud session CAN compile (Maven is reachable through `-I .github/mirror.init.gradle`), but the module
 needs about 9 GB for one full compile; with 8 GB of memory, 5 GB of heap only thrashes. Two ways that work:

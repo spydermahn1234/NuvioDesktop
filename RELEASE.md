@@ -12,9 +12,13 @@ pink, and flat black (OLED) or light pages. It is cinematic: the art is the scre
 
 **Done when:** every screen below follows `DESIGN.md`, and phase 9's review finds no breaks.
 
+**The only look** (Nick, 22 Dec): this is the only view Nuvio will use from now on. The original Nuvio UI and the Shelf
+home UI are removed in the end (phase 10). Until then they stay only so that a screen which is not ported yet still works:
+do not improve them, do not add settings for them, and do not make a new screen that can fall back to them.
+
 ## Rules for every phase
 
-- Until phase 9 is ticked there are no new features: the Spyder Forge and the Brain bridge take the **first unticked
+- Until phase 10 is ticked there are no new features: the Spyder Forge and the Brain bridge take the **first unticked
   phase here**, not a ROADMAP.md feature. Bug fixes are fine at any time.
 - Code goes in the feature's own `fanart` files, marked `fork:fanart-look`, drawn with the shared parts in
   `features/home/fanart/` (`FanartLook.kt`: inks, type, facts, clock; `FanartViews.kt`: the list, strip, grid and
@@ -35,7 +39,8 @@ pink, and flat black (OLED) or light pages. It is cinematic: the art is the scre
 | 6 | The full details page and Sources | Large |
 | 7 | What to watch | Medium |
 | 8 | Music and YouTube | Large |
-| 9 | Dialogs, menus, top bar; remove the old look's switches; review every screen | Medium |
+| 9 | Dialogs, menus, top bar; remove the old looks' switches; review every screen | Medium |
+| 10 | Remove the original Nuvio UI and the Shelf home UI | Large |
 
 ## 1. Home, Films and Series, a title's page
 
@@ -104,9 +109,23 @@ or resizes with content.
 - [ ] Done
 
 1. Dialogs, menus, messages and the top bar in the look.
-2. Remove what the new look replaced from Settings (Shelf home, Home look everywhere, Shelf home look, accent and font
-   pickers), leaving one switch to go back until Nick says to delete the old code.
+2. Remove what the new look replaced from Settings (New look, Shelf home, Home look everywhere, Shelf home look, accent
+   and font pickers). The new look is then always on (`fanartLookOn()` returns true).
 3. A screenshot of every screen goes through the Spyder Forge review against `DESIGN.md`; fix, then review again.
+
+## 10. Remove the old UIs
+
+- [ ] Done
+
+Only after Nick has used the new look on the TV for every screen and says so. One commit per screen, so one can be put back.
+
+1. **Shelf home:** `ShelfHome.kt` and its overlays, poster row, logo strip, Paper theme and details page; the
+   `fork:home-style` screens. Keep what the new look is built on, and move it to `features/home/fanart/` first: the row model
+   (`ShelfHomeModel`), cards, times, folder items, mixes, evening, art sets, accent, theme tunes, art lights, the picture
+   grids and the details hand-off.
+2. **Original Nuvio UI:** the classic home, details, library, search, settings chrome, sidebar and top bar.
+3. After this, a merge from UmbraProjects conflicts on every screen that was removed. Write in CLAUDE.md which files are
+   gone, so that a merge drops upstream's changes to them and keeps only the engine (player, addons, streams, sync).
 4. Tick this box. Then `ROADMAP.md` continues, and Nuvio Remote gets the look first.
 
 ## Kept from the plan of 18 Dec
