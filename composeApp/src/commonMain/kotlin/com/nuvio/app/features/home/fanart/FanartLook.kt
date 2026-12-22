@@ -123,6 +123,14 @@ fun fanartLookOn(): Boolean {
     return shelf.enabled && shelf.homeLook && look.enabled
 }
 
+/** [fanartLookOn] outside a composition, as the settings stand now. */
+fun isFanartLookOn(): Boolean {
+    ShelfHomeSettingsRepository.ensureLoaded()
+    FanartSettingsRepository.ensureLoaded()
+    val shelf = ShelfHomeSettingsRepository.state.value
+    return shelf.enabled && shelf.homeLook && FanartSettingsRepository.state.value.enabled
+}
+
 internal val LocalFanartFont = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 
 /** Inter in the look's four weights: 200 for words at rest, 300 for facts, 600 for small facts, 900 for the one in focus. */

@@ -38,7 +38,7 @@ do not improve them, do not add settings for them, and do not make a new screen 
 | 5 | Player controls and the pause screen | Medium |
 | 6 | The full details page and Sources | Large |
 | 7 | What to watch | Done 22 Dec |
-| 8 | Music and YouTube | Large |
+| 8 | Music and YouTube | Music done 22 Dec; YouTube's lists left |
 | 9 | Dialogs, menus, top bar; remove the old looks' switches; review every screen | Medium |
 | 10 | Remove the original Nuvio UI and the Shelf home UI | Large |
 
@@ -102,10 +102,19 @@ phase 10.
 
 ## 8. Music and YouTube
 
+### Music
+
+- [x] Done (22 Dec 2026, before phase 3 at Nick's request; not yet tried on the TV)
+
+`features/music/fanart/` has the new pages and the Stage; the Stage's own rule stays: symmetry, and nothing moves or
+resizes with content. The old album and artist pages stay behind **All the details** until their lenses are ported, and
+until phase 10.
+
+### YouTube's lists
+
 - [ ] Done
 
-Music home, album, artist, Shelf and the Stage; YouTube's lists. The Stage's own rule stays: symmetry, and nothing moves
-or resizes with content.
+YouTube's lists, in the look.
 
 ## 9. The rest, and the review
 

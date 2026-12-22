@@ -41,6 +41,12 @@ object MusicPlayback {
      */
     val slimBar = MutableStateFlow(false)
 
+    /**
+     * fork:fanart-look - how many of the new look's Music pages are on screen. They have their own line at the foot for
+     * what is playing, so the bar, the dock and the corner card step aside (the sound's surface stays).
+     */
+    internal val fanartPages = MutableStateFlow(0)
+
     /** How big the music video is. Only a real video leaves [MusicVideoView.Bar]; [MusicPlayerHost] resets it. */
     val videoView = MutableStateFlow(MusicVideoView.Bar)
 

@@ -187,6 +187,8 @@ fun MusicPlayerHost(
     lastActive[0] = state
     val corner = musicBarCorner(state, slimRequested, nowPlayingOpen, barStyle)
     val docked = musicPlayerDocked(state, nowPlayingOpen, barStyle)
+    val ownFoot = MusicPlayback.fanartPages.collectAsStateWithLifecycle().value > 0 || // fork:fanart-look
+        (nowPlayingOpen && com.nuvio.app.features.home.fanart.fanartLookOn())
     val videoVisible = realVideo && !hidden
     // Docked, a video in the Bar view has no thumbnail to show in: the surface is parked out of sight until it is
     // expanded. It still plays the video stream (a surface told it is not visible opens the audio alone, and
@@ -199,7 +201,7 @@ fun MusicPlayerHost(
     val pickerOpen = com.nuvio.app.features.music.playlist.PlaylistPicker.pending.collectAsStateWithLifecycle().value != null
     // The same for the Stage's Options menu, which opens over the inline picture.
     val stageMenuOpen = MusicPlayback.stageMenuOpen.collectAsStateWithLifecycle().value
-    val videoParked = (docked && view == MusicVideoView.Bar && !inline) || pickerOpen || (inline && stageMenuOpen)
+    val videoParked = ((docked || ownFoot) && view == MusicVideoView.Bar && !inline) || pickerOpen || (inline && stageMenuOpen)
     val big = videoVisible && view == MusicVideoView.Fullscreen
     var hostOrigin by remember { mutableStateOf(Offset.Zero) }
     val keys = remember { FocusRequester() }
@@ -303,7 +305,7 @@ fun MusicPlayerHost(
                 state = state,
                 // The big video views have their own slim strip instead (below).
                 // The big video has its own strip; the lyric view is its own player. The bar steps aside for both.
-                visible = !hidden && !collapsed && !corner && !docked && !big && !nowPlayingOpen,
+                visible = !hidden && !collapsed && !corner && !docked && !big && !nowPlayingOpen && !ownFoot,
                 videoInline = inline,
                 player = player,
                 slim = musicBarSlim(state, slimRequested, nowPlayingOpen),
@@ -319,7 +321,7 @@ fun MusicPlayerHost(
             )
             MusicCornerCard(
                 state = state,
-                visible = !hidden && !collapsed && corner && !docked && !nowPlayingOpen,
+                visible = !hidden && !collapsed && corner && !docked && !nowPlayingOpen && !ownFoot,
                 player = player,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 onOpenNowPlaying = { MusicPlayback.nowPlayingOpen.value = true },
@@ -354,7 +356,7 @@ fun MusicPlayerHost(
             val dockHeightPx = remember { intArrayOf(0) }
             val notchWidthPx = remember { intArrayOf(0) }
             AnimatedVisibility(
-                visible = ((collapsed && !realVideo) || docked) && !hidden && !big && !nowPlayingOpen,
+                visible = ((collapsed && !realVideo) || docked) && !hidden && !big && !nowPlayingOpen && !ownFoot,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .offset(x = dockPlacement.dx, y = dockPlacement.dy)

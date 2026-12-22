@@ -1,0 +1,769 @@
+// FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
+package com.nuvio.app.features.music.fanart
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.keyLayer
+import com.nuvio.app.core.ui.navigationKey
+import com.nuvio.app.core.ui.requestFocusLogged
+import com.nuvio.app.features.home.fanart.FanartArt
+import com.nuvio.app.features.home.fanart.FanartInk
+import com.nuvio.app.features.home.fanart.FanartList
+import com.nuvio.app.features.home.fanart.FanartMotion
+import com.nuvio.app.features.home.fanart.FanartPicture
+import com.nuvio.app.features.home.fanart.FanartRow
+import com.nuvio.app.features.home.fanart.FanartRules
+import com.nuvio.app.features.home.fanart.FanartText
+import com.nuvio.app.features.home.fanart.LocalFanartFont
+import com.nuvio.app.features.home.fanart.fanartFontFamily
+import com.nuvio.app.features.home.fanart.rememberFanartPosition
+import com.nuvio.app.features.home.shelves.ShelfToneArea
+import com.nuvio.app.features.music.ArtistFanartRepository
+import com.nuvio.app.features.music.BookletUi
+import com.nuvio.app.features.music.LyricLine
+import com.nuvio.app.features.music.LyricStyle
+import com.nuvio.app.features.music.LyricSyncState
+import com.nuvio.app.features.music.Lyrics
+import com.nuvio.app.features.music.LyricsPane
+import com.nuvio.app.features.music.LyricsUi
+import com.nuvio.app.features.music.MusicInlineVideoFrame
+import com.nuvio.app.features.music.MusicLyricSync
+import com.nuvio.app.features.music.MusicPlayMode
+import com.nuvio.app.features.music.MusicPlayback
+import com.nuvio.app.features.music.MusicPlayer
+import com.nuvio.app.features.music.MusicPlayerState
+import com.nuvio.app.features.music.MusicQueueEntry
+import com.nuvio.app.features.music.MusicRadioStarter
+import com.nuvio.app.features.music.MusicRepeat
+import com.nuvio.app.features.music.MusicTrack
+import com.nuvio.app.features.music.MusicVideoView
+import com.nuvio.app.features.music.StageLyrics
+import com.nuvio.app.features.music.activeLyricIndex
+import com.nuvio.app.features.music.albumTitle
+import com.nuvio.app.features.music.booklet.cutAtSentence
+import com.nuvio.app.features.music.coverUrl
+import com.nuvio.app.features.music.defaultMusicCatalog
+import com.nuvio.app.features.music.gapProgress
+import com.nuvio.app.features.music.identity.playingArtist
+import com.nuvio.app.features.music.library.MusicAccountShelves
+import com.nuvio.app.features.music.library.MusicLibraryRepository
+import com.nuvio.app.features.music.library.MusicLibrarySettings
+import com.nuvio.app.features.music.library.MusicLikedSongs
+import com.nuvio.app.features.music.lineProgress
+import com.nuvio.app.features.music.lineWords
+import com.nuvio.app.features.music.playlist.PlaylistPicker
+import com.nuvio.app.features.music.playlist.toPlaylistTrack
+import com.nuvio.app.features.music.record.RecordStage
+import com.nuvio.app.features.music.rememberBookletUi
+import com.nuvio.app.features.music.rememberMusicReducedMotion
+import com.nuvio.app.features.music.rememberSmoothPositionMs
+import com.nuvio.app.features.music.rememberStageLyrics
+import com.nuvio.app.features.music.stageSongTitle
+import com.nuvio.app.features.music.visualiser.LiveTrackMap
+import com.nuvio.app.features.music.visualiser.TrackMapLive
+import com.nuvio.app.features.music.visualiser.VisualiserStyle
+import com.nuvio.app.features.music.VisualiserView
+import com.nuvio.app.features.music.visualiser.songSections
+import com.nuvio.app.features.tonight.rememberTonightBright
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+
+/*
+ * fork:fanart-look - the Stage (what is playing) in the fan-art look (Nick, Dec 22 2026; approved mockup: canvas "Nuvio
+ * from scratch", page "Music", boards 4 to 6). The page is symmetrical about its middle, and every box on it has one
+ * place and one size: a missing note, a long line or a short title never moves or resizes another (Nick's rule for the
+ * Stage). Up and Down go through the views (Words / Cover / Record / Visual, and Video while there is one), Left and
+ * Right through the songs, OK pauses, holding OK opens the menu.
+ */
+
+/** The view last used, for the session. */
+internal object FanartStageMemory {
+    var view by mutableStateOf(FanartMusicRules.View.Words)
+}
+
+private enum class StagePage { Stage, Menu, Queue }
+
+private val StageAreas = listOf(ShelfToneArea(0.03f, 0.2f, 0.97f, 0.75f, 0f), ShelfToneArea(0.03f, 0.86f, 0.97f, 0.97f, 0f))
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun FanartStage(
+    state: MusicPlayerState,
+    player: MusicPlayer,
+    lyrics: StageLyrics,
+    /** The artist's fan-art; it changes now and then. */
+    arts: List<String>,
+    note: String,
+    settings: MusicLibrarySettings,
+    map: LiveTrackMap?,
+    reduced: Boolean,
+    items: (toQueue: () -> Unit) -> List<MusicMenuItem>,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
+    val views = FanartMusicRules.views(realVideo)
+    val view = FanartStageMemory.view.takeIf { it in views } ?: FanartMusicRules.View.Words
+    var page by remember { mutableStateOf(StagePage.Stage) }
+    // A video that starts is shown, one that ends gives the words back; a record goes on the turntable.
+    LaunchedEffect(realVideo) {
+        if (realVideo) FanartStageMemory.view = FanartMusicRules.View.Video
+        else if (FanartStageMemory.view == FanartMusicRules.View.Video) FanartStageMemory.view = FanartMusicRules.View.Words
+    }
+    val record = state.record
+    LaunchedEffect(record != null) { if (record != null) FanartStageMemory.view = FanartMusicRules.View.Record }
+    // The native picture is over everything Compose draws, so it steps aside for the menu.
+    LaunchedEffect(page) { MusicPlayback.stageMenuOpen.value = page != StagePage.Stage }
+    DisposableEffect(Unit) { onDispose { MusicPlayback.stageMenuOpen.value = false } }
+
+    var at by remember { mutableIntStateOf(0) }
+    val menu = if (page == StagePage.Menu) items { page = StagePage.Queue } else emptyList()
+    val queue: Pair<List<MusicQueueEntry>, Int> = remember(page, state.loadId, state.shuffled) { if (page == StagePage.Queue) player.queueView() else emptyList<MusicQueueEntry>() to -1 }
+    LaunchedEffect(page) { at = if (page == StagePage.Queue) queue.second.coerceAtLeast(0) else 0 }
+    val size = if (page == StagePage.Queue) queue.first.size else menu.size
+    val index = FanartRules.clamp(at, size)
+
+    // ---- Left alone, only the art and what is sung are left. ----
+    var input by remember { mutableIntStateOf(0) }
+    var idle by remember { mutableStateOf(false) }
+    LaunchedEffect(input, page, settings.fadeQueue, state.isPlaying) {
+        idle = false
+        if (page != StagePage.Stage || !settings.fadeQueue || !state.isPlaying) return@LaunchedEffect
+        delay(FanartMotion.IDLE_AFTER_MS)
+        idle = true
+    }
+
+    // ---- Keys. ----
+    fun look(delta: Int) { if (MusicPlayback.videoView.value != MusicVideoView.Fullscreen) FanartStageMemory.view = views[FanartRules.wrap(views.indexOf(view) + delta, views.size)] }
+    fun ok() { if (record?.awaitingFlip == true) player.flip() else player.togglePlayback() }
+    fun jump(i: Int) {
+        val entry = queue.first.getOrNull(i) ?: return
+        if (entry.inAlbum) player.jumpTo(entry.albumIndex) else if (i > queue.second) player.playUpNext(entry.track)
+        page = StagePage.Stage
+    }
+    fun run(i: Int) {
+        val item = menu.getOrNull(i) ?: return
+        val was = page
+        item.run()
+        if (!item.stays && page == was) page = StagePage.Stage
+    }
+    val root = remember { FocusRequester() }
+    var enterAt by remember { mutableLongStateOf(0L) }
+    var held by remember { mutableStateOf(false) }
+    var backDown by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf<Key?>(null) }
+    var sought by remember { mutableStateOf(false) }
+    /** The arrow whose press began on the Stage itself, when it came up last, and the last step of a seek. */
+    var sideDown by remember { mutableStateOf<Key?>(null) }
+    var sideUpAt by remember { mutableLongStateOf(0L) }
+    var soughtAt by remember { mutableLongStateOf(0L) }
+    fun onKey(event: KeyEvent): Boolean {
+        // A key with a character also sends a "typed" event, which is neither.
+        if (event.type != KeyEventType.KeyDown && event.type != KeyEventType.KeyUp) return false
+        val nav = event.navigationKey()
+        val down = event.type == KeyEventType.KeyDown
+        if (down) input++
+        val repeat = down && pressed == event.key
+        pressed = if (down) event.key else null
+        if (event.key == Key.Back || nav == Key.Backspace || nav == Key.Escape) {
+            if (down) backDown = true else if (backDown) {
+                backDown = false
+                when {
+                    page != StagePage.Stage -> page = StagePage.Stage
+                    // The whole-window video keeps no keys of its own while the Stage holds them.
+                    MusicPlayback.videoView.value == MusicVideoView.Fullscreen -> MusicPlayback.setVideoView(MusicVideoView.Bar)
+                    else -> onClose()
+                }
+            }
+            return true
+        }
+        if (nav == Key.Enter || nav == Key.NumPadEnter) {
+            val now = System.currentTimeMillis()
+            if (down) {
+                if (enterAt == 0L) {
+                    enterAt = now
+                    held = false
+                } else if (!held && page == StagePage.Stage && now - enterAt >= FanartMotion.HOLD_MS) {
+                    held = true
+                    page = StagePage.Menu
+                }
+            } else if (enterAt != 0L) {
+                val long = now - enterAt >= FanartMotion.HOLD_MS
+                enterAt = 0L
+                if (!held) when {
+                    page == StagePage.Queue -> jump(index)
+                    page == StagePage.Menu -> run(index)
+                    long -> page = StagePage.Menu
+                    else -> ok()
+                }
+            }
+            return true
+        }
+        if (event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) return false
+        val side = when (nav) {
+            Key.DirectionLeft -> -1
+            Key.DirectionRight -> 1
+            else -> 0
+        }
+        if (side != 0) {
+            if (page == StagePage.Stage) {
+                // A press changes the song as the key comes up; held down it goes through the song.
+                val now = System.currentTimeMillis()
+                if (down && repeat) {
+                    if (sideDown == event.key && now - soughtAt >= SEEK_EVERY_MS) {
+                        sought = true
+                        soughtAt = now
+                        player.seekTo((player.state.value.positionMs + side * SEEK_MS).coerceIn(0L, (state.durationMs - 1_000L).coerceAtLeast(0L)))
+                    }
+                } else if (down) {
+                    // A pad repeats a held arrow as whole presses, one after another: those do not run through the songs.
+                    sideDown = event.key.takeIf { now - sideUpAt >= PAD_REPEAT_MS }
+                    sought = false
+                } else {
+                    if (sideDown == event.key && !sought) if (side > 0) player.next() else player.previous()
+                    sideDown = null
+                    sideUpAt = now
+                }
+            } else if (down) {
+                val step = menu.getOrNull(index)?.step
+                if (step != null) step(side) else if (side < 0 && !repeat) {
+                    page = StagePage.Stage
+                }
+            }
+            return true
+        }
+        val act: () -> Unit = when (nav) {
+            Key.DirectionUp -> { { if (page == StagePage.Stage) { if (!repeat) look(-1) } else at = if (repeat) FanartRules.clamp(index - 1, size) else FanartRules.wrap(index - 1, size) } }
+            Key.DirectionDown -> { { if (page == StagePage.Stage) { if (!repeat) look(1) } else at = if (repeat) FanartRules.clamp(index + 1, size) else FanartRules.wrap(index + 1, size) } }
+            Key.PageUp -> { { if (page == StagePage.Queue) at = FanartRules.clamp(index - 7, size) } }
+            Key.PageDown -> { { if (page == StagePage.Queue) at = FanartRules.clamp(index + 7, size) } }
+            Key.Spacebar -> { { if (!repeat) ok() } }
+            Key.Menu -> { { if (!repeat) page = if (page == StagePage.Stage) StagePage.Menu else StagePage.Stage } }
+            Key.Equals, Key.Plus, Key.NumPadAdd -> { { player.setVolume((player.state.value.volume + 5).coerceAtMost(100)) } }
+            Key.Minus, Key.NumPadSubtract -> { { player.setVolume((player.state.value.volume - 5).coerceAtLeast(0)) } }
+            else -> return false
+        }
+        if (down) act()
+        return true
+    }
+    LaunchedEffect(Unit) {
+        // The page fades in over the one that had the keyboard.
+        repeat(8) {
+            if (root.requestFocusLogged()) return@LaunchedEffect
+            delay(40)
+        }
+    }
+
+    // ---- The picture. ----
+    var turn by remember(arts) { mutableIntStateOf(0) }
+    LaunchedEffect(arts) {
+        while (arts.size > 1) {
+            delay(FanartMotion.GALLERY_STEP_MS)
+            turn++
+        }
+    }
+    val cover = state.coverUrl
+    val picture = arts.getOrNull(if (arts.isEmpty()) 0 else turn % arts.size)?.let { FanartPicture(it) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
+    val readable = rememberTonightBright(picture, StageAreas)
+    val bright by animateFloatAsState(
+        when {
+            page != StagePage.Stage -> minOf(readable, 0.34f)
+            view == FanartMusicRules.View.Words -> minOf(readable, 0.46f)
+            view == FanartMusicRules.View.Video || view == FanartMusicRules.View.Visual -> 0.16f
+            else -> minOf(readable, 0.32f)
+        },
+        tween(600), label = "stageBright",
+    )
+    val position = rememberSmoothPositionMs(state.positionMs, state.isPlaying)
+
+    @Composable
+    fun fade(on: Boolean, label: String, ms: Int = FanartMotion.FADE_MS): Float = animateFloatAsState(if (on) 1f else 0f, tween(ms), label = label).value
+    val stageOn = page == StagePage.Stage
+    val stageAlpha = fade(stageOn, "stagePage")
+    val listAlpha = fade(!stageOn, "stageList")
+    val chrome = fade(stageOn && !idle, "stageChrome", if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS)
+    var wheel by remember { mutableFloatStateOf(0f) }
+    var pointer by remember { mutableStateOf<Offset?>(null) }
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .background(FanartInk.Dark)
+            .keyLayer("FanartStage", active = true) { root.requestFocusLogged() }
+            .focusProperties { onExit = { cancelFocusChange() } }
+            .focusGroup()
+            .focusRequester(root)
+            .onPreviewKeyEvent(::onKey)
+            .onKeyEvent { it.key == Key.Enter || it.key == Key.NumPadEnter }
+            .focusable()
+            .onPointerEvent(PointerEventType.Move, PointerEventPass.Initial) { event ->
+                val to = event.changes.firstOrNull()?.position ?: return@onPointerEvent
+                val before = pointer
+                pointer = to
+                if (before != null && (abs(to.x - before.x) > 2f || abs(to.y - before.y) > 2f)) input++
+            }
+            .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) {
+                input++
+                root.requestFocusLogged()
+            }
+            .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Main) { event ->
+                input++
+                wheel += event.changes.firstOrNull()?.scrollDelta?.let { it.y + it.x } ?: return@onPointerEvent
+                if (abs(wheel) < 1f) return@onPointerEvent
+                val by = if (wheel > 0) 1 else -1
+                wheel = 0f
+                if (page != StagePage.Stage) at = FanartRules.clamp(index + by, size)
+                else player.setVolume((player.state.value.volume - by * 5).coerceIn(0, 100))
+            }
+            // Nothing under the Stage is clicked through it.
+            .pointerInput(Unit) { detectTapGestures { } },
+    ) {
+        val density = LocalDensity.current
+        val unit = with(density) { maxWidth.toPx() } / 1920f
+        if (unit <= 0f) return@BoxWithConstraints
+        val height: Dp = (with(density) { maxHeight.toPx() } / unit).dp
+        CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
+            Box(Modifier.size(1920.dp, height).clipToBounds()) {
+                FanartArt(picture, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
+
+                val wordsAlpha = fade(view == FanartMusicRules.View.Words, "stageWords") * stageAlpha
+                val visualAlpha = fade(view == FanartMusicRules.View.Visual, "stageVisual") * stageAlpha
+                val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
+                val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
+                if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
+                if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
+                    StageDisc(state, player, view == FanartMusicRules.View.Record, reduced, unit)
+                    // Two columns of the same size at the same height, whatever is in them.
+                    Column(Modifier.offset(60.dp, 330.dp).size(500.dp, 440.dp), horizontalAlignment = Alignment.End) {
+                        FanartText("Notes", 44, FontWeight.Black, FanartInk.Light, shadow = true)
+                        FanartText(note, 34, FontWeight.Light, FanartInk.Light, Modifier.width(500.dp).offset(y = 20.dp), shadow = true, maxLines = 8, lineHeight = 1.36f, align = TextAlign.End)
+                    }
+                    val next = remember(state.loadId, state.shuffled, state.repeat, state.trackIndex) { player.upNext(NEXT) }
+                    Column(Modifier.offset(1360.dp, 330.dp).size(500.dp, 440.dp)) {
+                        FanartText("Next", 44, FontWeight.Black, FanartInk.Light, shadow = true)
+                        Column(Modifier.offset(y = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            next.forEach { t -> FanartText(t.title, 34, FontWeight.Light, FanartInk.Light, Modifier.width(500.dp).pointerInput(t) { detectTapGestures { player.playUpNext(t) } }, shadow = true, lineHeight = 1.3f) }
+                            if (next.isEmpty()) FanartText("The last song", 34, FontWeight.Light, FanartInk.Light, shadow = true)
+                        }
+                    }
+                }
+                if (visualAlpha > 0f) Box(Modifier.offset(360.dp, 170.dp).size(1200.dp, 680.dp).alpha(visualAlpha)) {
+                    val timed = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
+                    // Its own lettering is made for a panel; here it is on a whole screen.
+                    CompositionLocalProvider(LocalDensity provides Density(unit * VISUAL_SCALE, 1f)) {
+                        VisualiserView(
+                            settings.visualiserStyle, map, position, state.durationMs, remember(timed, state.durationMs) { songSections(timed.orEmpty(), state.durationMs) },
+                            cover, FanartInk.Accent, reduced, Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                if (view == FanartMusicRules.View.Video && realVideo) Box(Modifier.fillMaxSize().alpha(stageAlpha)) { StageVideo(lyrics, position) }
+
+                // ---- The title, the views and the time: the same place on every view. ----
+                if (chrome > 0f) {
+                    val artist = (state.track?.artists?.takeIf { it.isNotEmpty() } ?: state.album?.artists.orEmpty()).joinToString(", ") { it.name }
+                    Box(Modifier.offset(160.dp, 50.dp).width(1600.dp).alpha(chrome), contentAlignment = Alignment.Center) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            FanartText(stageSongTitle(state.track?.title.orEmpty()), 52, FontWeight.Black, FanartInk.Light, Modifier.alignByBaseline().weight(1f, fill = false), shadow = true)
+                            if (artist.isNotBlank()) {
+                                FanartText("/", 40, FontWeight.SemiBold, FanartInk.Accent, Modifier.alignByBaseline(), shadow = true)
+                                FanartText(artist, 38, FontWeight.Light, FanartInk.Light, Modifier.alignByBaseline().widthIn(max = 640.dp), shadow = true)
+                            }
+                        }
+                    }
+                    Box(Modifier.offset(60.dp, 930.dp).size(1800.dp, 110.dp).alpha(chrome)) {
+                        val second by remember { derivedStateOf { position.value / 1_000L } }
+                        val left = state.notice?.takeIf { it.isNotBlank() } ?: when {
+                            record?.awaitingFlip == true -> "Press OK to turn it over"
+                            state.isLoading -> "Loading"
+                            !state.playWhenReady -> "Paused"
+                            else -> FanartMusicRules.time(second * 1_000L)
+                        }
+                        FanartText(left, 36, FontWeight.Light, FanartInk.Light, Modifier.width(560.dp), shadow = true)
+                        // Four words, always in the middle. Video, while there is one, is after them, and as much room is kept before them.
+                        Row(Modifier.align(Alignment.TopCenter), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            val video = FanartMusicRules.View.Video
+                            Box(Modifier.alpha(0f)) { MusicWords(listOf(video.label, ""), 0, FanartInk.Light, shadow = false, onWord = {}) }
+                            MusicWords(FanartMusicRules.views(false).map { it.label }, views.indexOf(view).takeIf { view != video } ?: -1, FanartInk.Light, shadow = true, onWord = { FanartStageMemory.view = views[it] })
+                            Box(Modifier.alpha(if (realVideo) 1f else 0f)) { MusicWords(listOf("", video.label), if (view == video) 1 else -1, FanartInk.Light, shadow = true, onWord = { if (realVideo) FanartStageMemory.view = video }) }
+                        }
+                        val right = record?.sides?.sides?.getOrNull(record.side)?.let { "Side ${it.letter}" } ?: FanartMusicRules.time(state.durationMs)
+                        FanartText(right, 36, FontWeight.Light, FanartInk.Light, Modifier.align(Alignment.TopEnd).width(400.dp), shadow = true, align = TextAlign.End)
+                        MusicProgress(
+                            { FanartMusicRules.progress(position.value, state.durationMs) }, FanartInk.Light,
+                            Modifier.offset(y = 74.dp).pointerInput(state.loadId, state.durationMs) { detectTapGestures { tap -> if (state.durationMs > 0) player.seekTo((tap.x / this.size.width * state.durationMs).toLong()) } },
+                        )
+                    }
+                }
+
+                // ---- The menu and the queue, over the art. ----
+                if (listAlpha > 0f) {
+                    var last by remember { mutableStateOf("" to emptyList<FanartRow>()) }
+                    if (page == StagePage.Menu) last = stageSongTitle(state.track?.title.orEmpty()) to menu.mapIndexed { i, it -> FanartRow("$i", it.title, listOfNotNull(it.fact?.takeIf { f -> f.isNotBlank() })) }
+                    if (page == StagePage.Queue) last = "Queue" to queue.first.mapIndexed { i, e ->
+                        FanartRow("$i:${e.track.videoId}", e.track.title, listOfNotNull(if (i == queue.second) "now" else e.track.artists.firstOrNull()?.name ?: state.album?.artists?.firstOrNull()?.name))
+                    }
+                    Box(Modifier.fillMaxSize().alpha(listAlpha)) {
+                        MusicHead(last.first, listOfNotNull(FanartMusicRules.count(queue.first.size, "song").takeIf { page == StagePage.Queue }), FanartInk.Light, shadow = true)
+                        FanartList(
+                            last.second, rememberFanartPosition(index, page), onRow = { i -> if (i != index) at = i else if (page == StagePage.Queue) jump(i) else run(i) }, onRowSecondary = {}, modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val SEEK_MS = 5_000L
+private const val SEEK_EVERY_MS = 150L
+private const val PAD_REPEAT_MS = 200L
+private const val NEXT = 5
+private const val VISUAL_SCALE = 1.7f
+private const val UNSUNG = 0.34f
+
+/** The words: the line being sung in the largest type its box takes, the ones before and after it thin. */
+@Composable
+private fun StageWords(state: MusicPlayerState, lyrics: StageLyrics, settings: MusicLibrarySettings, position: State<Long>, unit: Float, reduced: Boolean, onSeek: (Long) -> Unit) {
+    val found = (lyrics.shown as? LyricsUi.Ready)?.lyrics
+    val timed = (found as? Lyrics.Synced)?.lines?.takeIf { it.isNotEmpty() }
+    when {
+        !settings.lyricsOn || lyrics.shown == LyricsUi.Loading -> StageTitle(state, "")
+        timed != null && settings.lyricStyle == LyricStyle.Scroll -> {
+            val at by remember(timed) { derivedStateOf { activeLyricIndex(timed, position.value) } }
+            // New lyrics (a version timed to this stream) start afresh: the line that fades out belongs to the old ones.
+            key(timed) { Crossfade(at, animationSpec = tween(if (reduced) 0 else 220), label = "stageLine") { i ->
+                Box(Modifier.fillMaxSize()) {
+                    // The lines before and after are the ones with words: a rest between them is not one.
+                    val before = (i - 1 downTo 0).firstOrNull { timed[it].text.isNotBlank() }
+                    val after = (i + 1..timed.lastIndex).firstOrNull { timed[it].text.isNotBlank() }
+                    ThinLine(before?.let { timed[it] }, 250, onSeek)
+                    if (i >= 0 && timed[i].text.isNotBlank()) SungLine(timed, i, position)
+                    else StageRest { if (i < 0) FanartMusicRules.progress(position.value, timed.first().timeMs) else gapProgress(timed, i, position.value) }
+                    ThinLine(after?.let { timed[it] }, 730, onSeek)
+                }
+            } }
+        }
+        found is Lyrics.Synced || found is Lyrics.Plain -> {
+            // Calm, Loud and words without times, as they were, in the room between the title and the foot.
+            Box(Modifier.offset(160.dp, 150.dp).size(1600.dp, 690.dp)) {
+                CompositionLocalProvider(LocalDensity provides Density(unit * if (found is Lyrics.Plain) PLAIN_SCALE else LYRIC_SCALE, 1f)) {
+                    LyricsPane(
+                        lyrics.shown, position.value, state.isPlaying, onSeek, reduced, Modifier.fillMaxSize(), style = settings.lyricStyle, syncState = lyrics.sync,
+                        onNudge = { by -> lyrics.syncKey?.let { MusicLyricSync.nudge(it, by) } }, onResetSync = { lyrics.syncKey?.let { MusicLyricSync.reset(it) } },
+                        onTapSync = { line, heard -> lyrics.syncKey?.let { MusicLyricSync.tapSync(it, line, heard) } }, centredSync = true,
+                    )
+                }
+            }
+        }
+        found == Lyrics.Instrumental -> StageTitle(state, "Instrumental")
+        lyrics.shown == LyricsUi.Unreachable -> StageTitle(state, "Can’t reach the words. Trying again soon.")
+        else -> StageTitle(state, "No words for this song")
+    }
+}
+
+private const val LYRIC_SCALE = 1.35f
+private const val PLAIN_SCALE = 1.9f
+
+/** With no words to show, the song's name has their place. */
+@Composable
+private fun StageTitle(state: MusicPlayerState, note: String) {
+    val title = stageSongTitle(state.track?.title.orEmpty())
+    val size = FanartMusicRules.lineSize(title)
+    BigLine(FanartMusicRules.balanced(title, size), size)
+    FanartText(note, 54, FontWeight.ExtraLight, FanartInk.Light, Modifier.offset(60.dp, 730.dp).width(1800.dp), shadow = true, align = TextAlign.Center)
+}
+
+@Composable
+private fun ThinLine(line: LyricLine?, y: Int, onSeek: (Long) -> Unit) {
+    val text = line?.text ?: return
+    FanartText(
+        text, if (text.length <= 66) 54 else 40, FontWeight.ExtraLight, FanartInk.Light,
+        Modifier.offset(60.dp, y.dp).width(1800.dp).pointerInput(line) { detectTapGestures { onSeek(line.timeMs) } }, shadow = true, align = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun BigLine(rows: List<String>, size: Int, word: (@Composable (index: Int, text: String) -> Unit)? = null) {
+    Column(
+        Modifier.offset(60.dp, 350.dp).size(FanartMusicRules.LINE_W.dp, FanartMusicRules.LINE_H.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        var n = 0
+        rows.forEach { row ->
+            val first = n
+            val words = row.split(' ').filter { it.isNotEmpty() }
+            n += words.size
+            // A row is as high as its place in the line; the letters' own box is higher, for their tails.
+            Row(Modifier.height((size * FanartMusicRules.LINE_LEAD).dp).wrapContentSize(unbounded = true), horizontalArrangement = Arrangement.spacedBy((size * 0.24f).dp)) {
+                words.forEachIndexed { i, text -> if (word != null) word(first + i, text) else FanartText(text, size, FontWeight.Black, FanartInk.Light, shadow = true, lineHeight = 1.3f) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SungLine(lines: List<LyricLine>, index: Int, position: State<Long>) {
+    // The words as the timing has them, which is not always how the line is written.
+    val words = remember(lines, index) { lineWords(lines, index).flatMap { w -> w.text.trim().split(' ').filter { it.isNotEmpty() }.map { it to w } } }
+    val text = remember(words) { words.joinToString(" ") { it.first } }
+    val size = remember(text) { FanartMusicRules.lineSize(text) }
+    val rows = remember(text, size) { FanartMusicRules.balanced(text, size) }
+    BigLine(rows, size) { i, word ->
+        val part = words.getOrNull(i)?.second
+        // The weight never changes, only how bright it is: a word that is sung moves nothing.
+        FanartText(
+            word, size, FontWeight.Black, FanartInk.Light,
+            Modifier.graphicsLayer {
+                val at = lineProgress(lines, index, position.value)
+                val span = if (part == null) 1f else ((at - part.from) / (part.to - part.from).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+                alpha = UNSUNG + (1f - UNSUNG) * span
+            },
+            shadow = true, lineHeight = 1.3f,
+        )
+    }
+}
+
+/** A rest: three slashes that light up one after another until the singing starts. */
+@Composable
+private fun StageRest(progress: () -> Float) {
+    val at by rememberUpdatedState(progress)
+    Box(Modifier.offset(60.dp, 350.dp).size(FanartMusicRules.LINE_W.dp, FanartMusicRules.LINE_H.dp), contentAlignment = Alignment.Center) {
+        Row(horizontalArrangement = Arrangement.spacedBy(34.dp)) {
+            repeat(3) { i ->
+                FanartText("/", 120, FontWeight.SemiBold, FanartInk.Accent, Modifier.graphicsLayer { alpha = 0.22f + 0.78f * (at() * 3f - i).coerceIn(0f, 1f) }, shadow = true)
+            }
+        }
+    }
+}
+
+/** The cover in the middle; on Record it becomes the label of the record that turns. A record that is being played has its own turntable. */
+@Composable
+private fun StageDisc(state: MusicPlayerState, player: MusicPlayer, record: Boolean, reduced: Boolean, unit: Float) {
+    val on by animateFloatAsState(if (record) 1f else 0f, tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease), label = "stageDisc")
+    val played = state.record
+    if (record && played != null) {
+        Box(Modifier.offset(640.dp, 170.dp).size(640.dp)) {
+            CompositionLocalProvider(LocalDensity provides Density(unit * 2f, 1f)) { RecordStage(state, played, reduced, 320.dp, player::flip) }
+        }
+        return
+    }
+    // 33 turns and a third in a minute.
+    val angle = remember { mutableFloatStateOf(0f) }
+    val turns = record && state.isPlaying && !reduced
+    LaunchedEffect(turns) {
+        var last = withFrameNanos { it }
+        while (turns) withFrameNanos { now ->
+            angle.floatValue = (angle.floatValue + (now - last) / 1_800_000_000f * 360f) % 360f
+            last = now
+        }
+    }
+    if (on > 0f) Canvas(Modifier.offset(640.dp, 170.dp).size(640.dp).graphicsLayer { alpha = on }) {
+        drawCircle(Color(0xFF050505))
+        for (r in 142 until 312 step 9) drawCircle(Color(0xFF2A2C2D), radius = r.dp.toPx(), style = Stroke(2.dp.toPx()))
+        // The light on the grooves stays where it is while the record turns.
+        val inset = 40.dp.toPx()
+        val area = Size(this.size.width - inset * 2, this.size.height - inset * 2)
+        for (from in listOf(-90f, 90f)) drawArc(Color(0xFF6E7274), from, 24f, false, Offset(inset, inset), area, style = Stroke(3.dp.toPx()))
+    }
+    Box(
+        Modifier
+            .layout { measurable, _ ->
+                val side = (560f + (240f - 560f) * on).dp.roundToPx()
+                val placeable = measurable.measure(Constraints.fixed(side, side))
+                layout(side, side) { placeable.place((960.dp.roundToPx() - side / 2), 490.dp.roundToPx() - side / 2) }
+            }
+            .graphicsLayer {
+                rotationZ = if (on > 0.5f) angle.floatValue else 0f
+                clip = true
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(percent = (50 * on).toInt())
+            }
+            .background(Color(0xFF24272A))
+            .pointerInput(Unit) { detectTapGestures { player.togglePlayback() } },
+    ) {
+        state.coverUrl?.let { url -> NuvioAsyncImage(FanartMusicRules.sized(url, 1080f), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+/** The video's place: the player draws its picture there. The line being sung is under it, small. */
+@Composable
+private fun StageVideo(lyrics: StageLyrics, position: State<Long>) {
+    Box(
+        Modifier.offset(352.dp, 134.dp).size(1216.dp, 684.dp).background(FanartInk.Dark).onGloballyPositioned { c ->
+            val at = c.positionInRoot()
+            MusicPlayback.inlineVideoFrame.value = MusicInlineVideoFrame(at.x, at.y, c.size.width.toFloat(), c.size.height.toFloat())
+        },
+    )
+    DisposableEffect(Unit) { onDispose { MusicPlayback.inlineVideoFrame.value = null } }
+    val lines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines ?: return
+    val at by remember(lines) { derivedStateOf { activeLyricIndex(lines, position.value) } }
+    FanartText(lines.getOrNull(at)?.text.orEmpty(), 44, FontWeight.Black, FanartInk.Light, Modifier.offset(60.dp, 844.dp).width(1800.dp), shadow = true, align = TextAlign.Center)
+}
+
+/** [FanartStage] with the player, the lyrics, the artist's fan-art, the album's notes and everything the menu does. */
+@Composable
+internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenArtist: (String) -> Unit, onOpenAlbum: (String) -> Unit, modifier: Modifier = Modifier) {
+    // Back from a mouse or by voice does not come as a key.
+    com.nuvio.app.core.ui.TabBackHandler { onClose() }
+    val state by player.state.collectAsStateWithLifecycle()
+    val library by MusicLibraryRepository.state.collectAsStateWithLifecycle()
+    val settings = library.settings
+    val track = state.track
+    val album = state.album
+    val artist = remember(track, album, library.artists, library.preview) { playingArtist(track, album, library) }
+    val ref = track?.artists?.firstOrNull() ?: album?.artists?.firstOrNull()
+    val arts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name) {
+        val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
+        value = known.ifEmpty { ref?.name?.let { name -> runCatching { ArtistFanartRepository.forArtist(name) }.getOrNull() }.orEmpty() }
+    }
+    val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
+    val lyrics = rememberStageLyrics(state, realVideo)
+    val booklet = (rememberBookletUi(album, artist) as? BookletUi.Ready)?.booklet
+    val note = remember(booklet, state.trackIndex) {
+        val own = booklet?.trackNotes?.get(state.trackIndex + 1)?.takeIf { it.isNotBlank() }
+        (own ?: booklet?.intro)?.let { cutAtSentence(it.replace('\n', ' '), 230) }
+    } ?: listOfNotNull(state.albumTitle?.let { "From $it" }, album?.year).joinToString(", ")
+    val map = TrackMapLive.state.collectAsStateWithLifecycle().value?.takeIf { it.loadId == state.loadId }
+    val catalog = remember { defaultMusicCatalog() }
+    val account by MusicAccountShelves.state.collectAsStateWithLifecycle()
+    val overrides by MusicLikedSongs.overrides.collectAsStateWithLifecycle()
+    fun change(edit: (MusicLibrarySettings) -> MusicLibrarySettings) = MusicLibraryRepository.updateSettings(edit(MusicLibraryRepository.state.value.settings))
+
+    FanartStage(
+        state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, reduced = rememberMusicReducedMotion(),
+        items = { toQueue ->
+            buildList {
+                val song: MusicTrack = track ?: return@buildList
+                if (account.signedIn) {
+                    val liked = MusicLikedSongs.isLiked(song.videoId, account.liked, overrides)
+                    add(MusicMenuItem(if (liked) "Take the heart away" else "Like", if (liked) null else "it goes in Liked songs", stays = true) { MusicLikedSongs.toggle(catalog, song.videoId, liked) })
+                }
+                add(MusicMenuItem("Queue", "what plays next", stays = true) { toQueue() })
+                add(MusicMenuItem("Radio", "songs like this") { MusicRadioStarter.song(song.videoId, song.title, song.artists) })
+                (song.albumBrowseId ?: album?.browseId)?.takeIf { it.startsWith("MPRE") }?.let { id -> add(MusicMenuItem("Album", state.albumTitle) { onClose(); onOpenAlbum(id) }) }
+                (ref?.browseId ?: artist?.id)?.let { id -> add(MusicMenuItem("Artist", ref?.name ?: artist?.name) { onClose(); onOpenArtist(id) }) }
+                add(MusicMenuItem("Add to a playlist") { PlaylistPicker.request(listOf(song.toPlaylistTrack(album))) })
+                if (realVideo) add(MusicMenuItem("Fill the screen", "with the video") { MusicPlayback.setVideoView(MusicVideoView.Fullscreen) })
+                // Also where a song has no video of its own: the player would go on looking for the next one's.
+                if (state.mode == MusicPlayMode.Video) {
+                    add(MusicMenuItem("Back to the song", "without the video") { player.switchMode(MusicPlayMode.Audio) })
+                } else add(MusicMenuItem("Watch the video") {
+                    NuvioToastController.show("Looking for the video…")
+                    player.switchMode(MusicPlayMode.Video)
+                })
+                add(MusicMenuItem("Volume", "${state.volume}   ‹ ›", stays = true, step = { by -> player.setVolume((player.state.value.volume + by * 5).coerceIn(0, 100)) }) {})
+                add(MusicMenuItem("Shuffle", if (state.shuffled) "on" else "off", stays = true) { player.setShuffled(!state.shuffled) })
+                add(
+                    MusicMenuItem("Repeat", when (state.repeat) { MusicRepeat.Off -> "off"; MusicRepeat.All -> "everything"; MusicRepeat.One -> "this song" }, stays = true) {
+                        player.setRepeat(MusicRepeat.entries[(state.repeat.ordinal + 1) % MusicRepeat.entries.size])
+                    },
+                )
+                val style = when { !settings.lyricsOn -> "off"; settings.lyricStyle == LyricStyle.Scroll -> "one large line"; else -> settings.lyricStyle.label }
+                add(
+                    MusicMenuItem("Words", style, stays = true) {
+                        change { s ->
+                            when {
+                                !s.lyricsOn -> s.copy(lyricsOn = true, lyricStyle = LyricStyle.Scroll)
+                                s.lyricStyle == LyricStyle.entries.last() -> s.copy(lyricsOn = false)
+                                else -> s.copy(lyricStyle = s.lyricStyle.next())
+                            }
+                        }
+                    },
+                )
+                val key = lyrics.syncKey
+                if (key != null && (lyrics.shown as? LyricsUi.Ready)?.lyrics is Lyrics.Synced) {
+                    val moved = (lyrics.sync as? LyricSyncState.Offset)?.offsetMs ?: 0L
+                    val word = if (moved == 0L) "in time" else "${abs(moved) / 100 / 10f} s ${if (moved < 0) "earlier" else "later"}"
+                    add(MusicMenuItem("Words earlier or later", "$word   ‹ ›", stays = true, step = { by -> MusicLyricSync.nudge(key, by * 100L) }) { MusicLyricSync.reset(key) })
+                }
+                add(
+                    MusicMenuItem("Visual", settings.visualiserStyle.title, stays = true) {
+                        change { it.copy(visualiserStyle = VisualiserStyle.entries[(it.visualiserStyle.ordinal + 1) % VisualiserStyle.entries.size]) }
+                        FanartStageMemory.view = FanartMusicRules.View.Visual
+                    },
+                )
+                add(MusicMenuItem("Hide the title and time", if (settings.fadeQueue) "when nothing is pressed" else "never", stays = true) { change { it.copy(fadeQueue = !it.fadeQueue) } })
+                add(MusicMenuItem("Stop the music") { player.stop() })
+            }
+        },
+        onClose = onClose, modifier = modifier,
+    )
+}

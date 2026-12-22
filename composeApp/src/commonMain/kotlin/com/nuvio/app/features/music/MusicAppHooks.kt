@@ -23,6 +23,10 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
+import com.nuvio.app.features.music.fanart.FanartMusicMemory
+import com.nuvio.app.features.music.fanart.FanartMusicScreen
+import com.nuvio.app.features.music.fanart.FanartMusicState
+import com.nuvio.app.features.music.fanart.MusicPlace
 import com.nuvio.app.features.music.identity.MusicAccentScope
 import com.nuvio.app.features.music.library.MusicArtistScreen
 import kotlinx.serialization.Serializable
@@ -62,6 +66,11 @@ fun MusicTabHost(
     topChromePadding: Dp?,
     modifier: Modifier = Modifier,
 ) {
+    // fork:fanart-look - Music in the fan-art look: one state for the app's life, so the tab is where it was left.
+    if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        FanartMusicScreen(FanartMusicMemory.tab, onEditPlaylist = { navigate(MusicPlaylistRoute(it)) }, modifier = modifier.fillMaxSize())
+        return
+    }
     MusicTabScreen(
         onAlbumClick = { navigate(MusicAlbumRoute(it)) },
         onArtistClick = { navigate(MusicArtistRoute(it)) },
@@ -113,8 +122,10 @@ fun rememberMusicBarInset(playerHidden: Boolean): Dp {
     val reduced = rememberMusicReducedMotion()
     val style = rememberMusicBarStyle()
     val barPlacement by MusicPlayback.barPlacement.collectAsStateWithLifecycle()
+    val ownFoot = MusicPlayback.fanartPages.collectAsStateWithLifecycle().value > 0
     val target = when {
         !state.isActive || playerHidden || collapsed -> 0.dp
+        ownFoot -> 0.dp // fork:fanart-look - the page has its own line for what is playing
         // Dragged up off the bottom edge, the bar floats over the page like the corner card.
         barPlacement.isFloating -> 0.dp
         // The corner card floats over the page and reserves nothing.
@@ -164,6 +175,13 @@ fun BoxScope.MusicRootHosts(
     com.nuvio.app.features.music.year.YearStoryHost(Modifier.fillMaxSize().zIndex(17f))
 }
 
+/** fork:fanart-look - an album or an artist opened from outside the Music tab (the Stage, a search): a Music of its own, whose first page is that one. */
+@Composable
+private fun FanartMusicPage(first: MusicPlace, onBack: () -> Unit, navigate: (Any) -> Unit) {
+    val state = remember(first) { FanartMusicState(first) }
+    FanartMusicScreen(state, onEditPlaylist = { navigate(MusicPlaylistRoute(it)) }, modifier = Modifier.fillMaxSize(), onExit = onBack)
+}
+
 /**
  * The album and artist pages. [guardedBack] is App.kt's guarded pop (one pop per
  * entry, only while that entry is current); [navigate] is its resumed-only navigate.
@@ -174,7 +192,8 @@ fun NavGraphBuilder.musicRoutes(
 ) {
     composable<MusicAlbumRoute> { backStackEntry ->
         val route = backStackEntry.toRoute<MusicAlbumRoute>()
-        MusicAccentScope(viewedAlbumBrowseId = route.browseId, viewedFirst = true) {
+        if (com.nuvio.app.features.home.fanart.fanartLookOn()) FanartMusicPage(MusicPlace.Album(route.browseId), guardedBack(backStackEntry), navigate)
+        else MusicAccentScope(viewedAlbumBrowseId = route.browseId, viewedFirst = true) {
             MusicAlbumScreen(
                 browseId = route.browseId,
                 onBack = guardedBack(backStackEntry),
@@ -198,7 +217,8 @@ fun NavGraphBuilder.musicRoutes(
     }
     composable<MusicArtistRoute> { backStackEntry ->
         val route = backStackEntry.toRoute<MusicArtistRoute>()
-        MusicAccentScope(viewedArtistId = route.browseId, viewedFirst = true) {
+        if (com.nuvio.app.features.home.fanart.fanartLookOn()) FanartMusicPage(MusicPlace.Artist(route.browseId), guardedBack(backStackEntry), navigate)
+        else MusicAccentScope(viewedArtistId = route.browseId, viewedFirst = true) {
             MusicArtistScreen(
                 artistId = route.browseId,
                 onBack = guardedBack(backStackEntry),

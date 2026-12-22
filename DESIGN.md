@@ -18,7 +18,8 @@ In code: `fork:fanart-look`, `features/home/fanart/`. A screen that is not porte
    units. Height may be more than 1080 (a 16:10 screen): anchor foot lines to the bottom.
 2. The margin is **60**. Lists start at **140**.
 3. Two kinds of page. **Fan-art pages** (Home, List, a title's page, Live TV, Settings, Search, Paused): one picture fills
-   the screen, words are always light. **Flat pages** (Strip, Grid, Billboard, the TV guide): the page colour, OLED or light.
+   the screen, words are always light. **Flat pages** (Strip, Grid, Billboard, the TV guide, Music's Albums wall, album and
+   Find): the page colour, OLED or light.
 4. No panels, boxes, cards, borders, chips, pills or rounded corners. Words sit on the picture or the page.
 5. The clock is top right on every screen: heavy hour, thin minutes, no colon.
 
@@ -92,6 +93,17 @@ from edge to edge, with one pink slash from top to foot between them (`TonightPa
 facts, so it is the one line that may cross a picture. The side in focus is wide; a choice swings the slash. Keep
 sentences on one side of it. A countdown is one very large heavy number and a pink line that runs out. A map gives every
 title its own place, and the one in focus the middle of the screen.
+
+### Music: covers and the Stage
+
+- The covers are one layer over every page. A cover that is on two pages is the same cover, and flies from its place on the
+  one to its place on the other. There is one pink frame, and it glides from cover to cover.
+- The Stage is symmetrical about its middle. Every box has one place and one size: a missing note, a long line or a short
+  title never moves or resizes another.
+- The line being sung has a box of 1800 x 340. Its type goes from 158 down to 62 to fit. A word that is sung changes its
+  brightness, never its weight.
+- A rest is three slashes that light up one after another until the singing starts.
+- Times are written with a point: `3.07`.
 
 ## 7. Motion (`FanartMotion`)
 

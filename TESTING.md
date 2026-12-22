@@ -38,6 +38,13 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Music (Dec 22)
+
+- [ ] (must) Music opens on the line of words; open an album from the Albums wall, and its cover flies to full height; OK on a song plays it, and Back returns to the same cover
+- [ ] (must) On the Stage, a song with timed words shows the sung line very large, lighting up word by word in time, and nothing else moves as it goes
+- [ ] On the Stage, Up and Down go through Words, Cover, Record and Visual (and Video after Watch the video), Left and Right change the song, and hold OK opens the menu
+- [ ] Type the start of an artist's name on a keyboard, or pick letters in Find with the remote, and OK on a result opens or plays it
+
 ## New look: What to watch (Dec 22)
 
 - [ ] (must) What to watch opens on three pictures cut by pink slashes; Left and Right open each one up smoothly, OK plays it, and holding OK opens its page with a working Trailer

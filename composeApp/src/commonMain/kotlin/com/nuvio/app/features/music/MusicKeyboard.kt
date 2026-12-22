@@ -77,6 +77,11 @@ internal object MusicKeyboard {
      * before. Returns whether it did anything (there is no player on screen when nothing plays).
      */
     fun togglePlayerFocus(): Boolean {
+        // fork:fanart-look - the new look's pages have no bar to go to: the key opens the Stage, and closes it.
+        if (MusicPlayback.fanartPages.value > 0 && MusicPlayback.player.state.value.isActive) {
+            MusicPlayback.nowPlayingOpen.value = !MusicPlayback.nowPlayingOpen.value
+            return true
+        }
         val player = roots.lastOrNull { it.isPlayer } ?: return false
         // A key moving focus is keyboard use. Only the navigation keys switch the app into keyboard mode, so after the
         // mouse the player's B (a hotkey) moved focus to the dock without opening it or showing a focus ring, and

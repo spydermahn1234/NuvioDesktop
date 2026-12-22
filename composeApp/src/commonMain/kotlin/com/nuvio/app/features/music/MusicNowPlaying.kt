@@ -132,7 +132,7 @@ private const val LYRIC_SYNC_RETRY_MS = 4_000L
 /** What one tap of the lyric nudge moves the timing by. */
 private const val LYRIC_NUDGE_MS = 500L
 
-private sealed interface LyricsUi {
+internal sealed interface LyricsUi {
     data object Loading : LyricsUi
     data class Ready(val lyrics: Lyrics) : LyricsUi
     data object Missing : LyricsUi
@@ -174,7 +174,16 @@ fun MusicNowPlayingHost(
         modifier = modifier,
     ) {
         // Wears the playing artist's accent, as the mini-player under it does.
-        MusicAccentScope {
+        // fork:fanart-look - the Stage of the new look; the one below stays for as long as the look can be switched off.
+        if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+            com.nuvio.app.features.music.fanart.FanartStageScreen(
+                player = player,
+                onClose = { MusicPlayback.nowPlayingOpen.value = false },
+                onOpenArtist = onOpenArtist,
+                onOpenAlbum = onOpenAlbum,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else MusicAccentScope {
             MusicNowPlayingScreen(
                 state = state,
                 player = player,
@@ -187,6 +196,69 @@ fun MusicNowPlayingHost(
             )
         }
     }
+}
+
+/** What the Stage shows of the lyrics: [found] as the source timed them, [shown] shifted to what is playing. */
+internal class StageLyrics(val found: LyricsUi, val shown: LyricsUi, val syncKey: String?, val sync: LyricSyncState)
+
+/** The playing song's lyrics: looked up (and again while the services cannot be reached), the version timed to this stream when there is one, and in step with a video's own cut. */
+@Composable
+internal fun rememberStageLyrics(state: MusicPlayerState, realVideo: Boolean): StageLyrics {
+    val track = state.track
+    val album = state.album
+    val baseLyrics by produceState<LyricsUi>(LyricsUi.Loading, track?.videoId) {
+        value = LyricsUi.Loading
+        if (track == null) {
+            value = LyricsUi.Missing
+            return@produceState
+        }
+        // An outage is not "no lyrics": say so, and keep asking (20 s, 40 s, then every minute) until the track
+        // changes, so lyrics appear on their own once a service is back.
+        var attempt = 0
+        while (true) {
+            when (val answer = LyricsRepository.lookup(track, album)) {
+                is LyricsLookup.Found -> { value = LyricsUi.Ready(answer.lyrics); return@produceState }
+                LyricsLookup.Missing -> { value = LyricsUi.Missing; return@produceState }
+                LyricsLookup.Unreachable -> {
+                    value = LyricsUi.Unreachable
+                    delay(lyricsRetryDelayMs(attempt++))
+                }
+            }
+        }
+    }
+
+    // The video is often another cut than the album track the lyrics were timed to: find how far
+    // apart they are once the stream's length is known, and shift the lines by it.
+    val videoStream = realVideo || state.videoCutPlaying
+    val syncKey = track?.let { lyricSyncKey(it, videoStream, state.videoId) }
+    val legacySyncKey = track?.let { lyricSyncKey(it, videoStream) }?.takeIf { it != syncKey }
+    val syncStates by MusicLyricSync.states.collectAsStateWithLifecycle()
+    val syncState = syncKey?.let { syncStates[it] } ?: LyricSyncState.Idle
+    val streamKnown = state.durationMs > 0L && !state.isLoading
+    // LRCLIB often holds a version timed to this very stream (the video's cut): use it when there is one.
+    val baseSynced = (baseLyrics as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced
+    val streamLyrics = rememberStreamLyrics(track, album, baseSynced, state.loadId, state.durationMs, streamKnown)
+    val streamSynced = streamLyrics.lyrics
+    val lyrics: LyricsUi = if (baseSynced != null && streamSynced != null) LyricsUi.Ready(streamSynced) else baseLyrics
+    val syncLines = streamSynced?.lines
+    // The length of the recording the lines were timed to: the lyrics' own when LRCLIB gives it, else the album track's.
+    val trackDurationMs = streamSynced?.durationMs?.takeIf { it > 0L } ?: ((track?.durationSeconds ?: 0) * 1_000L)
+    LaunchedEffect(syncKey, syncLines, state.loadId, streamKnown, streamLyrics.resolved) {
+        if (syncKey == null || syncLines == null || !streamKnown || !streamLyrics.resolved) return@LaunchedEffect
+        // A video's non-music intro, for when the analysis cannot hear the vocals (see introFallbackOffsetMs).
+        val introEndMs = state.videoId?.takeIf { videoStream }
+            ?.let { id -> musicIntroSegment(MusicSponsorBlock.segments(id), state.durationMs)?.endMs }
+        repeat(LYRIC_SYNC_ATTEMPTS) {
+            MusicLyricSync.sync(syncKey, syncLines, trackDurationMs, state.durationMs, state.loadId, legacySyncKey, introEndMs)
+            if (MusicLyricSync.stateOf(syncKey) !is LyricSyncState.Idle) return@LaunchedEffect
+            delay(LYRIC_SYNC_RETRY_MS)
+        }
+    }
+    val syncOffsetMs = syncState.offsetMs()
+    val shownLyrics = remember(lyrics, syncOffsetMs) {
+        (lyrics as? LyricsUi.Ready)?.let { LyricsUi.Ready(it.lyrics.shiftedBy(syncOffsetMs)) } ?: lyrics
+    }
+    return StageLyrics(lyrics, shownLyrics, syncKey, syncState)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -210,26 +282,6 @@ private fun MusicNowPlayingScreen(
         .joinToString(", ") { it.name }
     val primaryArtist = (track?.artists?.firstOrNull() ?: album?.artists?.firstOrNull())?.name.orEmpty()
 
-    val baseLyrics by produceState<LyricsUi>(LyricsUi.Loading, track?.videoId) {
-        value = LyricsUi.Loading
-        if (track == null) {
-            value = LyricsUi.Missing
-            return@produceState
-        }
-        // An outage is not "no lyrics": say so, and keep asking (20 s, 40 s, then every minute) until the track
-        // changes, so lyrics appear on their own once a service is back.
-        var attempt = 0
-        while (true) {
-            when (val answer = LyricsRepository.lookup(track, album)) {
-                is LyricsLookup.Found -> { value = LyricsUi.Ready(answer.lyrics); return@produceState }
-                LyricsLookup.Missing -> { value = LyricsUi.Missing; return@produceState }
-                LyricsLookup.Unreachable -> {
-                    value = LyricsUi.Unreachable
-                    delay(lyricsRetryDelayMs(attempt++))
-                }
-            }
-        }
-    }
     val cdArt = rememberCdArtFor(album?.browseId)
 
     // The artist as the library knows them (saved, else previewed): logo, cut-out, backgrounds, mood.
@@ -265,37 +317,12 @@ private fun MusicNowPlayingScreen(
         }
     }
 
-    // The video is often another cut than the album track the lyrics were timed to: find how far
-    // apart they are once the stream's length is known, and shift the lines by it.
-    val videoStream = realVideo || state.videoCutPlaying
-    val syncKey = track?.let { lyricSyncKey(it, videoStream, state.videoId) }
-    val legacySyncKey = track?.let { lyricSyncKey(it, videoStream) }?.takeIf { it != syncKey }
-    val syncStates by MusicLyricSync.states.collectAsStateWithLifecycle()
-    val syncState = syncKey?.let { syncStates[it] } ?: LyricSyncState.Idle
-    val streamKnown = state.durationMs > 0L && !state.isLoading
-    // LRCLIB often holds a version timed to this very stream (the video's cut): use it when there is one.
-    val baseSynced = (baseLyrics as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced
-    val streamLyrics = rememberStreamLyrics(track, album, baseSynced, state.loadId, state.durationMs, streamKnown)
-    val streamSynced = streamLyrics.lyrics
-    val lyrics: LyricsUi = if (baseSynced != null && streamSynced != null) LyricsUi.Ready(streamSynced) else baseLyrics
-    val syncLines = streamSynced?.lines
-    // The length of the recording the lines were timed to: the lyrics' own when LRCLIB gives it, else the album track's.
-    val trackDurationMs = streamSynced?.durationMs?.takeIf { it > 0L } ?: ((track?.durationSeconds ?: 0) * 1_000L)
-    LaunchedEffect(syncKey, syncLines, state.loadId, streamKnown, streamLyrics.resolved) {
-        if (syncKey == null || syncLines == null || !streamKnown || !streamLyrics.resolved) return@LaunchedEffect
-        // A video's non-music intro, for when the analysis cannot hear the vocals (see introFallbackOffsetMs).
-        val introEndMs = state.videoId?.takeIf { videoStream }
-            ?.let { id -> musicIntroSegment(MusicSponsorBlock.segments(id), state.durationMs)?.endMs }
-        repeat(LYRIC_SYNC_ATTEMPTS) {
-            MusicLyricSync.sync(syncKey, syncLines, trackDurationMs, state.durationMs, state.loadId, legacySyncKey, introEndMs)
-            if (MusicLyricSync.stateOf(syncKey) !is LyricSyncState.Idle) return@LaunchedEffect
-            delay(LYRIC_SYNC_RETRY_MS)
-        }
-    }
-    val syncOffsetMs = syncState.offsetMs()
-    val shownLyrics = remember(lyrics, syncOffsetMs) {
-        (lyrics as? LyricsUi.Ready)?.let { LyricsUi.Ready(it.lyrics.shiftedBy(syncOffsetMs)) } ?: lyrics
-    }
+    // fork:fanart-look - found, matched to the stream and shifted in one place, for this Stage and the fan-art one.
+    val stageLyrics = rememberStageLyrics(state, realVideo)
+    val lyrics = stageLyrics.found
+    val shownLyrics = stageLyrics.shown
+    val syncKey = stageLyrics.syncKey
+    val syncState = stageLyrics.sync
 
     // HTPC phase 7: the widgets fade out a few seconds after the last input or track change.
     var inputTick by remember { mutableIntStateOf(0) }
@@ -878,7 +905,7 @@ private fun FanartBackdrop(images: List<String>, coverUrl: String?, spec: StageM
 }
 
 @Composable
-private fun LyricsPane(
+internal fun LyricsPane(
     ui: LyricsUi,
     positionMs: Long,
     playing: Boolean,

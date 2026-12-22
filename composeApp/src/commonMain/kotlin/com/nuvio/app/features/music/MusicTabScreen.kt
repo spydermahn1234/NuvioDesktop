@@ -152,7 +152,9 @@ internal object MusicTabState {
     var submitted by mutableStateOf("")
 
     /** fork:music-home - true while the music home is the Music tab's first screen: it has its own search line. */
-    fun homeOwnsSearch(): Boolean = MusicLibraryRepository.state.value.settings.musicHome
+    fun homeOwnsSearch(): Boolean = MusicLibraryRepository.state.value.settings.musicHome ||
+        // fork:fanart-look - so does the new look: the app's search key opens its Find.
+        com.nuvio.app.features.home.fanart.isFanartLookOn()
 
     /** Searches [text] now and clears the box for follow-up searches (history keeps what was run). */
     fun search(text: String) {
