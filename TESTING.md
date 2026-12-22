@@ -38,6 +38,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: What to watch (Dec 22)
+
+- [ ] (must) What to watch opens on three pictures cut by pink slashes; Left and Right open each one up smoothly, OK plays it, and holding OK opens its page with a working Trailer
+- [ ] (must) Down, then each way in turn (Three Questions, Knockout, The Map, Ends By, Channel Flick, Coin Toss, The Pile) opens, works with the arrows, and Back returns to the three
+- [ ] In Ends By, Left and Right move bedtime and the line at the foot follows; in Channel Flick the trailer plays beside the words
+
 ## New look: Live TV (Dec 22)
 
 - [ ] (must) Live TV opens on the channels; a film or a series on a channel shows its own fan-art, and news, sport and the rest show the channel's logo

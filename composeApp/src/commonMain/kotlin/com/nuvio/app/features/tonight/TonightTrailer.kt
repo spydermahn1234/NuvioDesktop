@@ -46,6 +46,8 @@ internal fun TonightTrailerFrame(
     title: TonightTitle,
     modifier: Modifier,
     limitMs: Long? = null,
+    /** fork:fanart-look - no rounded corners. */
+    square: Boolean = false,
     onFinished: (played: Boolean) -> Unit,
     onReclaimFocus: () -> Unit,
 ) {
@@ -74,7 +76,7 @@ internal fun TonightTrailerFrame(
     }
 
     Box(
-        modifier = modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF101018)),
+        modifier = modifier.clip(if (square) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp)).background(Color(0xFF101018)),
         contentAlignment = Alignment.Center,
     ) {
         // The backdrop shows while the trailer is found and buffers, so the frame is never black.
@@ -84,14 +86,16 @@ internal fun TonightTrailerFrame(
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
         }
         val current = source
+        @Composable
+        fun note(text: String) =
+            if (square) com.nuvio.app.features.home.fanart.FanartText(
+                text, 38, androidx.compose.ui.text.font.FontWeight.Light, com.nuvio.app.features.home.fanart.FanartInk.Light, Modifier.padding(24.dp), shadow = true, maxLines = 2, align = TextAlign.Center,
+            ) else Text(text, color = Color.White, fontSize = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
         when {
-            missing -> Text(
-                "No trailer for ${title.name}. Moving on…",
-                color = Color.White, fontSize = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp),
-            )
-            current == null -> Text("Finding the trailer…", color = Color.White, fontSize = 22.sp)
+            missing -> note("No trailer for ${title.name}. Moving on…")
+            current == null -> note("Finding the trailer…")
             else -> {
-                if (!ready) Text("Starting…", color = Color.White, fontSize = 22.sp)
+                if (!ready) note("Starting…")
                 HeroTrailerPlayerSurface(
                     sourceUrl = current.videoUrl,
                     sourceAudioUrl = current.audioUrl,

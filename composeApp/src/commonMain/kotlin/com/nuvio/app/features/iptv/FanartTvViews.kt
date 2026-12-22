@@ -68,7 +68,7 @@ import kotlin.math.roundToInt
 private fun Modifier.tap(onTap: () -> Unit): Modifier = pointerInput(Unit) { detectTapGestures { onTap() } }
 
 /** One line: "101  Drama / The Crossing                until 20:15". */
-internal data class FanartTvLine(val key: Any, val number: String?, val name: String, val aside: String?, val end: String? = null)
+internal data class FanartTvLine(val key: Any, val number: String?, val name: String, val aside: String?, val end: String? = null, val faint: Boolean = false)
 
 private const val LINE_H = 80
 private const val LINE_Y = 460
@@ -105,7 +105,7 @@ internal fun FanartTvList(
                         .graphicsLayer {
                             val away = i - position.value
                             translationY = away * LINE_H.dp.toPx()
-                            alpha = (LINES_AROUND + 0.5f - kotlin.math.abs(away)).coerceIn(0f, 1f)
+                            alpha = (LINES_AROUND + 0.5f - kotlin.math.abs(away)).coerceIn(0f, 1f) * if (row.faint) 0.5f else 1f
                         }
                         .secondaryClick { secondary(i) }
                         .tap { click(i) },

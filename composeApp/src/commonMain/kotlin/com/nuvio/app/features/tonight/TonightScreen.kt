@@ -341,7 +341,37 @@ fun TonightHost(
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalTonightHome provides homeStyle) {
+    // fork:fanart-look - every screen of What to watch over full-screen fan-art (FanartTonight.kt).
+    if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        val gathering = poolState.loading && poolState.titles.isEmpty()
+        val playTitle: (TonightTitle) -> Unit = { play(it.type, it.id) }
+        val openTitle: (TonightTitle) -> Unit = { openDetails(it.type, it.id) }
+        val leave: () -> Unit = { view = TonightView.Launcher }
+        FanartTonightFrame(clock, modifier) {
+            when (view) {
+                TonightView.Launcher, TonightView.Cards -> FanartTonightHome(
+                    clock = clock, settings = settings, bedtimeFilters = bedtimeFilters, minutesUntilBed = minutesUntilBed, hand = hand,
+                    answers = if (view == TonightView.Cards) answers.toList() else emptyList(),
+                    loading = poolState.loading && (poolState.titles.isEmpty() || hand.isEmpty()), reshuffleLeft = reshuffleLeft,
+                    modes = Tiles.map { it.mode to it.title }, onOpenMode = { openMode(it) }, onReshuffle = { reshuffle() },
+                    onPlay = playTitle, onDetails = openTitle, onClose = onClose,
+                )
+                TonightView.Questions -> {
+                    val sides = remember(current, question) {
+                        val left = question?.let { tonightRepresentativeTitle(tonightApply(current, it, TonightSide.Left), null) }
+                        left to question?.let { tonightRepresentativeTitle(tonightApply(current, it, TonightSide.Right), left?.key) }
+                    }
+                    FanartQuestions(question, asked.size + 1, answers, pool.size, current.size, gathering, sides.first, sides.second, { q, side -> answer(q, side) }, { questionBack() })
+                }
+                TonightView.CoinToss -> FanartCoinToss(pool, taste, clock, minutesUntilBed, gathering, playTitle, openTitle, leave)
+                TonightView.EndsBy -> FanartEndsBy(poolState.titles, taste, clock, settings, minutesUntilBed, gathering, playTitle, openTitle, leave)
+                TonightView.Pile -> FanartPile(poolState.titles, clock, minutesUntilBed, gathering, playTitle, openTitle, leave)
+                TonightView.Map -> FanartMap(bedtimePool, clock, settings, minutesUntilBed, gathering, playTitle, openTitle, leave)
+                TonightView.Flick -> FanartFlick(pool, taste, clock, minutesUntilBed, gathering, playTitle, leave)
+                TonightView.Knockout -> FanartKnockout(pool, taste, clock, minutesUntilBed, gathering, playTitle, leave)
+            }
+        }
+    } else androidx.compose.runtime.CompositionLocalProvider(LocalTonightHome provides homeStyle) {
     Box(
         modifier = modifier
             .fillMaxSize()

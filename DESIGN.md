@@ -85,6 +85,14 @@ place. Digits go to a channel.
 - The guide has no boxes and no grid lines. A programme is its words after a pink slash, where it begins; on now is 600,
   later is 300. The line of time is pink up to now. Only the programme in focus is a picture, with the 8 px pink frame.
 
+### Choosing: the slash
+
+Where there is something to choose between (tonight's three, Three Questions, Knockout), the screen itself is cut: pictures
+from edge to edge, with one pink slash from top to foot between them (`TonightPanels`). It is the same slash as between
+facts, so it is the one line that may cross a picture. The side in focus is wide; a choice swings the slash. Keep
+sentences on one side of it. A countdown is one very large heavy number and a pink line that runs out. A map gives every
+title its own place, and the one in focus the middle of the screen.
+
 ## 7. Motion (`FanartMotion`)
 
 1. One curve for everything, `Ease`: quick away, long settle. 420 ms to move, 300 ms to fade, 700 ms for the art.

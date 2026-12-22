@@ -1,0 +1,168 @@
+package com.nuvio.app.features.tonight
+
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.sqrt
+
+/*
+ * fork:fanart-look - What to watch in the fan-art look (Nick, Dec 22 2026; RELEASE.md phase 7). The pure part, tested by
+ * FanartTonightRulesTest: words, the panels a slash cuts the screen into, and walking The Map from title to title.
+ */
+internal object FanartTonightRules {
+    // ---- Words. ----
+
+    fun slotWord(slot: TonightSlot): String = when (slot) {
+        TonightSlot.Safe -> "Safe"
+        TonightSlot.New -> "New to you"
+        TonightSlot.Wildcard -> "Wildcard"
+    }
+
+    /** "2016", "118 MINS"; "38 MINS LEFT"; "NEXT S2 E4", "45 MIN EPISODES". Nothing that is not known. */
+    fun facts(t: TonightTitle): List<String> = when (t.kind) {
+        TonightKind.Film -> listOfNotNull(
+            t.year?.toString(),
+            t.resumeMinutesLeft?.let { "$it MINS LEFT" } ?: t.runtimeMinutes?.let { "$it MINS" },
+        )
+        TonightKind.Show -> listOfNotNull(
+            t.nextEpisodeLabel?.let { "NEXT $it" } ?: t.year?.toString(),
+            t.runtimeMinutes?.let { "$it MIN EPISODES" },
+        )
+    }
+
+    /** The same as one plain line, for a list. */
+    fun aside(t: TonightTitle): String = listOfNotNull(
+        if (t.kind == TonightKind.Show) t.nextEpisodeLabel?.let { "Next $it" } ?: "Series" else t.year?.toString(),
+        t.minutesTonight()?.let { m -> if (t.kind == TonightKind.Show) "$m min episodes" else lengthLabel(m) + if (t.resumeMinutesLeft != null) " left" else "" },
+    ).joinToString(", ")
+
+    /** When it ends, as (lead, time): a film's end, or how many episodes fit before bed. Null when the length is not known. */
+    fun ends(t: TonightTitle, nowMinute: Int, minutesUntilBed: Int, clock: (Int) -> String): Pair<String, String>? {
+        val minutes = t.minutesTonight()?.takeIf { it > 0 } ?: return null
+        if (t.kind == TonightKind.Film) return "Ends at" to clock(nowMinute + minutes)
+        val fit = minutesUntilBed / minutes
+        if (fit < 1) return "One episode ends at" to clock(nowMinute + minutes)
+        return (if (fit == 1) "1 episode before bed, until" else "$fit episodes before bed, until") to clock(nowMinute + minutes * fit)
+    }
+
+    /** The end of a line in Ends By: "22:52", or "2 eps, 22:40". */
+    fun rowEnd(row: EndsByRowPlan, nowMinute: Int, clock: (Int) -> String): String {
+        val first = row.blockMinutes.firstOrNull() ?: return ""
+        if (row.title.kind == TonightKind.Film) return "ends ${clock(nowMinute + first)}"
+        val n = row.episodesBeforeBed.coerceAtLeast(1)
+        return "$n ${if (n == 1) "ep" else "eps"}, ${clock(nowMinute + first * n)}"
+    }
+
+    fun bedLine(bed: String, filtering: Boolean): String = if (filtering) "Bed at $bed" else "Bed at $bed, showing everything"
+
+    /** Heavy title size for a place [large] suits up to 16 letters. */
+    fun titleSize(name: String, large: Int): Int = (large * when {
+        name.length <= 16 -> 1f
+        name.length <= 26 -> 0.76f
+        name.length <= 42 -> 0.6f
+        else -> 0.48f
+    }).toInt()
+
+    // ---- The panels: pictures side by side, cut by the look's slash. ----
+
+    const val WIDTH = 1920f
+    /** How far a slash leans from the top of the screen to its foot. */
+    const val LEAN = 170f
+    /** A panel that is not in focus. */
+    const val NARROW = 370f
+
+    /** The [count] + 1 edges, at half the screen's height, with the panel at [position] wide. The outer two are off the screen. */
+    fun edges(count: Int, position: Float): FloatArray {
+        val out = FloatArray(count + 1)
+        val wide = WIDTH - NARROW * (count - 1)
+        var x = 0f
+        for (i in 0 until count) {
+            out[i] = x
+            x += NARROW + (wide - NARROW) * (1f - abs(i - position)).coerceIn(0f, 1f)
+        }
+        out[count] = x
+        return cut(out)
+    }
+
+    /** Two panels, the left one taking [share] of the screen. */
+    fun split(share: Float): FloatArray = cut(floatArrayOf(0f, WIDTH * share, WIDTH))
+
+    private fun cut(edges: FloatArray): FloatArray {
+        edges[0] = -LEAN
+        edges[edges.lastIndex] = WIDTH + LEAN
+        return edges
+    }
+
+    /** Where an edge is at [y] of [height]: it leans to the right at the top. */
+    fun edgeAt(edge: Float, y: Float, height: Float): Float = edge + LEAN * (0.5f - y / height)
+
+    fun panelAt(edges: FloatArray, x: Float, y: Float, height: Float): Int =
+        (1 until edges.lastIndex).count { x >= edgeAt(edges[it], y, height) }
+
+    // ---- The Map: every title has a place of its own, and the arrows go from title to title. ----
+
+    /** Room for one name. The map is as many of these as the titles need, and much larger than the screen. */
+    const val CELL_W = 460f
+    const val CELL_H = 100f
+    const val NAME_MAX = 22
+
+    /** A title's place on the map, in the page's units. */
+    data class Place(val spot: MapSpot, val x: Float, val y: Float)
+
+    /**
+     * Gives each title the free place nearest to where its reading puts it (light to heavy, new to familiar), so that many
+     * titles of one kind stand side by side and no two names touch. Every other row is set in by half, as bricks are.
+     */
+    fun places(spots: List<MapSpot>): List<Place> {
+        if (spots.isEmpty()) return emptyList()
+        val cells = spots.size * 1.7f
+        val columns = ceil(sqrt(cells / 1.5f)).toInt().coerceAtLeast(1)
+        val rows = ceil(cells / columns).toInt().coerceAtLeast(1)
+        val taken = BooleanArray(columns * rows)
+        // The clearest readings choose first; the middle is roomier.
+        return spots.sortedWith(compareByDescending<MapSpot> { abs(it.x - 0.5f) + abs(it.y - 0.5f) }.thenBy { it.title.key }).map { s ->
+            val wantX = s.x * (columns - 1)
+            val wantY = s.y * (rows - 1)
+            var best = -1
+            var far = Float.MAX_VALUE
+            for (i in taken.indices) if (!taken[i]) {
+                val dx = i % columns - wantX
+                val dy = i / columns - wantY
+                val d = dx * dx + dy * dy
+                if (d < far) {
+                    far = d
+                    best = i
+                }
+            }
+            taken[best] = true
+            val row = best / columns
+            Place(s, (best % columns + if (row % 2 == 1) 0.5f else 0f) * CELL_W, row * CELL_H)
+        }
+    }
+
+    /**
+     * The title an arrow goes to from [from]: the nearest one that way, one straight ahead before one off to the side. Null at
+     * the edge of the map.
+     */
+    fun step(places: List<Place>, from: Place, dx: Int, dy: Int): Place? {
+        fun best(wide: Float) = places.filter { it !== from }.mapNotNull { p ->
+            val x = (p.x - from.x) / CELL_W
+            val y = (p.y - from.y) / CELL_H
+            val ahead = x * dx + y * dy
+            val aside = abs(x * dy) + abs(y * dx)
+            if (ahead <= 0.01f || aside > ahead * wide) null else p to ahead + aside * 2f
+        }.minByOrNull { it.second }?.first
+        return best(1f) ?: best(Float.MAX_VALUE)
+    }
+
+    /** Where a name is drawn, [dx] and [dy] from the one in focus: the names around make room for its large one. */
+    fun parted(dx: Float, dy: Float): Pair<Float, Float> {
+        val beside = 1f - (abs(dy) / CELL_H).coerceAtMost(1f)
+        return dx + beside * 390f * (dx / CELL_W).coerceIn(-1f, 1f) to dy + 120f * (dy / CELL_H).coerceIn(-1f, 1f)
+    }
+}
+
+/** The title that best stands for [titles]: the best rated with a wide picture, not [other] when there is another. */
+internal fun tonightRepresentativeTitle(titles: List<TonightTitle>, other: String?): TonightTitle? {
+    val best = titles.filter { !it.backdrop.isNullOrBlank() }.sortedByDescending { it.rating ?: 0.0 }
+    return best.firstOrNull { it.key != other } ?: best.firstOrNull()
+}

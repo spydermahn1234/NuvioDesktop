@@ -37,7 +37,7 @@ do not improve them, do not add settings for them, and do not make a new screen 
 | 4 | Settings | Medium |
 | 5 | Player controls and the pause screen | Medium |
 | 6 | The full details page and Sources | Large |
-| 7 | What to watch | Medium |
+| 7 | What to watch | Done 22 Dec |
 | 8 | Music and YouTube | Large |
 | 9 | Dialogs, menus, top bar; remove the old looks' switches; review every screen | Medium |
 | 10 | Remove the original Nuvio UI and the Shelf home UI | Large |
@@ -94,9 +94,11 @@ Sources as the list with quality, size and language as facts.
 
 ## 7. What to watch
 
-- [ ] Done
+- [x] Done (22 Dec 2026, before phases 3 to 6 at Nick's request; not yet tried on the TV)
 
-Three titles as a strip, the ways to choose as a Home-style line. Same rules and modes underneath.
+`features/tonight/FanartTonight*.kt`. Tonight's three titles as three pictures cut by a slash, the other ways to choose as a
+line along the foot, and all seven other modes. The rules underneath are the modes' own; the old mode screens stay until
+phase 10.
 
 ## 8. Music and YouTube
 

@@ -85,16 +85,21 @@ private const val LINE_HEAVY = 86
  * wider than the screen slides so the word in focus is always in the middle.
  */
 @Composable
-internal fun FanartHomeLine(words: List<FanartWord>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun FanartHomeLine(words: List<FanartWord>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier) =
+    FanartWordLine(words.map { it.label }, position, onWord, modifier)
+
+/** The line itself, for any [words]. A [position] well off its ends has no word in focus: all are thin. */
+@Composable
+internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier, thinSize: Int = LINE_THIN, heavySize: Int = LINE_HEAVY) {
     val click by rememberUpdatedState(onWord)
     Layout(
         modifier = modifier,
         content = {
             words.forEachIndexed { i, word ->
                 key(word) {
-                    FanartText(word.label, LINE_THIN, FontWeight.Light, FanartInk.Light, Modifier.onTap { click(i) }, shadow = true, lineHeight = 1.3f)
-                    FanartText(word.label, LINE_HEAVY, FontWeight.Black, FanartInk.Light, Modifier.onTap { click(i) }, shadow = true, lineHeight = 1.3f)
-                    FanartText("/", LINE_THIN - 4, FontWeight.SemiBold, FanartInk.Accent, shadow = true, lineHeight = 1.3f)
+                    FanartText(word, thinSize, FontWeight.Light, FanartInk.Light, Modifier.onTap { click(i) }, shadow = true, lineHeight = 1.3f)
+                    FanartText(word, heavySize, FontWeight.Black, FanartInk.Light, Modifier.onTap { click(i) }, shadow = true, lineHeight = 1.3f)
+                    FanartText("/", thinSize - 4, FontWeight.SemiBold, FanartInk.Accent, shadow = true, lineHeight = 1.3f)
                 }
             }
         },
