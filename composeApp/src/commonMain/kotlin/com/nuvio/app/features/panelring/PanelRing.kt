@@ -101,6 +101,11 @@ object PanelRingController {
         if (current.hovered != clamped) _state.value = current.copy(hovered = clamped)
     }
 
+    /** fork:fanart-look - goes to [slot] without the ring (the new home's Settings word). */
+    fun go(slot: PanelRingSlot) {
+        _selections.tryEmit(slot)
+    }
+
     /** Moves the aim one slot round, for arrow keys and the D-pad. */
     fun step(delta: Int) {
         val current = _state.value ?: return

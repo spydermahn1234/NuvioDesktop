@@ -6,3 +6,10 @@ Fonts bundled in composeApp/src/commonMain/composeResources/font, used by the po
 - rubik_spray_paint.ttf Rubik Spray Paint, SIL Open Font License 1.1 (RubikSprayPaint-OFL.txt)
 
 All four come from the Google Fonts repository (github.com/google/fonts).
+
+The fan-art look (DESIGN.md) uses:
+
+- inter_extralight.ttf, inter_light.ttf, inter_semibold.ttf, inter_black.ttf  Inter, SIL Open Font License 1.1 (Inter-OFL.txt)
+
+Its design follows the Kodi skin Copacetic by realcopacetic (github.com/realcopacetic/skin.copacetic), whose designs are
+CC BY-NC-SA 4.0. None of the skin's code or image files are included.

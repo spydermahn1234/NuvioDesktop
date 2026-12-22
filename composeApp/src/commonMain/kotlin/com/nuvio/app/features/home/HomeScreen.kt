@@ -2294,6 +2294,33 @@ fun HomeScreen(
                 evening = shelfEveningOn,
             )
         }
+        // fork:fanart-look - the new look's home in place of the shelf home (Nick, Dec 22): same rows, same actions.
+        if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+            com.nuvio.app.features.home.fanart.FanartHome(
+                model = shelfModel,
+                sections = sectionsMap,
+                collections = collectionsMap,
+                continueWatching = if (cwVisible) continueWatchingRowItems else emptyList(),
+                upNext = if (cwVisible) nextUpRowItems else emptyList(),
+                upcoming = if (cwVisible) upcomingRowItems else emptyList(),
+                modifier = modifier,
+                onPosterClick = onPosterClick,
+                onPosterLongClick = onPosterLongClick,
+                onContinueWatchingClick = onContinueWatchingClick,
+                onContinueWatchingLongPress = onContinueWatchingLongPress,
+                onFolderClick = onFolderClick,
+                onLoadMoreCatalog = onLoadMoreCatalog,
+                actions = com.nuvio.app.features.home.shelves.rememberShelfInfoActions(
+                    onPosterClick = onPosterClick,
+                    onContinueWatchingClick = onContinueWatchingClick,
+                    onContinueWatchingPlay = onContinueWatchingPlay,
+                    onFolderClick = onFolderClick,
+                    onContinueWatchingSourceShortcut = onContinueWatchingSourceShortcut,
+                    onCastClick = onCastClick,
+                ),
+            )
+            return
+        }
         com.nuvio.app.features.home.shelves.ShelfHome(
             model = shelfModel,
             sections = sectionsMap,

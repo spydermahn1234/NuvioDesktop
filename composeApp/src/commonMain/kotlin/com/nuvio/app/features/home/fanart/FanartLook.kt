@@ -1,0 +1,199 @@
+package com.nuvio.app.features.home.fanart
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository
+import com.nuvio.app.features.home.shelves.ShelfHomeStorage
+import com.nuvio.app.features.tonight.clockLabel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.inter_black
+import nuvio.composeapp.generated.resources.inter_extralight
+import nuvio.composeapp.generated.resources.inter_light
+import nuvio.composeapp.generated.resources.inter_semibold
+import org.jetbrains.compose.resources.Font
+
+/*
+ * fork:fanart-look - the new look (Nick, Dec 22 2026; canvas "Nuvio from scratch", page "Copacetic style"), after the
+ * Kodi skin Copacetic by realcopacetic (design CC BY-NC-SA 4.0): full-screen fan-art, very thin type with one very
+ * heavy word in focus, pink slashes, and flat black or light pages. Nothing of the skin's files is used here except the
+ * idea, the colours and the type sizes; the font is Inter (OFL). Rules in DESIGN.md.
+ */
+
+/** The look's colours. White-ish and black are the skin's own; pink is the only accent. */
+internal object FanartInk {
+    val Accent = Color(0xFFFF5174)
+    val Light = Color(0xFFEBEDEE)
+    val Dark = Color(0xFF000000)
+    val Star = Color(0xFFFFED78)
+}
+
+/** Page and text colours of the flat screens (Strip, Grid, Billboard): OLED black or light. Fan-art screens are always light on dark. */
+@Immutable
+internal data class FanartPalette(val page: Color, val text: Color, val light: Boolean) {
+    companion object {
+        val Oled = FanartPalette(FanartInk.Dark, FanartInk.Light, light = false)
+        val Day = FanartPalette(FanartInk.Light, FanartInk.Dark, light = true)
+    }
+}
+
+/** How a row of titles is shown. */
+enum class FanartView(val label: String) { List("List"), Strip("Strip"), Grid("Grid"), Billboard("Billboard") }
+
+data class FanartSettings(
+    /** On by default, but it only shows where the Shelf home is on: that switch is the fork's own. */
+    val enabled: Boolean = true,
+    val light: Boolean = false,
+    val view: FanartView = FanartView.List,
+    /** Brightness of the art behind words, in percent. */
+    val brightness: Int = DEFAULT_BRIGHTNESS,
+) {
+    companion object {
+        const val DEFAULT_BRIGHTNESS = 85
+        val BRIGHTNESS = listOf(55, 70, 85, 100)
+    }
+}
+
+/** Kept in the Shelf home's per-profile store under its own keys (`fanart_*`). */
+object FanartSettingsRepository {
+    private val _state = MutableStateFlow(FanartSettings())
+    val state: StateFlow<FanartSettings> = _state.asStateFlow()
+    private var loaded = false
+
+    fun ensureLoaded() {
+        if (loaded) return
+        loaded = true
+        _state.value = runCatching {
+            FanartRules.settings(
+                enabled = ShelfHomeStorage.getString("fanart_enabled"),
+                theme = ShelfHomeStorage.getString("fanart_theme"),
+                view = ShelfHomeStorage.getString("fanart_view"),
+                brightness = ShelfHomeStorage.getString("fanart_brightness"),
+            )
+        }.getOrDefault(FanartSettings())
+    }
+
+    /** Re-read after a profile switch (the store is profile-scoped). */
+    fun reload() {
+        loaded = false
+        ensureLoaded()
+    }
+
+    fun setEnabled(on: Boolean) = change("fanart_enabled", on.toString()) { it.copy(enabled = on) }
+    fun setLight(on: Boolean) = change("fanart_theme", if (on) "light" else "oled") { it.copy(light = on) }
+    fun setView(view: FanartView) = change("fanart_view", view.name) { it.copy(view = view) }
+    fun setBrightness(percent: Int) = change("fanart_brightness", percent.toString()) { it.copy(brightness = percent) }
+
+    private fun change(key: String, value: String, edit: (FanartSettings) -> FanartSettings) {
+        ensureLoaded()
+        val next = edit(_state.value)
+        if (next == _state.value) return
+        _state.value = next
+        ShelfHomeStorage.putString(key, value)
+    }
+}
+
+/** True where screens are drawn in this look: the Shelf home, Home look everywhere and the look itself are on. */
+@Composable
+fun fanartLookOn(): Boolean {
+    remember {
+        ShelfHomeSettingsRepository.ensureLoaded()
+        FanartSettingsRepository.ensureLoaded()
+    }
+    val shelf by ShelfHomeSettingsRepository.state.collectAsStateWithLifecycle()
+    val look by FanartSettingsRepository.state.collectAsStateWithLifecycle()
+    return shelf.enabled && shelf.homeLook && look.enabled
+}
+
+internal val LocalFanartFont = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
+
+/** Inter in the look's four weights: 200 for words at rest, 300 for facts, 600 for small facts, 900 for the one in focus. */
+@Composable
+internal fun fanartFontFamily(): FontFamily = FontFamily(
+    Font(Res.font.inter_extralight, FontWeight.ExtraLight),
+    Font(Res.font.inter_light, FontWeight.Light),
+    Font(Res.font.inter_semibold, FontWeight.SemiBold),
+    Font(Res.font.inter_black, FontWeight.Black),
+)
+
+/** Lifts light words off a picture; never used on a flat page. */
+internal val FanartShadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset.Zero, blurRadius = 18f)
+
+@Composable
+internal fun FanartText(
+    text: String,
+    size: Int,
+    weight: FontWeight,
+    color: Color,
+    modifier: Modifier = Modifier,
+    shadow: Boolean = false,
+    maxLines: Int = 1,
+    lineHeight: Float = 1.15f,
+    align: androidx.compose.ui.text.style.TextAlign? = null,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        color = color,
+        maxLines = maxLines,
+        softWrap = maxLines > 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        style = TextStyle(
+            fontFamily = LocalFanartFont.current,
+            fontSize = size.sp,
+            lineHeight = (size * lineHeight).sp,
+            fontWeight = weight,
+            // Heavy type is set tight, as the skin's; thin type is left alone.
+            letterSpacing = if (weight == FontWeight.Black) (size * -0.022f).sp else 0.sp,
+            shadow = if (shadow) FanartShadow else null,
+            textAlign = align ?: androidx.compose.ui.text.style.TextAlign.Unspecified,
+        ),
+    )
+}
+
+/** Facts with the look's pink slashes: "/ 2021 / 131 MINS" ([lead]) or "2021 / 131 MINS". */
+@Composable
+internal fun FanartFacts(
+    facts: List<String>,
+    size: Int,
+    weight: FontWeight,
+    color: Color,
+    modifier: Modifier = Modifier,
+    lead: Boolean = false,
+    shadow: Boolean = false,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy((size * 0.36f).dp)) {
+        facts.forEachIndexed { i, fact ->
+            if (i > 0 || lead) FanartText("/", size, FontWeight.SemiBold, FanartInk.Accent, shadow = shadow)
+            FanartText(fact, size, weight, color, shadow = shadow)
+        }
+    }
+}
+
+/** The clock: a heavy hour, thin minutes and no colon. */
+@Composable
+internal fun FanartClock(nowMinute: Int, color: Color, modifier: Modifier = Modifier, shadow: Boolean = false) {
+    val label = clockLabel(nowMinute)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FanartText(label.substringBefore(':'), 64, FontWeight.Black, color, Modifier.alignByBaseline(), shadow, lineHeight = 1f)
+        FanartText(label.substringAfter(':', ""), 50, FontWeight.ExtraLight, color, Modifier.alignByBaseline(), shadow, lineHeight = 1f)
+    }
+}

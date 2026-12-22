@@ -1,0 +1,954 @@
+package com.nuvio.app.features.home.fanart
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.LocalPlatformContext
+import com.nuvio.app.core.ui.LocalScreenCovered
+import com.nuvio.app.core.ui.keyLayer
+import com.nuvio.app.core.ui.navigationKey
+import com.nuvio.app.core.ui.requestFocusLogged
+import com.nuvio.app.features.collection.Collection
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.home.HomeCatalogSection
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.WatchedContentFilter
+import com.nuvio.app.features.home.shelves.Shelf
+import com.nuvio.app.features.home.shelves.ShelfArtLights
+import com.nuvio.app.features.home.shelves.ShelfArtSets
+import com.nuvio.app.features.home.shelves.ShelfBackdropGrids
+import com.nuvio.app.features.home.shelves.ShelfCard
+import com.nuvio.app.features.home.shelves.ShelfEveningRules
+import com.nuvio.app.features.home.shelves.ShelfExtrasRepository
+import com.nuvio.app.features.home.shelves.ShelfFolderItems
+import com.nuvio.app.features.home.shelves.ShelfFrameRules
+import com.nuvio.app.features.home.shelves.ShelfHomeMemory
+import com.nuvio.app.features.home.shelves.ShelfHomeModel
+import com.nuvio.app.features.home.shelves.ShelfHomeRules
+import com.nuvio.app.features.home.shelves.ShelfInfoActions
+import com.nuvio.app.features.home.shelves.ShelfInfoRules
+import com.nuvio.app.features.home.shelves.ShelfMixRepository
+import com.nuvio.app.features.home.shelves.ShelfMixRules
+import com.nuvio.app.features.home.shelves.ShelfSnapshotRequest
+import com.nuvio.app.features.home.shelves.ShelfSnapshots
+import com.nuvio.app.features.home.shelves.ShelfSource
+import com.nuvio.app.features.home.shelves.ShelfTab
+import com.nuvio.app.features.home.shelves.ShelfTabKind
+import com.nuvio.app.features.home.shelves.ShelfThemeTune
+import com.nuvio.app.features.home.shelves.ShelfTime
+import com.nuvio.app.features.home.shelves.ShelfToneArea
+import com.nuvio.app.features.home.shelves.ShelfToneRules
+import com.nuvio.app.features.home.shelves.ShelfTransitionCover
+import com.nuvio.app.features.home.shelves.ShelfViewMode
+import com.nuvio.app.features.home.shelves.fanartUrl
+import com.nuvio.app.features.home.shelves.posterUrl
+import com.nuvio.app.features.home.shelves.rasterize
+import com.nuvio.app.features.home.shelves.rememberShelfAccent
+import com.nuvio.app.features.home.shelves.rememberShelfArt
+import com.nuvio.app.features.home.shelves.rememberShelfFolderItems
+import com.nuvio.app.features.home.shelves.shelfCardsFor
+import com.nuvio.app.features.home.shelves.stableId
+import com.nuvio.app.features.home.shelves.title
+import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.library.toMetaPreview
+import com.nuvio.app.features.navbar.NavBarEntry
+import com.nuvio.app.features.navbar.NavBarNavigation
+import com.nuvio.app.features.navbar.rememberNavBarEntries
+import com.nuvio.app.features.panelring.PanelRingController
+import com.nuvio.app.features.panelring.PanelRingSlot
+import com.nuvio.app.features.remote.RemoteShelfHome
+import com.nuvio.app.features.remote.RemoteShelfHomeAction
+import com.nuvio.app.features.remote.RemoteShelfHomeRules
+import com.nuvio.app.features.remote.RemoteShelfHomeScreen
+import com.nuvio.app.features.tonight.TonightClock
+import com.nuvio.app.features.tonight.TonightSettingsRepository
+import com.nuvio.app.features.tonight.clockLabel
+import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/*
+ * fork:fanart-look - the home of the new look (Nick, Dec 22 2026). Three places on one screen, over one art layer:
+ *  - Menu: Films / Series / Live TV … on one line, the art changing with the word;
+ *  - Browse: one row of titles as List, Strip, Grid or Billboard. Up/Down goes through the titles and Left/Right to the
+ *    next row (Strip and Grid, which run sideways, change row with Up/Down);
+ *  - Page: a title's own page, with one action in focus.
+ * It draws from exactly what the Shelf home draws from, and leaves for Nuvio's own pages through the same callbacks.
+ * One focusable root owns every key, as the Shelf home's does.
+ */
+
+internal enum class FanartPlace { Menu, Browse, Page }
+
+/** Where the user was, for the session: leaving for a page or the player and coming back changes nothing. */
+internal object FanartMemory {
+    var place = FanartPlace.Menu
+    var word = FanartWord.Films
+    var kind = FanartKind.Films
+    val rowByKind = HashMap<FanartKind, String>()
+
+    /** The title in focus in each row, by kind and row key. */
+    val cardByRow = HashMap<String, Int>()
+
+    fun rowId(kind: FanartKind, key: String?) = "${kind.name}|${key.orEmpty()}"
+}
+
+private data class BrowseFrame(
+    val rowId: String,
+    val view: FanartView,
+    val row: Int,
+    val cards: List<ShelfCard>,
+    val rows: List<FanartRow>,
+    val index: Int,
+    val loading: Boolean,
+)
+
+/** The areas that carry words, for the dimming: the middle line, the list's column, the clock and the foot. */
+private val MenuAreas = listOf(ShelfToneArea(0f, 0.42f, 1f, 0.58f, 0f), ShelfToneRules.CLOCK)
+private val ListAreas = listOf(
+    ShelfToneArea(0.05f, 0.05f, 0.6f, 0.95f, 0f),
+    ShelfToneArea(0.6f, 0.86f, 0.98f, 0.97f, 0f),
+    ShelfToneRules.CLOCK,
+)
+
+private val FanartKeys = setOf(
+    Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown,
+    Key.I, Key.V, Key.Menu,
+)
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun FanartHome(
+    model: ShelfHomeModel,
+    sections: Map<String, HomeCatalogSection>,
+    collections: Map<String, Collection>,
+    continueWatching: List<ContinueWatchingItem>,
+    upNext: List<ContinueWatchingItem>,
+    upcoming: List<ContinueWatchingItem>,
+    modifier: Modifier = Modifier,
+    onPosterClick: ((MetaPreview) -> Unit)? = null,
+    onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
+    onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
+    onLoadMoreCatalog: ((HomeCatalogSection) -> Unit)? = null,
+    actions: ShelfInfoActions = ShelfInfoActions(),
+    /** Opens another part of the app; the default goes the way a click on its bar entry does. */
+    onWord: (FanartWord) -> Unit = ::openFanartWord,
+) {
+    remember {
+        TonightSettingsRepository.ensureLoaded()
+        ShelfMixRepository.ensureLoaded()
+        ShelfExtrasRepository.ensureLoaded()
+        FanartSettingsRepository.ensureLoaded()
+    }
+    val settings by FanartSettingsRepository.state.collectAsStateWithLifecycle()
+    val extras by ShelfExtrasRepository.state.collectAsStateWithLifecycle()
+    val tonight by TonightSettingsRepository.state.collectAsStateWithLifecycle()
+    val mixes by ShelfMixRepository.mixes.collectAsStateWithLifecycle()
+    val library by LibraryRepository.uiState.collectAsStateWithLifecycle()
+    val watched by WatchedRepository.uiState.collectAsStateWithLifecycle()
+    val watchedFilter = remember(watched.items) { WatchedContentFilter.forHistory(watched.items) }
+    val palette = if (settings.light) FanartPalette.Day else FanartPalette.Oled
+    val covered = LocalScreenCovered.current
+
+    var nowMinute by remember { mutableIntStateOf(TonightClock.now().minuteOfDay) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(10_000)
+            nowMinute = TonightClock.now().minuteOfDay
+        }
+    }
+
+    // ---- Where we are. ----
+    val words = FanartRules.words(rememberNavBarEntries())
+    var place by remember { mutableStateOf(FanartMemory.place) }
+    var word by remember { mutableStateOf(FanartMemory.word) }
+    var kind by remember { mutableStateOf(FanartMemory.kind) }
+    var rowKey by remember { mutableStateOf(FanartMemory.rowByKind[FanartMemory.kind]) }
+    val cardByRow = remember { mutableStateMapOf<String, Int>().apply { putAll(FanartMemory.cardByRow) } }
+    val wordIndex = words.indexOf(word).coerceAtLeast(0)
+    var action by remember { mutableIntStateOf(0) }
+
+    fun goPlace(to: FanartPlace) {
+        place = to
+        FanartMemory.place = to
+    }
+    fun setWord(i: Int) {
+        word = words[FanartRules.wrap(i, words.size)]
+        FanartMemory.word = word
+    }
+
+    // ---- The rows: Home's own, one kind at a time. ----
+    val librarySection = remember(library.items) { FanartRules.librarySection(library.items.map { it.toMetaPreview() }) }
+    val allSections = remember(sections, librarySection) {
+        if (librarySection == null) sections else sections + (FanartRules.LIBRARY_KEY to librarySection)
+    }
+    val homeKeys = remember(model) {
+        model.tab(ShelfHomeRules.HOME_TAB)?.shelves.orEmpty().mapNotNull { (it.source as? ShelfSource.Catalog)?.sectionKey }
+    }
+    fun mixItems(id: String): List<MetaPreview> = mixes.firstOrNull { it.id == id }?.let {
+        ShelfMixRules.build(it, sections, { m -> watchedFilter.isWatched(m.type, m.id) }, nowMinute, tonight.bedMinuteOfDay)
+    }.orEmpty()
+    fun eveningItems(): List<MetaPreview> =
+        ShelfEveningRules.build(sections, homeKeys, { m -> watchedFilter.isWatched(m.type, m.id) }, nowMinute, tonight.bedMinuteOfDay)
+
+    /** A row's cards from what is loaded, both kinds. Loads nothing. */
+    fun loadedCards(shelf: Shelf, folder: List<MetaPreview>? = null): List<ShelfCard> {
+        val source = shelf.source
+        return shelfCardsFor(
+            shelf, allSections, collections, continueWatching, upNext, upcoming,
+            folderItems = (source as? ShelfSource.CollectionFolder)?.let { folder ?: ShelfFolderItems.flow(it.collectionId, it.folderId).value.items },
+            mixItems = (source as? ShelfSource.Mix)?.let { mixItems(it.mixId) },
+            eveningItems = if (source == ShelfSource.Evening) eveningItems() else null,
+        )
+    }
+
+    // The minute only matters to the rows cut to fit before bed.
+    val rowMinute = if (model.tabs.any { t -> t.shelves.any { it.source is ShelfSource.Mix || it.source == ShelfSource.Evening } }) nowMinute else 0
+    val rowsOf = remember(model, allSections, collections, continueWatching, upNext, upcoming, mixes, watchedFilter, rowMinute, tonight.bedMinuteOfDay, rowKey) {
+        FanartKind.entries.associateWith { k ->
+            FanartRules.rows(model, k, librarySection != null, keep = rowKey.takeIf { k == kind }) { loadedCards(it) }
+        }
+    }
+    val rows = rowsOf[kind].orEmpty()
+    val rowIndex = rows.indexOfFirst { it.key == rowKey }.coerceAtLeast(0)
+    val shelf = rows.getOrNull(rowIndex)
+    val rowId = FanartMemory.rowId(kind, shelf?.key)
+    // A folder's titles load only while it is the row in focus.
+    val folderSource = shelf?.source as? ShelfSource.CollectionFolder
+    val folder = folderSource?.let { rememberShelfFolderItems(it.collectionId, it.folderId) }
+    val cards = remember(shelf, kind, allSections, collections, continueWatching, upNext, upcoming, folder?.items, mixes, watchedFilter, rowMinute, tonight.bedMinuteOfDay) {
+        shelf?.let { FanartRules.cardsOf(kind, loadedCards(it, folder?.items)) }.orEmpty()
+    }
+    val index = FanartRules.clamp(cardByRow[rowId] ?: 0, cards.size)
+    val card = cards.getOrNull(index)
+
+    fun setIndex(i: Int) {
+        cardByRow[rowId] = i
+        FanartMemory.cardByRow[rowId] = i
+    }
+    fun goRow(key: String?) {
+        rowKey = key
+        if (key != null) FanartMemory.rowByKind[kind] = key
+    }
+    fun enterKind(k: FanartKind) {
+        kind = k
+        FanartMemory.kind = k
+        // Always on Continue watching when it is there: it is what the sofa wants first.
+        rowKey = rowsOf[k].orEmpty().firstOrNull()?.key
+        rowKey?.let { FanartMemory.rowByKind[k] = it }
+        goPlace(FanartPlace.Browse)
+    }
+
+    // ---- Paging: the row in focus only. A row that keeps answering with nothing of this kind is left after a few tries. ----
+    val loadMore by rememberUpdatedState(onLoadMoreCatalog)
+    val section = (shelf?.source as? ShelfSource.Catalog)?.let { sections[it.sectionKey] }
+    val tries = remember(rowId) { mutableMapOf<Any, Int>() }
+    LaunchedEffect(rowId, place, index, cards.size, section?.items?.size, section?.isLoadingMore, folder?.isLoadingMore, sections) {
+        if (place == FanartPlace.Menu || shelf == null || !ShelfFrameRules.nearEnd(index, cards.size)) return@LaunchedEffect
+        val asked = tries[cards.size] ?: 0
+        if (asked >= MAX_TRIES) return@LaunchedEffect
+        fun ask(more: () -> Unit) {
+            tries[cards.size] = asked + 1
+            more()
+        }
+        when (val source = shelf.source) {
+            is ShelfSource.Catalog -> if (section != null && section.nextSkip != null && !section.isLoadingMore) ask { loadMore?.invoke(section) }
+            is ShelfSource.CollectionFolder -> if (folder != null && folder.canLoadMore && !folder.isLoadingMore) ask { folder.loadMore() }
+            is ShelfSource.Mix -> mixes.firstOrNull { it.id == source.mixId }?.let { m ->
+                val pages = tries.filterKeys { it is String }.mapKeys { it.key as String }
+                ShelfMixRules.needsMore(m, mixItems(m.id), sections, pages, target = index + 7, maxPages = 50).forEach { key ->
+                    sections[key]?.let { tries[key] = (tries[key] ?: 0) + 1; loadMore?.invoke(it) }
+                }
+            }
+            ShelfSource.Evening -> {
+                val pages = tries.filterKeys { it is String }.mapKeys { it.key as String }
+                ShelfEveningRules.needsMore(eveningItems(), sections, homeKeys, pages, target = index + 7, maxPages = 50).forEach { key ->
+                    sections[key]?.let { tries[key] = (tries[key] ?: 0) + 1; loadMore?.invoke(it) }
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    // ---- The gallery: nothing pressed for a while, so the words go and the art drifts. ----
+    var idle by remember { mutableStateOf(false) }
+    var input by remember { mutableIntStateOf(0) }
+    val canIdle = !covered && place != FanartPlace.Page
+    LaunchedEffect(input, canIdle, idle) {
+        if (!canIdle) {
+            idle = false
+            return@LaunchedEffect
+        }
+        if (idle) return@LaunchedEffect
+        delay(FanartMotion.IDLE_AFTER_MS)
+        idle = true
+    }
+    fun wake() {
+        idle = false
+        input++
+    }
+    val galleryStep by rememberUpdatedState<() -> Unit>({ if (place == FanartPlace.Browse) setIndex(ShelfFrameRules.galleryNext(index, cards.size)) })
+    LaunchedEffect(idle) {
+        while (idle) {
+            delay(FanartMotion.GALLERY_STEP_MS)
+            galleryStep()
+        }
+    }
+
+    // ---- The art. ----
+    // The Home line's: something of what the word opens, a new one every few seconds and for each word.
+    val pool = remember(rowsOf) {
+        rowsOf.mapValues { (k, list) ->
+            list.asSequence().take(8).flatMap { FanartRules.cardsOf(k, loadedCards(it)).asSequence().take(6) }
+                .filter { it.fanartUrl() != null }.distinctBy { it.fanartUrl() }.take(24).toList()
+        }
+    }
+    var menuTurn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(place, word) {
+        while (place == FanartPlace.Menu) {
+            delay(FanartMotion.MENU_ART_MS)
+            menuTurn++
+        }
+    }
+    val menuCard = remember(pool, word, menuTurn) {
+        val own = word.kind?.let { pool[it] }.orEmpty().ifEmpty { pool.values.flatten() }
+        // Films and Series open on their newest; the rest take turns further along, so each word has its own picture.
+        if (word.kind != null) own.getOrNull(FanartRules.wrap(menuTurn, own.size))
+        else own.getOrNull(FanartRules.wrap(own.size / 2 + word.ordinal * 3 + menuTurn, own.size))
+    }
+    val wantedCard = if (place == FanartPlace.Menu) menuCard else card
+    var artCard by remember { mutableStateOf<ShelfCard?>(null) }
+    LaunchedEffect(wantedCard?.stableId()) {
+        val next = wantedCard ?: return@LaunchedEffect
+        if (artCard != null) delay(FanartMotion.ART_WAIT_MS)
+        artCard = next
+    }
+    val art = rememberShelfArt(artCard, enabled = extras.textlessArt)
+    val picture = art.backdrop?.let { FanartPicture(it) } ?: artCard?.posterUrl()?.let { FanartPicture(it, blurred = true) }
+    LaunchedEffect(artCard?.stableId(), place) {
+        // The next title's pictures are looked up ahead, so moving on is quick.
+        if (extras.textlessArt && place != FanartPlace.Menu) cards.getOrNull(index + 1)?.let { runCatching { ShelfArtSets.load(it) } }
+    }
+    val drift = remember { Animatable(0f) }
+    LaunchedEffect(idle) {
+        if (idle) {
+            drift.animateTo(1f, infiniteRepeatable(tween(FanartMotion.DRIFT_MS, easing = FanartMotion.Ease), RepeatMode.Reverse))
+        } else {
+            drift.animateTo(0f, tween(1_200, easing = FanartMotion.Ease))
+        }
+    }
+
+    // ---- The title's full record: length, rating and story, where the catalog did not say. ----
+    var record by remember { mutableStateOf<Pair<String, MetaDetails>?>(null) }
+    LaunchedEffect(artCard?.stableId(), place == FanartPlace.Menu) {
+        val of = artCard ?: return@LaunchedEffect
+        if (place == FanartPlace.Menu) return@LaunchedEffect
+        val (type, id) = ShelfInfoRules.detailsKey(of) ?: return@LaunchedEffect
+        MetaDetailsRepository.peekAny(type, id)?.let { record = of.stableId() to it }
+        delay(RECORD_WAIT_MS)
+        val full = try {
+            MetaDetailsRepository.fetchHeroSummary(type = type, id = id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            null
+        }
+        if (full != null) record = of.stableId() to full
+    }
+    val details = record?.takeIf { it.first == card?.stableId() }?.second
+    val facts = FanartRules.facts(card, details?.releaseInfo, details?.runtime)
+    val minutes = FanartRules.minutesToEnd(card, details?.runtime)
+    val ends = minutes?.let { clockLabel(ShelfTime.endsAt(nowMinute, it)) }
+    val story = when (card) {
+        is ShelfCard.Meta -> card.item.description?.takeIf { it.isNotBlank() } ?: details?.description
+        is ShelfCard.Progress -> card.item.pauseDescription?.takeIf { it.isNotBlank() } ?: details?.description
+        else -> null
+    }?.trim()
+
+    // ---- The words over the art stay readable: the art is darkened only as far as its bright parts need. ----
+    val context = LocalPlatformContext.current
+    var level by remember { mutableStateOf<Float?>(null) }
+    val areas = if (place == FanartPlace.Menu) MenuAreas else ListAreas
+    LaunchedEffect(picture?.url, areas) {
+        val url = picture?.url ?: return@LaunchedEffect
+        val grid = ShelfBackdropGrids.cached(url) ?: ShelfBackdropGrids.load(context, url)
+        level = grid?.let { g -> areas.mapNotNull { ShelfToneRules.level(g, it, 1920f, 1080f) }.maxOrNull() }
+    }
+    val bright = when {
+        idle -> 1f
+        place == FanartPlace.Page -> PAGE_BRIGHTNESS
+        else -> FanartRules.brightness(level, settings.brightness)
+    }
+    val brightness by animateFloatAsState(bright, tween(if (idle) FanartMotion.IDLE_FADE_MS else 600), label = "fanartBrightness")
+
+    val accent by rememberShelfAccent(art.current, enabled = true, fallback = FanartInk.Accent)
+    LaunchedEffect(extras.artLights && !covered, accent) {
+        if (extras.artLights && !covered) ShelfArtLights.show(accent) else ShelfArtLights.release()
+    }
+    DisposableEffect(Unit) { onDispose { ShelfArtLights.release() } }
+    ShelfThemeTune(card = artCard, active = extras.themeTunes && place != FanartPlace.Menu && !covered)
+
+    // ---- Leaving for a title's full page: the same hand-off the Shelf home makes, so there is no black frame. ----
+    val artLayer = rememberGraphicsLayer()
+    val homeLayer = rememberGraphicsLayer()
+    val scope = rememberCoroutineScope()
+    val snapshot = remember { ShelfSnapshotRequest() }
+    var leaving by remember { mutableStateOf(false) }
+    SideEffect { ShelfHomeMemory.shownArt = (artCard as? ShelfCard.Meta)?.let { it.item.id to art.backdrop } }
+    fun openDetails(of: ShelfCard) {
+        val item = when (of) {
+            is ShelfCard.Meta -> of.item
+            is ShelfCard.Progress -> of.item.run { MetaPreview(id = parentMetaId, type = parentMetaType, name = title, poster = poster, banner = background, logo = logo) }
+            is ShelfCard.Folder -> {
+                onFolderClick?.invoke(of.collectionId, of.folder.id)
+                return
+            }
+        }
+        if (leaving) return
+        leaving = true
+        ShelfHomeMemory.detailsFrom = Triple(item.type, item.id, shelf?.title.orEmpty())
+        ShelfHomeMemory.detailsArt = ShelfHomeMemory.shownArt?.takeIf { it.first == item.id }
+        ShelfHomeMemory.detailsLogo = null
+        ShelfHomeMemory.detailsCard = of as? ShelfCard.Meta ?: ShelfCard.Meta(item)
+        scope.launch {
+            val request = CompletableDeferred<ShelfSnapshots>()
+            snapshot.pending = request
+            snapshot.serial++
+            val shots = withTimeoutOrNull(ShelfSnapshotRequest.WAIT_MS) { request.await() }
+            snapshot.pending = null
+            ShelfHomeMemory.detailsSnapshot = shots?.art?.let { item.id to it }
+            val whole = shots?.whole
+            val bounds = ShelfHomeMemory.homeBounds
+            if (whole != null && bounds != null) ShelfTransitionCover.show(whole, bounds)
+            leaving = false
+            onPosterClick?.invoke(item)
+        }
+    }
+
+    // ---- What OK does. ----
+    val pageActions = remember(card?.stableId(), actions.play != null, actions.trailer != null, actions.addToList != null) {
+        val titled = card != null && ShelfInfoRules.detailsKey(card) != null
+        buildList {
+            if (actions.play != null) add(FanartAction.Play)
+            if (titled) add(FanartAction.Details)
+            if (titled && actions.trailer != null) add(FanartAction.Trailer)
+            if (titled && actions.addToList != null) add(FanartAction.Keep)
+        }
+    }
+    val actionIndex = FanartRules.wrap(action, pageActions.size)
+    fun actionLabel(a: FanartAction?): String = when (a) {
+        // A series card's Play is its page, where the episodes are.
+        FanartAction.Play -> when {
+            card is ShelfCard.Progress && card.item.resumePositionMs > 0L -> "Resume"
+            card != null && card !is ShelfCard.Progress && FanartRules.kindOf(card) == FanartKind.Series -> "Episodes"
+            else -> "Play"
+        }
+        FanartAction.Trailer -> "Trailer"
+        FanartAction.Details -> "Details"
+        FanartAction.Keep -> if (card != null && actions.inList(card)) "In your library" else "Add to library"
+        null -> ""
+    }
+    fun openPage() {
+        val of = card ?: return
+        if (of is ShelfCard.Folder) {
+            openDetails(of)
+            return
+        }
+        action = 0
+        goPlace(FanartPlace.Page)
+    }
+    fun openCard(of: ShelfCard) {
+        // Something started is played at once; anything else shows its page first.
+        if (of is ShelfCard.Progress) onContinueWatchingClick?.invoke(of.item) else openPage()
+    }
+    fun longPress(of: ShelfCard) {
+        when (of) {
+            is ShelfCard.Meta -> onPosterLongClick?.invoke(of.item)
+            is ShelfCard.Progress -> onContinueWatchingLongPress?.invoke(of.item)
+            is ShelfCard.Folder -> Unit
+        }
+    }
+    fun act() {
+        val of = card ?: return
+        when (pageActions.getOrNull(actionIndex)) {
+            FanartAction.Play ->
+                if (of is ShelfCard.Meta && FanartRules.kindOf(of) == FanartKind.Series) openDetails(of) else actions.play?.invoke(of)
+            FanartAction.Trailer -> actions.trailer?.invoke(of)
+            FanartAction.Details -> openDetails(of)
+            FanartAction.Keep -> actions.addToList?.invoke(of)
+            null -> Unit
+        }
+    }
+    fun openWord(w: FanartWord) {
+        val k = w.kind
+        if (k != null) enterKind(k) else onWord(w)
+    }
+
+    var toast by remember { mutableStateOf("") }
+    var toastTurn by remember { mutableIntStateOf(0) }
+    var toastUp by remember { mutableStateOf(false) }
+    LaunchedEffect(toastTurn) {
+        if (toastTurn == 0) return@LaunchedEffect
+        toastUp = true
+        delay(FanartMotion.TOAST_MS)
+        toastUp = false
+    }
+    fun nextView() {
+        val next = FanartView.entries[FanartRules.wrap(settings.view.ordinal + 1, FanartView.entries.size)]
+        FanartSettingsRepository.setView(next)
+        toast = next.label
+        toastTurn++
+    }
+    fun changeRow(delta: Int) {
+        if (rows.size > 1) goRow(rows[FanartRules.wrap(rowIndex + delta, rows.size)].key)
+    }
+    fun moveCard(delta: Int) = setIndex(FanartRules.clamp(index + delta, cards.size))
+
+    fun arrows(dx: Int, dy: Int) {
+        when (place) {
+            FanartPlace.Menu -> if (dx != 0) setWord(wordIndex + dx) else if (dy > 0) openWord(word)
+            FanartPlace.Page -> if (dx != 0) action = actionIndex + dx else moveCard(dy).also { action = 0 }
+            FanartPlace.Browse -> when (settings.view) {
+                FanartView.List, FanartView.Billboard -> if (dy != 0) moveCard(dy) else changeRow(dx)
+                FanartView.Strip -> if (dx != 0) moveCard(dx) else changeRow(dy)
+                FanartView.Grid -> {
+                    val to = FanartRules.gridMove(index, dx, dy, cards.size)
+                    if (to != null) setIndex(to) else changeRow(dy)
+                }
+            }
+        }
+    }
+    fun back(): Boolean = when (place) {
+        FanartPlace.Page -> true.also { goPlace(FanartPlace.Browse) }
+        FanartPlace.Browse -> true.also {
+            setWord(words.indexOfFirst { it.kind == kind }.coerceAtLeast(0))
+            goPlace(FanartPlace.Menu)
+        }
+        FanartPlace.Menu -> false
+    }
+
+    // ---- Keys. ----
+    val root = remember { FocusRequester() }
+    var enterAt by remember { mutableStateOf(0L) }
+    var held by remember { mutableStateOf(false) }
+    var backDown by remember { mutableStateOf(false) }
+    var swallowUp by remember { mutableStateOf<Key?>(null) }
+    fun enter() {
+        when (place) {
+            FanartPlace.Menu -> openWord(word)
+            FanartPlace.Browse -> card?.let(::openCard)
+            FanartPlace.Page -> act()
+        }
+    }
+    fun hold() {
+        if (place == FanartPlace.Browse) openPage() else if (place == FanartPlace.Page) card?.let(::longPress)
+    }
+    fun onKey(event: KeyEvent): Boolean {
+        val nav = event.navigationKey()
+        val down = event.type == KeyEventType.KeyDown
+        if (idle) {
+            // Any key only wakes the screen.
+            if (down) {
+                wake()
+                swallowUp = event.key
+            }
+            return true
+        }
+        input++
+        if (!down && swallowUp == event.key) {
+            swallowUp = null
+            return true
+        }
+        if (event.key == Key.Back || nav == Key.Backspace || nav == Key.Escape) {
+            if (down) {
+                // From the Home line Back is the app's own.
+                if (place == FanartPlace.Menu) return false
+                backDown = true
+            } else if (backDown) {
+                backDown = false
+                back()
+            } else {
+                return false
+            }
+            return true
+        }
+        if (nav == Key.Enter || nav == Key.NumPadEnter) {
+            val now = System.currentTimeMillis()
+            if (down) {
+                if (enterAt == 0L) {
+                    enterAt = now
+                    held = false
+                } else if (!held && now - enterAt >= FanartMotion.HOLD_MS) {
+                    held = true
+                    hold()
+                }
+            } else if (enterAt != 0L) {
+                val long = now - enterAt >= FanartMotion.HOLD_MS
+                enterAt = 0L
+                if (!held) if (long && place != FanartPlace.Menu) hold() else enter()
+            }
+            return true
+        }
+        if (event.isCtrlPressed || event.isAltPressed || event.isMetaPressed || nav !in FanartKeys) return false
+        if (!down) return true
+        when (nav) {
+            Key.DirectionLeft -> arrows(-1, 0)
+            Key.DirectionRight -> arrows(1, 0)
+            Key.DirectionUp -> arrows(0, -1)
+            Key.DirectionDown -> arrows(0, 1)
+            Key.I -> if (place == FanartPlace.Browse) openPage()
+            else -> if (place == FanartPlace.Browse) nextView()
+        }
+        return true
+    }
+
+    // ---- The phone's mirror (RemoteShelfHome): the two lists are its tabs. ----
+    val phoneScreen = remember(rowsOf, kind, rowIndex, cards, index, picture, nowMinute, covered, place == FanartPlace.Page) {
+        if (covered) null else RemoteShelfHomeRules.screen(
+            mode = if (place == FanartPlace.Page) RemoteShelfHomeScreen.INFO else RemoteShelfHomeScreen.BROWSE,
+            tabs = FanartKind.entries.map { ShelfTab(it.name, it.title, ShelfTabKind.Home, rowsOf[it].orEmpty()) },
+            tab = ShelfTab(kind.name, kind.title, ShelfTabKind.Home, rows),
+            rowIndex = rowIndex,
+            cards = cards,
+            cardIndex = index,
+            viewMode = ShelfViewMode.Posters,
+            artUrl = picture?.url,
+            nowMinute = nowMinute,
+        )
+    }
+    LaunchedEffect(phoneScreen) { RemoteShelfHome.publish(phoneScreen) }
+    DisposableEffect(Unit) { onDispose { RemoteShelfHome.publish(null) } }
+    // A lambda through rememberUpdatedState, never a reference to a local fun (see ShelfHome.phoneAction).
+    val onPhone by rememberUpdatedState<(RemoteShelfHomeAction) -> Unit>({ asked ->
+        wake()
+        if (place == FanartPlace.Menu) {
+            if (rowKey == null) rowKey = rows.firstOrNull()?.key
+            goPlace(FanartPlace.Browse)
+        }
+        fun named(i: Int?, title: String?): ShelfCard? {
+            val at = RemoteShelfHomeRules.target(cards.map { it.title() }, index, i, title) ?: return null
+            setIndex(at)
+            return cards[at]
+        }
+        when (asked) {
+            is RemoteShelfHomeAction.Move -> moveCard(asked.delta)
+            is RemoteShelfHomeAction.Pick -> if (asked.index in cards.indices) setIndex(asked.index)
+            is RemoteShelfHomeAction.Row -> changeRow(asked.delta)
+            is RemoteShelfHomeAction.Play -> named(asked.index, asked.title)?.let { of ->
+                if (of is ShelfCard.Progress) onContinueWatchingClick?.invoke(of.item) else openDetails(of)
+            }
+            is RemoteShelfHomeAction.Info -> named(asked.index, asked.title)?.let { of ->
+                if (of is ShelfCard.Folder) openDetails(of) else {
+                    action = 0
+                    goPlace(FanartPlace.Page)
+                }
+            }
+            RemoteShelfHomeAction.View -> nextView()
+            RemoteShelfHomeAction.Shelves -> goPlace(FanartPlace.Menu)
+            is RemoteShelfHomeAction.PickShelf -> FanartKind.entries.firstOrNull { it.name == asked.tabId }?.let { k ->
+                kind = k
+                FanartMemory.kind = k
+                goRow(asked.shelfKey)
+                goPlace(FanartPlace.Browse)
+            }
+        }
+    })
+    LaunchedEffect(Unit) { RemoteShelfHome.actions.collect { onPhone(it) } }
+
+    // ---- Drawing. ----
+    val flat = place == FanartPlace.Browse && settings.view != FanartView.List && !idle
+    @Composable
+    fun fade(on: Boolean, label: String): Float {
+        val ms = if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS
+        return animateFloatAsState(if (on) 1f else 0f, tween(ms, easing = LinearEasing), label = label).value
+    }
+    val menuAlpha = fade(place == FanartPlace.Menu && !idle, "fanartMenu")
+    val browseAlpha = fade(place == FanartPlace.Browse && !idle, "fanartBrowse")
+    val pageAlpha = fade(place == FanartPlace.Page, "fanartPage")
+    val flatAlpha = fade(flat, "fanartFlat")
+    val idleAlpha = fade(idle, "fanartIdle")
+    val toastAlpha = fade(toastUp && !idle, "fanartToast")
+
+    var wheel by remember { mutableStateOf(0f) }
+    var pointer by remember { mutableStateOf<Offset?>(null) }
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .onGloballyPositioned { ShelfHomeMemory.homeBounds = it.boundsInWindow() }
+            .drawWithContent {
+                val wanted = snapshot.serial
+                homeLayer.record { this@drawWithContent.drawContent() }
+                drawLayer(homeLayer)
+                val pending = snapshot.pending
+                if (wanted > 0 && pending != null && !pending.isCompleted) {
+                    pending.complete(ShelfSnapshots(art = rasterize(artLayer), whole = rasterize(homeLayer)))
+                }
+            }
+            .background(FanartInk.Dark)
+            .keyLayer("FanartHome", active = true) { root.requestFocusLogged() }
+            .focusGroup()
+            .focusRequester(root)
+            .onPreviewKeyEvent(::onKey)
+            .onKeyEvent { it.key == Key.Enter || it.key == Key.NumPadEnter }
+            .focusable()
+            .onPointerEvent(PointerEventType.Move, PointerEventPass.Initial) { event ->
+                val at = event.changes.firstOrNull()?.position ?: return@onPointerEvent
+                val before = pointer
+                pointer = at
+                // Compose also sends a move when the layout under a still pointer changes.
+                if (before != null && (abs(at.x - before.x) > 2f || abs(at.y - before.y) > 2f)) wake()
+            }
+            .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { event ->
+                if (idle) event.changes.forEach { it.consume() }
+                wake()
+                root.requestFocusLogged()
+            }
+            .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Main) { event ->
+                val was = idle
+                wake()
+                if (was) return@onPointerEvent
+                wheel += event.changes.sumOf { (it.scrollDelta.y + it.scrollDelta.x).toDouble() }.toFloat()
+                if (abs(wheel) >= 1f) {
+                    val step = if (wheel > 0) 1 else -1
+                    wheel = 0f
+                    if (place == FanartPlace.Menu) setWord(wordIndex + step) else moveCard(step)
+                }
+            },
+    ) {
+        // The whole look is drawn on a 1920-wide page, whatever the screen's own scale.
+        val density = LocalDensity.current
+        val unit = with(density) { maxWidth.toPx() } / 1920f
+        if (unit <= 0f) return@BoxWithConstraints
+        val height: Dp = (with(density) { maxHeight.toPx() } / unit).dp
+        CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
+            Box(Modifier.size(1920.dp, height).clipToBounds()) {
+                Box(
+                    Modifier.fillMaxSize().drawWithContent {
+                        artLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(artLayer)
+                    },
+                ) {
+                    FanartArt(picture, Modifier.fillMaxSize(), { drift.value }) { url, painter -> ShelfHomeMemory.shownArtPainter = url to painter }
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - brightness }.background(FanartInk.Dark))
+                }
+                if (flatAlpha > 0f) Box(Modifier.fillMaxSize().alpha(flatAlpha).background(palette.page))
+
+                if (browseAlpha > 0f) {
+                    val listRows = remember(cards, facts, index) {
+                        cards.mapIndexed { i, c -> FanartRow(c.stableId(), c.title(), if (i == index) facts else FanartRules.facts(c)) }
+                    }
+                    val frame = BrowseFrame(rowId, settings.view, rowIndex, cards, listRows, index, folder?.isLoading == true)
+                    AnimatedContent(
+                        targetState = frame,
+                        contentKey = { it.rowId to it.view },
+                        transitionSpec = {
+                            // The next row comes in from the side the key points to.
+                            val sideways = initialState.view == targetState.view && initialState.rowId != targetState.rowId
+                            val step = targetState.row - initialState.row
+                            val from = if (step == 1 || step < -1) 1 else -1
+                            val fade = tween<Float>(FanartMotion.FADE_MS, easing = LinearEasing)
+                            val slide = tween<androidx.compose.ui.unit.IntOffset>(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)
+                            val by = if (sideways) SLIDE else 0
+                            (fadeIn(fade) + slideInHorizontally(slide) { (by * unit).toInt() * from })
+                                .togetherWith(fadeOut(fade) + slideOutHorizontally(slide) { -(by * unit).toInt() * from })
+                        },
+                        modifier = Modifier.fillMaxSize().alpha(browseAlpha),
+                        label = "fanartBrowseRow",
+                    ) { shown ->
+                        val position = rememberFanartPosition(shown.index, shown.rowId)
+                        fun tap(i: Int) {
+                            if (i !in cards.indices) return
+                            if (i == index) openCard(cards[i]) else setIndex(i)
+                        }
+                        fun menu(i: Int) {
+                            cards.getOrNull(i)?.let(::longPress)
+                        }
+                        Box(Modifier.fillMaxSize()) {
+                            when {
+                                shown.cards.isEmpty() -> FanartText(
+                                    if (shown.loading) "Loading" else "No ${kind.title.lowercase()} here yet",
+                                    52, FontWeight.ExtraLight, if (shown.view == FanartView.List) FanartInk.Light else palette.text,
+                                    Modifier.align(Alignment.Center),
+                                )
+                                shown.view == FanartView.List -> FanartList(shown.rows, position, { tap(it) }, { menu(it) }, Modifier.fillMaxSize())
+                                shown.view == FanartView.Strip -> FanartStrip(shown.cards, position, palette, { tap(it) }, { menu(it) }, Modifier.fillMaxSize())
+                                shown.view == FanartView.Grid -> FanartGrid(shown.cards, shown.index, shown.rowId, height, { tap(it) }, { menu(it) })
+                                else -> FanartBillboard(
+                                    shown.cards.getOrNull(shown.index), picture, if (palette.light) palette.text else accent, palette, height,
+                                    facts, story, { drift.value }, onTap = { tap(shown.index) },
+                                )
+                            }
+                        }
+                    }
+                    val ink = if (flat) palette.text else FanartInk.Light
+                    val lift = !flat
+                    Box(Modifier.fillMaxSize().alpha(browseAlpha)) {
+                        // Where we are, top left: "Films / Continue watching"; the grid names its title there instead.
+                        Row(Modifier.offset(60.dp, 58.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (settings.view == FanartView.Grid && card != null) {
+                                Box(Modifier.size(6.dp, 52.dp).background(FanartInk.Accent))
+                                FanartText(card.title(), 48, FontWeight.Black, ink, Modifier.widthIn(max = 760.dp))
+                                FanartFacts(facts, 36, FontWeight.Light, ink, lead = true)
+                            } else if (settings.view != FanartView.Billboard) {
+                                FanartText(kind.title, 40, FontWeight.Black, ink, shadow = lift)
+                                FanartText("/", 38, FontWeight.SemiBold, FanartInk.Accent, shadow = lift)
+                                FanartText(shelf?.title.orEmpty(), 40, FontWeight.Light, ink, Modifier.widthIn(max = 1000.dp), shadow = lift)
+                            }
+                        }
+                        if (settings.view == FanartView.Grid) {
+                            FanartText(shelf?.title.orEmpty(), 36, FontWeight.Light, ink, Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 236.dp).widthIn(max = 520.dp))
+                        }
+                        if (settings.view == FanartView.List && ends != null) {
+                            FanartEnds("Ends at", ends, Modifier.align(Alignment.BottomEnd).padding(end = 60.dp, bottom = 56.dp))
+                        }
+                    }
+                }
+
+                if (menuAlpha > 0f) {
+                    val at = rememberFanartPosition(wordIndex, Unit)
+                    FanartHomeLine(
+                        words, at,
+                        onWord = { i -> if (i == wordIndex) openWord(words[i]) else setWord(i) },
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            alpha = menuAlpha
+                            // Opening a word goes into it.
+                            val s = if (place == FanartPlace.Menu || idle) 1f else 1f + 0.12f * (1f - menuAlpha)
+                            scaleX = s
+                            scaleY = s
+                        },
+                    )
+                }
+
+                if (pageAlpha > 0f && card != null) {
+                    FanartTitlePage(
+                        text = FanartPageText(
+                            title = card.title(),
+                            facts = FanartRules.pageFacts(
+                                year = ShelfFrameRules.year(card) ?: ShelfFrameRules.year(details?.releaseInfo),
+                                genre = (card as? ShelfCard.Meta)?.item?.genres?.firstOrNull() ?: details?.genres?.firstOrNull(),
+                                ageRating = (card as? ShelfCard.Meta)?.item?.ageRating ?: details?.ageRating,
+                                minutes = minutes,
+                                episode = (card as? ShelfCard.Progress)?.let { FanartRules.facts(it).firstOrNull()?.takeIf { f -> f.startsWith("S") } },
+                            ),
+                            stars = FanartRules.stars((card as? ShelfCard.Meta)?.item?.imdbRating ?: details?.imdbRating),
+                            story = story.orEmpty(),
+                            ends = ends,
+                        ),
+                        action = actionLabel(pageActions.getOrNull(actionIndex)),
+                        several = pageActions.size > 1,
+                        onAction = { act() },
+                        onStep = { action = actionIndex + it },
+                        modifier = Modifier.graphicsLayer {
+                            alpha = pageAlpha
+                            translationY = 24.dp.toPx() * (1f - pageAlpha)
+                        },
+                    )
+                }
+
+                // The gallery names what it shows, small.
+                if (idleAlpha > 0f && place == FanartPlace.Browse) {
+                    FanartText(artCard?.title().orEmpty(), 40, FontWeight.Black, FanartInk.Light, Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 56.dp).alpha(idleAlpha), shadow = true)
+                }
+                val clockInk = if (flat) palette.text else FanartInk.Light
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(IntrinsicClock.dp), contentAlignment = Alignment.TopEnd) {
+                    FanartClock(nowMinute, clockInk, shadow = !flat)
+                }
+                if (toastAlpha > 0f) {
+                    FanartText(toast, 40, FontWeight.Black, if (flat) palette.text else FanartInk.Light, Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 50.dp).alpha(toastAlpha), shadow = !flat)
+                }
+            }
+        }
+    }
+}
+
+private const val MAX_TRIES = 4
+private const val RECORD_WAIT_MS = 350L
+private const val PAGE_BRIGHTNESS = 0.38f
+private const val SLIDE = 160
+/** Room for the clock at its widest. */
+private const val IntrinsicClock = 220
+
+/** Goes where the word says, the way a click on the app bar does. */
+internal fun openFanartWord(word: FanartWord) {
+    val entry: NavBarEntry? = word.entry
+    when {
+        entry != null -> NavBarNavigation.request(entry)
+        word == FanartWord.Settings -> PanelRingController.go(PanelRingSlot.Settings)
+    }
+}

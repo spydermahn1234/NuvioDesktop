@@ -3956,6 +3956,14 @@
     <string name="settings_home_shelf_home">Shelf home</string>
     <string name="settings_home_look_everywhere">Home look everywhere</string>
     <string name="settings_home_look_everywhere_description">The source picker, menus, dialogs and messages in the home screen's look; with the Shelf home on, also Library, Search, Settings and What to watch. Off shows their classic look. The player's look is under Playback, Controls layout.</string>
+    <string name="settings_home_fanart_look">New look: fan-art</string>
+    <string name="settings_home_fanart_look_description">Home as full-screen fan-art with large type: one line for every part of Nuvio, and your films and series as a list. Off brings back the Shelf home.</string>
+    <string name="settings_home_fanart_theme">Theme</string>
+    <string name="settings_home_fanart_theme_description">The page colour of the Strip, Grid and Billboard views: OLED is pure black, Light is pale with black type.</string>
+    <string name="settings_home_fanart_view">Library view</string>
+    <string name="settings_home_fanart_view_description">How a row of titles is shown. V or the Menu key changes it on the screen too.</string>
+    <string name="settings_home_fanart_brightness">Fan-art brightness</string>
+    <string name="settings_home_fanart_brightness_description">How bright the picture behind the words is. A very bright picture is darkened further, so you can always read the words.</string>
     <string name="settings_home_shelf_home_look">Shelf home look</string>
     <string name="settings_home_shelf_home_look_description">Dark shows the focused title's picture behind everything. Paper is light: warm paper and dark type, with the posters as the only colour.</string>
     <string name="settings_home_shelf_home_description">A Kodi-style home: one row at a time, each in its own view. Your rows and collections stay as they are. Off shows the classic home.</string>

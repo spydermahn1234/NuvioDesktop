@@ -25,12 +25,22 @@ is granted, before any git command, ask for delete permission on `D:\NuvioBuild\
 Windows line endings and `core.autocrlf=true` is set in this repo's own `.git/config`; if `git status` ever lists
 hundreds of changed files, check `git diff --ignore-cr-at-eol --stat` before touching anything.
 
-## Release first: RELEASE.md and DESIGN.md (feature freeze from Dec 18 2026)
+## Release first: RELEASE.md and DESIGN.md (the fan-art look, from Dec 22 2026)
 
-`DESIGN.md` is the rule book for every screen (the home look: white only, square, one frame, no gradients except
-`homeShadeStops`). `RELEASE.md` is the order of work to make the app one coherent look for Nick's sofa. Until its
-phase 7 is ticked there are no new features: the Spyder Forge and the Brain bridge take the first unticked phase of
-RELEASE.md, not a ROADMAP.md feature. Bug fixes are fine at any time.
+Nick dropped the Dec 18 "home look" plan for a whole new UI after the Kodi skin Copacetic. `DESIGN.md` is the rule book
+for every screen (full-screen fan-art, Inter very thin and very heavy, one pink, OLED and light flat pages, no gradients
+at all). `RELEASE.md` is the order of work. Until its phase 9 is ticked there are no new features: the Spyder Forge and
+the Brain bridge take the first unticked phase of RELEASE.md, not a ROADMAP.md feature. Bug fixes are fine at any time.
+Do not do any more work on the home look (`fork:home-style`); it stays only under screens that are not ported yet.
+
+Since Dec 22 a cloud session CAN compile (Maven is reachable through `-I .github/mirror.init.gradle`), but the module
+needs about 9 GB for one full compile; with 8 GB of memory, 5 GB of heap only thrashes. Two ways that work:
+- Quick (20 seconds): unzip `composeApp-desktop-*.jar` and the libraries out of the Nightly release, and run `kotlinc` 2.3.0
+  with the Compose plugin on the changed files only, with that jar on the classpath and in `-Xfriend-paths`, and
+  `-module-name composeApp`. JUnit and `ImageComposeScene` run the same way, so a screen can be driven with key events and
+  looked at. Only right while the Nightly is the same code as the branch head.
+- Whole: add a 6 GB swap file, then Gradle with `--no-configuration-cache --max-workers=1`,
+  `-Dorg.gradle.jvmargs="-Xmx9g -XX:+UseSerialGC"` and `-Pkotlin.compiler.execution.strategy=in-process`, in the background.
 
 ## Roadmap: ROADMAP.md
 
@@ -130,6 +140,7 @@ these UI changes are in the merge and that they are fork-only, and let them deci
 - the Dec 17 evening pass (`fork:home-style`): the home-look top bar (`homeSearchBar` always on with the home look, no glow, and the white line in `NavQuadrant` in `App.kt`); in `ShelfHome.kt` the crumb slash's ink, the one-line title block (`ShelfFrameRules.oneLine` in `ShelfCards.kt`), the eased scrims (`ShelfBand.eased`/`STEPS`) and pure black `scrimOf`; the Settings menu's single highlight and `HomeSettingsRules.stack` in `SettingsHomeStyle.kt`; `searchRan` before `HomeStyleSearch` in `HomeScreen.kt`; the home-look slider (`homeSliders` in `SettingsModernSlider`, `SettingsComponents.kt`), the page line (`pageLine` in `SettingsScreen.kt` and `HomeSettingsHeader`) and the hidden source-picker choice in `HomescreenSettingsPage.kt`; `LocalBrowseFilterWords` and its word branch in `discover/BrowseFilterBar.kt` (provided by `HomeStyleLibrary`), the foot line and `tabLabel` in `HomeStyleBrowse.kt`, `buttonWord` and the size column's absence in `StreamPickerHomeStyle.kt`
 - catalog pages in the home look (Dec 18 2026, `fork:home-style catalog`; canvas board "Trending (catalog page)"): `commonMain/**/features/catalog/HomeStyleCatalog.kt` (`HomeCatalogRules`, `HomeCatalogHeader`, `HomeCatalogTile`, `HomeCatalogSkeletonTile`) and `HomeCatalogRulesTest`, the `homeLook` branches in `CatalogScreen.kt` (black page, seven columns, the header with its tabs taking `backFocus`, `filterContent` shared with `CatalogTopBar`), and `BrowseFilterTitle` hidden in words mode in `discover/BrowseFilterBar.kt`
 - Discover as the Shelf home (Dec 18 2026, `fork:home-style discover`): `commonMain/**/features/home/shelves/ShelfDiscover.kt` (`ShelfDiscoverRules`: `model`, `DISCOVER_TAB`, `rightOpensSeeAll`) and `ShelfDiscoverRulesTest`, the Discover branch after the Shelf home's in `HomeScreen.kt` (the browser row's load-more through `SearchRepository.loadMoreDiscover`), and in `ShelfHome.kt` the `onSeeAll` parameter, `seeAllSection`, the F key and Right at a row's end, and the remembered row read for the tab shown
+- the fan-art look's home (Dec 22 2026, `fork:fanart-look`; Shelf home and the home look on, the `fanart_enabled` key, on unless "false"): `commonMain/**/features/home/fanart/**` (`FanartLook.kt` (inks, palettes, settings in the Shelf home's store, `fanartLookOn`, type, facts, clock), `FanartRules.kt` (`FanartKind`, `FanartWord`, rows, facts, strip and grid geometry, `brightness`), `FanartArt.kt` (`FanartMotion`, the art layer), `FanartViews.kt` (Home line, List, Strip, Grid, Billboard), `FanartPage.kt` (a title's page), `FanartHome.kt` (places, keys, phone mirror)), `composeResources/font/inter_*.ttf` and `licenses/Inter-OFL.txt`, the `fork:fanart-look` branch before `ShelfHome` in `HomeScreen.kt`, `rasterize` made internal in `ShelfHome.kt`, `PanelRingController.go`, the four rows in `HomescreenSettingsPage.kt` with their search rows and `settings_home_fanart_*` strings, the reload in `ProfileRepository.kt`, the `features.home.fanart.*` test filter in `windows-build.yml`, and `FanartRulesTest`, `FanartRenderTest` (its `fanart_*.png` screens)
 - the matching `CHANGELOG.md` entries and `.github/workflows/windows-build.yml` (fork updater channel)
 
 Upstream merge of Nov 13 2026 (8e2adb00), what was decided so the next merge does the same (Nick approved): upstream
@@ -148,7 +159,7 @@ the home's line). In `MusicLibrarySettings` the fork differs from upstream on pu
 Shelf is upstream's `LibraryView.Crates`), and `albumNotes` defaults to true. `subtitle(withQuality = true)` stays the
 default in `MusicMiniPlayerBar.kt`. `MusicSettingsPage.kt`, `SettingsSearch.kt` and `strings_music.xml` carry the three
 switches upstream removed. The Tonight screens are upstream's (they already hold the phone mirror). The cloud session
-cannot compile (no Maven access), so a merge is checked by pushing it to a `claude/**` branch with the branch-only
+could not compile then (it can since Dec 22, see above), so a merge was checked by pushing it to a `claude/**` branch with the branch-only
 `claude-check.yml` workflow, and only then to Spyder without that file.
 
 Rules for the stage UI on this branch: symmetry is key, and no UI element may move or resize depending on content

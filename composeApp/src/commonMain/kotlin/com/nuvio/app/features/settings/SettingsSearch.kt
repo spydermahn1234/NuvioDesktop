@@ -2342,6 +2342,10 @@ private fun settingsSearchEntries(
         PlaybackSearchRow("home-catalog-row-numbers", resolve(Res.string.settings_home_number_catalog_rows), resolve(Res.string.settings_search_append_each_rows_position_to_its)),
         PlaybackSearchRow("home-shelf-home", resolve(Res.string.settings_home_shelf_home), resolve(Res.string.settings_home_shelf_home_description)), // fork:shelf-home
         PlaybackSearchRow("home-look-everywhere", resolve(Res.string.settings_home_look_everywhere), resolve(Res.string.settings_home_look_everywhere_description)), // fork:home-style
+        PlaybackSearchRow("home-fanart-look", resolve(Res.string.settings_home_fanart_look), resolve(Res.string.settings_home_fanart_look_description)), // fork:fanart-look
+        PlaybackSearchRow("home-fanart-theme", resolve(Res.string.settings_home_fanart_theme), resolve(Res.string.settings_home_fanart_theme_description)), // fork:fanart-look
+        PlaybackSearchRow("home-fanart-view", resolve(Res.string.settings_home_fanart_view), resolve(Res.string.settings_home_fanart_view_description)), // fork:fanart-look
+        PlaybackSearchRow("home-fanart-brightness", resolve(Res.string.settings_home_fanart_brightness), resolve(Res.string.settings_home_fanart_brightness_description)), // fork:fanart-look
         PlaybackSearchRow("home-shelf-home-look", resolve(Res.string.settings_home_shelf_home_look), resolve(Res.string.settings_home_shelf_home_look_description)), // fork:shelf-home
         PlaybackSearchRow("home-shelf-textless-art", resolve(Res.string.settings_home_shelf_textless_art), resolve(Res.string.settings_home_shelf_textless_art_description)), // fork:shelf-home
         PlaybackSearchRow("home-shelf-art-accent", resolve(Res.string.settings_home_shelf_art_accent), resolve(Res.string.settings_home_shelf_art_accent_description)), // fork:shelf-home

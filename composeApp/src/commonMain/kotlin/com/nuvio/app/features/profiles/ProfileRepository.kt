@@ -313,6 +313,7 @@ object ProfileRepository {
         com.nuvio.app.features.streams.PlaybackPickSettingsRepository.reload()
         com.nuvio.app.features.livescores.LiveScoreSettingsRepository.reload() // fork:live-scores
         com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.reload() // fork:shelf-home
+        com.nuvio.app.features.home.fanart.FanartSettingsRepository.reload() // fork:fanart-look
         com.nuvio.app.features.home.shelves.ShelfPresentationRepository.reload() // fork:shelf-home
         com.nuvio.app.features.home.shelves.ShelfMixRepository.reload() // fork:shelf-home
         com.nuvio.app.features.home.shelves.ShelfThemeRepository.reload() // fork:shelf-home

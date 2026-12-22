@@ -557,6 +557,52 @@ internal fun LazyListScope.homescreenSettingsContent(
                         ),
                         onCheckedChange = com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository::setHomeLook,
                     )
+                    // fork:fanart-look - the new look's own rows; it needs the two switches above.
+                    remember { com.nuvio.app.features.home.fanart.FanartSettingsRepository.ensureLoaded() }
+                    val fanartLook by com.nuvio.app.features.home.fanart.FanartSettingsRepository.state.collectAsStateWithLifecycle()
+                    if (shelfHome.enabled && shelfHome.homeLook) {
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.settings_home_fanart_look),
+                            description = stringResource(Res.string.settings_home_fanart_look_description),
+                            checked = fanartLook.enabled,
+                            isTablet = isTablet,
+                            modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("home-fanart-look")),
+                            onCheckedChange = com.nuvio.app.features.home.fanart.FanartSettingsRepository::setEnabled,
+                        )
+                        if (fanartLook.enabled) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsChoiceRow(
+                                title = stringResource(Res.string.settings_home_fanart_theme),
+                                description = stringResource(Res.string.settings_home_fanart_theme_description),
+                                options = listOf(SettingsChoiceOption(false, "OLED"), SettingsChoiceOption(true, "Light")),
+                                selectedValue = fanartLook.light,
+                                isTablet = isTablet,
+                                modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("home-fanart-theme")),
+                                onSelected = com.nuvio.app.features.home.fanart.FanartSettingsRepository::setLight,
+                            )
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsChoiceRow(
+                                title = stringResource(Res.string.settings_home_fanart_view),
+                                description = stringResource(Res.string.settings_home_fanart_view_description),
+                                options = com.nuvio.app.features.home.fanart.FanartView.entries.map { SettingsChoiceOption(it, it.label) },
+                                selectedValue = fanartLook.view,
+                                isTablet = isTablet,
+                                modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("home-fanart-view")),
+                                onSelected = com.nuvio.app.features.home.fanart.FanartSettingsRepository::setView,
+                            )
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsChoiceRow(
+                                title = stringResource(Res.string.settings_home_fanart_brightness),
+                                description = stringResource(Res.string.settings_home_fanart_brightness_description),
+                                options = com.nuvio.app.features.home.fanart.FanartSettings.BRIGHTNESS.map { SettingsChoiceOption(it, "$it%") },
+                                selectedValue = fanartLook.brightness,
+                                isTablet = isTablet,
+                                modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("home-fanart-brightness")),
+                                onSelected = com.nuvio.app.features.home.fanart.FanartSettingsRepository::setBrightness,
+                            )
+                        }
+                    }
                     // fork:shelf-home - the shelf home's look (Dark / Paper), shown while it is on.
                     if (shelfHome.enabled) {
                         remember { com.nuvio.app.features.home.shelves.ShelfThemeRepository.ensureLoaded() }

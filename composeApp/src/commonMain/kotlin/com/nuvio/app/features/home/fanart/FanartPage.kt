@@ -1,0 +1,113 @@
+package com.nuvio.app.features.home.fanart
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** What OK does on a title's page; Left and Right go through them. */
+internal enum class FanartAction { Play, Trailer, Details, Keep }
+
+/** Every word of a title's page. */
+internal data class FanartPageText(
+    val title: String,
+    val facts: List<String>,
+    val stars: Float?,
+    val story: String,
+    /** "22:51", or null when the length is not known. */
+    val ends: String?,
+)
+
+/**
+ * A title's page: the art darkened under a centred title, its facts, stars and story, and the one action in focus at the
+ * top left. Every line has its own place, so nothing moves when the full record arrives after the page has opened.
+ */
+@Composable
+internal fun FanartTitlePage(text: FanartPageText, action: String, several: Boolean, onAction: () -> Unit, onStep: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val press by rememberUpdatedState(onAction)
+    val step by rememberUpdatedState(onStep)
+    Box(modifier.fillMaxSize()) {
+        Row(Modifier.offset(60.dp, 56.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (several) FanartText("‹", 48, FontWeight.ExtraLight, FanartInk.Accent, Modifier.pointerInput(Unit) { detectTapGestures { step(-1) } })
+            FanartText(action, 48, FontWeight.Black, FanartInk.Light, Modifier.pointerInput(Unit) { detectTapGestures { press() } })
+            if (several) FanartText("›", 48, FontWeight.ExtraLight, FanartInk.Accent, Modifier.pointerInput(Unit) { detectTapGestures { step(1) } })
+        }
+        Box(Modifier.offset(160.dp, 190.dp).size(1600.dp, 270.dp), contentAlignment = Alignment.BottomCenter) {
+            val size = when {
+                text.title.length <= 24 -> 108
+                text.title.length <= 44 -> 84
+                else -> 64
+            }
+            FanartText(text.title, size, FontWeight.Black, FanartInk.Light, maxLines = 2, lineHeight = 1f, align = TextAlign.Center)
+        }
+        Box(Modifier.offset(y = 496.dp).size(1920.dp, 50.dp), contentAlignment = Alignment.Center) {
+            FanartFacts(text.facts, 38, FontWeight.SemiBold, FanartInk.Light)
+        }
+        Box(Modifier.offset(y = 566.dp).size(1920.dp, 44.dp), contentAlignment = Alignment.Center) {
+            text.stars?.let { FanartStars(it) }
+        }
+        FanartText(
+            text.story, 42, FontWeight.Light, FanartInk.Light, Modifier.offset(380.dp, 652.dp).width(1160.dp).height(240.dp),
+            maxLines = 4, lineHeight = 1.4f, align = TextAlign.Center,
+        )
+        Row(Modifier.offset(y = 930.dp).width(1920.dp), horizontalArrangement = Arrangement.Center) {
+            if (text.ends != null) FanartEnds("Ends at", text.ends, shadow = false)
+        }
+    }
+}
+
+/** "Ends at 22:51", the time heavy. */
+@Composable
+internal fun FanartEnds(lead: String, time: String, modifier: Modifier = Modifier, shadow: Boolean = true) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FanartText(lead, 36, FontWeight.Light, FanartInk.Light, Modifier.alignByBaseline(), shadow)
+        FanartText(time, 36, FontWeight.Black, FanartInk.Light, Modifier.alignByBaseline(), shadow)
+    }
+}
+
+/** Five stars, filled to [filled] (halves allowed). */
+@Composable
+internal fun FanartStars(filled: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(260.dp, 44.dp)) {
+        val step = size.width / 5f
+        val outer = size.height / 2f
+        fun star(i: Int): Path = Path().apply {
+            val c = Offset(step * (i + 0.5f), size.height / 2f + outer * 0.05f)
+            for (p in 0 until 10) {
+                val r = if (p % 2 == 0) outer else outer * 0.42f
+                val a = -PI / 2 + p * PI / 5
+                val at = Offset(c.x + (r * cos(a)).toFloat(), c.y + (r * sin(a)).toFloat())
+                if (p == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
+            }
+            close()
+        }
+        for (i in 0 until 5) {
+            val path = star(i)
+            drawPath(path, Color.White.copy(alpha = 0.22f))
+            val part = (filled - i).coerceIn(0f, 1f)
+            if (part > 0f) clipRect(right = step * i + step * part) { drawPath(path, FanartInk.Star) }
+        }
+    }
+}

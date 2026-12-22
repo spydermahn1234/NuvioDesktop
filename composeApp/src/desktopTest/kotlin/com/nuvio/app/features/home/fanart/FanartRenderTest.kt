@@ -1,0 +1,114 @@
+// FORK (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
+package com.nuvio.app.features.home.fanart
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.shelves.ShelfCard
+import com.nuvio.app.features.navbar.NavBarEntry
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.EncodedImageFormat
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** fork:fanart-look - the look's pieces at 1920x1080 without pictures, into build/test-screenshots (fanart_*.png). */
+@OptIn(ExperimentalComposeUiApi::class)
+class FanartRenderTest {
+    private val cards = listOf(
+        "The Last Ferry", "Signal Fire", "North of Nowhere", "A Quiet Harbour", "The Pines", "Ring Road", "Eleven Winters", "Low Tide",
+        "The Lighthouse Keeper's Daughter", "Halfway Home", "Glass", "Second Sun",
+    ).map { ShelfCard.Meta(MetaPreview(id = it, type = "movie", name = it, runtime = "118 min", releaseInfo = "2021")) }
+
+    private fun render(name: String, content: @Composable () -> Unit): Bitmap {
+        val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(1f)) {
+            CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) { content() }
+        }
+        try {
+            // The fonts load on the first frames.
+            repeat(20) {
+                scene.render(it * 50_000_000L)
+                Thread.sleep(10)
+            }
+            val image = scene.render(3_000_000_000L)
+            runCatching { File(File("build/test-screenshots").apply { mkdirs() }, "fanart_$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            return Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }
+        } finally {
+            scene.close()
+        }
+    }
+
+    /** How many pixels of the box (every other one) are bright. */
+    private fun lit(bitmap: Bitmap, x: IntRange, y: IntRange): Int {
+        var n = 0
+        for (py in y step 2) for (px in x step 2) if ((bitmap.getColor(px, py) shr 8 and 0xFF) > 150) n++
+        return n
+    }
+
+    @Test
+    fun theHomeLineKeepsTheWordInFocusOnScreen() {
+        val words = FanartRules.words(NavBarEntry.entries)
+        for (i in listOf(0, 4, words.lastIndex)) {
+            val shot = render("home_$i") {
+                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartHomeLine(words, mutableFloatStateOf(i.toFloat()), {}, Modifier.fillMaxSize()) }
+            }
+            assertTrue(lit(shot, 60..1860, 480..600) > 3_000, "no line for word $i")
+            assertTrue(lit(shot, 0..1919, 0..400) == 0, "something above the line for word $i")
+        }
+    }
+
+    @Test
+    fun theListKeepsTheTitleInFocusInItsPlace() {
+        val rows = cards.map { FanartRow(it.item.id, it.item.name, FanartRules.facts(it)) }
+        for (i in listOf(0, 8)) {
+            val shot = render("list_$i") {
+                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartList(rows, mutableFloatStateOf(i.toFloat()), {}, {}, Modifier.fillMaxSize()) }
+            }
+            val here = lit(shot, 140..700, 500..580)
+            val below = lit(shot, 140..700, 580..660)
+            assertTrue(here > below * 2, "title $i is not the heavy one: $here against $below")
+        }
+    }
+
+    @Test
+    fun theOtherViewsAndThePageDraw() {
+        val position = mutableFloatStateOf(1f)
+        val strip = render("strip") {
+            Box(Modifier.fillMaxSize().background(FanartPalette.Oled.page)) { FanartStrip(cards, position, FanartPalette.Oled, {}, {}, Modifier.fillMaxSize()) }
+        }
+        assertTrue(lit(strip, 780..1140, 900..905) > 200, "no bar under the strip")
+        val grid = render("grid") {
+            Box(Modifier.fillMaxSize().background(FanartPalette.Day.page)) { FanartGrid(cards, 6, "row", 1080.dp, {}, {}) }
+        }
+        val frame = grid.getColor(60 + 360 - 5, 160 + 20 + 100)
+        assertTrue((frame shr 16 and 0xFF) > 230 && (frame shr 8 and 0xFF) < 120, "no pink frame on the poster in focus")
+        render("billboard") {
+            Box(Modifier.fillMaxSize().background(FanartPalette.Oled.page)) {
+                FanartBillboard(cards[8], null, Color(0xFF8FD3C8), FanartPalette.Oled, 1080.dp, FanartRules.facts(cards[8]), STORY, { 0f })
+            }
+        }
+        val page = render("page") {
+            Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
+                FanartTitlePage(FanartPageText("The Lighthouse Keeper's Daughter", listOf("2021", "DRAMA", "15", "118 MINS"), 3.5f, STORY, "22:51"), "Play", true, {}, {})
+                Box(Modifier.offset(1640.dp, 50.dp)) { FanartClock(20 * 60 + 53, FanartInk.Light) }
+            }
+        }
+        assertTrue(lit(page, 200..1720, 200..460) > 5_000, "no title on the page")
+    }
+
+    private companion object {
+        const val STORY = "A keeper's last winter on the rock, told in the letters his daughter never sent. When the light fails, she has one night " +
+            "to bring the last boat home, and to decide what to do with the truth about her mother."
+    }
+}

@@ -23,6 +23,21 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## New look: Home, Films and Series (Dec 22)
+
+- [ ] (must) Home is one line of words over full-screen fan-art; Left and Right move it smoothly, with the word you are on heavy and in the middle, and each word opens the right place (Settings too)
+- [ ] (must) Films opens on Continue watching; Up and Down go through the titles, Left and Right go to the next row, and OK on a started film plays it
+- [ ] (must) Holding Down through a long list stays smooth on the TV, and the picture follows when you stop, with no black flash
+- [ ] OK on a new film opens its page (title, facts, stars, story, Ends at); Left and Right go through Play, Details, Trailer and Add to library, and each one works
+- [ ] A series page says Episodes, and it opens the episodes; Back returns to the same title in the list
+- [ ] V or the Menu key goes through List, Strip, Grid and Billboard, and the choice is kept after a restart
+- [ ] In Strip and Grid, Left and Right go through the titles; Up and Down past the edge go to the next row
+- [ ] The words are easy to read over your brightest fan-art, from the sofa
+- [ ] After about 15 seconds without a key the words fade and the art drifts; any key brings the words back and does nothing else
+- [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
+- [ ] New look: fan-art off brings back the Shelf home as it was
+- [ ] Nuvio Remote's Home still shows the row and moves the TV
+
 ## Source picker: the designer's fixes (Dec 17)
 
 - [ ] (must) Open the sources from a details page and from Home: the background is solid black, nothing of the page under it shows (no second crumb, clock, title or logos)
