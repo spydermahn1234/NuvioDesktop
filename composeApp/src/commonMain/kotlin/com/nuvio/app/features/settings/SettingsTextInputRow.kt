@@ -94,7 +94,9 @@ internal fun SettingsTextInputRow(
         else -> value
     }
 
-    SettingsNavigationRow(
+    // fork:fanart-look - the value beside the name, and what it is at the foot.
+    if (isTablet && fanartSettingsOn()) FanartSettingRow(title, summaryOverride ?: summary, description, modifier, enabled, onOk = { dialogVisible = true })
+    else SettingsNavigationRow(
         title = title,
         description = summaryOverride ?: summary,
         enabled = enabled,

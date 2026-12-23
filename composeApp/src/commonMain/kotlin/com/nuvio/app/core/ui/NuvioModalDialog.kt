@@ -75,8 +75,7 @@ fun NuvioDialogSurface(
             shape = shape,
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            content = content,
-        )
+        ) { FanartPlainContent(content) }
         return
     }
     val square = androidx.compose.ui.graphics.RectangleShape
@@ -96,7 +95,8 @@ fun NuvioDialogSurface(
         color = Color.Transparent,
         contentColor = Color.White,
     ) {
-        HomeDialogTheme(content = content)
+        // fork:fanart-look - a dialog over a Settings page in the look keeps the rows of before (phase 9 does the dialogs).
+        FanartPlainContent { HomeDialogTheme(content = content) }
     }
 }
 

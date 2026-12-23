@@ -26,6 +26,9 @@ internal object SettingsKeyboard {
     /** Puts focus on the selected category, or else the page's first control. Returns whether it did. */
     fun focusPage(): Boolean {
         val page = root ?: return false
+        // fork:fanart-look - an open list of choices has the keys; after it, or a dialog, they go back to the row they came from.
+        if (FanartSettingsMemory.choosing) return false
+        if (FanartSettingsFocus.last?.requestFocusLogged() == true) return true
         return entry.requestFocusLogged() ||
             page.requester.requestFocusLogged()
     }

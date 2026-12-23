@@ -33,9 +33,9 @@ do not improve them, do not add settings for them, and do not make a new screen 
 |---|---|---|
 | 1 | Home, Films and Series, a title's page | Done 22 Dec |
 | 2 | Live TV | Done 22 Dec |
-| 3 | Search and Discover | Medium |
-| 4 | Settings | Medium |
-| 5 | Player controls and the pause screen | Medium |
+| 3 | Search and Discover | done 23 Dec, not yet tried on the TV |
+| 4 | Settings | done 23 Dec, not yet tried on the TV |
+| 5 | Player controls and the pause screen | done 23 Dec, not yet tried on the TV |
 | 6 | The full details page and Sources | done 23 Dec, not yet tried on the TV |
 | 7 | What to watch | Done 22 Dec |
 | 8 | Music and YouTube | done 23 Dec, not yet tried on the TV |
@@ -72,11 +72,12 @@ purpose: studios, networks, certificates, ratings and tags of the old filter bar
 
 ## 4. Settings
 
-- [ ] Done
+- [x] Done (23 Dec 2026; not yet tried on the TV)
 
-Categories as the list, over the art; OK goes into one, Back comes out. A setting's line is its name with its value after
-a pink slash; Left and Right change it. Everything stays searchable. The rows' own controls (sliders, dialogs) are drawn
-in the look.
+`features/settings/FanartSettings.kt`. Mockup: canvas page *Settings*. The groups on one line, their pages as the list, a page
+as names with their values after a pink slash; anything typed finds a setting. Every page is made of the same rows, so all of
+them came over at once. Left for phase 9: dialogs opened from Settings, and what a page draws itself (the addons table, the
+keys, the local library's folders, the theme's colours), which is only larger and lighter now.
 
 ## 5. Player controls and the pause screen
 

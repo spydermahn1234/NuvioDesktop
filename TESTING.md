@@ -38,6 +38,19 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Settings (Dec 23)
+
+- [ ] (must) Settings opens on its front: Left and Right go through the groups at the top, Up and Down through the pages, OK opens one, Back comes back to it
+- [ ] (must) On a page, Up and Down go through every setting; Left and Right change the one in focus, and it does change
+- [ ] (must) OK on a setting with more than two choices opens them as a list; pick one, and you are back on the same setting
+- [ ] (must) Type a few letters of a setting's name anywhere in Settings: it is found, and OK goes to it on its page
+- [ ] The text at the foot is about the setting in focus, and all of it can be read from the couch
+- [ ] A slider (App UI Scale): Left and Right go in steps, and the line moves with it
+- [ ] Addons, with your own addons: every button can be reached with the arrows, and the pink slash shows where you are
+- [ ] Local Library, Controls and Collections: the parts that are not plain settings are large enough to read and can be used
+- [ ] A setting that opens a dialog (an API key): the dialog is as before, and after it you are on the same setting
+- [ ] The mouse: point at a setting and it is lit, click changes it, the wheel goes through the page
+
 ## New look: Search and Discover (Dec 23)
 
 - [ ] (must) Search: type two or three letters on the keyboard; the results come in under the line, Enter goes to them, and OK opens the title's page

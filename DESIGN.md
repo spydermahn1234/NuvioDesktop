@@ -127,6 +127,17 @@ title its own place, and the one in focus the middle of the screen.
   focus is heavy, and what else it can be stands over and under it. Nothing narrows the results that the sentence does not say.
 - While the next results are on their way the last ones stay, at a third of their strength: no empty frame, no spinner.
 
+### Settings
+
+- The front is a page of the look: the groups on one line (size 33, so all seven and Find fit), a group's pages as the list,
+  one line about the page at the foot.
+- A setting is its name, a pink slash and its value, one under the other, 80 apart. In focus the name is heavy and larger;
+  the page moves under it, so it stays near the middle. No boxes, no lines between, no switches: On and Off are words.
+- What a setting does stands once, at the foot (size 32, three lines), for the one in focus only.
+- A slider's line shows on the row in focus only; its played part is pink.
+- More than two choices open as the look's list in place of the page. Two just turn over.
+- What a page draws itself is on a scale of 1.5, with small type 1.35 larger; the pink slash marks where the keys are.
+
 ### The player
 
 - It is HTML (`player-ui/fanart.css`), on the same page of 1920, always dark: the film is behind it. The dark is flat black at

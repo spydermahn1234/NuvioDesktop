@@ -8,6 +8,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -488,6 +489,7 @@ internal fun SettingsModernSlider(
     }
     val activeBrush = tokens.colors.accentFill
     val homeSliders = LocalSettingsHomeStyle.current // fork:home-style settings
+    val playedColor = if (fanartSettingsOn()) com.nuvio.app.features.home.fanart.FanartInk.Accent else Color.White // fork:fanart-look
     val focusedNow = focused
     val inactiveColor = tokens.colors.borderDefault.copy(alpha = 0.72f)
 
@@ -548,7 +550,7 @@ internal fun SettingsModernSlider(
                     size = androidx.compose.ui.geometry.Size(trackEnd - trackStart, line),
                 )
                 drawRect(
-                    Color.White,
+                    playedColor,
                     topLeft = Offset(trackStart, centerY - line / 2f),
                     size = androidx.compose.ui.geometry.Size(thumbX - trackStart, line),
                 )
@@ -862,6 +864,7 @@ internal fun Modifier.settingsRowContainer(): Modifier = composed {
     val self = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val color = MaterialTheme.nuvio.colors.focusRing
     val homeStyle = LocalSettingsHomeStyle.current // fork:home-style settings
+    val fanartUnit = com.nuvio.app.core.ui.LocalFanartUnit.current // fork:fanart-look
     onGloballyPositioned {
         self[0] = it
         SettingsFocusRows.register(it)
@@ -869,7 +872,8 @@ internal fun Modifier.settingsRowContainer(): Modifier = composed {
         val highlight = SettingsFocusRows.highlight ?: return@drawBehind
         if (highlight.container !== self[0]) return@drawBehind
         // Square: the card's clip rounds the first and last rows, and the middle ones are square cards.
-        if (homeStyle) drawHomeSettingsRowHighlight(highlight.rect) else drawSettingsFocusHighlight(highlight.rect, color, cornerRadius = 0f)
+        if (fanartUnit > 0f) drawFanartSettingsMark(highlight.rect, fanartUnit)
+        else if (homeStyle) drawHomeSettingsRowHighlight(highlight.rect) else drawSettingsFocusHighlight(highlight.rect, color, cornerRadius = 0f)
     }
 }
 
@@ -947,6 +951,7 @@ internal fun SettingsFocusContentPiece.recordText(layout: androidx.compose.ui.te
 
 @Composable
 internal fun SettingsGroupDivider(isTablet: Boolean) {
+    if (fanartSettingsOn()) return // fork:fanart-look - the space between the lines is enough
     val tokens = MaterialTheme.nuvio
     val cards = isTablet && LocalSettingsSectionCards.current
     if (cards) {
@@ -1264,9 +1269,15 @@ internal fun SettingsSection(
             } else {
                 Modifier.padding(top = 6.dp, bottom = 10.dp)
             }
+            val fanart = fanartSettingsOn() // fork:fanart-look
+            var headingFocused by remember { mutableStateOf(false) }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(
+                        // In the look an open part's heading is no stop for the keys: they go from setting to setting.
+                        if (fanart) Modifier.onFocusChanged { headingFocused = it.isFocused }.focusProperties { canFocus = !expanded } else Modifier,
+                    )
                     .then(
                         if (collapsible) {
                             // Header actions are their own clickables and consume their presses
@@ -1286,7 +1297,7 @@ internal fun SettingsSection(
                             Modifier
                         },
                     )
-                    .then(headerModifier),
+                    .then(if (fanart) Modifier else headerModifier),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1294,7 +1305,8 @@ internal fun SettingsSection(
                 // one holding the actions.
                 if (cards) Spacer(modifier = Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                Box {
+                if (fanart) FanartSettingsHeading(displayTitle, headingFocused || titleHighlighted, if (expanded) subtitle else "closed", sectionHighlight.modifier.then(highlight.modifier))
+                else Box {
                     // fork:home-style settings: small spaced capitals, dimmed, as the home screen's labels.
                     val homeHeading = LocalSettingsHomeStyle.current
                     Text(
@@ -1333,7 +1345,7 @@ internal fun SettingsSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     actions()
-                    if (collapsible) {
+                    if (collapsible && !fanart) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = null,
@@ -1359,7 +1371,7 @@ internal fun SettingsSection(
             }
             AnimatedVisibility(visible = expanded) {
                 SettingsSectionCardSurface(cards = cards) {
-                    if (!cards && subtitle != null) SettingsSectionNote(text = subtitle, isTablet = true)
+                    if (!cards && subtitle != null && !fanart) SettingsSectionNote(text = subtitle, isTablet = true)
                     content()
                 }
             }
@@ -1550,6 +1562,11 @@ internal fun SettingsNavigationRow(
     trailingContent: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    // fork:fanart-look - the row in the look (FanartSettings.kt).
+    if (isTablet && fanartSettingsOn()) {
+        FanartSettingRow(title, null, description, modifier, enabled, onStep = { if (it > 0) onClick() }, onOk = onClick)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val titleColor = settingsRowTitleColor(title)
     val titleAccentMask = settingsRowTitleAccentMask(title)
@@ -1655,6 +1672,11 @@ internal fun SettingsGlassButton(
     loading: Boolean = false,
     fillControlWidth: Boolean = true,
 ) {
+    // fork:fanart-look - the row in the look (FanartSettings.kt).
+    if (fanartSettingsOn()) {
+        FanartSettingsButton(text, enabled, loading, modifier, onClick)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val shape = settingsControlShape() // fork:home-style settings: square in the home look
     Box(
@@ -1750,6 +1772,11 @@ internal fun SettingsActionRow(
     descriptionColor: Color? = null,
     actions: @Composable ColumnScope.() -> Unit,
 ) {
+    // fork:fanart-look - the row in the look (FanartSettings.kt).
+    if (isTablet && fanartSettingsOn()) {
+        FanartSettingRow(title, null, description, modifier, controls = { Column(content = actions) })
+        return
+    }
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = modifier
@@ -1791,6 +1818,13 @@ internal fun SettingsSquareSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    // fork:fanart-look - the row in the look (FanartSettings.kt).
+    if (fanartSettingsOn()) {
+        FanartSettingsButton(
+            stringResource(if (checked) Res.string.compose_action_on else Res.string.compose_action_off), enabled, waiting = false, modifier,
+        ) { onCheckedChange(!checked) }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val trackWidth = 40.dp
     val trackHeight = 22.dp
@@ -1848,6 +1882,14 @@ internal fun SettingsSwitchRow(
     titleContent: (@Composable () -> Unit)? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    // fork:fanart-look - the row in the look (FanartSettings.kt).
+    if (isTablet && titleContent == null && fanartSettingsOn()) {
+        FanartSwitchRow(
+            title, description, checked, stringResource(Res.string.compose_action_on), stringResource(Res.string.compose_action_off),
+            enabled, modifier, onCheckedChange,
+        )
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val titleColor = settingsRowTitleColor(title)
     val titleAccentMask = settingsRowTitleAccentMask(title)
@@ -2016,6 +2058,11 @@ internal fun <T> SettingsSegmentedChoiceRow(
     flushContent: Boolean = false,
     onSelected: (T) -> Unit,
 ) {
+    // fork:fanart-look - the row in the look (FanartSettings.kt).
+    if (isTablet && fanartSettingsOn()) {
+        FanartChoiceRow(title, description, options.map { it.label }, options.indexOfFirst { it.value == selectedValue }, enabled, modifier) { onSelected(options[it].value) }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val horizontalPadding = if (flushContent) 0.dp else 16.dp
     val verticalPadding = if (isTablet) DesktopRowVerticalPadding else 12.dp
@@ -2402,6 +2449,11 @@ internal fun <T> SettingsDropdownChoiceRow(
     flushContent: Boolean = false,
     onSelected: (T) -> Unit,
 ) {
+    // fork:fanart-look - the row in the look (FanartSettings.kt).
+    if (isTablet && fanartSettingsOn()) {
+        FanartChoiceRow(title, description, options.map { it.label }, options.indexOfFirst { it.value == selectedValue }, enabled, modifier) { onSelected(options[it].value) }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val horizontalPadding = if (flushContent) 0.dp else 16.dp
     val verticalPadding = if (isTablet) DesktopRowVerticalPadding else 12.dp
@@ -2677,6 +2729,19 @@ internal fun <T> SettingsMultiSelectRow(
     summaryForCount: @Composable (Int) -> String = { "$it" },
     onToggle: (T) -> Unit,
 ) {
+    // fork:fanart-look - the row in the look (FanartSettings.kt).
+    if (isTablet && fanartSettingsOn()) {
+        val on = options.indices.filterTo(LinkedHashSet()) { options[it].value in selectedValues }
+        var open by remember { mutableStateOf(false) }
+        val said = when {
+            on.isEmpty() -> emptyLabel
+            on.size <= maxSummaryItems -> on.joinToString(", ") { options[it].label }
+            else -> summaryForCount(on.size)
+        }
+        FanartSettingRow(title, said, description, modifier, enabled, onOk = { if (options.isNotEmpty()) open = true }, listOpen = open)
+        if (open) FanartChoices(title, options.map { it.label }, on, several = true, onPick = { onToggle(options[it].value) }, onClose = { open = false })
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val verticalPadding = if (isTablet) DesktopRowVerticalPadding else 12.dp
     val controlWidthModifier = if (isTablet) {

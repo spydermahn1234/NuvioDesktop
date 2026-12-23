@@ -33,6 +33,30 @@ object HomeStyle {
     val CapsSpacing = 0.28.em
 }
 
+/**
+ * fork:fanart-look - pixels to one unit of the fan-art look's page (1920 wide) on a Settings page drawn in it, where the
+ * shared settings rows draw themselves in the look; 0 everywhere else, dialogs over such a page included.
+ */
+val LocalFanartUnit = androidx.compose.runtime.staticCompositionLocalOf { 0f }
+
+/** The app's own type and colours, for a dialog over such a page: the page's are larger and lighter. */
+internal class FanartPlain(val typography: androidx.compose.material3.Typography, val tokens: NuvioThemeTokens, val scheme: androidx.compose.material3.ColorScheme)
+
+internal val LocalFanartPlain = androidx.compose.runtime.staticCompositionLocalOf<FanartPlain?> { null }
+
+/** [content] as it is anywhere else in the app, also when it is opened from a Settings page in the fan-art look. */
+@androidx.compose.runtime.Composable
+internal fun FanartPlainContent(content: @androidx.compose.runtime.Composable () -> Unit) {
+    val plain = LocalFanartPlain.current
+    if (plain == null) {
+        content()
+        return
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFanartUnit provides 0f, LocalFanartPlain provides null, LocalNuvioThemeTokens provides plain.tokens) {
+        MaterialTheme(colorScheme = plain.scheme, typography = plain.typography, shapes = MaterialTheme.shapes, content = content)
+    }
+}
+
 /** The white line along the top of a home-style panel. */
 fun Modifier.homeTopLine(): Modifier = drawWithContent {
     drawContent()

@@ -132,7 +132,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -325,7 +329,7 @@ private object SettingsKeyboardScroll {
  * The scroll that brings [item] clear of the page list's top and bottom edges, by a fifth of the list's height (at least
  * [minMarginPx]), or null when it is already clear or is not in the page list (a sidebar entry).
  */
-private fun keepSettingsItemInView(item: LayoutCoordinates, minMarginPx: Float): (suspend () -> Unit)? {
+private fun keepSettingsItemInView(item: LayoutCoordinates, minMarginPx: Float, middle: Boolean = false): (suspend () -> Unit)? {
     val viewport = SettingsKeyboardScroll.viewport?.takeIf { it.isAttached } ?: return null
     val state = SettingsKeyboardScroll.listState ?: return null
     if (!item.isAttached) return null
@@ -335,6 +339,8 @@ private fun keepSettingsItemInView(item: LayoutCoordinates, minMarginPx: Float):
     if (rect.center.x !in 0f..width || height <= 0f) return null
     val margin = (height * 0.2f).coerceAtLeast(minMarginPx).coerceAtMost(height / 3f)
     val delta = when {
+        // fork:fanart-look - the setting in focus stays near the middle, and the page goes through it.
+        middle -> rect.center.y - height * 0.42f
         // Below the lower margin: bring its bottom up to it, but never push its top above the upper one.
         rect.bottom > height - margin -> minOf(rect.bottom - (height - margin), rect.top - margin)
         rect.top < margin -> rect.top - margin
@@ -394,6 +400,8 @@ fun SettingsScreen(
     onNavigateToMusic: (() -> Unit)? = null,
 ) {
     val homeKeyFocusRequester = remember { FocusRequester() }
+    // fork:fanart-look - Settings in the look: FanartSettings.kt has the front, the rows and the frame.
+    val fanart = rememberUpdatedState(isDesktop && com.nuvio.app.features.home.fanart.fanartLookOn())
     var settingsSearchHasFocus by remember { mutableStateOf(false) }
     val settingsFocusManager = LocalFocusManager.current
     // Any editable field on the page (e.g. a Local Library catalog name) suppresses the shortcut so
@@ -420,6 +428,18 @@ fun SettingsScreen(
             .focusRequester(homeKeyFocusRequester)
             .focusGroup()
             .onKeyEvent { event ->
+                // fork:fanart-look - a letter starts a search for a setting, as on the look's other pages.
+                if (fanart.value) {
+                    val letter = if (
+                        event.type == KeyEventType.KeyDown && !settingsSearchHasFocus && !textInputActive &&
+                        !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
+                    ) com.nuvio.app.features.music.fanart.FanartMusicRules.typed(event.utf16CodePoint) else null
+                    if (letter != null) {
+                        FanartSettingsMemory.find(letter.toString())
+                        FanartSettingsMemory.byKeys = true
+                    }
+                    return@onKeyEvent letter != null
+                }
                 if (
                     onNavigateToHome != null && event.type == KeyEventType.KeyDown && event.key == Key.H &&
                     !settingsSearchHasFocus && !textInputActive
@@ -481,7 +501,9 @@ fun SettingsScreen(
         LaunchedEffect(Unit) {
             var lastFocusedControl: Any? = null
             while (true) {
-                if (!KeyboardInputMode.active || !settingsKeyboardRoot.hasFocus) {
+                // fork:fanart-look - its front and its lists mark their own place.
+                val ownMark = fanart.value && (FanartSettingsMemory.front || FanartSettingsMemory.choosing)
+                if (!KeyboardInputMode.active || !settingsKeyboardRoot.hasFocus || ownMark) {
                     lastFocusedControl = null
                     if (focusHighlight != null) focusHighlight = null
                     if (SettingsFocusRows.highlight != null) SettingsFocusRows.highlight = null
@@ -530,7 +552,7 @@ fun SettingsScreen(
                 // bring-into-view leaves it, half under the edge at times (2026-11-24).
                 if (control !== lastFocusedControl) {
                     lastFocusedControl = control
-                    focusedItem?.let { item -> keepSettingsItemInView(item, minEdgeMarginPx)?.let { launch { it() } } }
+                    focusedItem?.let { item -> keepSettingsItemInView(item, minEdgeMarginPx, fanart.value)?.let { launch { it() } } }
                 }
                 val shownControl = focusHighlight
                 val nextControl = controlTarget?.let { target ->
@@ -547,7 +569,8 @@ fun SettingsScreen(
             .drawWithContent {
                 drawContent()
                 val rect = focusHighlight ?: return@drawWithContent
-                drawSettingsFocusHighlight(rect, focusRingColor, cornerRadius = 10.dp.toPx())
+                if (fanart.value) drawFanartSettingsMark(rect, size.width / 1920f)
+                else drawSettingsFocusHighlight(rect, focusRingColor, cornerRadius = 10.dp.toPx())
             }
     } else {
         Modifier
@@ -1692,6 +1715,39 @@ private fun TabletSettingsScreen(
         if (page != SettingsPage.Root) homeLastCategory = page.desktopSidebarPage().name
     }
 
+    // fork:fanart-look - Settings in the look (FanartSettings.kt): the front for the menu and for a search, the pages
+    // of before over the picture, on the look's own scale.
+    val fanart = com.nuvio.app.features.home.fanart.fanartLookOn()
+    val fanartFront = fanart && (page == SettingsPage.Root || FanartSettingsMemory.finding)
+    val fanartItems = if (!fanart) emptyList() else {
+        LaunchedEffect(Unit) {
+            SettingsCategoryOrderRepository.ensureLoaded()
+            SettingsHiddenCategoriesRepository.ensureLoaded()
+        }
+        val order by SettingsCategoryOrderRepository.order.collectAsStateWithLifecycle()
+        val hidden by SettingsHiddenCategoriesRepository.hiddenPages.collectAsStateWithLifecycle()
+        val items = desktopSettingsSidebarItems()
+        remember(items, order, hidden) { orderDesktopSettingsSidebarItems(items, order).filterNot { it.page.name in hidden } }
+    }
+    if (fanart) {
+        LaunchedEffect(page) {
+            // Coming back from a page opened by a search or from elsewhere: the front is on that page.
+            val at = generateSequence(page) { it.desktopBackPage() }.firstNotNullOfOrNull { p -> fanartItems.firstOrNull { it.page == p } }
+                ?: fanartItems.firstOrNull { it.page == page.desktopSidebarPage() } ?: return@LaunchedEffect
+            FanartSettingsMemory.group = at.group
+            FanartSettingsMemory.pages[at.group] = at.page
+        }
+        LaunchedEffect(page, fanartFront) {
+            if (fanartFront) return@LaunchedEffect
+            // The rows come in over a few frames; a search result takes the keys to its own row.
+            repeat(SETTINGS_FOCUS_TRIES) {
+                delay(60)
+                if (SettingsKeyboard.root?.hasFocus == true) return@LaunchedEffect
+                SettingsKeyboard.focusPage()
+            }
+        }
+    }
+
     HomeSettingsLook(enabled = homeStyle) {
     BoxWithConstraints(
         modifier = Modifier
@@ -1699,11 +1755,14 @@ private fun TabletSettingsScreen(
             .then(if (homeStyle) Modifier.background(HomeSettingsBackground) else Modifier.panelBackground()),
         contentAlignment = Alignment.TopCenter,
     ) {
+        val fanartUnit = if (fanart) constraints.maxWidth / 1920f else 0f
+        if (fanart) FanartSettingsArt(if (fanartFront) fanartSettingsPage(fanartItems) else page.desktopSidebarPage(), fanartFront, Modifier.fillMaxSize())
+        FanartSettingsPageLook(fanartUnit) {
         val contextPanelWidth = if (contextPanelOn) DesktopSettingsContextPanelWidth else 0.dp
         val desiredShellWidth = DesktopSettingsSidebarWidth + DesktopSettingsMainColumnWidth + contextPanelWidth
         // Full width: the shell takes the whole window and the main column absorbs the slack;
         // otherwise the fixed column set sits centred with the window's spare width as gutters.
-        val shellWidth = if (homeStyle || desktopSettingsFullWidth || maxWidth < desiredShellWidth) maxWidth else desiredShellWidth
+        val shellWidth = if (fanart) (1920f / FanartSettingsRules.PAGE_SCALE).dp else if (homeStyle || desktopSettingsFullWidth || maxWidth < desiredShellWidth) maxWidth else desiredShellWidth
         val contentWidth = if (homeStyle) shellWidth else shellWidth - DesktopSettingsSidebarWidth
 
         saveableStateHolder.SaveableStateProvider(page.name) {
@@ -1803,7 +1862,7 @@ private fun TabletSettingsScreen(
             SeekSettingsAnchorIntoView(listState)
 
         val columnGuideBrush = settingsColumnGuideBrush()
-        val columnGuideModifier = if (desktopColumnGuidesVisible) {
+        val columnGuideModifier = if (desktopColumnGuidesVisible && !fanart) {
             Modifier.drawBehind {
                     val strokeWidth = SettingsColumnGuideWidth.toPx()
                     drawLine(
@@ -1823,13 +1882,15 @@ private fun TabletSettingsScreen(
             Modifier
         }
 
-        Column(
+        if (!fanartFront) Column(
             modifier = Modifier
                 .width(shellWidth)
                 .fillMaxHeight()
                 .then(columnGuideModifier),
         ) {
-            if (homeStyle) {
+            if (fanart) {
+                // fork:fanart-look - FanartSettingsFrame, over the page.
+            } else if (homeStyle) {
                 // fork:home-style settings - the line under a page's title: its group, and for a page inside
                 // another its parent ("SOURCES · INTEGRATIONS"), so the header never shows an empty gap.
                 val sidebarItems = desktopSettingsSidebarItems()
@@ -1887,7 +1948,7 @@ private fun TabletSettingsScreen(
                 onNavigateToMusic = onNavigateToMusic,
                 contextPanelWidth = contextPanelWidth,
             )
-            if (desktopColumnGuidesVisible) {
+            if (desktopColumnGuidesVisible && !fanart) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2047,14 +2108,15 @@ private fun TabletSettingsScreen(
                         }
                         LazyColumn(
                             state = listState,
-                            modifier = Modifier
+                            modifier = (if (fanart) Modifier.fanartSettingsWindow() else Modifier)
                                 .width(mainColumnWidth)
                                 .fillMaxHeight()
                                 // Hidden for the few frames a jump walks the list; see
                                 // SeekSettingsAnchorIntoView.
                                 .graphicsLayer {
                                     val p = pageReveal.value
-                                    alpha = if (SettingsScrollAnchor.seeking) 0f else p
+                                    // fork:fanart-look - an open list of choices takes the page's place.
+                                    alpha = if (SettingsScrollAnchor.seeking || fanart && FanartSettingsMemory.choosing) 0f else p
                                 }
                                 .onSizeChanged { listViewportSize.value = it }
                                 .onPlaced {
@@ -2063,7 +2125,9 @@ private fun TabletSettingsScreen(
                                     SettingsKeyboardScroll.listState = listState
                                 }
                                 .nestedScroll(rootSearchRevealConnection),
-                            contentPadding = if (homeStyle) {
+                            contentPadding = if (fanart) {
+                                FanartSettingsPadding
+                            } else if (homeStyle) {
                                 // The menu screen uses the full width; a page's rows stop at a readable width.
                                 // fork:home-style frame - rows run margin to margin, so a page is balanced, not
                                 // stopped two thirds across.
@@ -2507,7 +2571,7 @@ private fun TabletSettingsScreen(
             }
         }
             // fork:home-style frame - the hint line, pinned at the foot like on every home-look screen.
-            if (homeStyle) {
+            if (homeStyle && !fanart) {
                 HomeSettingsHintLine(
                     onMenu = page == SettingsPage.Root && settingsSearchQuery.isBlank(),
                     modifier = Modifier.padding(
@@ -2518,7 +2582,30 @@ private fun TabletSettingsScreen(
                 )
             }
     }
+            if (fanartFront) {
+                FanartSettingsFront(
+                    items = fanartItems,
+                    groupNames = DesktopSettingsGroup.entries.associateWith { stringResource(it.labelRes) },
+                    entries = searchEntries,
+                    onOpen = ::openInlinePage,
+                    onFound = { entry ->
+                        FanartSettingsMemory.endFind()
+                        SettingsScrollAnchor.highlightTitle(entry.title)
+                        openSearchTarget(entry.target)
+                    },
+                )
+            } else if (fanart) {
+                val chain = generateSequence(page) { it.desktopBackPage() }.toList().reversed()
+                val owner = chain.firstNotNullOfOrNull { p -> fanartItems.firstOrNull { it.page == p } }
+                FanartSettingsFrame(
+                    crumbs = listOf(owner?.let { stringResource(it.group.labelRes) } ?: "Settings") + chain.map { p ->
+                        fanartItems.firstOrNull { it.page == p }?.label ?: stringResource(p.titleRes)
+                    },
+                    onCrumb = { i -> if (i == 0) openInlinePage(SettingsPage.Root) else chain.getOrNull(i - 1)?.let { if (it != page) openInlinePage(it) } },
+                )
+            }
     }
+        }
 }
 }
 }

@@ -321,6 +321,17 @@ internal fun SettingsSliderRow(
             valueText.replaceFirst(value.toString(), displayedValue.toString())
         }
 
+    // fork:fanart-look - the row in the look: Left and Right move it a step.
+    if (isTablet && fanartSettingsOn()) {
+        FanartSettingRow(
+            title, displayedValueText, description, modifier, enabled,
+            line = 0f..FanartSettingsRules.share(displayedValue, valueRange),
+            onLine = { onValueChange(FanartSettingsRules.slideTo(it, step, valueRange)) },
+            onStep = { by -> FanartSettingsRules.slide(displayedValue, by, step, valueRange).let { if (it != value) onValueChange(it) } },
+        )
+        return
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -416,6 +427,22 @@ internal fun SettingsRangeSliderRow(
     var highSliderValue by remember(highValue) { mutableFloatStateOf(highValue.toFloat()) }
     val displayedLow = lowSliderValue.roundToInt().coerceIn(valueRange.first, valueRange.last)
     val displayedHigh = highSliderValue.roundToInt().coerceIn(valueRange.first, valueRange.last)
+
+    // fork:fanart-look - Left and Right move one end, OK goes to the other.
+    if (isTablet && fanartSettingsOn()) {
+        var high by remember { mutableStateOf(false) }
+        FanartSettingRow(
+            title, valueTextForRange(lowValue, highValue), listOfNotNull(description, if (high) "Left and Right move the end; OK is for the start." else "Left and Right move the start; OK is for the end.").joinToString(" "),
+            modifier, enabled,
+            line = FanartSettingsRules.share(lowValue, valueRange)..FanartSettingsRules.share(highValue, valueRange).coerceAtLeast(FanartSettingsRules.share(lowValue, valueRange)),
+            onStep = { by ->
+                if (high) FanartSettingsRules.slide(highValue, by, step, valueRange).let { if (it >= lowValue + minGap && it != highValue) onValueChange(lowValue, it) }
+                else FanartSettingsRules.slide(lowValue, by, step, valueRange).let { if (it <= highValue - minGap && it != lowValue) onValueChange(it, highValue) }
+            },
+            onOk = { high = !high },
+        )
+        return
+    }
 
     Row(
         modifier = modifier
