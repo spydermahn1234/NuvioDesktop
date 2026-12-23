@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +57,19 @@ fun DialogSurface(
     // fork:home-style menus - square true-black panel with a white line on top; with Home look everywhere
     // off, upstream's rounded panel.
     val home = homeLookOn()
+    // fork:fanart-look - as every other dialog of the look (FanartDialogs.kt).
+    if (fanartMenusOn()) {
+        BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
+            NuvioDialogSurface {
+                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap)) {
+                    if (title != null) Text(title, style = MaterialTheme.typography.titleLarge)
+                    if (message != null) Text(message, style = MaterialTheme.typography.bodyMedium)
+                    content()
+                }
+            }
+        }
+        return
+    }
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
         Surface(
             modifier = modifier
@@ -108,6 +119,10 @@ fun DialogButtons(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    if (LocalFanartDialog.current) {
+        FanartAnswers(modifier.padding(top = NuvioTokens.Space.s8), content = content)
+        return
+    }
     Layout(
         content = content,
         modifier = modifier
@@ -147,6 +162,10 @@ fun DialogButton(
     enabled: Boolean = true,
     loading: Boolean = false,
 ) {
+    if (LocalFanartDialog.current) {
+        FanartWordButton(onClick, modifier, enabled && !loading) { Text(if (loading) "One moment" else text, maxLines = 1) }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     // fork:home-style menus - white, not the accent: a white button with black text, or plain white text.
     val home = homeLookOn()

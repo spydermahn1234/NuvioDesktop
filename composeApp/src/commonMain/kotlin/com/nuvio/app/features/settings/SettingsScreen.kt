@@ -462,7 +462,9 @@ fun SettingsScreen(
                 settingsMoveLeft(settingsFocusManager)?.let { return@onKeyEvent it }
             }
             val forward = direction == FocusDirection.Down || direction == FocusDirection.Right
-            settingsFocusManager.moveFocus(direction) ||
+            // fork:fanart-look - the last setting is the end: "the next in order" would be one far back up the page.
+            val end = fanart.value && FanartSettingsFocus.row != null
+            settingsFocusManager.moveFocus(direction) || end ||
                 settingsFocusManager.moveFocus(if (forward) FocusDirection.Next else FocusDirection.Previous)
         }
             // An Enter no row used would otherwise be read by desktop Compose as "focus the first thing inside", and

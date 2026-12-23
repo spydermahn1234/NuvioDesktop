@@ -138,6 +138,18 @@ title its own place, and the one in focus the middle of the screen.
 - More than two choices open as the look's list in place of the page. Two just turn over.
 - What a page draws itself is on a scale of 1.5, with small type 1.35 larger; the pink slash marks where the keys are.
 
+### Menus, dialogs, messages and the bar
+
+- No panels. The page behind goes to black at 0.96, so none of its words shows through, and the words stand at 140.
+- A dialog's title is the only heavy thing in it besides the answer in focus. Answers are words on one line, pink slashes
+  between them, Cancel first. A button in the text gets the slash beside it when it is in focus.
+- Something has the keys as soon as it opens: a line to type on, else the first setting, else Cancel, or Done where the first
+  answer would undo something.
+- A line to type on is one line, 45% light, pink with the caret in it. Up and Down always leave it.
+- From the mouse a menu is flat black at the pointer, one heavy word behind a pink slash; no icons, no edges.
+- A message is one line on flat black under the clock, behind a pink slash.
+- The bar: words across the top on black at 0.96, 37 or smaller so that the clock keeps its corner. Only the top edge calls it.
+
 ### The player
 
 - It is HTML (`player-ui/fanart.css`), on the same page of 1920, always dark: the film is behind it. The dark is flat black at

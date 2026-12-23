@@ -164,11 +164,11 @@ fun NuvioContinueWatchingActionSheet(
     }
 
     if (contextMenuPosition != null) {
-        NuvioContextMenu(windowPosition = contextMenuPosition, actions = actions, onDismiss = onDismiss)
+        NuvioContextMenu(windowPosition = contextMenuPosition, actions = actions, onDismiss = onDismiss, title = item.title)
         return
     }
     val posterCardStyle = rememberPosterCardStyleUiState()
-    if (posterCardStyle.zoomActionPreviewEnabled && zoomHazeState != null) {
+    if (posterCardStyle.zoomActionPreviewEnabled && zoomHazeState != null && !fanartMenusOn()) {
         // Long-press zoom preview, the same as catalog posters, so the setting applies to every
         // shelf rather than just catalog posters.
         NuvioPosterZoomActionOverlay(
@@ -185,6 +185,7 @@ fun NuvioContinueWatchingActionSheet(
     }
     NuvioActionBottomSheet(
         actions = actions,
+        title = item.title,
         onDismiss = onDismiss,
         bottomPadding = MaterialTheme.nuvio.spacing.screenHorizontal,
     ) {

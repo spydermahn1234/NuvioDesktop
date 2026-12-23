@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
@@ -50,6 +49,11 @@ fun NuvioDialogSurface(
     shape: Shape = RoundedCornerShape(DIALOG_CORNER),
     content: @Composable () -> Unit,
 ) {
+    // fork:fanart-look - no panel: the whole window (FanartDialogs.kt).
+    if (fanartMenusOn()) {
+        FanartDialogSurface(modifier, content)
+        return
+    }
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         UiMotion.markBusy(150L)
@@ -119,6 +123,7 @@ fun NuvioModalDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.nuvio.colors
+    val fanart = fanartMenusOn()
     val shape = RoundedCornerShape(DIALOG_CORNER)
 
     Dialog(
@@ -131,8 +136,7 @@ fun NuvioModalDialog(
         // A screen of its own for the focus router (KeyLayers): focus lost inside it comes back to its last control.
         NuvioDialogSurface(
             modifier = modifier
-                .padding(horizontal = 24.dp, vertical = 20.dp)
-                .widthIn(max = maxWidth)
+                .then(if (fanart) Modifier.widthIn(max = maxOf(maxWidth, 860.dp)) else Modifier.padding(horizontal = 24.dp, vertical = 20.dp).widthIn(max = maxWidth))
                 .keyLayer("Dialog"),
             shape = shape,
         ) {
@@ -143,6 +147,8 @@ fun NuvioModalDialog(
             ) {
                 // fork:home-style menus - the home's light title (the classic bold one with Home look everywhere off).
                 val homeTitle = homeLookOn()
+                if (LocalFanartDialog.current) Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.nuvio.colors.textPrimary)
+                else
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
@@ -179,8 +185,11 @@ fun NuvioModalDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(Modifier.weight(1f))
-                actions()
+                if (LocalFanartDialog.current) FanartAnswers(Modifier.weight(1f).padding(horizontal = 6.dp), startAtLast = true) { actions() }
+                else {
+                    Spacer(Modifier.weight(1f))
+                    actions()
+                }
             }
           }
         }
@@ -204,6 +213,7 @@ fun NuvioAlertDialog(
     maxWidth: androidx.compose.ui.unit.Dp = 560.dp,
 ) {
     val shape = RoundedCornerShape(DIALOG_CORNER)
+    val fanart = fanartMenusOn()
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -212,8 +222,7 @@ fun NuvioAlertDialog(
         // A screen of its own for the focus router (KeyLayers): focus lost inside it comes back to its last control.
         NuvioDialogSurface(
             modifier = modifier
-                .padding(horizontal = 24.dp, vertical = 20.dp)
-                .widthIn(max = maxWidth)
+                .then(if (fanart) Modifier.widthIn(max = maxOf(maxWidth, 860.dp)) else Modifier.padding(horizontal = 24.dp, vertical = 20.dp).widthIn(max = maxWidth))
                 .keyLayer("Dialog"),
             shape = shape,
         ) {
@@ -247,9 +256,12 @@ fun NuvioAlertDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Spacer(Modifier.weight(1f))
-                    dismissButton?.invoke()
-                    confirmButton()
+                    if (LocalFanartDialog.current) FanartAnswers(Modifier.weight(1f).padding(horizontal = 6.dp)) { dismissButton?.invoke(); confirmButton() }
+                    else {
+                        Spacer(Modifier.weight(1f))
+                        dismissButton?.invoke()
+                        confirmButton()
+                    }
                 }
             }
         }
@@ -264,7 +276,9 @@ fun NuvioAlertDialog(
 private fun ProvideDialogTitleStyle(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(
         // fork:home-style menus - the home's light title (the classic bold one with Home look everywhere off).
-        androidx.compose.material3.LocalTextStyle provides if (homeLookOn()) {
+        androidx.compose.material3.LocalTextStyle provides if (LocalFanartDialog.current) {
+            MaterialTheme.typography.titleLarge
+        } else if (homeLookOn()) {
             MaterialTheme.typography.titleLarge.copy(
                 fontSize = 28.sp,
                 lineHeight = 34.sp,
@@ -283,6 +297,7 @@ private fun ProvideDialogTitleStyle(content: @Composable () -> Unit) {
 
 @Composable
 private fun DialogHairline() {
+    if (LocalFanartDialog.current) return // fork:fanart-look - no lines
     Box(
         modifier = Modifier
             .fillMaxWidth()

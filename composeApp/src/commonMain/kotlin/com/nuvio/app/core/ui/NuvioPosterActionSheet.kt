@@ -159,11 +159,11 @@ fun NuvioPosterActionSheet(
     }
 
     if (contextMenuPosition != null) {
-        NuvioContextMenu(windowPosition = contextMenuPosition, actions = actions, onDismiss = onDismiss)
+        NuvioContextMenu(windowPosition = contextMenuPosition, actions = actions, onDismiss = onDismiss, title = item.name)
         return
     }
     val posterCardStyle = rememberPosterCardStyleUiState()
-    if (posterCardStyle.zoomActionPreviewEnabled && zoomHazeState != null) {
+    if (posterCardStyle.zoomActionPreviewEnabled && zoomHazeState != null && !fanartMenusOn()) {
         NuvioPosterZoomActionOverlay(
             imageUrl = zoomAnchor?.imageUrl ?: item.poster,
             // Without an anchor (keyboard/TV invocation) `item.poster` is the unresolved first
@@ -182,6 +182,7 @@ fun NuvioPosterActionSheet(
     }
     NuvioActionBottomSheet(
         actions = actions,
+        title = item.name,
         onDismiss = onDismiss,
         bottomPadding = MaterialTheme.nuvio.spacing.screenHorizontal,
     ) {

@@ -130,7 +130,9 @@ YouTube's lists, in the look.
 
 - [ ] Done
 
-1. Dialogs, menus, messages and the top bar in the look.
+1. ~~Dialogs, menus, messages and the top bar in the look.~~ Done 23 Dec 2026, not yet tried on the TV (canvas page *Menus and
+   dialogs*). Left: the player's own older panels, the profile list on the bar, and what an old menu draws itself (the
+   Library's quick menu, the drop-downs in Local Library and Discover's settings).
 2. Remove what the new look replaced from Settings (New look, Shelf home, Home look everywhere, Shelf home look, accent
    and font pickers). The new look is then always on (`fanartLookOn()` returns true).
 3. A screenshot of every screen goes through the Spyder Forge review against `DESIGN.md`; fix, then review again.

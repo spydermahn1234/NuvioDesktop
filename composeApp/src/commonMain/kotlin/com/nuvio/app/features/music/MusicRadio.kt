@@ -3,7 +3,7 @@ package com.nuvio.app.features.music
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.nuvio.app.core.ui.TextButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioModalDialog
 import kotlinx.coroutines.CoroutineScope

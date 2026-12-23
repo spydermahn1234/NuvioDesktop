@@ -141,10 +141,10 @@ fun EpisodeWatchedActionSheet(
     }
 
     if (contextMenuPosition != null) {
-        NuvioContextMenu(windowPosition = contextMenuPosition, actions = actions, onDismiss = onDismiss)
+        NuvioContextMenu(windowPosition = contextMenuPosition, actions = actions, onDismiss = onDismiss, title = episode.title)
         return
     }
-    NuvioActionBottomSheet(actions = actions, onDismiss = onDismiss) {
+    NuvioActionBottomSheet(actions = actions, onDismiss = onDismiss, title = episode.title) {
         EpisodeActionSheetHeader(
             episode = episode,
             seasonLabel = seasonLabel,
@@ -215,10 +215,10 @@ fun SeasonWatchedActionSheet(
     }
 
     if (contextMenuPosition != null) {
-        NuvioContextMenu(windowPosition = contextMenuPosition, actions = actions, onDismiss = onDismiss)
+        NuvioContextMenu(windowPosition = contextMenuPosition, actions = actions, onDismiss = onDismiss, title = seasonLabel)
         return
     }
-    NuvioActionBottomSheet(actions = actions, onDismiss = onDismiss) {
+    NuvioActionBottomSheet(actions = actions, onDismiss = onDismiss, title = seasonLabel) {
         Text(
             text = seasonLabel,
             style = MaterialTheme.typography.titleLarge,

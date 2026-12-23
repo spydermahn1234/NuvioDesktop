@@ -8134,6 +8134,89 @@ private fun TabletFloatingTopBar(
     val inactiveIconTint = Color.White.copy(alpha = 0.55f)
     val floatingSearchSurfaceColor = NuvioGlass.night(tokens.colors.background, tokens.colors.accent).copy(alpha = NavBarGlassOpacity)
 
+    // fork:fanart-look - the bar as words across the top (FanartDialogs.kt). It comes when the mouse touches the top edge or
+    // the keys come up to it, and not over the whole of its height: the pages have words of their own there.
+    if (com.nuvio.app.core.ui.fanartMenusOn() && !isSearchActive) {
+        val hover = Modifier
+            .onPointerEvent(PointerEventType.Enter) { activationZoneHovered = true }
+            .onPointerEvent(PointerEventType.Move) { activationZoneHovered = true }
+            .onPointerEvent(PointerEventType.Exit) { activationZoneHovered = false }
+        if (barAlpha == 0f && !activationZoneHovered) {
+            Box(modifier.fillMaxWidth().height(10.dp).then(hover))
+            return
+        }
+        val tonightOpen = com.nuvio.app.features.tonight.TonightController.open.collectAsStateWithLifecycle().value
+        val words = navEntries.map { entry ->
+            val tab = when (entry) {
+                com.nuvio.app.features.navbar.NavBarEntry.Home -> AppScreenTab.Home
+                com.nuvio.app.features.navbar.NavBarEntry.Search -> AppScreenTab.Search
+                com.nuvio.app.features.navbar.NavBarEntry.Discover -> AppScreenTab.Discover
+                com.nuvio.app.features.navbar.NavBarEntry.LiveTv -> AppScreenTab.LiveTv
+                com.nuvio.app.features.navbar.NavBarEntry.Library -> AppScreenTab.Library
+                com.nuvio.app.features.navbar.NavBarEntry.YouTube -> AppScreenTab.YouTube
+                com.nuvio.app.features.navbar.NavBarEntry.Music -> AppScreenTab.Music
+                com.nuvio.app.features.navbar.NavBarEntry.Tonight, com.nuvio.app.features.navbar.NavBarEntry.Games -> null
+            }
+            com.nuvio.app.core.ui.FanartBarWord(
+                key = entry.key,
+                label = entry.label,
+                selected = when (entry) {
+                    com.nuvio.app.features.navbar.NavBarEntry.Games -> gameModeOn
+                    com.nuvio.app.features.navbar.NavBarEntry.Tonight -> !gameModeOn && tonightOpen
+                    else -> !gameModeOn && !tonightOpen && selectedTab == tab
+                },
+                onSecondary = if (tab == AppScreenTab.Library) ({ libraryMenuVisible = true }) else null,
+            ) {
+                when {
+                    tab == AppScreenTab.Search -> onSearchOverlayOpen()
+                    tab != null -> onTabSelected(tab)
+                    else -> com.nuvio.app.features.navbar.NavBarNavigation.request(entry)
+                }
+            }
+        } + com.nuvio.app.core.ui.FanartBarWord("settings", "Settings", !gameModeOn && !tonightOpen && selectedTab == AppScreenTab.Settings) {
+            onTabSelected(AppScreenTab.Settings)
+        }
+        com.nuvio.app.core.ui.FanartTopBar(
+            words = words,
+            entry = com.nuvio.app.features.navbar.TopBarKeys.entry,
+            row = Modifier
+                .onFocusChanged { com.nuvio.app.features.navbar.TopBarKeys.focusChanged(it.hasFocus) }
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.navigationKey()) {
+                        Key.DirectionDown, Key.Escape, Key.Back -> com.nuvio.app.features.navbar.TopBarKeys.leave()
+                        else -> false
+                    }
+                }
+                .arrowKeyFocusNavigation(),
+            modifier = modifier.fillMaxWidth().alpha(barAlpha).then(hover),
+        ) {
+            // The profiles, for the mouse: a click opens Settings, holding it the list of profiles, as before.
+            Box(Modifier.focusProperties { canFocus = false }) {
+                ProfileSwitcherTab(
+                    selected = false,
+                    onClick = { onTabSelected(AppScreenTab.Settings) },
+                    onProfileSelected = onProfileSelected,
+                    onAddProfileRequested = onAddProfileRequested,
+                )
+            }
+        }
+        if (libraryMenuVisible) Popup(
+            alignment = Alignment.TopCenter,
+            offset = IntOffset(0, with(LocalDensity.current) { 74.dp.roundToPx() }),
+            properties = PopupProperties(focusable = true),
+            onDismissRequest = { libraryMenuVisible = false },
+        ) {
+            com.nuvio.app.core.ui.KeyRouteLayer("app menu")
+            LibraryQuickAccessMenuPanel(
+                shape = androidx.compose.ui.graphics.RectangleShape,
+                modifier = Modifier.width(topBarWidth),
+                onDismissRequest = { libraryMenuVisible = false },
+            )
+        }
+        return
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()

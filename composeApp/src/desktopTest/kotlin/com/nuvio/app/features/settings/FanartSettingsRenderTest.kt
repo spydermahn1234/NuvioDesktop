@@ -48,7 +48,7 @@ class FanartSettingsRenderTest {
         private val turns = Turns()
         private val began = System.nanoTime()
         private val scene = ImageComposeScene(1920, 1080, Density(1.5f), coroutineContext = turns) {
-            Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartSettingsPageLook(1f, content) }
+            Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartSettingsPageLook(1f, content = content) }
         }
 
         fun run(ms: Long) {

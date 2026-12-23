@@ -164,6 +164,12 @@ fun NuvioFloatingPrompt(
                 },
             contentAlignment = Alignment.BottomCenter,
         ) {
+            if (fanartMenusOn()) { // fork:fanart-look
+                Box(Modifier.onSizeChanged { promptHeightPx = it.height }) {
+                    FanartScale(1.5f) { FanartPrompt(stringResource(Res.string.floating_prompt_continue_where_left_off), title, subtitle, progressFraction, actionLabel, actionWithHaptic) }
+                }
+                return@Box
+            }
             Surface(
                 modifier = Modifier.onSizeChanged { promptHeightPx = it.height },
                 shape = tokens.shapes.card,

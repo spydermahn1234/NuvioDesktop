@@ -41,8 +41,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -346,6 +344,10 @@ fun NuvioPrimaryButton(
     height: Dp = NuvioTokens.Space.s48 + NuvioTokens.Space.s4,
     onClick: () -> Unit = {},
 ) {
+    if (LocalFanartDialog.current) { // fork:fanart-look
+        FanartWordButton(onClick, modifier, enabled) { Text(text) }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -591,6 +593,15 @@ fun NuvioToastHost(
         exit = fadeOut() + slideOutVertically { -it },
     ) {
         val currentToast = renderedToast ?: return@AnimatedVisibility
+        // fork:fanart-look - a line behind the pink slash, on flat black, under the clock.
+        if (fanartMenusOn()) {
+            FanartScale {
+                Box(Modifier.fillMaxWidth().padding(top = 150.dp, end = 60.dp, start = 60.dp), contentAlignment = Alignment.TopEnd) {
+                    FanartMessage(currentToast.title, currentToast.message)
+                }
+            }
+            return@AnimatedVisibility
+        }
         val isTopEnd = currentToast.placement == NuvioToastPlacement.TopEnd
         Box(
             modifier = Modifier

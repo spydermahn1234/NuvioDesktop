@@ -131,7 +131,15 @@ fun NuvioContextMenu(
     windowPosition: IntOffset,
     actions: List<PosterZoomOverlayAction>,
     onDismiss: () -> Unit,
+    /** What the actions are for; the fan-art look says it over the list. */
+    title: String? = null,
 ) {
+    // fork:fanart-look - from the keyboard, a pad or the remote the menu is the look's list (FanartDialogs.kt).
+    val byKeys = remember { ContextMenuInvocation.lastConsumedFromKeyboard || KeyboardInputMode.active }
+    if (byKeys && fanartMenusOn()) {
+        FanartMenu(title, actions, onDismiss)
+        return
+    }
     NuvioContextMenu(
         positionProvider = remember(windowPosition) { CursorMenuPositionProvider(windowPosition) },
         actions = actions,
@@ -213,6 +221,7 @@ internal fun NuvioContextMenu(
         KeyRouteLayer("context menu")
         // Opened from the keyboard or a pad: the centred TV sheet. From the mouse: the menu at the pointer.
         val tv = remember { openedByKeyboard || KeyboardInputMode.active }
+        FanartScale(1.5f) {
         NuvioGlassMenuSurface(
             modifier = Modifier
                 .widthIn(
@@ -295,6 +304,7 @@ internal fun NuvioContextMenu(
                 }
             }
         }
+        }
     }
 }
 
@@ -315,6 +325,7 @@ private fun ContextMenuRow(
     val enabled = action.enabled
     val home = homeLookOn() // fork:home-style menus
     val highlighted = enabled && (focused || (hovered && pointerEngaged()))
+    val fanart = fanartMenusOn() // fork:fanart-look - words on flat black, the one in focus heavy behind the pink slash
     val labelColor = when {
         !enabled -> Color.White.copy(alpha = 0.34f)
         action.isDestructive -> MaterialTheme.nuvio.colors.danger
@@ -331,7 +342,7 @@ private fun ContextMenuRow(
         label = "context_menu_icon_tint",
     )
     val rowBackground by androidx.compose.animation.animateColorAsState(
-        targetValue = if (highlighted) Color.White.copy(alpha = if (tv) 0.14f else 0.10f) else Color.Transparent,
+        targetValue = if (highlighted && !fanart) Color.White.copy(alpha = if (tv) 0.14f else 0.10f) else Color.Transparent,
         animationSpec = tween(100),
         label = "context_menu_row_bg",
     )
@@ -372,6 +383,11 @@ private fun ContextMenuRow(
         // from the left, no icon. The mouse menu keeps its icons, small.
         horizontalArrangement = if (tv && !home) Arrangement.Center else Arrangement.Start,
     ) {
+        if (fanart) {
+            Box(Modifier.width(22.dp)) { if (highlighted) FanartMenuWord("/", heavy = true, FanartMenuAccent) }
+            FanartMenuWord(action.label, highlighted, Color.White.copy(alpha = if (enabled) 1f else 0.4f))
+            return@Row
+        }
         if (!tv || !home) {
             Icon(
                 imageVector = action.icon,
@@ -458,6 +474,11 @@ internal fun NuvioGlassMenuSurface(
 ) {
     // fork:home-style menus - a square true-black panel with a hairline edge and a white line on top,
     // as on the home screen, from the mouse and from the keyboard; [shape] stays for upstream's callers.
+    // fork:fanart-look - flat black, with no edge.
+    if (fanartMenusOn()) {
+        Surface(modifier = modifier.background(Color.Black).padding(vertical = 6.dp), color = Color.Black, contentColor = Color.White, content = content)
+        return
+    }
     // With Home look everywhere off, the classic glass panel (rounder when the keyboard opened it).
     if (!homeLookOn()) {
         val keyboardOpened = remember { KeyboardInputMode.active }
@@ -511,8 +532,13 @@ fun NuvioActionBottomSheet(
     actions: List<PosterZoomOverlayAction>,
     onDismiss: () -> Unit,
     bottomPadding: Dp = 16.dp,
+    title: String? = null,
     header: @Composable () -> Unit,
 ) {
+    if (fanartMenusOn()) { // fork:fanart-look
+        FanartMenu(title, actions, onDismiss)
+        return
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
 

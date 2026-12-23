@@ -83,6 +83,8 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -192,19 +194,21 @@ internal fun FanartSettingsUnit(content: @Composable () -> Unit) {
 
 /** The look's type for what a page draws itself: Inter in place of the app's own font, light. */
 @Composable
-internal fun FanartSettingsType(content: @Composable () -> Unit) {
+internal fun FanartSettingsType(dialog: Boolean = false, content: @Composable () -> Unit) {
     val inter = fanartFontFamily()
     val type = MaterialTheme.typography
-    val own = remember(type, inter) {
+    val own = remember(type, inter, dialog) {
         // Made for a desk: on the couch what is small there cannot be read.
         fun TextStyle.inter(): TextStyle {
             val by = if (fontSize.isSp && fontSize.value < 20f) 1.35f else 1f
             return copy(fontFamily = inter, fontSize = fontSize * by, lineHeight = if (lineHeight.isSp) lineHeight * by else lineHeight)
         }
+        // In a dialog these are its title, whatever it calls it.
+        fun TextStyle.title() = if (!dialog) inter() else copy(fontFamily = inter, fontSize = 40.sp, lineHeight = 43.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.025).em)
         Typography(
             displayLarge = type.displayLarge.inter(), displayMedium = type.displayMedium.inter(), displaySmall = type.displaySmall.inter(),
-            headlineLarge = type.headlineLarge.inter(), headlineMedium = type.headlineMedium.inter(), headlineSmall = type.headlineSmall.inter(),
-            titleLarge = type.titleLarge.inter(), titleMedium = type.titleMedium.inter(), titleSmall = type.titleSmall.inter(),
+            headlineLarge = type.headlineLarge.inter(), headlineMedium = type.headlineMedium.title(), headlineSmall = type.headlineSmall.title(),
+            titleLarge = type.titleLarge.title(), titleMedium = type.titleMedium.inter(), titleSmall = type.titleSmall.inter(),
             bodyLarge = type.bodyLarge.inter(), bodyMedium = type.bodyMedium.inter(), bodySmall = type.bodySmall.inter(),
             labelLarge = type.labelLarge.inter(), labelMedium = type.labelMedium.inter(), labelSmall = type.labelSmall.inter(),
         )
@@ -565,13 +569,13 @@ internal fun FanartSettingsArt(page: SettingsPage, front: Boolean, modifier: Mod
 
 /** The scale a page and its rows are drawn on; at a [unit] of 0 the content is as it was. */
 @Composable
-internal fun FanartSettingsPageLook(unit: Float, content: @Composable () -> Unit) {
+internal fun FanartSettingsPageLook(unit: Float, dialog: Boolean = false, content: @Composable () -> Unit) {
     if (unit <= 0f) {
         content()
         return
     }
     CompositionLocalProvider(LocalFanartUnit provides unit, LocalDensity provides Density(unit * FanartSettingsRules.PAGE_SCALE, 1f)) {
-        FanartSettingsType(content)
+        FanartSettingsType(dialog, content)
     }
 }
 

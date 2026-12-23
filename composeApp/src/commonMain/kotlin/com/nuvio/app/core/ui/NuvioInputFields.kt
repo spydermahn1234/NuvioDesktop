@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -212,6 +213,8 @@ fun NuvioTextField(
         SolidColor(borderColor)
     }
 
+    // fork:fanart-look - on a page or a dialog of the look a field is a line to write on, with a pink caret.
+    val fanart = LocalFanartUnit.current > 0f
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
@@ -221,17 +224,26 @@ fun NuvioTextField(
                 .fillMaxWidth()
                 .heightIn(min = if (compact) CompactFieldMinHeight else FieldMinHeight)
                 // The glass fill under the focus tint (which is clear while unfocused).
-                .ditheredBackground(NuvioGlass.Fill, shape)
-                .background(containerBrush, shape)
-                .border(borderWidth, borderBrush, shape)
-                // Clipped after the edge: a clip is not anti-aliased here and stair-steps an edge drawn inside it.
-                .clip(shape)
+                .then(
+                    if (fanart) Modifier.drawBehind {
+                        val high = (if (focused) 3.dp else 2.dp).toPx()
+                        drawRect(
+                            if (isError) tokens.colors.danger else FanartMenuAccent.takeIf { focused } ?: Color.White.copy(alpha = 0.45f),
+                            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - high), size = androidx.compose.ui.geometry.Size(size.width, high),
+                        )
+                    } else Modifier
+                        .ditheredBackground(NuvioGlass.Fill, shape)
+                        .background(containerBrush, shape)
+                        .border(borderWidth, borderBrush, shape)
+                        // Clipped after the edge: a clip is not anti-aliased here and stair-steps an edge drawn inside it.
+                        .clip(shape),
+                )
                 .hoverable(interactionSource, enabled)
                 .alpha(if (enabled) NuvioTokens.Opacity.visible else tokens.opacity.medium)
                 // An icon carries its own optical padding, so a leading one sits closer to the edge
                 // than bare text would.
                 .padding(
-                    start = if (leadingContent == null) NuvioTokens.Space.s14 else NuvioTokens.Space.s8,
+                    start = if (fanart) 0.dp else if (leadingContent == null) NuvioTokens.Space.s14 else NuvioTokens.Space.s8,
                     end = NuvioTokens.Space.s6,
                 ),
             // Multi-line fields keep their trailing content and placeholder pinned to the first
@@ -261,7 +273,7 @@ fun NuvioTextField(
                     minLines = minLines,
                     maxLines = maxLines,
                     textStyle = resolvedTextStyle,
-                    cursorBrush = SolidColor(tokens.colors.accent),
+                    cursorBrush = SolidColor(if (fanart) FanartMenuAccent else tokens.colors.accent),
                     visualTransformation = if (secret && !secretVisible) {
                         PasswordVisualTransformation()
                     } else {
@@ -281,6 +293,19 @@ fun NuvioTextField(
                         .fillMaxWidth()
                         .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                         .onFocusChanged { focused = it.isFocused }
+                        // fork:fanart-look - Up and Down leave a line; the field would keep them for its caret, and a pad or
+                        // a remote would never get out of it.
+                        .then(
+                            if (!fanart || !singleLine) Modifier else Modifier.onPreviewKeyEvent { event ->
+                                val way = when (event.key) {
+                                    Key.DirectionUp -> androidx.compose.ui.focus.FocusDirection.Up
+                                    Key.DirectionDown -> androidx.compose.ui.focus.FocusDirection.Down
+                                    else -> return@onPreviewKeyEvent false
+                                }
+                                if (event.type == KeyEventType.KeyDown) focusManager.moveFanartFocus(way)
+                                true
+                            },
+                        )
                         // Tracked here rather than at each call site: a value containing "h" would
                         // otherwise navigate to Home mid-typing. Every field gets it for free.
                         .trackTextInputFocus(),

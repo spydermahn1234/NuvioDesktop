@@ -38,6 +38,19 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Menus, dialogs and the top bar (Dec 23)
+
+- [ ] (must) Hold OK on a title you are watching: what you can do is a list over the dark, OK does it, Back leaves
+- [ ] (must) A question (take a title off, delete something): it opens on Cancel, Right goes to the other answer, OK answers
+- [ ] (must) A dialog with something to type (an API key in Settings): type it, Down leaves the line, Save saves it
+- [ ] (must) A long dialog (Pre-show, What plays; a Usenet provider): Down gets to its last answer, and what is in focus is in sight
+- [ ] Put the mouse at the very top edge: the bar comes as words, and a click opens the place
+- [ ] The mouse on a page's own words at the top (Live TV's groups): the bar does not come in the way
+- [ ] Right-click a title with the mouse: a small black list at the pointer
+- [ ] A message (add a title to your library) is under the clock, and it can be read from the couch
+- [ ] The profile picture at the end of the bar still opens the profiles
+- [ ] Click beside a dialog with the mouse: it closes
+
 ## New look: Settings (Dec 23)
 
 - [ ] (must) Settings opens on its front: Left and Right go through the groups at the top, Up and Down through the pages, OK opens one, Back comes back to it
