@@ -2,12 +2,10 @@ package com.nuvio.app.features.premiere
 // FORK (Spyder): Nick's premiere (the pre-show and the hall in the fan-art look), not in UmbraProjects. See CLAUDE.md.
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nuvio.app.features.auditorium.AuditoriumRules
 import com.nuvio.app.features.auditorium.AuditoriumSettingsRepository
-import com.nuvio.app.features.preroll.PreshowSlot
 import com.nuvio.app.features.preroll.preshowHasAnythingToShow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -80,60 +78,15 @@ object Premiere {
 data class PremiereNext(val type: String, val id: String)
 
 /**
- * fork:premiere - where the evening is, for the hall around the pre-show: the running order's words, and whether what is
- * on the screen is drawn (the camera then goes nearer, so that it can be read; a video's window must stay where it is).
+ * fork:premiere - whether what is on the hall's screen is drawn: the camera then goes nearer, so that it can be read. A
+ * video's window must stay where it is. (No words under the screen say what comes next: Nick, Dec 23, "detracts from the vibe".)
  */
-object PremiereOrder {
-    var parts: List<String> by mutableStateOf(emptyList())
-        private set
-    /** -1 until the first word is reached: an intro clip before it is not one of the words. */
-    var at: Int by mutableIntStateOf(-1)
-        private set
+object PremiereScreen {
     var drawn: Boolean by mutableStateOf(false)
-
-    fun begin(words: List<String>) {
-        parts = words
-        at = -1
-        drawn = false
-    }
-
-    fun reach(slot: PreshowSlot) {
-        val i = PremiereRules.wordOf(slot)?.let(parts::indexOf) ?: return
-        if (i > at) at = i
-    }
-
-    fun end() {
-        parts = emptyList()
-        drawn = false
-    }
 }
 
 /** fork:premiere - the pure rules of the cards. */
 object PremiereRules {
-    // ---- the running order ----
-
-    fun wordOf(slot: PreshowSlot): String? = when (slot) {
-        PreshowSlot.Trailers -> "Trailers"
-        PreshowSlot.Trivia -> "Trivia"
-        PreshowSlot.RatingCard -> "Rating"
-        PreshowSlot.FeaturePresentation -> FILM
-        else -> null
-    }
-
-    /** The running order's words: what will be shown, in the order it is set, and the film last. */
-    fun words(order: List<PreshowSlot>, clips: Set<PreshowSlot>, trailers: Boolean, trivia: Boolean): List<String> {
-        val shown = order.filter { slot ->
-            when (slot) {
-                PreshowSlot.Trailers -> trailers
-                PreshowSlot.Trivia -> trivia
-                else -> slot in clips
-            }
-        }.mapNotNull(::wordOf).filter { it != FILM }.distinct()
-        return if (shown.isEmpty()) emptyList() else shown + FILM
-    }
-
-    const val FILM = "Film"
-
     // ---- a fact and its number ----
 
     /** The one number a fact is about, to be counted up: `before` and `after` are what stands against it. */

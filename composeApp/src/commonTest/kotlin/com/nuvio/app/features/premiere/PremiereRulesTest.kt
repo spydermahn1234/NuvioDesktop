@@ -1,7 +1,6 @@
 package com.nuvio.app.features.premiere
 // FORK (Spyder): Nick's premiere, not in UmbraProjects. See CLAUDE.md.
 
-import com.nuvio.app.features.preroll.PreshowSlot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,35 +45,6 @@ class PremiereRulesTest {
         assertFalse(Premiere.offered("movie", started = true, hall = true, preshow = true))
         assertFalse(Premiere.offered("series", started = false, hall = true, preshow = true))
         assertFalse(Premiere.offered("movie", started = false, hall = false, preshow = false), "nothing to show")
-    }
-
-    // ---- the running order ----
-
-    @Test
-    fun theRunningOrderNamesWhatIsOn() {
-        val order = listOf(PreshowSlot.CinemaIntro, PreshowSlot.Trailers, PreshowSlot.Bumper, PreshowSlot.Trivia, PreshowSlot.RatingCard, PreshowSlot.FeaturePresentation)
-        val all = order.toSet()
-        assertEquals(listOf("Trailers", "Trivia", "Rating", "Film"), PremiereRules.words(order, all, trailers = true, trivia = true))
-        assertEquals(listOf("Rating", "Film"), PremiereRules.words(order, setOf(PreshowSlot.RatingCard), trailers = false, trivia = false))
-        assertEquals(emptyList(), PremiereRules.words(order, setOf(PreshowSlot.CinemaIntro), trailers = false, trivia = false))
-    }
-
-    @Test
-    fun theRunningOrderOnlyGoesOn() {
-        PremiereOrder.begin(listOf("Trailers", "Trivia", "Film"))
-        // An intro clip comes before the first word, so no word is lit for it.
-        PremiereOrder.reach(PreshowSlot.CinemaIntro)
-        assertEquals(-1, PremiereOrder.at)
-        PremiereOrder.reach(PreshowSlot.Trivia)
-        assertEquals(1, PremiereOrder.at)
-        PremiereOrder.reach(PreshowSlot.Bumper)
-        PremiereOrder.reach(PreshowSlot.RatingCard)
-        PremiereOrder.reach(PreshowSlot.Trailers)
-        assertEquals(1, PremiereOrder.at)
-        PremiereOrder.reach(PreshowSlot.FeaturePresentation)
-        assertEquals(2, PremiereOrder.at)
-        PremiereOrder.end()
-        assertTrue(PremiereOrder.parts.isEmpty())
     }
 
     // ---- a fact's number ----

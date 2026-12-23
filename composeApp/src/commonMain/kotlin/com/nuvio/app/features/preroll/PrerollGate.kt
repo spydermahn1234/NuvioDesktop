@@ -45,8 +45,7 @@ import com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository // for
 import com.nuvio.app.features.preroll.eraident.EraSting // fork:era-ident
 import com.nuvio.app.features.home.components.HomeHeroTrailerSurface
 import com.nuvio.app.features.premiere.PremiereHold
-import com.nuvio.app.features.premiere.PremiereOrder
-import com.nuvio.app.features.premiere.PremiereRules
+import com.nuvio.app.features.premiere.PremiereScreen
 import com.nuvio.app.features.themesong.THEME_SONG_FADE_MS
 import com.nuvio.app.features.themesong.ThemeSongPlayer
 import com.nuvio.app.features.themesong.ThemeSongSettings
@@ -179,12 +178,11 @@ fun PrerollGate(
         // open across the whole pre-show (and a few seconds into the film) keeps the link up.
         val keepAudioAlive = PreshowSettings.keepAudioAlive.value && (trailerCount > 0 || clipSlots.isNotEmpty())
         if (keepAudioAlive) PreshowAudioKeepAlive.start()
-        // fork:premiere - the running order under the hall's screen.
-        PremiereOrder.begin(PremiereRules.words(order, clipSlots, trailerCount > 0, DiscoverAiSettingsRepository.snapshot().triviaEnabled))
+        PremiereScreen.drawn = false
         // fork:premiere - a video's window must not be moved, so the hall's camera is back at the seat before one opens.
         suspend fun forVideo() {
-            if (!PremiereOrder.drawn) return
-            PremiereOrder.drawn = false
+            if (!PremiereScreen.drawn) return
+            PremiereScreen.drawn = false
             delay(CAMERA_BACK_MS)
         }
         try {
@@ -309,7 +307,7 @@ fun PrerollGate(
                         // Already resolved by now in nearly every case; the short wait is for the rest.
                         val theme = withTimeoutOrNull(THEME_SONG_START_WAIT_MS) { prep.theme.await() }
                         themeSource = theme
-                        PremiereOrder.drawn = true
+                        PremiereScreen.drawn = true
                         triviaPack = pack
                         done.await()
                         triviaPack = null
@@ -349,7 +347,7 @@ fun PrerollGate(
                 } ?: return
                 val done = CompletableDeferred<Unit>()
                 control.current = done
-                PremiereOrder.drawn = true
+                PremiereScreen.drawn = true
                 drawnCard = card
                 done.await()
                 drawnCard = null
@@ -371,7 +369,7 @@ fun PrerollGate(
                 val done = CompletableDeferred<Unit>()
                 control.current = done
                 try {
-                    PremiereOrder.drawn = true
+                    PremiereScreen.drawn = true
                     eraIdent = ident to year
                     EraSting.play(ident)
                     withTimeoutOrNull(ident.durationMs + 2_000L) { done.await() }
@@ -390,7 +388,6 @@ fun PrerollGate(
                     playEraIdent()
                     if (control.skipAll) break
                 }
-                PremiereOrder.reach(slot)
                 when (slot) {
                     PreshowSlot.Trailers -> playTrailers()
                     PreshowSlot.Trivia -> showTrivia()
@@ -405,7 +402,7 @@ fun PrerollGate(
         } finally {
             prep.cancel()
             if (keepAudioAlive) PreshowAudioKeepAlive.stopAfter(KEEP_AUDIO_ALIVE_TAIL_MS)
-            PremiereOrder.end()
+            PremiereScreen.drawn = false
             EraIdentGrain.active.value = false // fork:era-ident - the home hero and the next film start without grain
         }
         finished = true

@@ -49,7 +49,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 
 - [ ] (must) Start a Premiere and touch nothing: when the curtain opens, the film's picture stays on the screen until the intro clip starts, and "Starting your pre-show" is gone
 - [ ] (must) The next clip starts almost at once after the one before it
-- [ ] While the intro clip plays, no word under the screen is heavy yet; Trivia turns heavy when the trivia starts
+- [ ] (must) Through a whole Premiere there are no words under the cinema screen (Trailers / Trivia / Rating / Film is gone); the trivia, rating and film cards still come on the screen itself
 - [ ] Skip the hall quickly with OK: the picture stands there, and after a few seconds it goes darker with three slashes and "Esc to skip"
 - [ ] Esc in the hall, and the film starts at once
 

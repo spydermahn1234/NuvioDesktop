@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Premiere: No Words Under The Screen** - the line "Trailers / Trivia / Rating / Film" over the seats is gone, so that the hall is only a cinema. What it named still comes on the screen. Not yet tried.
+
 - **Fix: The Ratings Stood On "Playing"** - at the start of a film the parental guide was written over the word at the top left, small and grey, in the old player's style. It is now in the look, "Profanity / severe", a line each under that word, and steps aside for a list. The foot of the y and the g in "Playing" is no longer cut, and the player's clock is spaced as on every other screen. Not yet tried.
 
 - **Fix: A Title From Search Opened On Its Cast** - a film opened from Search went straight to its cast list, and there was no way from there to the sources. It now opens on its own page with Play first, and Play goes to the sources. The Library, folders, people, studios, Discover's Make your own and Play on the phone's home had the same fault. Home is as it was: its own page of a title comes first there. Not yet tried.

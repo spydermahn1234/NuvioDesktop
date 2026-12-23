@@ -28,7 +28,6 @@ import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.preroll.PreshowCard
 import com.nuvio.app.features.preroll.PreshowCardModel
-import com.nuvio.app.features.preroll.PreshowSlot
 import com.nuvio.app.features.preroll.RatingRegion
 import com.nuvio.app.features.preroll.ShuffledQuestion
 import kotlinx.coroutines.delay
@@ -119,12 +118,10 @@ class PremiereRenderTest {
             val launch = remember { launch() }
             val r = auditoriumGate(launchKey, launch, asked, preshowEligible = true) { done ->
                 LaunchedEffect(Unit) {
-                    PremiereOrder.begin(listOf("Trailers", "Rating", "Film"))
                     delay(500)
-                    PremiereOrder.reach(PreshowSlot.RatingCard)
-                    PremiereOrder.drawn = true
+                    PremiereScreen.drawn = true
                     delay(900)
-                    PremiereOrder.end()
+                    PremiereScreen.drawn = false
                     done()
                 }
                 Box(Modifier.fillMaxSize().background(Color(0xFF204060)))

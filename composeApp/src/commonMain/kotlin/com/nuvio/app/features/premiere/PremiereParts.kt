@@ -3,12 +3,9 @@ package com.nuvio.app.features.premiere
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,7 +27,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.auditorium.HallScreenArtLight
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.FanartCutRules
@@ -123,26 +119,4 @@ internal fun PremiereWord(text: String, modifier: Modifier = Modifier, size: Int
 @Composable
 internal fun PremiereLine(share: () -> Float, modifier: Modifier = Modifier, width: Float = 1920f) {
     Canvas(modifier.fillMaxSize()) { drawRect(FanartInk.Accent, Offset(0f, 1074f), Size(width * share().coerceIn(0f, 1f), 6f)) }
-}
-
-/** "Trailers / Trivia / Rating / Film": what plays now is heavy, what was is faint. */
-@Composable
-internal fun PremiereOrderLine(words: List<String>, at: Int, shown: () -> Float, modifier: Modifier = Modifier) {
-    if (words.isEmpty()) return
-    Row(
-        modifier.offset(y = 998.dp).width(1920.dp).graphicsLayer {
-            alpha = shown()
-            translationY = 60f * (1f - shown())
-        },
-        horizontalArrangement = Arrangement.spacedBy(22.dp, androidx.compose.ui.Alignment.CenterHorizontally),
-    ) {
-        words.forEachIndexed { i, word ->
-            if (i > 0) FanartText("/", 40, FontWeight.SemiBold, FanartInk.Accent)
-            // The heavy and the thin word take the same room, so that nothing moves when the evening goes on.
-            Box {
-                FanartText(word, 40, FontWeight.Black, if (i == at) FanartInk.Light else Color.Transparent)
-                if (i != at) FanartText(word, 40, FontWeight.ExtraLight, FanartInk.Light.copy(alpha = if (i < at) 0.55f else 1f), Modifier.align(androidx.compose.ui.Alignment.Center))
-            }
-        }
-    }
 }

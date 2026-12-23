@@ -32,10 +32,8 @@ import com.nuvio.app.features.lights.filmhooks.FilmHookRules // fork:film-hooks
 import com.nuvio.app.features.lights.filmhooks.FilmHooks // fork:film-hooks
 import com.nuvio.app.features.player.PlayerAutoPlayMode
 import com.nuvio.app.features.player.PlayerLaunch
-import com.nuvio.app.features.premiere.PremiereCanvas
 import com.nuvio.app.features.premiere.PremiereLetters
-import com.nuvio.app.features.premiere.PremiereOrder
-import com.nuvio.app.features.premiere.PremiereOrderLine
+import com.nuvio.app.features.premiere.PremiereScreen
 import kotlinx.coroutines.async // fork:auditorium crowd
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull // fork:auditorium crowd
@@ -460,18 +458,11 @@ private fun HallGateScreen(
         if (stage != HallStage.Preshow) runCatching { focus.requestFocus() }
     }
     // fork:premiere - nearer for what is drawn, so that it can be read; at the seat for a video.
-    LaunchedEffect(launchKey, stage, PremiereOrder.drawn) {
+    LaunchedEffect(launchKey, stage, PremiereScreen.drawn) {
         if (stage != HallStage.Preshow) return@LaunchedEffect
         val camera = Animatable(state.near)
-        camera.animateTo(if (PremiereOrder.drawn) NEAR else 0f, tween(if (PremiereOrder.drawn) 1_100 else 650, easing = FanartMotion.Ease)) { state.near = value }
+        camera.animateTo(if (PremiereScreen.drawn) NEAR else 0f, tween(if (PremiereScreen.drawn) 1_100 else 650, easing = FanartMotion.Ease)) { state.near = value }
     }
-    // fork:premiere - the running order; its words are kept while it goes, as the pre-show forgets them at its end.
-    val words = remember(launchKey) { mutableStateOf(emptyList<String>()) }.let { kept ->
-        if (PremiereOrder.parts.isNotEmpty() && kept.value != PremiereOrder.parts) kept.value = PremiereOrder.parts
-        kept.value
-    }
-    val order = remember(launchKey) { Animatable(0f) }
-    LaunchedEffect(launchKey, stage) { order.animateTo(if (stage == HallStage.Preshow) 1f else 0f, tween(500, easing = FanartMotion.Ease)) }
     val frame = state.frame()
     // Declared with its type so it is certainly a composable lambda.
     val preshowOnScreen: @Composable () -> Unit = { preshow { state.preshowFinished() } }
@@ -521,7 +512,6 @@ private fun HallGateScreen(
                 screenContent = screenContent,
             )
         }
-        if (order.value > 0f) PremiereCanvas(Modifier.fillMaxSize()) { PremiereOrderLine(words, PremiereOrder.at, { order.value }) }
         if (stage == HallStage.Letters) {
             PremiereLetters(state.title, state.artUrl, at = { AuditoriumRules.lettersAt(state.elapsedMs, state.length) })
         }
