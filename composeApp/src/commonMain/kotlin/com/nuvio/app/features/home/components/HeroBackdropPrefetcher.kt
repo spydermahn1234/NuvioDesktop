@@ -8,6 +8,7 @@ import coil3.size.Precision
 import coil3.size.Scale
 import com.nuvio.app.core.ui.ImageCacheSettingsRepository
 import com.nuvio.app.core.ui.MemoryUse
+import com.nuvio.app.core.ui.nuvioArtworkRequestSize
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.fullSizeTmdbBackdrop
 import kotlinx.coroutines.CompletableDeferred
@@ -79,6 +80,15 @@ internal object HeroBackdropPrefetcher {
     /** Replaces the pending queue with [models], nearest first, once focus has settled briefly. */
     fun request(context: PlatformContext, loader: ImageLoader, models: List<String>) {
         val (width, height) = slotSizePx.value ?: return
+        request(context, loader, models, width, height, artwork = false, settleMs = PrefetchSettleMs)
+    }
+
+    /**
+     * fork:fanart-look motion - the same for a full-screen picture drawn by NuvioAsyncImage at [width] x [height]
+     * ([artwork]: its cache key carries the size), so a cut finds its picture decoded. Pictures in the cache already
+     * cost nothing.
+     */
+    fun request(context: PlatformContext, loader: ImageLoader, models: List<String>, width: Int, height: Int, artwork: Boolean, settleMs: Long) {
         val budgeted = models.take(
             neighbourBudget(ImageCacheSettingsRepository.settings.value.memoryUse.largeArtworkEntries),
         )
@@ -89,10 +99,10 @@ internal object HeroBackdropPrefetcher {
             settleJob?.cancel()
             if (budgeted.isEmpty()) return@launch
             settleJob = scope.launch {
-                delay(PrefetchSettleMs)
+                delay(settleMs)
                 queue = budgeted
                 if (worker?.isActive == true) return@launch
-                worker = scope.launch { drain(context, loader, width, height) }
+                worker = scope.launch { drain(context, loader, width, height, artwork) }
             }
         }
     }
@@ -103,7 +113,7 @@ internal object HeroBackdropPrefetcher {
         inFlight.value[url]?.await()
     }
 
-    private suspend fun drain(context: PlatformContext, loader: ImageLoader, width: Int, height: Int) {
+    private suspend fun drain(context: PlatformContext, loader: ImageLoader, width: Int, height: Int, artwork: Boolean) {
         while (true) {
             val next = queue.firstOrNull() ?: return
             queue = queue.drop(1)
@@ -114,8 +124,7 @@ internal object HeroBackdropPrefetcher {
                 loader.execute(
                     ImageRequest.Builder(context)
                         .data(next)
-                        .size(width, height)
-                        .precision(Precision.INEXACT)
+                        .apply { if (artwork) nuvioArtworkRequestSize(width, height) else size(width, height).precision(Precision.INEXACT) }
                         // The hero draws ContentScale.Crop, which Coil turns into FILL. The decoder
                         // picks its JPEG scale from this, so FIT here would decode too small for it.
                         .scale(Scale.FILL)

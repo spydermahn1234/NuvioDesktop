@@ -2,7 +2,6 @@ package com.nuvio.app.features.home.fanart
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,11 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.UiMotion
 import kotlinx.coroutines.launch
 
 /** The look's timings: one curve (fast away, long settle) for everything that moves. */
@@ -31,14 +32,24 @@ internal object FanartMotion {
     const val MOVE_MS = 420
     const val FADE_MS = 300
     const val ART_FADE_MS = 700
+    /** A title's page is this much nearer than the list. */
+    const val NEAR = 0.07f
     const val ART_SETTLE_MS = 1_800
-    const val ART_WAIT_MS = 180L
+    /** Longer than a held key's repeat, so the picture waits for the last one. */
+    const val ART_WAIT_MS = 70L
     const val IDLE_AFTER_MS = 14_000L
     const val IDLE_FADE_MS = 1_500
     const val GALLERY_STEP_MS = 20_000L
     const val MENU_ART_MS = 14_000L
     const val TOAST_MS = 1_600L
     const val HOLD_MS = 500L
+    /** A row starts this much later for each place away from the one in focus. */
+    const val FOLLOW_MS = 14f
+    /** How far a row leans out for each row a second, and at most. */
+    const val LEAN = 1.9f
+    const val LEAN_MOST = 20f
+    /** How fast a title's page opens. */
+    const val OPEN_PULL = 8.5f
     /** The art starts this much larger and settles to its own size. */
     const val SETTLE = 0.06f
     /** The gallery's drift. */
@@ -50,16 +61,19 @@ internal object FanartMotion {
 internal data class FanartPicture(val url: String, val blurred: Boolean = false)
 
 private class FanartArtItem(val picture: FanartPicture) {
-    val alpha = Animatable(0f)
     val settle = Animatable(0f)
+    var run by mutableStateOf<FanartCutRun?>(null)
+    /** This picture plays its cut itself; false: a key's cut, which the words are part of as well. */
+    var own = true
+    /** Drawn from here on. */
     var loaded by mutableStateOf(false)
     var failed by mutableStateOf(false)
 }
 
 /**
  * The art: the new picture is drawn over the old one only once it has loaded, so there is never a black frame between
- * them; it fades in while settling from slightly larger, and the old one is then dropped. A picture that fails is never
- * shown and the old one stays.
+ * them; it comes in with the cut its key asked for ([cuts]), or fades in while settling from slightly larger, and the old
+ * one is then dropped. A picture that fails is never shown and the old one stays.
  */
 @Composable
 internal fun FanartArt(
@@ -67,6 +81,9 @@ internal fun FanartArt(
     modifier: Modifier = Modifier,
     /** 0..1 along the gallery's slow drift, read while drawing. */
     drift: () -> Float = { 0f },
+    /** The camera's step forward, 0..1, read while drawing: a title's page is nearer. */
+    near: () -> Float = { 0f },
+    cuts: FanartCutter? = null,
     onFailed: ((String) -> Unit)? = null,
     onShown: ((String, Painter) -> Unit)? = null,
 ) {
@@ -78,14 +95,19 @@ internal fun FanartArt(
         if (items.lastOrNull()?.picture != picture) items += FanartArtItem(picture)
     }
     Box(modifier.clipToBounds()) {
-        for (item in items) {
+        items.forEachIndexed { i, item ->
+            // What lies over this one and has begun to show.
+            val over = items.getOrNull(i + 1)?.takeIf { it.loaded }
             key(item) {
                 LaunchedEffect(item.loaded, item.failed) {
                     when {
                         item.failed -> items.remove(item)
                         item.loaded -> {
-                            launch { item.settle.animateTo(1f, tween(FanartMotion.ART_SETTLE_MS, easing = FanartMotion.Ease)) }
-                            item.alpha.animateTo(1f, tween(FanartMotion.ART_FADE_MS, easing = LinearEasing))
+                            val run = item.run ?: return@LaunchedEffect
+                            // Nothing decodes or cleans up in the background while it moves.
+                            UiMotion.markBusy(run.kind.ms + 200L)
+                            if (run.kind == FanartCutKind.Settle) launch { item.settle.animateTo(1f, tween(FanartMotion.ART_SETTLE_MS, easing = FanartMotion.Ease)) }
+                            if (!item.own) run.done() else if (cuts != null) cuts.play(run) else run.play()
                             val at = items.indexOf(item)
                             if (at > 0) items.removeRange(0, at)
                         }
@@ -97,11 +119,18 @@ internal fun FanartArt(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
+                        .graphicsLayer { alpha = item.run?.takeIf { item.loaded }?.let { FanartCutRules.shown(it.kind, it.p) } ?: 0f }
+                        .drawWithContent {
+                            val out = over?.run
+                            val run = item.run
+                            if (out == null) { if (run == null) drawContent() else comeIn(run) { drawContent() } }
+                            else goOut(out) { if (run == null) drawContent() else comeIn(run) { drawContent() } }
+                        }
                         .graphicsLayer {
                             val d = drift()
-                            val grown = 1f + FanartMotion.SETTLE * (1f - item.settle.value) + FanartMotion.DRIFT * d +
+                            val settling = if (item.run?.kind == FanartCutKind.Settle) 1f - item.settle.value else 0f
+                            val grown = 1f + FanartMotion.SETTLE * settling + FanartMotion.DRIFT * d + FanartMotion.NEAR * near() +
                                 if (item.picture.blurred) 0.2f else 0f
-                            alpha = item.alpha.value
                             scaleX = grown
                             scaleY = grown
                             translationX = -28.dp.toPx() * d
@@ -109,6 +138,12 @@ internal fun FanartArt(
                         }
                         .then(if (item.picture.blurred) Modifier.blur(48.dp, BlurredEdgeTreatment.Rectangle) else Modifier),
                     onSuccess = { state ->
+                        if (item.run == null) {
+                            val (run, own) = cuts?.takePicture() ?: (FanartCutRun(FanartCutKind.Settle) to true)
+                            run.ready.complete(Unit)
+                            item.run = run
+                            item.own = own
+                        }
                         item.loaded = true
                         onShown?.invoke(item.picture.url, state.painter)
                     },

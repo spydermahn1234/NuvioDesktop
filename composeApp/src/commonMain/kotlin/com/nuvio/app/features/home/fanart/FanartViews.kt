@@ -1,6 +1,5 @@
 package com.nuvio.app.features.home.fanart
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -20,7 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -31,7 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,18 +64,7 @@ import kotlin.math.roundToInt
 
 /** The list's place as a moving number that chases [index]. [resetKey] jumps (another row), [index] glides. */
 @Composable
-internal fun rememberFanartPosition(index: Int, resetKey: Any?): State<Float> {
-    val place = remember(resetKey) { Animatable(index.toFloat()) }
-    LaunchedEffect(place, index) {
-        // A far jump (the gallery's return to the first title) starts close by instead of flying past everything.
-        val far = index - place.value
-        if (abs(far) > FAR) place.snapTo(index - FAR * if (far > 0) 1f else -1f)
-        place.animateTo(index.toFloat(), tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease))
-    }
-    return place.asState()
-}
-
-private const val FAR = 6f
+internal fun rememberFanartPosition(index: Int, resetKey: Any?): FanartGlide = rememberFanartGlide(index.toFloat(), resetKey = resetKey)
 
 private fun Modifier.onTap(onTap: () -> Unit): Modifier = pointerInput(Unit) { detectTapGestures { onTap() } }
 
@@ -167,11 +160,30 @@ internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord:
 /** One line of a list. */
 internal data class FanartRow(val key: String, val title: String, val facts: List<String>)
 
-/** Titles as words over the art: the one in focus keeps its place on the screen and the list moves through it. */
+/** What a list does besides moving; all of it is read while drawing. */
+@Stable
+internal class FanartListMotion(
+    /** 0..1: a title's page opens out of the list. The rows part, and the one in focus is drawn by the page from there on. */
+    val open: () -> Float = { 0f },
+    /** 0..1: the words leave one after another. */
+    val quiet: () -> Float = { 0f },
+    /** 0..1: how long OK has been held. */
+    val held: () -> Float = { 0f },
+    /** Titles the slash has struck, by row key. */
+    val struck: (String) -> Boolean = { false },
+)
+
+private val StillList = FanartListMotion()
+
+/**
+ * Titles as words over the art: the one in focus keeps its place on the screen and the list moves through it. It leans
+ * like the slash with its speed, and a row further away follows a little later.
+ */
 @Composable
-internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (Int) -> Unit, onRowSecondary: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (Int) -> Unit, onRowSecondary: (Int) -> Unit, modifier: Modifier = Modifier, motion: FanartListMotion = StillList) {
     val click by rememberUpdatedState(onRow)
     val secondary by rememberUpdatedState(onRowSecondary)
+    val glide = position as? FanartGlide
     val window by remember(rows) {
         derivedStateOf {
             val at = position.value.roundToInt()
@@ -182,25 +194,40 @@ internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (I
         for (i in window) {
             val row = rows.getOrNull(i) ?: continue
             key(row.key, i) {
+                val strike by animateFloatAsState(if (motion.struck(row.key)) 1f else 0f, tween(420, easing = FanartMotion.Ease), label = "fanartStrike")
+                // A long title is set smaller rather than cut short.
+                val heavy = fanartHeavy(row.title)
                 Box(
                     Modifier
-                        .offset(x = 140.dp, y = 500.dp)
+                        .offset(x = LIST_X.dp, y = LIST_Y.dp)
                         .height(ROW_H.dp)
                         .graphicsLayer {
-                            val away = i - position.value
-                            translationY = away * ROW_H.dp.toPx()
-                            alpha = (if (away < 0f) ABOVE + 0.5f + away else AROUND + 0.5f - away).coerceIn(0f, 1f)
+                            val now = i - position.value
+                            val far = abs(now)
+                            val later = if (glide == null) now else i - glide.ago(minOf(far, AROUND.toFloat()) * FanartMotion.FOLLOW_MS)
+                            // The heavy line has a little more room than the thin ones.
+                            translationY = (later * ROW_H + later.coerceIn(-1f, 1f) * ROOM).dp.toPx()
+                            val lean = if (glide == null) 0f else minOf(abs(glide.speed) * FanartMotion.LEAN, FanartMotion.LEAN_MOST)
+                            translationX = (-now * lean).dp.toPx()
+                            var a = (if (now < 0f) ABOVE + 0.5f + now else AROUND + 0.5f - now).coerceIn(0f, 1f)
+                            val open = motion.open()
+                            if (open > 0f) {
+                                if (far < 0.5f) a = 0f
+                                else {
+                                    val q = (open * 1.5f - minOf(far, AROUND.toFloat()) * 0.05f).coerceIn(0f, 1f)
+                                    translationY += (if (now < 0f) -1f else 1f) * (q * q * 300f).dp.toPx()
+                                    translationX -= (q * 90f).dp.toPx()
+                                    a *= (1f - q * 1.7f).coerceIn(0f, 1f)
+                                }
+                            }
+                            val quiet = motion.quiet()
+                            if (quiet > 0f) a *= (1f - (quiet * 2.4f - 0.2f - minOf(far, AROUND.toFloat()) * 0.1f)).coerceIn(0f, 1f)
+                            alpha = a
                         }
                         .secondaryClick { secondary(i) }
                         .onTap { click(i) },
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    // A long title is set smaller rather than cut short.
-                    val heavy = when {
-                        row.title.length <= 26 -> HEAVY
-                        row.title.length <= 38 -> 64
-                        else -> 54
-                    }
                     // Taller than the row (its shadow and the tails of g and y), so its height is its own.
                     FanartText(
                         row.title, THIN, FontWeight.ExtraLight, FanartInk.Light,
@@ -211,7 +238,7 @@ internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (I
                             scaleX = s
                             scaleY = s
                             transformOrigin = TransformOrigin(0f, 0.5f)
-                        },
+                        }.struck { strike },
                         shadow = true,
                     )
                     Row(
@@ -224,8 +251,25 @@ internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (I
                             transformOrigin = TransformOrigin(0f, 0.5f)
                         },
                     ) {
-                        FanartText(row.title, heavy, FontWeight.Black, FanartInk.Light, Modifier.alignByBaseline().widthIn(max = 1250.dp), shadow = true, lineHeight = 1.3f)
-                        FanartFacts(row.facts, 36, FontWeight.SemiBold, FanartInk.Light, Modifier.alignByBaseline().padding(start = 18.dp), lead = true, shadow = true)
+                        FanartText(
+                            row.title, heavy, FontWeight.Black, FanartInk.Light,
+                            Modifier.alignByBaseline().widthIn(max = 1250.dp).struck { strike }.drawWithContent {
+                                drawContent()
+                                val held = motion.held()
+                                if (held > 0f) drawRect(FanartInk.Accent, Offset(0f, size.height * 0.92f), Size(size.width * held, 7.dp.toPx()))
+                            },
+                            shadow = true, lineHeight = 1.3f,
+                        )
+                        FanartFacts(
+                            row.facts, 36, FontWeight.SemiBold, FanartInk.Light,
+                            // The facts come out of the name as it gets the focus.
+                            Modifier.alignByBaseline().padding(start = 18.dp).graphicsLayer {
+                                val out = FanartCutRules.out(FanartRules.focus(i, position.value) * 2f - 1f)
+                                alpha = out
+                                translationX = -56.dp.toPx() * (1f - out)
+                            },
+                            lead = true, shadow = true,
+                        )
                     }
                 }
             }
@@ -233,6 +277,43 @@ internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (I
     }
 }
 
+/** The size of a list's title in focus. */
+internal fun fanartHeavy(title: String): Int = when {
+    title.length <= 26 -> HEAVY
+    title.length <= 38 -> 64
+    else -> 54
+}
+
+/** The slash through a watched title, drawn from left to right; the words under it stand back. */
+private fun Modifier.struck(how: () -> Float): Modifier = drawWithContent {
+    val s = how()
+    if (s <= 0f) return@drawWithContent drawContent()
+    drawContext.canvas.saveLayer(Rect(-40f, -40f, size.width + 40f, size.height + 40f), Paint().apply { alpha = 1f - 0.5f * s })
+    drawContent()
+    drawContext.canvas.restore()
+    val mid = size.height * 0.53f
+    val half = size.height * 0.045f
+    val from = -10.dp.toPx()
+    val to = from + (size.width + 20.dp.toPx()) * s
+    val rise = size.height * 0.08f * s
+    drawPath(
+        Path().apply {
+            moveTo(from, mid + size.height * 0.04f - half)
+            lineTo(to, mid + size.height * 0.04f - rise - half)
+            lineTo(to, mid + size.height * 0.04f - rise + half)
+            lineTo(from, mid + size.height * 0.04f + half)
+            close()
+        },
+        FanartInk.Accent,
+    )
+}
+
+/** Where a list's title in focus begins, and the middle of its line. */
+internal const val LIST_X = 140
+internal const val LIST_Y = 500
+internal const val LIST_MIDDLE = 540
+/** More room over and under the line in focus. */
+private const val ROOM = 10f
 /** Rows drawn each side of the one in focus, and their height. */
 private const val AROUND = 5
 /** Fewer above, so the list never reaches the line that says where we are. */
@@ -296,12 +377,12 @@ internal fun FanartGrid(cards: List<ShelfCard>, index: Int, resetKey: Any?, heig
     val columns = FanartRules.GRID_COLUMNS
     val rows = (cards.size + columns - 1) / columns
     val row = index / columns
-    val move = tween<Float>(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)
     // Remembered per list, so another row starts in place rather than scrolling back.
     key(resetKey) {
-        val scroll by animateFloatAsState(FanartRules.gridScroll(row, rows, height.value.roundToInt()), move, label = "fanartGridScroll")
-        val frameX by animateFloatAsState((index % columns) * FanartRules.GRID_W.toFloat(), move, label = "fanartGridX")
-        val frameY by animateFloatAsState(row * FanartRules.GRID_H.toFloat(), move, label = "fanartGridY")
+        val scroll by rememberFanartGlide(FanartRules.gridScroll(row, rows, height.value.roundToInt()) / FanartRules.GRID_H).map { it * FanartRules.GRID_H }
+        // The frame hurries ahead of the page, which follows it.
+        val frameX by rememberFanartGlide((index % columns).toFloat(), pull = 22f).map { it * FanartRules.GRID_W }
+        val frameY by rememberFanartGlide(row.toFloat(), pull = 22f).map { it * FanartRules.GRID_H }
         val first by remember { derivedStateOf { (scroll / FanartRules.GRID_H).toInt() } }
         Box(modifier.offset(y = FanartRules.GRID_TOP.dp).height(height - FanartRules.GRID_TOP.dp).width(1920.dp).clipToBounds()) {
             Box(

@@ -37,6 +37,21 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: motion on Home (Dec 23)
+
+- [ ] (must) Left and Right on Home: the pink slash crosses the screen, with the old row in front of it and the new row and its picture behind it
+- [ ] (must) Hold Down in a long row: the list runs evenly, without a jerk at each step, leans like the slash, and stops on the right title
+- [ ] (must) OK on a title: its name flies to the middle while the others part; Back plays it the other way and lands on the same title
+- [ ] Up and Down, a little slowly: the next picture is there at once (it is decoded ahead), and slides in from the side the key points to
+- [ ] Press Left and Right fast, many times: no flash, no black picture, and the last row is the right one
+- [ ] The last title of a row: Down gives a little and comes back
+- [ ] Hold OK: a pink line fills under the name, then the page opens; a short press shows no line
+- [ ] Leave Home alone for 15 seconds: the names go one after another; the pictures that follow change with slices, doors and a dive
+- [ ] Mark a film as watched from More: the slash strikes its name in the list
+- [ ] Strip, Grid and Billboard: a new row still comes in behind the slash, and the pink frame in Grid glides
+- [ ] The same held key in Live TV, Settings, Music, YouTube and a season's episodes: the list runs evenly there too
+- [ ] Is it as strong as you want it? Say faster, calmer or bigger, and which cut
+
 ## Games removed (Dec 23)
 
 - [ ] (must) After the update Nuvio starts, and there is no Games in the navigation, the panel ring, Settings or the Keys page

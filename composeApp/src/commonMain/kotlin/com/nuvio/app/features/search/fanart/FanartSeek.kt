@@ -66,6 +66,10 @@ import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.discover.TmdbBrowseMedia
 import com.nuvio.app.features.home.fanart.FanartArt
+import com.nuvio.app.features.home.fanart.minus
+import com.nuvio.app.features.home.fanart.alpha
+import com.nuvio.app.features.home.fanart.fanartAlpha
+import com.nuvio.app.features.home.fanart.FanartAlpha
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.FanartFacts
 import com.nuvio.app.features.home.fanart.FanartInk
@@ -499,8 +503,8 @@ internal fun FanartSeek(
 
     // ---- Drawing. ----
     @Composable
-    fun fade(on: Boolean, label: String): Float =
-        animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS), label = label).value
+    fun fade(on: Boolean, label: String): FanartAlpha =
+        fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS), label = label))
     val wordsAlpha = fade(!idle, "seekWords")
     val pastAlpha = fade(empty && recent.isNotEmpty(), "seekPast")
     val rowAlpha = fade(hits.isNotEmpty(), "seekRow")

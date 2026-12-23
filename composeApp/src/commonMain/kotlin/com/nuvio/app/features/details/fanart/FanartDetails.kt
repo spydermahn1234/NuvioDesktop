@@ -75,6 +75,10 @@ import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.home.fanart.FanartAction
 import com.nuvio.app.features.home.fanart.FanartArt
+import com.nuvio.app.features.home.fanart.minus
+import com.nuvio.app.features.home.fanart.alpha
+import com.nuvio.app.features.home.fanart.fanartAlpha
+import com.nuvio.app.features.home.fanart.FanartAlpha
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
@@ -484,8 +488,8 @@ internal fun FanartDetails(
 
     // ---- Drawing. ----
     @Composable
-    fun fade(on: Boolean, label: String): Float =
-        animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS), label = label).value
+    fun fade(on: Boolean, label: String): FanartAlpha =
+        fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS), label = label))
     val facesAlpha = fade(faces, "detailFaces")
     val wordsAlpha = fade(!idle, "detailWords")
     val listed = menuOpen || under != null && under != DetailPlace.Page && under != DetailPlace.Person

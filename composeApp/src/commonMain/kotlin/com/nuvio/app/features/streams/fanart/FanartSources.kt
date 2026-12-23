@@ -62,6 +62,10 @@ import com.nuvio.app.features.details.fanart.DetailList
 import com.nuvio.app.features.details.fanart.DetailListSize
 import com.nuvio.app.features.details.fanart.DetailTabs
 import com.nuvio.app.features.home.fanart.FanartArt
+import com.nuvio.app.features.home.fanart.minus
+import com.nuvio.app.features.home.fanart.alpha
+import com.nuvio.app.features.home.fanart.fanartAlpha
+import com.nuvio.app.features.home.fanart.FanartAlpha
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
@@ -246,7 +250,7 @@ internal fun FanartSources(
     val bright by animateFloatAsState(minOf(rememberTonightBright(picture, Areas), if (menuOpen) 0.3f else 0.24f), tween(500), label = "sourcesBright")
     var wheel by remember { mutableFloatStateOf(0f) }
     @Composable
-    fun fade(on: Boolean, label: String): Float = animateFloatAsState(if (on) 1f else 0f, tween(FanartMotion.FADE_MS), label = label).value
+    fun fade(on: Boolean, label: String): FanartAlpha = fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(FanartMotion.FADE_MS), label = label))
     val menuAlpha = fade(menuOpen, "sourceMenu")
 
     BoxWithConstraints(

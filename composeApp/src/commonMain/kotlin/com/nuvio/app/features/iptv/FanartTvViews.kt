@@ -49,6 +49,7 @@ import coil3.compose.LocalPlatformContext
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.features.home.fanart.FanartArt
+import com.nuvio.app.features.home.fanart.fanartSpring
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.FanartPalette
@@ -310,7 +311,7 @@ internal fun FanartTvGuide(
     // Minutes from a fixed half hour, so that a Float keeps the minute exact.
     val origin = remember { FanartTvRules.base(now) }
     fun minutes(ms: Long): Float = (ms - origin) / 60_000f
-    val move = tween<Float>(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)
+    val move = fanartSpring<Float>()
     val window = animateFloatAsState(minutes(windowStart), move, label = "fanartTvWindow")
     val shown by remember(count) { derivedStateOf { FanartTvRules.rowsShown(position.value, count) } }
     val px = FanartTvRules.PX

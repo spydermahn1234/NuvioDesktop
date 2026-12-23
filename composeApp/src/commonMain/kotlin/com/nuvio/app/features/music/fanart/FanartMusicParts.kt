@@ -46,6 +46,7 @@ import androidx.compose.ui.zIndex
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.features.home.fanart.FanartFacts
+import com.nuvio.app.features.home.fanart.FanartChase
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.FanartRules
@@ -105,7 +106,7 @@ internal fun MusicCovers(spots: List<MusicCoverSpot>, onCover: (String) -> Unit,
 private fun MusicCover(spot: MusicCoverSpot, onClick: () -> Unit, onSecondary: () -> Unit) {
     val place = remember { Animatable(spot.at, SquareVector) }
     val strength = remember { Animatable(0f) }
-    LaunchedEffect(spot.at) { if (place.value != spot.at) place.animateTo(spot.at, tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)) }
+    FanartChase(place, spot.at)
     LaunchedEffect(spot.strength) { strength.animateTo(spot.strength, tween(FanartMotion.FADE_MS)) }
     val click by rememberUpdatedState(onClick)
     val secondary by rememberUpdatedState(onSecondary)

@@ -72,6 +72,10 @@ import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.home.fanart.FanartClock
+import com.nuvio.app.features.home.fanart.minus
+import com.nuvio.app.features.home.fanart.alpha
+import com.nuvio.app.features.home.fanart.fanartAlpha
+import com.nuvio.app.features.home.fanart.FanartAlpha
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.FanartPageText
@@ -538,8 +542,8 @@ internal fun FanartTv(
 
     // ---- Drawing. ----
     @Composable
-    fun fade(on: Boolean, label: String): Float =
-        animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS, easing = LinearEasing), label = label).value
+    fun fade(on: Boolean, label: String): FanartAlpha =
+        fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS, easing = LinearEasing), label = label))
     val typing = typed.isNotEmpty()
     val groupsAlpha = fade(place == FanartTvPlace.Groups && !idle && !typing, "fanartTvGroups")
     val channelsAlpha = fade(place == FanartTvPlace.Channels && !idle && !typing, "fanartTvChannels")
@@ -712,8 +716,8 @@ internal fun FanartTv(
                         onAction = { pageActions.getOrNull(actionIndex)?.run?.invoke() },
                         onStep = { action = actionIndex + it },
                         modifier = Modifier.graphicsLayer {
-                            alpha = pageAlpha
-                            translationY = 24.dp.toPx() * (1f - pageAlpha)
+                            alpha = pageAlpha.value
+                            translationY = 24.dp.toPx() * (1f - pageAlpha.value)
                         },
                     )
                 }

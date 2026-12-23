@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.features.home.fanart.FanartCardPicture
+import com.nuvio.app.features.home.fanart.fanartSpring
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.FanartRules
@@ -153,7 +154,7 @@ internal fun SeekSentence(parts: List<SeekPart>, at: Int, lit: Boolean, turned: 
     fun measured(text: String, size: Int, weight: FontWeight, tight: Boolean): Float = with(density) {
         measurer.measure(text, TextStyle(fontFamily = font, fontSize = size.sp, fontWeight = weight, letterSpacing = if (tight) (size * -0.022f).sp else 0.sp), maxLines = 1).size.width.toDp().value
     }
-    val move = tween<Float>(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)
+    val move = fanartSpring<Float>()
     // The wheel rolls to the option it was turned to.
     val roll = remember { Animatable(0f) }
     var rolled by remember { mutableIntStateOf(turns) }

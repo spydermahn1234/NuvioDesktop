@@ -144,7 +144,11 @@ YouTube's lists, in the look.
    already). Games was removed instead (Nick, 23 Dec: not needed). Left: Live TV's three questions (Fewer channels).
    The six extra views of the stages go with the stages in phase 10, and so do the tests that click through the old Live TV
    pages by their words (`IptvOnNowScreenTest`, `IptvScreenTest`, `IptvLineupScreenTest`): the look is always on now.
-3. A screenshot of every screen goes through the Spyder Forge review against `DESIGN.md`; fix, then review again.
+3. The motion (Nick, 23 Dec: "buttery smooth and mind blowing"; his choices from the motion lab: one cut for each key, all five
+   cuts, as strong as in the lab). ~~Smoothness everywhere, then Home.~~ Done 23 Dec 2026, not yet tried on the TV. Next:
+   Play through the letters of the title; the cuts on the other screens; depth in two layers from real fan-art (the
+   subject-finding network in `backdrop-framing/`; try it on real pictures before promising it).
+4. A screenshot of every screen goes through the Spyder Forge review against `DESIGN.md`; fix, then review again.
 
 ## 10. Remove the old UIs
 

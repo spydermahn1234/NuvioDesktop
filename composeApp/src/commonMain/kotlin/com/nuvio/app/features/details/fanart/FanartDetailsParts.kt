@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.features.home.fanart.FanartFacts
+import com.nuvio.app.features.home.fanart.FanartChase
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.FanartRules
@@ -291,7 +292,7 @@ internal fun DetailFaces(people: List<DetailPerson>, index: Int, person: Boolean
                 val wanted = FanartDetailsRules.slice(i, index, people.size, person)
                 val place = remember { Animatable(wanted, SliceVector) }
                 val light = remember { Animatable(if (i == index) 1f else DIM) }
-                LaunchedEffect(wanted) { place.animateTo(wanted, tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)) }
+                FanartChase(place, wanted)
                 LaunchedEffect(i == index) { light.animateTo(if (i == index) 1f else DIM, tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)) }
                 Box(
                     Modifier

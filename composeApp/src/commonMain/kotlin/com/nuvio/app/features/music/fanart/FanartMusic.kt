@@ -69,6 +69,10 @@ import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.home.fanart.FanartArt
+import com.nuvio.app.features.home.fanart.minus
+import com.nuvio.app.features.home.fanart.alpha
+import com.nuvio.app.features.home.fanart.fanartAlpha
+import com.nuvio.app.features.home.fanart.FanartAlpha
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartList
@@ -834,8 +838,8 @@ internal fun FanartMusic(
 
     // ---- Drawing. ----
     @Composable
-    fun fade(on: Boolean, label: String): Float =
-        animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS), label = label).value
+    fun fade(on: Boolean, label: String): FanartAlpha =
+        fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS), label = label))
     val menuOpen = place is MusicPlace.Menu
     val listOpen = !menuOpen && (under == MusicPlace.Again || under == MusicPlace.Artists || under == MusicPlace.Playlists || under is MusicPlace.Songs)
     val frontAlpha = fade(!menuOpen && under == MusicPlace.Front && !idle, "musicFront")
@@ -1023,7 +1027,7 @@ internal fun FanartMusic(
                                 onRadio = { id, name -> play(MusicSourceList(id, name, MusicSourceList.Kind.Artist, null), PlayHow.Now) },
                                 onCover = { url -> if (url != null) albumCovers[album.id] = url },
                                 onExit = { if (!state.back()) onExit?.invoke() },
-                                modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha; translationX = 40.dp.toPx() * (1f - alpha) },
+                                modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value; translationX = 40.dp.toPx() * (1f - alpha.value) },
                             )
                         }
                     }
@@ -1035,7 +1039,7 @@ internal fun FanartMusic(
                     if (alpha > 0f || open != null) last?.let { of ->
                         androidx.compose.runtime.key(of.key) {
                             val ui = DetailUi(of, state, detailPage, palette, lit = of == open)
-                            val at = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }
+                            val at = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }
                             if (of.artist) FanartArtistDetails(
                                 ui, library, catalog, player, onPlayed = ::stageWhenPlaying,
                                 onRadio = { id, name -> play(MusicSourceList(id, name, MusicSourceList.Kind.Artist, null), PlayHow.Now) }, onWrite = { writing = it }, modifier = at,

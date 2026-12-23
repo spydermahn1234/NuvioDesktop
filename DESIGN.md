@@ -196,13 +196,23 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 
 ## 7. Motion (`FanartMotion`)
 
-1. One curve for everything, `Ease`: quick away, long settle. 420 ms to move, 300 ms to fade, 700 ms for the art.
+1. What a key moves is a spring (`FanartGlide`, `FanartChase`, `fanartSpring()`): it keeps its speed, so a held key is one
+   movement. Never a tween for it, and never `LaunchedEffect(target) { animateTo }`: that ends the old movement first, and
+   its speed with it. Fades are 300 ms.
 2. **One number moves a list** (`rememberFanartPosition`). Weight, size and place all follow it, so a new key turns the
    movement round at once and nothing jumps.
-3. The new picture comes in only when it has loaded, over the old one, settling from 6 % larger. Never a black frame.
-4. Opening a word goes into it (it grows as it fades). A new row comes in from the side the key points to.
-5. The gallery drifts slowly, and changes title every 20 seconds.
-6. Nothing moves or resizes because of content: a missing line keeps its place.
+3. The new picture comes in only when it has loaded, over the old one. Never a black frame. What lies beside the title in
+   focus is decoded ahead.
+4. **A key has its own cut** (`FanartCuts.kt`; Nick, 23 Dec, after the motion lab): Up and Down are Depth, Left and Right
+   the pink Slash, which takes the words with it. Into a word and back is Dive. The slideshow takes turns with Slices,
+   Doors and Dive. A picture that changes by itself only fades (Settle).
+5. A title's page opens out of the list: its name flies to its place, the others part, the lines are dealt out. Back is
+   the same movement the other way. The list leans like the slash with its speed, a row further away follows later, and the
+   end of a list gives a little.
+6. A fade is a `FanartAlpha`, read while drawing (`Modifier.alpha(it)`, or `.value` inside `graphicsLayer`). A Float read
+   in the composition composes the whole page for every frame.
+7. The gallery drifts slowly, and changes title every 20 seconds.
+8. Nothing moves or resizes because of content: a missing line keeps its place.
 
 ## Check before you finish a screen
 

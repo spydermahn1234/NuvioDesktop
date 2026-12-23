@@ -84,6 +84,10 @@ import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.home.fanart.FanartArt
+import com.nuvio.app.features.home.fanart.minus
+import com.nuvio.app.features.home.fanart.alpha
+import com.nuvio.app.features.home.fanart.fanartAlpha
+import com.nuvio.app.features.home.fanart.FanartAlpha
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartList
 import com.nuvio.app.features.home.fanart.FanartMotion
@@ -354,7 +358,7 @@ internal fun FanartStage(
     val position = rememberSmoothPositionMs(state.positionMs, state.isPlaying)
 
     @Composable
-    fun fade(on: Boolean, label: String, ms: Int = FanartMotion.FADE_MS): Float = animateFloatAsState(if (on) 1f else 0f, tween(ms), label = label).value
+    fun fade(on: Boolean, label: String, ms: Int = FanartMotion.FADE_MS): FanartAlpha = fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(ms), label = label))
     val stageOn = page == StagePage.Stage
     val stageAlpha = fade(stageOn, "stagePage")
     val listAlpha = fade(!stageOn, "stageList")
