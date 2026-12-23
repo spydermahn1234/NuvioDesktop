@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The New Look: Library, Folders, People And Studios** - the pages that are rows of titles are drawn by Home's own screen, in all four views. The Library opens on Films and Series; its sort and filter bar is now rows: Added last, Not watched, your lists, A to Z and the genres you save most. A collection's folder has its sources as rows. A person opens on who they are, with the portrait, then Best known, Films, Series, Newest and Not out yet. Studios, networks, badges and a list in full are the same. OK opens a title, Back goes back to it. Not yet tried.
+
 - **The New Look: Trailers On Home** - stay on a title for six seconds and its trailer plays over the whole screen: the words go, the picture goes black, and the trailer lifts out of it. Any key or a move of the mouse brings the list back, and only that. Settings > Home Layout > Trailers: Off (as it starts), Silent or With sound; over your own music it is always silent. Films, Series and Discover, in every view. Not yet tried.
 
 - **Settings: What The New Look Does Not Use Is Gone** - about 110 settings that only changed the old pages are removed, and the ones that stood in two places stand in one. The new look is always on, in the app and in the player. Every API key is on one page, **Keys** (Settings, Integrations): a key that Nuvio, Music, AIOStreams and AIOMetadata share is typed once, and pages that need one have a row that opens it. Random Play is gone; its page is now What to watch. Home Layout starts with The look and What is in the rows. What you had saved is not deleted. Not yet tried.

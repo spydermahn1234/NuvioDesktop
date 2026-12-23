@@ -302,6 +302,25 @@ private fun FolderDetailScreenContent(
     val publishedSections = remember(uiState.tabs, uiState.rowOrderHoldExpired) {
         FolderDetailRepository.getCatalogSectionsForRows()
     }
+    // fork:fanart-look - the folder's sources as the rows of the look's own page (FanartRowsPage.kt).
+    if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        val busy = uiState.isLoading || uiState.tabs.any { it.isLoading }
+        com.nuvio.app.features.home.fanart.FanartRowsPage(
+            key = "folder:$entryKey",
+            title = folder?.title?.ifBlank { null } ?: uiState.collectionTitle,
+            rows = remember(publishedSections) { com.nuvio.app.features.home.fanart.FanartPageRules.folder(publishedSections) },
+            note = when {
+                busy -> "Loading"
+                folder == null -> stringResource(Res.string.collections_folder_not_found)
+                else -> stringResource(Res.string.collections_folder_empty_items)
+            },
+            onBack = onBack,
+            onPosterClick = onPosterClick,
+            onPosterLongClick = onPosterLongClick,
+            onLoadMore = { FolderDetailRepository.loadMoreCatalogRow(it) },
+        )
+        return
+    }
     // Row shuffle, behind the same setting as Home's. Applied to the sections themselves rather
     // than only to what a row draws: the immersive and adaptive heroes and their key handlers index
     // into section.items, and they have to agree with the order on screen.

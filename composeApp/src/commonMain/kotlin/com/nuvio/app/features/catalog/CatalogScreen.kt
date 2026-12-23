@@ -263,6 +263,29 @@ fun CatalogScreen(
         }
     }
 
+    // fork:fanart-look - one long row of the look's own page (FanartRowsPage.kt).
+    if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        com.nuvio.app.features.home.fanart.FanartRowsPage(
+            key = "catalog:$entryKey",
+            title = title,
+            rows = remember(uiState) {
+                listOf(com.nuvio.app.features.home.fanart.FanartPageRules.row("all", subtitle.ifBlank { "All" }, uiState.items, uiState.nextSkip, uiState.isLoading))
+                    .filter { it.items.isNotEmpty() }
+            },
+            note = when {
+                uiState.isLoading -> "Loading"
+                uiState.errorMessage != null -> uiState.errorMessage
+                else -> "Nothing here"
+            }.orEmpty(),
+            onBack = onBack,
+            onPosterClick = { onPosterClick?.invoke(it) },
+            onPosterLongClick = onPosterLongClick,
+            modifier = modifier,
+            onLoadMore = { loadMore() },
+        )
+        return
+    }
+
     val browseBackgroundMode = rememberEffectiveBrowsePageBackgroundMode()
     val browseColors = MaterialTheme.nuvio.colors
     // fork:home-style catalog - the page in the home look (HomeStyleCatalog.kt).

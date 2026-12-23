@@ -139,8 +139,8 @@ YouTube's lists, in the look.
 2. ~~Remove what the new look replaced from Settings; the new look always on; one page for the keys; no Random Play.~~ Done
    23 Dec 2026, not yet tried on the TV. The stores keep the old values; the code behind them goes in phase 10. The accent
    colour, fonts, poster cards and page theme stay until the pages below are ported.
-   Nick chose the pages that get the look next (23 Dec): Library, collections and See all; people and studios; Pick for me in
-   Live TV; Calendar, Downloads, Games and Music's All the details. And trailers on Home.
+   Nick chose the pages that get the look next (23 Dec). Done: Library, folders and See all; people, studios and badges;
+   trailers on Home. Left: Pick for me in Live TV; Calendar, Downloads, Games; Music's All the details.
 3. A screenshot of every screen goes through the Spyder Forge review against `DESIGN.md`; fix, then review again.
 
 ## 10. Remove the old UIs

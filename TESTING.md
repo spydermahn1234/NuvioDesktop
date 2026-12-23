@@ -37,6 +37,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Library, folders, people and studios (Dec 23)
+
+- [ ] (must) Library: Films or Series, then Left and Right go through Added last, Not watched, your lists, A to Z and genres
+- [ ] (must) A collection folder on Home opens in the look, with its sources as rows; more titles load near the end of a row
+- [ ] A face in a title's Cast opens the person: name, facts and life story with the portrait; Down reads on, Right goes to their titles
+- [ ] A studio, a network or an award in a title's Facts opens as rows (Popular films, Newest series, Winners)
+- [ ] OK on a title there opens its page; Back returns to the same title, and Back again leaves the page
+- [ ] V changes the view there too, and holding OK opens the title's menu
+
 ## New look: Trailers on Home (Dec 23)
 
 - [ ] (must) Settings, Home Layout, Trailers on Silent: stay on a film for about 6 seconds; the words go, the screen goes dark and the trailer fills it

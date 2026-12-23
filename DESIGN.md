@@ -80,6 +80,13 @@ guide. Never show a missing value (`N/A`, `0`), a codec tag, a feed code or a to
 between them, Up and Down always go through a list, and going down the guide keeps the time. Holding a key never changes the
 place. Digits go to a channel.
 
+### A page of rows
+
+A folder, a person, a studio, the Library: Home's own screen with other rows. The page's name stands heavy at the top left with
+the row's name after the slash. It has no line of words (the Library has Films and Series), OK goes straight to the title's page
+and Back leaves. An order or a filter is a row to go to, not a control. A person's first place is who they are: name 124,
+facts, life story 36 light, the portrait square-cornered at the right.
+
 ### A trailer
 
 A trailer covers the whole screen or it is not there: no small window. After 6 seconds on a title the words go and the art goes

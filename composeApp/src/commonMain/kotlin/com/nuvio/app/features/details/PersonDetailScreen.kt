@@ -153,6 +153,24 @@ fun PersonDetailScreen(
         }
     }
 
+    // fork:fanart-look - who they are, then their titles as rows (FanartRowsPage.kt).
+    if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        val person = (uiState as? PersonDetailUiState.Success)?.personDetail
+        val today = remember { CurrentDateProvider.todayIsoDate() }
+        com.nuvio.app.features.home.fanart.FanartRowsPage(
+            key = "person:$personId",
+            title = person?.name ?: personName,
+            rows = remember(person) { person?.let { com.nuvio.app.features.home.fanart.FanartPageRules.person(it, today) }.orEmpty() },
+            note = (uiState as? PersonDetailUiState.Error)?.message ?: "Loading",
+            onBack = onBack,
+            onPosterClick = onOpenMeta,
+            onPosterLongClick = onPosterLongClick,
+            modifier = modifier,
+            about = remember(person) { person?.let(com.nuvio.app.features.home.fanart.FanartPageRules::about) },
+        )
+        return
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()

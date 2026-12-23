@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -183,6 +185,8 @@ internal class FanartSetting(
     val tab: String = ShelfHomeRules.HOME_TAB,
     val library: Boolean = true,
     val empty: (FanartKind) -> String = { "No ${it.title.lowercase()} here yet" },
+    /** Not null: one page of rows (FanartRowsPage.kt), with no line of words and both kinds in one list. */
+    val page: FanartSinglePage? = null,
 )
 
 private val HomeSetting = FanartSetting()
@@ -258,7 +262,8 @@ internal fun FanartHome(
 
     // ---- Where we are. ----
     val words = setting.words ?: FanartRules.words(rememberNavBarEntries())
-    var place by remember { mutableStateOf(memory.place) }
+    val single = setting.page
+    var place by remember { mutableStateOf(if (single != null) FanartPlace.Browse else memory.place) }
     var word by remember { mutableStateOf(memory.word) }
     var kind by remember { mutableStateOf(memory.kind) }
     var rowKey by remember { mutableStateOf(memory.rowByKind[memory.kind]) }
@@ -271,6 +276,7 @@ internal fun FanartHome(
         memory.place = to
     }
     fun setWord(i: Int) {
+        if (words.isEmpty()) return
         word = words[FanartRules.wrap(i, words.size)]
         memory.word = word
     }
@@ -303,7 +309,10 @@ internal fun FanartHome(
     // The minute only matters to the rows cut to fit before bed.
     val rowMinute = if (model.tabs.any { t -> t.shelves.any { it.source is ShelfSource.Mix || it.source == ShelfSource.Evening } }) nowMinute else 0
     val rowsOf = remember(model, allSections, collections, continueWatching, upNext, upcoming, mixes, watchedFilter, rowMinute, tonight.bedMinuteOfDay, rowKey) {
-        FanartKind.entries.associateWith { k ->
+        if (single != null) mapOf(
+            FanartKind.Films to listOfNotNull(single.about?.let { Shelf(FanartPageRules.ABOUT_KEY, "About", ShelfSource.Catalog(FanartPageRules.ABOUT_KEY)) }) +
+                model.tab(setting.tab)?.shelves.orEmpty(),
+        ) else FanartKind.entries.associateWith { k ->
             FanartRules.rows(model, k, librarySection != null, keep = rowKey.takeIf { k == kind }, tab = setting.tab) { loadedCards(it) }
         }
     }
@@ -315,8 +324,11 @@ internal fun FanartHome(
     val folderSource = shelf?.source as? ShelfSource.CollectionFolder
     val folder = folderSource?.let { rememberShelfFolderItems(it.collectionId, it.folderId) }
     val cards = remember(shelf, kind, allSections, collections, continueWatching, upNext, upcoming, folder?.items, mixes, watchedFilter, rowMinute, tonight.bedMinuteOfDay) {
-        shelf?.let { FanartRules.cardsOf(kind, loadedCards(it, folder?.items)) }.orEmpty()
+        shelf?.let { s -> loadedCards(s, folder?.items).let { if (single != null) it else FanartRules.cardsOf(kind, it) } }.orEmpty()
     }
+    /** Who the page is about is in focus, not a title. */
+    val about = single?.about?.takeIf { shelf?.key == FanartPageRules.ABOUT_KEY }
+    val aboutScroll = rememberScrollState()
     val index = FanartRules.clamp(cardByRow[rowId] ?: 0, cards.size)
     val card = cards.getOrNull(index)
 
@@ -423,7 +435,8 @@ internal fun FanartHome(
         artCard = next
     }
     val art = rememberShelfArt(artCard, enabled = extras.textlessArt)
-    val picture = art.backdrop?.let { FanartPicture(it) } ?: artCard?.posterUrl()?.let { FanartPicture(it, blurred = true) }
+    val picture = about?.let { a -> a.backdrop?.let { FanartPicture(it) } ?: a.portrait?.let { FanartPicture(it, blurred = true) } }
+        ?: art.backdrop?.let { FanartPicture(it) } ?: artCard?.posterUrl()?.let { FanartPicture(it, blurred = true) }
     LaunchedEffect(artCard?.stableId(), place) {
         // The next title's pictures are looked up ahead, so moving on is quick.
         if (extras.textlessArt && place != FanartPlace.Menu) cards.getOrNull(index + 1)?.let { runCatching { ShelfArtSets.load(it) } }
@@ -475,7 +488,7 @@ internal fun FanartHome(
     }
     val bright = when {
         idle -> 1f
-        place == FanartPlace.Page -> PAGE_BRIGHTNESS
+        place == FanartPlace.Page || about != null -> PAGE_BRIGHTNESS
         else -> FanartRules.brightness(level, settings.brightness)
     }
     val brightness by animateFloatAsState(bright, tween(if (idle) FanartMotion.IDLE_FADE_MS else 600), label = "fanartBrightness")
@@ -560,8 +573,8 @@ internal fun FanartHome(
         goPlace(FanartPlace.Page)
     }
     fun openCard(of: ShelfCard) {
-        // Something started is played at once; anything else shows its page first.
-        if (of is ShelfCard.Progress) onContinueWatchingClick?.invoke(of.item) else openPage()
+        // Something started is played at once; anything else shows its page first. A page of rows is one step on already.
+        if (single != null) openDetails(of) else if (of is ShelfCard.Progress) onContinueWatchingClick?.invoke(of.item) else openPage()
     }
     fun longPress(of: ShelfCard) {
         when (of) {
@@ -611,7 +624,11 @@ internal fun FanartHome(
         when (place) {
             FanartPlace.Menu -> if (dx != 0) setWord(wordIndex + dx) else if (dy > 0) openWord(word)
             FanartPlace.Page -> if (dx != 0) action = actionIndex + dx else moveCard(dy).also { action = 0 }
-            FanartPlace.Browse -> when (settings.view) {
+            FanartPlace.Browse -> if (about != null) {
+                if (dx != 0) changeRow(dx)
+                else if (dy > 0 && !aboutScroll.canScrollForward) changeRow(1)
+                else scope.launch { aboutScroll.animateScrollBy(dy * aboutScroll.viewportSize * 0.6f, tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)) }
+            } else when (settings.view) {
                 FanartView.List, FanartView.Billboard -> if (dy != 0) moveCard(dy) else changeRow(dx)
                 FanartView.Strip -> if (dx != 0) moveCard(dx) else changeRow(dy)
                 FanartView.Grid -> {
@@ -623,7 +640,7 @@ internal fun FanartHome(
     }
     fun back(): Boolean = when (place) {
         FanartPlace.Page -> true.also { goPlace(FanartPlace.Browse) }
-        FanartPlace.Browse -> true.also {
+        FanartPlace.Browse -> if (single != null) true.also { single.onBack() } else true.also {
             setWord(words.indexOfFirst { it.kind == kind }.coerceAtLeast(0))
             goPlace(FanartPlace.Menu)
         }
@@ -639,12 +656,12 @@ internal fun FanartHome(
     fun enter() {
         when (place) {
             FanartPlace.Menu -> openWord(word)
-            FanartPlace.Browse -> card?.let(::openCard)
+            FanartPlace.Browse -> if (about != null) changeRow(1) else card?.let(::openCard)
             FanartPlace.Page -> act()
         }
     }
     fun hold() {
-        if (place == FanartPlace.Browse) openPage() else if (place == FanartPlace.Page) card?.let(::longPress)
+        if (single != null) card?.let(::longPress) else if (place == FanartPlace.Browse) openPage() else if (place == FanartPlace.Page) card?.let(::longPress)
     }
     fun onKey(event: KeyEvent): Boolean {
         val nav = event.navigationKey()
@@ -699,7 +716,7 @@ internal fun FanartHome(
             Key.DirectionRight -> arrows(1, 0)
             Key.DirectionUp -> arrows(0, -1)
             Key.DirectionDown -> arrows(0, 1)
-            Key.I -> if (place == FanartPlace.Browse) openPage()
+            Key.I -> if (place == FanartPlace.Browse && single == null) openPage()
             else -> if (place == FanartPlace.Browse) nextView()
         }
         return true
@@ -707,7 +724,7 @@ internal fun FanartHome(
 
     // ---- The phone's mirror (RemoteShelfHome): the two lists are its tabs. ----
     val phoneScreen = remember(rowsOf, kind, rowIndex, cards, index, picture, nowMinute, covered, place == FanartPlace.Page) {
-        if (covered) null else RemoteShelfHomeRules.screen(
+        if (covered || single != null) null else RemoteShelfHomeRules.screen(
             mode = if (place == FanartPlace.Page) RemoteShelfHomeScreen.INFO else RemoteShelfHomeScreen.BROWSE,
             tabs = FanartKind.entries.map { ShelfTab(it.name, it.title, ShelfTabKind.Home, rowsOf[it].orEmpty()) },
             tab = ShelfTab(kind.name, kind.title, ShelfTabKind.Home, rows),
@@ -719,8 +736,9 @@ internal fun FanartHome(
             nowMinute = nowMinute,
         )
     }
-    LaunchedEffect(phoneScreen) { RemoteShelfHome.publish(phoneScreen) }
-    DisposableEffect(Unit) { onDispose { RemoteShelfHome.publish(null) } }
+    // A page of rows has no mirror; it must not take Home's away either.
+    LaunchedEffect(phoneScreen) { if (single == null) RemoteShelfHome.publish(phoneScreen) }
+    DisposableEffect(Unit) { onDispose { if (single == null) RemoteShelfHome.publish(null) } }
     // A lambda through rememberUpdatedState, never a reference to a local fun (see ShelfHome.phoneAction).
     val onPhone by rememberUpdatedState<(RemoteShelfHomeAction) -> Unit>({ asked ->
         wake()
@@ -756,12 +774,12 @@ internal fun FanartHome(
             }
         }
     })
-    LaunchedEffect(Unit) { RemoteShelfHome.actions.collect { onPhone(it) } }
+    LaunchedEffect(Unit) { if (single == null) RemoteShelfHome.actions.collect { onPhone(it) } }
 
     // ---- Drawing. ----
     // No words: the gallery, or a trailer.
     val quiet = idle || trailer.showing
-    val flat = place == FanartPlace.Browse && settings.view != FanartView.List && !quiet
+    val flat = place == FanartPlace.Browse && settings.view != FanartView.List && !quiet && about == null
     @Composable
     fun fade(on: Boolean, label: String): Float {
         val ms = if (trailer.showing) FanartTrailerRules.LIGHTS_OUT_MS else if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS
@@ -872,6 +890,7 @@ internal fun FanartHome(
                         }
                         Box(Modifier.fillMaxSize()) {
                             when {
+                                single?.about != null && shown.rowId == memory.rowId(kind, FanartPageRules.ABOUT_KEY) -> FanartAboutPane(single.about, aboutScroll, height)
                                 shown.cards.isEmpty() -> FanartText(
                                     if (shown.loading) "Loading" else setting.empty(kind),
                                     52, FontWeight.ExtraLight, if (shown.view == FanartView.List) FanartInk.Light else palette.text,
@@ -892,20 +911,20 @@ internal fun FanartHome(
                     Box(Modifier.fillMaxSize().alpha(browseAlpha)) {
                         // Where we are, top left: "Films / Continue watching"; the grid names its title there instead.
                         Row(Modifier.offset(60.dp, 58.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (settings.view == FanartView.Grid && card != null) {
+                            if (settings.view == FanartView.Grid && card != null && about == null) {
                                 Box(Modifier.size(6.dp, 52.dp).background(FanartInk.Accent))
                                 FanartText(card.title(), 48, FontWeight.Black, ink, Modifier.widthIn(max = 760.dp))
                                 FanartFacts(facts, 36, FontWeight.Light, ink, lead = true)
-                            } else if (settings.view != FanartView.Billboard) {
-                                FanartText(kind.title, 40, FontWeight.Black, ink, shadow = lift)
-                                FanartText("/", 38, FontWeight.SemiBold, FanartInk.Accent, shadow = lift)
+                            } else if (settings.view != FanartView.Billboard || about != null || single != null) {
+                                FanartText(single?.title ?: kind.title, 40, FontWeight.Black, ink, shadow = lift)
+                                if (shelf != null) FanartText("/", 38, FontWeight.SemiBold, FanartInk.Accent, shadow = lift)
                                 FanartText(shelf?.title.orEmpty(), 40, FontWeight.Light, ink, Modifier.widthIn(max = 1000.dp), shadow = lift)
                             }
                         }
-                        if (settings.view == FanartView.Grid) {
+                        if (settings.view == FanartView.Grid && about == null) {
                             FanartText(shelf?.title.orEmpty(), 36, FontWeight.Light, ink, Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 236.dp).widthIn(max = 520.dp))
                         }
-                        if (settings.view == FanartView.List && ends != null) {
+                        if (settings.view == FanartView.List && ends != null && about == null) {
                             FanartEnds("Ends at", ends, Modifier.align(Alignment.BottomEnd).padding(end = 60.dp, bottom = 56.dp))
                         }
                     }

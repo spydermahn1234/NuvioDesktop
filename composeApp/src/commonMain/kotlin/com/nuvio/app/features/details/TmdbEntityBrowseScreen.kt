@@ -167,6 +167,59 @@ internal fun TmdbRailBrowseScreen(
         }
     }
 
+    // fork:fanart-look - the rails as rows of the look's own page (FanartRowsPage.kt).
+    val fanart = com.nuvio.app.features.home.fanart.fanartLookOn()
+    val keyOf: (TmdbEntityRail) -> String = if (fanart) com.nuvio.app.features.home.fanart.FanartPageRules::railKey else ::entityRailKey
+    fun more(section: HomeCatalogSection) {
+        val current = (uiState as? RailBrowseUiState.Success)?.rails
+            ?: return
+        val railIndex = current.indexOfFirst { keyOf(it) == section.key }
+        val rail = current.getOrNull(railIndex)
+            ?: return
+        if (rail.isLoading || !rail.hasMore) return
+
+        uiState = RailBrowseUiState.Success(
+            current.toMutableList().also { rails ->
+                rails[railIndex] = rail.copy(isLoading = true)
+            },
+        )
+        coroutineScope.launch {
+            val page = loadNextPage(rail)
+            val latest = (uiState as? RailBrowseUiState.Success)?.rails
+                ?: return@launch
+            val latestIndex = latest.indexOfFirst { keyOf(it) == section.key }
+            val latestRail = latest.getOrNull(latestIndex) ?: return@launch
+            val mergedItems = (latestRail.items + page.items)
+                .distinctBy(MetaPreview::stableKey)
+            uiState = RailBrowseUiState.Success(
+                latest.toMutableList().also { rails ->
+                    rails[latestIndex] = latestRail.copy(
+                        items = mergedItems,
+                        currentPage = rail.currentPage + 1,
+                        hasMore = page.hasMore,
+                        isLoading = false,
+                    )
+                },
+            )
+        }
+    }
+
+    if (fanart) {
+        val rails = (uiState as? RailBrowseUiState.Success)?.rails.orEmpty()
+        com.nuvio.app.features.home.fanart.FanartRowsPage(
+            key = key,
+            title = name,
+            rows = remember(rails) { com.nuvio.app.features.home.fanart.FanartPageRules.rails(rails) },
+            note = (uiState as? RailBrowseUiState.Error)?.message ?: "Loading",
+            onBack = onBack,
+            onPosterClick = onOpenMeta,
+            onPosterLongClick = onPosterLongClick,
+            modifier = modifier,
+            onLoadMore = { more(it) },
+        )
+        return
+    }
+
     // Crossfade by kind only. Every page load replaces the Success value, and with the value as the
     // target the crossfade treated each one as a new screen: it rebuilt HomeScreen underneath, and
     // focus and scroll went back to the first item mid-pagination. The latest state of each kind is
@@ -204,39 +257,7 @@ internal fun TmdbRailBrowseScreen(
                         ),
                         topChromePadding = 72.dp,
                         onBack = onBack,
-                        onLoadMoreCatalog = { section ->
-                            val current = (uiState as? RailBrowseUiState.Success)?.rails
-                                ?: return@HomeScreen
-                            val railIndex = current.indexOfFirst { entityRailKey(it) == section.key }
-                            val rail = current.getOrNull(railIndex)
-                                ?: return@HomeScreen
-                            if (rail.isLoading || !rail.hasMore) return@HomeScreen
-
-                            uiState = RailBrowseUiState.Success(
-                                current.toMutableList().also { rails ->
-                                    rails[railIndex] = rail.copy(isLoading = true)
-                                },
-                            )
-                            coroutineScope.launch {
-                                val page = loadNextPage(rail)
-                                val latest = (uiState as? RailBrowseUiState.Success)?.rails
-                                    ?: return@launch
-                                val latestIndex = latest.indexOfFirst { entityRailKey(it) == section.key }
-                                val latestRail = latest.getOrNull(latestIndex) ?: return@launch
-                                val mergedItems = (latestRail.items + page.items)
-                                    .distinctBy(MetaPreview::stableKey)
-                                uiState = RailBrowseUiState.Success(
-                                    latest.toMutableList().also { rails ->
-                                        rails[latestIndex] = latestRail.copy(
-                                            items = mergedItems,
-                                            currentPage = rail.currentPage + 1,
-                                            hasMore = page.hasMore,
-                                            isLoading = false,
-                                        )
-                                    },
-                                )
-                            }
-                        },
+                        onLoadMoreCatalog = { section -> more(section) },
                         onPosterClick = onOpenMeta,
                         // Right click / long press: without it these pages had no poster menu.
                         onPosterLongClick = onPosterLongClick,

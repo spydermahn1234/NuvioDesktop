@@ -2419,6 +2419,25 @@ fun HomeScreen(
         return
     }
 
+    // fork:fanart-look - the Library: Films / Series, then its rows (FanartRowsPage.kt).
+    if (contentMode is HomeContentMode.Library && com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        com.nuvio.app.features.home.fanart.FanartLibrary(
+            library = libraryUiState,
+            onPosterClick = onPosterClick,
+            onPosterLongClick = onPosterLongClick,
+            infoActions = com.nuvio.app.features.home.shelves.rememberShelfInfoActions(
+                onPosterClick = onPosterClick,
+                onContinueWatchingClick = onContinueWatchingClick,
+                onContinueWatchingPlay = onContinueWatchingPlay,
+                onFolderClick = onFolderClick,
+                onContinueWatchingSourceShortcut = onContinueWatchingSourceShortcut,
+                onCastClick = onCastClick,
+            ),
+            modifier = modifier,
+        )
+        return
+    }
+
     // fork:home-style browse - with the Shelf home on, Library and Search (once a query is submitted) are
     // drawn in the home screen's look (HomeStyleBrowse.kt) from the same rows the classic screens show.
     if (shelfHomeSettings.enabled && shelfHomeSettings.homeLook && contentMode is HomeContentMode.Library) {
