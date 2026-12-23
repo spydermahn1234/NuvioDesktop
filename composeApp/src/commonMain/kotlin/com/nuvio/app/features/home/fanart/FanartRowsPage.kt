@@ -61,6 +61,13 @@ internal class FanartSinglePage(
     /** Stands heavy at the top left, before the row's name. */
     val title: String,
     val about: FanartAbout? = null,
+    /** The row it opens on; null: the first. */
+    val startRow: String? = null,
+    /** Whether the last row is followed by the first. Not where rows are days. */
+    val wraps: Boolean = true,
+    /** A title's facts in a row (by its key), in place of year and length. */
+    val facts: ((String, MetaPreview) -> List<String>)? = null,
+    val onRow: ((String) -> Unit)? = null,
     val onBack: () -> Unit,
 )
 
@@ -190,14 +197,24 @@ internal fun FanartRowsPage(
     onPosterLongClick: ((MetaPreview) -> Unit)?,
     modifier: Modifier = Modifier,
     about: FanartAbout? = null,
+    startRow: String? = null,
+    wraps: Boolean = true,
+    facts: ((String, MetaPreview) -> List<String>)? = null,
+    onRow: ((String) -> Unit)? = null,
     onLoadMore: (HomeCatalogSection) -> Unit = {},
 ) {
     val back = rememberUpdatedState(onBack)
+    val say = rememberUpdatedState(facts)
+    val atRow = rememberUpdatedState(onRow)
     val opening = rememberSaveable(key) { FanartPageMemories.opening() }
-    val setting = remember(key, opening, title, about, note) {
+    val setting = remember(key, opening, title, about, note, startRow, wraps, facts != null) {
         FanartSetting(
             memory = FanartPageMemories.of("$key#$opening"), words = emptyList(), tab = ShelfDiscoverRules.DISCOVER_TAB, library = false,
-            empty = { note }, page = FanartSinglePage(title, about) { back.value() },
+            empty = { note }, page = FanartSinglePage(
+                title, about, startRow, wraps,
+                facts = if (facts == null) null else { row, item -> say.value?.invoke(row, item).orEmpty() },
+                onRow = { atRow.value?.invoke(it) },
+            ) { back.value() },
         )
     }
     FanartHome(

@@ -296,6 +296,32 @@ fun CalendarScreen(
         }
     }
 
+    // fork:fanart-look - the days as rows of the look's own page (FanartCalendar.kt).
+    if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        FanartCalendar(
+            byDate = uiState.entriesByDate,
+            today = todayKey,
+            note = when {
+                !uiState.isAuthenticated && uiState.hasLoaded -> when (calendarSource) {
+                    CalendarSource.MDBLIST -> stringResource(Res.string.calendar_connect_mdblist)
+                    CalendarSource.SIMKL -> stringResource(Res.string.calendar_connect_your_simkl_account_to_see)
+                    else -> stringResource(Res.string.calendar_connect_trakt)
+                }
+                uiState.isLoading || !uiState.hasLoaded -> "Loading"
+                uiState.errorMessage != null -> stringResource(Res.string.calendar_load_failed)
+                else -> "Nothing of yours is on the way"
+            },
+            isWatched = isWatched,
+            // The fetch above follows the month shown.
+            onMonth = { y, m -> monthOffset = (y - today.year) * 12 + (m - today.month) },
+            onBack = { onBack?.invoke() },
+            onOpen = { onItemClick?.invoke(it) },
+            onPosterLongClick = null,
+            modifier = modifier,
+        )
+        return
+    }
+
     // Focus on arrival. On fast back-navigation the focus node may not be attached yet, or the nav
     // transition takes focus after a one-shot request, so it is asked for over a short while. Losing
     // focus later used to re-run this (a keeper loop); the focus router's fallback (keyLayer below)

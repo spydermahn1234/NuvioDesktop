@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The New Look: Calendar** - the calendar is days instead of a grid. It opens on today; Left and Right go to the next day that has something, Up and Down through what is out that day, each with its episode, its time, and whether it is a finale or already watched. Months ahead load as you go. Not yet tried.
+
 - **The New Look: Library, Folders, People And Studios** - the pages that are rows of titles are drawn by Home's own screen, in all four views. The Library opens on Films and Series; its sort and filter bar is now rows: Added last, Not watched, your lists, A to Z and the genres you save most. A collection's folder has its sources as rows. A person opens on who they are, with the portrait, then Best known, Films, Series, Newest and Not out yet. Studios, networks, badges and a list in full are the same. OK opens a title, Back goes back to it. Not yet tried.
 
 - **The New Look: Trailers On Home** - stay on a title for six seconds and its trailer plays over the whole screen: the words go, the picture goes black, and the trailer lifts out of it. Any key or a move of the mouse brings the list back, and only that. Settings > Home Layout > Trailers: Off (as it starts), Silent or With sound; over your own music it is always silent. Films, Series and Discover, in every view. Not yet tried.

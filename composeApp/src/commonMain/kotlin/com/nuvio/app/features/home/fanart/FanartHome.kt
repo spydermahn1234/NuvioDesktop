@@ -317,7 +317,7 @@ internal fun FanartHome(
         }
     }
     val rows = rowsOf[kind].orEmpty()
-    val rowIndex = rows.indexOfFirst { it.key == rowKey }.coerceAtLeast(0)
+    val rowIndex = rows.indexOfFirst { it.key == (rowKey ?: single?.startRow) }.coerceAtLeast(0)
     val shelf = rows.getOrNull(rowIndex)
     val rowId = memory.rowId(kind, shelf?.key)
     // A folder's titles load only while it is the row in focus.
@@ -348,6 +348,8 @@ internal fun FanartHome(
         rowKey?.let { memory.rowByKind[k] = it }
         goPlace(FanartPlace.Browse)
     }
+
+    LaunchedEffect(shelf?.key) { shelf?.key?.let { single?.onRow?.invoke(it) } }
 
     // ---- Paging: the row in focus only. A row that keeps answering with nothing of this kind is left after a few tries. ----
     val loadMore by rememberUpdatedState(onLoadMoreCatalog)
@@ -468,9 +470,11 @@ internal fun FanartHome(
         if (full != null) record = of.stableId() to full
     }
     val details = record?.takeIf { it.first == card?.stableId() }?.second
-    val facts = FanartRules.facts(card, details?.releaseInfo, details?.runtime)
+    val ownFacts = single?.facts
+    fun pageFacts(of: ShelfCard?): List<String>? = ownFacts?.let { say -> (of as? ShelfCard.Meta)?.let { say(shelf?.key.orEmpty(), it.item) } }
+    val facts = pageFacts(card) ?: FanartRules.facts(card, details?.releaseInfo, details?.runtime)
     val minutes = FanartRules.minutesToEnd(card, details?.runtime)
-    val ends = minutes?.let { clockLabel(ShelfTime.endsAt(nowMinute, it)) }
+    val ends = minutes?.takeIf { ownFacts == null }?.let { clockLabel(ShelfTime.endsAt(nowMinute, it)) }
     val story = when (card) {
         is ShelfCard.Meta -> card.item.description?.takeIf { it.isNotBlank() } ?: details?.description
         is ShelfCard.Progress -> card.item.pauseDescription?.takeIf { it.isNotBlank() } ?: details?.description
@@ -616,7 +620,9 @@ internal fun FanartHome(
         toastTurn++
     }
     fun changeRow(delta: Int) {
-        if (rows.size > 1) goRow(rows[FanartRules.wrap(rowIndex + delta, rows.size)].key)
+        if (rows.size <= 1) return
+        val to = if (single?.wraps == false) FanartRules.clamp(rowIndex + delta, rows.size) else FanartRules.wrap(rowIndex + delta, rows.size)
+        goRow(rows[to].key)
     }
     fun moveCard(delta: Int) = setIndex(FanartRules.clamp(index + delta, cards.size))
 
@@ -860,7 +866,7 @@ internal fun FanartHome(
 
                 if (browseAlpha > 0f) {
                     val listRows = remember(cards, facts, index) {
-                        cards.mapIndexed { i, c -> FanartRow(c.stableId(), c.title(), if (i == index) facts else FanartRules.facts(c)) }
+                        cards.mapIndexed { i, c -> FanartRow(c.stableId(), c.title(), if (i == index) facts else pageFacts(c) ?: FanartRules.facts(c)) }
                     }
                     val frame = BrowseFrame(rowId, settings.view, rowIndex, cards, listRows, index, folder?.isLoading == true)
                     AnimatedContent(

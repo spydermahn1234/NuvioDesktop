@@ -37,6 +37,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Calendar (Dec 23)
+
+- [ ] (must) The Calendar opens on today, or the next day with something in it; Left and Right change the day, Up and Down go through that day
+- [ ] A title says its episode and time ("S2 E5 / 21:00"); OK opens its page and Back returns to the same day
+- [ ] Going far to the right loads the next months
+
 ## New look: Library, folders, people and studios (Dec 23)
 
 - [ ] (must) Library: Films or Series, then Left and Right go through Added last, Not watched, your lists, A to Z and genres
