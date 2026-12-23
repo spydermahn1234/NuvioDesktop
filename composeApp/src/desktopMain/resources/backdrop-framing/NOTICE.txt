@@ -8,3 +8,8 @@ yunet.onnx
   YuNet face detector (face_detection_yunet_2023mar), Shiqi Yu et al.,
   https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
   MIT License.
+
+pphumanseg.onnx (who is in an artist's picture, for the lyrics on the Music Stage)
+  PP-HumanSeg (human_segmentation_pphumanseg_2023mar), PaddlePaddle Authors,
+  https://github.com/opencv/opencv_zoo/tree/main/models/human_segmentation_pphumanseg
+  Apache License 2.0.

@@ -588,13 +588,15 @@ internal fun FanartMusic(
     val libraryByName = remember(library.artists, library.preview) { (library.preview.values + library.artists).associateBy { it.name.lowercase() } }
     // Pictures that could not be loaded: the next one is taken.
     var refused by remember(about) { mutableStateOf(emptySet<String>()) }
-    LaunchedEffect(about, flat, refused) {
+    val leftOut = library.settings.leftOutPictures
+    LaunchedEffect(about, flat, refused, leftOut) {
         if (flat) return@LaunchedEffect
         val (name, cover) = about
         if (name == null && cover == null) return@LaunchedEffect
         // Going fast through a list asks for nothing on the way.
         if (picture != null && refused.isEmpty()) delay(FanartMotion.ART_WAIT_MS)
-        musicPictures(cover, refused, { if (name.isNullOrBlank()) ArtistPictures(emptyList()) else artOf(name, libraryByName[name.lowercase()], refused) }) { picture = it }
+        val without = refused + leftOut
+        musicPictures(cover, without, { if (name.isNullOrBlank()) ArtistPictures(emptyList()) else artOf(name, libraryByName[name.lowercase()], without) }) { picture = it }
     }
 
     // ---- The gallery: nothing pressed for a while, so only the picture is left. ----

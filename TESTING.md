@@ -23,6 +23,23 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Half a face was cut out (Dec 23)
+
+- [ ] (must) She Caught the Katy (The Blues Brothers), Words, in the chorus: both men are whole, with their hats and faces
+- [ ] Other artists whose cut-out was good before (2Pac, Plan B) are still good
+
+## The words show: broken words, and white on white (Dec 23)
+
+- [ ] (must) Do For Love (2Pac): "can't" is one word, without gaps round the apostrophe
+- [ ] (must) On the picture with the white bandana every white word can be read, and his face looks natural
+
+## Not this picture (Dec 23)
+
+- [ ] (must) On the Stage, with the picture you do not want, hold OK > Not this picture: another picture of the artist comes, and the bad one does not come back, also after a restart
+- [ ] The picture does not change by itself while the menu is open
+- [ ] Hold OK > Bring pictures back: the picture comes round again
+- [ ] The picture you left out is not behind the artist in Music > Artists either
+
 ## Artists whose picture stayed blurred (Dec 23)
 
 - [ ] (must) Music > Artists: 2Pac and The Blues Brothers each get their own sharp picture

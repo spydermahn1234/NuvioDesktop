@@ -137,4 +137,29 @@ class FanartShowRulesTest {
         assertTrue(FanartShowRules.canShow(song))
         assertFalse(FanartShowRules.canShow(listOf(LyricLine(0, "\u0645\u0631\u062D\u0628\u0627"))))
     }
+
+    private fun whole(line: String) = FanartShowRules.whole(line.split(' ').mapIndexed { i, t -> FanartShowRules.Word(t, i * 100L, i * 100L + 100L) })
+
+    @Test
+    fun aWordInPiecesIsOneWord() {
+        assertEquals(listOf("I", "can\u2019t", "help", "it"), whole("I can \u2019 t help it").map { it.text })
+        val cannot = whole("I can \u2019 t help")[1]
+        assertEquals(100L to 400L, cannot.fromMs to cannot.toMs)
+        assertEquals(listOf("walkin\u2019", "out,", "babe!"), whole("walkin \u2019 out , babe !").map { it.text })
+        assertEquals(listOf("get", "'em", "(oh", "no)"), whole("get ' em ( oh no )").map { it.text })
+        assertEquals(listOf("don't", "we'll", "rock'n'", "roll"), whole("don 't we ' ll rock ' n ' roll").map { it.text })
+        // What was whole stays as it was.
+        assertEquals("'Til I can't - go on".split(' '), whole("'Til I can't - go on").map { it.text })
+    }
+
+    @Test
+    fun whiteClothIsGreyAndSkinIsNot() {
+        assertTrue(CutoutRules.dimWhite(1f, 1f, 1f, false) < 0.75f)
+        assertEquals(1f, CutoutRules.dimWhite(0.95f, 0.8f, 0.72f, false))
+        assertEquals(1f, CutoutRules.dimWhite(0.3f, 0.3f, 0.3f, false))
+        assertTrue(CutoutRules.dimWhite(1f, 1f, 1f, true) in 0.75f..0.9f)
+        // Lighter is never darker than what was less light.
+        val greys = (0..20).map { it / 20f }.map { it * CutoutRules.dimWhite(it, it, it, false) }
+        assertEquals(greys.sorted(), greys)
+    }
 }

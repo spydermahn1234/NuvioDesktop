@@ -61,12 +61,44 @@ internal object FanartShowRules {
         val from = lines[i].timeMs
         val span = sungEndMs(lines, i) - from
         val timed = lines[i].words.isNotEmpty()
-        return lineWords(lines, i).flatMap { w ->
+        val pieces = lineWords(lines, i).flatMap { w ->
             val parts = w.text.trim().split(' ').filter { it.isNotEmpty() }
             val a = from + (w.from * span).toLong()
             val b = from + (w.to * span).toLong()
             parts.mapIndexed { n, text -> Word(text, a + (b - a) * n / parts.size, a + (b - a) * (n + 1) / parts.size, timed && parts.size == 1 && b - a >= HELD_MS) }
         }
+        return whole(pieces)
+    }
+
+    private const val APOSTROPHES = "'\u2019\u2018`"
+    private const val CLOSING = ",.!?;:)]\u201D\u2026"
+    private const val OPENING = "([\u201C\u00BF\u00A1"
+    /** What follows an apostrophe in the same word, and what an apostrophe begins. */
+    private val ENDS = setOf("t", "s", "m", "d", "re", "ve", "ll", "n")
+    private val BEGINS = setOf("em", "cause", "til", "till", "bout", "round", "cuz", "n")
+
+    /** Words that a lyrics service sent in pieces, put together again: "can ’ t" is one word, and a comma stands by the word before it. */
+    fun whole(pieces: List<Word>): List<Word> {
+        val out = ArrayList<Word>()
+        var open: Word? = null
+        fun joined(a: Word, b: Word) = Word(a.text + b.text, a.fromMs, maxOf(a.toMs, b.toMs), a.held || b.held)
+        pieces.forEachIndexed { i, piece ->
+            val word = open?.let { joined(it, piece) } ?: piece
+            open = null
+            val next = pieces.getOrNull(i + 1)?.text?.lowercase()?.trim { !it.isLetterOrDigit() }
+            val last = out.lastOrNull()
+            val afterApostrophe = last != null && i > 0 && pieces[i - 1].text.let { p -> p.length == 1 && p[0] in APOSTROPHES } && last.text.last() in APOSTROPHES
+            when {
+                word.text.all { it in OPENING } && next != null -> open = word
+                word.text.length == 1 && word.text[0] in APOSTROPHES && next in BEGINS && (last == null || next !in ENDS) -> open = word
+                last != null && word.text.all { it in CLOSING || it in APOSTROPHES } -> out[out.lastIndex] = joined(last, word)
+                afterApostrophe && word.text.lowercase().trimEnd { !it.isLetterOrDigit() } in ENDS -> out[out.lastIndex] = joined(last!!, word)
+                last != null && word.text.length > 1 && word.text[0] in APOSTROPHES && word.text.drop(1).lowercase().trimEnd { !it.isLetterOrDigit() }.let { it in ENDS && it != "n" } -> out[out.lastIndex] = joined(last, word)
+                else -> out += word
+            }
+        }
+        open?.let { out += it }
+        return out
     }
 
     private fun spread(text: String, from: Long, to: Long): List<Word> {
@@ -346,6 +378,23 @@ internal object CutoutRules {
         val inside = map.count { it > 0.5f }
         if (inside < map.size * LEAST || inside > map.size * MOST) return false
         return map.count { it > 0.2f && it < 0.8f } < inside * UNSURE
+    }
+
+    private const val WHITE_FROM = 0.6f
+    private const val WHITE_KEPT = 0.3f
+
+    /**
+     * What to multiply a colour of somebody by, so that light words can be read against them: white cloth is taken down to a
+     * light grey. Colour is left alone, and with it skin; in a black-and-white picture ([mono]) it is done by half.
+     */
+    fun dimWhite(r: Float, g: Float, b: Float, mono: Boolean): Float {
+        val light = r * 0.299f + g * 0.587f + b * 0.114f
+        if (light <= WHITE_FROM) return 1f
+        val most = maxOf(r, g, b)
+        val colour = (most - minOf(r, g, b)) / most
+        val plain = (1f - (colour - 0.08f) / 0.12f).coerceIn(0f, 1f) * if (mono) 0.5f else 1f
+        val to = (WHITE_FROM + (light - WHITE_FROM) * WHITE_KEPT) / light
+        return 1f - (1f - to) * plain
     }
 
     /**

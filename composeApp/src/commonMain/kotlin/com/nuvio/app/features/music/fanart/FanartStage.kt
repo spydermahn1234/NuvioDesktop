@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -160,6 +161,8 @@ import kotlinx.coroutines.delay
 /** The view last used, for the session. */
 internal object FanartStageMemory {
     var view by mutableStateOf(FanartMusicRules.View.Words)
+    /** The artist's picture on the Stage now, for its menu; null while the cover stands in. */
+    var art by mutableStateOf<String?>(null)
 }
 
 private enum class StagePage { Stage, Menu, Queue }
@@ -337,14 +340,16 @@ internal fun FanartStage(
 
     // ---- The picture. ----
     var turn by remember(arts) { mutableIntStateOf(0) }
-    LaunchedEffect(arts) {
-        while (arts.size > 1) {
+    // It waits while the menu is open: "Not this picture" is about the one you see.
+    LaunchedEffect(arts, page) {
+        while (arts.size > 1 && page == StagePage.Stage) {
             delay(FanartMotion.GALLERY_STEP_MS)
             turn++
         }
     }
     val cover = state.coverUrl
     val picture = arts.getOrNull(if (arts.isEmpty()) 0 else turn % arts.size)?.let { FanartPicture(it) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
+    SideEffect { FanartStageMemory.art = picture?.takeIf { !it.blurred }?.url }
     val readable = rememberTonightBright(picture, StageAreas)
     // fork:lyric-show - the words as a show, where they have times.
     val showLines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines?.takeIf { settings.lyricShow && settings.lyricsOn && it.isNotEmpty() }
@@ -704,16 +709,19 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val album = state.album
     val artist = remember(track, album, library.artists, library.preview) { playingArtist(track, album, library) }
     val ref = track?.artists?.firstOrNull() ?: album?.artists?.firstOrNull()
-    val arts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name) {
+    val leftOut = settings.leftOutPictures
+    // All there are, the ones left out too: the menu can bring those back.
+    val allArts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name, leftOut) {
         val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
         value = known
-        val name = ref?.name?.takeIf { known.isEmpty() && it.isNotBlank() } ?: return@produceState
+        val name = ref?.name?.takeIf { (known - leftOut).isEmpty() && it.isNotBlank() } ?: return@produceState
         for (wait in ArtistFanartRepository.TRIES_MS) {
             delay(wait)
-            value = ArtistFanartRepository.lookup(name)?.wide ?: continue
+            value = (known + (ArtistFanartRepository.lookup(name)?.wide ?: continue)).distinct()
             break
         }
     }
+    val arts = remember(allArts, leftOut) { allArts - leftOut }
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
     val lyrics = rememberStageLyrics(state, realVideo)
     val booklet = (rememberBookletUi(album, artist) as? BookletUi.Ready)?.booklet
@@ -782,6 +790,16 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         FanartStageMemory.view = FanartMusicRules.View.Visual
                     },
                 )
+                FanartStageMemory.art?.let { art ->
+                    val left = (arts - art).size
+                    add(
+                        MusicMenuItem("Not this picture", if (left == 0) "the cover comes in its place" else "never shown again") {
+                            change { it.copy(leftOutPictures = it.leftOutPictures + art) }
+                        },
+                    )
+                }
+                val out = allArts.count { it in leftOut }
+                if (out > 0) add(MusicMenuItem("Bring pictures back", if (out == 1) "1 left out" else "$out left out") { change { it.copy(leftOutPictures = it.leftOutPictures - allArts.toSet()) } })
                 add(MusicMenuItem("Hide the title and time", if (settings.fadeQueue) "when nothing is pressed" else "never", stays = true) { change { it.copy(fadeQueue = !it.fadeQueue) } })
                 add(MusicMenuItem("Stop the music") { player.stop() })
             }

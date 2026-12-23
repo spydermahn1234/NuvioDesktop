@@ -131,6 +131,7 @@ title its own place, and the one in focus the middle of the screen.
 - In the show the singer is cut out of the picture and stands among the words: some words behind, some in front. A word is
   never on a face, and never loses its first letter: it is smaller or stands to the side instead. A line is read down, and
   does not jump from one side of the page to the other. Only the line being sung is there: the next one is not shown. With nobody clear in the picture, all words are in front of it.
+- White clothes on who is cut out are taken down to a light grey, so that the words stay the lightest thing. Skin is never touched.
 - A pink slash goes through each word as it is sung. In the show a letter may stretch upwards on a held note, but only where
   the word's own time is known.
 - In a chorus the page is pink, with black words behind the singer and light words in front. It comes and goes along the

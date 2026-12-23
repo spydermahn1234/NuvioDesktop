@@ -16,8 +16,10 @@ private const val SMALL_ROWS = 54
 internal actual fun cutOut(image: Image): StageCutout? {
     val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return null
     val sample = HeroBackdropFramer.readRgbaForFraming(bitmap) ?: return null
-    val faces = HeroBackdropFramer.facesIn(sample, FACE_SCORE).map { FanartShowRules.Box(it.left, it.top, it.right, it.bottom) }.filter { it.bottom - it.top >= SMALLEST_FACE }.sortedByDescending { it.area }.take(MOST_FACES)
-    val somebody = HeroBackdropFramer.subject(sample)?.takeIf { (map, _) -> CutoutRules.clear(map) }?.let { (map, side) -> cutOut(bitmap, sample.rgba, sample.width, sample.height, map, side, faces) }
+    val faces = HeroBackdropFramer.facesIn(sample, FACE_SCORE).map { FanartShowRules.Box(it.left, it.top, it.right, it.bottom) }.filter { it.bottom - it.top >= SMALLEST_FACE }.let(CutoutPeople::main).sortedByDescending { it.area }.take(MOST_FACES)
+    val people = if (faces.isEmpty()) null else HeroBackdropFramer.people(sample)
+    val somebody = HeroBackdropFramer.subject(sample)?.let { (map, side) -> CutoutPeople.together(map, side, people?.first, people?.second ?: 0, faces)?.takeIf(CutoutRules::clear)?.let { it to side } }
+        ?.let { (map, side) -> cutOut(bitmap, sample.rgba, sample.width, sample.height, map, side, faces) }
     return somebody ?: if (faces.isEmpty()) null else StageCutout(null, FloatArray(SMALL_COLS * SMALL_ROWS), SMALL_COLS, SMALL_ROWS, faces, bitmap.width, bitmap.height)
 }
 
@@ -35,6 +37,9 @@ internal fun cutOut(bitmap: Bitmap, rgba: ByteArray, sw: Int, sh: Int, map: Floa
     val h = bitmap.height
     val info = ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
     val pixels = bitmap.readPixels(info, w * 4, 0, 0) ?: return null
+    fun of(i: Int) = (rgba[i].toInt() and 0xFF) / 255f
+    val inside = (0 until sw * sh step 7).filter { shape[it] > 0.5f }
+    val mono = inside.isNotEmpty() && inside.map { i -> maxOf(of(i * 4), of(i * 4 + 1), of(i * 4 + 2)) - minOf(of(i * 4), of(i * 4 + 1), of(i * 4 + 2)) }.average() < 0.03
     // Row by row, so the shape at full size is never held whole.
     for (y in 0 until h) {
         val sy = ((y + 0.5f) * sh / h - 0.5f).coerceIn(0f, sh - 1f)
@@ -48,7 +53,13 @@ internal fun cutOut(bitmap: Bitmap, rgba: ByteArray, sw: Int, sh: Int, map: Floa
             val fx = sx - x0
             val a = (shape[y0 * sw + x0] * (1 - fx) + shape[y0 * sw + x1] * fx) * (1 - fy) + (shape[y1 * sw + x0] * (1 - fx) + shape[y1 * sw + x1] * fx) * fy
             val at = (y * w + x) * 4
-            for (c in 0..3) pixels[at + c] = ((pixels[at + c].toInt() and 0xFF) * a + 0.5f).toInt().toByte()
+            if (a <= 0f) {
+                for (c in 0..3) pixels[at + c] = 0
+                continue
+            }
+            fun ink(c: Int) = (pixels[at + c].toInt() and 0xFF) / 255f
+            val dim = CutoutRules.dimWhite(ink(0), ink(1), ink(2), mono)
+            for (c in 0..3) pixels[at + c] = ((pixels[at + c].toInt() and 0xFF) * (if (c < 3) a * dim else a) + 0.5f).toInt().toByte()
         }
     }
     val out = Bitmap()

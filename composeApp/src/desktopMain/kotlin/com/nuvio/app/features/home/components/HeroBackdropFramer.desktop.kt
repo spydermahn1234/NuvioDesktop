@@ -76,6 +76,9 @@ internal actual object HeroBackdropFramer {
     /** fork:lyric-show - what [sample] is a picture of, 0..1 on a square of the returned side; null without the model. */
     internal fun subject(sample: FramingSample): Pair<FloatArray, Int>? = FramingModels.subject(sample.rgba, sample.width, sample.height)?.let { it to SaliencySize }
 
+    /** fork:lyric-show - where there are people in [sample], 0..1 on a square of the returned side; null without the model. */
+    internal fun people(sample: FramingSample): Pair<FloatArray, Int>? = FramingModels.people(sample.rgba, sample.width, sample.height)?.let { it to PeopleSize }
+
     /** fork:lyric-show - the faces in [sample] that the model is at least [score] sure of. */
     internal fun facesIn(sample: FramingSample, score: Float): List<HeroBackdropFace> = FramingModels.facesIn(sample.rgba, sample.width, sample.height, score)
 
@@ -436,7 +439,27 @@ private class FramingModels private constructor(
         }
     }
 
+    /** fork:lyric-show - PP-HumanSeg, loaded when the first artist's picture asks for it; Home's framing never does. */
+    private val people = lazy { runCatching { session(environment, "pphumanseg.onnx") }.onFailure { framingLog.w(it) { "No model for people" } }.getOrNull() }
+
+    /** Where there are people, 0..1 on a square of [PeopleSize]; null without the model. */
+    private fun runPeople(rgba: ByteArray, width: Int, height: Int): FloatArray? {
+        val model = people.value ?: return null
+        val size = PeopleSize
+        val rgb = areaResample(rgba, width, height, size, size)
+        val plane = size * size
+        val input = FloatArray(3 * plane) { i -> (rgb[(i % plane) * 3 + i / plane] / 255f - 0.5f) / 0.5f }
+        return OnnxTensor.createTensor(environment, FloatBuffer.wrap(input), longArrayOf(1, 3, size.toLong(), size.toLong())).use { tensor ->
+            model.run(mapOf(model.inputNames.first() to tensor)).use { result ->
+                val out = (result.get(0) as OnnxTensor).floatBuffer
+                // Two maps: everything else, and people.
+                FloatArray(plane) { out.get(plane + it).coerceIn(0f, 1f) }
+            }
+        }
+    }
+
     fun close() {
+        if (people.isInitialized()) people.value?.let { runCatching { it.close() } }
         runCatching { saliency.close() }
         runCatching { faces.close() }
     }
@@ -494,6 +517,20 @@ private class FramingModels private constructor(
             }
         }
 
+        fun people(rgba: ByteArray, width: Int, height: Int): FloatArray? {
+            sessionLock.lock()
+            try {
+                val models = getLocked() ?: return null
+                return try {
+                    models.runPeople(rgba, width, height)
+                } finally {
+                    lastUsedAtMs = clockMs()
+                }
+            } finally {
+                sessionLock.unlock()
+            }
+        }
+
         fun facesIn(rgba: ByteArray, width: Int, height: Int, score: Float): List<HeroBackdropFace> {
             sessionLock.lock()
             try {
@@ -540,29 +577,30 @@ private class FramingModels private constructor(
                 }
         }
 
+        private fun session(environment: OrtEnvironment, name: String): OrtSession {
+            val bytes = checkNotNull(PackagedResources.open("backdrop-framing/$name")) {
+                "Missing model resource $name"
+            }.use { it.readBytes() }
+            return OrtSession.SessionOptions().use { options ->
+                options.setIntraOpNumThreads(2)
+                options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                // ONNX Runtime's default CPU BFCArena + memory pattern cache retains ~550-600 MB
+                // of power-of-2 workspace chunks for u2netp + yunet forever after first use
+                // (2026-12-21: unattributedNative jumped 351 -> 982 MB after 4 runs and stayed
+                // at 914 MB after 2 Full GCs). Disabling the arena lets intermediate tensors
+                // return to the OS allocator immediately after each inference.
+                options.setCPUArenaAllocator(false)
+                options.setMemoryPatternOptimization(false)
+                environment.createSession(bytes, options)
+            }
+        }
+
         private fun load(): FramingModels {
             OnnxRuntimeNatives.install()
             val environment = OrtEnvironment.getEnvironment()
-            fun session(name: String): OrtSession {
-                val bytes = checkNotNull(PackagedResources.open("backdrop-framing/$name")) {
-                    "Missing model resource $name"
-                }.use { it.readBytes() }
-                return OrtSession.SessionOptions().use { options ->
-                    options.setIntraOpNumThreads(2)
-                    options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-                    // ONNX Runtime's default CPU BFCArena + memory pattern cache retains ~550-600 MB
-                    // of power-of-2 workspace chunks for u2netp + yunet forever after first use
-                    // (2026-12-21: unattributedNative jumped 351 -> 982 MB after 4 runs and stayed
-                    // at 914 MB after 2 Full GCs). Disabling the arena lets intermediate tensors
-                    // return to the OS allocator immediately after each inference.
-                    options.setCPUArenaAllocator(false)
-                    options.setMemoryPatternOptimization(false)
-                    environment.createSession(bytes, options)
-                }
-            }
-            val saliency = session("u2netp.onnx")
+            val saliency = session(environment, "u2netp.onnx")
             val faces = try {
-                session("yunet.onnx")
+                session(environment, "yunet.onnx")
             } catch (error: Throwable) {
                 runCatching { saliency.close() }
                 throw error
@@ -794,6 +832,7 @@ private object FramingDiskCache {
 }
 
 private const val SaliencySize = 320
+private const val PeopleSize = 192
 private const val ProfileRows = 160
 private const val FaceInputSize = 640
 private val FaceStrides = intArrayOf(8, 16, 32)

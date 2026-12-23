@@ -78,7 +78,7 @@ internal object CutoutShadow {
         return FloatArray(w * h) { if (shadow[it] || (round[it] && !solid[it] && !ofHead(it))) 0f else shape[it] }
     }
 
-    private fun spread(v: BooleanArray, w: Int, h: Int, r: Int, grow: Boolean): BooleanArray {
+    fun spread(v: BooleanArray, w: Int, h: Int, r: Int, grow: Boolean): BooleanArray {
         val f = extreme(FloatArray(v.size) { if (v[it]) 1f else 0f }, w, h, r, largest = grow)
         return BooleanArray(v.size) { f[it] > 0.5f }
     }

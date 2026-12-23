@@ -53,6 +53,8 @@ data class MusicLibrarySettings(
     val lyricStyle: com.nuvio.app.features.music.LyricStyle = com.nuvio.app.features.music.LyricStyle.Scroll,
     /** fork:lyric-show - the fan-art Stage sets timed words as a show (FanartShow.kt), whatever [lyricStyle] says. Off gives [lyricStyle] back. */
     val lyricShow: Boolean = true,
+    /** fork:not-this-picture - artists' pictures (their URLs) that are never shown again: "Not this picture" in the Stage's menu. */
+    val leftOutPictures: Set<String> = emptySet(),
     /** The artist page's "Where next?" ladder builds by itself (lazily, behind other MusicBrainz calls). Off for a slow connection: it then waits for a button. */
     val autoWhereNext: Boolean = true,
     /** The Music tab in the navigation bar. Off hides it everywhere; the library and these settings are kept. */

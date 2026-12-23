@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fix: Half A Face Was Cut Out** - who is cut out of a picture for the Words show is now decided by two models together: one with good edges, and a small new one that only looks for people. The Blues Brothers are both whole. The crowd behind is mostly left out, and if a main face still cannot be cut out whole, nobody is. The download is 6 MB larger. Not yet tried.
+
+- **Fix: The Words Show, Broken Words And White On White** - a word that a lyrics service sends in pieces ("can ’ t") is one word again, and a comma or a bracket stands by its word. White clothes on the person in the picture are a light grey, so that the white words can be read on and beside them; skin and colours stay as they are. Not yet tried.
+
+- **Music: Not This Picture** - hold OK on the Stage and choose Not this picture, and Nuvio never shows that picture of the artist again, on the Stage or on the Music pages. The next one comes in its place, or the cover when there is no other. Bring pictures back, in the same menu, undoes it for the artist who plays. The pictures do not change by themselves while the menu is open. Not yet tried.
+
 - **Fix: Artists Whose Picture Stayed Blurred** - The Blues Brothers and others now get their real pictures: an artist is also found by their other names, and with or without "The" and "and". When the picture service does not answer or has had too many questions, Nuvio asks again by itself, and no longer remembers "no pictures" until it is closed. A picture that does not load is passed over for the next one, and your own TheAudioDB key is now used here too. Not yet tried.
 
 - **Music: Only The Line Being Sung** - the small next line under the Words show is gone, and the large words have its space. Not yet tried.
