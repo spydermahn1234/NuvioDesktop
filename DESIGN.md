@@ -117,6 +117,16 @@ title its own place, and the one in focus the middle of the screen.
 - What is compared is in columns, on every line (Sources: quality, size, sound, language). What is only about the one in
   focus is at the foot. A source that cannot start now is at half strength and comes last.
 
+### Search, and a sentence to turn
+
+- A line that is typed into is the heaviest thing on the page (170, 116 or 80 by length) with a pink caret; the letters under
+  it are for a pad. A letter on a keyboard always goes to the line, wherever the focus is.
+- Results are slices that lean like the slash: the one in focus is 672 wide at the left, between two pink slashes, the others
+  338. The title is under them, heavy only while the results have the keys. The page behind has the same picture at 0.38.
+- Filters are a sentence, not a bar: each word is one filter in plain English ("from the 1990s", "on any service"). The word in
+  focus is heavy, and what else it can be stands over and under it. Nothing narrows the results that the sentence does not say.
+- While the next results are on their way the last ones stay, at a third of their strength: no empty frame, no spinner.
+
 ### The player
 
 - It is HTML (`player-ui/fanart.css`), on the same page of 1920, always dark: the film is behind it. The dark is flat black at

@@ -1993,6 +1993,7 @@ private fun MainAppContent(
     fun submitSearch(query: String, confidentQuery: String = query) {
         val trimmed = query.trim()
         submittedSearchQuery = trimmed
+        com.nuvio.app.features.search.fanart.FanartSeekMemory.search.search(trimmed) // fork:fanart-look - its line shows what was asked
         searchQuery = ""
         searchOverlayActive = false
         handleRootTabClick(AppScreenTab.Search, focusSearchBox = false)
@@ -2033,6 +2034,11 @@ private fun MainAppContent(
     }
 
     fun openSearchOverlay() {
+        // fork:fanart-look - its Search is a page with its own line.
+        if (com.nuvio.app.features.home.fanart.isFanartLookOn() && barSearchScopeFor(selectedTab) == BarSearchScope.Media) {
+            handleRootTabClick(AppScreenTab.Search)
+            return
+        }
         searchOverlayActive = true
         searchFocusRequestCount++
     }
@@ -7225,7 +7231,8 @@ private fun AppTabHost(
                             isDiscover -> com.nuvio.app.features.home.HomeContentMode.Discover
                             else -> com.nuvio.app.features.home.HomeContentMode.Normal
                         },
-                        searchQuery = if (isSearch) submittedSearchQuery else "",
+                        // fork:fanart-look - its Search runs its own searches (FanartSeekMemory).
+                        searchQuery = if (isSearch && !com.nuvio.app.features.home.fanart.fanartLookOn()) submittedSearchQuery else "",
                         searchSubmitRequests = if (isSearch) searchSubmitRequests else emptyFlow(),
                         animateCollectionGifs = animateHomeCollectionGifs && isHomeOnlySurface && !homeHidden,
                         scrollToTopRequests = when {
@@ -7966,7 +7973,8 @@ private fun TabletFloatingTopBar(
     val focusManager = LocalFocusManager.current
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     var activationZoneHovered by remember { mutableStateOf(false) }
-    val isSearchActive = searchOverlayActive || selectedTab == AppScreenTab.Search
+    // fork:fanart-look - its Search page is typed into directly: the bar keeps its tabs there, as on any other.
+    val isSearchActive = searchOverlayActive || selectedTab == AppScreenTab.Search && !com.nuvio.app.features.home.fanart.fanartLookOn()
     val discoverTabVisible by remember {
         ThemeSettingsRepository.desktopDiscoverTabVisible
     }.collectAsStateWithLifecycle()

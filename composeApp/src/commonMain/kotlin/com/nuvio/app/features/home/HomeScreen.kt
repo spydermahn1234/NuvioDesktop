@@ -2350,6 +2350,38 @@ fun HomeScreen(
         return
     }
 
+    // fork:fanart-look - Search and Discover in the new look (Nick, Dec 23): search/fanart.
+    if (contentMode is HomeContentMode.Search && com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        com.nuvio.app.features.search.fanart.FanartSearchScreen(
+            quiet = homeUiState.sections,
+            ready = addonsUiState.addons.count { it.manifest != null },
+            search = { SearchRepository.search(it, addonsUiState.addons.enabledAddons()) },
+            onPosterClick = posterClickHandler,
+            onPosterLongClick = onPosterLongClick,
+            modifier = modifier,
+        )
+        return
+    }
+    if (contentMode is HomeContentMode.Discover && com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        com.nuvio.app.features.search.fanart.FanartDiscover(
+            sections = effectiveSections,
+            browser = DISCOVER_BROWSER_ROW_KEY,
+            onPosterClick = onPosterClick,
+            onPosterLongClick = onPosterLongClick,
+            onLoadMoreCatalog = onLoadMoreCatalog,
+            infoActions = com.nuvio.app.features.home.shelves.rememberShelfInfoActions(
+                onPosterClick = onPosterClick,
+                onContinueWatchingClick = onContinueWatchingClick,
+                onContinueWatchingPlay = onContinueWatchingPlay,
+                onFolderClick = onFolderClick,
+                onContinueWatchingSourceShortcut = onContinueWatchingSourceShortcut,
+                onCastClick = onCastClick,
+            ),
+            modifier = modifier,
+        )
+        return
+    }
+
     // fork:home-style discover - with the Shelf home and the home look on, the Discover tab is the Shelf home's screen
     // filled with Discover's rows (ShelfDiscover.kt); F, or Right past a row's last card, opens the row's full page,
     // where the TMDB browser's filters are (Nick, Dec 18).

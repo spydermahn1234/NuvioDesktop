@@ -159,7 +159,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal enum class FanartPlace { Menu, Browse, Page }
 
 /** Where the user was, for the session: leaving for a page or the player and coming back changes nothing. */
-internal object FanartMemory {
+internal class FanartPlaceMemory {
     var place = FanartPlace.Menu
     var word = FanartWord.Films
     var kind = FanartKind.Films
@@ -170,6 +170,22 @@ internal object FanartMemory {
 
     fun rowId(kind: FanartKind, key: String?) = "${kind.name}|${key.orEmpty()}"
 }
+
+/** Home's own; Discover keeps another. */
+internal val FanartMemory = FanartPlaceMemory()
+
+/** What Discover changes: the same screen with its own line of words, its own rows and its own memory. */
+internal class FanartSetting(
+    val memory: FanartPlaceMemory = FanartMemory,
+    /** Null: the parts of the app the navigation shows. */
+    val words: List<FanartWord>? = null,
+    /** The model's tab the rows come from. */
+    val tab: String = ShelfHomeRules.HOME_TAB,
+    val library: Boolean = true,
+    val empty: (FanartKind) -> String = { "No ${it.title.lowercase()} here yet" },
+)
+
+private val HomeSetting = FanartSetting()
 
 private data class BrowseFrame(
     val rowId: String,
@@ -213,7 +229,9 @@ internal fun FanartHome(
     actions: ShelfInfoActions = ShelfInfoActions(),
     /** Opens another part of the app; the default goes the way a click on its bar entry does. */
     onWord: (FanartWord) -> Unit = ::openFanartWord,
+    setting: FanartSetting = HomeSetting,
 ) {
+    val memory = setting.memory
     remember {
         TonightSettingsRepository.ensureLoaded()
         ShelfMixRepository.ensureLoaded()
@@ -239,31 +257,31 @@ internal fun FanartHome(
     }
 
     // ---- Where we are. ----
-    val words = FanartRules.words(rememberNavBarEntries())
-    var place by remember { mutableStateOf(FanartMemory.place) }
-    var word by remember { mutableStateOf(FanartMemory.word) }
-    var kind by remember { mutableStateOf(FanartMemory.kind) }
-    var rowKey by remember { mutableStateOf(FanartMemory.rowByKind[FanartMemory.kind]) }
-    val cardByRow = remember { mutableStateMapOf<String, Int>().apply { putAll(FanartMemory.cardByRow) } }
+    val words = setting.words ?: FanartRules.words(rememberNavBarEntries())
+    var place by remember { mutableStateOf(memory.place) }
+    var word by remember { mutableStateOf(memory.word) }
+    var kind by remember { mutableStateOf(memory.kind) }
+    var rowKey by remember { mutableStateOf(memory.rowByKind[memory.kind]) }
+    val cardByRow = remember { mutableStateMapOf<String, Int>().apply { putAll(memory.cardByRow) } }
     val wordIndex = words.indexOf(word).coerceAtLeast(0)
     var action by remember { mutableIntStateOf(0) }
 
     fun goPlace(to: FanartPlace) {
         place = to
-        FanartMemory.place = to
+        memory.place = to
     }
     fun setWord(i: Int) {
         word = words[FanartRules.wrap(i, words.size)]
-        FanartMemory.word = word
+        memory.word = word
     }
 
     // ---- The rows: Home's own, one kind at a time. ----
-    val librarySection = remember(library.items) { FanartRules.librarySection(library.items.map { it.toMetaPreview() }) }
+    val librarySection = remember(library.items) { if (setting.library) FanartRules.librarySection(library.items.map { it.toMetaPreview() }) else null }
     val allSections = remember(sections, librarySection) {
         if (librarySection == null) sections else sections + (FanartRules.LIBRARY_KEY to librarySection)
     }
     val homeKeys = remember(model) {
-        model.tab(ShelfHomeRules.HOME_TAB)?.shelves.orEmpty().mapNotNull { (it.source as? ShelfSource.Catalog)?.sectionKey }
+        model.tab(setting.tab)?.shelves.orEmpty().mapNotNull { (it.source as? ShelfSource.Catalog)?.sectionKey }
     }
     fun mixItems(id: String): List<MetaPreview> = mixes.firstOrNull { it.id == id }?.let {
         ShelfMixRules.build(it, sections, { m -> watchedFilter.isWatched(m.type, m.id) }, nowMinute, tonight.bedMinuteOfDay)
@@ -286,13 +304,13 @@ internal fun FanartHome(
     val rowMinute = if (model.tabs.any { t -> t.shelves.any { it.source is ShelfSource.Mix || it.source == ShelfSource.Evening } }) nowMinute else 0
     val rowsOf = remember(model, allSections, collections, continueWatching, upNext, upcoming, mixes, watchedFilter, rowMinute, tonight.bedMinuteOfDay, rowKey) {
         FanartKind.entries.associateWith { k ->
-            FanartRules.rows(model, k, librarySection != null, keep = rowKey.takeIf { k == kind }) { loadedCards(it) }
+            FanartRules.rows(model, k, librarySection != null, keep = rowKey.takeIf { k == kind }, tab = setting.tab) { loadedCards(it) }
         }
     }
     val rows = rowsOf[kind].orEmpty()
     val rowIndex = rows.indexOfFirst { it.key == rowKey }.coerceAtLeast(0)
     val shelf = rows.getOrNull(rowIndex)
-    val rowId = FanartMemory.rowId(kind, shelf?.key)
+    val rowId = memory.rowId(kind, shelf?.key)
     // A folder's titles load only while it is the row in focus.
     val folderSource = shelf?.source as? ShelfSource.CollectionFolder
     val folder = folderSource?.let { rememberShelfFolderItems(it.collectionId, it.folderId) }
@@ -304,18 +322,18 @@ internal fun FanartHome(
 
     fun setIndex(i: Int) {
         cardByRow[rowId] = i
-        FanartMemory.cardByRow[rowId] = i
+        memory.cardByRow[rowId] = i
     }
     fun goRow(key: String?) {
         rowKey = key
-        if (key != null) FanartMemory.rowByKind[kind] = key
+        if (key != null) memory.rowByKind[kind] = key
     }
     fun enterKind(k: FanartKind) {
         kind = k
-        FanartMemory.kind = k
+        memory.kind = k
         // Always on Continue watching when it is there: it is what the sofa wants first.
         rowKey = rowsOf[k].orEmpty().firstOrNull()?.key
-        rowKey?.let { FanartMemory.rowByKind[k] = it }
+        rowKey?.let { memory.rowByKind[k] = it }
         goPlace(FanartPlace.Browse)
     }
 
@@ -727,7 +745,7 @@ internal fun FanartHome(
             RemoteShelfHomeAction.Shelves -> goPlace(FanartPlace.Menu)
             is RemoteShelfHomeAction.PickShelf -> FanartKind.entries.firstOrNull { it.name == asked.tabId }?.let { k ->
                 kind = k
-                FanartMemory.kind = k
+                memory.kind = k
                 goRow(asked.shelfKey)
                 goPlace(FanartPlace.Browse)
             }
@@ -847,7 +865,7 @@ internal fun FanartHome(
                         Box(Modifier.fillMaxSize()) {
                             when {
                                 shown.cards.isEmpty() -> FanartText(
-                                    if (shown.loading) "Loading" else "No ${kind.title.lowercase()} here yet",
+                                    if (shown.loading) "Loading" else setting.empty(kind),
                                     52, FontWeight.ExtraLight, if (shown.view == FanartView.List) FanartInk.Light else palette.text,
                                     Modifier.align(Alignment.Center),
                                 )
@@ -943,7 +961,7 @@ internal fun FanartHome(
 }
 
 /** [layer] as a bitmap, during the frame that has just recorded it (never later: see ShelfHome's snapshotRequest). Null on any failure. */
-private fun DrawScope.pictureOf(layer: GraphicsLayer): ImageBitmap? {
+internal fun DrawScope.pictureOf(layer: GraphicsLayer): ImageBitmap? {
     val w = layer.size.width
     val h = layer.size.height
     if (w <= 0 || h <= 0) return null

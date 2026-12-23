@@ -38,6 +38,19 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Search and Discover (Dec 23)
+
+- [ ] (must) Search: type two or three letters on the keyboard; the results come in under the line, Enter goes to them, and OK opens the title's page
+- [ ] (must) Search with the pad or the remote: the letters under the line work, Down goes to the results, and Back goes up a step at a time and then leaves
+- [ ] (must) Discover, Make your own: Left and Right choose a word, Up and Down change it, and the results change with it
+- [ ] Type a search on the phone, and say one: both are in the line, and the results are there
+- [ ] Down in the results goes on to Films and to Series, and the numbers are right
+- [ ] Open a result and press Back: you are on the same result
+- [ ] An empty line shows what you searched before; OK searches it again, and hold OK takes it away
+- [ ] Discover, Films and Series: one row at a time, as on Home, with rows that suit you
+- [ ] Make your own: change films to series, and pick a service and a year; what is found fits the sentence
+- [ ] Go far to the right in what is found: more titles come in, with no stop
+
 ## New look: The player (Dec 23)
 
 - [ ] (must) Play something: OK pauses and shows the title very large, OK plays again, and Back from the picture leaves the player

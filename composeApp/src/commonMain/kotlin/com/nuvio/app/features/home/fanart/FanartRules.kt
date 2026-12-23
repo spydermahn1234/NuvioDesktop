@@ -31,6 +31,8 @@ enum class FanartWord(val label: String, val entry: NavBarEntry? = null, val kin
     Games("Games", NavBarEntry.Games),
     Search("Search", NavBarEntry.Search),
     Settings("Settings"),
+    /** Discover's own, never on the Home line: its browser, as a sentence whose words can be changed. */
+    MakeYourOwn("Make your own"),
 }
 
 /** A place on the 1920 x 1080 design, in its units. */
@@ -51,7 +53,7 @@ internal object FanartRules {
 
     /** The Home line: Films, Series and Settings always; the rest while the navigation shows them. */
     fun words(entries: List<NavBarEntry>): List<FanartWord> =
-        FanartWord.entries.filter { it.entry == null || it.entry in entries }
+        FanartWord.entries.filter { it != FanartWord.MakeYourOwn && (it.entry == null || it.entry in entries) }
 
     /** Films or series; null when the card says neither (a folder, a live channel), which both lists may show. */
     fun kindOf(card: ShelfCard): FanartKind? = when (card) {
@@ -84,8 +86,8 @@ internal object FanartRules {
      * collections' folders. A row with nothing of [kind] is left out ([cardsFor] gives any row's loaded cards), except
      * [keep], the row in focus: a folder that turns out to hold none must not throw the user to another row.
      */
-    fun rows(model: ShelfHomeModel, kind: FanartKind, hasLibrary: Boolean, keep: String? = null, cardsFor: (Shelf) -> List<ShelfCard>): List<Shelf> {
-        val home = model.tab(ShelfHomeRules.HOME_TAB)?.shelves.orEmpty()
+    fun rows(model: ShelfHomeModel, kind: FanartKind, hasLibrary: Boolean, keep: String? = null, tab: String = ShelfHomeRules.HOME_TAB, cardsFor: (Shelf) -> List<ShelfCard>): List<Shelf> {
+        val home = model.tab(tab)?.shelves.orEmpty()
         val lead = setOf<ShelfSource>(ShelfSource.ContinueWatching, ShelfSource.UpNext, ShelfSource.Upcoming, ShelfSource.Evening)
         // Continue watching first (Nick, Dec 22), ahead of the evening's own row.
         val first = home.filter { it.source in lead }.sortedBy { if (it.source == ShelfSource.Evening) 1 else 0 }

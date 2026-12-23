@@ -63,11 +63,12 @@ own screens to phase 9.
 
 ## 3. Search and Discover
 
-- [ ] Done
+- [x] Done (23 Dec 2026; not yet tried on the TV)
 
-Search: the query in very heavy type with a pink caret, an alphabet line under it, results as wide pictures. Typing on a
-keyboard, the phone and voice all go to the same line. Discover: `FanartHome`'s rows filled from Discover
-(`ShelfDiscoverRules.model`), with its own films and series.
+`features/search/fanart/*`. Mockup: canvas page *Search and Discover*. Search is one heavy line that the keyboard, the phone,
+voice and the letters all fill, with the results as leaning slices of their pictures. Discover is Films / Series (Home's
+screen with Discover's rows) and **Make your own**: its browser as a sentence whose words are turned. Not in the sentence on
+purpose: studios, networks, certificates, ratings and tags of the old filter bar; phase 9 decides if any comes back.
 
 ## 4. Settings
 
