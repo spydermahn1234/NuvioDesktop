@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.LocalPlatformContext
 import com.nuvio.app.core.ui.LocalScreenCovered
-import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
@@ -825,7 +824,7 @@ internal fun FanartTvScreen(
     }
     val groups = remember(base, settings.playlists, playlist.id) {
         base + buildList {
-            add(FanartTvGroup("door:pick", "Pick for me", emptyList(), FanartTvDoor.PickForMe, "Tonight, sport, films, ends by and the other ways to choose"))
+            add(FanartTvGroup("door:pick", "Pick for me", emptyList(), FanartTvDoor.PickForMe, "One thing, tonight, films, sport and the other ways to choose"))
             add(FanartTvGroup("door:triage", "Fewer channels", emptyList(), FanartTvDoor.Triage, "Choose the countries, kinds and languages you want"))
             settings.playlists.filter { it.id != playlist.id }.forEach {
                 add(FanartTvGroup("door:${it.id}", it.name.ifBlank { "Other playlist" }, emptyList(), FanartTvDoor.Playlist(it.id), "Change to this playlist"))
@@ -834,24 +833,7 @@ internal fun FanartTvScreen(
     }
     val all = remember(base) { base.firstOrNull { it.id == FanartTvRules.ALL }?.channels.orEmpty() }
     val names = content.categoryNames
-    fun say(text: String) = NuvioToastController.show(message = text, durationMillis = 3_000L)
-    fun nameOf(ch: IptvMergedChannel) = FanartTvRules.cleanName(ch.primary.name, ch.primary.num)
-
-    fun watch(ch: IptvMergedChannel, list: List<IptvMergedChannel>) {
-        val at = System.currentTimeMillis()
-        // fork:live-tv-brakes - a programme picked here gets the end card.
-        guide(ch).firstOrNull { it.startMs <= at && it.endMs > at }?.let { IptvBrakeEngine.chose(it.title, it.endMs) }
-        IptvPlaybackRequests.play(playlist, ch.primary, zapList = list.map { it.primary }, alternates = alternates)
-    }
-    fun remind(ch: IptvMergedChannel, entry: IptvEpgEntry, switch: Boolean) {
-        IptvRepository.addReminder(
-            IptvReminder(
-                playlistId = playlist.id, channelKey = ch.primary.key, channelName = nameOf(ch),
-                title = entry.title, startMs = entry.startMs, endMs = entry.endMs, autoSwitch = switch,
-            ),
-        )
-        say(if (switch) "Nuvio changes to ${nameOf(ch)} at ${shelfLiveClock(entry.startMs)}" else "Reminder set for ${entry.title}")
-    }
+    val deeds = remember(playlist, content, settings, alternates, guide) { FanartTvDeeds(playlist, content, settings, alternates, guide) }
     // The look-up for "From the start" through the add-ons, for the programme whose page is open.
     var pageOf by remember { mutableStateOf<Pair<IptvEpgEntry, Boolean>?>(null) }
     val onDemand by produceState<Pair<IptvEpgEntry, IptvOnDemandTarget>?>(null, pageOf, settings.onDemand) {
@@ -859,43 +841,8 @@ internal fun FanartTvScreen(
         val (entry, film) = pageOf ?: return@produceState
         if (settings.onDemand) IptvOnDemand.find(entry, film)?.let { value = entry to it }
     }
-    fun actionsFor(ch: IptvMergedChannel, slot: FanartTvSlot, list: List<IptvMergedChannel>): List<FanartTvAction> = buildList {
-        val at = System.currentTimeMillis()
-        val entry = slot.entry
-        val on = slot.holds(at)
-        if (on) add(FanartTvAction("Watch") { watch(ch, list) })
-        if (entry != null && on) {
-            val target = onDemand?.takeIf { it.first == entry }?.second
-            when {
-                IptvCatchup.available(playlist, ch, entry, at) -> add(
-                    FanartTvAction("From the start") {
-                        if (!IptvPlaybackRequests.playCatchup(playlist, ch, entry, list.map { it.primary }, alternates = alternates, resume = false)) watch(ch, list)
-                    },
-                )
-                target != null -> add(FanartTvAction(if (target.playable) "From the start" else "Episodes") { IptvOnDemand.play(target) })
-            }
-        }
-        if (entry != null && !on && entry.startMs > at) {
-            val set = IptvReminderRules.find(settings.reminders, playlist.id, ch, entry.startMs)
-            if (set != null) {
-                add(FanartTvAction("Cancel the reminder") { IptvRepository.removeReminder(set.id); say("Reminder cancelled") })
-            } else {
-                add(FanartTvAction("Remind me") { remind(ch, entry, switch = false) })
-                add(FanartTvAction("Change to it at ${shelfLiveClock(entry.startMs)}") { remind(ch, entry, switch = true) })
-            }
-            add(FanartTvAction("Watch the channel now") { watch(ch, list) })
-        }
-        if (entry != null) {
-            val follows = IptvDecide.followsOf(settings.follows, entry.title)
-            if (follows.isEmpty()) add(FanartTvAction("Follow") { IptvProgrammeMenu.followName(entry.title).let { IptvRepository.follow(it); say("Following $it") } })
-            else add(FanartTvAction("Stop following") { follows.forEach(IptvRepository::unfollow); say("No longer following ${follows.first()}") })
-        }
-        val starred = ch.sources.any { IptvRepository.channelRef(playlist.id, it.key) in settings.favourites }
-        add(FanartTvAction(if (starred) "Remove from favourites" else "Add to favourites") {
-            IptvRepository.toggleFavourite(playlist.id, ch)
-            say(if (starred) "${nameOf(ch)} is no longer a favourite" else "${nameOf(ch)} is a favourite")
-        })
-    }
+    fun actionsFor(ch: IptvMergedChannel, slot: FanartTvSlot, list: List<IptvMergedChannel>): List<FanartTvAction> =
+        deeds.of(ch, slot.entry, slot.holds(System.currentTimeMillis()), onDemand?.takeIf { it.first == slot.entry }?.second, list)
     fun filmHint(ch: IptvMergedChannel, entry: IptvEpgEntry) = IptvOnNow.isFilm(entry, IptvChannelNow(ch, emptyList(), names[ch.primary.categoryId].orEmpty()))
 
     val searching = query.isNotBlank()
@@ -911,7 +858,7 @@ internal fun FanartTvScreen(
             actions = { ch, slot, list -> actionsFor(ch, slot, list) },
             onPage = { ch, slot -> pageOf = slot?.entry?.let { it to filmHint(ch, it) } },
             forced = if (searching) FanartTvRules.SEARCH else null,
-            onWatch = { ch, list -> watch(ch, list) },
+            onWatch = { ch, list -> deeds.watch(ch, list) },
             onDoor = { door ->
                 when (door) {
                     FanartTvDoor.PickForMe -> onStages()

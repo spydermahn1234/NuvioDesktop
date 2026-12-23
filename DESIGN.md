@@ -101,6 +101,13 @@ else. When it ends the gallery goes on; the words do not jump back in. It never 
 - The guide has no boxes and no grid lines. A programme is its words after a pink slash, where it begins; on now is 600,
   later is 300. The line of time is pink up to now. Only the programme in focus is a picture, with the 8 px pink frame.
 
+### Live TV: Pick for me
+
+Built as Live TV is: the ways to choose are a list like the groups, over the picture of the answer. The note beside a way
+is the answer, never a description of the way. A line has a time or a score at the left, the channel and why at its side,
+and how long it lasts at the end. What a list can be narrowed by stands above its first programme, which is where the list
+opens; OK on it opens the choices as a list, on the one made.
+
 ### Choosing: the slash
 
 Where there is something to choose between (tonight's three, Three Questions, Knockout), the screen itself is cut: pictures

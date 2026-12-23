@@ -388,14 +388,14 @@ fun IptvScreen(
         )
         return
     }
-    // fork:fanart-look - Live TV in the fan-art look: groups, channels and the guide over what is on. The stages stay behind
-    // "Pick for me" in its groups, and Back in them comes back here.
+    // fork:fanart-look - Live TV in the fan-art look: groups, channels and the guide over what is on. "Pick for me" in
+    // its groups opens FanartPickScreen, and Back there comes back here.
     val fanartTv = com.nuvio.app.features.home.fanart.fanartLookOn()
     var fanartTvOpen by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(stageRequested) { if (stageRequested != null) fanartTvOpen = false }
-    if (fanartTv && fanartTvOpen) {
+    if (fanartTv) {
         if (content != null && merged != null) {
-            FanartTvScreen(
+            if (fanartTvOpen) FanartTvScreen(
                 playlist = playlist,
                 content = content,
                 merged = wallMerged ?: merged,
@@ -404,9 +404,20 @@ fun IptvScreen(
                 alternates = alternates,
                 keptCategories = keptCategories,
                 guideVersion = guideVersion,
-                onStages = { stageOpen = true; fanartTvOpen = false },
+                onStages = { fanartTvOpen = false },
                 onTriage = { triageOpen = true },
                 onPlaylist = { selectedPlaylistId = it },
+                modifier = modifier,
+            ) else FanartPickScreen(
+                playlist = playlist,
+                content = content,
+                merged = wallMerged ?: merged,
+                lineup = lineupChannels,
+                settings = settings,
+                alternates = alternates,
+                keptCategories = keptCategories,
+                guideVersion = guideVersion,
+                onBackOut = { fanartTvOpen = true },
                 modifier = modifier,
             )
             return
@@ -426,9 +437,9 @@ fun IptvScreen(
             settings = settings,
             alternates = alternates,
             guideVersion = guideVersion,
-            modifier = if (fanartTv) modifier.fanartTvBack { fanartTvOpen = true } else modifier,
+            modifier = modifier,
             topChromePadding = topChromePadding,
-            onAllChannels = { if (fanartTv) fanartTvOpen = true else stageOpen = false },
+            onAllChannels = { stageOpen = false },
             onTriage = { triageOpen = true },
             keptCategories = keptCategories,
         )

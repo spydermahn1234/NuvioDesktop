@@ -37,6 +37,20 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Pick for me in Live TV (Dec 23)
+
+- [ ] (must) Live TV, Groups, Pick for me: each way says its answer beside it, and the picture changes with it; Back returns to the groups
+- [ ] (must) One thing: OK watches it; Left or Right to Something else, OK, gives another
+- [ ] (must) Films or Three things: OK on one that is on plays it; OK on a later one says when Nuvio changes to it, and it does
+- [ ] Holding OK on a programme opens its page; Back returns to the same line
+- [ ] Tonight: Yes to all of it changes channel at each start; Call it off stops that
+- [ ] Starting soon and I have time: go up to the choices, OK opens them, and the list follows the new choice
+- [ ] Sport and Matches: a match has its score or its time; holding OK offers its channels and It is not on that one
+- [ ] Following: Follow something else takes a title typed or spoken; holding OK stops following
+- [ ] Just ask: OK on an example answers; Not that gives the next one
+- [ ] Nuvio Remote's Live TV shows the ways and their lines, and a tap does what OK does
+- [ ] A channel's page (hold OK) now also has Your 40 and Hide this channel
+
 ## New look: All the details in Music (Dec 23)
 
 - [ ] (must) An album, More, All the details: Left and Right go through Record, Songs, You, Cut to fit, Sound, Lineage and People; Back returns to the album

@@ -112,7 +112,8 @@ internal fun FanartTvList(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     val ink = FanartInk.Light
-                    row.number?.let { Swap(it, 34, 34, i, position, Modifier.offset(x = 140.dp).width(104.dp), thin = FontWeight.Light) }
+                    // A time is wider than a channel's number, and must not touch the name.
+                    row.number?.let { Swap(it, if (it.length > 3) 30 else 34, if (it.length > 3) 30 else 34, i, position, Modifier.offset(x = 140.dp).width(104.dp), thin = FontWeight.Light) }
                     val nameX = if (row.number == null) 140 else 250
                     val long = row.name.length
                     Swap(
