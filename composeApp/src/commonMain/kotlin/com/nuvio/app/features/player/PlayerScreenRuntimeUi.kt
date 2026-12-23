@@ -1439,6 +1439,7 @@ private fun PlayerScreenRuntime.handlePlayerControlsAction(action: PlayerControl
 private fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: Double): Boolean {
     // fork:intermission - the "coming up" pill shares the HUD's choice card; only a pending offer takes its answer.
     if (type == "iptvChoice" && com.nuvio.app.features.preroll.intermission.IntermissionController.answer(value.toInt())) return true
+    if (type == "iptvChoice" && com.nuvio.app.features.sleepcheck.SleepCheckCard.answer(value.toInt())) return true // fork:sleep-check
     // fork:placeholder-clip - the "Still downloading" card's answer.
     if (type == "iptvChoice" && PlaceholderClipCard.answer(value.toInt())) return true
     if (handlePartyControlsEvent(type, value)) return true

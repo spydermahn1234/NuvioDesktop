@@ -402,6 +402,16 @@ internal class PhoneRemoteServer(
         return false
     }
 
+    /** fork:sleep-check - what a person does on the phone; the lists and pictures it fetches by itself are not that. */
+    private fun byHand(message: RemoteMessage?): Boolean = when (message) {
+        is RemoteMessage.Key, is RemoteMessage.Text, is RemoteMessage.Seek, is RemoteMessage.Volume, is RemoteMessage.Control,
+        is RemoteMessage.Open, is RemoteMessage.OpenTitle, is RemoteMessage.PlayTitle, is RemoteMessage.Resume,
+        is RemoteMessage.PickSource, is RemoteMessage.PickAudio, is RemoteMessage.PickSubtitle,
+        is RemoteMessage.PlayEpisode, is RemoteMessage.Search, is RemoteMessage.Do, is RemoteMessage.QuickSet, RemoteMessage.BackNow,
+        -> true
+        else -> false
+    }
+
     private inner class Session(private val socket: Socket) {
         @Volatile var deviceName: String? = null
         @Volatile var subscribed: Boolean = false
@@ -431,7 +441,9 @@ internal class PhoneRemoteServer(
                     log("Phone remote connected: $name ($address)")
                     while (!socket.isClosed) {
                         val line = readLine(reader) ?: break
-                        when (val message = PhoneRemoteProtocol.parse(line)) {
+                        val message = PhoneRemoteProtocol.parse(line)
+                        if (byHand(message)) com.nuvio.app.features.sleepcheck.SleepCheckInput.touched() // fork:sleep-check
+                        when (message) {
                             is RemoteMessage.Key -> listener.onKey(message.key)
                             is RemoteMessage.Text -> if (message.text.isNotEmpty()) listener.onText(message.text)
                             RemoteMessage.Ping -> send("PONG")

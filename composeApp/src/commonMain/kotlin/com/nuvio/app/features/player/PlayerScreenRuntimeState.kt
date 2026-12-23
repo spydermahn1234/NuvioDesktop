@@ -77,6 +77,7 @@ internal class PlayerScreenRuntime(
             isProviderDiagnosticVideoPlayback ||
             isProviderDiagnosticProbePending ||
             activeSourceUrl == placeholderHeldSourceUrl ||
+            activeVideoId in sleepUndone || // fork:sleep-check
             // A live event has no position worth keeping and no tracker that could take a scrobble
             // for it; see isLiveEventContentType.
             contentType.isLiveEventContentType() ||
@@ -292,6 +293,10 @@ internal class PlayerScreenRuntime(
     var pendingSourcesEpisode by mutableStateOf<MetaVideo?>(null)
     var episodeStreamsPanelState by mutableStateOf(EpisodeStreamsPanelState())
     var playerMetaVideos by mutableStateOf<List<MetaVideo>>(emptyList())
+    /** fork:sleep-check - the episodes since the last key, whether the question is up, and what it has undone. */
+    internal val sleepRun = com.nuvio.app.features.sleepcheck.SleepRun<SleepPlace>()
+    var sleepAsking by mutableStateOf(false)
+    var sleepUndone by mutableStateOf<Set<String>>(emptySet())
     /** The title's cast from the same meta load, for the pause overlay. */
     var playerMetaCast by mutableStateOf<List<MetaPerson>>(emptyList())
     /** fork:seen-people - by name: which of your titles somebody of [playerMetaCast] is in. */

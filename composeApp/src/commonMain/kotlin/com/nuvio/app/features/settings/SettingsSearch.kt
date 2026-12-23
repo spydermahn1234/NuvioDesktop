@@ -1851,6 +1851,11 @@ private fun settingsSearchEntries(
                 com.nuvio.app.features.seenpeople.SEEN_PEOPLE_TITLE,
                 com.nuvio.app.features.seenpeople.SEEN_PEOPLE_DESCRIPTION,
             ),
+            PlaybackSearchRow( // fork:sleep-check
+                "sleep-check",
+                com.nuvio.app.features.sleepcheck.SLEEP_CHECK_TITLE,
+                com.nuvio.app.features.sleepcheck.SLEEP_CHECK_DESCRIPTION,
+            ),
         ),
     )
     addPlaybackRows(

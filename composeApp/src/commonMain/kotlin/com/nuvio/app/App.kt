@@ -2095,6 +2095,7 @@ private fun MainAppContent(
         // and the model is warm for the first push-to-talk.
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { voice.ensureLoaded() }
         fun carryOut(intent: com.nuvio.app.features.voice.VoiceIntent) {
+            com.nuvio.app.features.sleepcheck.SleepCheckInput.touched() // fork:sleep-check
             val context = com.nuvio.app.features.voice.VoiceRouteContext(
                 playerActive = navController.currentDestination?.hasRoute<PlayerRoute>() == true,
                 musicLoaded = com.nuvio.app.features.music.MusicPlayback.player.state.value.isActive,

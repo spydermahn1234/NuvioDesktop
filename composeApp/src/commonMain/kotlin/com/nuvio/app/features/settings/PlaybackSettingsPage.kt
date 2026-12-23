@@ -2564,6 +2564,18 @@ private fun PlaybackSettingsSection(
                         isTablet = isTablet,
                         onCheckedChange = com.nuvio.app.features.seenpeople.SeenPeopleSettingsRepository::setEnabled,
                     )
+                    // fork:sleep-check
+                    val sleepCheck by com.nuvio.app.features.sleepcheck.SleepCheckSettingsRepository.state.collectAsStateWithLifecycle()
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsDropdownChoiceRow(
+                        title = com.nuvio.app.features.sleepcheck.SLEEP_CHECK_TITLE,
+                        description = com.nuvio.app.features.sleepcheck.SLEEP_CHECK_DESCRIPTION,
+                        options = listOf(SettingsChoiceOption(0, "Off")) +
+                            com.nuvio.app.features.sleepcheck.SleepCheckRules.LIMITS.map { SettingsChoiceOption(it, "$it episodes") },
+                        selectedValue = sleepCheck.episodes,
+                        isTablet = isTablet,
+                        onSelected = com.nuvio.app.features.sleepcheck.SleepCheckSettingsRepository::setEpisodes,
+                    )
                 }
             }
         }

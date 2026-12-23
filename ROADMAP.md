@@ -323,7 +323,7 @@ a list of cuts by TMDB id); with a different frame rate (PAL) nothing is said. E
 
 ## 19. Sleep check
 
-- [ ] Done
+- [x] Done (23 Dec 2026; not yet tried on the TV)
 
 **Why:** you fall asleep and the series goes on without you.
 
@@ -334,6 +334,12 @@ a list of cuts by TMDB id); with a different frame rate (PAL) nothing is said. E
 the place of the last key, and that place is what Continue watching gets; the episodes after it are marked not watched only
 when that is chosen or nobody answers. When the line runs out it ends the night as `PlayerBedtime` does (Lights out off, and
 #9's `BEDTIME` if that is in). Not for films, Live TV or music, and not while Bedtime is set.
+
+**As built:** the question comes at the end of the file, not at the credits, so a key during the credits still counts. The
+episode with the last key in it is the first of the three. A key in the last tenth of an episode means the start of the next
+one. Episodes you had seen before that evening stay watched. A key while the question is up starts the two minutes again. The
+screen is made black by the app (the screensaver's shade) and any key brings it back; the TV itself stays on. Not in a watch
+party or a playlist. Off as it starts (Settings > Playback).
 
 **Phases:**
 1. `SleepCheckRules` (episodes since the last key, the kept place), with tests.

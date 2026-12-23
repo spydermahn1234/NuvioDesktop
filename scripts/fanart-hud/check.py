@@ -92,6 +92,15 @@ async def main(out: pathlib.Path):
         await shot("who-last", "ArrowUp", "ArrowUp")
         await shot("seek", "Escape", "Enter", "ArrowRight", "ArrowRight")
         await g.wait_for_timeout(2600)
+        # fork:sleep-check - the question, its keys and its answer
+        await g.evaluate("""()=>{sent.length=0;nuvioShowChoice('Asleep?','Three episodes and no key. Your place is kept.',['Carry on','Back to S2 E4','Turn off'],0,0,{kind:'sleep',head:['The Crossing','S2 E6'],note:'The screen goes dark in 2 minutes',runMs:12000})}""")
+        await g.wait_for_timeout(3000)
+        await shot("sleep")
+        await g.evaluate("nuvioSleepRestart()")
+        await shot("sleep-back", "ArrowRight")
+        await g.keyboard.press("Enter")
+        print("sleep check answered", await g.evaluate("sent.filter(x=>x.startsWith('iptvChoice'))"))
+        await g.wait_for_timeout(400)
         print(await g.evaluate(FUZZ))
         await browser.close()
 

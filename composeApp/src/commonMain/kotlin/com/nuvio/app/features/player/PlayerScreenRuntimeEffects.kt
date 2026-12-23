@@ -564,6 +564,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     BindFilmHooksEffect() // fork:film-hooks
     BindIntermissionEffect() // fork:intermission
     BindSeenPeopleEffect() // fork:seen-people
+    BindSleepCheckEffect() // fork:sleep-check
     BindYouTubeWatchTimeEffect() // fork:youtube-mode
     BindYouTubeRelatedEffect() // fork:youtube-mode
     BindStreamFailoverWatchdogEffect()
@@ -2174,6 +2175,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 nextEpisodeInfo?.hasAired == true &&
                 !nextEpisodeAdvanceInProgress &&
                 !PlayerBedtime.armed.value && // fork:bedtime - no advance at the credits
+                !sleepCheckDue() && // fork:sleep-check - the question comes at the end of the file
                 isPlaybackPositionSupportedByRecentProgress(
                     positionMs = playbackSnapshot.positionMs,
                     lastTrustedPositionMs = lastTrustedPlaybackPositionMs,
@@ -2311,7 +2313,9 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                     "jobActive=${nextEpisodeAutoPlayJob?.isActive} advanceInProgress=$nextEpisodeAdvanceInProgress " +
                     "-> triggering=$willTrigger exiting=$willExit"
             }
-            if (willTrigger) {
+            if (willTrigger && sleepCheckDue()) {
+                askIfAsleep() // fork:sleep-check
+            } else if (willTrigger) {
                 playNextEpisode()
             } else if (willExit && isPlaylistPlayback && playlistUpNext != null && !bedtime) {
                 requestPlaylistAdvance(trigger = "eof")

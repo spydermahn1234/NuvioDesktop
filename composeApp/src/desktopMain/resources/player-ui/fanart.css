@@ -211,6 +211,19 @@ html.fanart { --ink: #EBEDEE; --pink: #FF5174; --fan-font: "Nuvio Inter", Inter,
 .fanart .choice-card > div:nth-child(3) > div { position: relative; flex: none !important; padding: 0 0 0 calc(var(--z) * 34px) !important; border: 0 !important; background: none !important; color: var(--ink) !important; font-size: calc(var(--z) * 54px) !important; line-height: 1.15; font-weight: 200 !important; }
 .fanart .choice-card > div:nth-child(3) > div.on { color: #fff !important; font-weight: 900 !important; letter-spacing: -.02em; }
 .fanart .choice-card > div:nth-child(3) > div.on::before { content: "/"; position: absolute; left: 0; color: var(--pink); font-weight: 600; }
+/* fork:sleep-check - the question takes the whole page, almost black: it is late. */
+.fanart .choice-card.sleep { top: 0 !important; padding: calc(var(--z) * 330px) calc(var(--z) * 140px) 0 !important; background: rgba(0, 0, 0, .94) !important; }
+.fanart .choice-card.sleep > div:nth-child(1) { font-size: calc(var(--z) * 230px) !important; line-height: .94; }
+.fanart .choice-card.sleep > div:nth-child(2) { margin-top: calc(var(--z) * 40px) !important; font-size: calc(var(--z) * 42px) !important; }
+.fanart .choice-card.sleep > div:nth-child(3) { margin-top: calc(var(--z) * 62px) !important; }
+.fanart .choice-where { position: absolute; left: calc(var(--z) * 60px); top: calc(var(--z) * 62px); margin: 0; display: flex; gap: calc(var(--z) * 16px); font-size: calc(var(--z) * 42px); line-height: 1; font-weight: 300; }
+.fanart .choice-where b { font-weight: 900; }
+.fanart .choice-where i { font-style: normal; font-weight: 600; color: var(--pink); }
+.fanart .choice-note { position: absolute; left: calc(var(--z) * 60px); bottom: calc(var(--z) * 86px); margin: 0; font-size: calc(var(--z) * 36px); line-height: 1.2; font-weight: 300; }
+.fanart .choice-run { position: absolute; left: calc(var(--z) * 60px); right: calc(var(--z) * 60px); bottom: calc(var(--z) * 37px); height: calc(var(--z) * 14px); }
+.fanart .choice-run::before { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--z) * 5px); height: calc(var(--z) * 4px); background: var(--ink); opacity: .45; }
+.fanart .choice-run > i { position: absolute; inset: 0; background: var(--pink); transform-origin: 0 50%; animation: fan-run-out linear both; }
+@keyframes fan-run-out { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .fanart .score-card { background: #000 !important; border: 0 !important; }
 .fanart .score-card.corner { right: 0 !important; bottom: auto !important; top: 88px !important; zoom: calc(var(--z) * 1.7); box-shadow: inset 6px 0 0 var(--kind) !important; }
 .fanart .score-card.flash { zoom: calc(var(--z) * 1.5); box-shadow: inset 9px 0 0 var(--kind) !important; }

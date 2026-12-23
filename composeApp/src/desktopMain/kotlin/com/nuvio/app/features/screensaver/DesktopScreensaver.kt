@@ -241,9 +241,23 @@ internal object DesktopScreensaver {
         shade?.fadeOut()
     }
 
+    /** fork:sleep-check - when the screen was made black for the night, or null. */
+    @Volatile
+    private var sleptAtMs: Long? = null
+
+    /** fork:sleep-check - when Windows, the app or a controller last saw input (epoch ms). */
+    fun lastInputAtMs(): Long = System.currentTimeMillis() - idleMs()
+
+    /** fork:sleep-check - black at once, whatever the settings say, until the next input. */
+    fun sleepNow() {
+        sleptAtMs = System.currentTimeMillis()
+    }
+
     private fun tick() {
         val window = owner ?: return
         if (shutdownIssued) return
+        // fork:sleep-check - the key that asked for it is not a wake.
+        sleptAtMs?.let { at -> if (idleMs() < System.currentTimeMillis() - at - ShowcaseStartGraceMs) sleptAtMs = null }
         val settings = ScreensaverSettingsRepository.snapshot()
         val windowShowing = window.isShowing &&
             ((window as? Frame)?.extendedState ?: 0) and Frame.ICONIFIED == 0
@@ -259,7 +273,8 @@ internal object DesktopScreensaver {
             }
         }
         logShowcaseWait(settings.showcaseEnabled, settings.showcaseDelayMinutes, windowShowing)
-        if (!settings.anyActionEnabled || !windowShowing || suppressedByPlayback) {
+        val slept = sleptAtMs != null // fork:sleep-check
+        if (!windowShowing || !slept && (!settings.anyActionEnabled || suppressedByPlayback)) {
             wake()
             return
         }
@@ -270,7 +285,7 @@ internal object DesktopScreensaver {
         // timer, so the player gets its own, longer delays.
         val inPlayer = playerActive
 
-        if (!ShowcaseController.active.value && settings.showcaseEnabled && !inPlayer && countdownStartedAtMs == null &&
+        if (!slept && !ShowcaseController.active.value && settings.showcaseEnabled && !inPlayer && countdownStartedAtMs == null &&
             idleMs >= settings.showcaseDelayMinutes * 60_000L
         ) {
             if (ShowcaseController.start(ShowcaseController.Trigger.Idle)) {
@@ -302,12 +317,12 @@ internal object DesktopScreensaver {
             return
         }
 
-        val wantDim = settings.enabled && !showcasing && idleMs >= settings.dimDelayMinutes(inPlayer) * 60_000L
+        val wantDim = slept || settings.enabled && !showcasing && idleMs >= settings.dimDelayMinutes(inPlayer) * 60_000L
         if (!wantDim && countdownRemainingSeconds == null) {
             shade?.fadeOut()
             return
         }
-        val dimOpacity = settings.dimPercent / 100f
+        val dimOpacity = if (slept) 1f else settings.dimPercent / 100f
         val targetOpacity = if (countdownRemainingSeconds != null) max(dimOpacity, CountdownMinOpacity) else dimOpacity
         val shade = shade ?: Shade(window).also { shade = it }
         if (!shade.isVisible) {

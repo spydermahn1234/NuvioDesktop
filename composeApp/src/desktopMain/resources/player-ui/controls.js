@@ -8253,7 +8253,8 @@ const closeChoiceCard = answer => {
   send("iptvChoice", answer);
 };
 // fork:live-tv-reminder-card - [timeoutMs] (optional) closes the card by itself, answering -1.
-window.nuvioShowChoice = (title, line, options, focused, timeoutMs) => {
+// fork:sleep-check - [extra] { kind, head, note, runMs }: a whole page with where you are, a note and a line that runs out.
+window.nuvioShowChoice = (title, line, options, focused, timeoutMs, extra) => {
   if (isHeroTrailerSurface) return;
   if (choiceCardTimer) { window.clearTimeout(choiceCardTimer); choiceCardTimer = null; }
   if (choiceCardEl) {
@@ -8302,6 +8303,26 @@ window.nuvioShowChoice = (title, line, options, focused, timeoutMs) => {
   el.appendChild(head);
   el.appendChild(sub);
   el.appendChild(row);
+  if (extra?.kind) {
+    el.classList.add(String(extra.kind));
+    const where = document.createElement("p");
+    where.className = "choice-where";
+    (Array.isArray(extra.head) ? extra.head : []).forEach((word, index) => {
+      if (index) { const slash = document.createElement("i"); slash.textContent = "/"; where.appendChild(slash); }
+      const part = document.createElement(index ? "span" : "b");
+      part.textContent = String(word);
+      where.appendChild(part);
+    });
+    const note = document.createElement("p");
+    note.className = "choice-note";
+    note.textContent = String(extra.note || "");
+    const run = document.createElement("div");
+    run.className = "choice-run";
+    const left = document.createElement("i");
+    left.style.animationDuration = `${Number(extra.runMs) || 0}ms`;
+    run.appendChild(left);
+    el.append(where, note, run);
+  }
   document.body.appendChild(el);
   choiceCardEl = el;
   choiceCardKeys = event => {
@@ -8319,6 +8340,12 @@ window.nuvioShowChoice = (title, line, options, focused, timeoutMs) => {
   window.requestAnimationFrame(() => { el.style.opacity = "1"; });
   const wait = Number(timeoutMs) || 0;
   if (wait > 0) choiceCardTimer = window.setTimeout(() => { choiceCardTimer = null; closeChoiceCard(-1); }, wait);
+};
+
+// fork:sleep-check - somebody moved: the two minutes start again.
+window.nuvioSleepRestart = () => {
+  const left = choiceCardEl?.querySelector(".choice-run > i");
+  if (left) left.replaceWith(left.cloneNode());
 };
 
 // fork:intermission - black over the whole picture, faded in before the film is covered and out after.

@@ -23,6 +23,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Sleep check (Dec 23)
+
+- [ ] (must) Set Sleep check to 2 episodes in Settings, Playback. Start an episode, touch nothing, let the next one play to its end: "Asleep?" fills the screen and no episode starts (to be quick, go to about 5 minutes before the end first)
+- [ ] (must) Do not answer: after two minutes the lights go off and the screen is black. A key brings Nuvio back, and Continue watching offers the place where you last pressed a key
+- [ ] After that, the episodes that played on are not marked as watched (also on Trakt or the service you use)
+- [ ] Carry on starts the next episode
+- [ ] Back to S.. E.. starts that episode at the place of your last key
+- [ ] Press a key on the phone remote during the second episode: no question comes at its end
+
 ## You know this face, and Whole career (Dec 23)
 
 - [ ] (must) Switch on You know this face in Settings, Playback. Play a film with an actor you know, wait a minute, press Up: under the names it says "You saw him in ..." with one or two titles you did see

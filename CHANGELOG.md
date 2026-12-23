@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Sleep Check** - after three episodes of a series without a key, the next one does not start. The screen goes almost black and asks "Asleep?": Carry on, Back to the episode you last touched, or Turn off. With no answer in two minutes the lights go off, the screen goes black, and Continue watching goes back to where you last pressed a key; the episodes after it are not watched any more, here and on your connected service. Episodes you had seen before that evening keep their marks. A key, the controller, the mouse, the phone and the voice all count as awake. It does not ask during Bedtime, in a watch party or in a playlist. Off as it starts: Settings > Playback, Sleep check (2, 3 or 4 episodes). Not yet tried on the TV.
+
 - **You Know This Face** - pause with Up, and Who is this also says where you know the actor from: "You saw him in Keepers and Low Water Mark." The titles are ones you finished here or on your connected service; the biggest parts come first, the film that is playing is never one of them, and a series counts only when you cannot have missed them in it. Nothing is said when it is not certain. Off as it starts: Settings > Playback, You know this face. It needs a TMDB key. Not yet tried.
 
 - **Whole Career** - a person's page says how many of their films you finished: "14 of 52 films", the number very large, and under it a leaning line for every film in the order they came out, bright for the ones you saw. For a director it counts what they directed. In the lists the films you did not see are dimmer. Off as it starts: Settings > Layout, Whole career. It needs a TMDB key. Not yet tried.
