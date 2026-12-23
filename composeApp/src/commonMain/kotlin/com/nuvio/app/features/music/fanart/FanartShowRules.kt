@@ -117,46 +117,135 @@ internal object FanartShowRules {
     const val GAP = 0.2f
     private const val ROWS = 5
 
-    /** Where a word stands: its left edge, its baseline and its size. */
-    data class Cell(val x: Float, val base: Float, val size: Float, val width: Float, val row: Int)
+    /** Where a word stands: its left edge, its baseline and its size, and whether it is in [front] of the singer or behind. */
+    data class Cell(val x: Float, val base: Float, val size: Float, val width: Float, val row: Int, val front: Boolean = true)
 
-    /**
-     * [widths]: every word at size 1. The rows that fill the most of the page, each word in its place. [hidden] says how much
-     * of a place is behind the singer (0..1): a row that is narrower than the page stands where the fewest of its words
-     * have to be put in front of them, and rows that leave the singer free are worth more.
-     */
-    fun poster(widths: List<Float>, hidden: (Cell) -> Float = { 0f }): List<Cell> {
-        if (widths.isEmpty()) return emptyList()
-        var best: List<Cell> = emptyList()
-        var score = -1f
-        for (rows in 1..minOf(ROWS, widths.size)) {
-            val cut = split(widths, rows)
-            val sizes = cut.map { r -> minOf(LARGEST, WIDE / rowWidth(widths, r)) }
-            val shrink = minOf(1f, HIGH / height(sizes))
-            val set = sizes.map { it * shrink }
-            var y = TOP + (HIGH - height(set)) / 2f
-            var over = 0f
-            val cells = cut.flatMapIndexed { row, range ->
-                val size = set[row]
-                y += if (row == 0) size * CAP else size * LEAD
-                val slack = WIDE - rowWidth(widths, range) * size
-                // The middle first: the sides are only for a row that is in the way there.
-                val (cost, cells) = ASIDE.map { at -> place(widths, range, row, size, y, LEFT + slack * at).let { c -> c.sumOf { if (hidden(it) > HIDDEN) it.width.toDouble() else 0.0 }.toFloat() to c } }.minBy { it.first }
-                over += cost * size
-                cells
-            }
-            // The ink on the page; a small row beside a very large one is worth less than two that match.
-            val ink = cut.indices.sumOf { i -> (rowWidth(widths, cut[i]) * set[i] * set[i]).toDouble() }.toFloat()
-            val worth = ink * (0.72f + 0.28f * set.min() / set.max()) * (1f - 0.55f * over / ink)
-            if (worth > score) {
-                score = worth
-                best = cells
-            }
-        }
-        return best
+    /** A part of the page. */
+    data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+        val area: Float get() = (right - left).coerceAtLeast(0f) * (bottom - top).coerceAtLeast(0f)
+        fun shared(o: Box): Float = Box(maxOf(left, o.left), maxOf(top, o.top), minOf(right, o.right), minOf(bottom, o.bottom)).area
     }
 
-    private val ASIDE = listOf(0.5f, 0f, 1f)
+    /** Who is in the picture, on the page: their [faces], and how much of a part of it is behind them ([behind], 0..1; null: nobody is cut out). */
+    class Singer(val faces: List<Box>, val behind: ((Box) -> Float)?)
+
+    /** A word hidden for more than this is drawn in front, so that every word can be read. */
+    const val HIDDEN = 0.3f
+    /** Its first letter has to be seen: "eave" is not "leave". */
+    const val FIRST = 0.2f
+    /** A word in front may touch a face with this much of itself, and no more. */
+    const val TOUCH = 0.02f
+    private const val ROOM = 24f
+    private const val JUMP = 480f
+    private const val COLUMN_ROWS = 8
+
+    private class Set(val cells: List<Cell>, val sizes: List<Float>, val ink: Float)
+
+    /**
+     * [widths]: every word at size 1; [firsts]: its first letter. The line as large as it can be, each word in its place.
+     * With a [singer] every place is judged: a word is behind them where it can still be read, in front where it cannot, and
+     * never on a face as long as there is anywhere else, even if the words have to be smaller for it: beside a face that
+     * fills the screen, over or under it, or on both sides.
+     */
+    fun poster(widths: List<Float>, firsts: List<Float> = widths.map { it * 0.25f }, singer: Singer? = null): List<Cell> {
+        if (widths.isEmpty()) return emptyList()
+        val page = Box(LEFT, TOP, LEFT + WIDE, TOP + HIGH)
+        val tries = ArrayList<Set>()
+        for (scale in if (singer == null) listOf(1f) else SCALES) for (rows in 1..minOf(ROWS, widths.size)) {
+            tries += rows(widths, rows, page, scale, singer, firsts)
+            // And all to one side, where a line can be read down.
+            if (singer != null) for (at in listOf(0f, 1f)) tries += rows(widths, rows, page, scale, singer, firsts, listOf(at))
+        }
+        val faces = singer?.faces.orEmpty().filter { it.shared(page) > 0f }
+        if (faces.isNotEmpty()) {
+            val f = Box(faces.minOf { it.left } - ROOM, faces.minOf { it.top } - ROOM, faces.maxOf { it.right } + ROOM, faces.maxOf { it.bottom } + ROOM)
+            val round = listOf(page.copy(right = f.left), page.copy(left = f.right), page.copy(bottom = f.top), page.copy(top = f.bottom))
+            for (b in round) if (b.right - b.left >= 280f && b.bottom - b.top >= 120f) for (rows in 1..minOf(COLUMN_ROWS, widths.size)) tries += rows(widths, rows, b, 1f, singer, firsts)
+            if (f.left - page.left >= 220f && page.right - f.right >= 220f) for (rows in 1..minOf(ROWS, widths.size)) bothSides(widths, rows, page, f)?.let { tries += it }
+        }
+        return tries.map { t -> judge(t, firsts, singer) }.maxBy { it.second }.first
+    }
+
+    private val SCALES = listOf(1f, 0.85f, 0.7f, 0.55f)
+    private val ASIDE = listOf(0.5f, 0f, 1f, 0.25f, 0.75f)
+
+    /** [rows] rows in [box], each as wide as it or [scale] of that, and each moved to where it is worth the most. */
+    private fun rows(widths: List<Float>, rows: Int, box: Box, scale: Float, singer: Singer?, firsts: List<Float>, asides: List<Float> = ASIDE): Set {
+        val cut = split(widths, rows)
+        val wide = box.right - box.left
+        val high = box.bottom - box.top
+        val full = cut.map { r -> minOf(LARGEST, wide / rowWidth(widths, r)) * scale }
+        val set = full.map { it * minOf(1f, high / height(full)) }
+        var y = box.top + (high - height(set)) / 2f
+        val cells = cut.flatMapIndexed { row, range ->
+            val size = set[row]
+            y += if (row == 0) size * CAP else size * LEAD
+            val slack = wide - rowWidth(widths, range) * size
+            // The middle first: the sides are only for a row that is in the way there.
+            val places = if (singer == null) asides.take(1) else asides
+            places.map { at -> place(widths, range, row, size, y, box.left + slack * at) }.minBy { c -> c.indices.sumOf { cost(c[it], firsts[range.first + it], singer).toDouble() } }
+        }
+        return Set(cells, set, ink(widths, cut, set))
+    }
+
+    /** Rows that stop at the face [f] and go on after it. */
+    private fun bothSides(widths: List<Float>, rows: Int, page: Box, f: Box): Set? {
+        val cut = split(widths, rows)
+        if (cut.any { it.last == it.first }) return null
+        val breaks = cut.map { r ->
+            (r.first until r.last).map { k -> k to minOf(LARGEST, (f.left - page.left) / rowWidth(widths, r.first..k), (page.right - f.right) / rowWidth(widths, k + 1..r.last)) }.maxBy { it.second }
+        }
+        val shrink = minOf(1f, HIGH / height(breaks.map { it.second }))
+        val set = breaks.map { it.second * shrink }
+        var y = page.top + (HIGH - height(set)) / 2f
+        val cells = cut.flatMapIndexed { row, r ->
+            val size = set[row]
+            y += if (row == 0) size * CAP else size * LEAD
+            val k = breaks[row].first
+            place(widths, r.first..k, row, size, y, page.left) + place(widths, k + 1..r.last, row, size, y, page.right - rowWidth(widths, k + 1..r.last) * size)
+        }
+        return Set(cells, set, ink(widths, cut, set))
+    }
+
+    private fun ink(widths: List<Float>, cut: List<IntRange>, sizes: List<Float>): Float = cut.indices.sumOf { (rowWidth(widths, cut[it]) * sizes[it] * sizes[it]).toDouble() }.toFloat()
+
+    /** The cells of [t], each behind or in front, and what they are worth. */
+    private fun judge(t: Set, firsts: List<Float>, singer: Singer?): Pair<List<Cell>, Float> {
+        // A small row beside a very large one is worth less than two that match.
+        val worth = t.ink * (0.72f + 0.28f * t.sizes.min() / t.sizes.max())
+        if (singer == null) return t.cells to worth
+        val cells = t.cells.mapIndexed { i, c -> c.copy(front = !canHide(c, firsts[i], singer)) }
+        val inFront = if (singer.behind == null) 0f else cells.sumOf { if (it.front) (it.width * it.size).toDouble() else 0.0 }.toFloat() / t.ink
+        // Half behind somebody and still read: what this is all for.
+        val deep = cells.count { c -> !c.front && (singer.behind?.invoke(box(c)) ?: 0f) > 0.05f } / cells.size.toFloat()
+        val onFace = cells.sumOf { if (it.front) onFace(it, singer).toDouble() else 0.0 }.toFloat()
+        // From one side of the page to the other between two rows: the eye has to look for the next word.
+        val middles = cells.groupBy { it.row }.toSortedMap().values.map { row -> (row.first().x + row.last().x + row.last().width) / 2f }
+        val jumps = middles.zipWithNext().count { (a, b) -> kotlin.math.abs(a - b) > JUMP }
+        val calm = (1..jumps).fold(1f) { w, _ -> w * 0.4f }
+        return cells to worth * calm * (1f - 0.35f * inFront) * (1f + 0.35f * deep) * (if (onFace > 0f) 0.06f / (1f + onFace) else 1f)
+    }
+
+    private fun cost(c: Cell, first: Float, singer: Singer?): Float {
+        if (singer == null || canHide(c, first, singer)) return 0f
+        return c.width * (1f + 20f * onFace(c, singer))
+    }
+
+    /** What a word covers of the page: its capitals and a little of the foot of a g. */
+    private fun box(c: Cell) = Box(c.x, c.base - c.size * CAP, c.x + c.width, c.base + c.size * 0.06f)
+
+    private fun canHide(c: Cell, first: Float, singer: Singer): Boolean {
+        val behind = singer.behind ?: return false
+        val b = box(c)
+        return behind(b) <= HIDDEN && behind(b.copy(right = b.left + first * c.size)) <= FIRST
+    }
+
+    /** 0 beside a face; otherwise how much of the word or of the face, whichever is more, is on the other. */
+    private fun onFace(c: Cell, singer: Singer): Float = singer.faces.maxOfOrNull { f ->
+        val b = box(c)
+        val both = b.shared(f)
+        maxOf(both / b.area, both / f.area.coerceAtLeast(1f)).let { if (it <= TOUCH) 0f else it }
+    } ?: 0f
 
     private fun place(widths: List<Float>, range: IntRange, row: Int, size: Float, base: Float, from: Float): List<Cell> {
         var x = from
@@ -226,32 +315,25 @@ internal object FanartShowRules {
     /** How much taller letter [i] of a held word is: each follows its own band of the sound, and grows in and out with the note. */
     fun stretch(sung: Float, band: Float): Float = 1f + 0.24f * band.coerceIn(0f, 1f) * minOf(1f, sung * 6f, (1f - sung) * 6f).coerceAtLeast(0f)
 
-    // ---- Behind the singer, or in front. ----
-
-    /** A word hidden for more than this is drawn in front, so that every word can be read. */
-    const val HIDDEN = 0.3f
-    private const val FIRST_LETTER = 0.7f
-
-    /**
-     * [whole]: how much of a word is behind the singer, [start]: of its first quarter. A word that has lost its first
-     * letter cannot be read either, but at the height of a [face] the face is worth more than a letter.
-     */
-    fun hidden(whole: Float, start: Float, face: Boolean = false): Float =
-        if (start > FIRST_LETTER && !face) maxOf(whole, HIDDEN + 0.01f) else whole
-
     /** Rows drift past one another, a little. */
     fun drift(row: Int, through: Float): Float = (if (row % 2 == 0) 1f else -1f) * 22f * (through - 0.5f)
 }
 
 /** fork:lyric-show - the shape of who is in a picture. The pure part of [StageCutout]; tested by FanartShowRulesTest. */
 internal object CutoutRules {
-    /** Where a head is, as a share of the picture's height: the top of who is cut out, down to [HEAD] of the page. */
-    fun head(map: FloatArray, cols: Int, rows: Int): ClosedFloatingPointRange<Float> {
-        val top = (0 until rows).firstOrNull { y -> (0 until cols).count { map[y * cols + it] > 0.5f } > cols / 50 } ?: return 0f..0f
-        return top / rows.toFloat()..top / rows.toFloat() + HEAD
+    /**
+     * Where a face must be when no face was found: the top of who is cut out ([map]), as shares of the picture. A profile or
+     * a face in the dark is often not found.
+     */
+    fun head(map: FloatArray, cols: Int, rows: Int): FanartShowRules.Box? {
+        fun inside(y: Int) = (0 until cols).filter { map[y * cols + it] > 0.5f }
+        val top = (0 until rows).firstOrNull { inside(it).size > cols / 50 } ?: return null
+        val span = (top until minOf(rows, top + rows / 5)).flatMap { inside(it) }.ifEmpty { return null }
+        val left = span.min()
+        val right = span.max() + 1
+        val high = minOf((right - left) * 1.25f, rows * 0.6f)
+        return FanartShowRules.Box(left / cols.toFloat(), top / rows.toFloat(), right / cols.toFloat(), minOf(1f, (top + high) / rows))
     }
-
-    private const val HEAD = 0.28f
 
     private const val LEAST = 0.035f
     private const val MOST = 0.66f
@@ -332,20 +414,22 @@ internal object CutoutRules {
         return out
     }
 
-    /** How much of a part of the picture (0..1 each way) is hidden, on a small copy of the shape. */
-    fun cover(small: FloatArray, w: Int, h: Int, left: Float, top: Float, right: Float, bottom: Float): Float {
-        var sum = 0f
-        var n = 0
-        for (y in 0 until h) {
-            val fy = (y + 0.5f) / h
-            if (fy < top || fy > bottom) continue
-            for (x in 0 until w) {
-                val fx = (x + 0.5f) / w
-                if (fx < left || fx > right) continue
-                sum += small[y * w + x]
-                n++
-            }
-        }
-        return if (n == 0) 0f else sum / n
+    /** Sums of [small], so that the share of any part of it is four look-ups: a poster asks a few thousand times. */
+    fun sums(small: FloatArray, w: Int, h: Int): FloatArray {
+        val out = FloatArray((w + 1) * (h + 1))
+        for (y in 0 until h) for (x in 0 until w) out[(y + 1) * (w + 1) + x + 1] = small[y * w + x] + out[y * (w + 1) + x + 1] + out[(y + 1) * (w + 1) + x] - out[y * (w + 1) + x]
+        return out
+    }
+
+    /** How much of a part of the picture (0..1 each way) is hidden, from the [sums] of a small copy of the shape. */
+    fun cover(sums: FloatArray, w: Int, h: Int, left: Float, top: Float, right: Float, bottom: Float): Float {
+        // The points whose middles are in it.
+        fun at(share: Float, n: Int) = kotlin.math.ceil(share * n - 0.5f).toInt().coerceIn(0, n)
+        val x0 = at(left, w)
+        val x1 = at(right, w)
+        val y0 = at(top, h)
+        val y1 = at(bottom, h)
+        if (x1 <= x0 || y1 <= y0) return 0f
+        return (sums[y1 * (w + 1) + x1] - sums[y0 * (w + 1) + x1] - sums[y1 * (w + 1) + x0] + sums[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0))
     }
 }

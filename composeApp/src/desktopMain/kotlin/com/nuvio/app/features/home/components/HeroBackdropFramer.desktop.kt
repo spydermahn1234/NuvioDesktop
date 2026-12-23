@@ -76,6 +76,9 @@ internal actual object HeroBackdropFramer {
     /** fork:lyric-show - what [sample] is a picture of, 0..1 on a square of the returned side; null without the model. */
     internal fun subject(sample: FramingSample): Pair<FloatArray, Int>? = FramingModels.subject(sample.rgba, sample.width, sample.height)?.let { it to SaliencySize }
 
+    /** fork:lyric-show - the faces in [sample] that the model is at least [score] sure of. */
+    internal fun facesIn(sample: FramingSample, score: Float): List<HeroBackdropFace> = FramingModels.facesIn(sample.rgba, sample.width, sample.height, score)
+
     internal const val DefaultModelIdleMs = 10_000L
 
     actual suspend fun profile(key: String, image: Image?): HeroBackdropFramingProfile? =
@@ -370,7 +373,7 @@ private class FramingModels private constructor(
      * bottom/right. Decoded the way OpenCV's FaceDetectorYN does: per-stride anchor-free boxes,
      * score = sqrt(cls * obj), then greedy NMS.
      */
-    private fun runFaces(rgba: ByteArray, width: Int, height: Int): List<HeroBackdropFace> {
+    private fun runFaces(rgba: ByteArray, width: Int, height: Int, leastScore: Float = FaceScoreThreshold): List<HeroBackdropFace> {
         val side = FaceInputSize
         val scale = side.toFloat() / max(width, height)
         val scaledWidth = (width * scale).roundToInt().coerceIn(1, side)
@@ -399,7 +402,7 @@ private class FramingModels private constructor(
                     val anchors = cls.remaining()
                     for (index in 0 until anchors) {
                         val score = sqrt(cls.get(index).coerceIn(0f, 1f) * obj.get(index).coerceIn(0f, 1f))
-                        if (score < FaceScoreThreshold) continue
+                        if (score < leastScore) continue
                         val row = index / columns
                         val column = index % columns
                         val centerX = (column + box.get(index * 4)) * stride
@@ -483,6 +486,20 @@ private class FramingModels private constructor(
                 val models = getLocked() ?: return null
                 return try {
                     models.runSaliency(rgba, width, height)
+                } finally {
+                    lastUsedAtMs = clockMs()
+                }
+            } finally {
+                sessionLock.unlock()
+            }
+        }
+
+        fun facesIn(rgba: ByteArray, width: Int, height: Int, score: Float): List<HeroBackdropFace> {
+            sessionLock.lock()
+            try {
+                val models = getLocked() ?: return emptyList()
+                return try {
+                    models.runFaces(rgba, width, height, score)
                 } finally {
                     lastUsedAtMs = clockMs()
                 }

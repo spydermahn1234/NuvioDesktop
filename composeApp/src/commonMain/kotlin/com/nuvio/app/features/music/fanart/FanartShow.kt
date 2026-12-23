@@ -51,6 +51,7 @@ import com.nuvio.app.features.music.visualiser.songSections
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /*
  * fork:lyric-show - the words of a song as a show. A line fills the page like a poster, in rows as wide as the screen, and
@@ -67,18 +68,23 @@ private const val UNSUNG_FRONT = 0.36f
 private const val SLASH_LEAN = 0.2926f
 private const val PAGE = 1920f
 private const val CUT_WAIT_MS = 1_900L
+private const val STEP_MS = 140
 private const val NEXT_Y = 846f
 private const val BAR_TOP = 150f
 private const val BAR_FOOT = 906f
 
-private class ShowWord(val word: FanartShowRules.Word, val cell: FanartShowRules.Cell, val layout: TextLayoutResult, val front: Boolean)
+private class ShowWord(val word: FanartShowRules.Word, val cell: FanartShowRules.Cell, val layout: TextLayoutResult)
 
 private class ShowScene(val scene: FanartShowRules.Scene, val words: List<ShowWord>, val next: TextLayoutResult?)
 
-/** The cut-out of [url], and how much of it is there: it comes when the picture under it has settled, and goes before the next. */
+/**
+ * Who is in the picture at [url], and how much of them is there: they come when the picture under them has settled, and go
+ * before the next. The words stand where they stood until then, and step out for a moment to change places: [words].
+ */
 internal class ShowCutout {
     var cut by mutableStateOf<StageCutout?>(null)
     val alpha = Animatable(0f)
+    val words = Animatable(1f)
 }
 
 @Composable
@@ -87,12 +93,16 @@ internal fun rememberShowCutout(url: String?): ShowCutout {
     val context = LocalPlatformContext.current
     LaunchedEffect(url) {
         val since = System.currentTimeMillis()
-        if (state.cut != null) state.alpha.animateTo(0f, tween(FanartMotion.FADE_MS))
-        state.cut = null
-        val found = StageCutouts.of(context, url ?: return@LaunchedEffect) ?: return@LaunchedEffect
-        delay(CUT_WAIT_MS - (System.currentTimeMillis() - since))
-        state.cut = found
-        state.alpha.animateTo(1f, tween(FanartMotion.ART_FADE_MS))
+        launch { state.words.animateTo(1f, tween(STEP_MS)) }
+        if (state.alpha.value > 0f) state.alpha.animateTo(0f, tween(FanartMotion.FADE_MS))
+        val found = url?.let { StageCutouts.of(context, it) }
+        if (found != null) delay(CUT_WAIT_MS - (System.currentTimeMillis() - since))
+        if (found !== state.cut) {
+            state.words.animateTo(0f, tween(STEP_MS))
+            state.cut = found
+            launch { state.words.animateTo(1f, tween(STEP_MS)) }
+        }
+        if (found != null) state.alpha.animateTo(1f, tween(FanartMotion.ART_FADE_MS))
     }
     return state
 }
@@ -126,10 +136,11 @@ internal fun FanartShow(
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
             val laid = s.words.map { measurer.measure(it.text, heavy, softWrap = false, maxLines = 1) }
-            val cells = FanartShowRules.poster(laid.map { it.size.width / SET }) { c -> if (cut == null) 0f else hidden(cut, c, high) }
+            val firsts = s.words.mapIndexed { n, w -> if (w.text.isEmpty()) 0f else laid[n].getBoundingBox(0).width / SET }
+            val cells = FanartShowRules.poster(laid.map { it.size.width / SET }, firsts, cut?.let { singer(it, high) })
             ShowScene(
                 s,
-                s.words.mapIndexed { n, w -> ShowWord(w, cells[n], laid[n], cut == null || hidden(cut, cells[n], high) > FanartShowRules.HIDDEN) },
+                s.words.mapIndexed { n, w -> ShowWord(w, cells[n], laid[n]) },
                 s.next.takeIf { it.isNotBlank() }?.let { measurer.measure(it, thin, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = 1500)) },
             )
         }
@@ -160,8 +171,9 @@ internal fun FanartShow(
                 drawPath(pinkPage(pink, tall), FanartInk.Accent)
                 for (edge in listOf(pink.start, pink.endInclusive)) if (edge > 0f && edge < 1f) edgeAt(edge, tall).let { (a, b) -> drawLine(FanartInk.Light, a, b, 14f) }
             }
-            both { onPink -> here.forEach { act(it, now, front = false, onPink, kick, map, reduced, tall) } }
-            cut?.let { c ->
+            both { onPink -> here.forEach { act(it, now, cutout.words.value, front = false, onPink, kick, map, reduced, tall) } }
+            cut?.image?.let { image ->
+                val c = cut
                 val shown = cutout.alpha.value
                 if (shown > 0f) {
                     val loud = map?.takeIf { !reduced }?.let { it.meanOver(it.level, now, 300L) } ?: 0.5f
@@ -173,14 +185,14 @@ internal fun FanartShow(
                     val (corner, area) = crop(c, tall)
                     scale(near, Offset(PAGE / 2f, tall)) {
                         drawImage(
-                            c.image, dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize(area.width.roundToInt(), area.height.roundToInt()),
+                            image, dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize(area.width.roundToInt(), area.height.roundToInt()),
                             alpha = shown, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(bright, bright, bright, 1f) }), filterQuality = FilterQuality.Medium,
                         )
                     }
                 }
             }
             both { onPink ->
-                here.forEach { act(it, now, front = true, onPink, kick, map, reduced, tall) }
+                here.forEach { act(it, now, cutout.words.value, front = true, onPink, kick, map, reduced, tall) }
                 val bars = chrome()
                 if (onPink && bars > 0f) {
                     drawRect(FanartInk.Dark, Offset(0f, 0f), Size(PAGE, BAR_TOP), alpha = bars)
@@ -192,10 +204,10 @@ internal fun FanartShow(
 }
 
 /** One scene, the words that are [front] of the singer or those behind. */
-private fun DrawScope.act(s: ShowScene, now: Long, front: Boolean, onPink: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, tall: Float) {
+private fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean, onPink: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, tall: Float) {
     val come = FanartShowRules.come(s.scene, now)
     val gone = FanartShowRules.gone(s.scene, now)
-    val alpha = come * (1f - gone)
+    val alpha = come * (1f - gone) * there
     if (alpha <= 0.004f) return
     val ink = if (onPink) FanartInk.Dark else FanartInk.Light
     if (s.scene.kind == FanartShowRules.Kind.Rest) {
@@ -205,7 +217,7 @@ private fun DrawScope.act(s: ShowScene, now: Long, front: Boolean, onPink: Boole
         val near = if (reduced) 1f else (0.93f + 0.07f * come) * (1f + 0.34f * gone * gone) * (1f + 0.007f * kick)
         val through = if (reduced) 0.5f else FanartShowRules.through(s.scene, now)
         scale(near, Offset(PAGE / 2f, FanartShowRules.TOP + FanartShowRules.HIGH / 2f)) {
-            for (w in s.words) if (w.front == front) word(w, now, alpha, if (front && onPink) FanartInk.Light else ink, onPink, front, kick, map, reduced, FanartShowRules.drift(w.cell.row, through))
+            for (w in s.words) if (w.cell.front == front) word(w, now, alpha, if (front && onPink) FanartInk.Light else ink, onPink, front, kick, map, reduced, FanartShowRules.drift(w.cell.row, through))
         }
     }
     if (front) s.next?.let { line ->
@@ -307,18 +319,18 @@ private fun pinkPage(pink: ClosedFloatingPointRange<Float>, tall: Float): Path {
 
 /** Where the picture lies on the page: it fills it, as FanartArt's does. */
 private fun crop(c: StageCutout, tall: Float): Pair<Offset, Size> {
-    val s = max(PAGE / c.image.width, tall / c.image.height)
-    val area = Size(c.image.width * s, c.image.height * s)
+    val s = max(PAGE / c.width, tall / c.height)
+    val area = Size(c.width * s, c.height * s)
     return Offset((PAGE - area.width) / 2f, (tall - area.height) / 2f) to area
 }
 
-/** How much of a word is behind whoever is in the picture. */
-private fun hidden(c: StageCutout, cell: FanartShowRules.Cell, tall: Float): Float {
+/** Who is in the picture, on the page's units. */
+private fun singer(c: StageCutout, tall: Float): FanartShowRules.Singer {
     val (corner, area) = crop(c, tall)
-    fun part(share: Float) = CutoutRules.cover(
-        c.small, c.cols, c.rows, (cell.x - corner.x) / area.width, (cell.base - cell.size * FanartShowRules.CAP - corner.y) / area.height,
-        (cell.x + cell.width * share - corner.x) / area.width, (cell.base - corner.y) / area.height,
+    return FanartShowRules.Singer(
+        c.faces.map { FanartShowRules.Box(corner.x + it.left * area.width, corner.y + it.top * area.height, corner.x + it.right * area.width, corner.y + it.bottom * area.height) },
+        if (c.image == null) null else { b ->
+            c.cover(FanartShowRules.Box((b.left - corner.x) / area.width, (b.top - corner.y) / area.height, (b.right - corner.x) / area.width, (b.bottom - corner.y) / area.height))
+        },
     )
-    val middle = (cell.base - cell.size * FanartShowRules.CAP / 2f - corner.y) / area.height
-    return FanartShowRules.hidden(part(1f), part(0.25f), middle in CutoutRules.head(c.small, c.cols, c.rows))
 }

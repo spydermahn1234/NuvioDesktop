@@ -23,6 +23,13 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The words keep off the face (Dec 23)
+
+- [ ] (must) Play She Said (Plan B) with Words: no word is on his face, and every word shows its first letter
+- [ ] (must) The dark shadow behind his neck does not hide letters any more, and his shirt is still whole
+- [ ] When the picture changes during a line, the words go out and come back in their new places without a jump
+- [ ] A picture of a band: the words are not on the faces, or on as few as there is room for
+
 ## The words are a show (Dec 23)
 
 - [ ] (must) Play a song with lyrics and open the Stage's Words: every line fills the screen, and the pink slash goes through each word as it is sung

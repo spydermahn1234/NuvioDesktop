@@ -12,12 +12,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * fork:lyric-show - whoever is in a picture, cut out of it: [image] has the picture's own shape, clear where nobody is.
- * [small] is the shape again, [cols] x [rows], to ask what a word would hide behind.
+ * fork:lyric-show - whoever is in a picture of [width] x [height]. [image]: them alone, cut out of it, clear where nobody is;
+ * null when nobody is clear enough. [small] is that shape again, [cols] x [rows]. [faces]: where their faces are, as shares of
+ * the picture; they are looked for in a picture nobody can be cut out of as well.
  */
-internal class StageCutout(val image: ImageBitmap, val small: FloatArray, val cols: Int, val rows: Int)
+internal class StageCutout(val image: ImageBitmap?, small: FloatArray, val cols: Int, val rows: Int, val faces: List<FanartShowRules.Box>, val width: Int, val height: Int) {
+    private val sums = CutoutRules.sums(small, cols, rows)
 
-/** The model that finds what a picture is of is the one that frames Home's backdrops. Null: nobody clear enough. Slow; not on the UI thread. */
+    /** How much of a part of the picture they hide. */
+    fun cover(b: FanartShowRules.Box): Float = CutoutRules.cover(sums, cols, rows, b.left, b.top, b.right, b.bottom)
+}
+
+/** The model that finds what a picture is of is the one that frames Home's backdrops. Null: neither somebody nor a face. Slow; not on the UI thread. */
 internal expect fun cutOut(image: Image): StageCutout?
 
 /** The last few, for the session: an artist's pictures come round again. UI coroutines only. */

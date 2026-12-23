@@ -16,15 +16,21 @@ private const val SMALL_ROWS = 54
 internal actual fun cutOut(image: Image): StageCutout? {
     val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return null
     val sample = HeroBackdropFramer.readRgbaForFraming(bitmap) ?: return null
-    val (map, side) = HeroBackdropFramer.subject(sample) ?: return null
-    if (!CutoutRules.clear(map)) return null
-    return cutOut(bitmap, sample.rgba, sample.width, sample.height, map, side)
+    val faces = HeroBackdropFramer.facesIn(sample, FACE_SCORE).map { FanartShowRules.Box(it.left, it.top, it.right, it.bottom) }.filter { it.bottom - it.top >= SMALLEST_FACE }.sortedByDescending { it.area }.take(MOST_FACES)
+    val somebody = HeroBackdropFramer.subject(sample)?.takeIf { (map, _) -> CutoutRules.clear(map) }?.let { (map, side) -> cutOut(bitmap, sample.rgba, sample.width, sample.height, map, side, faces) }
+    return somebody ?: if (faces.isEmpty()) null else StageCutout(null, FloatArray(SMALL_COLS * SMALL_ROWS), SMALL_COLS, SMALL_ROWS, faces, bitmap.width, bitmap.height)
 }
 
+/** Surer than this it is a face. Home asks for more, but a profile gets no more than this. */
+private const val FACE_SCORE = 0.5f
+/** Of the picture's height: a crowd's faces are not in anybody's way. */
+private const val SMALLEST_FACE = 0.07f
+private const val MOST_FACES = 6
+
 /** [bitmap] with the shape [map] ([side] squared) as its alpha, brought to the edges in its small copy [rgba]. */
-internal fun cutOut(bitmap: Bitmap, rgba: ByteArray, sw: Int, sh: Int, map: FloatArray, side: Int): StageCutout? {
+internal fun cutOut(bitmap: Bitmap, rgba: ByteArray, sw: Int, sh: Int, map: FloatArray, side: Int, faces: List<FanartShowRules.Box> = emptyList()): StageCutout? {
     val guide = FloatArray(sw * sh) { i -> ((rgba[i * 4].toInt() and 0xFF) * 0.299f + (rgba[i * 4 + 1].toInt() and 0xFF) * 0.587f + (rgba[i * 4 + 2].toInt() and 0xFF) * 0.114f) / 255f }
-    val shape = CutoutRules.refine(map, side, side, guide, sw, sh)
+    val shape = CutoutShadow.remove(CutoutRules.refine(map, side, side, guide, sw, sh), guide, sw, sh, faces)
     val w = bitmap.width
     val h = bitmap.height
     val info = ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
@@ -48,5 +54,6 @@ internal fun cutOut(bitmap: Bitmap, rgba: ByteArray, sw: Int, sh: Int, map: Floa
     val out = Bitmap()
     if (!out.installPixels(info, pixels, w * 4)) return null
     out.setImmutable()
-    return StageCutout(out.asComposeImageBitmap(), CutoutRules.resize(shape, sw, sh, SMALL_COLS, SMALL_ROWS), SMALL_COLS, SMALL_ROWS)
+    val small = CutoutRules.resize(shape, sw, sh, SMALL_COLS, SMALL_ROWS)
+    return StageCutout(out.asComposeImageBitmap(), small, SMALL_COLS, SMALL_ROWS, faces.ifEmpty { listOfNotNull(CutoutRules.head(small, SMALL_COLS, SMALL_ROWS)) }, w, h)
 }

@@ -52,7 +52,10 @@ class FanartShowRulesTest {
         val random = Random(7)
         repeat(300) {
             val widths = List(1 + random.nextInt(16)) { 0.4f + random.nextFloat() * 5f }
-            val cells = FanartShowRules.poster(widths) { c -> if (c.x in 500f..1100f) 1f else 0f }
+            val left = 200f + random.nextFloat() * 1000f
+            val somebody = FanartShowRules.Box(left, 200f, left + 400f, 1080f)
+            val face = FanartShowRules.Box(left + 80f, 250f, left + 320f, 520f)
+            val cells = FanartShowRules.poster(widths, singer = if (it % 3 == 0) null else FanartShowRules.Singer(listOf(face)) { b -> b.shared(somebody) / b.area })
             assertEquals(widths.size, cells.size)
             for (c in cells) {
                 assertTrue(c.x >= FanartShowRules.LEFT - 1f && c.x + c.width <= FanartShowRules.LEFT + FanartShowRules.WIDE + 1f, "$c")
@@ -62,14 +65,40 @@ class FanartShowRulesTest {
         }
     }
 
+    /** A close-up: a face that fills most of the height, on shoulders that fill the foot of the page. */
+    private val face = FanartShowRules.Box(430f, 120f, 870f, 700f)
+    private val shape = listOf(FanartShowRules.Box(420f, 0f, 1040f, 740f), FanartShowRules.Box(180f, 700f, 1560f, 1080f))
+    private fun behind(b: FanartShowRules.Box) = (shape.sumOf { b.shared(it).toDouble() }.toFloat() / b.area).coerceAtMost(1f)
+
     @Test
-    fun aShortLineStandsBesideTheSinger() {
-        // Somebody in the middle third: one short word goes to a side, where it can be behind nobody.
-        val cell = FanartShowRules.poster(listOf(1.2f)) { c -> if (c.x + c.width > 700f && c.x < 1220f) 1f else 0f }.single()
-        assertTrue(cell.x + cell.width <= 700f || cell.x >= 1220f, "$cell")
-        assertTrue(FanartShowRules.hidden(0.1f, 0.9f) > FanartShowRules.HIDDEN)
-        assertEquals(0.1f, FanartShowRules.hidden(0.1f, 0.9f, face = true))
-        assertEquals(0.2f, CutoutRules.head(FloatArray(100) { if (it >= 20) 1f else 0f }, 10, 10).start)
+    fun noWordIsOnAFaceAndNoneLosesItsFirstLetter() {
+        val random = Random(3)
+        repeat(200) {
+            val widths = List(1 + random.nextInt(9)) { 0.6f + random.nextFloat() * 3.4f }
+            val firsts = widths.map { minOf(it, 0.65f) }
+            for (cutOut in listOf(true, false)) for (c in FanartShowRules.poster(widths, firsts, FanartShowRules.Singer(listOf(face), if (cutOut) ::behind else null)).withIndex()) {
+                val (i, w) = c
+                val box = FanartShowRules.Box(w.x, w.base - w.size * FanartShowRules.CAP, w.x + w.width, w.base)
+                if (w.front) assertTrue(box.shared(face) <= box.area * 0.04f, "$widths: $w is on the face")
+                else assertTrue(cutOut && behind(box.copy(right = box.left + firsts[i] * w.size)) <= 0.25f && behind(box) <= 0.35f, "$widths: $w cannot be read")
+            }
+        }
+    }
+
+    @Test
+    fun aLineIsReadDownAndNotFromSideToSide() {
+        val rows = FanartShowRules.poster(listOf(1.6f, 3.4f, 2.4f, 3.6f, 2.1f), singer = FanartShowRules.Singer(listOf(face), ::behind)).groupBy { it.row }.values.map { r -> (r.first().x + r.last().x + r.last().width) / 2f }
+        assertTrue(rows.zipWithNext().all { (a, b) -> abs(a - b) <= 480f }, "$rows")
+    }
+
+    @Test
+    fun aHeadIsTheTopOfSomebodyWhenNoFaceWasFound() {
+        val map = FloatArray(96 * 54) { if (it / 96 >= 10 && it % 96 in 40..55 || it / 96 >= 30 && it % 96 in 20..75) 1f else 0f }
+        val head = CutoutRules.head(map, 96, 54)!!
+        assertEquals(10 / 54f, head.top, 0.01f)
+        assertEquals(40 / 96f, head.left, 0.01f)
+        assertTrue(head.bottom < 32 / 54f)
+        assertNull(CutoutRules.head(FloatArray(96 * 54), 96, 54))
     }
 
     @Test
@@ -100,7 +129,8 @@ class FanartShowRulesTest {
         val guide = FloatArray(192 * 108) { if (it % 192 < 100) 0.9f else 0.1f }
         val shape = CutoutRules.refine(FloatArray(16 * 16) { if (it % 16 < 8) 1f else if (it % 16 == 8) 0.4f else 0f }, 16, 16, guide, 192, 108)
         assertTrue(shape[54 * 192 + 94] > 0.8f && shape[54 * 192 + 106] < 0.2f, "${shape[54 * 192 + 94]} ${shape[54 * 192 + 106]}")
-        assertEquals(1f, CutoutRules.cover(FloatArray(100) { 1f }, 10, 10, 0f, 0f, 1f, 1f))
+        assertEquals(1f, CutoutRules.cover(CutoutRules.sums(FloatArray(100) { 1f }, 10, 10), 10, 10, 0f, 0f, 1f, 1f), 0.001f)
+        assertEquals(0.5f, CutoutRules.cover(CutoutRules.sums(FloatArray(100) { if (it % 10 < 5) 1f else 0f }, 10, 10), 10, 10, 0f, 0.2f, 1f, 0.7f), 0.001f)
     }
 
     @Test

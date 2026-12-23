@@ -32,7 +32,7 @@ class FanartShowRenderTest {
         val bitmap = Bitmap().apply { allocN32Pixels(960, 540) }
         fun inside(x: Int, y: Int) = hypot(x - 480f, y - 170f) < 90f || hypot((x - 480f) / 1.6f, y - 540f) < 230f
         for (y in 0 until 540) for (x in 0 until 960) bitmap.erase(if (inside(x, y)) 0xFF20A040.toInt() else 0, org.jetbrains.skia.IRect.makeXYWH(x, y, 1, 1))
-        return StageCutout(bitmap.asComposeImageBitmap(), FloatArray(96 * 54) { if (inside(it % 96 * 10 + 5, it / 96 * 10 + 5)) 1f else 0f }, 96, 54)
+        return StageCutout(bitmap.asComposeImageBitmap(), FloatArray(96 * 54) { if (inside(it % 96 * 10 + 5, it / 96 * 10 + 5)) 1f else 0f }, 96, 54, listOf(FanartShowRules.Box(0.43f, 0.2f, 0.57f, 0.46f)), 960, 540)
     }
 
     @Test
