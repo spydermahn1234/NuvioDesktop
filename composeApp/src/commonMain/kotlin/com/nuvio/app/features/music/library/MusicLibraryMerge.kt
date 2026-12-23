@@ -91,6 +91,24 @@ internal fun sameArtistName(a: String, b: String): Boolean {
     return x.isNotEmpty() && x == y
 }
 
+private val NAME_LIST = Regex("[,;/|]")
+
+private fun looseArtistKey(name: String): String =
+    strictTitleKey(name.trim().lowercase().removePrefix("the ").replace("&", " and "))
+
+/**
+ * fork:artist-names - how surely an entry named [name], also known as [alternates] ("Tupac Shakur, Makaveli"), is the artist
+ * [wanted]: 0 the very name, 1 the same letters, 2 one of its other names, 3 the same but for "The" and "&"; null: another
+ * artist. TheAudioDB has "Blues Brothers" where YouTube Music has "The Blues Brothers".
+ */
+internal fun artistNameRank(name: String, alternates: String?, wanted: String): Int? = when {
+    name.trim().equals(wanted.trim(), ignoreCase = true) -> 0
+    sameArtistName(name, wanted) -> 1
+    alternates.orEmpty().split(NAME_LIST).any { sameArtistName(it, wanted) } -> 2
+    looseArtistKey(wanted).let { it.isNotEmpty() && it == looseArtistKey(name) } -> 3
+    else -> null
+}
+
 /** Years outside this range are placeholders ("0000", "0"), not dates; they would stretch the era ruler back to year 0. */
 internal const val MIN_RELEASE_YEAR = 1900
 internal const val MAX_RELEASE_YEAR = 2100

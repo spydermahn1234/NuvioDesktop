@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix: Artists Whose Picture Stayed Blurred** - The Blues Brothers and others now get their real pictures: an artist is also found by their other names, and with or without "The" and "and". When the picture service does not answer or has had too many questions, Nuvio asks again by itself, and no longer remembers "no pictures" until it is closed. A picture that does not load is passed over for the next one, and your own TheAudioDB key is now used here too. Not yet tried.
+
 - **Music: Only The Line Being Sung** - the small next line under the Words show is gone, and the large words have its space. Not yet tried.
 
 - **Music: The Words Keep Off The Face** - in the Words show, Nuvio now finds the faces in the picture and keeps the words off them. In a close-up the words are smaller and stand beside the face, or over or under it. A word never loses its first letter behind somebody. A black shadow on the wall is no longer taken for a part of the person. When the picture changes, the words step out for a moment and come back in their new places. Not yet tried.

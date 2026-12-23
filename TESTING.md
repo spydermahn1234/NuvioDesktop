@@ -23,6 +23,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Artists whose picture stayed blurred (Dec 23)
+
+- [ ] (must) Music > Artists: 2Pac and The Blues Brothers each get their own sharp picture
+- [ ] Go fast down the list of artists and stop: the picture is that of the artist in focus, if need be after some seconds
+- [ ] Play a song by The Blues Brothers and open the Stage: the picture behind the words is sharp
+
 ## The words keep off the face (Dec 23)
 
 - [ ] There is no small next line under the large words any more, and the large words stay clear of Words / Cover / Record / Visual

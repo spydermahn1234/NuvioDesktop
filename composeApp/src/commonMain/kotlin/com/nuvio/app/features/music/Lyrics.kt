@@ -1,8 +1,8 @@
 package com.nuvio.app.features.music
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.music.home.MusicHeroInfo
 import com.nuvio.app.features.music.library.MusicLibraryRepository
 import com.nuvio.app.features.streams.epochMs
 import io.ktor.http.encodeURLParameter
@@ -564,46 +564,24 @@ object LyricsRepository {
 
 // region fanart
 
+/** An artist's wide pictures, best first, and a square one of them to stand in when there is none. */
+internal class ArtistPictures(val wide: List<String>, val portrait: String? = null)
+
 /**
- * Artist fanart from TheAudioDB. The key below is its public test key; it is rate limited, so a
- * personal key (free tier) goes here if lookups start failing. An artist it does not know simply
- * has no fanart and the view falls back to the album cover.
+ * Artist fanart from TheAudioDB, asked for through [MusicHeroInfo]: it keeps the answers, takes turns so that the public
+ * key's limit is not run into, and uses the person's own key when there is one.
  */
 object ArtistFanartRepository {
-    private val log = Logger.withTag("ArtistFanart")
-    private const val AUDIODB_KEY = "123"
-    private val lock = Mutex()
-    private val cache = HashMap<String, List<String>>()
+    /** How long to wait before each try, while there is no answer. */
+    internal val TRIES_MS = listOf(0L, 3_000L, 8_000L, 20_000L)
 
-    suspend fun forArtist(artist: String): List<String> {
-        val key = artist.trim().lowercase()
-        if (key.isEmpty()) return emptyList()
-        lock.withLock { cache[key] }?.let { return it }
-        val url = "https://www.theaudiodb.com/api/v1/json/$AUDIODB_KEY/search.php?s=${artist.trim().encodeURLParameter()}"
-        val body = try {
-            httpGetTextWithHeaders(url, mapOf("Accept" to "application/json"))
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
-            log.d { "audiodb lookup for $artist failed: ${error.message}" }
-            return emptyList()
-        }
-        val images = fanartFromAudioDb(body, artist)
-        lock.withLock { cache[key] = images }
-        return images
+    /** What there is of [artist]; null when there was no answer (offline, or asked too often): ask again later. */
+    internal suspend fun lookup(artist: String): ArtistPictures? {
+        val found = MusicHeroInfo.artist(artist) ?: return if (MusicHeroInfo.hasAnswer(artist)) ArtistPictures(emptyList()) else null
+        return ArtistPictures((found.fanarts + listOfNotNull(found.fanart)).distinct(), found.thumb)
     }
-}
 
-/** The fanart URLs of the artist named [artist] in a TheAudioDB `search.php` answer, best first. */
-internal fun fanartFromAudioDb(body: String, artist: String): List<String> {
-    val artists = runCatching { (Json.parseToJsonElement(body) as? JsonObject)?.get("artists") as? JsonArray }
-        .getOrNull() ?: return emptyList()
-    val match = artists.mapNotNull { it as? JsonObject }
-        .firstOrNull { it.text("strArtist")?.equals(artist.trim(), ignoreCase = true) == true }
-        ?: return emptyList()
-    return listOf("strArtistFanart", "strArtistFanart2", "strArtistFanart3", "strArtistFanart4", "strArtistWideThumb")
-        .mapNotNull { match.text(it)?.trim()?.takeIf(String::isNotEmpty) }
-        .distinct()
+    suspend fun forArtist(artist: String): List<String> = lookup(artist)?.wide.orEmpty()
 }
 
 // endregion

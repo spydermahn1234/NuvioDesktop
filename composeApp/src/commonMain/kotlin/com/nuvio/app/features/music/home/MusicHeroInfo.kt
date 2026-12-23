@@ -5,6 +5,7 @@ import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.music.library.FanartTvClient
 import com.nuvio.app.features.music.library.MusicLibraryRepository
 import com.nuvio.app.features.music.library.WikipediaClient
+import com.nuvio.app.features.music.library.artistNameRank
 import com.nuvio.app.features.music.library.looksLikeMusicianText
 import com.nuvio.app.features.music.library.sameArtistName
 import com.nuvio.app.features.music.library.parseDeezerAlbumDetail
@@ -93,21 +94,28 @@ internal object MusicHeroInfo {
     // Read from composition (the search rows' order) while lookups write it: a snapshot map is safe for both.
     private val fans = androidx.compose.runtime.mutableStateMapOf<String, Long?>()
 
-    private val base: String
-        get() {
-            val own = runCatching { MusicLibraryRepository.state.value.settings.audioDbKey }.getOrNull().orEmpty().trim()
-            return "https://www.theaudiodb.com/api/v1/json/${own.ifEmpty { PUBLIC_KEY }}"
-        }
+    private val ownKey: String get() = runCatching { MusicLibraryRepository.state.value.settings.audioDbKey }.getOrNull().orEmpty().trim()
+
+    private fun baseWith(key: String) = "https://www.theaudiodb.com/api/v1/json/$key"
+
+    private val base: String get() = baseWith(ownKey.ifEmpty { PUBLIC_KEY })
 
     /** TheAudioDB's artist named [name]; null when it has none, or the lookup failed. */
     suspend fun artist(name: String, essential: Boolean = true): AudioDbArtist? {
         val key = name.trim().lowercase().ifEmpty { return null }
         lock.withLock { if (artists.containsKey(key)) return artists[key] }
-        val body = get("$base/search.php?s=${name.trim().encodeURLParameter()}", essential) ?: return null
+        val query = "/search.php?s=${name.trim().encodeURLParameter()}"
+        // A key that is wrong is answered with a message in place of artists, and so is a limit: neither is "no such artist".
+        val body = get(base + query, essential)?.takeIf(::isArtistAnswer)
+            ?: ownKey.takeIf { it.isNotEmpty() && it != PUBLIC_KEY }?.let { get(baseWith(PUBLIC_KEY) + query, essential)?.takeIf(::isArtistAnswer) }
+            ?: return null
         val found = parseAudioDbArtist(body, name)
         lock.withLock { artists[key] = found }
         return found
     }
+
+    /** Whether [artist] has had an answer for [name] this session; if not, its null was a lookup that failed. */
+    suspend fun hasAnswer(name: String): Boolean = lock.withLock { artists.containsKey(name.trim().lowercase()) }
 
     /**
      * Everything the hero shows for the artist [name]: the library's saved artist first, then TheAudioDB, a fanart.tv HD
@@ -371,13 +379,16 @@ internal object AudioDbGate {
 private fun JsonObject.text(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
 
+/** Whether [body] is TheAudioDB's answer about artists, with or without any. */
+internal fun isArtistAnswer(body: String): Boolean =
+    runCatching { (Json.parseToJsonElement(body) as? JsonObject)?.containsKey("artists") == true }.getOrDefault(false)
+
 /** The artist named [name] in a TheAudioDB `search.php` answer (names compared loosely); null when it is not there. */
 internal fun parseAudioDbArtist(body: String, name: String): AudioDbArtist? {
     val list = runCatching { (Json.parseToJsonElement(body) as? JsonObject)?.get("artists") as? JsonArray }.getOrNull() ?: return null
     val entries = list.mapNotNull { it as? JsonObject }
-    val match = entries.firstOrNull { it.text("strArtist")?.equals(name.trim(), ignoreCase = true) == true }
-        ?: entries.firstOrNull { entry -> entry.text("strArtist")?.let { sameArtistName(it, name) } == true }
-        ?: return null
+    val match = entries.mapNotNull { entry -> entry.text("strArtist")?.let { artistNameRank(it, entry.text("strArtistAlternate"), name) }?.let { it to entry } }
+        .minByOrNull { it.first }?.second ?: return null
     return AudioDbArtist(
         name = match.text("strArtist") ?: name,
         thumb = match.text("strArtistThumb"),

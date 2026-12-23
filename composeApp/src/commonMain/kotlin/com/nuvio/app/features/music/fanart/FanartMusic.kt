@@ -90,6 +90,7 @@ import com.nuvio.app.features.home.fanart.rememberFanartPosition
 import com.nuvio.app.features.home.shelves.ShelfToneArea
 import com.nuvio.app.features.home.shelves.ShelfToneRules
 import com.nuvio.app.features.music.ArtistFanartRepository
+import com.nuvio.app.features.music.ArtistPictures
 import com.nuvio.app.features.music.MusicAlbum
 import com.nuvio.app.features.music.MusicCatalog
 import com.nuvio.app.features.music.MusicPlayback
@@ -257,7 +258,7 @@ internal fun FanartMusic(
     /** Back past the first page; null on the tab, where the app's own Back takes over. */
     onExit: (() -> Unit)? = null,
     year: Int? = null,
-    artOf: suspend (String, LibraryArtist?) -> String? = ::musicArtOf,
+    artOf: suspend (String, LibraryArtist?, Set<String>) -> ArtistPictures? = ::musicArtOf,
 ) {
     remember { FanartSettingsRepository.ensureLoaded() }
     val settings by FanartSettingsRepository.state.collectAsStateWithLifecycle()
@@ -585,14 +586,15 @@ internal fun FanartMusic(
     val flat = place !is MusicPlace.Menu && (under == MusicPlace.Albums || under is MusicPlace.Album || under == MusicPlace.Find || under is MusicPlace.Details || under is MusicPlace.Read)
     var picture by remember { mutableStateOf<FanartPicture?>(null) }
     val libraryByName = remember(library.artists, library.preview) { (library.preview.values + library.artists).associateBy { it.name.lowercase() } }
-    LaunchedEffect(about, flat) {
+    // Pictures that could not be loaded: the next one is taken.
+    var refused by remember(about) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(about, flat, refused) {
         if (flat) return@LaunchedEffect
         val (name, cover) = about
         if (name == null && cover == null) return@LaunchedEffect
         // Going fast through a list asks for nothing on the way.
-        if (picture != null) delay(FanartMotion.ART_WAIT_MS)
-        val art = name?.takeIf { it.isNotBlank() }?.let { artOf(it, libraryByName[it.lowercase()]) }
-        picture = art?.let { FanartPicture(it) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) } ?: picture
+        if (picture != null && refused.isEmpty()) delay(FanartMotion.ART_WAIT_MS)
+        musicPictures(cover, refused, { if (name.isNullOrBlank()) ArtistPictures(emptyList()) else artOf(name, libraryByName[name.lowercase()], refused) }) { picture = it }
     }
 
     // ---- The gallery: nothing pressed for a while, so only the picture is left. ----
@@ -930,7 +932,7 @@ internal fun FanartMusic(
         val height: Dp = (with(density) { maxHeight.toPx() } / unit).dp
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
-                FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value })
+                FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value }, onFailed = { refused = refused + it })
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
                 if (flatAlpha > 0f) Box(Modifier.fillMaxSize().alpha(flatAlpha).background(palette.page))
 
@@ -1203,9 +1205,29 @@ internal fun MusicNote(text: String, ink: androidx.compose.ui.graphics.Color, sh
     }
 }
 
-/** An artist's fan-art: what the library knows, else TheAudioDB's. Null when there is none. */
-internal suspend fun musicArtOf(name: String, artist: LibraryArtist?): String? =
-    artist?.art?.bestBackground ?: runCatching { ArtistFanartRepository.forArtist(name).firstOrNull() }.getOrNull()
+/**
+ * The picture for a page about an artist: their fan-art, else [cover] or their portrait, blurred. While [ask] has no answer
+ * (null) the stand-in is shown and it is asked again; an answer without pictures ends it. None of the [refused] is shown.
+ */
+internal suspend fun musicPictures(cover: String?, refused: Set<String>, ask: suspend () -> ArtistPictures?, tries: List<Long> = ArtistFanartRepository.TRIES_MS, show: (FanartPicture) -> Unit) {
+    for (wait in tries) {
+        delay(wait)
+        val found = ask()
+        found?.wide?.firstOrNull { it !in refused }?.let {
+            show(FanartPicture(it))
+            return
+        }
+        (cover ?: found?.portrait)?.let { FanartMusicRules.sized(it, 1080f) ?: it }?.takeIf { it !in refused }?.let { show(FanartPicture(it, blurred = true)) }
+        if (found != null) return
+    }
+}
+
+/** An artist's fan-art: what the library knows and is not [refused], else TheAudioDB's. Null when that did not answer. */
+internal suspend fun musicArtOf(name: String, artist: LibraryArtist?, refused: Set<String>): ArtistPictures? {
+    val known = artist?.art?.let { it.backgrounds + listOfNotNull(it.wideThumb) }.orEmpty() - refused
+    if (known.isNotEmpty()) return ArtistPictures(known, artist?.art?.thumb)
+    return ArtistFanartRepository.lookup(name)
+}
 
 /** [FanartMusic] with the app's library, play log, account and player. [state] is the tab's, or a page's of its own. */
 @Composable

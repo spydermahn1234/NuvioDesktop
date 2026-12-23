@@ -340,6 +340,8 @@ internal data class AudioDbArtist(
     val website: String?,
     val links: List<ArtistLink>,
     val art: ArtistArtwork,
+    /** The artist's other names, as TheAudioDB writes them. */
+    val alternates: String? = null,
     /** A person's birth year. Their "formed" year can be the first group they sang in (Michael Jackson: 1964, the Jackson 5). */
     val bornYear: String? = null,
 )
@@ -379,6 +381,7 @@ internal fun parseAudioDbArtists(body: String): List<AudioDbArtist> =
         AudioDbArtist(
             id = a.text("idArtist") ?: return@mapNotNull null,
             name = name,
+            alternates = a.text("strArtistAlternate"),
             musicBrainzId = a.text("strMusicBrainzID"),
             biography = a.text("strBiographyEN"),
             genre = a.text("strGenre"),

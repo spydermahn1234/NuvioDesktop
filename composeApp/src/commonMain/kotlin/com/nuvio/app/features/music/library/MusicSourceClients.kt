@@ -341,7 +341,7 @@ internal class AudioDbClient(private val key: String) {
 
     suspend fun artistByName(name: String): AudioDbArtist? =
         fetch("$base/search.php?s=${name.encodeURLParameter()}")?.let(::parseAudioDbArtists)
-            ?.firstOrNull { sameArtistName(it.name, name) }
+            ?.mapNotNull { a -> artistNameRank(a.name, a.alternates, name)?.let { it to a } }?.minByOrNull { it.first }?.second
 
     suspend fun albums(artistId: String): List<AudioDbAlbum> =
         fetch("$base/album.php?i=$artistId")?.let(::parseAudioDbAlbums).orEmpty()

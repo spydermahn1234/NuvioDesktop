@@ -73,4 +73,27 @@ class MusicHeroInfoTest {
         assertEquals("8.4", r.score)
         assertEquals("Virgin", r.label)
     }
+
+    @Test
+    fun anArtistIsFoundByTheirOtherNames() {
+        val body = """{"artists":[
+            {"strArtist":"Blues Brothers Tribute","strArtistAlternate":"","strArtistFanart":"https://x/other.jpg"},
+            {"strArtist":"Blues Brothers","strArtistAlternate":"The Blues Brothers","strArtistFanart":"https://x/1.jpg","strArtistFanart2":"","strArtistFanart3":"https://x/3.jpg"}
+        ]}"""
+        assertEquals(listOf("https://x/1.jpg", "https://x/3.jpg"), parseAudioDbArtist(body, "The Blues Brothers")?.fanarts)
+        assertEquals("2Pac", parseAudioDbArtist("""{"artists":[{"strArtist":"2Pac","strArtistAlternate":"Tupac Shakur, Makaveli"}]}""", "tupac shakur")?.name)
+        // Without the other name, "The" and "&" alone do not make another artist.
+        assertEquals("Doors", parseAudioDbArtist("""{"artists":[{"strArtist":"Doors"}]}""", "The Doors")?.name)
+        assertEquals("Chas and Dave", parseAudioDbArtist("""{"artists":[{"strArtist":"Chas and Dave"}]}""", "Chas & Dave")?.name)
+        assertNull(parseAudioDbArtist("""{"artists":[{"strArtist":"The Band"}]}""", "The Bands"))
+        // The very name wins over one that only is known by it.
+        assertEquals("Ren", parseAudioDbArtist("""{"artists":[{"strArtist":"Ren Gill","strArtistAlternate":"Ren"},{"strArtist":"Ren"}]}""", "ren")?.name)
+    }
+
+    @Test
+    fun aRefusalIsNotAnAnswer() {
+        assertEquals(true, isArtistAnswer("""{"artists":null}"""))
+        assertEquals(false, isArtistAnswer("""{"Message":"Not found"}"""))
+        assertEquals(false, isArtistAnswer("429 Too Many Requests"))
+    }
 }

@@ -74,15 +74,4 @@ class LyricsTest {
         val syncedNear = record(duration = 202.0)
         assertEquals(syncedNear, pickLrcLibRecord(listOf(plainExact, syncedNear), "Ren", 200))
     }
-
-    @Test
-    fun fanartComesFromTheArtistWithTheSameName() {
-        val body = """{"artists":[
-            {"strArtist":"Ren Other","strArtistFanart":"https://x/other.jpg"},
-            {"strArtist":"Ren","strArtistFanart":"https://x/1.jpg","strArtistFanart2":"","strArtistFanart3":"https://x/3.jpg","strArtistWideThumb":null}
-        ]}"""
-        assertEquals(listOf("https://x/1.jpg", "https://x/3.jpg"), fanartFromAudioDb(body, "ren"))
-        assertEquals(emptyList(), fanartFromAudioDb("""{"artists":null}""", "Ren"))
-        assertEquals(emptyList(), fanartFromAudioDb("not json", "Ren"))
-    }
 }

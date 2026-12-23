@@ -706,7 +706,13 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val ref = track?.artists?.firstOrNull() ?: album?.artists?.firstOrNull()
     val arts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name) {
         val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
-        value = known.ifEmpty { ref?.name?.let { name -> runCatching { ArtistFanartRepository.forArtist(name) }.getOrNull() }.orEmpty() }
+        value = known
+        val name = ref?.name?.takeIf { known.isEmpty() && it.isNotBlank() } ?: return@produceState
+        for (wait in ArtistFanartRepository.TRIES_MS) {
+            delay(wait)
+            value = ArtistFanartRepository.lookup(name)?.wide ?: continue
+            break
+        }
     }
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
     val lyrics = rememberStageLyrics(state, realVideo)
