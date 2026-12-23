@@ -28,6 +28,7 @@ internal object GamepadTargetCodec {
         FixedKeyOption("page_up", GamepadTarget.FixedKey(KeyEvent.VK_PAGE_UP, Res.string.gamepad_target_page_up), false),
         FixedKeyOption("page_down", GamepadTarget.FixedKey(KeyEvent.VK_PAGE_DOWN, Res.string.gamepad_target_page_down), false),
         FixedKeyOption("jump_top", GamepadTarget.FixedKey(KeyEvent.VK_HOME, Res.string.gamepad_target_jump_to_top), false),
+        FixedKeyOption("jump_bottom", GamepadTarget.FixedKey(KeyEvent.VK_END, Res.string.settings_shortcuts_jump_to_bottom), false),
         FixedKeyOption("volume_up", GamepadTarget.FixedKey(KeyEvent.VK_UP, Res.string.gamepad_target_volume_up), true),
         FixedKeyOption("volume_down", GamepadTarget.FixedKey(KeyEvent.VK_DOWN, Res.string.gamepad_target_volume_down), true),
         FixedKeyOption("seek_back", GamepadTarget.FixedKey(KeyEvent.VK_LEFT, Res.string.gamepad_target_seek_backward), true),
