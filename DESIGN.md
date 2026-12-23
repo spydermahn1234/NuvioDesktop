@@ -200,6 +200,8 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
   is on the screen; the curtain meets on the slash with a pink edge; the beam is two flat planes; seats and people are
   dark, with one thin lit edge. Each seat back and each pair of shoulders is one flat, dim colour, from the side of the picture
   that it stands at; heads stay black. No gradients, no glow, no grain.
+- The screen is never empty: while something is looked up, the film's art that the curtain opened on stays there. A wait is
+  shown as one (darker, three slashes) only after a few seconds.
 - A card lights the hall with the picture behind its words. Nothing on the screen may leave the screen's edges.
 - A row nearer to you leaves the picture faster than the screen grows.
 - Cards are laid out once on 1920 x 1080 and only scaled (`PremiereCanvas`), because the hall's screen is smaller than the

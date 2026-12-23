@@ -86,13 +86,14 @@ data class PremiereNext(val type: String, val id: String)
 object PremiereOrder {
     var parts: List<String> by mutableStateOf(emptyList())
         private set
-    var at: Int by mutableIntStateOf(0)
+    /** -1 until the first word is reached: an intro clip before it is not one of the words. */
+    var at: Int by mutableIntStateOf(-1)
         private set
     var drawn: Boolean by mutableStateOf(false)
 
     fun begin(words: List<String>) {
         parts = words
-        at = 0
+        at = -1
         drawn = false
     }
 

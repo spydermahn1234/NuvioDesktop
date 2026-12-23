@@ -23,6 +23,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Premiere: no empty screen (Dec 23)
+
+- [ ] (must) Start a Premiere and touch nothing: when the curtain opens, the film's picture stays on the screen until the intro clip starts, and "Starting your pre-show" is gone
+- [ ] (must) The next clip starts almost at once after the one before it
+- [ ] While the intro clip plays, no word under the screen is heavy yet; Trivia turns heavy when the trivia starts
+- [ ] Skip the hall quickly with OK: the picture stands there, and after a few seconds it goes darker with three slashes and "Esc to skip"
+- [ ] Esc in the hall, and the film starts at once
+
 ## The splash, and Source in Music (Dec 23)
 
 - [ ] (must) Start Nuvio: Nuvio / Home Theatre stands on a flat page, then the slash grows to the top and the foot and the screen opens along it, smoothly, on a finished Home

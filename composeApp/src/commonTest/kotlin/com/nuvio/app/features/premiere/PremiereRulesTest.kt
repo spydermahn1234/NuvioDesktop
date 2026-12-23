@@ -62,6 +62,9 @@ class PremiereRulesTest {
     @Test
     fun theRunningOrderOnlyGoesOn() {
         PremiereOrder.begin(listOf("Trailers", "Trivia", "Film"))
+        // An intro clip comes before the first word, so no word is lit for it.
+        PremiereOrder.reach(PreshowSlot.CinemaIntro)
+        assertEquals(-1, PremiereOrder.at)
         PremiereOrder.reach(PreshowSlot.Trivia)
         assertEquals(1, PremiereOrder.at)
         PremiereOrder.reach(PreshowSlot.Bumper)

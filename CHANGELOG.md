@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Premiere: No Empty Screen Before The Show** - what a pre-show needs is now looked up as soon as it starts, while the letters open and people come in, and no longer only when the curtain is already open. The intro clip took about seven seconds to find, and the bumper another six, with "Starting your pre-show" on a black screen each time. If something still is not ready, the film's picture simply stays on the screen, and the hall keeps its colours. The word under the screen is no longer Trivia while an intro clip plays. Not yet tried.
+
 - **The New Look: The Splash** - Nuvio starts on the look's own page: the name very heavy, Home Theatre very thin, and the pink slash between them, on black or on the light page. It stands still while the app loads. When Home is ready the slash grows from the top of the screen to the foot and the page opens along it. Not yet tried.
 
 - **Music: Source (YouTube Music, The Add-on Or Both)** - with an add-on's link set, the first page of Music has one more word, Source. OK changes it, and it holds for all of Music. Both, as it starts: a song starts at once from YouTube Music and the album goes on lossless from the add-on. YouTube Music: the add-on is not asked at all. Add-on: lossless from the first song, also from Listen again and the menus, and YouTube Music plays what the add-on does not have. An album you switch to YouTube Music on its own page now stays there until you close Nuvio. Not yet tried.

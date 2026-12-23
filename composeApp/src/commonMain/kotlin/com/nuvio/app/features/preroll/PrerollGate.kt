@@ -23,7 +23,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.preshow_starting
 import nuvio.composeapp.generated.resources.preshow_starting_hint
 import org.jetbrains.compose.resources.stringResource
 import co.touchlab.kermit.Logger
@@ -45,12 +44,11 @@ import com.nuvio.app.features.preroll.eraident.EraIdentRules // fork:era-ident
 import com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository // fork:era-ident
 import com.nuvio.app.features.preroll.eraident.EraSting // fork:era-ident
 import com.nuvio.app.features.home.components.HomeHeroTrailerSurface
+import com.nuvio.app.features.premiere.PremiereHold
 import com.nuvio.app.features.premiere.PremiereOrder
 import com.nuvio.app.features.premiere.PremiereRules
-import com.nuvio.app.features.premiere.PremiereWaiting
 import com.nuvio.app.features.themesong.THEME_SONG_FADE_MS
 import com.nuvio.app.features.themesong.ThemeSongPlayer
-import com.nuvio.app.features.themesong.ThemeSongRepository
 import com.nuvio.app.features.themesong.ThemeSongSettings
 import com.nuvio.app.features.trailer.HeroTrailerMetadataService
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
@@ -64,7 +62,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private val log = Logger.withTag("PrerollGate")
 
-private const val RESOLVE_TIMEOUT_MS = 25_000L
+internal const val RESOLVE_TIMEOUT_MS = 25_000L
 
 /**
  * fork:preshow-caller — the pre-show's YouTube lookups are made for someone who pressed play. Unlabelled they
@@ -74,9 +72,9 @@ private const val RESOLVE_TIMEOUT_MS = 25_000L
  */
 internal val PRESHOW_CALLER = com.nuvio.app.features.music.YouTubeCaller("pre-show", urgent = true)
 private const val MAX_TRAILER_MS = 4 * 60_000L
-private const val DETAILS_FETCH_TIMEOUT_MS = 8_000L
+internal const val DETAILS_FETCH_TIMEOUT_MS = 8_000L
 private const val MAX_CLIP_MS = 3 * 60_000L
-private const val CLIP_RESOLVE_TIMEOUT_MS = 25_000L
+internal const val CLIP_RESOLVE_TIMEOUT_MS = 25_000L
 private const val TRIVIA_WAIT_AFTER_TRAILERS_MS = 10_000L
 private const val TRIVIA_WAIT_ALONE_MS = 6_000L
 private const val TRIVIA_WIKIPEDIA_WAIT_MS = 4_000L
@@ -84,16 +82,16 @@ private const val TRIVIA_WIKIPEDIA_WAIT_MS = 4_000L
 private const val ADVISORY_WAIT_MS = 3_000L
 // Long on purpose: packFor returns the moment the pack exists, so this only matters when the provider
 // is struggling, and the trailers are playing anyway. It covers the retries in TriviaRepository.
-private const val TRIVIA_WAIT_WHILE_TRAILERS_MS = 100_000L
+internal const val TRIVIA_WAIT_WHILE_TRAILERS_MS = 100_000L
 /** How long the fetch may run (it has the whole trailer time) vs. how long the pre-show will wait for it. */
-private const val TRIVIA_ARTWORK_FETCH_MS = 25_000L
+internal const val TRIVIA_ARTWORK_FETCH_MS = 25_000L
 private const val TRIVIA_ARTWORK_WAIT_MS = 2_500L
 
 /** How long the theme song may take to be found, and how long the first trivia card waits for it. */
-private const val THEME_SONG_RESOLVE_WAIT_MS = 30_000L
+internal const val THEME_SONG_RESOLVE_WAIT_MS = 30_000L
 private const val THEME_SONG_START_WAIT_MS = 1_500L
 
-/** How long nothing may be on screen before the "Starting your pre-show" state appears, so quick hand-offs do not flash it. */
+/** How long nothing may be on screen between two items before the film's art comes back, so quick hand-offs do not flash it. */
 private const val WAITING_INDICATOR_DELAY_MS = 800L
 
 /** fork:premiere - how long the hall's camera takes back to the seat before a video. */
@@ -106,7 +104,7 @@ private const val KEEP_AUDIO_ALIVE_TAIL_MS = 6_000L
  * Trailers whose tallest rendition is under this are held back for sharper ones. Heights, not 1080
  * exactly: a 2.39:1 trailer is 1920x816 at the 1080 tier, and 1280x720 or 1280x544 are the 720 tier.
  */
-private const val MIN_PRESHOW_TRAILER_HEIGHT = 800
+internal const val MIN_PRESHOW_TRAILER_HEIGHT = 800
 private const val MAX_SOFT_TRAILERS = 6
 
 /** One trailer in flight: who it is for, and what to play. */
@@ -123,8 +121,8 @@ private data class GateTrailer(val subject: MetaPreview?, val source: TrailerPla
  * Order: whatever [PreshowSettings.order] says. The parts are up to [PrerollSettings.trailerCount]
  * trailers drawn from the film's "More Like This" titles, the trivia slides and quiz if one is
  * ready, and the clip slots (cinema intro, bumper, rating card, feature presentation) that are
- * switched on. The trivia pack is requested when the gate opens, so whatever plays first is also
- * the time it spends being generated.
+ * switched on. What has to be looked up for them is in [prep], which starts with the hall and not with this gate, so
+ * that the letters and the people coming in are the time it takes.
  *
  * Keys: Escape skips everything, Right/Enter skips the current trailer. The trailer's own Stop
  * button skips that trailer too.
@@ -136,6 +134,9 @@ fun PrerollGate(
     metaId: String,
     eligible: Boolean,
     title: String,
+    prep: PreshowPrep,
+    /** The film's art: it stays on the screen while nothing else is there. */
+    artUrl: String?,
     content: @Composable () -> Unit,
 ) {
     var finished by remember(launchKey) { mutableStateOf(!eligible) }
@@ -188,18 +189,9 @@ fun PrerollGate(
         }
         try {
         coroutineScope {
-            // The details record is usually cached already; when playback started from somewhere that
-            // never opened the details page it is fetched here instead of silently yielding no
-            // trailers and no certificate.
-            var detailsCache: MetaDetails? = null
-            suspend fun details(): MetaDetails? {
-                detailsCache?.let { return it }
-                val found = MetaDetailsRepository.peekAny(metaType, metaId)
-                    ?: withTimeoutOrNull(DETAILS_FETCH_TIMEOUT_MS) {
-                        runCatching { MetaDetailsRepository.fetch(metaType, metaId) }.getOrNull()
-                    }
-                return found.also { detailsCache = it }
-            }
+            // fork:premiere - all of it was asked for when the hall came up (PreshowPrep), so that it is there when the
+            // curtain opens.
+            suspend fun details(): MetaDetails? = prep.details.await()
             // fork:era-ident - Grain on the whole pre-show, for films made before 1980. Only looked up while Era ident
             // and its grain switch are both on, so a pre-show with the feature off fetches nothing extra.
             val eraSettings = EraIdentSettingsRepository.state.value
@@ -211,65 +203,6 @@ fun PrerollGate(
             } else {
                 null
             }
-            // The rating card's content line (the BBFC's advisory, or the MPA's reasons) comes from outside. Started
-            // now so it is usually in hand by the time the card is drawn; it is only awaited, briefly, there.
-            val advisoryDeferred = async {
-                if (PreshowSlot.RatingCard !in clipSlots) return@async null
-                val meta = details() ?: return@async null
-                runCatching {
-                    when (PreshowSettings.ratingRegion.value) {
-                        RatingRegion.Bbfc ->
-                            BbfcAdvisory.advisoryFor(title, meta.releaseInfo?.trim()?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) })
-                        RatingRegion.Mpaa ->
-                            MpaAdvisory.reasonFor(meta.imdbId ?: metaId.substringBefore(':').takeIf { it.startsWith("tt") })
-                    }
-                }.getOrNull()
-            }
-            // Anything that plays ahead of the trivia is also time the AI provider gets to answer.
-            val hasLeadIn = trailerCount > 0 || clipSlots.isNotEmpty()
-            val packDeferred = async {
-                TriviaRepository.packFor(
-                    type = metaType,
-                    metaId = metaId,
-                    waitMs = if (hasLeadIn) TRIVIA_WAIT_WHILE_TRAILERS_MS else TRIVIA_WAIT_ALONE_MS,
-                )
-            }
-            // Wikipedia is the first fallback behind the AI pack. Started alongside it so it is
-            // already in hand if the provider fails or is slow; free and keyless, and cached, so
-            // it costs nothing after the first play. Skipped when the AI pack is already cached.
-            val wikiDeferred = async {
-                if (!DiscoverAiSettingsRepository.snapshot().triviaEnabled) return@async null
-                val meta = details() ?: return@async null
-                if (TriviaRepository.peek(meta) != null) return@async null
-                runCatching { TriviaWikipedia.packFor(meta) }.getOrNull()
-            }
-            // The theme song is found now, while the trailers play, so it can start with the first card.
-            val themeDeferred = async {
-                if (!ThemeSongSettings.triviaEnabled.value) return@async null
-                val meta = details()
-                withTimeoutOrNull(THEME_SONG_RESOLVE_WAIT_MS) {
-                    runCatching {
-                        ThemeSongRepository.resolve(
-                            type = metaType,
-                            title = meta?.name ?: title,
-                            releaseInfo = meta?.releaseInfo,
-                            metaId = metaId,
-                            isAnime = meta != null && com.nuvio.app.features.player.isAnimeFromGenres(
-                                genres = meta.genres,
-                                originalLanguage = meta.language,
-                                originCountries = listOfNotNull(meta.country),
-                            ),
-                        )
-                    }.getOrNull()
-                }
-            }
-            // Fanart is fetched alongside the pack, so by the time the trailers end both are ready.
-            val artworkDeferred = async {
-                // Only the trivia cards use it.
-                if (!DiscoverAiSettingsRepository.snapshot().triviaEnabled) return@async TriviaArtwork()
-                withTimeoutOrNull(TRIVIA_ARTWORK_FETCH_MS) { TriviaArtworkRepository.forTitle(metaType, metaId) }
-                    ?: TriviaArtwork()
-            }
             // `played` counts anything that played (it sizes the trivia wait); `trailersPlayed`
             // counts trailers only. They must be separate: clips used to bump the one counter, so a
             // cinema intro plus a bumper used up a trailer count of 2 before any trailer ran.
@@ -278,13 +211,7 @@ fun PrerollGate(
 
             suspend fun playTrailers() {
                 if (trailerCount > 0) {
-                    val film = details()
-                    val named = film?.prerollTrailerCandidates().orEmpty()
-                    // Names and collections miss "The Dark Knight" vs "The Batman"; the user's AI key, when on,
-                    // knows they are the same property, and also suggests films like it from other franchises
-                    // (other DC characters for Batman). Then what has already played goes to the back.
-                    val known = if (film != null) runCatching { buildTrailerLineup(film, named) }.getOrDefault(named) else named
-                    val candidates = orderByHistory(known, TrailerHistory.snapshot())
+                    val candidates = prep.trailers.await()
                     if (candidates.isEmpty()) log.i { "no trailer candidates for $metaType:$metaId" }
                     var index = 0
                     // Trailers whose best upload is soft (an old film, a direct-to-DVD title) are held
@@ -347,12 +274,12 @@ fun PrerollGate(
                 if (!control.skipAll) {
                     val outcome = withTimeoutOrNull(
                         if (played > 0) TRIVIA_WAIT_AFTER_TRAILERS_MS else TRIVIA_WAIT_ALONE_MS,
-                    ) { packDeferred.await() }
+                    ) { prep.pack.await() }
                     val aiPack = outcome?.getOrNull()
                     // The AI pack is better, but it can miss the wait; facts from the details record
                     // are instant. Only when trivia is switched on, so turning it off stays off.
                     val pack = aiPack ?: if (DiscoverAiSettingsRepository.snapshot().triviaEnabled) {
-                        withTimeoutOrNull(TRIVIA_WIKIPEDIA_WAIT_MS) { wikiDeferred.await() }?.also {
+                        withTimeoutOrNull(TRIVIA_WIKIPEDIA_WAIT_MS) { prep.wiki.await() }?.also {
                             log.i { "trivia: AI pack not ready, showing ${it.slides.size} Wikipedia slides" }
                         } ?: details()?.let(::buildMetadataTrivia)?.also {
                             log.i { "trivia: AI and Wikipedia not ready, showing ${it.slides.size} metadata slides" }
@@ -377,10 +304,10 @@ fun PrerollGate(
                     } else {
                         val done = CompletableDeferred<Unit>()
                         control.current = done
-                        triviaArtwork = withTimeoutOrNull(TRIVIA_ARTWORK_WAIT_MS) { artworkDeferred.await() }
+                        triviaArtwork = withTimeoutOrNull(TRIVIA_ARTWORK_WAIT_MS) { prep.artwork.await() }
                             ?: TriviaArtwork()
                         // Already resolved by now in nearly every case; the short wait is for the rest.
-                        val theme = withTimeoutOrNull(THEME_SONG_START_WAIT_MS) { themeDeferred.await() }
+                        val theme = withTimeoutOrNull(THEME_SONG_START_WAIT_MS) { prep.theme.await() }
                         themeSource = theme
                         PremiereOrder.drawn = true
                         triviaPack = pack
@@ -396,7 +323,7 @@ fun PrerollGate(
             // A drawn card stands in when a rating or feature-presentation clip is switched on but
             // nothing could be found for it; the other clip slots just stay quiet.
             suspend fun playClipSlot(slot: PreshowSlot) {
-                val source = withTimeoutOrNull(CLIP_RESOLVE_TIMEOUT_MS) { PreshowAssets.clipFor(slot, details()?.ageRating) }
+                val source = withTimeoutOrNull(CLIP_RESOLVE_TIMEOUT_MS) { prep.clip(slot) }
                 if (source != null) {
                     val done = CompletableDeferred<Unit>()
                     control.current = done
@@ -414,7 +341,7 @@ fun PrerollGate(
                 val region = PreshowSettings.ratingRegion.value
                 val card = when (slot) {
                     PreshowSlot.RatingCard -> normalizeCertification(details()?.ageRating, region)?.let {
-                        val advisory = withTimeoutOrNull(ADVISORY_WAIT_MS) { advisoryDeferred.await() }
+                        val advisory = withTimeoutOrNull(ADVISORY_WAIT_MS) { prep.advisory.await() }
                         PreshowCardModel.Rating(it, region, titleWithYear(title, details()?.releaseInfo), advisory, details()?.background)
                     }
                     PreshowSlot.FeaturePresentation -> PreshowCardModel.FeaturePresentation(title, details()?.background ?: details()?.poster)
@@ -471,16 +398,12 @@ fun PrerollGate(
                 }
             }
             if (identAt >= order.size) playEraIdent() // fork:era-ident
-            // coroutineScope waits for its children, so anything still fetching (a trivia pack that missed
-            // its slot, the Wikipedia fallback, artwork, the BBFC advisory) would hold the film back.
-            themeDeferred.cancel()
-            packDeferred.cancel()
-            wikiDeferred.cancel()
-            artworkDeferred.cancel()
-            advisoryDeferred.cancel()
+            // coroutineScope waits for its children, so anything still fetching would hold the film back.
+            prep.cancel()
             eraGrainJob?.cancel() // fork:era-ident
         }
         } finally {
+            prep.cancel()
             if (keepAudioAlive) PreshowAudioKeepAlive.stopAfter(KEEP_AUDIO_ALIVE_TAIL_MS)
             PremiereOrder.end()
             EraIdentGrain.active.value = false // fork:era-ident - the home hero and the next film start without grain
@@ -492,17 +415,19 @@ fun PrerollGate(
 
     val activeTrailer = shown
     val activePack = triviaPack
-    // Between items (resolving a trailer, waiting on the trivia pack, finding a clip) nothing is on
-    // screen. Past a short grace period that reads as a hang, so say what is happening.
+    // With nothing on the screen the film's art is: the curtain opens on it, so it is simply still there while the first
+    // item is found; between two items it comes back after a short grace period.
     val nothingShowing = activeTrailer == null && activePack == null && drawnCard == null &&
         eraIdent == null // fork:era-ident
     val grainOn by EraIdentGrain.active.collectAsState() // fork:era-ident
-    var showWaiting by remember(launchKey) { mutableStateOf(false) }
+    var showWaiting by remember(launchKey) { mutableStateOf(true) }
+    var first by remember(launchKey) { mutableStateOf(true) }
     LaunchedEffect(nothingShowing) {
         if (nothingShowing) {
-            delay(WAITING_INDICATOR_DELAY_MS)
+            if (!first) delay(WAITING_INDICATOR_DELAY_MS)
             showWaiting = true
         } else {
+            first = false
             showWaiting = false
         }
     }
@@ -602,7 +527,7 @@ fun PrerollGate(
             )
         }
         if (showWaiting && nothingShowing) {
-            PremiereWaiting(stringResource(Res.string.preshow_starting), stringResource(Res.string.preshow_starting_hint), Modifier.fillMaxSize())
+            PremiereHold(artUrl, stringResource(Res.string.preshow_starting_hint), fadesIn = !first, modifier = Modifier.fillMaxSize())
         }
         ThemeSongPlayer(
             source = themeSource,

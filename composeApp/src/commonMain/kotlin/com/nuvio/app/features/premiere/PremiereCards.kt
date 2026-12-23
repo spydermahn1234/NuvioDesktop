@@ -31,12 +31,15 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.features.auditorium.HallScreenArtLight
 import com.nuvio.app.features.home.fanart.FanartCutRules
 import com.nuvio.app.features.home.fanart.FanartFacts
 import com.nuvio.app.features.home.fanart.FanartInk
@@ -277,6 +280,50 @@ private fun FeatureTitle(title: String, clock: State<Long>) {
 internal const val FEATURE_HOLD_MS = 2_350L
 internal const val FEATURE_OPEN_MS = 1_200L
 
+/**
+ * Nothing is on the hall's screen yet: the film's art simply stays there. The curtain opened on this same picture, so
+ * there is no moment at which something is missing; only a longer wait darkens it and says that it can be skipped.
+ */
+@Composable
+internal fun PremiereHold(artUrl: String?, hint: String, fadesIn: Boolean, modifier: Modifier = Modifier) {
+    val clock = rememberCardClock(Unit)
+    fun longer(): Float = clock.value.eased(HOLD_QUIET_MS, HOLD_QUIET_MS + 1_200L)
+    val art = !artUrl.isNullOrBlank()
+    Box(modifier.fillMaxSize().background(Color.Black)) {
+        if (art) {
+            HallScreenArtLight(artUrl, dark = 0f) { if (fadesIn) clock.value.eased(0L, 700L) else 1f }
+            NuvioAsyncImage(
+                model = artUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (fadesIn) clock.value.eased(0L, 700L) else 1f },
+            )
+            Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black, alpha = 0.6f * longer()) }
+        }
+        PremiereCanvas {
+            Column(Modifier.fillMaxSize().graphicsLayer { alpha = longer() }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                WaitingSlashes(clock)
+                FanartText(hint, 44, FontWeight.Light, FanartInk.Light, Modifier.padding(top = 40.dp))
+            }
+        }
+    }
+}
+
+/** How long the art stands by itself before a wait is shown as one. */
+internal const val HOLD_QUIET_MS = 2_500L
+
+@Composable
+private fun WaitingSlashes(clock: State<Long>, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(190.dp, 60.dp)) {
+        for (i in 0 until 3) {
+            val p = ((clock.value - i * 180L).coerceAtLeast(0L) % 1_300L) / 1_300f
+            val x = 40f + i * 55f
+            drawPath(
+                Path().apply { moveTo(x + 16f, 0f); lineTo(x + 28f, 0f); lineTo(x - 4f, size.height); lineTo(x - 16f, size.height); close() },
+                FanartInk.Accent, alpha = 0.2f + 0.8f * (1f - kotlin.math.abs(2f * p - 1f)),
+            )
+        }
+    }
+}
+
 /** Something is being looked for: words, and three slashes that come and go. */
 @Composable
 internal fun PremiereWaiting(title: String, hint: String, modifier: Modifier = Modifier) {
@@ -284,16 +331,7 @@ internal fun PremiereWaiting(title: String, hint: String, modifier: Modifier = M
     PremiereCanvas(modifier) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             FanartText(title, 84, FontWeight.ExtraLight, FanartInk.Light, Modifier.rises(clock, 0, dy = 30f))
-            Canvas(Modifier.padding(top = 44.dp).size(190.dp, 60.dp)) {
-                for (i in 0 until 3) {
-                    val p = ((clock.value - i * 180L).coerceAtLeast(0L) % 1_300L) / 1_300f
-                    val x = 40f + i * 55f
-                    drawPath(
-                        Path().apply { moveTo(x + 16f, 0f); lineTo(x + 28f, 0f); lineTo(x - 4f, size.height); lineTo(x - 16f, size.height); close() },
-                        FanartInk.Accent, alpha = 0.2f + 0.8f * (1f - kotlin.math.abs(2f * p - 1f)),
-                    )
-                }
-            }
+            WaitingSlashes(clock, Modifier.padding(top = 44.dp))
             FanartText(hint, 38, FontWeight.Light, FanartInk.Light.copy(alpha = 0.7f), Modifier.padding(top = 44.dp).rises(clock, 200, dy = 20f))
         }
     }

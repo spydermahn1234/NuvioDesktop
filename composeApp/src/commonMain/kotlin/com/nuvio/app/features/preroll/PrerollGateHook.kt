@@ -1,6 +1,7 @@
 package com.nuvio.app.features.preroll
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,13 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
         !launch.disableProgressTracking &&
         launch.autoPlayMode != PlayerAutoPlayMode.Playlist &&
         (preshowHasAnythingToShow() || com.nuvio.app.features.preroll.eraident.EraIdentRules.wanted(com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository.state.value, launch.parentMetaType)) // fork:era-ident
+    // fork:premiere - what the pre-show needs is looked up from here on, while the hall opens and people come in.
+    val prep = remember(launchKey) { PreshowPrep(launch.parentMetaType, launch.parentMetaId, launch.title) }
+    val art = launch.background?.takeIf { it.isNotBlank() } ?: launch.poster
+    DisposableEffect(launchKey) {
+        if (eligible) prep.begin()
+        onDispose { prep.cancel() }
+    }
     // fork:auditorium - the cinema hall comes first (AuditoriumGate.kt). With "pre-show in the hall" on, this same
     // pre-show plays on the hall's screen there, and is not played again below.
     val hall = com.nuvio.app.features.auditorium.auditoriumGate(
@@ -49,6 +57,8 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
             metaId = launch.parentMetaId,
             eligible = true,
             title = launch.title,
+            prep = prep,
+            artUrl = art,
         ) {
             SideEffect { onDone() }
         }
@@ -57,6 +67,7 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
     if (hall == com.nuvio.app.features.auditorium.AuditoriumGateResult.Holding) return false
     // fork:auditorium - played (or skipped) on the hall's screen already counts as this pre-show done.
     val preshowDone = cleared || hall == com.nuvio.app.features.auditorium.AuditoriumGateResult.ClearedPreshowPlayed
+    if (preshowDone) SideEffect { prep.cancel() } // Skipped in the hall: nothing of it is wanted any more.
     if (!preshowDone) {
         PrerollGate(
             launchKey = launchKey,
@@ -64,6 +75,8 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
             metaId = launch.parentMetaId,
             eligible = true,
             title = launch.title,
+            prep = prep,
+            artUrl = art,
         ) {
             // The gate calls this once it has finished; the player takes over on the next frame.
             SideEffect { cleared = true }

@@ -144,7 +144,8 @@ internal fun rememberAuditoriumScreenLight(
                                 ScreenFrameGrabber.grab()?.let { smoother.feed(ScreenLightRules.sample(it), now) }
                             } else {
                                 ScreenFrameGrabber.reset()
-                                smoother.feed(ScreenLightRules.CardSample, now)
+                                // Between two items: the film's own colours, turned down.
+                                smoother.feed(ScreenLightRules.card(artLight, dark = 0.6f, shown = 1f), now, flashes = false)
                             }
                         }
                     } else {
