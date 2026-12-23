@@ -43,6 +43,19 @@ needs about 9 GB for one full compile; with 8 GB of memory, 5 GB of heap only th
 - Whole: add a 6 GB swap file, then Gradle with `--no-configuration-cache --max-workers=1`,
   `-Dorg.gradle.jvmargs="-Xmx9g -XX:+UseSerialGC"` and `-Pkotlin.compiler.execution.strategy=in-process`, in the background.
 
+## Merging UmbraProjects' branch into Spyder: under the hood only (Nick, Dec 23 2026)
+
+Nick wants no upstream changes to the old UI, and wants to be asked before anything that may break the fan-art look. The Dec 23
+merge (to a249124a) kept Spyder's version of these, although git counts them as merged:
+- Old screens: `HomeScreen.kt`, `HomeHeroSection.kt`, `HomeBasicTrailerOverlay.kt`, `HeroFocusSettle.kt`, `MetaDetailsScreen.kt`,
+  `HeroAmbientBackdrop.kt`, `IptvScreen.kt`, `IptvStageScreen.kt`, `SearchScreen.kt`, `StreamCard.kt`, `features/party/`; Games stays removed.
+- **Picture memory, held back until Nick has tried the look on the TV**: `ManagedBitmapPool` and smaller artwork caches
+  (9ffb600f, b6ba0416, d34ea351, 3c284bd9, 7d37189a, and `onAppBackgrounded` in 09389c9d). To take it later: apply those commits
+  with `git cherry-pick`, change every raw `coil3.compose.AsyncImage` to `NuvioAsyncImage` first (a raw one can draw a closed
+  bitmap), and count `fanartLookOn` as `focusFollowingHero` in the cache budget, or Home keeps one large picture only.
+  `ArtworkPrewarmer` must not close its bitmap without the pool.
+A later upstream commit that builds on `ManagedBitmapPool` will not compile here: take its other parts by hand.
+
 ## Roadmap: ROADMAP.md
 
 New features are planned in `ROADMAP.md` (Nov 28 2026), in order, one at a time, with each feature's suggested

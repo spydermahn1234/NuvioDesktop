@@ -980,7 +980,8 @@ const SUBTITLE_STYLE_PREDICTORS = {
   subtitleOutlineWidthDelta: (style, v) => ({ outlineWidth: clampInt((Number(style.outlineWidth) || 0) + v, 0, 6) }),
   subtitleShadowOffsetDelta: (style, v) => ({ shadowOffset: clampInt((Number(style.shadowOffset) || 0) + v, 0, 60) }),
   subtitleBlurDelta: (style, v) => ({ blur: clampInt((Number(style.blur) || 0) + v, 0, 10) }),
-  subtitleBottomOffsetDelta: (style, v) => ({ bottomOffset: clampInt((Number(style.bottomOffset) || 0) + v, 0, 200) }),
+  // Below 0 lowers subtitles to the bottom edge (SUBTITLE_BOTTOM_OFFSET_MIN in SubtitleAudioModels.kt).
+  subtitleBottomOffsetDelta: (style, v) => ({ bottomOffset: clampInt((Number(style.bottomOffset) || 0) + v, -10, 200) }),
   subtitleAssScaleDelta: (style, v) => ({ assScalePercent: clampInt((Number(style.assScalePercent) || 100) + v, 50, 250) }),
   subtitleAssStyleMode: (style, v) => {
     const mode = assStyleModes()[v];
@@ -3185,6 +3186,8 @@ const contextMenuItems = [
       { label: "Previous episode", textKey: "player_hud_previous_episode", action: "send:previousEpisode", youTube: false },
       { label: "Next episode", textKey: "player_hud_next_episode", action: "send:nextEpisode", youTube: false },
       { label: "Picture in picture", textKey: "player_hud_picture_in_picture", action: "send:pictureInPicture" },
+      // Repeats this file (mpv loop-file) and holds next-episode autoplay; until playback closes.
+      { label: "Loop", textKey: "player_hud_loop", action: "send:toggleLoop:0", toggleKey: "loopEnabled" },
     ],
   },
   {
@@ -9550,7 +9553,13 @@ segmentButtons.forEach(button => {
   });
 });
 
-const currentTimeText = () => formatTime(isScrubbing ? scrubPositionMs : state.positionMs);
+const currentTimeText = () => {
+  // The submission fields use MM:SS even when the playback clock shows hours.
+  const positionMs = isScrubbing ? scrubPositionMs : state.positionMs;
+  const total = Number.isFinite(positionMs) ? Math.max(0, Math.floor(positionMs / 1000)) : 0;
+  const minutes = Math.floor(total / 60);
+  return `${String(minutes).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+};
 
 captureStartButton.addEventListener("click", event => {
   event.stopPropagation();

@@ -142,7 +142,9 @@ import com.nuvio.app.features.streams.StreamPrefetchScope
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import com.nuvio.app.isWindows
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -973,10 +975,28 @@ private fun PlaybackSettingsSection(
         P2pSettingsRepository.ensureLoaded()
         P2pSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val availableExternalPlayers = ExternalPlayerPlatform.availablePlayers()
+    // External player discovery spawns Windows `reg.exe` queries (~3 s on first run); never block
+    // composition on the UI thread, and skip it altogether while the internal player is selected.
+    var availableExternalPlayers by remember { mutableStateOf<List<ExternalPlayerApp>>(emptyList()) }
+    var detectedDefaultExternalPlayerId by remember { mutableStateOf<String?>(null) }
+    var externalPlayersRefreshToken by remember { mutableStateOf(0) }
+    LaunchedEffect(
+        autoPlayPlayerSettings.externalPlayerEnabled,
+        showExternalPlayerAppDialog,
+        externalPlayersRefreshToken,
+    ) {
+        if (!autoPlayPlayerSettings.externalPlayerEnabled && !showExternalPlayerAppDialog) {
+            return@LaunchedEffect
+        }
+        val (players, defaultId) = withContext(Dispatchers.IO) {
+            ExternalPlayerPlatform.availablePlayers() to ExternalPlayerPlatform.defaultPlayerId()
+        }
+        availableExternalPlayers = players
+        detectedDefaultExternalPlayerId = defaultId
+    }
     // No saved choice means the default player; show which one that is.
     val effectiveExternalPlayerId = autoPlayPlayerSettings.externalPlayerId
-        ?: remember { ExternalPlayerPlatform.defaultPlayerId() }
+        ?: detectedDefaultExternalPlayerId
     val selectedExternalPlayer = availableExternalPlayers.firstOrNull {
         it.id == effectiveExternalPlayerId
     }
@@ -1126,6 +1146,9 @@ private fun PlaybackSettingsSection(
                             description = stringResource(Res.string.settings_playback_external_player_forward_subtitles_description),
                             checked = autoPlayPlayerSettings.externalPlayerForwardSubtitles,
                             isTablet = isTablet,
+                            modifier = Modifier.settingsScrollAnchor(
+                                SettingsScrollAnchor.searchKey("x-playback-external-player-forward-subtitles"),
+                            ),
                             onCheckedChange = PlayerSettingsRepository::setExternalPlayerForwardSubtitles,
                         )
                     }
@@ -1163,6 +1186,9 @@ private fun PlaybackSettingsSection(
                             description = stringResource(Res.string.settings_playback_fine_speed_increments_description),
                             checked = autoPlayPlayerSettings.desktopPlaybackSpeedFineIncrementsEnabled,
                             isTablet = isTablet,
+                            modifier = Modifier.settingsScrollAnchor(
+                                SettingsScrollAnchor.searchKey("x-playback-fine-speed-increments"),
+                            ),
                             onCheckedChange = PlayerSettingsRepository::setDesktopPlaybackSpeedFineIncrementsEnabled,
                         )
                         SettingsGroupDivider(isTablet = isTablet)
@@ -1226,6 +1252,9 @@ private fun PlaybackSettingsSection(
                             description = stringResource(Res.string.settings_playback_always_show_clock_description),
                             checked = autoPlayPlayerSettings.desktopAlwaysShowClockEnabled,
                             isTablet = isTablet,
+                            modifier = Modifier.settingsScrollAnchor(
+                                SettingsScrollAnchor.searchKey("x-playback-always-show-clock"),
+                            ),
                             onCheckedChange = PlayerSettingsRepository::setDesktopAlwaysShowClockEnabled,
                         )
                     }
@@ -1962,7 +1991,7 @@ private fun PlaybackSettingsSection(
                         title = stringResource(Res.string.settings_playback_subtitle_vertical_offset),
                         value = subtitleStyle.bottomOffset,
                         valueText = subtitleStyle.bottomOffset.toString(),
-                        valueRange = 0..200,
+                        valueRange = com.nuvio.app.features.player.SUBTITLE_BOTTOM_OFFSET_MIN..com.nuvio.app.features.player.SUBTITLE_BOTTOM_OFFSET_MAX,
                         step = 5,
                         isTablet = isTablet,
                         enabled = subtitleRenderingEnabled,
@@ -3012,12 +3041,14 @@ private fun PlaybackSettingsSection(
             selectedPlayerId = effectiveExternalPlayerId,
             onPlayerSelected = { player ->
                 if (player.isAvailable || ExternalPlayerPlatform.configurePlayer(player.id)) {
+                    externalPlayersRefreshToken++
                     PlayerSettingsRepository.setExternalPlayerId(player.id)
                     showExternalPlayerAppDialog = false
                 }
             },
             onPlayerConfigured = { player ->
                 if (ExternalPlayerPlatform.configurePlayer(player.id)) {
+                    externalPlayersRefreshToken++
                     PlayerSettingsRepository.setExternalPlayerId(player.id)
                     showExternalPlayerAppDialog = false
                 }

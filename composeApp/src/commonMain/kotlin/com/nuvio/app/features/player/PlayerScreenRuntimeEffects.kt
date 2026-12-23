@@ -68,6 +68,7 @@ import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.hasLikelyExpiringPlaybackCredentials
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.isDesktop
@@ -1868,6 +1869,10 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         )
         val nextEpisode = nextVideo?.playbackEpisodeNumber()
         nextEpisodeInfo = if (nextVideo != null && nextEpisode != null) {
+            val nextHasAired = PlayerNextEpisodeRules.hasEpisodeAired(
+                video = nextVideo,
+                allVideos = playerMetaVideos,
+            )
             NextEpisodeInfo(
                 videoId = nextVideo.id,
                 season = nextVideo.playbackSeasonNumber() ?: curSeason ?: 1,
@@ -1876,9 +1881,9 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 thumbnail = nextVideo.thumbnail,
                 overview = nextVideo.overview,
                 released = nextVideo.released,
-                hasAired = PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released),
-                unairedMessage = if (!PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released)) {
-                    "$airsPrefix ${nextVideo.released ?: tbaLabel}"
+                hasAired = nextHasAired,
+                unairedMessage = if (!nextHasAired) {
+                    "$airsPrefix ${nextVideo.released?.trim()?.takeIf { it.isNotEmpty() } ?: tbaLabel}"
                 } else null,
             )
         } else null
@@ -2168,7 +2173,9 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             // time the credits are. That is incompatible with "Apply To Next Episode": there is no
             // search to run ahead, and firing here would pop the source list over the last minute
             // of the episode. Let the end-of-file path open it instead.
+            // Loop holds the episode: mpv repeats it, so nothing should advance past it.
             val willTrigger = playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
+                !playerSettingsUiState.playerLoopSessionEnabled &&
                 !shouldOpenManualNextEpisodeSelection(
                     sourceAffinity = sourceAffinity,
                 ) &&
@@ -2452,7 +2459,7 @@ private const val PLAYLIST_PROGRESS_SAMPLE_MS = 2_000L
 internal val BingeAdvanceLog = Logger.withTag("BingeAdvance")
 private val SeekrLog = Logger.withTag("Seekr")
 
-private fun resolveAutoPlayEpisode(
+internal fun resolveAutoPlayEpisode(
     videos: List<MetaVideo>,
     currentVideoId: String?,
     parentMetaId: String?,
@@ -2461,6 +2468,8 @@ private fun resolveAutoPlayEpisode(
     mode: PlayerAutoPlayMode,
     /** Episodes autoplay passes over (skip-filler); null skips nothing. */
     isSkipped: ((MetaVideo) -> Boolean)? = null,
+    todayIsoDate: String = CurrentDateProvider.todayIsoDate(),
+    random: Random = Random.Default,
 ): MetaVideo? {
     if (mode != PlayerAutoPlayMode.RandomEpisode) {
         return PlayerNextEpisodeRules.resolveNextEpisodeSkipping(
@@ -2470,14 +2479,14 @@ private fun resolveAutoPlayEpisode(
             currentVideoId = currentVideoId,
             parentMetaId = parentMetaId,
             isSkipped = isSkipped,
+            todayIsoDate = todayIsoDate,
         )
     }
 
-    val airedEpisodes = videos
-        .filter { video ->
-            video.playbackEpisodeNumber()?.let { it > 0 } == true &&
-                PlayerNextEpisodeRules.hasEpisodeAired(video.released)
-        }
+    val airedEpisodes = PlayerNextEpisodeRules.filterAiredEpisodes(
+        videos = videos,
+        todayIsoDate = todayIsoDate,
+    ).filter { video -> video.playbackEpisodeNumber()?.let { it > 0 } == true }
     val mainSeasonEpisodes = airedEpisodes.filter { video ->
         video.playbackSeasonNumber()?.let { it > 0 } == true
     }
@@ -2491,7 +2500,7 @@ private fun resolveAutoPlayEpisode(
     )?.video
     val candidates = randomPool.filterNot { video -> video == currentVideo }.ifEmpty { randomPool }
 
-    return candidates.randomOrNull(Random.Default)
+    return candidates.randomOrNull(random)
 }
 
 internal fun PlayerScreenRuntime.removeFailedStreamFromCache() {

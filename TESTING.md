@@ -23,6 +23,13 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Upstream, under the hood (Dec 23)
+
+- [ ] (must) Open a series' page, go to another title from it, then Back: the first page is complete, with all its seasons and episodes
+- [ ] (must) Films and episodes start as before, with the right colours (HDR and RTX too), and no black screen when you pick another source in the player
+- [ ] Stay on a title on Home until its trailer plays: it starts, and a title whose trailer YouTube refuses goes back to the art
+- [ ] Use another program for two minutes, then go back to Nuvio: Home is there at once, with its picture
+
 ## Sleep check (Dec 23)
 
 - [ ] (must) Set Sleep check to 2 episodes in Settings, Playback. Start an episode, touch nothing, let the next one play to its end: "Asleep?" fills the screen and no episode starts (to be quick, go to about 5 minutes before the end first)

@@ -22,6 +22,7 @@ import com.nuvio.app.features.music.MusicPlayback
 import com.nuvio.app.features.details.HeroTrailerAudioState
 import com.nuvio.app.features.trailer.HeroTrailerMetadataService
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
+import com.nuvio.app.features.trailer.resolveNextTrailerSourceAfterError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -84,11 +85,13 @@ internal fun FanartTrailer(
     // Decided once per trailer: your music goes on playing, so the trailer over it is silent.
     var heard by remember { mutableStateOf(false) }
     var spent by remember { mutableStateOf<String?>(null) }
+    var freshSessionTried by remember { mutableStateOf(false) }
     val ended by rememberUpdatedState(onEnded)
 
     LaunchedEffect(key, on, may, input) {
         found = null
         ready = false
+        freshSessionTried = false
         if (!FanartTrailerRules.mayStart(on, may, key, spent)) return@LaunchedEffect
         val asked = subject ?: return@LaunchedEffect
         delay(maxOf(FanartTrailerRules.WAIT_MS, HomeHeroTrailerGate.startupGraceRemainingMillis()))
@@ -128,9 +131,26 @@ internal fun FanartTrailer(
             ended()
         },
         onError = {
-            val other = playing.fallback
-            if (other != null && !ready && key != null) {
-                found = key to other
+            val failed = found
+            val s = subject
+            if (!ready && failed != null && s != null) {
+                // YouTube refused it: a fresh session once, then the other streams of the same trailer. The lights stay up.
+                scope.launch {
+                    val next = resolveNextTrailerSourceAfterError(failed.second, freshSessionTried) { refused ->
+                        HeroTrailerMetadataService.replaceRefused(s.type, s.id, refused)
+                    }
+                    // A key or another title came first: nothing to start any more.
+                    if (found !== failed) return@launch
+                    if (next != null) {
+                        freshSessionTried = next.triedFreshSession
+                        found = failed.first to next.nextSource
+                    } else {
+                        fanartTrailerLog.i { "no stream left for ${failed.first}" }
+                        spent = failed.first
+                        found = null
+                        HeroTrailerMetadataService.invalidate(s.type, s.id)
+                    }
+                }
                 return@HomeHeroTrailerSurface
             }
             fanartTrailerLog.i { "trailer failed for $key" }

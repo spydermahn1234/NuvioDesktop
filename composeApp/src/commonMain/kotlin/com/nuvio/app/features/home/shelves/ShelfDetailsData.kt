@@ -138,7 +138,9 @@ internal fun rememberShelfDetailsData(type: String, id: String): ShelfDetailsDat
 
     val meta = uiState.meta?.takeIf { it.type == type && it.id == id } ?: MetaDetailsRepository.peek(type, id)
     LaunchedEffect(type, id) {
-        if (MetaDetailsRepository.peek(type, id) == null) MetaDetailsRepository.load(type, id)
+        // Also when coming back from another title: opening that one stopped this one's seasons part way, and load() goes on
+        // with them. What is known already stays on the page meanwhile.
+        if (MetaDetailsRepository.peek(type, id) == null || !MetaDetailsRepository.stateBelongsTo(type, id)) MetaDetailsRepository.load(type, id)
     }
     LaunchedEffect(meta?.id, meta?.type, progress.hasLoadedRemoteProgress) {
         val m = meta ?: return@LaunchedEffect

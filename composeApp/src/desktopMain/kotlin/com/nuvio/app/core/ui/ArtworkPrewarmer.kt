@@ -367,6 +367,7 @@ internal object ArtworkPrewarmer {
             } catch (error: Exception) {
                 null
             } ?: return
+            // The picture is not closed here (upstream does): it can be the memory cache's own, on the screen now.
             if (HeroBackdropFramer.profileInBackground(url, image) != null) {
                 framed.incrementAndGet()
                 framedReady.incrementAndGet()
@@ -426,6 +427,7 @@ internal object ArtworkPrewarmer {
                 }
             }
         } catch (error: CancellationException) {
+            if (framed.get() > 0) HeroBackdropFramer.releaseIdleModels(idleMs = 0L)
             persistFailedUrlsIfDirty()
             publish(running = false)
             // Otherwise a pass that Home restarted leaves no trace at all.
@@ -435,6 +437,7 @@ internal object ArtworkPrewarmer {
             }
             throw error
         }
+        if (framed.get() > 0) HeroBackdropFramer.releaseIdleModels(idleMs = 0L)
         persistFailedUrlsIfDirty()
         publish(running = false)
         prewarmLog.i {
