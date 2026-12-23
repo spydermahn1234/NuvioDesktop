@@ -3173,51 +3173,6 @@ const playbackSpeedMenuItems = [
   playbackSpeedMenuItem(4.0),
 ];
 
-// Player HUD UI-scale presets (-50..+50%, matching the Playback settings slider). Exposed in the
-// right-click menu for quick testing; each preset checkmarks against the live uiScalePercent and
-// the two nudge rows step by the same 5% as the slider.
-const uiScalePresetItems = [{ label: "Increase (+5%)", textKey: "player_hud_increase_5", action: "uiScaleDelta:5" },
-  { label: "Decrease (−5%)", textKey: "player_hud_decrease_5", action: "uiScaleDelta:-5" }];
-for (let pct = 50; pct >= -50; pct -= 10) {
-  uiScalePresetItems.push({
-    label: pct === 0 ? "Default (0%)" : `${pct > 0 ? "+" : ""}${pct}%`,
-    ...(pct === 0 ? { textKey: "player_hud_default_0" } : {}),
-    action: `uiScaleSet:${pct}`,
-    selectedField: "uiScalePercentValue",
-    selectedValue: String(pct),
-  });
-}
-
-// Player Controls Layout, mirrored from Settings > Playback so layouts can be compared without
-// leaving playback. Index = DesktopHudLayout.entries order; the checkmark reads the four HUD flags
-// the page already receives (hudLayoutValue below), so it tracks whichever side changed it.
-const hudLayoutItems = [
-  ["standard", "Standard", "player_hud_standard"],
-  ["legacy", "Legacy", "player_hud_legacy"],
-  ["minimal", "Minimal", "player_hud_minimal"],
-  ["ultra", "Ultra Minimal", "player_hud_ultra_minimal"],
-  ["official", "Official Nuvio", "player_hud_official_nuvio"],
-  // fork:home-style player - the Standard bar in the home screen's look (.player.home-hud).
-  ["home", "Home", "player_hud_home"],
-  // fork:fanart-look - fanart.js draws it.
-  ["fanart", "Fan-art", "player_hud_fanart"],
-].map(([value, label, textKey], index) => ({
-  label,
-  textKey,
-  action: `hudLayout:${index}`,
-  selectedField: "hudLayoutValue",
-  selectedValue: value,
-}));
-const currentHudLayoutValue = () => {
-  if (state.fanartHudEnabled) return "fanart";
-  if (state.homeHudEnabled) return "home";
-  if (state.officialHudEnabled) return "official";
-  if (state.ultraHudEnabled) return "ultra";
-  if (state.minimalHudEnabled) return "minimal";
-  if (state.legacyHudEnabled) return "legacy";
-  return "standard";
-};
-
 const CONTEXT_MENU_CHEVRON_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`;
 
 const contextMenuItems = [
@@ -3338,8 +3293,6 @@ const contextMenuItems = [
       { label: "RTX Super Resolution", textKey: "player_hud_rtx_super_resolution", action: "send:toggleRtxVsr:0", toggleKey: "rtxVsrEnabled" },
       // This session only; the saved defaults stay in Settings > Playback. Neither runs with SVP.
       { label: "MPV settings", textKey: "player_hud_advanced_mpv", dynamicKey: "mpvOptions", children: [] },
-      { label: "UI scale", textKey: "player_hud_ui_scale", children: uiScalePresetItems },
-      { label: "Controls layout", textKey: "player_hud_controls_layout", children: hudLayoutItems },
     ],
   },
   {
@@ -3415,7 +3368,6 @@ const contextMenuValue = key => {
   // that saved setting is on for live action too, where SVP only runs when forced or set to all videos.
   if (key === "svpInChain") return playbackInfo.svpInChain;
   if (key === "uiScalePercentValue") return String(Number(state.uiScalePercent) || 0);
-  if (key === "hudLayoutValue") return currentHudLayoutValue();
   if (key === "playbackSpeedValue") return parsedPlaybackSpeed().toFixed(1);
   if (key === "playbackSpeedLabel") return `${parsedPlaybackSpeed().toFixed(2).replace(/\.?0+$/, "")}x`;
   if (key === "outlineEnabled" || key === "shadowEnabled" || key === "bold" || key === "italic") {
@@ -3800,37 +3752,6 @@ const executeContextAction = action => {
     refreshContextMenuIndicators();
     window.nuvioShowPresetPill(hudText("player_hud_stream_failover", "Stream failover"), enabled ? hudText("compose_action_on", "On") : hudText("compose_action_off", "Off"));
     send("toggleStreamFailover", enabled ? 1 : 0);
-    return;
-  }
-  if (kind === "uiScaleSet" || kind === "uiScaleDelta") {
-    const current = Number(state.uiScalePercent) || 0;
-    const raw = kind === "uiScaleDelta" ? current + Number(parts.shift() || 0) : Number(parts.shift() || 0);
-    const clamped = Math.max(-50, Math.min(50, Math.round(raw / 5) * 5));
-    state = { ...state, uiScalePercent: clamped };
-    applyUserUiScale(clamped);
-    refreshContextMenuIndicators();
-    window.nuvioShowPresetPill(hudText("player_hud_ui_scale", "UI scale"), `${clamped > 0 ? "+" : ""}${clamped}%`);
-    send("setDesktopUiScalePercent", clamped);
-    return;
-  }
-  if (kind === "hudLayout") {
-    const index = Math.max(0, Math.min(hudLayoutItems.length - 1, Number(parts.shift() || 0)));
-    const value = hudLayoutItems[index].selectedValue;
-    // Flip the flags locally so the bar re-lays out this frame; the setting round-trips back
-    // through the controls payload with the same values.
-    state = {
-      ...state,
-      legacyHudEnabled: value === "legacy",
-      minimalHudEnabled: value === "minimal",
-      ultraHudEnabled: value === "ultra",
-      officialHudEnabled: value === "official",
-      homeHudEnabled: value === "home",
-      fanartHudEnabled: value === "fanart",
-    };
-    renderChrome();
-    refreshContextMenuIndicators();
-    window.nuvioShowPresetPill(hudText("player_hud_controls_layout", "Controls layout"), hudText(hudLayoutItems[index].textKey, hudLayoutItems[index].label));
-    send("selectDesktopHudLayout", index);
     return;
   }
   if (kind === "speed") {

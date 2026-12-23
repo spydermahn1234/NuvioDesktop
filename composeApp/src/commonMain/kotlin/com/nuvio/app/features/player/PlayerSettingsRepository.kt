@@ -660,8 +660,8 @@ object PlayerSettingsRepository {
         desktopUltraHudEnabled = storedUltraHud ?: false
         desktopOfficialHudEnabled = storedOfficialHud ?: false
         desktopHomeHudEnabled = storedHomeHud ?: false
-        // fork:fanart-look - the player's layout until another is picked, over one stored before it existed (Nick, Dec 23).
-        desktopFanartHudEnabled = PlayerSettingsStorage.loadDesktopFanartHudEnabled() ?: isDesktop
+        // fork:fanart-look - the only layout on the desktop, whatever was picked before (Nick, Dec 23).
+        desktopFanartHudEnabled = isDesktop
         desktopMinimalHudPillsEnabled = PlayerSettingsStorage.loadDesktopMinimalHudPillsEnabled() ?: true
         desktopDockPanelFromBarEnabled = PlayerSettingsStorage.loadDesktopDockPanelFromBarEnabled() ?: false
         desktopSeekHandleEnabled = PlayerSettingsStorage.loadDesktopSeekHandleEnabled() ?: true

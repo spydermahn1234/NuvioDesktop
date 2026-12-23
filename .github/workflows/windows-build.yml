@@ -119,6 +119,7 @@ jobs:
           --tests "com.nuvio.app.features.details.fanart.*"
           --tests "com.nuvio.app.features.search.fanart.*"
           --tests "com.nuvio.app.features.settings.FanartSettings*"
+          --tests "com.nuvio.app.features.settings.SettingsKeysRulesTest"
           --tests "com.nuvio.app.core.ui.FanartDialogs*"
           --tests "com.nuvio.app.features.iptv.FanartTv*"
           --tests "com.nuvio.app.features.watchalong.*"

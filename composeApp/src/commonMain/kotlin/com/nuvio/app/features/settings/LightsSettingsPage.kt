@@ -2,13 +2,9 @@ package com.nuvio.app.features.settings
 
 import nuvio.composeapp.generated.resources.settings_action_run
 import nuvio.composeapp.generated.resources.settings_action_load
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,9 +50,6 @@ import nuvio.composeapp.generated.resources.settings_lights_end_restore
 import nuvio.composeapp.generated.resources.settings_lights_end_turn_on
 import nuvio.composeapp.generated.resources.settings_lights_external_players
 import nuvio.composeapp.generated.resources.settings_lights_external_players_description
-import nuvio.composeapp.generated.resources.settings_lights_govee_api_key
-import nuvio.composeapp.generated.resources.settings_lights_govee_api_key_description
-import nuvio.composeapp.generated.resources.settings_lights_govee_api_key_placeholder
 import nuvio.composeapp.generated.resources.settings_lights_govee_devices
 import nuvio.composeapp.generated.resources.settings_lights_govee_devices_count
 import nuvio.composeapp.generated.resources.settings_lights_govee_devices_description
@@ -293,17 +286,9 @@ internal fun LazyListScope.lightsSettingsContent(
         ) {
             SettingsGroup(
                 isTablet = isTablet,
-                modifier = Modifier.settingsSearchAnchors("lights-govee-key", "lights-govee-devices"),
+                modifier = Modifier.settingsSearchAnchors("lights-govee-devices"),
             ) {
-                SettingsTextInputRow(
-                    title = stringResource(Res.string.settings_lights_govee_api_key),
-                    description = stringResource(Res.string.settings_lights_govee_api_key_description),
-                    value = settings.goveeApiKey,
-                    placeholder = stringResource(Res.string.settings_lights_govee_api_key_placeholder),
-                    secret = true,
-                    isTablet = isTablet,
-                    onSave = LightsSettingsRepository::setGoveeApiKey,
-                )
+                KeysLinkRow(SettingsKey.Govee, settings.goveeApiKey.isNotBlank(), isTablet)
                 SettingsGroupDivider(isTablet = isTablet)
                 GoveeDevicesRows(isTablet = isTablet, settings = settings)
             }

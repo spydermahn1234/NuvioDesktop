@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Save
@@ -60,7 +61,7 @@ internal fun LazyListScope.integrationsContent(
     onSimklClick: () -> Unit,
     onYamtrackClick: () -> Unit,
     onYouTubeAccountClick: () -> Unit,
-    onSeekrClick: () -> Unit,
+    onKeysClick: () -> Unit,
     onLightsClick: () -> Unit,
     onDiscordClick: () -> Unit,
 ) {
@@ -104,6 +105,14 @@ internal fun LazyListScope.integrationsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_settings_page_keys),
+                    description = "Every key in one place: TMDB, MDBList, AI, Fanart.tv and the rest",
+                    icon = Icons.Rounded.Key,
+                    isTablet = isTablet,
+                    onClick = onKeysClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_tmdb_enrichment),
                     description = stringResource(Res.string.settings_integrations_tmdb_description),
@@ -175,16 +184,6 @@ internal fun LazyListScope.integrationsContent(
                         icon = Icons.Rounded.Link,
                         isTablet = isTablet,
                         onClick = onYouTubeAccountClick,
-                    )
-                }
-                if (isDesktop) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_seekr),
-                        description = stringResource(Res.string.settings_integrations_seekr_description),
-                        icon = Icons.Rounded.Image,
-                        isTablet = isTablet,
-                        onClick = onSeekrClick,
                     )
                 }
                 if (isDesktop) {

@@ -88,7 +88,6 @@ object FanartSettingsRepository {
         loaded = true
         _state.value = runCatching {
             FanartRules.settings(
-                enabled = ShelfHomeStorage.getString("fanart_enabled"),
                 theme = ShelfHomeStorage.getString("fanart_theme"),
                 view = ShelfHomeStorage.getString("fanart_view"),
                 brightness = ShelfHomeStorage.getString("fanart_brightness"),
@@ -102,7 +101,6 @@ object FanartSettingsRepository {
         ensureLoaded()
     }
 
-    fun setEnabled(on: Boolean) = change("fanart_enabled", on.toString()) { it.copy(enabled = on) }
     fun setLight(on: Boolean) = change("fanart_theme", if (on) "light" else "oled") { it.copy(light = on) }
     fun setView(view: FanartView) = change("fanart_view", view.name) { it.copy(view = view) }
     fun setBrightness(percent: Int) = change("fanart_brightness", percent.toString()) { it.copy(brightness = percent) }

@@ -43,7 +43,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Theaters
-import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Notifications
@@ -82,7 +82,6 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
-import com.nuvio.app.features.home.RandomPlayGenres
 import com.nuvio.app.features.updater.AppUpdaterPlatform
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
@@ -222,7 +221,7 @@ private fun settingsSearchEntries(
     val yamtrackPage = resolve(Res.string.compose_settings_page_yamtrack)
     val youTubePage = resolve(Res.string.compose_settings_page_youtube)
     val lightsPage = resolve(Res.string.compose_settings_page_lights)
-    val seekrPage = resolve(Res.string.compose_settings_page_seekr)
+    val keysPage = resolve(Res.string.compose_settings_page_keys)
     val screensaverPage = resolve(Res.string.compose_settings_page_screensaver)
 
     val entries = mutableListOf<SettingsSearchEntry>()
@@ -422,36 +421,6 @@ private fun settingsSearchEntries(
         description = resolve(Res.string.random_play_settings_description),
         icon = Icons.Rounded.Casino,
     )
-    listOf(
-        PlaybackSearchRow("random-play-enable", resolve(Res.string.random_play_enable), resolve(Res.string.random_play_enable_description), resolve(Res.string.random_play_section_catalog)),
-        PlaybackSearchRow("random-play-include-collections", resolve(Res.string.random_play_include_collections), resolve(Res.string.random_play_include_collections_description), resolve(Res.string.random_play_section_catalog)),
-        PlaybackSearchRow("random-play-click-action", resolve(Res.string.random_play_click_action), resolve(Res.string.random_play_click_action_description), resolve(Res.string.random_play_section_catalog)),
-        PlaybackSearchRow("random-play-movie", resolve(Res.string.random_play_movie), sectionOverride = resolve(Res.string.random_play_section_types)),
-        PlaybackSearchRow("random-play-series", resolve(Res.string.random_play_series), sectionOverride = resolve(Res.string.random_play_section_types)),
-        PlaybackSearchRow("random-play-anime-movie", resolve(Res.string.random_play_anime_movie), sectionOverride = resolve(Res.string.random_play_section_types)),
-        PlaybackSearchRow("random-play-anime-series", resolve(Res.string.random_play_anime_series), sectionOverride = resolve(Res.string.random_play_section_types)),
-        PlaybackSearchRow("random-play-minimum-imdb", resolve(Res.string.random_play_minimum_imdb), resolve(Res.string.random_play_minimum_imdb_description), resolve(Res.string.random_play_section_filters)),
-    ).forEach { row ->
-        addRow(
-            page = SettingsPage.RandomPlay,
-            key = row.key,
-            title = row.title,
-            description = row.description,
-            pageLabel = randomPlayPage,
-            section = row.sectionOverride ?: randomPlayPage,
-            icon = Icons.Rounded.Casino,
-        )
-    }
-    RandomPlayGenres.forEach { genre ->
-        addRow(
-            page = SettingsPage.RandomPlay,
-            key = "random-play-genre-${genre.lowercase().replace(' ', '-')}",
-            title = genre,
-            pageLabel = randomPlayPage,
-            section = resolve(Res.string.random_play_section_genres),
-            icon = Icons.Rounded.Casino,
-        )
-    }
     addPage(
         page = SettingsPage.Discover,
         key = "discover",
@@ -1148,14 +1117,6 @@ private fun settingsSearchEntries(
     )
     addRow(
         page = SettingsPage.Appearance,
-        key = "accent-gradient-direction",
-        title = resolve(Res.string.settings_appearance_accent_gradient_direction),
-        pageLabel = layoutPage,
-        section = resolve(Res.string.settings_appearance_section_theme),
-        icon = Icons.Rounded.Palette,
-    )
-    addRow(
-        page = SettingsPage.Appearance,
         key = "amoled",
         title = resolve(Res.string.settings_appearance_amoled_black),
         description = resolve(Res.string.settings_appearance_amoled_description),
@@ -1177,15 +1138,6 @@ private fun settingsSearchEntries(
             page = SettingsPage.Appearance,
             key = "app-ui-scale",
             title = resolve(Res.string.settings_appearance_app_ui_scale),
-            pageLabel = layoutPage,
-            section = resolve(Res.string.settings_appearance_section_display),
-            icon = Icons.Rounded.Palette,
-        )
-        addRow(
-            page = SettingsPage.Appearance,
-            key = "app-ui-scale-details",
-            title = resolve(Res.string.settings_appearance_app_ui_scale_details),
-            description = resolve(Res.string.settings_appearance_app_ui_scale_details_description),
             pageLabel = layoutPage,
             section = resolve(Res.string.settings_appearance_section_display),
             icon = Icons.Rounded.Palette,
@@ -1222,24 +1174,6 @@ private fun settingsSearchEntries(
     if (isDesktop) {
         addRow(
             page = SettingsPage.Appearance,
-            key = "desktop-navigation",
-            title = resolve(Res.string.settings_appearance_desktop_navigation),
-            description = resolve(Res.string.settings_desktop_navigation_search_description),
-            pageLabel = layoutPage,
-            section = resolve(Res.string.settings_appearance_section_display),
-            icon = Icons.Rounded.Palette,
-        )
-        addRow(
-            page = SettingsPage.Appearance,
-            key = "sidebar-items",
-            title = resolve(Res.string.settings_appearance_sidebar_items),
-            description = resolve(Res.string.settings_appearance_sidebar_items_top_description),
-            pageLabel = layoutPage,
-            section = resolve(Res.string.settings_appearance_section_display),
-            icon = Icons.Rounded.Palette,
-        )
-        addRow(
-            page = SettingsPage.Appearance,
             key = "navigation-order",
             title = "Navigation order",
             description = "The order of the sidebar and top bar, and which of their optional entries show.",
@@ -1252,15 +1186,6 @@ private fun settingsSearchEntries(
             key = "desktop-discover-tab",
             title = resolve(Res.string.settings_appearance_desktop_discover_tab),
             description = resolve(Res.string.settings_appearance_desktop_discover_tab_description),
-            pageLabel = layoutPage,
-            section = resolve(Res.string.settings_appearance_section_display),
-            icon = Icons.Rounded.Palette,
-        )
-        addRow(
-            page = SettingsPage.Appearance,
-            key = "desktop-top-bar-always-visible",
-            title = resolve(Res.string.settings_appearance_desktop_top_bar_always_visible),
-            description = resolve(Res.string.settings_appearance_desktop_top_bar_always_visible_description),
             pageLabel = layoutPage,
             section = resolve(Res.string.settings_appearance_section_display),
             icon = Icons.Rounded.Palette,
@@ -1517,78 +1442,6 @@ private fun settingsSearchEntries(
     val playbackSubtitleRendering = resolve(Res.string.settings_playback_section_subtitle_rendering)
     val playbackSkipSegments = resolve(Res.string.settings_playback_section_skip_segments)
     val playbackNextEpisode = resolve(Res.string.settings_playback_section_next_episode)
-    addRow(
-        page = SettingsPage.Streams,
-        key = "stream-addon-logo",
-        title = resolve(Res.string.settings_stream_addon_logo_title),
-        description = resolve(Res.string.settings_stream_addon_logo_description),
-        pageLabel = streamsPage,
-        section = resolve(Res.string.settings_stream_display_section),
-        icon = Icons.Rounded.Style,
-    )
-    addRow(
-        page = SettingsPage.Streams,
-        key = "stream-formatter",
-        title = resolve(Res.string.settings_stream_formatter_title),
-        description = resolve(Res.string.settings_stream_formatter_description),
-        pageLabel = streamsPage,
-        section = resolve(Res.string.settings_stream_display_section),
-        icon = Icons.Rounded.Style,
-    )
-    addRow(
-        page = SettingsPage.Streams,
-        key = "debrid-template-name",
-        title = resolve(Res.string.settings_debrid_name_template),
-        description = resolve(Res.string.settings_debrid_name_template_description),
-        pageLabel = streamsPage,
-        section = resolve(Res.string.settings_stream_display_section),
-        icon = Icons.Rounded.Style,
-    )
-    addRow(
-        page = SettingsPage.Streams,
-        key = "debrid-template-description",
-        title = resolve(Res.string.settings_debrid_description_template),
-        description = resolve(Res.string.settings_debrid_description_template_description),
-        pageLabel = streamsPage,
-        section = resolve(Res.string.settings_stream_display_section),
-        icon = Icons.Rounded.Style,
-    )
-    addRow(
-        page = SettingsPage.Streams,
-        key = "stream-size-badges",
-        title = resolve(Res.string.settings_stream_size_badges_title),
-        description = resolve(Res.string.settings_stream_size_badges_description),
-        pageLabel = streamsPage,
-        section = resolve(Res.string.settings_stream_badges_section),
-        icon = Icons.Rounded.Style,
-    )
-    addRow(
-        page = SettingsPage.Streams,
-        key = "stream-badge-position",
-        title = resolve(Res.string.settings_stream_badge_position_title),
-        description = resolve(Res.string.settings_stream_badge_position_description),
-        pageLabel = streamsPage,
-        section = resolve(Res.string.settings_stream_badges_section),
-        icon = Icons.Rounded.Style,
-    )
-    addRow(
-        page = SettingsPage.Streams,
-        key = "stream-badge-urls",
-        title = resolve(Res.string.settings_stream_badge_urls_title),
-        description = resolve(Res.string.settings_stream_badge_urls_search_description),
-        pageLabel = streamsPage,
-        section = resolve(Res.string.settings_stream_badges_section),
-        icon = Icons.Rounded.Style,
-    )
-    addRow(
-        page = SettingsPage.Streams,
-        key = "stream-badges-in-player",
-        title = resolve(Res.string.settings_stream_badges_in_player_title),
-        description = resolve(Res.string.settings_stream_badges_in_player_description),
-        pageLabel = streamsPage,
-        section = resolve(Res.string.settings_stream_badges_section),
-        icon = Icons.Rounded.Style,
-    )
 
     listOf(
         PlaybackSearchRow("stream-scoring-enabled", resolve(Res.string.settings_stream_scoring_enabled_title), resolve(Res.string.settings_stream_scoring_enabled_desc)),
@@ -1654,7 +1507,6 @@ private fun settingsSearchEntries(
         PlaybackSearchRow("games-backdrop-style", resolve(Res.string.settings_games_backdrop_style), resolve(Res.string.settings_games_backdrop_style_description), resolve(Res.string.settings_games_section_presentation)),
         PlaybackSearchRow("games-close-after-launch", resolve(Res.string.settings_games_close_after_launch), resolve(Res.string.settings_games_close_after_launch_description), resolve(Res.string.settings_games_section_launching)),
         PlaybackSearchRow("games-rows", resolve(Res.string.settings_games_section_rows), resolve(Res.string.settings_games_rows_description), resolve(Res.string.settings_games_section_rows)),
-        PlaybackSearchRow("games-steamgriddb-key", resolve(Res.string.settings_games_steamgriddb_key), resolve(Res.string.settings_games_steamgriddb_key_description), resolve(Res.string.settings_games_section_artwork)),
     ).forEach { row ->
         addRow(
             page = SettingsPage.Games,
@@ -1718,18 +1570,6 @@ private fun settingsSearchEntries(
                 resolve(Res.string.settings_playback_mouse_move_reveals_controls),
                 resolve(Res.string.settings_playback_mouse_move_reveals_controls_description),
                 anchor = SettingsScrollAnchor.MouseMove,
-            ) else null,
-            if (isDesktop) PlaybackSearchRow(
-                "source-notch",
-                resolve(Res.string.settings_playback_source_notch),
-                resolve(Res.string.settings_playback_source_notch_description),
-                anchor = SettingsScrollAnchor.SourceNotch,
-            ) else null,
-            if (isDesktop) PlaybackSearchRow(
-                "source-notch-hover",
-                resolve(Res.string.settings_playback_source_notch_hover),
-                resolve(Res.string.settings_playback_source_notch_hover_description),
-                anchor = SettingsScrollAnchor.SourceNotchHover,
             ) else null,
             if (isDesktop) PlaybackSearchRow(
                 "notification-position",
@@ -2191,11 +2031,6 @@ private fun settingsSearchEntries(
                 resolve(Res.string.settings_continue_watching_click_action_title),
                 resolve(Res.string.settings_continue_watching_click_action_description),
             ),
-            PlaybackSearchRow(
-                "source-shortcut",
-                resolve(Res.string.settings_continue_watching_source_shortcut_title),
-                resolve(Res.string.settings_continue_watching_source_shortcut_description),
-            ),
         ),
     )
     addContinueWatchingRows(
@@ -2235,13 +2070,11 @@ private fun settingsSearchEntries(
                 resolve(Res.string.settings_continue_watching_show_title),
                 resolve(Res.string.settings_continue_watching_show_description),
             ),
-            PlaybackSearchRow("episode-thumbnails", resolve(Res.string.settings_continue_watching_use_episode_thumbnails_title), resolve(Res.string.settings_continue_watching_use_episode_thumbnails_description)),
             PlaybackSearchRow("up-next", resolve(Res.string.settings_continue_watching_up_next_title), resolve(Res.string.settings_continue_watching_up_next_description)),
             PlaybackSearchRow("separate-next-up", resolve(Res.string.settings_continue_watching_separate_next_up_title), resolve(Res.string.settings_continue_watching_separate_next_up_description)),
             PlaybackSearchRow("separate-upcoming", resolve(Res.string.settings_continue_watching_separate_upcoming_title), resolve(Res.string.settings_continue_watching_separate_upcoming_description)),
             PlaybackSearchRow("unaired-next-up", resolve(Res.string.settings_continue_watching_show_unaired_next_up_title), resolve(Res.string.settings_continue_watching_show_unaired_next_up_description)),
             PlaybackSearchRow("relative-countdown", resolve(Res.string.settings_continue_watching_relative_countdown_title), resolve(Res.string.settings_continue_watching_relative_countdown_description)),
-            PlaybackSearchRow("blur-next-up", resolve(Res.string.settings_continue_watching_blur_next_up_title), resolve(Res.string.settings_continue_watching_blur_next_up_description)),
         ),
     )
     addContinueWatchingRows(
@@ -2312,58 +2145,17 @@ private fun settingsSearchEntries(
         )
     }
 
-    val homeLayoutSection = resolve(Res.string.settings_homescreen_section_hero)
     listOf(
-        PlaybackSearchRow("home-hero", resolve(Res.string.settings_homescreen_show_hero), resolve(Res.string.settings_homescreen_show_hero_description)),
-        PlaybackSearchRow("home-hero-badge-count", resolve(Res.string.settings_home_hero_badge_count), resolve(Res.string.settings_search_choose_how_many_hero_badges_are), anchor = SettingsScrollAnchor.HeroBadgeCount),
-        PlaybackSearchRow("home-hero-badge-position", resolve(Res.string.settings_home_hero_badge_position), resolve(Res.string.settings_search_choose_where_hero_badges_appear), anchor = SettingsScrollAnchor.HeroBadgePosition),
-        PlaybackSearchRow("home-hero-badge-size", resolve(Res.string.settings_home_hero_badge_size), resolve(Res.string.settings_search_scale_badges_for_desktop_or_tv), anchor = SettingsScrollAnchor.HeroBadgeSize),
-        PlaybackSearchRow("home-hero-badge-priority", resolve(Res.string.settings_home_hero_info_priority), resolve(Res.string.settings_home_hero_info_priority_description), anchor = SettingsScrollAnchor.HeroBadgePriority),
-        PlaybackSearchRow("home-hero-release-status", resolve(Res.string.settings_home_release_status_unavailable_only), resolve(Res.string.settings_home_release_status_unavailable_only_description), anchor = SettingsScrollAnchor.HeroReleaseStatus),
         PlaybackSearchRow("home-hide-unreleased", resolve(Res.string.layout_hide_unreleased), resolve(Res.string.layout_hide_unreleased_sub)),
         PlaybackSearchRow("home-hide-watched", resolve(Res.string.layout_hide_watched), resolve(Res.string.layout_hide_watched_sub)),
-        PlaybackSearchRow("home-hide-catalog-underline", resolve(Res.string.settings_homescreen_hide_catalog_underline), resolve(Res.string.settings_homescreen_hide_catalog_underline_description)),
-        PlaybackSearchRow("home-row-shuffle", resolve(Res.string.settings_homescreen_row_shuffle), resolve(Res.string.settings_homescreen_row_shuffle_description)),
-        PlaybackSearchRow("home-display-mode", resolve(Res.string.settings_home_display_mode), resolve(Res.string.settings_search_basic_adaptive_adaptive_ambient_or_tv), anchor = SettingsScrollAnchor.DisplayMode),
-        PlaybackSearchRow("home-hero-trailer", resolve(Res.string.settings_playback_hero_tv_trailer), resolve(Res.string.settings_playback_hero_tv_trailer_description), anchor = SettingsScrollAnchor.AutoPlayTrailer),
-        PlaybackSearchRow("home-hero-trailer-delay", resolve(Res.string.settings_playback_hero_tv_trailer_delay), resolve(Res.string.settings_search_delay_before_focused_hero_trailers_start), anchor = SettingsScrollAnchor.TrailerDelay),
-        PlaybackSearchRow("home-hero-trailer-sound", resolve(Res.string.settings_playback_hero_tv_trailer_sound), resolve(Res.string.settings_playback_hero_tv_trailer_sound_description), anchor = SettingsScrollAnchor.TrailerSound),
-        PlaybackSearchRow("home-hero-trailer-search", resolve(Res.string.settings_home_search_trailers), resolve(Res.string.settings_home_search_trailers_description), anchor = SettingsScrollAnchor.TrailerSearch),
-        PlaybackSearchRow("home-adaptive-hero-auto-framing", resolve(Res.string.settings_home_backdrop_auto_framing), resolve(Res.string.settings_home_backdrop_auto_framing_description)),
-        PlaybackSearchRow("home-adaptive-hero-position", resolve(Res.string.settings_home_backdrop_vertical_position), resolve(Res.string.settings_search_manually_tune_how_adaptive_hero_backdrops), anchor = SettingsScrollAnchor.AdaptiveHeroPosition),
-        PlaybackSearchRow("home-adaptive-hero-height", resolve(Res.string.settings_home_hero_height), resolve(Res.string.settings_home_hero_height_description), anchor = SettingsScrollAnchor.AdaptiveHeroHeight),
-        PlaybackSearchRow("home-adaptive-ambient-background", resolve(Res.string.settings_home_adaptive_ambient_background), resolve(Res.string.settings_home_adaptive_ambient_background_description)),
-        PlaybackSearchRow("home-adaptive-full-backdrop", resolve(Res.string.settings_home_tv_full_backdrop), resolve(Res.string.settings_home_adaptive_full_backdrop_description)),
-        PlaybackSearchRow("home-adaptive-source-picker", resolve(Res.string.settings_home_adaptive_source_picker), resolve(Res.string.settings_home_adaptive_source_picker_hero_description)),
-        PlaybackSearchRow("home-smooth-scrolling", resolve(Res.string.settings_home_wheel_scrolling), resolve(Res.string.settings_home_wheel_snap_description)),
-        PlaybackSearchRow("home-hover-preview", resolve(Res.string.settings_home_hover_preview), resolve(Res.string.settings_home_hover_preview_description)),
-        PlaybackSearchRow("home-hover-preview-trailer", resolve(Res.string.settings_home_hover_preview_trailer), resolve(Res.string.settings_home_hover_preview_trailer_description)),
-        PlaybackSearchRow("home-catalog-see-more", resolve(Res.string.settings_home_see_more_arrows), resolve(Res.string.settings_home_see_more_arrows_description)),
-        PlaybackSearchRow("home-catalog-row-numbers", resolve(Res.string.settings_home_number_catalog_rows), resolve(Res.string.settings_search_append_each_rows_position_to_its)),
-        PlaybackSearchRow("home-shelf-home", resolve(Res.string.settings_home_shelf_home), resolve(Res.string.settings_home_shelf_home_description)), // fork:shelf-home
-        PlaybackSearchRow("home-look-everywhere", resolve(Res.string.settings_home_look_everywhere), resolve(Res.string.settings_home_look_everywhere_description)), // fork:home-style
-        PlaybackSearchRow("home-fanart-look", resolve(Res.string.settings_home_fanart_look), resolve(Res.string.settings_home_fanart_look_description)), // fork:fanart-look
         PlaybackSearchRow("home-fanart-theme", resolve(Res.string.settings_home_fanart_theme), resolve(Res.string.settings_home_fanart_theme_description)), // fork:fanart-look
         PlaybackSearchRow("home-fanart-view", resolve(Res.string.settings_home_fanart_view), resolve(Res.string.settings_home_fanart_view_description)), // fork:fanart-look
         PlaybackSearchRow("home-fanart-brightness", resolve(Res.string.settings_home_fanart_brightness), resolve(Res.string.settings_home_fanart_brightness_description)), // fork:fanart-look
-        PlaybackSearchRow("home-shelf-home-look", resolve(Res.string.settings_home_shelf_home_look), resolve(Res.string.settings_home_shelf_home_look_description)), // fork:shelf-home
         PlaybackSearchRow("home-shelf-textless-art", resolve(Res.string.settings_home_shelf_textless_art), resolve(Res.string.settings_home_shelf_textless_art_description)), // fork:shelf-home
-        PlaybackSearchRow("home-shelf-art-accent", resolve(Res.string.settings_home_shelf_art_accent), resolve(Res.string.settings_home_shelf_art_accent_description)), // fork:shelf-home
         PlaybackSearchRow("home-shelf-evening", resolve(Res.string.settings_home_shelf_evening), resolve(Res.string.settings_home_shelf_evening_description)), // fork:shelf-home
         PlaybackSearchRow("home-shelf-evening-start", resolve(Res.string.settings_home_shelf_evening_start), resolve(Res.string.settings_home_shelf_evening_start_description)), // fork:shelf-home
         PlaybackSearchRow("home-shelf-trailers", resolve(Res.string.settings_home_shelf_trailers), resolve(Res.string.settings_home_shelf_trailers_description)), // fork:shelf-home
         PlaybackSearchRow("home-shelf-theme-tunes", resolve(Res.string.settings_home_shelf_theme_tunes), resolve(Res.string.settings_home_shelf_theme_tunes_description)), // fork:shelf-home
-        PlaybackSearchRow("home-shelf-live-preview", resolve(Res.string.settings_home_shelf_live_preview), resolve(Res.string.settings_home_shelf_live_preview_description)), // fork:shelf-home live-tv
-        PlaybackSearchRow("home-collection-gifs-on-focus", resolve(Res.string.settings_search_animate_collection_gifs_on_focus_only), resolve(Res.string.settings_search_collection_gifs_play_only_on_the)),
-        PlaybackSearchRow("home-catalog-provider-tag", resolve(Res.string.settings_home_catalog_provider_tag), resolve(Res.string.settings_search_tag_each_catalog_row_with_the)),
-        PlaybackSearchRow("hero-backdrop-crossfade", resolve(Res.string.settings_hero_backdrop_crossfade), resolve(Res.string.settings_search_how_long_the_hero_backdrop_takes)),
-        PlaybackSearchRow("home-tv-row-transition", resolve(Res.string.settings_home_tv_row_transition), resolve(Res.string.settings_search_cut_cross_fade_or_cross_fade)),
-        PlaybackSearchRow("home-tv-full-backdrop", resolve(Res.string.settings_home_tv_full_backdrop), resolve(Res.string.settings_search_extend_the_tv_mode_backdrop_to)),
-        PlaybackSearchRow("home-tv-ambient-background", resolve(Res.string.settings_home_tv_ambient_background), resolve(Res.string.settings_search_tint_the_tv_mode_screen_with)),
-        PlaybackSearchRow("home-tv-two-rows", resolve(Res.string.settings_home_tv_two_rows), resolve(Res.string.settings_home_tv_two_rows_description)),
-        PlaybackSearchRow("home-tv-row-dots", resolve(Res.string.settings_home_row_jump_dots), resolve(Res.string.settings_search_click_a_dot_beside_the_tv)),
-        PlaybackSearchRow("home-tv-row-dots-anchor", resolve(Res.string.settings_home_row_jump_dot_position), resolve(Res.string.settings_search_put_the_tv_mode_jump_dots)),
-        PlaybackSearchRow("home-hero-sources", resolve(Res.string.settings_homescreen_section_hero_sources)),
         PlaybackSearchRow("home-catalogs", resolve(Res.string.settings_homescreen_section_catalogs)),
     ).forEach { row ->
         addRow(
@@ -2372,7 +2164,7 @@ private fun settingsSearchEntries(
             title = row.title,
             description = row.description,
             pageLabel = homeLayoutPage,
-            section = homeLayoutSection,
+            section = if (row.key.startsWith("home-hide") || row.key.startsWith("home-shelf-evening")) HOME_SECTION_ROWS else HOME_SECTION_LOOK,
             icon = Icons.Rounded.Home,
             anchor = row.anchor,
         )
@@ -2399,27 +2191,13 @@ private fun settingsSearchEntries(
     val detailAppearanceSection = if (isDesktop) detailPage else resolve(Res.string.settings_meta_section_appearance)
     val detailPageLabel = if (isDesktop) layoutPage else detailPage
     listOf(
-        PlaybackSearchRow("meta-dominant-background", resolve(Res.string.settings_meta_background_title), resolve(Res.string.settings_meta_background_description)),
-        PlaybackSearchRow("meta-hero-trailer-playback", resolve(Res.string.settings_meta_hero_trailer_playback), resolve(Res.string.settings_meta_hero_trailer_playback_description)),
-        PlaybackSearchRow("meta-hero-trailer-delay", resolve(Res.string.settings_playback_hero_tv_trailer_delay)),
-        PlaybackSearchRow("meta-hero-trailer-sound", resolve(Res.string.settings_meta_hero_trailer_sound), resolve(Res.string.settings_meta_hero_trailer_sound_description)),
-        PlaybackSearchRow("meta-hero-trailer-background", resolve(Res.string.settings_meta_hero_trailer_background), resolve(Res.string.settings_meta_hero_trailer_background_description)),
         PlaybackSearchRow("meta-discovery-badges", resolve(Res.string.settings_meta_discovery_badges), resolve(Res.string.settings_meta_discovery_badges_description)),
-        PlaybackSearchRow("meta-blur-episodes", resolve(Res.string.settings_meta_blur_unwatched_episodes), resolve(Res.string.settings_meta_blur_unwatched_episodes_description)),
         PlaybackSearchRow("meta-episode-ratings", resolve(Res.string.settings_meta_episode_ratings), resolve(Res.string.settings_meta_episode_ratings_description)),
-        PlaybackSearchRow("meta-overall-ratings", resolve(Res.string.settings_meta_overall_ratings), resolve(Res.string.settings_meta_overall_ratings_description)),
         PlaybackSearchRow("meta-same-cast-label", SAME_CAST_LABEL_TITLE, SAME_CAST_LABEL_DESCRIPTION),
-        PlaybackSearchRow("meta-cast-episode-counts", resolve(Res.string.settings_meta_cast_episode_counts), resolve(Res.string.settings_meta_cast_episode_counts_description)),
-        PlaybackSearchRow("meta-actions", resolve(Res.string.settings_meta_actions), resolve(Res.string.settings_meta_actions_description)),
-        PlaybackSearchRow("meta-overview", resolve(Res.string.settings_meta_overview), resolve(Res.string.settings_meta_overview_description)),
-        PlaybackSearchRow("meta-production", resolve(Res.string.settings_meta_production), resolve(Res.string.settings_meta_production_description)),
         PlaybackSearchRow("meta-cast", resolve(Res.string.settings_meta_cast), resolve(Res.string.settings_meta_cast_description)),
         PlaybackSearchRow("meta-comments", resolve(Res.string.settings_meta_comments), resolve(Res.string.settings_meta_comments_description)),
         PlaybackSearchRow("meta-trailers", resolve(Res.string.settings_meta_trailers), resolve(Res.string.settings_meta_trailers_description)),
         PlaybackSearchRow("meta-episodes", resolve(Res.string.settings_meta_episodes), resolve(Res.string.settings_meta_episodes_description)),
-        PlaybackSearchRow("meta-details", resolve(Res.string.settings_meta_details), resolve(Res.string.settings_meta_details_description)),
-        PlaybackSearchRow("meta-collection", resolve(Res.string.settings_meta_collection), resolve(Res.string.settings_meta_collection_description)),
-        PlaybackSearchRow("meta-more-like-this", resolve(Res.string.settings_meta_more_like_this), resolve(Res.string.settings_meta_more_like_this_description)),
     ).forEach { row ->
         addRow(
             page = SettingsPage.MetaScreen,
@@ -2432,6 +2210,26 @@ private fun settingsSearchEntries(
         )
     }
 
+    addPage(
+        page = SettingsPage.Keys,
+        key = "keys",
+        title = keysPage,
+        description = "Every API key in one place",
+        category = generalCategory,
+        icon = Icons.Rounded.Key,
+    )
+    SettingsKey.entries.forEach { key ->
+        addRow(
+            page = SettingsPage.Keys,
+            key = key.anchor,
+            title = "${key.title} API key",
+            description = key.about,
+            pageLabel = keysPage,
+            section = keysPage,
+            category = generalCategory,
+            icon = Icons.Rounded.Key,
+        )
+    }
     addPage(
         page = SettingsPage.TmdbEnrichment,
         key = "tmdb",
@@ -2470,7 +2268,6 @@ private fun settingsSearchEntries(
     val tmdbModulesSection = resolve(Res.string.settings_tmdb_section_modules)
     listOf(
         PlaybackSearchRow("tmdb-enable", resolve(Res.string.settings_tmdb_enable_enrichment), resolve(Res.string.settings_tmdb_enable_enrichment_description), resolve(Res.string.settings_tmdb_section_title)),
-        PlaybackSearchRow("tmdb-api-key", resolve(Res.string.settings_tmdb_personal_api_key), "", resolve(Res.string.settings_tmdb_section_title)),
         PlaybackSearchRow("tvdb-api-key", resolve(Res.string.settings_licenses_attributions_tvdb_title), resolve(Res.string.settings_licenses_attributions_tvdb_body), resolve(Res.string.settings_tmdb_artwork_catalogs_section), anchor = SettingsScrollAnchor.TvdbApiKey),
         PlaybackSearchRow("tmdb-hero-images", resolve(Res.string.settings_search_hero_backdrop_logo), resolve(Res.string.settings_search_choose_addon_artwork_tmdb_artwork_or), resolve(Res.string.settings_tmdb_artwork_catalogs_section), anchor = SettingsScrollAnchor.TmdbHeroImages),
         PlaybackSearchRow("tmdb-language", resolve(Res.string.settings_tmdb_preferred_language), resolve(Res.string.settings_tmdb_preferred_language_description), resolve(Res.string.settings_tmdb_section_title)),
@@ -2502,7 +2299,6 @@ private fun settingsSearchEntries(
         PlaybackSearchRow("mdb-enable", resolve(Res.string.settings_mdb_enable_ratings), resolve(Res.string.settings_mdb_enable_ratings_description), resolve(Res.string.settings_mdb_section_title)),
         // Only shown with MDBList tracking connected; the fallback lands on the enable switches.
         PlaybackSearchRow("mdb-library-lists", resolve(Res.string.settings_mdb_section_library_lists), resolve(Res.string.settings_mdb_section_library_lists_description), resolve(Res.string.settings_mdb_section_library_lists), fallbackAnchor = SettingsScrollAnchor.searchKey("mdb-enable")),
-        PlaybackSearchRow("mdb-api-key", resolve(Res.string.settings_mdb_api_key_title), resolve(Res.string.settings_mdb_api_key_description), resolve(Res.string.settings_mdb_section_title)),
         PlaybackSearchRow("mdb-imdb", resolve(Res.string.source_imdb), "", resolve(Res.string.settings_mdb_section_rating_providers)),
         PlaybackSearchRow("mdb-tmdb", resolve(Res.string.source_tmdb), "", resolve(Res.string.settings_mdb_section_rating_providers)),
         PlaybackSearchRow("mdb-tomatoes", resolve(Res.string.source_rotten_tomatoes), "", resolve(Res.string.settings_mdb_section_rating_providers)),
@@ -2922,18 +2718,6 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("music-show-tab", resolve(Res.string.settings_music_show_tab), resolve(Res.string.settings_music_show_tab_description), resolve(Res.string.settings_music_section_general)),
             PlaybackSearchRow("music-reduced-motion", resolve(Res.string.settings_music_reduced_motion), resolve(Res.string.settings_music_reduced_motion_description), resolve(Res.string.settings_music_section_general)),
             PlaybackSearchRow("music-album-notes", resolve(Res.string.settings_music_album_notes), resolve(Res.string.settings_music_album_notes_description), resolve(Res.string.settings_music_section_general)),
-            PlaybackSearchRow("music-album-lenses", resolve(Res.string.settings_music_album_lenses), resolve(Res.string.settings_music_album_lenses_description), resolve(Res.string.settings_music_section_general)),
-            PlaybackSearchRow("music-artist-stage", resolve(Res.string.settings_music_artist_stage), resolve(Res.string.settings_music_artist_stage_description), resolve(Res.string.settings_music_section_general)),
-            PlaybackSearchRow("music-home", resolve(Res.string.settings_music_home), resolve(Res.string.settings_music_home_description), resolve(Res.string.settings_music_section_general)),
-            PlaybackSearchRow("music-view-shelf", resolve(Res.string.settings_music_view_shelf), resolve(Res.string.settings_music_view_shelf_description), resolve(Res.string.settings_music_section_views)),
-            PlaybackSearchRow("music-view-crates", resolve(Res.string.settings_music_view_crates), resolve(Res.string.settings_music_view_crates_description), resolve(Res.string.settings_music_section_views)),
-            PlaybackSearchRow("music-view-constellation", resolve(Res.string.settings_music_view_constellation), resolve(Res.string.settings_music_view_constellation_description), resolve(Res.string.settings_music_section_views)),
-            PlaybackSearchRow("music-view-eras", resolve(Res.string.settings_music_view_eras), resolve(Res.string.settings_music_view_eras_description), resolve(Res.string.settings_music_section_views)),
-            PlaybackSearchRow("music-view-playlists", resolve(Res.string.settings_music_view_playlists), resolve(Res.string.settings_music_view_playlists_description), resolve(Res.string.settings_music_section_views)),
-            PlaybackSearchRow("music-fanart-key", resolve(Res.string.settings_music_fanart_key), resolve(Res.string.settings_music_fanart_key_description), resolve(Res.string.settings_music_section_sources)),
-            PlaybackSearchRow("music-lastfm-key", resolve(Res.string.settings_music_lastfm_key), resolve(Res.string.settings_music_lastfm_key_description), resolve(Res.string.settings_music_section_sources)),
-            PlaybackSearchRow("music-gemini-key", resolve(Res.string.settings_music_gemini_key), resolve(Res.string.settings_music_gemini_key_description), resolve(Res.string.settings_music_section_sources)),
-            PlaybackSearchRow("music-audiodb-key", resolve(Res.string.settings_music_audiodb_key), resolve(Res.string.settings_music_audiodb_key_description), resolve(Res.string.settings_music_section_sources)),
             PlaybackSearchRow("music-where-next", resolve(Res.string.settings_music_where_next), resolve(Res.string.settings_music_where_next_description), resolve(Res.string.settings_music_section_sources)),
             PlaybackSearchRow("music-mb-offline", resolve(Res.string.settings_music_mb_offline), resolve(Res.string.settings_music_mb_offline_absent), resolve(Res.string.settings_music_section_sources)),
             PlaybackSearchRow("music-lyrics-unison", resolve(Res.string.settings_music_lyrics_unison), resolve(Res.string.settings_music_lyrics_unison_description), resolve(Res.string.settings_music_section_lyrics)),
@@ -2963,25 +2747,6 @@ private fun settingsSearchEntries(
             )
         }
 
-        addPage(
-            page = SettingsPage.Seekr,
-            key = "seekr",
-            title = seekrPage,
-            description = resolve(Res.string.settings_integrations_seekr_description),
-            category = generalCategory,
-            icon = Icons.Rounded.Image,
-        )
-        addRow(
-            page = SettingsPage.Seekr,
-            key = "seekr-key",
-            title = resolve(Res.string.settings_seekr_api_key),
-            description = resolve(Res.string.settings_seekr_api_key_description),
-            pageLabel = seekrPage,
-            section = resolve(Res.string.settings_seekr_section_title),
-            category = generalCategory,
-            icon = Icons.Rounded.Image,
-        )
-
         val lightsSection = resolve(Res.string.settings_lights_section_title)
         val goveeSection = resolve(Res.string.settings_lights_section_govee)
         val webhooksSection = resolve(Res.string.settings_lights_section_webhooks)
@@ -3002,7 +2767,6 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("lights-external", resolve(Res.string.settings_lights_external_players), resolve(Res.string.settings_lights_external_players_description), lightsSection),
             PlaybackSearchRow("lights-schedule", resolve(Res.string.settings_lights_schedule), resolve(Res.string.settings_lights_schedule_description), lightsSection),
             PlaybackSearchRow("lights-test", resolve(Res.string.settings_lights_test), resolve(Res.string.settings_lights_test_idle), lightsSection),
-            PlaybackSearchRow("lights-govee-key", resolve(Res.string.settings_lights_govee_api_key), resolve(Res.string.settings_lights_govee_api_key_description), goveeSection),
             PlaybackSearchRow("lights-govee-devices", resolve(Res.string.settings_lights_govee_devices), resolve(Res.string.settings_lights_govee_devices_description), goveeSection),
             PlaybackSearchRow("lights-webhook-method", resolve(Res.string.settings_lights_webhook_method), resolve(Res.string.settings_lights_webhook_method_description), webhooksSection),
             PlaybackSearchRow("lights-webhook-urls", webhooksSection, resolve(Res.string.settings_lights_webhooks_description), webhooksSection),
@@ -3070,7 +2834,6 @@ private fun settingsSearchEntries(
             add(SettingsPage.VoiceControl)
             add(SettingsPage.Preshow)
             add(SettingsPage.Music)
-            add(SettingsPage.Seekr)
             add(SettingsPage.Lights)
             add(SettingsPage.DiscordPresence)
             add(SettingsPage.YouTubeAccount)

@@ -13,7 +13,6 @@ import com.nuvio.app.core.perf.PerfTelemetry
 import com.nuvio.app.features.library.LibraryQuickAccess
 import com.nuvio.app.core.build.AppFeaturePolicy
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +84,6 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.ViewColumn
 import androidx.compose.material.icons.rounded.WidthFull
@@ -100,7 +98,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -112,9 +109,6 @@ import com.nuvio.app.core.ui.arrowFocusDirection
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.node.requireLayoutCoordinates
@@ -182,7 +176,6 @@ import com.nuvio.app.features.discord.DiscordPresenceSettingsRepository
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.downloads.DownloadsUiState
-import com.nuvio.app.features.home.HeroBadgePlacement
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsUiState
@@ -209,7 +202,6 @@ import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.simkl.SimklAuthRepository
 import com.nuvio.app.features.simkl.SimklAuthUiState
-import com.nuvio.app.features.simkl.SimklConnectionMode
 import com.nuvio.app.features.simkl.SimklSettingsRepository
 import com.nuvio.app.features.simkl.SimklSettingsUiState
 import com.nuvio.app.features.yamtrack.YamtrackSettings
@@ -218,7 +210,6 @@ import com.nuvio.app.features.lights.LightsSettings
 import com.nuvio.app.features.lights.LightsSettingsRepository
 import com.nuvio.app.features.trakt.TraktAuthUiState
 import com.nuvio.app.features.trakt.TraktAuthRepository
-import com.nuvio.app.features.trakt.TraktConnectionMode
 import com.nuvio.app.features.trakt.TraktCommentsSettings
 import com.nuvio.app.features.trakt.TraktSettingsRepository
 import com.nuvio.app.features.trakt.TraktSettingsUiState
@@ -243,22 +234,14 @@ import nuvio.composeapp.generated.resources.compose_settings_page_account
 import nuvio.composeapp.generated.resources.compose_settings_page_addons
 import nuvio.composeapp.generated.resources.compose_settings_page_advanced
 import nuvio.composeapp.generated.resources.compose_settings_page_appearance
-import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
-import nuvio.composeapp.generated.resources.compose_settings_page_debrid
 import nuvio.composeapp.generated.resources.compose_settings_page_games
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
 import nuvio.composeapp.generated.resources.compose_settings_page_integrations
 import nuvio.composeapp.generated.resources.compose_settings_page_keyboard_shortcuts
 import nuvio.composeapp.generated.resources.compose_settings_page_licenses_attributions
-import nuvio.composeapp.generated.resources.compose_settings_page_mdblist_ratings
 import nuvio.composeapp.generated.resources.compose_settings_page_meta_screen
-import nuvio.composeapp.generated.resources.compose_settings_page_notifications
-import nuvio.composeapp.generated.resources.compose_settings_page_root
 import nuvio.composeapp.generated.resources.compose_settings_page_streams
 import nuvio.composeapp.generated.resources.compose_settings_page_local_library
-import nuvio.composeapp.generated.resources.compose_settings_page_simkl
-import nuvio.composeapp.generated.resources.compose_settings_page_tmdb_enrichment
-import nuvio.composeapp.generated.resources.compose_settings_page_trakt
 import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
 import nuvio.composeapp.generated.resources.compose_settings_page_video_audio
@@ -272,7 +255,6 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import com.nuvio.app.core.i18n.localizedString
 
 /**
  * The settings page last shown, so `(PerfScreen)` can name it when the Settings tab is re-entered
@@ -793,200 +775,183 @@ fun SettingsScreen(
             currentPage = dest.name
         }
 
-        if (maxWidth >= 768.dp) {
-            // A page merged into another (Plugins, Continue Watching, Downloads) opens its host.
-            // Rewritten in state as well, so back, the sidebar highlight and the saved page agree;
-            // the host is passed straight away so the old page never draws for a frame first.
-            val mergedInto = page.desktopMergedInto()
-            if (mergedInto != null) {
-                LaunchedEffect(page) { currentPage = mergedInto.name }
+        CompositionLocalProvider(
+            LocalOpenKeysPage provides {
+                SettingsScrollAnchor.setBackTo(page)
+                currentPage = SettingsPage.Keys.name
+            },
+        ) {
+            if (maxWidth >= 768.dp) {
+                // A page merged into another (Plugins, Continue Watching, Downloads) opens its host.
+                // Rewritten in state as well, so back, the sidebar highlight and the saved page agree;
+                // the host is passed straight away so the old page never draws for a frame first.
+                val mergedInto = page.desktopMergedInto()
+                if (mergedInto != null) {
+                    LaunchedEffect(page) { currentPage = mergedInto.name }
+                }
+                TabletSettingsScreen(
+                    page = mergedInto ?: page,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onPageChange = { currentPage = it.name },
+                    showContextPanel = maxWidth >= 1180.dp,
+                    showLoadingOverlay = playerSettingsUiState.showLoadingOverlay,
+                    defaultPlaybackSpeed = playerSettingsUiState.defaultPlaybackSpeed,
+                    preferredAudioLanguage = playerSettingsUiState.preferredAudioLanguage,
+                    secondaryPreferredAudioLanguage = playerSettingsUiState.secondaryPreferredAudioLanguage,
+                    preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
+                    secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
+                    streamReuseLastLinkEnabled = playerSettingsUiState.streamReuseLastLinkEnabled,
+                    streamReuseLastLinkCacheHours = playerSettingsUiState.streamReuseLastLinkCacheHours,
+                    decoderPriority = playerSettingsUiState.decoderPriority,
+                    mapDV7ToHevc = playerSettingsUiState.mapDV7ToHevc,
+                    tunnelingEnabled = playerSettingsUiState.tunnelingEnabled,
+                    useLibass = playerSettingsUiState.useLibass,
+                    libassRenderType = playerSettingsUiState.libassRenderType,
+                    rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
+                    selectedTheme = selectedTheme,
+                    onThemeSelected = ThemeSettingsRepository::setTheme,
+                    customTheme = customTheme,
+                    amoledEnabled = amoledEnabled,
+                    onAmoledToggle = ThemeSettingsRepository::setAmoled,
+                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                    liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
+                    onLiquidGlassNativeTabBarToggle = ThemeSettingsRepository::setLiquidGlassNativeTabBar,
+                    desktopNavigationLayout = desktopNavigationLayout,
+                    onDesktopNavigationLayoutSelected = ThemeSettingsRepository::setDesktopNavigationLayout,
+                    desktopAppUiScalePercent = desktopAppUiScalePercent,
+                    onDesktopAppUiScalePercentChange = ThemeSettingsRepository::setDesktopAppUiScalePercent,
+                    desktopAppUiScaleAppliesToDetails = desktopAppUiScaleAppliesToDetails,
+                    onDesktopAppUiScaleAppliesToDetailsChange = ThemeSettingsRepository::setDesktopAppUiScaleAppliesToDetails,
+                    desktopColumnGuidesVisible = desktopColumnGuidesVisible,
+                    onDesktopColumnGuidesVisibleChange = ThemeSettingsRepository::setDesktopColumnGuidesVisible,
+                    desktopSettingsFullWidth = desktopSettingsFullWidth,
+                    onDesktopSettingsFullWidthChange = ThemeSettingsRepository::setDesktopSettingsFullWidth,
+                    selectedAppLanguage = selectedAppLanguage,
+                    onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
+                    episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
+                    tmdbSettings = tmdbSettings,
+                    mdbListSettings = mdbListSettings,
+                    qualiCacheSettings = qualiCacheSettings,
+                    customPosterSettings = customPosterSettings,
+                    gameLibrarySettings = gameLibrarySettings,
+                    screensaverSettings = screensaverSettings,
+                    debridSettings = debridSettings,
+                    discordPresenceSettings = discordPresenceSettings,
+                    traktAuthUiState = traktAuthUiState,
+                    traktCommentsEnabled = traktCommentsEnabled,
+                    traktSettingsUiState = traktSettingsUiState,
+                    simklAuthUiState = simklAuthUiState,
+                    simklSettingsUiState = simklSettingsUiState,
+                    yamtrackSettingsUiState = yamtrackSettingsUiState,
+                    lightsSettingsUiState = lightsSettingsUiState,
+                    homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
+                    homescreenHideWatchedContent = homescreenSettingsUiState.hideWatchedContent,
+                    homescreenItems = homescreenSettingsUiState.items,
+                    randomPlaySettingsUiState = homescreenSettingsUiState,
+                    metaScreenSettingsUiState = metaScreenSettingsUiState,
+                    continueWatchingPreferencesUiState = continueWatchingPreferencesUiState,
+                    posterCardStyleUiState = posterCardStyleUiState,
+                    profileAvatars = profileAvatars,
+                    onSwitchProfile = onSwitchProfile,
+                    downloadsUiState = downloadsUiState,
+                    selectedDownloadsShowId = selectedDownloadsShowId,
+                    onSelectedDownloadsShowChange = { selectedDownloadsShowId = it },
+                    onOpenDownload = onOpenDownload,
+                    onOpenPartyMedia = onOpenPartyMedia,
+                    onDownloadsDeleteTarget = { pendingDownloadsDelete = it },
+                    onSupportersContributorsClick = onSupportersContributorsClick,
+                    onLicensesAttributionsClick = onLicensesAttributionsClick,
+                    onCheckForUpdatesClick = onCheckForUpdatesClick,
+                    onShowLatestChangelogClick = onShowLatestChangelogClick,
+                    onOpenCollectionEditor = onOpenCollectionEditor,
+                    onNavigateToHome = onNavigateToHome,
+                    onNavigateToSearch = onNavigateToSearch,
+                    onNavigateToLibrary = onNavigateToLibrary,
+                    onNavigateToDiscover = onNavigateToDiscover,
+                    onNavigateToCalendar = onNavigateToCalendar,
+                    onNavigateToLiveTv = onNavigateToLiveTv,
+                    onNavigateToMusic = onNavigateToMusic,
+                    onSettingsSearchFocusChange = { settingsSearchHasFocus = it },
+                )
+            } else {
+                MobileSettingsScreen(
+                    page = page,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onPageChange = { currentPage = it.name },
+                    showLoadingOverlay = playerSettingsUiState.showLoadingOverlay,
+                    defaultPlaybackSpeed = playerSettingsUiState.defaultPlaybackSpeed,
+                    preferredAudioLanguage = playerSettingsUiState.preferredAudioLanguage,
+                    secondaryPreferredAudioLanguage = playerSettingsUiState.secondaryPreferredAudioLanguage,
+                    preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
+                    secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
+                    streamReuseLastLinkEnabled = playerSettingsUiState.streamReuseLastLinkEnabled,
+                    streamReuseLastLinkCacheHours = playerSettingsUiState.streamReuseLastLinkCacheHours,
+                    decoderPriority = playerSettingsUiState.decoderPriority,
+                    mapDV7ToHevc = playerSettingsUiState.mapDV7ToHevc,
+                    tunnelingEnabled = playerSettingsUiState.tunnelingEnabled,
+                    useLibass = playerSettingsUiState.useLibass,
+                    libassRenderType = playerSettingsUiState.libassRenderType,
+                    rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
+                    selectedTheme = selectedTheme,
+                    onThemeSelected = ThemeSettingsRepository::setTheme,
+                    customTheme = customTheme,
+                    amoledEnabled = amoledEnabled,
+                    onAmoledToggle = ThemeSettingsRepository::setAmoled,
+                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                    liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
+                    onLiquidGlassNativeTabBarToggle = ThemeSettingsRepository::setLiquidGlassNativeTabBar,
+                    desktopNavigationLayout = desktopNavigationLayout,
+                    onDesktopNavigationLayoutSelected = ThemeSettingsRepository::setDesktopNavigationLayout,
+                    desktopAppUiScalePercent = desktopAppUiScalePercent,
+                    onDesktopAppUiScalePercentChange = ThemeSettingsRepository::setDesktopAppUiScalePercent,
+                    desktopAppUiScaleAppliesToDetails = desktopAppUiScaleAppliesToDetails,
+                    onDesktopAppUiScaleAppliesToDetailsChange = ThemeSettingsRepository::setDesktopAppUiScaleAppliesToDetails,
+                    selectedAppLanguage = selectedAppLanguage,
+                    onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
+                    episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
+                    tmdbSettings = tmdbSettings,
+                    mdbListSettings = mdbListSettings,
+                    qualiCacheSettings = qualiCacheSettings,
+                    customPosterSettings = customPosterSettings,
+                    gameLibrarySettings = gameLibrarySettings,
+                    screensaverSettings = screensaverSettings,
+                    debridSettings = debridSettings,
+                    discordPresenceSettings = discordPresenceSettings,
+                    traktAuthUiState = traktAuthUiState,
+                    traktCommentsEnabled = traktCommentsEnabled,
+                    traktSettingsUiState = traktSettingsUiState,
+                    simklAuthUiState = simklAuthUiState,
+                    simklSettingsUiState = simklSettingsUiState,
+                    yamtrackSettingsUiState = yamtrackSettingsUiState,
+                    lightsSettingsUiState = lightsSettingsUiState,
+                    homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
+                    homescreenHideWatchedContent = homescreenSettingsUiState.hideWatchedContent,
+                    homescreenItems = homescreenSettingsUiState.items,
+                    randomPlaySettingsUiState = homescreenSettingsUiState,
+                    metaScreenSettingsUiState = metaScreenSettingsUiState,
+                    continueWatchingPreferencesUiState = continueWatchingPreferencesUiState,
+                    posterCardStyleUiState = posterCardStyleUiState,
+                    onSwitchProfile = onSwitchProfile,
+                    onHomescreenClick = onHomescreenClick,
+                    onMetaScreenClick = onMetaScreenClick,
+                    onContinueWatchingClick = onContinueWatchingClick,
+                    onAddonsClick = onAddonsClick,
+                    onPluginsClick = onPluginsClick,
+                    downloadsUiState = downloadsUiState,
+                    selectedDownloadsShowId = selectedDownloadsShowId,
+                    onSelectedDownloadsShowChange = { selectedDownloadsShowId = it },
+                    onOpenDownload = onOpenDownload,
+                    onOpenPartyMedia = onOpenPartyMedia,
+                    onDownloadsDeleteTarget = { pendingDownloadsDelete = it },
+                    onAccountClick = onAccountClick,
+                    onSupportersContributorsClick = onSupportersContributorsClick,
+                    onLicensesAttributionsClick = onLicensesAttributionsClick,
+                    onCheckForUpdatesClick = onCheckForUpdatesClick,
+                    onShowLatestChangelogClick = onShowLatestChangelogClick,
+                    onOpenCollectionEditor = onOpenCollectionEditor,
+                    onSettingsSearchFocusChange = { settingsSearchHasFocus = it },
+                )
             }
-            TabletSettingsScreen(
-                page = mergedInto ?: page,
-                scrollToTopRequests = scrollToTopRequests,
-                onPageChange = { currentPage = it.name },
-                showContextPanel = maxWidth >= 1180.dp,
-                showLoadingOverlay = playerSettingsUiState.showLoadingOverlay,
-                defaultPlaybackSpeed = playerSettingsUiState.defaultPlaybackSpeed,
-                preferredAudioLanguage = playerSettingsUiState.preferredAudioLanguage,
-                secondaryPreferredAudioLanguage = playerSettingsUiState.secondaryPreferredAudioLanguage,
-                preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
-                secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
-                streamReuseLastLinkEnabled = playerSettingsUiState.streamReuseLastLinkEnabled,
-                streamReuseLastLinkCacheHours = playerSettingsUiState.streamReuseLastLinkCacheHours,
-                decoderPriority = playerSettingsUiState.decoderPriority,
-                mapDV7ToHevc = playerSettingsUiState.mapDV7ToHevc,
-                tunnelingEnabled = playerSettingsUiState.tunnelingEnabled,
-                useLibass = playerSettingsUiState.useLibass,
-                libassRenderType = playerSettingsUiState.libassRenderType,
-                rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
-                selectedTheme = selectedTheme,
-                onThemeSelected = ThemeSettingsRepository::setTheme,
-                customTheme = customTheme,
-                amoledEnabled = amoledEnabled,
-                onAmoledToggle = ThemeSettingsRepository::setAmoled,
-                liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
-                onLiquidGlassNativeTabBarToggle = ThemeSettingsRepository::setLiquidGlassNativeTabBar,
-                desktopNavigationLayout = desktopNavigationLayout,
-                onDesktopNavigationLayoutSelected = ThemeSettingsRepository::setDesktopNavigationLayout,
-                desktopAppUiScalePercent = desktopAppUiScalePercent,
-                onDesktopAppUiScalePercentChange = ThemeSettingsRepository::setDesktopAppUiScalePercent,
-                desktopAppUiScaleAppliesToDetails = desktopAppUiScaleAppliesToDetails,
-                onDesktopAppUiScaleAppliesToDetailsChange = ThemeSettingsRepository::setDesktopAppUiScaleAppliesToDetails,
-                desktopColumnGuidesVisible = desktopColumnGuidesVisible,
-                onDesktopColumnGuidesVisibleChange = ThemeSettingsRepository::setDesktopColumnGuidesVisible,
-                desktopSettingsFullWidth = desktopSettingsFullWidth,
-                onDesktopSettingsFullWidthChange = ThemeSettingsRepository::setDesktopSettingsFullWidth,
-                selectedAppLanguage = selectedAppLanguage,
-                onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
-                episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
-                tmdbSettings = tmdbSettings,
-                mdbListSettings = mdbListSettings,
-                qualiCacheSettings = qualiCacheSettings,
-                customPosterSettings = customPosterSettings,
-                gameLibrarySettings = gameLibrarySettings,
-                screensaverSettings = screensaverSettings,
-                debridSettings = debridSettings,
-                discordPresenceSettings = discordPresenceSettings,
-                traktAuthUiState = traktAuthUiState,
-                traktCommentsEnabled = traktCommentsEnabled,
-                traktSettingsUiState = traktSettingsUiState,
-                simklAuthUiState = simklAuthUiState,
-                simklSettingsUiState = simklSettingsUiState,
-                yamtrackSettingsUiState = yamtrackSettingsUiState,
-                lightsSettingsUiState = lightsSettingsUiState,
-                homescreenHeroEnabled = homescreenSettingsUiState.heroEnabled,
-                homescreenHeroInfoLines = homescreenSettingsUiState.heroInfoLines,
-                homescreenHeroInfoPriority = homescreenSettingsUiState.heroInfoPriority,
-                homescreenHeroBadgePlacement = homescreenSettingsUiState.heroBadgePlacement,
-                homescreenHeroBadgeScale = homescreenSettingsUiState.heroBadgeScale,
-                homescreenHeroReleaseStatusUnavailableOnly = homescreenSettingsUiState.heroReleaseStatusUnavailableOnly,
-                homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
-                homescreenHideWatchedContent = homescreenSettingsUiState.hideWatchedContent,
-                homescreenHideCatalogUnderline = homescreenSettingsUiState.hideCatalogUnderline,
-                homescreenCatalogRowShuffleEnabled = homescreenSettingsUiState.catalogRowShuffleEnabled,
-                homescreenAdaptiveHeroEnabled = homescreenSettingsUiState.adaptiveHeroEnabled,
-                homescreenAdaptiveHeroVerticalBias = homescreenSettingsUiState.adaptiveHeroVerticalBias,
-                homescreenHeroAmbientBackgroundEnabled = homescreenSettingsUiState.heroAmbientBackgroundEnabled,
-                homescreenTvModeEnabled = homescreenSettingsUiState.tvModeEnabled,
-                homescreenItems = homescreenSettingsUiState.items,
-                randomPlaySettingsUiState = homescreenSettingsUiState,
-                metaScreenSettingsUiState = metaScreenSettingsUiState,
-                continueWatchingPreferencesUiState = continueWatchingPreferencesUiState,
-                posterCardStyleUiState = posterCardStyleUiState,
-                profileAvatars = profileAvatars,
-                onSwitchProfile = onSwitchProfile,
-                downloadsUiState = downloadsUiState,
-                selectedDownloadsShowId = selectedDownloadsShowId,
-                onSelectedDownloadsShowChange = { selectedDownloadsShowId = it },
-                onOpenDownload = onOpenDownload,
-                onOpenPartyMedia = onOpenPartyMedia,
-                onDownloadsDeleteTarget = { pendingDownloadsDelete = it },
-                onSupportersContributorsClick = onSupportersContributorsClick,
-                onLicensesAttributionsClick = onLicensesAttributionsClick,
-                onCheckForUpdatesClick = onCheckForUpdatesClick,
-                onShowLatestChangelogClick = onShowLatestChangelogClick,
-                onOpenCollectionEditor = onOpenCollectionEditor,
-                onNavigateToHome = onNavigateToHome,
-                onNavigateToSearch = onNavigateToSearch,
-                onNavigateToLibrary = onNavigateToLibrary,
-                onNavigateToDiscover = onNavigateToDiscover,
-                onNavigateToCalendar = onNavigateToCalendar,
-                onNavigateToLiveTv = onNavigateToLiveTv,
-                onNavigateToMusic = onNavigateToMusic,
-                onSettingsSearchFocusChange = { settingsSearchHasFocus = it },
-            )
-        } else {
-            MobileSettingsScreen(
-                page = page,
-                scrollToTopRequests = scrollToTopRequests,
-                onPageChange = { currentPage = it.name },
-                showLoadingOverlay = playerSettingsUiState.showLoadingOverlay,
-                defaultPlaybackSpeed = playerSettingsUiState.defaultPlaybackSpeed,
-                preferredAudioLanguage = playerSettingsUiState.preferredAudioLanguage,
-                secondaryPreferredAudioLanguage = playerSettingsUiState.secondaryPreferredAudioLanguage,
-                preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
-                secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
-                streamReuseLastLinkEnabled = playerSettingsUiState.streamReuseLastLinkEnabled,
-                streamReuseLastLinkCacheHours = playerSettingsUiState.streamReuseLastLinkCacheHours,
-                decoderPriority = playerSettingsUiState.decoderPriority,
-                mapDV7ToHevc = playerSettingsUiState.mapDV7ToHevc,
-                tunnelingEnabled = playerSettingsUiState.tunnelingEnabled,
-                useLibass = playerSettingsUiState.useLibass,
-                libassRenderType = playerSettingsUiState.libassRenderType,
-                rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
-                selectedTheme = selectedTheme,
-                onThemeSelected = ThemeSettingsRepository::setTheme,
-                customTheme = customTheme,
-                amoledEnabled = amoledEnabled,
-                onAmoledToggle = ThemeSettingsRepository::setAmoled,
-                liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
-                onLiquidGlassNativeTabBarToggle = ThemeSettingsRepository::setLiquidGlassNativeTabBar,
-                desktopNavigationLayout = desktopNavigationLayout,
-                onDesktopNavigationLayoutSelected = ThemeSettingsRepository::setDesktopNavigationLayout,
-                desktopAppUiScalePercent = desktopAppUiScalePercent,
-                onDesktopAppUiScalePercentChange = ThemeSettingsRepository::setDesktopAppUiScalePercent,
-                desktopAppUiScaleAppliesToDetails = desktopAppUiScaleAppliesToDetails,
-                onDesktopAppUiScaleAppliesToDetailsChange = ThemeSettingsRepository::setDesktopAppUiScaleAppliesToDetails,
-                selectedAppLanguage = selectedAppLanguage,
-                onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
-                episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
-                tmdbSettings = tmdbSettings,
-                mdbListSettings = mdbListSettings,
-                qualiCacheSettings = qualiCacheSettings,
-                customPosterSettings = customPosterSettings,
-                gameLibrarySettings = gameLibrarySettings,
-                screensaverSettings = screensaverSettings,
-                debridSettings = debridSettings,
-                discordPresenceSettings = discordPresenceSettings,
-                traktAuthUiState = traktAuthUiState,
-                traktCommentsEnabled = traktCommentsEnabled,
-                traktSettingsUiState = traktSettingsUiState,
-                simklAuthUiState = simklAuthUiState,
-                simklSettingsUiState = simklSettingsUiState,
-                yamtrackSettingsUiState = yamtrackSettingsUiState,
-                lightsSettingsUiState = lightsSettingsUiState,
-                homescreenHeroEnabled = homescreenSettingsUiState.heroEnabled,
-                homescreenHeroInfoLines = homescreenSettingsUiState.heroInfoLines,
-                homescreenHeroInfoPriority = homescreenSettingsUiState.heroInfoPriority,
-                homescreenHeroBadgePlacement = homescreenSettingsUiState.heroBadgePlacement,
-                homescreenHeroBadgeScale = homescreenSettingsUiState.heroBadgeScale,
-                homescreenHeroReleaseStatusUnavailableOnly = homescreenSettingsUiState.heroReleaseStatusUnavailableOnly,
-                homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
-                homescreenHideWatchedContent = homescreenSettingsUiState.hideWatchedContent,
-                homescreenHideCatalogUnderline = homescreenSettingsUiState.hideCatalogUnderline,
-                homescreenCatalogRowShuffleEnabled = homescreenSettingsUiState.catalogRowShuffleEnabled,
-                homescreenAdaptiveHeroEnabled = homescreenSettingsUiState.adaptiveHeroEnabled,
-                homescreenAdaptiveHeroVerticalBias = homescreenSettingsUiState.adaptiveHeroVerticalBias,
-                homescreenHeroAmbientBackgroundEnabled = homescreenSettingsUiState.heroAmbientBackgroundEnabled,
-                homescreenTvModeEnabled = homescreenSettingsUiState.tvModeEnabled,
-                homescreenItems = homescreenSettingsUiState.items,
-                randomPlaySettingsUiState = homescreenSettingsUiState,
-                metaScreenSettingsUiState = metaScreenSettingsUiState,
-                continueWatchingPreferencesUiState = continueWatchingPreferencesUiState,
-                posterCardStyleUiState = posterCardStyleUiState,
-                onSwitchProfile = onSwitchProfile,
-                onHomescreenClick = onHomescreenClick,
-                onMetaScreenClick = onMetaScreenClick,
-                onContinueWatchingClick = onContinueWatchingClick,
-                onAddonsClick = onAddonsClick,
-                onPluginsClick = onPluginsClick,
-                downloadsUiState = downloadsUiState,
-                selectedDownloadsShowId = selectedDownloadsShowId,
-                onSelectedDownloadsShowChange = { selectedDownloadsShowId = it },
-                onOpenDownload = onOpenDownload,
-                onOpenPartyMedia = onOpenPartyMedia,
-                onDownloadsDeleteTarget = { pendingDownloadsDelete = it },
-                onAccountClick = onAccountClick,
-                onSupportersContributorsClick = onSupportersContributorsClick,
-                onLicensesAttributionsClick = onLicensesAttributionsClick,
-                onCheckForUpdatesClick = onCheckForUpdatesClick,
-                onShowLatestChangelogClick = onShowLatestChangelogClick,
-                onOpenCollectionEditor = onOpenCollectionEditor,
-                onSettingsSearchFocusChange = { settingsSearchHasFocus = it },
-            )
         }
         DownloadsSettingsDeleteDialog(
             target = pendingDownloadsDelete,
@@ -1046,20 +1011,8 @@ private fun MobileSettingsScreen(
     simklSettingsUiState: SimklSettingsUiState,
     yamtrackSettingsUiState: YamtrackSettings,
     lightsSettingsUiState: LightsSettings,
-    homescreenHeroEnabled: Boolean,
-    homescreenHeroInfoLines: Int,
-    homescreenHeroInfoPriority: String,
-    homescreenHeroBadgePlacement: HeroBadgePlacement,
-    homescreenHeroBadgeScale: Float,
-    homescreenHeroReleaseStatusUnavailableOnly: Boolean,
     homescreenHideUnreleasedContent: Boolean,
     homescreenHideWatchedContent: Boolean,
-    homescreenHideCatalogUnderline: Boolean,
-    homescreenCatalogRowShuffleEnabled: Boolean,
-    homescreenAdaptiveHeroEnabled: Boolean,
-    homescreenAdaptiveHeroVerticalBias: Float,
-    homescreenHeroAmbientBackgroundEnabled: Boolean,
-    homescreenTvModeEnabled: Boolean,
     homescreenItems: List<HomeCatalogSettingsItem>,
     randomPlaySettingsUiState: HomeCatalogSettingsUiState,
     metaScreenSettingsUiState: MetaScreenSettingsUiState,
@@ -1321,7 +1274,6 @@ private fun MobileSettingsScreen(
                 )
                 SettingsPage.RandomPlay -> randomPlaySettingsContent(
                     isTablet = false,
-                    settings = randomPlaySettingsUiState,
                 )
                 SettingsPage.Streams -> streamsSettingsContent(
                     isTablet = false,
@@ -1422,20 +1374,8 @@ private fun MobileSettingsScreen(
                 SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(isTablet = false)
                 SettingsPage.Homescreen -> homescreenSettingsContent(
                     isTablet = false,
-                    heroEnabled = homescreenHeroEnabled,
-                    heroInfoLines = homescreenHeroInfoLines,
-                    heroInfoPriority = homescreenHeroInfoPriority,
-                    heroBadgePlacement = homescreenHeroBadgePlacement,
-                    heroBadgeScale = homescreenHeroBadgeScale,
-                    heroReleaseStatusUnavailableOnly = homescreenHeroReleaseStatusUnavailableOnly,
                     hideUnreleasedContent = homescreenHideUnreleasedContent,
                     hideWatchedContent = homescreenHideWatchedContent,
-                    hideCatalogUnderline = homescreenHideCatalogUnderline,
-                    catalogRowShuffleEnabled = homescreenCatalogRowShuffleEnabled,
-                    adaptiveHeroEnabled = homescreenAdaptiveHeroEnabled,
-                    adaptiveHeroVerticalBias = homescreenAdaptiveHeroVerticalBias,
-                    heroAmbientBackgroundEnabled = homescreenHeroAmbientBackgroundEnabled,
-                    tvModeEnabled = homescreenTvModeEnabled,
                     items = homescreenItems,
                 )
                 SettingsPage.MetaScreen -> metaScreenSettingsContent(
@@ -1453,7 +1393,7 @@ private fun MobileSettingsScreen(
                     onSimklClick = { onPageChange(SettingsPage.SimklAuthentication) },
                     onYamtrackClick = { onPageChange(SettingsPage.YamtrackAuthentication) },
                     onYouTubeAccountClick = { onPageChange(SettingsPage.YouTubeAccount) },
-                    onSeekrClick = { onPageChange(SettingsPage.Seekr) },
+                    onKeysClick = { onPageChange(SettingsPage.Keys) },
                     onLightsClick = { onPageChange(SettingsPage.Lights) },
                     onDiscordClick = { onPageChange(SettingsPage.DiscordPresence) },
                 )
@@ -1499,7 +1439,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.SimklAuthentication -> simklSettingsContent(isTablet = false, uiState = simklAuthUiState, settingsUiState = simklSettingsUiState)
                 SettingsPage.YamtrackAuthentication -> yamtrackSettingsContent(isTablet = false, settings = yamtrackSettingsUiState)
                 SettingsPage.YouTubeAccount -> youTubeAccountSettingsContent(isTablet = false)
-                SettingsPage.Seekr -> seekrSettingsContent(isTablet = false)
+                SettingsPage.Keys -> keysSettingsContent(isTablet = false)
                 SettingsPage.Lights -> lightsSettingsContent(isTablet = false, settings = lightsSettingsUiState)
                 SettingsPage.DiscordPresence -> discordPresenceSettingsContent(
                     isTablet = false,
@@ -1640,20 +1580,8 @@ private fun TabletSettingsScreen(
     simklSettingsUiState: SimklSettingsUiState,
     yamtrackSettingsUiState: YamtrackSettings,
     lightsSettingsUiState: LightsSettings,
-    homescreenHeroEnabled: Boolean,
-    homescreenHeroInfoLines: Int,
-    homescreenHeroInfoPriority: String,
-    homescreenHeroBadgePlacement: HeroBadgePlacement,
-    homescreenHeroBadgeScale: Float,
-    homescreenHeroReleaseStatusUnavailableOnly: Boolean,
     homescreenHideUnreleasedContent: Boolean,
     homescreenHideWatchedContent: Boolean,
-    homescreenHideCatalogUnderline: Boolean,
-    homescreenCatalogRowShuffleEnabled: Boolean,
-    homescreenAdaptiveHeroEnabled: Boolean,
-    homescreenAdaptiveHeroVerticalBias: Float,
-    homescreenHeroAmbientBackgroundEnabled: Boolean,
-    homescreenTvModeEnabled: Boolean,
     homescreenItems: List<HomeCatalogSettingsItem>,
     randomPlaySettingsUiState: HomeCatalogSettingsUiState,
     metaScreenSettingsUiState: MetaScreenSettingsUiState,
@@ -2285,7 +2213,6 @@ private fun TabletSettingsScreen(
                     )
                     SettingsPage.RandomPlay -> randomPlaySettingsContent(
                         isTablet = true,
-                        settings = randomPlaySettingsUiState,
                     )
                     SettingsPage.Streams -> {
                         streamsSettingsContent(
@@ -2439,20 +2366,8 @@ private fun TabletSettingsScreen(
                     SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent()
                     SettingsPage.Homescreen -> homescreenSettingsContent(
                         isTablet = true,
-                        heroEnabled = homescreenHeroEnabled,
-                        heroInfoLines = homescreenHeroInfoLines,
-                        heroInfoPriority = homescreenHeroInfoPriority,
-                        heroBadgePlacement = homescreenHeroBadgePlacement,
-                    heroBadgeScale = homescreenHeroBadgeScale,
-                        heroReleaseStatusUnavailableOnly = homescreenHeroReleaseStatusUnavailableOnly,
                         hideUnreleasedContent = homescreenHideUnreleasedContent,
                         hideWatchedContent = homescreenHideWatchedContent,
-                            hideCatalogUnderline = homescreenHideCatalogUnderline,
-                        catalogRowShuffleEnabled = homescreenCatalogRowShuffleEnabled,
-                        adaptiveHeroEnabled = homescreenAdaptiveHeroEnabled,
-                        adaptiveHeroVerticalBias = homescreenAdaptiveHeroVerticalBias,
-                        heroAmbientBackgroundEnabled = homescreenHeroAmbientBackgroundEnabled,
-                        tvModeEnabled = homescreenTvModeEnabled,
                         items = homescreenItems,
                         beforeCatalogs = {
                             withSettingsPage(SettingsPage.ContinueWatching) {
@@ -2489,7 +2404,7 @@ private fun TabletSettingsScreen(
                         onSimklClick = { onPageChange(SettingsPage.SimklAuthentication) },
                         onYamtrackClick = { onPageChange(SettingsPage.YamtrackAuthentication) },
                         onYouTubeAccountClick = { onPageChange(SettingsPage.YouTubeAccount) },
-                        onSeekrClick = { onPageChange(SettingsPage.Seekr) },
+                        onKeysClick = { onPageChange(SettingsPage.Keys) },
                         onLightsClick = { onPageChange(SettingsPage.Lights) },
                         onDiscordClick = { onPageChange(SettingsPage.DiscordPresence) },
                     )
@@ -2535,7 +2450,7 @@ private fun TabletSettingsScreen(
                     SettingsPage.SimklAuthentication -> simklSettingsContent(isTablet = true, uiState = simklAuthUiState, settingsUiState = simklSettingsUiState)
                     SettingsPage.YamtrackAuthentication -> yamtrackSettingsContent(isTablet = true, settings = yamtrackSettingsUiState)
                     SettingsPage.YouTubeAccount -> youTubeAccountSettingsContent(isTablet = true)
-                    SettingsPage.Seekr -> seekrSettingsContent(isTablet = true)
+                    SettingsPage.Keys -> keysSettingsContent(isTablet = true)
                     SettingsPage.Lights -> lightsSettingsContent(isTablet = true, settings = lightsSettingsUiState)
                     SettingsPage.DiscordPresence -> discordPresenceSettingsContent(
                         isTablet = true,
@@ -2847,7 +2762,7 @@ private fun SettingsPage.desktopSidebarPage(): SettingsPage = when (this) {
     SettingsPage.SimklAuthentication -> SettingsPage.Integrations
     SettingsPage.YamtrackAuthentication,
     SettingsPage.YouTubeAccount,
-    SettingsPage.Seekr,
+    SettingsPage.Keys,
     SettingsPage.Lights,
     SettingsPage.DiscordPresence -> SettingsPage.Integrations
     SettingsPage.Integrations,
@@ -2872,7 +2787,7 @@ private fun SettingsPage.desktopBackPage(): SettingsPage? = when (this) {
     SettingsPage.SimklAuthentication,
     SettingsPage.YamtrackAuthentication,
     SettingsPage.YouTubeAccount,
-    SettingsPage.Seekr,
+    SettingsPage.Keys,
     SettingsPage.Lights,
     SettingsPage.DiscordPresence -> SettingsPage.Integrations
     else -> null
@@ -3177,46 +3092,6 @@ internal fun SeekSettingsAnchorIntoView(listState: LazyListState) {
 }
 
 @Composable
-private fun DesktopSettingsProfileRow(
-    activeProfile: NuvioProfile?,
-    profileAvatars: List<AvatarCatalogItem>,
-    onClick: (() -> Unit)?,
-) {
-    val tokens = MaterialTheme.nuvio
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = onClick != null) { onClick?.invoke() }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        ActiveProfileMiniAvatar(
-            profile = activeProfile,
-            avatars = profileAvatars,
-            selected = false,
-            size = 42,
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = activeProfile?.name?.takeIf { it.isNotBlank() } ?: "Profile",
-                style = MaterialTheme.typography.bodyLarge,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "HTPC",
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.colors.textMuted,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
 private fun DesktopSettingsTopBar(
     query: String,
     activeProfile: NuvioProfile?,
@@ -3479,7 +3354,6 @@ private fun settingsColumnGuideBrush(horizontal: Boolean = false): Brush {
 /** A full pixel, as the glass edges are: a half-pixel line goes soft and patchy at 100% scale. */
 private val SettingsColumnGuideWidth = 1.dp
 
-
 @Composable
 private fun RowScope.DesktopSettingsNavIcon(
     onClick: (() -> Unit)?,
@@ -3701,45 +3575,6 @@ private fun DesktopPanelSection(
 }
 
 @Composable
-private fun DesktopInfoRow(
-    icon: ImageVector,
-    label: String,
-    value: String,
-) {
-    val tokens = MaterialTheme.nuvio
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tokens.colors.textMuted,
-            modifier = Modifier.size(22.dp),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
 private fun DesktopActionRow(
     icon: ImageVector,
     title: String,
@@ -3791,10 +3626,6 @@ private fun DesktopActionRow(
         trailingContent?.invoke()
     }
 }
-
-private fun enabledLabel(enabled: Boolean): String = if (enabled) "Enabled" else "Disabled"
-
-private fun connectedLabel(connected: Boolean): String = if (connected) localizedString(Res.string.settings_connected) else localizedString(Res.string.settings_not_connected)
 
 /**
  * The Watch party page: join with a code or an invite link, or manage the party you are in.

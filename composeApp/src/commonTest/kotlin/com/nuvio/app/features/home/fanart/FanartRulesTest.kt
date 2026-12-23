@@ -33,9 +33,9 @@ class FanartRulesTest {
 
     @Test
     fun settingsFallBackWhenTheStoreHoldsNothingOrNonsense() {
-        assertEquals(FanartSettings(), FanartRules.settings(null, null, null, null))
-        assertEquals(FanartSettings(), FanartRules.settings("yes", "blue", "Wall", "300"))
-        assertEquals(FanartSettings(enabled = false, light = true, view = FanartView.Grid, brightness = 55), FanartRules.settings("false", "light", "Grid", "55"))
+        assertEquals(FanartSettings(), FanartRules.settings(null, null, null))
+        assertEquals(FanartSettings(), FanartRules.settings("blue", "Wall", "300"))
+        assertEquals(FanartSettings(light = true, view = FanartView.Grid, brightness = 55), FanartRules.settings("light", "Grid", "55"))
     }
 
     @Test

@@ -35,8 +35,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] The words are easy to read over your brightest fan-art, from the sofa
 - [ ] After about 15 seconds without a key the words fade and the art drifts; any key brings the words back and does nothing else
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
-- [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
+
+## New look: Settings cleaned up (Dec 23)
+
+- [ ] (must) Settings, Sources, Integrations, Keys: the keys you had are all there as Saved, and films still have pictures and scores
+- [ ] (must) Home, Films, Live TV, Music and the player all open in the new look after the update
+- [ ] Home Layout has two short parts, The look and What is in the rows, then Continue watching and the catalogs
+- [ ] On a page that needs a key (TMDB, Lights, Games) the key's row opens Keys on that key, and Back returns
+- [ ] Type a key once in Keys: AIOMetadata and AIOStreams restart by themselves and still answer
+- [ ] There is no Random Play row or page; Settings, Playback, What to watch has the bedtime and the rest
 
 ## New look: Rating, comments, lists, theme tune (Dec 23)
 
@@ -285,7 +293,6 @@ Settings → Playback → Controls layout: Home.
 
 Settings → Home screen, under Shelf home.
 
-- [ ] (must) With Home look everywhere off (Shelf home on): Library, Search, Settings and What to watch are back in their classic look, the source picker docks on a details page and floats elsewhere as before, and menus, dialogs and messages are rounded glass with the theme colour again
 - [ ] (must) Switched back on, all of them are in the home look again without a restart
 - [ ] The switch is found by searching Settings for "home look"
 
@@ -331,7 +338,6 @@ Settings > Playback > Controls layout > Home.
 
 - [ ] (must) Play a film: the title is large, the small lines are spaced capitals, the seek bar is thin and white, and the tools are capital words without icons
 - [ ] Move along the tools with the arrow keys: the one reached gets a white underline, and OK opens it (Subs, Audio, Sources)
-- [ ] The player's Controls layout menu lists Home, and switching to another layout and back works
 
 ## Menus, dialogs and messages in the home screen's look (Dec 17)
 

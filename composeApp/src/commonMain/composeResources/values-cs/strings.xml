@@ -1420,8 +1420,6 @@
   <string name="settings_integrations_discord_description">Zobrazit na profilu Discord, co sledujete v Nuvio</string>
   <string name="settings_discord_section_presence">Presence</string>
   <string name="settings_discord_section_activity">Aktivita</string>
-  <string name="compose_settings_page_seekr">Seekr</string>
-  <string name="settings_integrations_seekr_description">Náhledy na posuvníku přehrávání pro streamy debrid a torrent</string>
   <string name="settings_seekr_section_title">Seekr</string>
   <string name="settings_seekr_intro">Hotové náhledy na posuvníku přehrávání, takže najetí na časovou osu streamu debrid nebo torrent nikdy nezatíží hostitele streamu. Získejte zdarma klíč na seekr.tv, vložte ho níže a pro náhledy zvolte Místní + Seekr.</string>
   <string name="settings_seekr_api_key">Klíč API Seekr</string>
@@ -3908,13 +3906,11 @@
   <string name="settings_shortcuts_search_description">Klávesové zkratky, ovladač, telefon jako dálkové ovládání a přiřazení kláves pro navigaci a video přehrávač.</string>
   <string name="settings_simkl_connected_as_format">Připojeno jako %1$s</string>
   <string name="settings_simkl_cw_window_subtitle_format">Zobrazovat pouze položky zhlédnuté za posledních %1$s</string>
-  <string name="random_play_title">Náhodné přehrání</string>
   <string name="random_play_catalog_subtitle">Nemůžete se rozhodnout? Nechte Nuvio vybrat z vašich načtených katalogů.</string>
   <string name="random_play_movie">Náhodný film</string>
   <string name="random_play_series">Náhodný seriál</string>
   <string name="random_play_anime_movie">Náhodný anime film</string>
   <string name="random_play_anime_series">Náhodný anime seriál</string>
-  <string name="random_play_settings_description">Vyberte typy titulů, žánry, skóre IMDb a co se stane po náhodném výběru.</string>
   <string name="random_play_section_catalog">KATALOG NÁHODNÉHO PŘEHRÁNÍ</string>
   <string name="random_play_enable">Zobrazit Náhodné přehrání na domovské obrazovce</string>
   <string name="random_play_enable_description">Přidá katalog s náhodným výběrem filmů, seriálů a anime.</string>

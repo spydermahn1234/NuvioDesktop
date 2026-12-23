@@ -1420,8 +1420,6 @@
   <string name="settings_integrations_discord_description">Nuvio'da ne izlediğini Discord profilinde göster</string>
   <string name="settings_discord_section_presence">Durum</string>
   <string name="settings_discord_section_activity">Etkinlik</string>
-  <string name="compose_settings_page_seekr">Seekr</string>
-  <string name="settings_integrations_seekr_description">Debrid ve torrent yayınları için ilerleme çubuğu küçük resimleri</string>
   <string name="settings_seekr_section_title">Seekr</string>
   <string name="settings_seekr_intro">Hazır ilerleme çubuğu küçük resimleri; böylece bir debrid veya torrent zaman çizelgesinin üzerine gelmek yayının sunucusuna hiç istek göndermez. seekr.tv'den ücretsiz bir anahtar al, aşağıya yapıştır, ardından ilerleme çubuğu küçük resimleri için Yerel + Seekr'i seç.</string>
   <string name="settings_seekr_api_key">Seekr API anahtarı</string>
@@ -3897,13 +3895,11 @@
   <string name="settings_shortcuts_search_description">Gezinme ve video oynatıcı için klavye kısayolları, oyun kumandası, telefon kumandası ve tuş atamaları.</string>
   <string name="settings_simkl_connected_as_format">%1$s olarak bağlandı</string>
   <string name="settings_simkl_cw_window_subtitle_format">Yalnızca son %1$s içinde izlenen öğeleri göster</string>
-  <string name="random_play_title">Rastgele oynat</string>
   <string name="random_play_catalog_subtitle">Karar veremiyor musun? Nuvio, yüklenen kataloglarından seçsin.</string>
   <string name="random_play_movie">Rastgele film</string>
   <string name="random_play_series">Rastgele dizi</string>
   <string name="random_play_anime_movie">Rastgele anime filmi</string>
   <string name="random_play_anime_series">Rastgele anime dizisi</string>
-  <string name="random_play_settings_description">Yapım türlerini, janrları, IMDb puanını ve rastgele seçimden sonra ne olacağını seç.</string>
   <string name="random_play_section_catalog">RASTGELE OYNAT KATALOĞU</string>
   <string name="random_play_enable">Ana sayfada Rastgele oynat'ı göster</string>
   <string name="random_play_enable_description">Rastgele film, dizi ve anime seçimleri içeren bir katalog ekler.</string>

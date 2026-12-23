@@ -202,14 +202,6 @@ private fun YouTubeTabSwitch(isTablet: Boolean) {
             isTablet = isTablet,
             onCheckedChange = YouTubeFeedRepository::setDeArrow,
         )
-        val sky by remember { YouTubeFeedRepository.skyBackground }.collectAsState()
-        SettingsSwitchRow(
-            title = "Gradient background",
-            description = "Draws the tab on the same background as this screen (Layout > Page background) instead of a plain one.",
-            checked = sky,
-            isTablet = isTablet,
-            onCheckedChange = YouTubeFeedRepository::setSkyBackground,
-        )
     }
 }
 
@@ -223,27 +215,6 @@ private fun youTubeQualityLabel(shortSide: Int): String = when (shortSide) {
 /** fork:youtube-history - the watched-date badge on the tab's cards, and this PC's copy of the history. */
 @Composable
 private fun YouTubeHistoryRows(isTablet: Boolean) {
-    val mode by remember { YouTubeFeedRepository.watchedDateMode }.collectAsState()
-    SettingsDropdownChoiceRow(
-        title = "Watched date",
-        description = "Shows the day a video was watched in the top left of its thumbnail.",
-        options = com.nuvio.app.features.youtube.YouTubeWatchedDateMode.entries.map { SettingsChoiceOption(it, it.label) },
-        selectedValue = mode,
-        isTablet = isTablet,
-        modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("youtube-watched-date")),
-        onSelected = YouTubeFeedRepository::setWatchedDateMode,
-    )
-    if (mode != com.nuvio.app.features.youtube.YouTubeWatchedDateMode.Off) {
-        val format by remember { YouTubeFeedRepository.dateFormat }.collectAsState()
-        SettingsDropdownChoiceRow(
-            title = "Date format",
-            description = null,
-            options = com.nuvio.app.features.youtube.YouTubeDateFormat.entries.map { SettingsChoiceOption(it, it.example) },
-            selectedValue = format,
-            isTablet = isTablet,
-            onSelected = YouTubeFeedRepository::setDateFormat,
-        )
-    }
     val history by remember { com.nuvio.app.features.youtube.YouTubeWatchHistory.entries }.collectAsState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var exported by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }

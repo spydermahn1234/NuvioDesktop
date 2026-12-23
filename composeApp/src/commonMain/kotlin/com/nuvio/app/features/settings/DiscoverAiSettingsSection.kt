@@ -55,8 +55,6 @@ import nuvio.composeapp.generated.resources.settings_ai_recap_enabled
 import nuvio.composeapp.generated.resources.settings_ai_recap_enabled_description
 import nuvio.composeapp.generated.resources.settings_ai_recap_model_knowledge
 import nuvio.composeapp.generated.resources.settings_ai_recap_model_knowledge_description
-import nuvio.composeapp.generated.resources.settings_ai_trivia_enabled
-import nuvio.composeapp.generated.resources.settings_ai_trivia_enabled_description
 import nuvio.composeapp.generated.resources.settings_discover_ai_add_row
 import nuvio.composeapp.generated.resources.settings_discover_ai_add_row_description
 import nuvio.composeapp.generated.resources.settings_discover_ai_base_url
@@ -83,9 +81,6 @@ import nuvio.composeapp.generated.resources.settings_discover_ai_error_unreadabl
 import nuvio.composeapp.generated.resources.settings_discover_ai_generate
 import nuvio.composeapp.generated.resources.settings_discover_ai_generated_ok
 import nuvio.composeapp.generated.resources.settings_discover_ai_generating
-import nuvio.composeapp.generated.resources.settings_discover_ai_key
-import nuvio.composeapp.generated.resources.settings_discover_ai_key_description
-import nuvio.composeapp.generated.resources.settings_discover_ai_key_placeholder
 import nuvio.composeapp.generated.resources.settings_discover_ai_model
 import nuvio.composeapp.generated.resources.settings_discover_ai_model_description
 import nuvio.composeapp.generated.resources.settings_discover_ai_never_generated
@@ -551,19 +546,7 @@ internal fun DiscoverAiProviderSection(isTablet: Boolean) {
                 onSelected = DiscoverAiSettingsRepository::setProvider,
             )
             SettingsGroupDivider(isTablet = isTablet)
-            // All three of these are SettingsTextInputRow, the same row-plus-modal every other
-            // credential in the app uses, rather than text boxes drawn into the page. Masked too:
-            // this was the one key field on any settings page rendered in plain text on a screen
-            // someone might be sharing.
-            SettingsTextInputRow(
-                title = stringResource(Res.string.settings_discover_ai_key),
-                description = stringResource(Res.string.settings_discover_ai_key_description),
-                value = settings.apiKey,
-                placeholder = stringResource(Res.string.settings_discover_ai_key_placeholder),
-                isTablet = isTablet,
-                secret = true,
-                onSave = DiscoverAiSettingsRepository::setApiKey,
-            )
+            KeysLinkRow(SettingsKey.Ai, settings.apiKey.isNotBlank(), isTablet)
             if (settings.provider == DiscoverAiProvider.OpenAiCompat) {
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsTextInputRow(
@@ -699,7 +682,6 @@ internal suspend fun discoverAiErrorMessage(error: Throwable): String =
         is DiscoverAiError.Refused ->
             getString(Res.string.settings_discover_ai_error_refused, reason.explanation)
     }
-
 
 /** The AI row's line in the row-order list. Mirrors the shell the other row kinds use. */
 @Composable

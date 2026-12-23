@@ -62,8 +62,6 @@ import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.collections_import
 import nuvio.composeapp.generated.resources.collections_new
 import nuvio.composeapp.generated.resources.collections_pinned
-import nuvio.composeapp.generated.resources.settings_collections_focus_gifs
-import nuvio.composeapp.generated.resources.settings_collections_focus_gifs_description
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableColumn
 
@@ -125,19 +123,6 @@ private fun CollectionsSettingsSection(
             )
         },
     ) {
-        // Laid out like the Homescreen catalog section: the summary as the heading's subtitle,
-        // then one divider-separated row per collection, dragged by the row itself.
-        SettingsSwitchRow(
-            title = stringResource(Res.string.settings_collections_focus_gifs),
-            description = stringResource(Res.string.settings_collections_focus_gifs_description),
-            checked = homeSettings.collectionFocusGifsEnabled,
-            isTablet = isTablet,
-            modifier = Modifier.settingsScrollAnchor(
-                SettingsScrollAnchor.searchKey("x-collections-focus-gifs"),
-            ),
-            onCheckedChange = HomeCatalogSettingsRepository::setCollectionFocusGifsEnabled,
-        )
-        SettingsGroupDivider(isTablet = isTablet)
         if (collections.isNotEmpty()) {
             CollectionSettingsList(
                 collections = collections,

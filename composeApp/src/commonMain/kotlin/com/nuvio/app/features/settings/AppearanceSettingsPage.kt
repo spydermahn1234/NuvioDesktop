@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
@@ -50,7 +49,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.AccentGradientDirection
 import com.nuvio.app.core.ui.AppTheme
-import com.nuvio.app.core.ui.BrowsePageBackgroundMode
 import com.nuvio.app.core.ui.NAVIGATION_SOUND_MAX_VOLUME_PERCENT
 import com.nuvio.app.core.ui.NAVIGATION_SOUND_MIN_VOLUME_PERCENT
 import com.nuvio.app.core.ui.NavigationSoundEvent
@@ -60,9 +58,6 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.navigationSoundDisplayFileName
 import com.nuvio.app.core.ui.nuvio
 import kotlin.math.roundToInt
-import com.nuvio.app.features.home.HomeCatalogSettingsRepository
-import com.nuvio.app.features.home.HomeDisplayMode
-import com.nuvio.app.features.home.adaptiveAmbientActive
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
@@ -80,15 +75,9 @@ import com.nuvio.app.isDesktop
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reset
-import nuvio.composeapp.generated.resources.settings_appearance_sidebar_items
-import nuvio.composeapp.generated.resources.settings_appearance_sidebar_items_centred
-import nuvio.composeapp.generated.resources.settings_appearance_sidebar_items_centred_description
-import nuvio.composeapp.generated.resources.settings_appearance_sidebar_items_top
-import nuvio.composeapp.generated.resources.settings_appearance_sidebar_items_top_description
 import nuvio.composeapp.generated.resources.settings_appearance_card_depth
 import nuvio.composeapp.generated.resources.settings_appearance_custom_theme
 import nuvio.composeapp.generated.resources.settings_appearance_custom_theme_accent
-import nuvio.composeapp.generated.resources.settings_appearance_accent_gradient_direction
 import nuvio.composeapp.generated.resources.settings_appearance_accent_gradient_direction_diagonal
 import nuvio.composeapp.generated.resources.settings_appearance_accent_gradient_direction_diagonal_reverse
 import nuvio.composeapp.generated.resources.settings_appearance_accent_gradient_direction_horizontal
@@ -97,7 +86,6 @@ import nuvio.composeapp.generated.resources.settings_appearance_custom_theme_acc
 import nuvio.composeapp.generated.resources.settings_appearance_custom_theme_accent_end_hint
 import nuvio.composeapp.generated.resources.settings_appearance_custom_theme_background
 import nuvio.composeapp.generated.resources.settings_appearance_custom_theme_card
-import nuvio.composeapp.generated.resources.settings_appearance_custom_theme_description
 import nuvio.composeapp.generated.resources.settings_appearance_custom_theme_hex_example
 import nuvio.composeapp.generated.resources.settings_appearance_custom_theme_raised
 import nuvio.composeapp.generated.resources.cd_selected
@@ -114,32 +102,11 @@ import nuvio.composeapp.generated.resources.settings_appearance_app_language
 import nuvio.composeapp.generated.resources.settings_appearance_app_language_sheet_title
 import nuvio.composeapp.generated.resources.settings_appearance_amoled_black
 import nuvio.composeapp.generated.resources.settings_appearance_amoled_description
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_ambient_active
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_styles
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_styles_description
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_styles_none
-import nuvio.composeapp.generated.resources.settings_home_display_mode_adaptive
-import nuvio.composeapp.generated.resources.settings_home_display_mode_basic
-import nuvio.composeapp.generated.resources.settings_home_display_mode_tv
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_gradient
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_gradient_description
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_match
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_match_description
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_sky
-import nuvio.composeapp.generated.resources.settings_appearance_browse_background_sky_description
 import nuvio.composeapp.generated.resources.settings_appearance_app_ui_scale
-import nuvio.composeapp.generated.resources.settings_appearance_app_ui_scale_details
-import nuvio.composeapp.generated.resources.settings_appearance_app_ui_scale_details_description
 import nuvio.composeapp.generated.resources.settings_appearance_liquid_glass
 import nuvio.composeapp.generated.resources.settings_appearance_liquid_glass_description
 import nuvio.composeapp.generated.resources.settings_appearance_desktop_discover_tab
-import nuvio.composeapp.generated.resources.settings_appearance_nav_bar_glow
-import nuvio.composeapp.generated.resources.settings_appearance_nav_bar_glow_description
 import nuvio.composeapp.generated.resources.settings_appearance_desktop_discover_tab_description
-import nuvio.composeapp.generated.resources.settings_appearance_desktop_navigation
-import nuvio.composeapp.generated.resources.settings_appearance_desktop_top_bar_always_visible
-import nuvio.composeapp.generated.resources.settings_appearance_desktop_top_bar_always_visible_description
 import nuvio.composeapp.generated.resources.settings_appearance_section_display
 import nuvio.composeapp.generated.resources.settings_appearance_section_sounds
 import nuvio.composeapp.generated.resources.settings_appearance_nav_sounds
@@ -287,9 +254,6 @@ internal fun LazyListScope.appearanceSettingsContent(
             DesktopWindowStartupPreference.ensureLoaded()
             DesktopWindowStartupPreference.closeToTray
         }.collectAsState()
-        val desktopTopBarAlwaysVisible by remember {
-            ThemeSettingsRepository.desktopTopBarAlwaysVisible
-        }.collectAsState()
         val desktopDiscoverTabVisible by remember {
             ThemeSettingsRepository.desktopDiscoverTabVisible
         }.collectAsState()
@@ -310,15 +274,6 @@ internal fun LazyListScope.appearanceSettingsContent(
                         step = 5,
                         isTablet = isTablet,
                         onValueChange = onDesktopAppUiScalePercentChange,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_appearance_app_ui_scale_details),
-                        description = stringResource(Res.string.settings_appearance_app_ui_scale_details_description),
-                        checked = desktopAppUiScaleAppliesToDetails,
-                        isTablet = isTablet,
-                        modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("app-ui-scale-details")),
-                        onCheckedChange = onDesktopAppUiScaleAppliesToDetailsChange,
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     // Sits with the scale knob rather than the colour toggles: both are typography
@@ -377,84 +332,6 @@ internal fun LazyListScope.appearanceSettingsContent(
                     modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("amoled")),
                     onCheckedChange = onAmoledToggle,
                 )
-                SettingsGroupDivider(isTablet = isTablet)
-                val browseBackgroundMode by remember {
-                    ThemeSettingsRepository.browsePageBackgroundMode
-                }.collectAsState()
-                val homeSettingsForBrowseBg by remember {
-                    HomeCatalogSettingsRepository.uiState
-                }.collectAsState()
-                val ambientBackgroundActive = homeSettingsForBrowseBg.adaptiveAmbientActive ||
-                    (homeSettingsForBrowseBg.tvModeEnabled && homeSettingsForBrowseBg.tvAmbientBackgroundEnabled)
-                val browseBackgroundDescription = if (ambientBackgroundActive) {
-                    stringResource(Res.string.settings_appearance_browse_background_ambient_active)
-                } else {
-                    when (browseBackgroundMode) {
-                        BrowsePageBackgroundMode.MatchBackground ->
-                            stringResource(Res.string.settings_appearance_browse_background_match_description)
-                        BrowsePageBackgroundMode.SettingsSky ->
-                            stringResource(Res.string.settings_appearance_browse_background_sky_description)
-                        BrowsePageBackgroundMode.AccentGradient ->
-                            stringResource(Res.string.settings_appearance_browse_background_gradient_description)
-                    }
-                }
-                SettingsChoiceRow(
-                    title = stringResource(Res.string.settings_appearance_browse_background),
-                    description = browseBackgroundDescription,
-                    options = listOf(
-                        SettingsChoiceOption(
-                            BrowsePageBackgroundMode.MatchBackground,
-                            stringResource(Res.string.settings_appearance_browse_background_match),
-                        ),
-                        SettingsChoiceOption(
-                            BrowsePageBackgroundMode.SettingsSky,
-                            stringResource(Res.string.settings_appearance_browse_background_sky),
-                        ),
-                        SettingsChoiceOption(
-                            BrowsePageBackgroundMode.AccentGradient,
-                            stringResource(Res.string.settings_appearance_browse_background_gradient),
-                        ),
-                    ),
-                    selectedValue = browseBackgroundMode,
-                    isTablet = isTablet,
-                    modifier = Modifier.settingsScrollAnchor(
-                        SettingsScrollAnchor.searchKey("x-appearance-browse-background"),
-                    ),
-                    onSelected = ThemeSettingsRepository::setBrowsePageBackgroundMode,
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                val browseBackgroundHomeStyles by remember {
-                    ThemeSettingsRepository.browsePageBackgroundHomeStyles
-                }.collectAsState()
-                // Which Home styles' browsing pages draw it. Settings, Live TV and the other panels
-                // always do, so the row only greys out when there is no background to apply.
-                SettingsMultiSelectRow(
-                    title = stringResource(Res.string.settings_appearance_browse_background_styles),
-                    description = stringResource(Res.string.settings_appearance_browse_background_styles_description),
-                    options = listOf(
-                        SettingsChoiceOption(
-                            HomeDisplayMode.Basic,
-                            stringResource(Res.string.settings_home_display_mode_basic),
-                        ),
-                        SettingsChoiceOption(
-                            HomeDisplayMode.Adaptive,
-                            stringResource(Res.string.settings_home_display_mode_adaptive),
-                        ),
-                        SettingsChoiceOption(
-                            HomeDisplayMode.TvMode,
-                            stringResource(Res.string.settings_home_display_mode_tv),
-                        ),
-                    ),
-                    selectedValues = browseBackgroundHomeStyles,
-                    emptyLabel = stringResource(Res.string.settings_appearance_browse_background_styles_none),
-                    enabled = browseBackgroundMode != BrowsePageBackgroundMode.MatchBackground,
-                    isTablet = isTablet,
-                    maxSummaryItems = 3,
-                    modifier = Modifier.settingsScrollAnchor(
-                        SettingsScrollAnchor.searchKey("x-appearance-browse-background-styles"),
-                    ),
-                    onToggle = ThemeSettingsRepository::toggleBrowsePageBackgroundHomeStyle,
-                )
                 if (liquidGlassNativeTabBarSupported) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
@@ -468,37 +345,6 @@ internal fun LazyListScope.appearanceSettingsContent(
                 }
                 if (isDesktop) {
                     SettingsGroupDivider(isTablet = isTablet)
-                    SettingsChoiceRow(
-                        title = stringResource(Res.string.settings_appearance_desktop_navigation),
-                        description = stringResource(desktopNavigationLayout.labelRes),
-                        options = DesktopNavigationLayout.entries.map { layout ->
-                            SettingsChoiceOption(layout, stringResource(layout.labelRes))
-                        },
-                        selectedValue = desktopNavigationLayout,
-                        isTablet = isTablet,
-                        modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("desktop-navigation")),
-                        onSelected = onDesktopNavigationLayoutSelected,
-                    )
-                    if (desktopNavigationLayout == DesktopNavigationLayout.Sidebar) {
-                        val itemsTop by ThemeSettingsRepository.desktopSidebarItemsTop.collectAsState()
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsChoiceRow(
-                            title = stringResource(Res.string.settings_appearance_sidebar_items),
-                            description = stringResource(
-                                if (itemsTop) Res.string.settings_appearance_sidebar_items_top_description
-                                else Res.string.settings_appearance_sidebar_items_centred_description,
-                            ),
-                            options = listOf(
-                                SettingsChoiceOption(false, stringResource(Res.string.settings_appearance_sidebar_items_centred)),
-                                SettingsChoiceOption(true, stringResource(Res.string.settings_appearance_sidebar_items_top)),
-                            ),
-                            selectedValue = itemsTop,
-                            isTablet = isTablet,
-                            modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("sidebar-items")),
-                            onSelected = ThemeSettingsRepository::setDesktopSidebarItemsTop,
-                        )
-                    }
-                    SettingsGroupDivider(isTablet = isTablet)
                     var navigationOrderOpen by remember { mutableStateOf(false) }
                     Box(
                         modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("navigation-order")),
@@ -506,20 +352,6 @@ internal fun LazyListScope.appearanceSettingsContent(
                         NavigationOrderRow(isTablet = isTablet, onClick = { navigationOrderOpen = true })
                     }
                     if (navigationOrderOpen) NavigationOrderDialog(onDismiss = { navigationOrderOpen = false })
-                    SettingsGroupDivider(isTablet = isTablet)
-                    val navBarGlowPercent by ThemeSettingsRepository.navBarGlowPercent.collectAsState()
-                    SettingsSliderRow(
-                        title = stringResource(Res.string.settings_appearance_nav_bar_glow),
-                        description = stringResource(Res.string.settings_appearance_nav_bar_glow_description),
-                        value = navBarGlowPercent,
-                        valueText = "$navBarGlowPercent%",
-                        valueTextForValue = { "$it%" },
-                        valueRange = NAV_BAR_GLOW_PERCENT_RANGE,
-                        step = 5,
-                        isTablet = isTablet,
-                        modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("x-appearance-nav-bar-glow")),
-                        onValueChange = ThemeSettingsRepository::setNavBarGlowPercent,
-                    )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_appearance_desktop_discover_tab),
@@ -532,19 +364,6 @@ internal fun LazyListScope.appearanceSettingsContent(
                             SettingsScrollAnchor.searchKey("desktop-discover-tab"),
                         ),
                         onCheckedChange = ThemeSettingsRepository::setDesktopDiscoverTabVisible,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_appearance_desktop_top_bar_always_visible),
-                        description = stringResource(
-                            Res.string.settings_appearance_desktop_top_bar_always_visible_description,
-                        ),
-                        checked = desktopTopBarAlwaysVisible,
-                        isTablet = isTablet,
-                        modifier = Modifier.settingsScrollAnchor(
-                            SettingsScrollAnchor.searchKey("desktop-top-bar-always-visible"),
-                        ),
-                        onCheckedChange = ThemeSettingsRepository::setDesktopTopBarAlwaysVisible,
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
@@ -1116,22 +935,6 @@ private fun ColumnScope.CustomThemeEditor(
     )
     // Only shown once the two accent stops actually differ: with a flat accent there is no
     // gradient for a direction to apply to, and the control would do nothing visible.
-    if (customTheme.palette.accentGradientEnd != null) {
-        SettingsGroupDivider(isTablet = isTablet)
-        SettingsChoiceRow(
-            title = stringResource(Res.string.settings_appearance_accent_gradient_direction),
-            description = stringResource(accentGradientDirection.labelRes()),
-            options = AccentGradientDirection.entries.map { direction ->
-                SettingsChoiceOption(direction, stringResource(direction.labelRes()))
-            },
-            selectedValue = accentGradientDirection,
-            isTablet = isTablet,
-            modifier = Modifier.settingsScrollAnchor(
-                SettingsScrollAnchor.searchKey("accent-gradient-direction"),
-            ),
-            onSelected = ThemeSettingsRepository::setAccentGradientDirection,
-        )
-    }
     SettingsGroupDivider(isTablet = isTablet)
     CustomThemeColorField(
         label = stringResource(Res.string.settings_appearance_custom_theme_background),

@@ -1420,8 +1420,6 @@
   <string name="settings_integrations_discord_description">Εμφάνιση στο προφίλ σας στο Discord του τι παρακολουθείτε στο Nuvio</string>
   <string name="settings_discord_section_presence">Παρουσία</string>
   <string name="settings_discord_section_activity">Δραστηριότητα</string>
-  <string name="compose_settings_page_seekr">Seekr</string>
-  <string name="settings_integrations_seekr_description">Μικρογραφίες γραμμής χρόνου για ροές debrid και torrent</string>
   <string name="settings_seekr_section_title">Seekr</string>
   <string name="settings_seekr_intro">Έτοιμες μικρογραφίες γραμμής χρόνου, ώστε η τοποθέτηση του δείκτη στη γραμμή χρόνου μιας ροής debrid ή torrent να μην επικοινωνεί ποτέ με τον διακομιστή της ροής. Αποκτήστε δωρεάν κλειδί στο seekr.tv, επικολλήστε το παρακάτω και επιλέξτε Local + Seekr για μικρογραφίες γραμμής χρόνου.</string>
   <string name="settings_seekr_api_key">Κλειδί API Seekr</string>
@@ -3898,13 +3896,11 @@
   <string name="settings_shortcuts_search_description">Συντομεύσεις πληκτρολογίου, χειριστήριο, τηλεχειρισμός από το τηλέφωνο και αντιστοιχίσεις πλήκτρων για την πλοήγηση και το πρόγραμμα αναπαραγωγής βίντεο.</string>
   <string name="settings_simkl_connected_as_format">Συνδεδεμένος ως %1$s</string>
   <string name="settings_simkl_cw_window_subtitle_format">Εμφάνιση μόνο στοιχείων που παρακολουθήσατε εντός των τελευταίων %1$s</string>
-  <string name="random_play_title">Τυχαία αναπαραγωγή</string>
   <string name="random_play_catalog_subtitle">Δεν μπορείτε να αποφασίσετε; Αφήστε το Nuvio να επιλέξει από τους φορτωμένους καταλόγους σας.</string>
   <string name="random_play_movie">Τυχαία ταινία</string>
   <string name="random_play_series">Τυχαία σειρά</string>
   <string name="random_play_anime_movie">Τυχαία ταινία anime</string>
   <string name="random_play_anime_series">Τυχαία σειρά anime</string>
-  <string name="random_play_settings_description">Επιλέξτε τους τύπους τίτλων, τα είδη, τη βαθμολογία IMDb και τι συμβαίνει μετά από μια τυχαία επιλογή.</string>
   <string name="random_play_section_catalog">ΚΑΤΑΛΟΓΟΣ ΤΥΧΑΙΑΣ ΑΝΑΠΑΡΑΓΩΓΗΣ</string>
   <string name="random_play_enable">Εμφάνιση τυχαίας αναπαραγωγής στην Αρχική</string>
   <string name="random_play_enable_description">Προσθέτει έναν κατάλογο με τυχαίες επιλογές ταινιών, σειρών και anime.</string>

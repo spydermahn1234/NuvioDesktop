@@ -1,20 +1,15 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.tmdb.HeroImageSource
 import com.nuvio.app.features.tmdb.TmdbSettings
@@ -24,10 +19,8 @@ import com.nuvio.app.features.tvdb.TvdbSettingsRepository
 import com.nuvio.app.features.tmdb.normalizeLanguage
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_tmdb_add_api_key_first
-import nuvio.composeapp.generated.resources.settings_tmdb_api_key_label
 import nuvio.composeapp.generated.resources.settings_tmdb_enable_enrichment
 import nuvio.composeapp.generated.resources.settings_tmdb_enable_enrichment_description
-import nuvio.composeapp.generated.resources.settings_tmdb_enter_api_key
 import nuvio.composeapp.generated.resources.settings_tmdb_language_code_label
 import nuvio.composeapp.generated.resources.settings_tmdb_module_artwork
 import nuvio.composeapp.generated.resources.settings_tmdb_module_artwork_description
@@ -54,7 +47,6 @@ import nuvio.composeapp.generated.resources.settings_tmdb_show_enrichment_always
 import nuvio.composeapp.generated.resources.settings_tmdb_show_enrichment_source_aware_description
 import nuvio.composeapp.generated.resources.settings_tmdb_show_enrichment_always_description
 import nuvio.composeapp.generated.resources.settings_tmdb_module_trailers_description
-import nuvio.composeapp.generated.resources.settings_tmdb_personal_api_key
 import nuvio.composeapp.generated.resources.settings_tmdb_preferred_language
 import nuvio.composeapp.generated.resources.settings_tmdb_preferred_language_description
 import nuvio.composeapp.generated.resources.settings_tmdb_section_modules
@@ -71,9 +63,6 @@ import nuvio.composeapp.generated.resources.settings_tmdb_artwork_catalogs_secti
 import nuvio.composeapp.generated.resources.settings_tmdb_hero_artwork_tmdb
 import nuvio.composeapp.generated.resources.settings_tmdb_hero_artwork_tmdb_description
 import nuvio.composeapp.generated.resources.settings_tmdb_hero_artwork_title
-import nuvio.composeapp.generated.resources.settings_tvdb_api_key
-import nuvio.composeapp.generated.resources.settings_tvdb_api_key_description
-import nuvio.composeapp.generated.resources.settings_tvdb_api_key_label
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.tmdbSettingsContent(
@@ -107,21 +96,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
-                // The key check sits in the row's control column, and only a problem gets a
-                // sentence (in place of "Configured"); a separate line under the row sat oddly.
-                val keyStatus = if (settings.hasApiKey) rememberTmdbApiKeyStatus(settings.apiKey) else null
-                TmdbApiKeyRow(
-                    isTablet = isTablet,
-                    value = settings.apiKey,
-                    summaryOverride = tmdbApiKeyProblemText(keyStatus),
-                    rowTrailingContent = if (keyStatus != null) {
-                        { TmdbApiKeyStatusBadge(keyStatus) }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("tmdb-api-key")),
-                    onApiKeyCommitted = TmdbSettingsRepository::setApiKey,
-                )
+                KeysLinkRow(SettingsKey.Tmdb, settings.hasApiKey, isTablet)
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbLanguageRow(
                     isTablet = isTablet,
@@ -310,12 +285,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     }
                 }
                 SettingsGroupDivider(isTablet = isTablet)
-                TvdbApiKeyRow(
-                    isTablet = isTablet,
-                    value = tvdbSettingsUiState.apiKey,
-                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.TvdbApiKey),
-                    onKeyCommitted = TvdbSettingsRepository::setApiKey,
-                )
+                KeysLinkRow(SettingsKey.Tvdb, tvdbSettingsUiState.apiKey.isNotBlank(), isTablet)
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_tmdb_filename_catalogs),
@@ -345,48 +315,6 @@ private fun HeroImageSource.settingsDescription(): String =
         HeroImageSource.TmdbOnly -> stringResource(Res.string.settings_tmdb_hero_artwork_tmdb_description)
         HeroImageSource.TmdbMoviesTvdbShows -> stringResource(Res.string.settings_tmdb_hero_artwork_movies_tvdb_shows_description)
     }
-
-@Composable
-private fun TmdbApiKeyRow(
-    isTablet: Boolean,
-    value: String,
-    modifier: Modifier = Modifier,
-    summaryOverride: String? = null,
-    rowTrailingContent: (@Composable () -> Unit)? = null,
-    onApiKeyCommitted: (String) -> Unit,
-) {
-    SettingsTextInputRow(
-        title = stringResource(Res.string.settings_tmdb_personal_api_key),
-        description = stringResource(Res.string.settings_tmdb_enter_api_key),
-        value = value,
-        placeholder = stringResource(Res.string.settings_tmdb_api_key_label),
-        secret = true,
-        isTablet = isTablet,
-        modifier = modifier,
-        summaryOverride = summaryOverride,
-        rowTrailingContent = rowTrailingContent,
-        onSave = onApiKeyCommitted,
-    )
-}
-
-@Composable
-private fun TvdbApiKeyRow(
-    isTablet: Boolean,
-    value: String,
-    modifier: Modifier = Modifier,
-    onKeyCommitted: (String) -> Unit,
-) {
-    SettingsTextInputRow(
-        title = stringResource(Res.string.settings_tvdb_api_key),
-        description = stringResource(Res.string.settings_tvdb_api_key_description),
-        value = value,
-        placeholder = stringResource(Res.string.settings_tvdb_api_key_label),
-        secret = true,
-        isTablet = isTablet,
-        modifier = modifier,
-        onSave = onKeyCommitted,
-    )
-}
 
 @Composable
 private fun TmdbLanguageRow(

@@ -328,7 +328,7 @@ private fun rememberBadges(meta: MetaDetails?): List<HeroDiscoveryFact> {
         MetaScreenSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val home by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
-    val wanted = page.discoveryBadgesEnabled && home.heroInfoLines > 0
+    val wanted = page.discoveryBadgesEnabled
     var found by remember(meta?.id) { mutableStateOf<List<HeroDiscoveryFact>>(emptyList()) }
     LaunchedEffect(meta?.id, wanted, home.heroInfoPriority) {
         if (meta == null || !wanted) {

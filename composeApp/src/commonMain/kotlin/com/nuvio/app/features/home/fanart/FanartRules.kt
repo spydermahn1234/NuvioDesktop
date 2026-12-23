@@ -44,8 +44,7 @@ internal object FanartRules {
     private val seriesTypes = setOf("series", "tv", "show")
     private val filmForms = setOf("movie", "film")
 
-    fun settings(enabled: String?, theme: String?, view: String?, brightness: String?): FanartSettings = FanartSettings(
-        enabled = enabled != "false",
+    fun settings(theme: String?, view: String?, brightness: String?): FanartSettings = FanartSettings(
         light = theme == "light",
         view = FanartView.entries.firstOrNull { it.name == view } ?: FanartView.List,
         brightness = brightness?.toIntOrNull()?.takeIf { it in FanartSettings.BRIGHTNESS } ?: FanartSettings.DEFAULT_BRIGHTNESS,

@@ -37,8 +37,6 @@ import nuvio.composeapp.generated.resources.settings_games_section_metadata
 import nuvio.composeapp.generated.resources.settings_games_section_presentation
 import nuvio.composeapp.generated.resources.settings_games_section_rows
 import nuvio.composeapp.generated.resources.settings_games_shortcut_hint
-import nuvio.composeapp.generated.resources.settings_games_steamgriddb_key
-import nuvio.composeapp.generated.resources.settings_games_steamgriddb_key_description
 import nuvio.composeapp.generated.resources.settings_games_title
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
@@ -231,15 +229,7 @@ internal fun LazyListScope.gamesSettingsContent(
                 isTablet = isTablet,
                 modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("games-steamgriddb-key")),
             ) {
-                SettingsTextInputRow(
-                    title = stringResource(Res.string.settings_games_steamgriddb_key),
-                    description = stringResource(Res.string.settings_games_steamgriddb_key_description),
-                    value = settings.steamGridDbApiKey,
-                    placeholder = stringResource(Res.string.settings_games_steamgriddb_key),
-                    isTablet = isTablet,
-                    secret = true,
-                    onSave = GameLibrarySettingsRepository::setSteamGridDbApiKey,
-                )
+                KeysLinkRow(SettingsKey.SteamGridDb, settings.steamGridDbApiKey.isNotBlank(), isTablet)
             }
         }
     }

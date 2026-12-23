@@ -1420,8 +1420,6 @@
   <string name="settings_integrations_discord_description">Tampilkan apa yang Anda tonton di Nuvio pada profil Discord Anda</string>
   <string name="settings_discord_section_presence">Presence</string>
   <string name="settings_discord_section_activity">Aktivitas</string>
-  <string name="compose_settings_page_seekr">Seekr</string>
-  <string name="settings_integrations_seekr_description">Thumbnail bilah seek untuk stream debrid dan torrent</string>
   <string name="settings_seekr_section_title">Seekr</string>
   <string name="settings_seekr_intro">Thumbnail bilah seek siap pakai, sehingga mengarahkan kursor ke timeline debrid atau torrent tidak pernah mengakses host stream. Dapatkan kunci gratis di seekr.tv, tempel di bawah, lalu pilih Lokal + Seekr untuk thumbnail seek.</string>
   <string name="settings_seekr_api_key">Kunci API Seekr</string>
@@ -3895,13 +3893,11 @@
   <string name="settings_shortcuts_search_description">Pintasan keyboard, controller, remote ponsel dan pengikatan tombol untuk navigasi dan pemutar video.</string>
   <string name="settings_simkl_connected_as_format">Terhubung sebagai %1$s</string>
   <string name="settings_simkl_cw_window_subtitle_format">Hanya tampilkan item yang ditonton dalam %1$s terakhir</string>
-  <string name="random_play_title">Putar Acak</string>
   <string name="random_play_catalog_subtitle">Tidak bisa memutuskan? Biarkan Nuvio memilih dari katalog yang Anda muat.</string>
   <string name="random_play_movie">Film Acak</string>
   <string name="random_play_series">Serial Acak</string>
   <string name="random_play_anime_movie">Film Anime Acak</string>
   <string name="random_play_anime_series">Serial Anime Acak</string>
-  <string name="random_play_settings_description">Pilih jenis judul, genre, skor IMDb, dan apa yang terjadi setelah pilihan acak.</string>
   <string name="random_play_section_catalog">KATALOG PUTAR ACAK</string>
   <string name="random_play_enable">Tampilkan Putar Acak di Beranda</string>
   <string name="random_play_enable_description">Menambahkan katalog berisi pilihan film, serial, dan anime secara acak.</string>

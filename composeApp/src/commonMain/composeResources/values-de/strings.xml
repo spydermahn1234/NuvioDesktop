@@ -2118,8 +2118,6 @@
     <string name="settings_integrations_discord_description">Zeige in deinem Discord-Profil, was du in Nuvio schaust</string>
     <string name="settings_discord_section_presence">Presence</string>
     <string name="settings_discord_section_activity">Aktivität</string>
-    <string name="compose_settings_page_seekr">Seekr</string>
-    <string name="settings_integrations_seekr_description">Zeitleisten-Vorschaubilder für Debrid- und Torrent-Streams</string>
     <string name="settings_seekr_section_title">Seekr</string>
     <string name="settings_seekr_intro">Fertige Vorschaubilder für die Zeitleiste, damit das Überfahren der Zeitleiste eines Debrid- oder Torrent-Streams nie den Host des Streams belastet. Hol dir einen kostenlosen Schlüssel auf seekr.tv, füge ihn unten ein und wähle dann „Lokal + Seekr“ für Zeitleisten-Vorschaubilder.</string>
     <string name="settings_seekr_api_key">Seekr-API-Schlüssel</string>
@@ -3898,13 +3896,11 @@
     <string name="settings_shortcuts_search_description">Tastenkürzel, Controller, Handy-Fernbedienung und Tastenbelegungen für Navigation und Videoplayer.</string>
     <string name="settings_simkl_connected_as_format">Verbunden als %1$s</string>
     <string name="settings_simkl_cw_window_subtitle_format">Nur Einträge anzeigen, die in den letzten %1$s gesehen wurden</string>
-    <string name="random_play_title">Zufallswiedergabe</string>
     <string name="random_play_catalog_subtitle">Unentschlossen? Lass Nuvio aus deinen geladenen Katalogen auswählen.</string>
     <string name="random_play_movie">Zufälliger Film</string>
     <string name="random_play_series">Zufällige Serie</string>
     <string name="random_play_anime_movie">Zufälliger Anime-Film</string>
     <string name="random_play_anime_series">Zufällige Anime-Serie</string>
-    <string name="random_play_settings_description">Wähle Titeltypen, Genres, IMDb-Bewertung und was nach einer zufälligen Auswahl passiert.</string>
     <string name="random_play_section_catalog">ZUFALLSWIEDERGABE-KATALOG</string>
     <string name="random_play_enable">Zufallswiedergabe auf der Startseite anzeigen</string>
     <string name="random_play_enable_description">Fügt einen Katalog mit zufälligen Film-, Serien- und Anime-Vorschlägen hinzu.</string>

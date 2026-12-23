@@ -19,33 +19,8 @@ import com.nuvio.app.features.music.library.addonLinks
 import com.nuvio.app.features.preroll.PreshowSettings
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_music_album_notes
-import nuvio.composeapp.generated.resources.settings_music_album_lenses
-import nuvio.composeapp.generated.resources.settings_music_album_lenses_description
-import nuvio.composeapp.generated.resources.settings_music_artist_stage
-import nuvio.composeapp.generated.resources.settings_music_artist_stage_description
-import nuvio.composeapp.generated.resources.settings_music_home
-import nuvio.composeapp.generated.resources.settings_music_home_description
 import nuvio.composeapp.generated.resources.settings_music_album_notes_description
-import com.nuvio.app.features.music.library.LibraryView
-import nuvio.composeapp.generated.resources.settings_music_section_views
-import nuvio.composeapp.generated.resources.settings_music_view_shelf
-import nuvio.composeapp.generated.resources.settings_music_view_shelf_description
-import nuvio.composeapp.generated.resources.settings_music_view_crates
-import nuvio.composeapp.generated.resources.settings_music_view_crates_description
-import nuvio.composeapp.generated.resources.settings_music_view_constellation
-import nuvio.composeapp.generated.resources.settings_music_view_constellation_description
-import nuvio.composeapp.generated.resources.settings_music_view_eras
-import nuvio.composeapp.generated.resources.settings_music_view_eras_description
-import nuvio.composeapp.generated.resources.settings_music_view_playlists
-import nuvio.composeapp.generated.resources.settings_music_view_playlists_description
-import nuvio.composeapp.generated.resources.settings_music_audiodb_key
-import nuvio.composeapp.generated.resources.settings_music_audiodb_key_description
-import nuvio.composeapp.generated.resources.settings_music_fanart_key
-import nuvio.composeapp.generated.resources.settings_music_fanart_key_description
 import nuvio.composeapp.generated.resources.settings_music_keep_audio_alive
-import nuvio.composeapp.generated.resources.settings_music_lastfm_key
-import nuvio.composeapp.generated.resources.settings_music_gemini_key
-import nuvio.composeapp.generated.resources.settings_music_gemini_key_description
 import nuvio.composeapp.generated.resources.settings_music_mb_offline
 import nuvio.composeapp.generated.resources.settings_music_nebula_link
 import nuvio.composeapp.generated.resources.settings_music_nebula_link_2
@@ -65,7 +40,6 @@ import nuvio.composeapp.generated.resources.settings_music_mb_offline_newer
 import nuvio.composeapp.generated.resources.settings_music_mb_offline_ready
 import nuvio.composeapp.generated.resources.settings_music_mb_offline_retry
 import nuvio.composeapp.generated.resources.settings_music_mb_offline_update
-import nuvio.composeapp.generated.resources.settings_music_lastfm_key_description
 import nuvio.composeapp.generated.resources.settings_music_keep_audio_alive_description
 import nuvio.composeapp.generated.resources.settings_music_skip_non_music
 import nuvio.composeapp.generated.resources.settings_music_skip_non_music_description
@@ -142,68 +116,6 @@ internal fun LazyListScope.musicSettingsContent(isTablet: Boolean) {
                     isTablet = isTablet,
                     onCheckedChange = { MusicLibraryRepository.updateSettings(settings.copy(albumNotes = it)) },
                 )
-                // fork: the album page, artist page and music home switches (upstream removed all three on Nov 11-12 2026).
-                SettingsGroupDivider(isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_music_album_lenses),
-                    description = stringResource(Res.string.settings_music_album_lenses_description),
-                    checked = settings.albumLenses,
-                    isTablet = isTablet,
-                    onCheckedChange = { MusicLibraryRepository.updateSettings(settings.copy(albumLenses = it)) },
-                )
-                SettingsGroupDivider(isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_music_artist_stage),
-                    description = stringResource(Res.string.settings_music_artist_stage_description),
-                    checked = settings.artistStage,
-                    isTablet = isTablet,
-                    onCheckedChange = { MusicLibraryRepository.updateSettings(settings.copy(artistStage = it)) },
-                )
-                SettingsGroupDivider(isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_music_home),
-                    description = stringResource(Res.string.settings_music_home_description),
-                    checked = settings.musicHome,
-                    isTablet = isTablet,
-                    onCheckedChange = { MusicLibraryRepository.updateSettings(settings.copy(musicHome = it)) },
-                )
-            }
-        }
-    }
-
-    // The Library's views: each can be switched off, and its icon leaves the Library's header (and the music home's).
-    item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_music_section_views),
-            isTablet = isTablet,
-        ) {
-            val state by MusicLibraryRepository.state.collectAsStateWithLifecycle()
-            val settings = state.settings
-            val rows = listOf(
-                Triple(LibraryView.Shelf, Res.string.settings_music_view_shelf, Res.string.settings_music_view_shelf_description),
-                Triple(LibraryView.Crates, Res.string.settings_music_view_crates, Res.string.settings_music_view_crates_description),
-                Triple(LibraryView.Constellation, Res.string.settings_music_view_constellation, Res.string.settings_music_view_constellation_description),
-                Triple(LibraryView.Eras, Res.string.settings_music_view_eras, Res.string.settings_music_view_eras_description),
-                Triple(LibraryView.Playlists, Res.string.settings_music_view_playlists, Res.string.settings_music_view_playlists_description),
-            )
-            SettingsGroup(
-                isTablet = isTablet,
-                modifier = Modifier.settingsSearchAnchors(*rows.map { "music-view-${it.first.name.lowercase()}" }.toTypedArray()),
-            ) {
-                rows.forEachIndexed { index, (view, title, description) ->
-                    if (index > 0) SettingsGroupDivider(isTablet)
-                    val on = view.name !in settings.hiddenLibraryViews
-                    SettingsSwitchRow(
-                        title = stringResource(title),
-                        description = stringResource(description),
-                        checked = on,
-                        isTablet = isTablet,
-                        onCheckedChange = { show ->
-                            val hidden = if (show) settings.hiddenLibraryViews - view.name else settings.hiddenLibraryViews + view.name
-                            MusicLibraryRepository.updateSettings(settings.copy(hiddenLibraryViews = hidden))
-                        },
-                    )
-                }
             }
         }
     }
@@ -218,58 +130,10 @@ internal fun LazyListScope.musicSettingsContent(isTablet: Boolean) {
             SettingsGroup(
                 isTablet = isTablet,
                 modifier = Modifier.settingsSearchAnchors(
-                    "music-fanart-key",
-                    "music-audiodb-key",
-                    "music-lastfm-key",
-                    "music-gemini-key",
                     "music-where-next",
                     "music-mb-offline",
                 ),
             ) {
-                SettingsTextInputRow(
-                    title = stringResource(Res.string.settings_music_fanart_key),
-                    description = stringResource(Res.string.settings_music_fanart_key_description),
-                    value = settings.fanartApiKey,
-                    placeholder = "Optional",
-                    isTablet = isTablet,
-                    secret = true,
-                    summarizeAsConfigured = true,
-                    onSave = { MusicLibraryRepository.updateSettings(MusicLibraryRepository.state.value.settings.copy(fanartApiKey = it)) },
-                )
-                SettingsGroupDivider(isTablet)
-                SettingsTextInputRow(
-                    title = stringResource(Res.string.settings_music_audiodb_key),
-                    description = stringResource(Res.string.settings_music_audiodb_key_description),
-                    value = settings.audioDbKey,
-                    placeholder = "Optional",
-                    isTablet = isTablet,
-                    secret = true,
-                    summarizeAsConfigured = true,
-                    onSave = { MusicLibraryRepository.updateSettings(MusicLibraryRepository.state.value.settings.copy(audioDbKey = it)) },
-                )
-                SettingsGroupDivider(isTablet)
-                SettingsTextInputRow(
-                    title = stringResource(Res.string.settings_music_lastfm_key),
-                    description = stringResource(Res.string.settings_music_lastfm_key_description),
-                    value = settings.lastFmApiKey,
-                    placeholder = "Optional",
-                    isTablet = isTablet,
-                    secret = true,
-                    summarizeAsConfigured = true,
-                    onSave = { MusicLibraryRepository.updateSettings(MusicLibraryRepository.state.value.settings.copy(lastFmApiKey = it)) },
-                )
-                SettingsGroupDivider(isTablet)
-                SettingsTextInputRow(
-                    title = stringResource(Res.string.settings_music_gemini_key),
-                    description = stringResource(Res.string.settings_music_gemini_key_description),
-                    value = settings.geminiApiKey,
-                    placeholder = "Optional",
-                    isTablet = isTablet,
-                    secret = true,
-                    summarizeAsConfigured = true,
-                    onSave = { MusicLibraryRepository.updateSettings(MusicLibraryRepository.state.value.settings.copy(geminiApiKey = it)) },
-                )
-                SettingsGroupDivider(isTablet)
                 SettingsTextInputRow(
                     title = stringResource(Res.string.settings_music_nebula_link),
                     description = stringResource(Res.string.settings_music_nebula_link_description),

@@ -1,21 +1,15 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.mdblist.MDBLIST_REFRESH_DAY_CHOICES
 import com.nuvio.app.features.mdblist.MdbListMetadataService
@@ -25,9 +19,6 @@ import com.nuvio.app.features.mdblist.MdbListSettings
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_mdb_add_api_key_first
-import nuvio.composeapp.generated.resources.settings_mdb_api_key_description
-import nuvio.composeapp.generated.resources.settings_mdb_api_key_label
-import nuvio.composeapp.generated.resources.settings_mdb_api_key_title
 import nuvio.composeapp.generated.resources.settings_mdb_enable_ratings
 import nuvio.composeapp.generated.resources.settings_mdb_enable_ratings_description
 import nuvio.composeapp.generated.resources.settings_mdb_enable_tracking
@@ -114,13 +105,7 @@ internal fun LazyListScope.mdbListSettingsContent(
                     }
                 }
                 SettingsGroupDivider(isTablet = isTablet)
-                Column(modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("mdb-api-key"))) {
-                    MdbListApiKeyRow(
-                        isTablet = isTablet,
-                        value = settings.apiKey,
-                        onApiKeyCommitted = MdbListSettingsRepository::setApiKey,
-                    )
-                }
+                KeysLinkRow(SettingsKey.MdbList, settings.hasApiKey, isTablet)
                 SettingsGroupDivider(isTablet = isTablet)
                 Column(modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("mdb-refresh-pace"))) {
                     RefreshRows(
@@ -270,23 +255,6 @@ private fun ProviderRows(
             SettingsGroupDivider(isTablet = isTablet)
         }
     }
-}
-
-@Composable
-private fun MdbListApiKeyRow(
-    isTablet: Boolean,
-    value: String,
-    onApiKeyCommitted: (String) -> Unit,
-) {
-    SettingsTextInputRow(
-        title = stringResource(Res.string.settings_mdb_api_key_title),
-        description = stringResource(Res.string.settings_mdb_api_key_description),
-        value = value,
-        placeholder = stringResource(Res.string.settings_mdb_api_key_label),
-        isTablet = isTablet,
-        secret = true,
-        onSave = onApiKeyCommitted,
-    )
 }
 
 @Composable

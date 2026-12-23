@@ -1513,8 +1513,6 @@
     <string name="settings_integrations_discord_description">Показывать в профиле Discord, что вы смотрите в Nuvio</string>
     <string name="settings_discord_section_presence">Присутствие</string>
     <string name="settings_discord_section_activity">Активность</string>
-    <string name="compose_settings_page_seekr">Seekr</string>
-    <string name="settings_integrations_seekr_description">Миниатюры на полосе перемотки для потоков debrid и торрентов</string>
     <string name="settings_seekr_section_title">Seekr</string>
     <string name="settings_seekr_intro">Готовые миниатюры для полосы перемотки, чтобы при наведении на шкалу debrid или торрента не обращаться к хосту потока. Получите бесплатный ключ на seekr.tv, вставьте его ниже, затем выберите «Локально + Seekr» для миниатюр перемотки.</string>
     <string name="settings_seekr_api_key">Ключ API Seekr</string>
@@ -4031,13 +4029,11 @@
     <string name="settings_shortcuts_search_description">Сочетания клавиш, геймпад, телефонный пульт и привязки клавиш для навигации и видеоплеера.</string>
     <string name="settings_simkl_connected_as_format">Подключено как %1$s</string>
     <string name="settings_simkl_cw_window_subtitle_format">Показывать только то, что просматривалось за последние %1$s</string>
-    <string name="random_play_title">Случайный выбор</string>
     <string name="random_play_catalog_subtitle">Не можете решить? Пусть Nuvio выберет из ваших загруженных каталогов.</string>
     <string name="random_play_movie">Случайный фильм</string>
     <string name="random_play_series">Случайный сериал</string>
     <string name="random_play_anime_movie">Случайный аниме-фильм</string>
     <string name="random_play_anime_series">Случайный аниме-сериал</string>
-    <string name="random_play_settings_description">Выберите типы названий, жанры, оценку IMDb и что происходит после случайного выбора.</string>
     <string name="random_play_section_catalog">КАТАЛОГ СЛУЧАЙНОГО ВЫБОРА</string>
     <string name="random_play_enable">Показывать «Случайный выбор» на главной</string>
     <string name="random_play_enable_description">Добавляет каталог со случайными фильмами, сериалами и аниме.</string>

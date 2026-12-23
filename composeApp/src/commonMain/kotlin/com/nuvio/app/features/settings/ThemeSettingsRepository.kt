@@ -217,10 +217,9 @@ object ThemeSettingsRepository {
         val holdToSelectEnabled = ThemeSettingsStorage.loadHoldToSelectEnabled() ?: true
         _holdToSelectEnabled.value = holdToSelectEnabled
         HoldToSelect.enabled = holdToSelectEnabled
-        _desktopNavigationLayout.value = DesktopNavigationLayout.fromName(
-            ThemeSettingsStorage.loadDesktopNavigationLayout(),
-        )
-        _desktopTopBarAlwaysVisible.value = ThemeSettingsStorage.loadDesktopTopBarAlwaysVisible() ?: false
+        // fork:fanart-look - the thin bar on top is the only navigation (Nick, Dec 23); a sidebar stored before is not read.
+        _desktopNavigationLayout.value = DesktopNavigationLayout.TopBar
+        _desktopTopBarAlwaysVisible.value = false
         _desktopDiscoverTabVisible.value = ThemeSettingsStorage.loadDesktopDiscoverTabVisible() ?: true
         _desktopSidebarItemsTop.value = ThemeSettingsStorage.loadDesktopSidebarItemsTop() ?: false
         _desktopAppUiScalePercent.value =

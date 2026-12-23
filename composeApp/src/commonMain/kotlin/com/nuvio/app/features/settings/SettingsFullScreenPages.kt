@@ -79,20 +79,8 @@ fun HomescreenSettingsScreen(
         }
         homescreenSettingsContent(
             isTablet = false,
-            heroEnabled = homescreenSettingsUiState.heroEnabled,
-            heroInfoLines = homescreenSettingsUiState.heroInfoLines,
-            heroInfoPriority = homescreenSettingsUiState.heroInfoPriority,
-            heroBadgePlacement = homescreenSettingsUiState.heroBadgePlacement,
-            heroBadgeScale = homescreenSettingsUiState.heroBadgeScale,
-            heroReleaseStatusUnavailableOnly = homescreenSettingsUiState.heroReleaseStatusUnavailableOnly,
             hideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
             hideWatchedContent = homescreenSettingsUiState.hideWatchedContent,
-            hideCatalogUnderline = homescreenSettingsUiState.hideCatalogUnderline,
-            catalogRowShuffleEnabled = homescreenSettingsUiState.catalogRowShuffleEnabled,
-            adaptiveHeroEnabled = homescreenSettingsUiState.adaptiveHeroEnabled,
-            adaptiveHeroVerticalBias = homescreenSettingsUiState.adaptiveHeroVerticalBias,
-            heroAmbientBackgroundEnabled = homescreenSettingsUiState.heroAmbientBackgroundEnabled,
-            tvModeEnabled = homescreenSettingsUiState.tvModeEnabled,
             items = homescreenSettingsUiState.items,
         )
     }

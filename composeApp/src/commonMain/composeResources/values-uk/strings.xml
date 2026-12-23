@@ -1513,8 +1513,6 @@
     <string name="settings_integrations_discord_description">Показувати у вашому профілі Discord, що ви дивитеся в Nuvio</string>
     <string name="settings_discord_section_presence">Присутність</string>
     <string name="settings_discord_section_activity">Активність</string>
-    <string name="compose_settings_page_seekr">Seekr</string>
-    <string name="settings_integrations_seekr_description">Мініатюри на смузі перемотування для потоків debrid і торентів</string>
     <string name="settings_seekr_section_title">Seekr</string>
     <string name="settings_seekr_intro">Готові мініатюри для смуги перемотування, тож наведення на часову шкалу потоку debrid чи торента ніколи не звертається до хоста потоку. Отримайте безкоштовний ключ на seekr.tv, вставте його нижче, а потім виберіть «Локально + Seekr» для мініатюр перемотування.</string>
     <string name="settings_seekr_api_key">Ключ API Seekr</string>
@@ -4031,13 +4029,11 @@
     <string name="settings_shortcuts_search_description">Клавіатурні скорочення, геймпад, телефонний пульт і прив’язки клавіш для навігації та відеопрогравача.</string>
     <string name="settings_simkl_connected_as_format">Підключено як %1$s</string>
     <string name="settings_simkl_cw_window_subtitle_format">Показувати лише те, що переглянуто протягом останніх %1$s</string>
-    <string name="random_play_title">Випадкове відтворення</string>
     <string name="random_play_catalog_subtitle">Не можете вибрати? Нехай Nuvio вибере з ваших завантажених каталогів.</string>
     <string name="random_play_movie">Випадковий фільм</string>
     <string name="random_play_series">Випадковий серіал</string>
     <string name="random_play_anime_movie">Випадковий аніме-фільм</string>
     <string name="random_play_anime_series">Випадковий аніме-серіал</string>
-    <string name="random_play_settings_description">Виберіть типи назв, жанри, оцінку IMDb і що відбувається після випадкового вибору.</string>
     <string name="random_play_section_catalog">КАТАЛОГ ВИПАДКОВОГО ВІДТВОРЕННЯ</string>
     <string name="random_play_enable">Показувати випадкове відтворення на головній</string>
     <string name="random_play_enable_description">Додає каталог із випадковими фільмами, серіалами й аніме.</string>

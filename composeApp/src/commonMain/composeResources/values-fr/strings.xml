@@ -2510,8 +2510,6 @@
     <string name="settings_integrations_discord_description">Affiche ce que tu regardes dans Nuvio sur ton profil Discord</string>
     <string name="settings_discord_section_presence">Présence</string>
     <string name="settings_discord_section_activity">Activité</string>
-    <string name="compose_settings_page_seekr">Seekr</string>
-    <string name="settings_integrations_seekr_description">Miniatures de la barre de progression pour les streams debrid et torrent</string>
     <string name="settings_seekr_section_title">Seekr</string>
     <string name="settings_seekr_intro">Des miniatures de barre de progression toutes prêtes, pour que survoler la timeline d’un stream debrid ou torrent ne sollicite jamais l’hébergeur. Obtiens une clé gratuite sur seekr.tv, colle-la ci-dessous, puis choisis Local + Seekr pour les miniatures.</string>
     <string name="settings_seekr_api_key">Clé d’API Seekr</string>
@@ -3902,13 +3900,11 @@
     <string name="settings_shortcuts_search_description">Raccourcis clavier, manette, télécommande sur téléphone et touches pour la navigation et le lecteur vidéo.</string>
     <string name="settings_simkl_connected_as_format">Connecté en tant que %1$s</string>
     <string name="settings_simkl_cw_window_subtitle_format">Afficher uniquement les éléments regardés au cours des %1$s</string>
-    <string name="random_play_title">Lecture aléatoire</string>
     <string name="random_play_catalog_subtitle">Tu n’arrives pas à choisir ? Laisse Nuvio piocher dans tes catalogues chargés.</string>
     <string name="random_play_movie">Film aléatoire</string>
     <string name="random_play_series">Série aléatoire</string>
     <string name="random_play_anime_movie">Film d’anime aléatoire</string>
     <string name="random_play_anime_series">Série d’anime aléatoire</string>
-    <string name="random_play_settings_description">Choisis les types de titres, les genres, la note IMDb et ce qui se passe après un tirage aléatoire.</string>
     <string name="random_play_section_catalog">CATALOGUE DE LECTURE ALÉATOIRE</string>
     <string name="random_play_enable">Afficher la lecture aléatoire sur l’accueil</string>
     <string name="random_play_enable_description">Ajoute un catalogue de films, séries et animes tirés au hasard.</string>

@@ -1513,8 +1513,6 @@
     <string name="settings_integrations_discord_description">Toon wat je in Nuvio kijkt op je Discord-profiel</string>
     <string name="settings_discord_section_presence">Presence</string>
     <string name="settings_discord_section_activity">Activiteit</string>
-    <string name="compose_settings_page_seekr">Seekr</string>
-    <string name="settings_integrations_seekr_description">Miniaturen op de zoekbalk voor debrid- en torrentstreams</string>
     <string name="settings_seekr_section_title">Seekr</string>
     <string name="settings_seekr_intro">Kant-en-klare miniaturen op de zoekbalk, zodat het zweven over een debrid- of torrenttijdlijn nooit de host van de stream raakt. Haal een gratis sleutel op bij seekr.tv, plak hem hieronder en kies dan Lokaal + Seekr voor zoekminiaturen.</string>
     <string name="settings_seekr_api_key">Seekr API-sleutel</string>
@@ -4017,13 +4015,11 @@
     <string name="settings_shortcuts_search_description">Sneltoetsen, controller, telefoonafstandsbediening en toetsbindingen voor navigatie en de videospeler.</string>
     <string name="settings_simkl_connected_as_format">Verbonden als %1$s</string>
     <string name="settings_simkl_cw_window_subtitle_format">Toon alleen items die in de afgelopen %1$s zijn bekeken</string>
-    <string name="random_play_title">Willekeurig afspelen</string>
     <string name="random_play_catalog_subtitle">Kun je niet kiezen? Laat Nuvio kiezen uit je geladen catalogi.</string>
     <string name="random_play_movie">Willekeurige film</string>
     <string name="random_play_series">Willekeurige serie</string>
     <string name="random_play_anime_movie">Willekeurige animefilm</string>
     <string name="random_play_anime_series">Willekeurige animeserie</string>
-    <string name="random_play_settings_description">Kies de titeltypen, genres, IMDb-score en wat er na een willekeurige keuze gebeurt.</string>
     <string name="random_play_section_catalog">CATALOGUS WILLEKEURIG AFSPELEN</string>
     <string name="random_play_enable">Willekeurig afspelen tonen op Home</string>
     <string name="random_play_enable_description">Voegt een catalogus toe met willekeurige keuzes uit films, series en anime.</string>

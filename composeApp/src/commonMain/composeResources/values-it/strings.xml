@@ -1420,8 +1420,6 @@
   <string name="settings_integrations_discord_description">Mostra sul tuo profilo Discord cosa stai guardando in Nuvio</string>
   <string name="settings_discord_section_presence">Presenza</string>
   <string name="settings_discord_section_activity">Attività</string>
-  <string name="compose_settings_page_seekr">Seekr</string>
-  <string name="settings_integrations_seekr_description">Miniature della barra di avanzamento per stream debrid e torrent</string>
   <string name="settings_seekr_section_title">Seekr</string>
   <string name="settings_seekr_intro">Miniature della barra di avanzamento già pronte, così passare il puntatore sulla timeline di uno stream debrid o torrent non contatta mai l'host dello stream. Ottieni una chiave gratuita su seekr.tv, incollala qui sotto, poi scegli Locale + Seekr per le miniature.</string>
   <string name="settings_seekr_api_key">Chiave API di Seekr</string>
@@ -3900,13 +3898,11 @@
   <string name="settings_shortcuts_search_description">Scorciatoie da tastiera, controller, telecomando dal telefono e associazioni dei tasti per la navigazione e il lettore video.</string>
   <string name="settings_simkl_connected_as_format">Connesso come %1$s</string>
   <string name="settings_simkl_cw_window_subtitle_format">Mostra solo i contenuti guardati negli ultimi %1$s</string>
-  <string name="random_play_title">Riproduzione casuale</string>
   <string name="random_play_catalog_subtitle">Non riesci a decidere? Lascia scegliere a Nuvio tra i tuoi cataloghi caricati.</string>
   <string name="random_play_movie">Film casuale</string>
   <string name="random_play_series">Serie casuale</string>
   <string name="random_play_anime_movie">Film anime casuale</string>
   <string name="random_play_anime_series">Serie anime casuale</string>
-  <string name="random_play_settings_description">Scegli i tipi di titolo, i generi, il punteggio IMDb e cosa succede dopo una scelta casuale.</string>
   <string name="random_play_section_catalog">CATALOGO RIPRODUZIONE CASUALE</string>
   <string name="random_play_enable">Mostra Riproduzione casuale nella home</string>
   <string name="random_play_enable_description">Aggiunge un catalogo con film, serie e anime scelti a caso.</string>

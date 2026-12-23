@@ -93,7 +93,9 @@ private fun LiveScoresSection(isTablet: Boolean) {
                     onCheckedChange = LiveScoreSettingsRepository::setPhoneNotifications,
                 )
             }
-            BackupKeyGroup(isTablet, settings.apiFootballKey)
+            SettingsGroup(isTablet = isTablet) {
+                KeysLinkRow(SettingsKey.ApiFootball, settings.apiFootballKey.isNotBlank(), isTablet)
+            }
         }
     }
 }
@@ -171,31 +173,6 @@ private fun CompetitionsGroup(isTablet: Boolean, followed: Set<String>) {
                 emptyLabel = "None",
                 isTablet = isTablet,
                 onToggle = { key -> LiveScoreSettingsRepository.setFollowed(key, key !in followed) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun BackupKeyGroup(isTablet: Boolean, saved: String) {
-    var key by remember(saved) { mutableStateOf(saved) }
-    SettingsGroup(isTablet = isTablet) {
-        SettingsTextRow(
-            title = "Backup: API-Football key (optional)",
-            description = "Used for football only when ESPN stops answering. A free key from api-football.com " +
-                "allows 100 calls a day; Nuvio uses at most 90, once a minute while a followed match is live.",
-            value = key,
-            secret = true,
-            isTablet = isTablet,
-            onValueChange = { key = it },
-        )
-        SettingsGroupDivider(isTablet = isTablet)
-        SettingsActionRow(title = "Save key", description = if (key.trim() == saved) "Saved." else null, isTablet = isTablet) {
-            SettingsGlassButton(
-                text = "Save",
-                enabled = key.trim() != saved,
-                accent = true,
-                onClick = { LiveScoreSettingsRepository.setApiFootballKey(key) },
             )
         }
     }

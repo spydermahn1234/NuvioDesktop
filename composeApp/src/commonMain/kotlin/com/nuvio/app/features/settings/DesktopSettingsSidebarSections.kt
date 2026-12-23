@@ -71,12 +71,11 @@ internal fun desktopSettingsSidebarSubItems(
                 else -> Res.string.settings_homescreen_section_catalogs
             }
             listOf(
-                section(SettingsPage.Homescreen, Res.string.settings_home_display_mode),
-                section(SettingsPage.Homescreen, Res.string.settings_homescreen_section_hero),
+                sectionTitled(SettingsPage.Homescreen, HOME_SECTION_LOOK),
+                sectionTitled(SettingsPage.Homescreen, HOME_SECTION_ROWS),
                 section(SettingsPage.Homescreen, Res.string.settings_homescreen_section_search),
-                // Continue Watching's panel, merged in above hero sources (see desktopMergedInto).
+                // Continue Watching's panel, merged in above the catalogs (see desktopMergedInto).
                 section(SettingsPage.Homescreen, Res.string.compose_settings_page_continue_watching),
-                section(SettingsPage.Homescreen, Res.string.settings_homescreen_section_hero_sources),
                 section(SettingsPage.Homescreen, catalogsTitle),
             )
         }
@@ -109,12 +108,12 @@ internal fun desktopSettingsSidebarSubItems(
         )
         SettingsPage.Advanced -> listOf(
             section(SettingsPage.Advanced, Res.string.settings_advanced_section_diagnostics),
-            section(SettingsPage.Advanced, Res.string.settings_advanced_section_startup),
             section(SettingsPage.Advanced, Res.string.settings_advanced_section_cache),
         )
         SettingsPage.Integrations -> listOfNotNull(
             section(SettingsPage.Integrations, Res.string.settings_integrations_sources_section),
             section(SettingsPage.Integrations, Res.string.settings_integrations_section_title),
+            subPage(SettingsPage.Keys),
             subPage(SettingsPage.TmdbEnrichment),
             subPage(SettingsPage.MdbListRatings),
             subPage(SettingsPage.QualiCache),
@@ -124,15 +123,12 @@ internal fun desktopSettingsSidebarSubItems(
             subPage(SettingsPage.SimklAuthentication),
             subPage(SettingsPage.YamtrackAuthentication),
             if (isDesktop) subPage(SettingsPage.YouTubeAccount) else null,
-            if (isDesktop) subPage(SettingsPage.Seekr) else null,
             if (isDesktop) subPage(SettingsPage.Lights) else null,
             if (isDesktop) subPage(SettingsPage.DiscordPresence) else null,
         )
         SettingsPage.Streams -> listOfNotNull(
             // The page's own "Stream scoring" section holds only the row that opens the sub-page,
             // so the sub-page is the one entry - listing both put the same label twice.
-            section(SettingsPage.Streams, Res.string.settings_stream_badges_section),
-            section(SettingsPage.Streams, Res.string.settings_stream_display_section),
             subPage(SettingsPage.StreamScoring),
             if (P2pSettingsRepository.isVisible) section(SettingsPage.Streams, Res.string.settings_p2p_title) else null,
             section(SettingsPage.Streams, Res.string.settings_playback_section_stream_selection),
@@ -146,10 +142,6 @@ internal fun desktopSettingsSidebarSubItems(
         )
         SettingsPage.RandomPlay -> listOf(
             section(SettingsPage.RandomPlay, Res.string.tonight_section), // fork:tonight
-            section(SettingsPage.RandomPlay, Res.string.random_play_section_catalog),
-            section(SettingsPage.RandomPlay, Res.string.random_play_section_types),
-            section(SettingsPage.RandomPlay, Res.string.random_play_section_filters),
-            section(SettingsPage.RandomPlay, Res.string.random_play_section_genres),
         )
         SettingsPage.Screensaver -> listOf(
             section(SettingsPage.Screensaver, Res.string.settings_screensaver_section_title),

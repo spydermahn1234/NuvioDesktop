@@ -1513,8 +1513,6 @@
     <string name="settings_integrations_discord_description">Nuvio で視聴中の作品を Discord のプロフィールに表示</string>
     <string name="settings_discord_section_presence">プレゼンス</string>
     <string name="settings_discord_section_activity">アクティビティ</string>
-    <string name="compose_settings_page_seekr">Seekr</string>
-    <string name="settings_integrations_seekr_description">連携サービスとトレントのストリーム用のシークバーのサムネイル</string>
     <string name="settings_seekr_section_title">Seekr</string>
     <string name="settings_seekr_intro">用意済みのシークバーのサムネイルです。連携サービスやトレントのタイムラインにホバーしても、ストリームのホストにアクセスしません。seekr.tv で無料のキーを取得し、下に貼り付けてから、シークサムネイルで「ローカル + Seekr」を選んでください。</string>
     <string name="settings_seekr_api_key">Seekr APIキー</string>
@@ -4011,13 +4009,11 @@
     <string name="settings_shortcuts_search_description">ナビゲーションとビデオプレーヤーのための、キーボードショートカット、コントローラー、スマホリモコン、キー割り当て。</string>
     <string name="settings_simkl_connected_as_format">%1$s として連携中</string>
     <string name="settings_simkl_cw_window_subtitle_format">直近 %1$s 以内に視聴したものだけを表示</string>
-    <string name="random_play_title">ランダム再生</string>
     <string name="random_play_catalog_subtitle">迷ったら、読み込み済みのカタログから Nuvio に選んでもらいましょう。</string>
     <string name="random_play_movie">ランダムな映画</string>
     <string name="random_play_series">ランダムなシリーズ</string>
     <string name="random_play_anime_movie">ランダムなアニメ映画</string>
     <string name="random_play_anime_series">ランダムなアニメシリーズ</string>
-    <string name="random_play_settings_description">作品の種類、ジャンル、IMDbスコア、ランダムに選んだ後の動作を選びます。</string>
     <string name="random_play_section_catalog">ランダム再生のカタログ</string>
     <string name="random_play_enable">ホームにランダム再生を表示</string>
     <string name="random_play_enable_description">映画、シリーズ、アニメをランダムに選ぶカタログを追加します。</string>

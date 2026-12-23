@@ -13,19 +13,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.addons.AddAddonResult
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.localaddons.LocalAddonHost
-import com.nuvio.app.features.localaddons.LocalAddonKeys
 import com.nuvio.app.features.localaddons.LocalAddonServer
 import com.nuvio.app.features.localaddons.LocalAddonSettingsRepository
 import com.nuvio.app.features.localaddons.LocalAddonStatus
-import com.nuvio.app.features.localaddons.TmdbCredential
-import com.nuvio.app.features.localaddons.tmdbCredentialKind
 import com.nuvio.app.features.localaddons.localAddonBaseUrl
 import com.nuvio.app.features.localaddons.localAddonConfigureUrl
 import kotlinx.coroutines.launch
 
 /**
  * fork:local-addons - Settings > Addons > "AIOStreams and AIOMetadata on this PC": the switch,
- * each server's state with a button to its configure page, the shared API keys, and a field that
+ * each server's state with a button to its configure page and a field that
  * installs the address a configure page hands out. Off by default.
  */
 internal fun LazyListScope.localAddonsSettingsContent(isTablet: Boolean) {
@@ -83,7 +80,14 @@ private fun LocalAddonsSection(isTablet: Boolean) {
         }
 
         if (settings.enabled && bundleFound) {
-            KeysGroup(isTablet)
+            SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = "Keys for the servers",
+                    description = "TMDB, TheTVDB, Fanart.tv, MDBList, Gemini and RPDB come from the Keys page.",
+                    isTablet = isTablet,
+                    onClick = LocalOpenKeysPage.current ?: {},
+                )
+            }
             InstallGroup(isTablet, scope)
             LocalAddonHost.logFolder?.let { folder ->
                 SettingsSectionNote(
@@ -92,78 +96,6 @@ private fun LocalAddonsSection(isTablet: Boolean) {
                     isTablet = isTablet,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun KeysGroup(isTablet: Boolean) {
-    val saved by LocalAddonSettingsRepository.state.collectAsStateWithLifecycle()
-    var tmdb by remember { mutableStateOf(saved.keys.tmdb) }
-    var tvdb by remember { mutableStateOf(saved.keys.tvdb) }
-    var fanart by remember { mutableStateOf(saved.keys.fanart) }
-    var mdblist by remember { mutableStateOf(saved.keys.mdblist) }
-    var gemini by remember { mutableStateOf(saved.keys.gemini) }
-    var rpdb by remember { mutableStateOf(saved.keys.rpdb) }
-    val edited = LocalAddonKeys(tmdb, tvdb, fanart, mdblist, gemini, rpdb)
-    val changed = edited != saved.keys
-
-    SettingsGroup(isTablet = isTablet) {
-        SettingsTextRow(
-            title = "TMDB API key",
-            description = when (tmdbCredentialKind(tmdb)) {
-                TmdbCredential.ReadAccessToken ->
-                    "That is TMDB's Read Access Token: AIOStreams can use it, but AIOMetadata needs the API key " +
-                        "(32 characters, just above it on TMDB's API settings page). Paste that instead to cover both."
-                TmdbCredential.Unknown ->
-                    "This does not look like a TMDB API key (32 letters and digits) or Read Access Token (starts eyJ). " +
-                        "Copy the API key from TMDB's API settings page."
-                else -> "The API key (32 characters) from TMDB's API settings page. Needed by AIOMetadata for most " +
-                    "catalogues; AIOStreams uses it for exact title matching."
-            },
-            value = tmdb, secret = true, isTablet = isTablet, onValueChange = { tmdb = it },
-        )
-        SettingsGroupDivider(isTablet = isTablet)
-        SettingsTextRow(
-            title = "TVDB API key",
-            description = "Series and anime details (AIOMetadata and AIOStreams).",
-            value = tvdb, secret = true, isTablet = isTablet, onValueChange = { tvdb = it },
-        )
-        SettingsGroupDivider(isTablet = isTablet)
-        SettingsTextRow(
-            title = "Fanart.tv API key", description = "Logos and backgrounds.",
-            value = fanart, secret = true, isTablet = isTablet, onValueChange = { fanart = it },
-        )
-        SettingsGroupDivider(isTablet = isTablet)
-        SettingsTextRow(
-            title = "MDBList API key", description = "Ratings and MDBList catalogues.",
-            value = mdblist, secret = true, isTablet = isTablet, onValueChange = { mdblist = it },
-        )
-        SettingsGroupDivider(isTablet = isTablet)
-        SettingsTextRow(
-            title = "Gemini API key", description = "AIOMetadata's AI search (optional).",
-            value = gemini, secret = true, isTablet = isTablet, onValueChange = { gemini = it },
-        )
-        SettingsGroupDivider(isTablet = isTablet)
-        SettingsTextRow(
-            title = "RPDB API key", description = "Rating posters (optional).",
-            value = rpdb, secret = true, isTablet = isTablet, onValueChange = { rpdb = it },
-        )
-        SettingsGroupDivider(isTablet = isTablet)
-        SettingsActionRow(
-            title = "Save keys",
-            description = if (changed) "Saving restarts both servers so they pick the keys up." else "Keys saved.",
-            isTablet = isTablet,
-        ) {
-            SettingsGlassButton(
-                text = "Save and restart",
-                enabled = changed,
-                accent = true,
-                onClick = {
-                    LocalAddonSettingsRepository.setKeys(edited)
-                    LocalAddonHost.apply()
-                },
-            )
         }
     }
 }

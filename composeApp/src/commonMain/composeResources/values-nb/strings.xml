@@ -1420,8 +1420,6 @@
   <string name="settings_integrations_discord_description">Vis hva du ser på i Nuvio på Discord-profilen din</string>
   <string name="settings_discord_section_presence">Tilstedeværelse</string>
   <string name="settings_discord_section_activity">Aktivitet</string>
-  <string name="compose_settings_page_seekr">Seekr</string>
-  <string name="settings_integrations_seekr_description">Miniatyrbilder på spolelinjen for debrid- og torrent-strømmer</string>
   <string name="settings_seekr_section_title">Seekr</string>
   <string name="settings_seekr_intro">Ferdiglagde miniatyrbilder på spolelinjen, slik at det å holde pekeren over tidslinjen til en debrid- eller torrent-strøm aldri belaster strømmens vert. Få en gratis nøkkel på seekr.tv, lim den inn nedenfor, og velg deretter Lokal + Seekr for miniatyrbilder.</string>
   <string name="settings_seekr_api_key">Seekr API-nøkkel</string>
@@ -3898,13 +3896,11 @@
   <string name="settings_shortcuts_search_description">Hurtigtaster, spillkontroller, telefonfjernkontroll og tastebindinger for navigasjon og videoavspilleren.</string>
   <string name="settings_simkl_connected_as_format">Tilkoblet som %1$s</string>
   <string name="settings_simkl_cw_window_subtitle_format">Vis bare elementer sett de siste %1$s</string>
-  <string name="random_play_title">Tilfeldig avspilling</string>
   <string name="random_play_catalog_subtitle">Klarer du ikke bestemme deg? La Nuvio velge fra de innlastede katalogene dine.</string>
   <string name="random_play_movie">Tilfeldig film</string>
   <string name="random_play_series">Tilfeldig serie</string>
   <string name="random_play_anime_movie">Tilfeldig animefilm</string>
   <string name="random_play_anime_series">Tilfeldig animeserie</string>
-  <string name="random_play_settings_description">Velg titteltyper, sjangere, IMDb-score og hva som skjer etter et tilfeldig valg.</string>
   <string name="random_play_section_catalog">KATALOG FOR TILFELDIG AVSPILLING</string>
   <string name="random_play_enable">Vis Tilfeldig avspilling på Hjem</string>
   <string name="random_play_enable_description">Legger til en katalog med tilfeldige film-, serie- og animevalg.</string>

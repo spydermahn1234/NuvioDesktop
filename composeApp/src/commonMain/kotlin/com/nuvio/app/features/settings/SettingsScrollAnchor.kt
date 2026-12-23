@@ -59,8 +59,6 @@ internal object SettingsScrollAnchor {
     const val ColorProfile = "color_profile"
     const val DesktopRenderer = "desktop_renderer"
     const val MouseMove = "mouse_move"
-    const val SourceNotch = "source_notch"
-    const val SourceNotchHover = "source_notch_hover"
     const val NotificationPosition = "notification_position"
     const val DefaultSpeed = "default_speed"
     const val SpeedToggle = "speed_toggle"

@@ -49,7 +49,7 @@ import nuvio.composeapp.generated.resources.compose_settings_page_simkl
 import nuvio.composeapp.generated.resources.compose_settings_page_yamtrack
 import nuvio.composeapp.generated.resources.compose_settings_page_youtube
 import nuvio.composeapp.generated.resources.compose_settings_page_lights
-import nuvio.composeapp.generated.resources.compose_settings_page_seekr
+import nuvio.composeapp.generated.resources.compose_settings_page_keys
 import nuvio.composeapp.generated.resources.compose_settings_page_discord_presence
 import nuvio.composeapp.generated.resources.compose_settings_page_screensaver
 import nuvio.composeapp.generated.resources.compose_settings_page_voice_control
@@ -298,8 +298,8 @@ internal enum class SettingsPage(
         category = SettingsCategory.General,
         parentPage = Integrations,
     ),
-    Seekr(
-        titleRes = Res.string.compose_settings_page_seekr,
+    Keys(
+        titleRes = Res.string.compose_settings_page_keys,
         category = SettingsCategory.General,
         parentPage = Integrations,
     ),

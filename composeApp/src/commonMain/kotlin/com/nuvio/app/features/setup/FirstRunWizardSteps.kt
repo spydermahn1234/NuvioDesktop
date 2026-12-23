@@ -29,14 +29,10 @@ import com.nuvio.app.features.home.HomeTvRowDotsAnchor
 import com.nuvio.app.features.navbar.NavBarEntry
 import com.nuvio.app.features.settings.ApiKeySetupContent
 import com.nuvio.app.features.settings.ApiKeySetupStyle
-import com.nuvio.app.features.settings.DesktopNavigationLayout
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.settings_appearance_desktop_navigation
-import nuvio.composeapp.generated.resources.settings_appearance_desktop_top_bar_always_visible
-import nuvio.composeapp.generated.resources.settings_appearance_desktop_top_bar_always_visible_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_section_card_style
 import nuvio.composeapp.generated.resources.settings_continue_watching_separate_next_up_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_separate_next_up_title
@@ -540,25 +536,6 @@ private fun ThemeStep(draft: FirstRunWizardDraft, onDraftChange: DraftChange, fi
         fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(horizontal = NuvioTokens.Space.s12),
     )
-
-    WizardSectionLabel(stringResource(Res.string.settings_appearance_desktop_navigation))
-    DesktopNavigationLayout.entries.forEach { layout ->
-        WizardOptionRow(
-            label = stringResource(layout.labelRes),
-            selected = draft.navigationLayout == layout,
-            onClick = { onDraftChange { it.copy(navigationLayout = layout) } },
-        )
-    }
-    // Only the top bar fades out until the pointer reaches it; the sidebar has no such option.
-    if (draft.navigationLayout == DesktopNavigationLayout.TopBar) {
-        WizardDivider()
-        WizardToggleRow(
-            title = stringResource(Res.string.settings_appearance_desktop_top_bar_always_visible),
-            description = stringResource(Res.string.settings_appearance_desktop_top_bar_always_visible_description),
-            checked = draft.topBarAlwaysVisible,
-            onCheckedChange = { value -> onDraftChange { it.copy(topBarAlwaysVisible = value) } },
-        )
-    }
 }
 
 // ---------------------------------------------------------------------------------------------

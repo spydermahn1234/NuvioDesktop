@@ -2115,8 +2115,6 @@
     <string name="settings_integrations_discord_description">Muestra en tu perfil de Discord lo que estás viendo en Nuvio</string>
     <string name="settings_discord_section_presence">Presencia</string>
     <string name="settings_discord_section_activity">Actividad</string>
-    <string name="compose_settings_page_seekr">Seekr</string>
-    <string name="settings_integrations_seekr_description">Miniaturas de la barra de progreso para streams de debrid y torrent</string>
     <string name="settings_seekr_section_title">Seekr</string>
     <string name="settings_seekr_intro">Miniaturas de la barra de progreso ya preparadas, para que pasar el cursor por la línea de tiempo de debrid o torrent nunca consulte al host del stream. Obtén una clave gratis en seekr.tv, pégala abajo y elige Local + Seekr para las miniaturas.</string>
     <string name="settings_seekr_api_key">Clave de API de Seekr</string>
@@ -3902,13 +3900,11 @@
     <string name="settings_shortcuts_search_description">Atajos de teclado, mando, control remoto desde el móvil y asignaciones de teclas para la navegación y el reproductor de vídeo.</string>
     <string name="settings_simkl_connected_as_format">Conectado como %1$s</string>
     <string name="settings_simkl_cw_window_subtitle_format">Mostrar solo elementos vistos en los últimos %1$s</string>
-    <string name="random_play_title">Reproducción aleatoria</string>
     <string name="random_play_catalog_subtitle">¿No te decides? Deja que Nuvio elija entre tus catálogos cargados.</string>
     <string name="random_play_movie">Película aleatoria</string>
     <string name="random_play_series">Serie aleatoria</string>
     <string name="random_play_anime_movie">Película de anime aleatoria</string>
     <string name="random_play_anime_series">Serie de anime aleatoria</string>
-    <string name="random_play_settings_description">Elige los tipos de título, géneros, puntuación de IMDb y qué ocurre tras una elección aleatoria.</string>
     <string name="random_play_section_catalog">CATÁLOGO DE REPRODUCCIÓN ALEATORIA</string>
     <string name="random_play_enable">Mostrar Reproducción aleatoria en Inicio</string>
     <string name="random_play_enable_description">Agrega un catálogo con opciones aleatorias de películas, series y anime.</string>

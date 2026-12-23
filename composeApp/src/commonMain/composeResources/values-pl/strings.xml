@@ -1420,8 +1420,6 @@
   <string name="settings_integrations_discord_description">Pokazuj w swoim profilu Discord, co oglądasz w Nuvio</string>
   <string name="settings_discord_section_presence">Obecność</string>
   <string name="settings_discord_section_activity">Aktywność</string>
-  <string name="compose_settings_page_seekr">Seekr</string>
-  <string name="settings_integrations_seekr_description">Miniatury paska przewijania dla strumieni debrid i torrent</string>
   <string name="settings_seekr_section_title">Seekr</string>
   <string name="settings_seekr_intro">Gotowe miniatury paska przewijania, dzięki którym najechanie na oś czasu strumienia debrid lub torrent nigdy nie obciąża hosta strumienia. Zdobądź darmowy klucz na seekr.tv, wklej go poniżej, a następnie wybierz Lokalne + Seekr dla miniatur przewijania.</string>
   <string name="settings_seekr_api_key">Klucz API Seekr</string>
@@ -3908,13 +3906,11 @@
   <string name="settings_shortcuts_search_description">Skróty klawiszowe, kontroler, pilot w telefonie i przypisania klawiszy do nawigacji i odtwarzacza wideo.</string>
   <string name="settings_simkl_connected_as_format">Połączono jako %1$s</string>
   <string name="settings_simkl_cw_window_subtitle_format">Pokazuj tylko pozycje obejrzane w ciągu ostatnich %1$s</string>
-  <string name="random_play_title">Losowe odtwarzanie</string>
   <string name="random_play_catalog_subtitle">Nie możesz się zdecydować? Niech Nuvio wybierze z Twoich załadowanych katalogów.</string>
   <string name="random_play_movie">Losowy film</string>
   <string name="random_play_series">Losowy serial</string>
   <string name="random_play_anime_movie">Losowy film anime</string>
   <string name="random_play_anime_series">Losowy serial anime</string>
-  <string name="random_play_settings_description">Wybierz typy tytułów, gatunki, ocenę IMDb i co ma się stać po losowym wyborze.</string>
   <string name="random_play_section_catalog">KATALOG LOSOWEGO ODTWARZANIA</string>
   <string name="random_play_enable">Pokaż Losowe odtwarzanie na ekranie głównym</string>
   <string name="random_play_enable_description">Dodaje katalog z losowymi propozycjami filmów, seriali i anime.</string>

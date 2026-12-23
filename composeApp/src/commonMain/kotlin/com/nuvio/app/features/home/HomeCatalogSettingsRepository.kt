@@ -1896,7 +1896,8 @@ object HomeCatalogSettingsRepository {
             adaptiveDockedPickerEnabled = parsedPayload.adaptiveDockedPickerEnabled
             tvAmbientBackgroundEnabled = parsedPayload.tvAmbientBackgroundEnabled
             tvTwoRowsEnabled = parsedPayload.tvTwoRowsEnabled
-            randomPlayEnabled = parsedPayload.randomPlayEnabled
+            // Random Play gave way to What to watch (Nick, Dec 23): a stored "on" is not read, so its row and look-ups never start.
+            randomPlayEnabled = false
             randomPlayIncludeCollections = parsedPayload.randomPlayIncludeCollections
             randomPlayCategories = parsedPayload.randomPlayCategories
             val storedGenres = parsedPayload.randomPlayGenres

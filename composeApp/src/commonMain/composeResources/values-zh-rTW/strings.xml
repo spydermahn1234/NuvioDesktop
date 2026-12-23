@@ -1513,8 +1513,6 @@
     <string name="settings_integrations_discord_description">在你的 Discord 個人檔案上顯示你正在 Nuvio 觀看的內容</string>
     <string name="settings_discord_section_presence">狀態</string>
     <string name="settings_discord_section_activity">活動</string>
-    <string name="compose_settings_page_seekr">Seekr</string>
-    <string name="settings_integrations_seekr_description">debrid 與 torrent 串流的進度列縮圖</string>
     <string name="settings_seekr_section_title">Seekr</string>
     <string name="settings_seekr_intro">現成的進度列縮圖，讓你在 debrid 或 torrent 時間軸上滑過時，不會連到串流的主機。到 seekr.tv 取得免費金鑰，貼在下方，然後選擇「本機 + Seekr」作為進度列縮圖。</string>
     <string name="settings_seekr_api_key">Seekr API 金鑰</string>
@@ -4011,13 +4009,11 @@
     <string name="settings_shortcuts_search_description">用於導覽與影片播放器的鍵盤快速鍵、控制器、手機遙控器與按鍵綁定。</string>
     <string name="settings_simkl_connected_as_format">已連線為 %1$s</string>
     <string name="settings_simkl_cw_window_subtitle_format">僅顯示過去 %1$s 內觀看的項目</string>
-    <string name="random_play_title">隨機播放</string>
     <string name="random_play_catalog_subtitle">難以決定？讓 Nuvio 從你已載入的目錄中挑選。</string>
     <string name="random_play_movie">隨機電影</string>
     <string name="random_play_series">隨機影集</string>
     <string name="random_play_anime_movie">隨機動畫電影</string>
     <string name="random_play_anime_series">隨機動畫影集</string>
-    <string name="random_play_settings_description">選擇標題類型、類型分類、IMDb 評分，以及隨機挑選後的動作。</string>
     <string name="random_play_section_catalog">隨機播放目錄</string>
     <string name="random_play_enable">在首頁顯示隨機播放</string>
     <string name="random_play_enable_description">新增一個含隨機電影、影集與動畫的目錄。</string>
