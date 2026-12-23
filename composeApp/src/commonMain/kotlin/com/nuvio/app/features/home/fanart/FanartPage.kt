@@ -47,7 +47,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** What OK does on a title's page; Left and Right go through them. */
-internal enum class FanartAction { Play, Trailer, Details, Keep, More }
+internal enum class FanartAction { Play, Premiere, Trailer, Details, Keep, More }
 
 /** How far a title rises on its way to its page. */
 private const val FLIGHT = 26f

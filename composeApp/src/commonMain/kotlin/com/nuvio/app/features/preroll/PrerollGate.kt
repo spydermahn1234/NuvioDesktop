@@ -2,13 +2,8 @@ package com.nuvio.app.features.preroll
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -28,7 +22,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.preshow_starting
 import nuvio.composeapp.generated.resources.preshow_starting_hint
@@ -52,6 +45,9 @@ import com.nuvio.app.features.preroll.eraident.EraIdentRules // fork:era-ident
 import com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository // fork:era-ident
 import com.nuvio.app.features.preroll.eraident.EraSting // fork:era-ident
 import com.nuvio.app.features.home.components.HomeHeroTrailerSurface
+import com.nuvio.app.features.premiere.PremiereOrder
+import com.nuvio.app.features.premiere.PremiereRules
+import com.nuvio.app.features.premiere.PremiereWaiting
 import com.nuvio.app.features.themesong.THEME_SONG_FADE_MS
 import com.nuvio.app.features.themesong.ThemeSongPlayer
 import com.nuvio.app.features.themesong.ThemeSongRepository
@@ -98,6 +94,9 @@ private const val THEME_SONG_START_WAIT_MS = 1_500L
 
 /** How long nothing may be on screen before the "Starting your pre-show" state appears, so quick hand-offs do not flash it. */
 private const val WAITING_INDICATOR_DELAY_MS = 800L
+
+/** fork:premiere - how long the hall's camera takes back to the seat before a video. */
+private const val CAMERA_BACK_MS = 750L
 
 /** How long the silent stream outlives the pre-show, to bridge the film's own player opening its output. */
 private const val KEEP_AUDIO_ALIVE_TAIL_MS = 6_000L
@@ -178,6 +177,14 @@ fun PrerollGate(
         // open across the whole pre-show (and a few seconds into the film) keeps the link up.
         val keepAudioAlive = PreshowSettings.keepAudioAlive.value && (trailerCount > 0 || clipSlots.isNotEmpty())
         if (keepAudioAlive) PreshowAudioKeepAlive.start()
+        // fork:premiere - the running order under the hall's screen.
+        PremiereOrder.begin(PremiereRules.words(order, clipSlots, trailerCount > 0, DiscoverAiSettingsRepository.snapshot().triviaEnabled))
+        // fork:premiere - a video's window must not be moved, so the hall's camera is back at the seat before one opens.
+        suspend fun forVideo() {
+            if (!PremiereOrder.drawn) return
+            PremiereOrder.drawn = false
+            delay(CAMERA_BACK_MS)
+        }
         try {
         coroutineScope {
             // The details record is usually cached already; when playback started from somewhere that
@@ -319,6 +326,7 @@ fun PrerollGate(
                         control.current = done
                         control.becameReady = false
                         surfaceReady = false
+                        forVideo()
                         shown = trailer
                         withTimeoutOrNull(MAX_TRAILER_MS) { done.await() }
                         if (control.becameReady) {
@@ -373,6 +381,7 @@ fun PrerollGate(
                         // Already resolved by now in nearly every case; the short wait is for the rest.
                         val theme = withTimeoutOrNull(THEME_SONG_START_WAIT_MS) { themeDeferred.await() }
                         themeSource = theme
+                        PremiereOrder.drawn = true
                         triviaPack = pack
                         done.await()
                         triviaPack = null
@@ -392,6 +401,7 @@ fun PrerollGate(
                     control.current = done
                     control.becameReady = false
                     surfaceReady = false
+                    forVideo()
                     shown = GateTrailer(null, source)
                     withTimeoutOrNull(MAX_CLIP_MS) { done.await() }
                     control.current = null
@@ -404,13 +414,14 @@ fun PrerollGate(
                 val card = when (slot) {
                     PreshowSlot.RatingCard -> normalizeCertification(details()?.ageRating, region)?.let {
                         val advisory = withTimeoutOrNull(ADVISORY_WAIT_MS) { advisoryDeferred.await() }
-                        PreshowCardModel.Rating(it, region, titleWithYear(title, details()?.releaseInfo), advisory)
+                        PreshowCardModel.Rating(it, region, titleWithYear(title, details()?.releaseInfo), advisory, details()?.background)
                     }
-                    PreshowSlot.FeaturePresentation -> PreshowCardModel.FeaturePresentation(title)
+                    PreshowSlot.FeaturePresentation -> PreshowCardModel.FeaturePresentation(title, details()?.background ?: details()?.poster)
                     else -> null
                 } ?: return
                 val done = CompletableDeferred<Unit>()
                 control.current = done
+                PremiereOrder.drawn = true
                 drawnCard = card
                 done.await()
                 drawnCard = null
@@ -432,6 +443,7 @@ fun PrerollGate(
                 val done = CompletableDeferred<Unit>()
                 control.current = done
                 try {
+                    PremiereOrder.drawn = true
                     eraIdent = ident to year
                     EraSting.play(ident)
                     withTimeoutOrNull(ident.durationMs + 2_000L) { done.await() }
@@ -450,6 +462,7 @@ fun PrerollGate(
                     playEraIdent()
                     if (control.skipAll) break
                 }
+                PremiereOrder.reach(slot)
                 when (slot) {
                     PreshowSlot.Trailers -> playTrailers()
                     PreshowSlot.Trivia -> showTrivia()
@@ -468,6 +481,7 @@ fun PrerollGate(
         }
         } finally {
             if (keepAudioAlive) PreshowAudioKeepAlive.stopAfter(KEEP_AUDIO_ALIVE_TAIL_MS)
+            PremiereOrder.end()
             EraIdentGrain.active.value = false // fork:era-ident - the home hero and the next film start without grain
         }
         finished = true
@@ -543,6 +557,8 @@ fun PrerollGate(
                 description = "",
                 modifier = Modifier.fillMaxSize(),
                 navDismissEdge = "none",
+                // fork:premiere - what the slash uncovers the trailer from: the art that stood here while it loaded.
+                revealCoverUrl = activeTrailer.subject?.let { it.banner ?: it.poster }.orEmpty(),
                 onReady = {
                     surfaceReady = true
                     control.becameReady = true
@@ -586,23 +602,7 @@ fun PrerollGate(
             )
         }
         if (showWaiting && nothingShowing) {
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                CircularProgressIndicator(color = Color.White.copy(alpha = 0.8f))
-                Text(
-                    text = stringResource(Res.string.preshow_starting),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.85f),
-                )
-                Text(
-                    text = stringResource(Res.string.preshow_starting_hint),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.55f),
-                )
-            }
+            PremiereWaiting(stringResource(Res.string.preshow_starting), stringResource(Res.string.preshow_starting_hint), Modifier.fillMaxSize())
         }
         ThemeSongPlayer(
             source = themeSource,
@@ -660,10 +660,7 @@ private class GateControl {
 }
 
 private fun MetaPreview.gateMetaLine(): String =
-    listOfNotNull(
-        genres.firstOrNull()?.takeIf(String::isNotBlank),
-        releaseInfo?.trim()?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) },
-    ).joinToString("   •   ")
+    releaseInfo?.trim()?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) }.orEmpty()
 
 /** "Halloween" and "2018-10-19" give "Halloween (2018)"; no usable year leaves the title alone. */
 internal fun titleWithYear(title: String, releaseInfo: String?): String {

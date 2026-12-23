@@ -223,12 +223,12 @@ class AuditoriumCrowdRulesTest {
             // Down over ~720 ms (80% of the 900 ms sit), then the settle.
             assertTrue(sat - sitStart >= 650L, "patron ${p.id} sat down in ${sat - sitStart} ms")
             if (!p.fromFront && p.row in 1..2) {
-                assertTrue(reach >= 5_000L, "patron ${p.id} reached row ${p.row} in $reach ms")
+                assertTrue(reach >= 2_700L, "patron ${p.id} reached row ${p.row} in $reach ms")
                 checkedMiddle++
             }
-            // Side-stepping along the row: no faster than about a seat a second.
+            // Side-stepping along the row: brisk, but nobody runs (the doors are open for 12 s, not 20, since Dec 23 2026).
             val seats = abs(p.col - aisleCol)
-            if (seats >= 2f) assertTrue(sitStart - (p.arriveMs + reach + pauseMs) >= (seats / 1.0f * 1000f).toLong() - 100L)
+            if (seats >= 2f) assertTrue(sitStart - (p.arriveMs + reach + pauseMs) >= (seats / 2.2f * 1000f).toLong() - 100L)
         }
         assertTrue(checkedMiddle > 0, "a walker from behind to a middle row")
     }

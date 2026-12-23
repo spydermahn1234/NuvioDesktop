@@ -69,7 +69,7 @@ class PhoneRemoteQuickTest {
     @Test
     fun theSettingsReadAsTheTvShowsThem() {
         val lightsOn = LightsSettings(enabled = true)
-        val defaults = PhoneRemoteQuick.settingsOf(PlayerSettingsUiState(), 0, AuditoriumSettings(), lightsOn)
+        val defaults = PhoneRemoteQuick.settingsOf(PlayerSettingsUiState(), 0, AuditoriumSettings(hall = false), lightsOn)
         // No Govee and no webhook: Lights out is greyed out on the TV, so it reads as off and not ready.
         assertEquals(false, defaults.lights)
         assertEquals(false, defaults.lightsReady)
@@ -80,7 +80,7 @@ class PhoneRemoteQuickTest {
         val set = PhoneRemoteQuick.settingsOf(
             PlayerSettingsUiState(streamAutoPlayNextEpisodeEnabled = true, skipIntroEnabled = false, preferredSubtitleLanguage = "en"),
             3,
-            AuditoriumSettings(enabled = true),
+            AuditoriumSettings(hall = true),
             lightsOn.copy(webhookStartUrl = "http://lights.local/start", startAction = LightsStartAction.Dim, dimPercent = 40),
         )
         assertEquals(sample.copy(lightsReady = true, auditorium = true), set)

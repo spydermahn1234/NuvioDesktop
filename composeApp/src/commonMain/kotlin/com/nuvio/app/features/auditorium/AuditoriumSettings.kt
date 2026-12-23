@@ -8,15 +8,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Which hall is drawn. [Random] picks one per film, the same one every time for that film. */
-@Serializable
-enum class AuditoriumThemeChoice(val label: String) {
-    Random("A different hall per film"),
-    Palace("Picture palace"),
-    Modern("Modern big screen"),
-    DriveIn("Drive-in"),
-}
-
 /** How long the sequences take. */
 @Serializable
 enum class AuditoriumLength(val label: String, val scale: Float) {
@@ -27,15 +18,15 @@ enum class AuditoriumLength(val label: String, val scale: Float) {
 /** fork:auditorium - Settings > Pre-show > The Auditorium. Kept by AuditoriumDesktop (store `nuvio_auditorium`). */
 @Serializable
 data class AuditoriumSettings(
-    /** Off by default, like every fork feature upstream might merge. */
-    val enabled: Boolean = false,
-    val theme: AuditoriumThemeChoice = AuditoriumThemeChoice.Random,
+    /**
+     * fork:premiere - Premiere opens in the hall; off, it is the pre-show full screen. On by default: the hall only
+     * opens when Premiere is chosen on a film's page. (The "enabled" and "theme" of the three old halls are not read.)
+     */
+    val hall: Boolean = true,
     /** The pre-show (trailers, clips, trivia) plays on the hall's screen instead of full screen. */
     val preshowInHall: Boolean = true,
     /** When a film plays to its end, the camera pulls back out, the curtains close and the house lights come up. */
     val closing: Boolean = true,
-    /** Films only by default; on, a fresh series episode gets the hall too. */
-    val includeSeries: Boolean = false,
     val length: AuditoriumLength = AuditoriumLength.Normal,
     /** fork:auditorium crowd - an audience fills the hall before the dim, and files out at the end (not the drive-in). */
     val crowd: Boolean = true,
@@ -81,11 +72,9 @@ object AuditoriumSettingsRepository {
         persist?.invoke(json.encodeToString(AuditoriumSettings.serializer(), _state.value))
     }
 
-    fun setEnabled(value: Boolean) = change { it.copy(enabled = value) }
-    fun setTheme(value: AuditoriumThemeChoice) = change { it.copy(theme = value) }
+    fun setHall(value: Boolean) = change { it.copy(hall = value) }
     fun setPreshowInHall(value: Boolean) = change { it.copy(preshowInHall = value) }
     fun setClosing(value: Boolean) = change { it.copy(closing = value) }
-    fun setIncludeSeries(value: Boolean) = change { it.copy(includeSeries = value) }
     fun setLength(value: AuditoriumLength) = change { it.copy(length = value) }
     fun setCrowd(value: Boolean) = change { it.copy(crowd = value) }
     fun setCrowdSound(value: Boolean) = change { it.copy(crowdSound = value) }

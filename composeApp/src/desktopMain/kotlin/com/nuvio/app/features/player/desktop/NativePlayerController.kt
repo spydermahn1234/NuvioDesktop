@@ -1566,6 +1566,12 @@ internal class NativePlayerController(
         )
     }
 
+    /** fork:premiere - the pre-show's trailer moves: the page's slash uncovers it (nuvioPreshowReveal in controls.js). */
+    fun revealPreshowTrailer() {
+        val current = handle.takeIf { it != 0L } ?: return
+        NativePlayerBridge.runJavaScript(current, "window.nuvioPreshowReveal && window.nuvioPreshowReveal()")
+    }
+
     /** Shows the volume pill and moves the HUD's volume slider to mpv's current level. Any change
      * made outside the HUD (voice, keys) must call this, or the slider keeps its old position. */
     fun showVolumePillFromNative() {

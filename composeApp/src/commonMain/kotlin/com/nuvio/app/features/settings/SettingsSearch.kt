@@ -2633,23 +2633,23 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("ai-trivia-enabled", resolve(Res.string.settings_ai_trivia_enabled), resolve(Res.string.settings_ai_trivia_enabled_description), PRESHOW_SECTION_RUNNING_ORDER),
             PlaybackSearchRow("preshow-lineup", "Pre-show running order", "Cinema intro, sound system trailer (bumper), trailers, trivia, rating card and feature presentation: switch each on or off and choose the order.", PRESHOW_SECTION_RUNNING_ORDER),
             // fork:auditorium
-            PlaybackSearchRow("auditorium", "The Auditorium", "Pressing Play on a film opens a cinema hall: the lights dim, the curtains part and the camera glides into the screen.", "The Auditorium"),
+            PlaybackSearchRow("auditorium", "The hall", "Premiere, beside Play on a film's page, opens a cinema hall: the lights go down, the curtain opens and the pre-show plays on its screen.", "Premiere"),
             // fork:auditorium crowd
-            PlaybackSearchRow("auditorium-crowd", "An audience", "An audience fills the hall before the film, latecomers creep in during the trailers and people file out at the end.", "The Auditorium"),
-            PlaybackSearchRow("auditorium-crowd-sound", "Crowd murmur", "Crowd murmur that hushes when the lights go down.", "The Auditorium"),
+            PlaybackSearchRow("auditorium-crowd", "An audience", "An audience fills the hall before the film, latecomers creep in during the trailers and people file out at the end.", "Premiere"),
+            PlaybackSearchRow("auditorium-crowd-sound", "Crowd murmur", "Crowd murmur that hushes when the lights go down.", "Premiere"),
             // fork:auditorium surround
-            PlaybackSearchRow("auditorium-surround-crowd", "Surround crowd", "Surround crowd: the audience around you, through your amp.", "The Auditorium"),
-            PlaybackSearchRow("auditorium-obstruct", "Someone tall in front", "Someone tall sits in front of you in the hall.", "The Auditorium"),
+            PlaybackSearchRow("auditorium-surround-crowd", "Surround crowd", "Surround crowd: the audience around you, through your amp.", "Premiere"),
+            PlaybackSearchRow("auditorium-obstruct", "Someone tall in front", "Someone tall sits in front of you in the hall.", "Premiere"),
             // fork:auditorium screen-light
-            PlaybackSearchRow("auditorium-screen-light", "The screen lights the hall", "The hall and the audience take the colour and brightness of what is on the screen.", "The Auditorium"),
-            PlaybackSearchRow("auditorium-room-follows", "Room lights follow the screen", "Your art lights take the screen's colour during the trailers.", "The Auditorium"),
+            PlaybackSearchRow("auditorium-screen-light", "The screen lights the hall", "The hall and the audience take the colour and brightness of what is on the screen.", "Premiere"),
+            PlaybackSearchRow("auditorium-room-follows", "Room lights follow the screen", "Your art lights take the screen's colour during the trailers.", "Premiere"),
             // fork:auditorium stubs
-            PlaybackSearchRow("auditorium-stubs", "Ticket stubs", "Keep a ticket stub for every film watched in the hall, in a box to flip through.", "The Auditorium"),
-            PlaybackSearchRow("auditorium-stubs-box", "Your ticket stubs", "The box of ticket stubs from every film night in the Auditorium.", "The Auditorium", anchor = "auditorium-stubs"),
+            PlaybackSearchRow("auditorium-stubs", "Tickets", "Every premiere has its ticket, torn at the end and kept.", "Premiere"),
+            PlaybackSearchRow("auditorium-stubs-box", "Your tickets", "The tickets of every premiere you watched.", "Premiere", anchor = "auditorium-stubs"),
             // fork:auditorium reactions
-            PlaybackSearchRow("auditorium-reactions", "The audience reacts to the trailers", "The audience flinches, gasps, laughs and falls still with the trailers, and applauds a film people loved.", "The Auditorium"),
+            PlaybackSearchRow("auditorium-reactions", "The audience reacts to the trailers", "The audience flinches, gasps, laughs and falls still with the trailers, and applauds a film people loved.", "Premiere"),
             // fork:auditorium seat
-            PlaybackSearchRow("auditorium-pick-seat", "Choose your seat", "Choose your seat in the hall (arrows during the doors, or the phone).", "The Auditorium"),
+            PlaybackSearchRow("auditorium-pick-seat", "Choose your seat", "Choose your seat in the hall (arrows during the doors, or the phone).", "Premiere"),
             // fork:era-ident
             PlaybackSearchRow("era-ident", "Era ident", ERA_IDENT_DESCRIPTION, "Era ident"),
             PlaybackSearchRow("era-ident-grain", "Grain on the whole pre-show", ERA_IDENT_GRAIN_DESCRIPTION, "Era ident"), // fork:era-ident

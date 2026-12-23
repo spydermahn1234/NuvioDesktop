@@ -194,6 +194,17 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
   leaning pink line, so the film stays in sight. Where the keys are, the row's name is heavy behind the slash.
 - What cuts in from outside the film (the next episode, faces) comes from the right, behind the pink slash.
 
+### Premiere: the hall and its cards
+
+- One hall, all black. Its walls are flat frames around the screen, each darker than the one before it, in the colour of what
+  is on the screen; the curtain meets on the slash with a pink edge; the beam is two flat planes; seats and people are black
+  with one thin lit edge. No gradients, no glow, no grain.
+- A row nearer to you leaves the picture faster than the screen grows.
+- Cards are laid out once on 1920 x 1080 and only scaled (`PremiereCanvas`), because the hall's screen is smaller than the
+  television. While a card is up the camera is nearer; for a video it is at the seat, since a video's window must not move.
+- Words on a card are at least 50 units high, facts from 54. One thing is very large: the number, the certificate or the title.
+- The official rating symbols and the era idents keep their own looks.
+
 ## 7. Motion (`FanartMotion`)
 
 1. What a key moves is a spring (`FanartGlide`, `FanartChase`, `fanartSpring()`): it keeps its speed, so a held key is one

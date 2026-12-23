@@ -4016,7 +4016,7 @@ svg {
   pointer-events: none !important;
 }
 
-.player.hero-trailer-active > *:not(#heroTrailerFade):not(#heroTrailerContent):not(#heroTrailerChrome):not(#heroTrailerRevealCover) {
+.player.hero-trailer-active > *:not(#heroTrailerFade):not(#heroTrailerContent):not(#heroTrailerChrome):not(#heroTrailerRevealCover):not(#preshowSlash) {
   display: none !important;
 }
 
@@ -8160,21 +8160,74 @@ svg {
 #heroTrailerChrome.preshow .hero-trailer-volume {
   display: none;
 }
+/* fork:premiere - in the fan-art look: the name and the year in the corner, for as long as it takes to read them; the
+   words for the mouse only while the mouse moves; the slash that opens a trailer. */
 #heroTrailerChrome.preshow {
-  padding: calc(var(--user-scale, 1) * 4px);
+  padding: 0;
+  gap: calc(var(--user-scale, 1) * 22px);
+  border-radius: 0;
+  background: none;
+  opacity: 0;
+  transition: opacity .3s;
 }
+.preshow-mouse #heroTrailerChrome.preshow { opacity: 1; }
 #heroTrailerChrome.preshow .hero-trailer-button {
   width: auto;
   display: flex;
   align-items: center;
-  gap: calc(var(--user-scale, 1) * 6px);
-  padding: 0 calc(var(--user-scale, 1) * 14px) 0 calc(var(--user-scale, 1) * 18px);
+  padding: 0;
+  border-radius: 0;
+  background: none;
 }
+#heroTrailerChrome.preshow .hero-trailer-button svg { display: none; }
 #heroTrailerChrome.preshow .hero-trailer-skip-label {
-  font-size: calc(var(--user-scale, 1) * 15px);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font: 600 calc(var(--user-scale, 1) * 17px) "Nuvio Inter", Inter, "Segoe UI", sans-serif;
+  color: #EBEDEE;
+  text-shadow: 0 0 10px rgba(0, 0, 0, .8);
 }
+#preshowSlash {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #FF5174;
+  clip-path: polygon(0 0, 0 0, 0 0, 0 0);
+  pointer-events: none;
+}
+.preshow-page #heroTrailerRevealCover { transition: none; opacity: 1; }
+#preshowSlash { display: none; }
+.hero-trailer-active > #preshowSlash { display: block; }
+.preshow-page #heroTrailerContent {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 1.1vw;
+  max-width: 80%;
+  padding: 0 0 6.6vh 3.1vw;
+  opacity: 0;
+  font-family: "Nuvio Inter", Inter, "Segoe UI", sans-serif;
+}
+.preshow-page #heroTrailerContent.told { animation: preshowTold 4s cubic-bezier(.2, 0, 0, 1) .45s both; }
+@keyframes preshowTold {
+  0% { opacity: 0; transform: translateX(-3vw); }
+  16% { opacity: 1; transform: none; }
+  86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+.preshow-page #heroTrailerTitle {
+  font-weight: 900;
+  font-size: 4.2vw;
+  letter-spacing: -.022em;
+  color: #EBEDEE;
+  text-shadow: 0 0 18px rgba(0, 0, 0, .75);
+}
+.preshow-page #heroTrailerMeta {
+  font-weight: 200;
+  font-size: 2.6vw;
+  letter-spacing: 0;
+  color: #EBEDEE;
+  white-space: nowrap;
+  text-shadow: 0 0 10px rgba(0, 0, 0, .9);
+}
+.preshow-page #heroTrailerMeta::before { content: "/"; margin-right: 1.1vw; font-weight: 600; color: #FF5174; }
 
 /* fork:youtube-watch-page - the watch page's corner player wears PiP's controls (the pip-ui rules). */
 

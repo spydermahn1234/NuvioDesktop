@@ -37,6 +37,23 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Premiere (Dec 23)
+
+- [ ] (must) A film that you have not started has a second word beside Play: Premiere (Home's page of the film, its full page, and What to watch). OK on it, pick a source, and the camera goes through a letter of the title into the film's picture, then back out of it into the hall
+- [ ] (must) Play on the same film goes straight to the film: no trailers, no hall
+- [ ] (must) In the hall: the curtain closes on the pink slash, people walk in, the lights go down, the curtain opens, and the trailers play inside the hall's screen, exactly on it and not beside it
+- [ ] Each trailer comes in with the pink slash over its picture; its name and year stand at the bottom left for a few seconds, then go
+- [ ] Under the screen: Trailers / Trivia / Rating / Film, and what plays now is heavy
+- [ ] When the trailers are over, the camera goes nearer for trivia and the rating, and you can read every word from the sofa
+- [ ] A fact with a number shows the number very large, and it counts up. In the quiz, wrong answers are struck through in pink
+- [ ] The walls take the colour of the trailer, left and right by themselves
+- [ ] Arrows choose your seat while the curtain is closed, and the phone's seating plan still works
+- [ ] OK goes on to the next part, Back leaves everything and starts the film
+- [ ] (must) After the film (let it end by itself): the curtain closes, people leave, your ticket is printed and torn, then What next; OK there opens the title's page, Back returns to the film's page
+- [ ] Settings > Pre-show > Premiere > Your tickets: your old tickets are all there, in the new form
+- [ ] The intermission: the minutes left are as tall as the page over the film's picture, and OK brings the film back
+- [ ] After the credits start: the post-show cards stand at the left and nothing is under the small video
+
 ## New look: motion on Home (Dec 23)
 
 - [ ] (must) Left and Right on Home: the pink slash crosses the screen, with the old row in front of it and the new row and its picture behind it

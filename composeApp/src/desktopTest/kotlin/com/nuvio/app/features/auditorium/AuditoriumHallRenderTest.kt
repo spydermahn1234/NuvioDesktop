@@ -26,14 +26,13 @@ class AuditoriumHallRenderTest {
     private val height = 1080
 
     private fun render(
-        theme: AuditoriumTheme,
         frame: AuditoriumFrame,
         name: String,
         crowd: CrowdScene? = null,
         seat: SeatChoice? = null, // fork:auditorium seat
     ): Bitmap {
         val scene = ImageComposeScene(width = width, height = height, density = Density(1f)) {
-            AuditoriumHall(frame = frame, theme = theme, title = "The Grand Budapest Hotel", artUrl = null, crowd = crowd, seat = seat)
+            AuditoriumHall(frame = frame, title = "The Grand Budapest Hotel", artUrl = null, crowd = crowd, seat = seat)
         }
         try {
             scene.render(0L)
@@ -61,35 +60,29 @@ class AuditoriumHallRenderTest {
     }
 
     @Test
-    fun rendersEveryThemeAtThreeMoments() {
+    fun rendersTheHallAtItsMoments() {
         val moments = listOf(
+            "back" to AuditoriumRules.backFrame(1200, AuditoriumLength.Normal),
+            "doors" to AuditoriumRules.doorsFrame(550, AuditoriumLength.Normal),
             "lightsup" to AuditoriumRules.openingFrame(500, AuditoriumLength.Normal),
             "settled" to AuditoriumRules.openingFrame(6000, AuditoriumLength.Normal),
             "glide" to AuditoriumRules.glideFrame(800, AuditoriumLength.Normal),
         )
-        for (theme in AuditoriumTheme.entries) {
-            for ((moment, frame) in moments) {
-                val bitmap = render(theme, frame, "auditorium_${theme.name.lowercase()}_$moment.png")
-                if (moment != "settled") continue
-                // The settled hall must not be black: the title card is on the screen and the screen lights the room.
-                var lit = 0
-                var total = 0
-                var brightest = 0
-                for (y in 0 until height step 8) for (x in 0 until width step 8) {
-                    val l = luma(bitmap.getColor(x, y))
-                    if (l > 10) lit++
-                    if (l > brightest) brightest = l
-                    total++
-                }
-                assertTrue(brightest > 60, "$theme settled: brightest sample is only $brightest")
-                assertTrue(lit > total / 20, "$theme settled: only $lit of $total samples are above black")
-                // The screen's centre shows the card, not black.
-                val screen = AuditoriumRules.seatScreen(width.toFloat(), height.toFloat())
-                val cx = screen.centerX.toInt()
-                val cy = screen.centerY.toInt()
-                val centre = (-40..40 step 4).sumOf { dx -> (-20..20 step 4).sumOf { dy -> luma(bitmap.getColor(cx + dx, cy + dy)) } }
-                assertTrue(centre > 0, "$theme settled: the screen's centre is black")
+        for ((moment, frame) in moments) {
+            val bitmap = render(frame, "auditorium_$moment.png")
+            if (moment != "settled") continue
+            // The settled hall must not be black: the title is on the screen and the screen lights the room.
+            var lit = 0
+            var total = 0
+            var brightest = 0
+            for (y in 0 until height step 8) for (x in 0 until width step 8) {
+                val l = luma(bitmap.getColor(x, y))
+                if (l > 10) lit++
+                if (l > brightest) brightest = l
+                total++
             }
+            assertTrue(brightest > 60, "settled: brightest sample is only $brightest")
+            assertTrue(lit > total / 20, "settled: only $lit of $total samples are above black")
         }
     }
 
@@ -109,25 +102,24 @@ class AuditoriumHallRenderTest {
         val closing = AuditoriumRules.closingFrame(4300, AuditoriumLength.Normal)
         val cases = listOf(
             Triple(
-                "auditorium_crowd_modern_doors.png", AuditoriumTheme.Modern to doorsFrame,
+                "auditorium_crowd_doors.png", doorsFrame,
                 scene(CrowdSize.Busy, CrowdMoment(CrowdPhase.Doors, CrowdRules.DOORS_MS / 2, 7f, 1f, videoOnScreen = false)),
             ),
             Triple(
-                "auditorium_crowd_modern_blocked.png", AuditoriumTheme.Modern to settled,
+                "auditorium_crowd_blocked.png", settled,
                 scene(CrowdSize.Packed, CrowdMoment(CrowdPhase.Opening, 1_000, 20f, settled.houseLights, videoOnScreen = false)),
             ),
             Triple(
-                "auditorium_crowd_palace_packed.png", AuditoriumTheme.Palace to doorsFrame,
+                "auditorium_crowd_packed.png", doorsFrame,
                 scene(CrowdSize.SoldOut, CrowdMoment(CrowdPhase.Doors, CrowdRules.DOORS_MS, 14f, 1f, videoOnScreen = false)),
             ),
             Triple(
-                "auditorium_crowd_modern_leaving.png", AuditoriumTheme.Modern to closing,
+                "auditorium_crowd_leaving.png", closing,
                 scene(CrowdSize.Busy, CrowdMoment(CrowdPhase.Closing, 4300 + CrowdRules.CLOSING_LINGER_MS / 2, 40f, closing.houseLights, videoOnScreen = false)),
             ),
         )
         for ((name, hall, crowd) in cases) {
-            val (theme, frame) = hall
-            val bitmap = render(theme, frame, name, crowd)
+            val bitmap = render(hall, name, crowd)
             // Still a lit hall, not a black or blown-out frame.
             var brightest = 0
             for (y in 0 until height step 16) for (x in 0 until width step 16) brightest = maxOf(brightest, luma(bitmap.getColor(x, y)))
@@ -139,10 +131,10 @@ class AuditoriumHallRenderTest {
     fun theTallOneBlocksTheScreenUntilTheVideoStarts() {
         val settled = AuditoriumRules.openingFrame(6000, AuditoriumLength.Normal)
         val screen = AuditoriumRules.seatScreen(width.toFloat(), height.toFloat())
-        val empty = render(AuditoriumTheme.Modern, settled, "auditorium_crowd_modern_empty.png")
+        val empty = render(settled, "auditorium_crowd_empty.png")
         // Early in the opening: the tall one still sits up (they slouch down by the time it settles).
         val blocked = render(
-            AuditoriumTheme.Modern, settled, "auditorium_crowd_modern_tall.png",
+            settled, "auditorium_crowd_tall.png",
             scene(CrowdSize.Packed, CrowdMoment(CrowdPhase.Opening, 1_000, 20f, settled.houseLights, videoOnScreen = false)),
         )
         // Someone's head covers part of the screen's bottom band (its lowest 5%, across the middle half).
@@ -162,23 +154,21 @@ class AuditoriumHallRenderTest {
     fun nobodyIsDrawnOverTheScreenWhileTheVideoPlays() {
         val settled = AuditoriumRules.openingFrame(6000, AuditoriumLength.Normal)
         val screen = AuditoriumRules.seatScreen(width.toFloat(), height.toFloat())
-        for (theme in listOf(AuditoriumTheme.Modern, AuditoriumTheme.Palace)) {
-            val empty = render(theme, settled, "auditorium_crowd_${theme.name.lowercase()}_preshow_empty.png")
-            val people = render(
-                theme, settled, "auditorium_crowd_${theme.name.lowercase()}_preshow.png",
-                scene(CrowdSize.SoldOut, CrowdMoment(CrowdPhase.Preshow, 25_000, 30f, 0f, videoOnScreen = true)),
-            )
-            // Inside the screen (2 px in from its edge for antialiasing) the two frames are identical.
-            var differ = 0
-            val y0 = screen.y.toInt() + 2
-            val y1 = (screen.y + screen.height).toInt() - 3
-            val x0 = screen.x.toInt() + 2
-            val x1 = (screen.x + screen.width).toInt() - 3
-            for (y in y0..y1 step 3) for (x in x0..x1 step 3) {
-                if (empty.getColor(x, y) != people.getColor(x, y)) differ++
-            }
-            assertTrue(differ == 0, "$theme: $differ samples inside the screen changed with the crowd while the video plays")
+        val empty = render(settled, "auditorium_crowd_preshow_empty.png")
+        val people = render(
+            settled, "auditorium_crowd_preshow.png",
+            scene(CrowdSize.SoldOut, CrowdMoment(CrowdPhase.Preshow, 25_000, 30f, 0f, videoOnScreen = true)),
+        )
+        // Inside the screen (2 px in from its edge for antialiasing) the two frames are identical.
+        var differ = 0
+        val y0 = screen.y.toInt() + 2
+        val y1 = (screen.y + screen.height).toInt() - 3
+        val x0 = screen.x.toInt() + 2
+        val x1 = (screen.x + screen.width).toInt() - 3
+        for (y in y0..y1 step 3) for (x in x0..x1 step 3) {
+            if (empty.getColor(x, y) != people.getColor(x, y)) differ++
         }
+        assertTrue(differ == 0, "$differ samples inside the screen changed with the crowd while the video plays")
     }
 
     // fork:auditorium seat - the hall from three seats, with a crowd and the lights up: the front row (the screen
@@ -191,11 +181,11 @@ class AuditoriumHallRenderTest {
             "middle_left" to SeatChoice(2, -4f),
             "back_right" to SeatChoice(4, 2f),
         )
-        for (theme in listOf(AuditoriumTheme.Palace, AuditoriumTheme.Modern)) for ((name, seat) in seats) {
-            val bitmap = render(theme, doorsFrame, "auditorium_seat_${theme.name.lowercase()}_$name.png", crowd, seat)
+        for ((name, seat) in seats) {
+            val bitmap = render(doorsFrame, "auditorium_seat_$name.png", crowd, seat)
             var brightest = 0
             for (y in 0 until height step 16) for (x in 0 until width step 16) brightest = maxOf(brightest, luma(bitmap.getColor(x, y)))
-            assertTrue(brightest > 40, "$theme $name: brightest sample is only $brightest")
+            assertTrue(brightest > 40, "$name: brightest sample is only $brightest")
         }
     }
 }

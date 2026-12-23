@@ -81,7 +81,7 @@ internal object PhoneRemoteQuick {
         skipIntro = player.skipIntroEnabled,
         subs = player.preferredSubtitleLanguage,
         trailers = trailerCount > 0,
-        auditorium = auditorium.enabled,
+        auditorium = auditorium.hall,
         lights = lights.enabled && lights.hasAnyProvider,
         lightsReady = lights.hasAnyProvider,
         lightsStart = if (lights.startAction == LightsStartAction.Dim) LIGHTS_START_DIM else LIGHTS_START_OFF,

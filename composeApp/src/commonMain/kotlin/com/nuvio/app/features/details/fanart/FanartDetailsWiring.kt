@@ -46,6 +46,7 @@ import com.nuvio.app.features.playlist.PlaylistAddController
 import com.nuvio.app.features.playlist.playlistAddTargetFor
 import com.nuvio.app.features.playlist.playlistAddTargetForEpisode
 import com.nuvio.app.features.playlist.playlistAddTargetForEpisodes
+import com.nuvio.app.features.premiere.Premiere
 import com.nuvio.app.features.recap.RecapBoundary
 import com.nuvio.app.features.recap.RecapDialog
 import com.nuvio.app.features.remote.RemoteEpisodePlay
@@ -290,6 +291,7 @@ internal fun FanartDetailsScreen(
         art = art,
         actions = if (meta == null) emptyList() else buildList {
             add(FanartAction.Play to data.primaryLabel)
+            if (Premiere.offered(meta.type, (data.movieResumeMs ?: 0L) > 0L)) add(FanartAction.Premiere to "Premiere")
             if (shelf.hasTrailer) add(FanartAction.Trailer to "Trailer")
             add(FanartAction.Details to if (data.isSeries) "Episodes" else "Details")
             add(FanartAction.Keep to if (data.inList) "In your library" else "Add to library")
@@ -382,7 +384,14 @@ private class DetailWiring(private val scope: CoroutineScope) : DetailActions {
         now.data.seasons.getOrNull(season)?.let { now.data.episodesBySeason[it] }?.getOrNull(episode)
 
     override fun act(action: FanartAction) = when (action) {
-        FanartAction.Play -> now.shelf.playPrimary()
+        FanartAction.Play -> {
+            Premiere.forget()
+            now.shelf.playPrimary()
+        }
+        FanartAction.Premiere -> {
+            now.data.meta?.let { Premiere.ask(it.id, it.name) }
+            now.shelf.playPrimary()
+        }
         FanartAction.Trailer -> now.shelf.playTrailer()
         FanartAction.Keep -> now.shelf.toggleList()
         FanartAction.Details, FanartAction.More -> Unit

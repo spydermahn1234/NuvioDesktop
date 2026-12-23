@@ -243,6 +243,7 @@ actual fun HomeHeroTrailerSurface(
                     muted = effectiveMuted, // fork:preshow
                     volume = effectiveVolume,
                     libraryLabel = if (preshow) libraryLabel else "",
+                    revealCoverUrl = if (preshow) revealCoverUrl else "", // fork:premiere
                     inLibrary = inLibrary,
                     navDismissEdge = navDismissEdge,
                     navDismissBandFraction = navDismissBandFraction,
@@ -339,6 +340,11 @@ actual fun HomeHeroTrailerSurface(
         controller.setMpvProperty("video-align-y", cropVerticalAlign.coerceIn(-1f, 1f).toString())
         // fork:preshow - the loudness filter is an init option on attach (heroTrailerAudioInitOptions),
         // not set here: changing `af` on a live stream rebuilds the audio chain.
+    }
+
+    // fork:premiere - the video moves and its window is up: the slash uncovers it.
+    LaunchedEffect(controller, playbackRevealReady) {
+        if (preshow && playbackRevealReady) controller.revealPreshowTrailer()
     }
 
     LaunchedEffect(controller, playWhenReady) {

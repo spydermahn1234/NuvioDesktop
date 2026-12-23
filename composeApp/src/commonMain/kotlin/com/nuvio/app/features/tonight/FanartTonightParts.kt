@@ -66,6 +66,7 @@ import com.nuvio.app.features.home.fanart.fanartFontFamily
 import com.nuvio.app.features.home.shelves.ShelfBackdropGrids
 import com.nuvio.app.features.home.shelves.ShelfToneArea
 import com.nuvio.app.features.home.shelves.ShelfToneRules
+import com.nuvio.app.features.premiere.Premiere
 import com.nuvio.app.features.tmdb.TmdbService
 import kotlinx.coroutines.CancellationException
 
@@ -340,7 +341,13 @@ internal fun TonightTitlePage(
     val alpha by animateFloatAsState(if (open != null) 1f else 0f, tween(FanartMotion.FADE_MS), label = "tonightPage")
     val title = last ?: return
     val actions = buildList {
-        add(TonightPageAction(if (title.started) "Carry on" else "Play") { onPlay(title) })
+        add(TonightPageAction(if (title.started) "Carry on" else "Play") { Premiere.forget(); onPlay(title) })
+        if (Premiere.offered(title.type, title.started)) add(
+            TonightPageAction("Premiere") {
+                Premiere.ask(title.id, title.name) // its page may know it by another id; then the name decides
+                onPlay(title)
+            },
+        )
         add(TonightPageAction("Trailer") { state.trailer = true })
         if (onDetails != null) add(TonightPageAction("Details") { onDetails(title) })
         addAll(more(title))

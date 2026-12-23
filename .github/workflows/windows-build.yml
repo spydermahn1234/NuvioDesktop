@@ -107,6 +107,7 @@ jobs:
           ./gradlew.bat :composeApp:desktopTest --no-configuration-cache "-Pcompose.desktop.application.downloadWix=false" -I .github/mirror.init.gradle
           --tests "com.nuvio.app.features.music.*"
           --tests "com.nuvio.app.features.preroll.*"
+          --tests "com.nuvio.app.features.premiere.*"
           --tests "com.nuvio.app.core.network.*"
           --tests "com.nuvio.app.features.remote.*"
           --tests "com.nuvio.app.features.tonight.*"

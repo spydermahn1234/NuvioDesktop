@@ -7,7 +7,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
-import com.nuvio.app.features.auditorium.auditoriumIntermissionReopenMs
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.preroll.OWNER_INTERMISSION
 import com.nuvio.app.features.preroll.PreshowAudioKeepAlive
@@ -83,9 +82,6 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
                     PreshowAudioKeepAlive.start(OWNER_INTERMISSION)
                 }
                 is IntermissionAction.Resume -> launch {
-                    // With The Auditorium on, the film waits while the hall's lights go down and its curtains part.
-                    val hallMs = auditoriumIntermissionReopenMs(parentMetaType)
-                    if (hallMs > 0L) delay(hallMs)
                     val controller = runtime.playerController
                     val snapshot = runtime.playbackSnapshot
                     val drifted = !snapshot.isPlaying && abs(snapshot.positionMs - action.seekToMs) > INTERMISSION_DRIFT_MS
@@ -95,8 +91,8 @@ internal fun PlayerScreenRuntime.BindIntermissionEffect() {
                         controller?.seekTo(action.seekToMs)
                     }
                     PreshowAudioKeepAlive.stopAfter(2_000, OWNER_INTERMISSION)
-                    // The card fades out (Reopening; the hall has ended on black), then the picture fades back in.
-                    if (hallMs == 0L) delay(INTERMISSION_FADE_MS.toLong())
+                    // The card fades out (Reopening), then the picture fades back in.
+                    delay(INTERMISSION_FADE_MS.toLong())
                     IntermissionController.reopened()
                     delay(INTERMISSION_FADE_MS.toLong())
                     runtime.intermissionFade(false)

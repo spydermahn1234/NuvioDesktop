@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,8 +27,16 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import com.nuvio.app.features.lights.filmhooks.FilmHookRules // fork:film-hooks
 import com.nuvio.app.features.lights.filmhooks.FilmHooks // fork:film-hooks
+import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.player.PlayerAutoPlayMode
 import com.nuvio.app.features.player.PlayerLaunch
+import com.nuvio.app.features.premiere.Premiere
+import com.nuvio.app.features.premiere.PremiereNextLine
+import com.nuvio.app.features.premiere.PremiereTicket
+import com.nuvio.app.features.premiere.PremiereWhatNext
+import com.nuvio.app.features.premiere.rememberCardClock
+import com.nuvio.app.features.premiere.slashedIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,12 +49,15 @@ import kotlinx.coroutines.flow.first // fork:auditorium crowd
  */
 class AuditoriumClosingRequest internal constructor(
     val launchId: Long,
-    val theme: AuditoriumTheme,
     val title: String,
     val artUrl: String?,
     val length: AuditoriumLength,
     internal val onFinished: () -> Unit,
-    /** fork:auditorium crowd - the audience filing out, or null (the setting off, or the drive-in). */
+    /** fork:premiere - the film's ticket, torn when the curtain has closed; null: none was made. */
+    internal val stub: TicketStub? = null,
+    /** fork:premiere - what could be watched after it. */
+    internal val next: List<PremiereNextLine> = emptyList(),
+    /** fork:auditorium crowd - the audience filing out, or null (the setting off). */
     internal val crowd: ClosingCrowd? = null,
     /** fork:auditorium seat - the usual seat, so the camera pulls back to where you sat; null behind the last row. */
     internal val seat: SeatChoice? = null,
@@ -93,14 +105,14 @@ object AuditoriumClosingController {
         val settings = AuditoriumSettingsRepository.state.value
         val closes = AuditoriumRules.closesFor(
             settings = settings,
+            premiere = Premiere.isOne(launchId.toString()),
             metaType = launch.parentMetaType,
             endedNaturally = true,
             isPlaylist = launch.autoPlayMode == PlayerAutoPlayMode.Playlist,
         )
         if (!closes) return false
-        val theme = AuditoriumRules.themeFor(settings.theme, launch.parentMetaId)
         // fork:auditorium crowd - the facts were loaded by the opening, if it ran; peek only (the closing cannot wait).
-        val crowd = if (settings.crowd && theme != AuditoriumTheme.DriveIn) {
+        val crowd = if (settings.crowd) {
             val facts = AuditoriumCrowdFacts.peek(launch.parentMetaId)
             ClosingCrowd(
                 size = CrowdRules.sizeFor(facts, AuditoriumCrowdFacts.nowYear()),
@@ -116,11 +128,12 @@ object AuditoriumClosingController {
         set(
             AuditoriumClosingRequest(
                 launchId = launchId,
-                theme = theme,
                 title = launch.title,
                 artUrl = launch.background?.takeIf { it.isNotBlank() } ?: launch.poster?.takeIf { it.isNotBlank() },
                 length = settings.length,
                 onFinished = onFinished,
+                stub = TicketStubsRepository.stubFor(launchId.toString()),
+                next = nextAfter(launch),
                 crowd = crowd,
                 seat = settings.usualSeat(), // fork:auditorium seat
             ),
@@ -172,7 +185,43 @@ fun auditoriumClosingShown(launchId: Long): Boolean {
 @Composable
 private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modifier = Modifier) {
     var elapsedMs by remember(request) { mutableLongStateOf(0L) }
-    val totalMs = remember(request) { AuditoriumRules.closingMs(request.length, request.lingerMs) }
+    // fork:premiere - with something after it, the hall stays lit and shut behind that instead of going black.
+    val totalMs = remember(request) {
+        val all = AuditoriumRules.closingMs(request.length, request.lingerMs)
+        if (request.stub == null && request.next.isEmpty()) all
+        else all - ((AuditoriumRules.CLOSE_END - AuditoriumRules.CLOSE_FADE_START) * request.length.scale).toLong()
+    }
+    var part by remember(request) { mutableStateOf(ClosingPart.Hall) }
+    var line by remember(request) { mutableIntStateOf(0) }
+    fun go() {
+        val to = when (part) {
+            ClosingPart.Hall -> if (request.stub != null) ClosingPart.Ticket else ClosingPart.Next
+            else -> ClosingPart.Next
+        }
+        if (part == ClosingPart.Next || to == ClosingPart.Next && request.next.isEmpty()) AuditoriumClosingController.finish(request.launchId) else part = to
+    }
+    fun open(i: Int) {
+        val chosen = request.next.getOrNull(i) ?: return
+        if (AuditoriumClosingController.finish(request.launchId)) Premiere.open(chosen.type, chosen.id)
+    }
+    val light = rememberAuditoriumScreenLight(
+        launchKey = "closing${request.launchId}", enabled = remember { AuditoriumSettingsRepository.state.value.screenLight },
+        roomFollows = false, artUrl = request.artUrl, preshowOnScreen = { false },
+    )
+    val partClock = rememberCardClock(part)
+    LaunchedEffect(request, part) {
+        if (part == ClosingPart.Ticket) {
+            delay(TicketStubMomentRules.TOTAL_MS)
+            go()
+        }
+    }
+    // Nobody chose anything: the film's page again, rather than one picture all night.
+    LaunchedEffect(request, part, line) {
+        if (part == ClosingPart.Next) {
+            delay(NEXT_IDLE_MS)
+            AuditoriumClosingController.finish(request.launchId)
+        }
+    }
     LaunchedEffect(request) {
         var start = -1L
         while (elapsedMs < totalMs) {
@@ -181,7 +230,7 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
                 elapsedMs = (now - start) / 1_000_000L
             }
         }
-        AuditoriumClosingController.finish(request.launchId)
+        if (part == ClosingPart.Hall) go()
     }
     // fork:film-hooks - tells Switchboard when the hall's lights come back up (HALL_UP), as the film last started.
     LaunchedEffect(request) {
@@ -204,7 +253,7 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
             AuditoriumCrowdSound.start(crowd.seed)
             // fork:auditorium surround - people filing out step past you (the setting on only).
             val space = if (AuditoriumSettingsRepository.state.value.surroundCrowd) {
-                CrowdSpaceTracker(request.theme, crowd.size, crowd.seed, crowd.facts, crowd.obstruct)
+                CrowdSpaceTracker(AuditoriumRules.HALL, crowd.size, crowd.seed, crowd.facts, crowd.obstruct)
             } else {
                 null
             }
@@ -243,32 +292,33 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.Escape, Key.Back, Key.ButtonB,
-                    Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter, Key.ButtonA -> {
-                        AuditoriumClosingController.finish(request.launchId)
-                        true
-                    }
-                    else -> false
+                    Key.Escape, Key.Back, Key.ButtonB -> AuditoriumClosingController.finish(request.launchId)
+                    Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter, Key.ButtonA -> if (part == ClosingPart.Next) open(line) else go()
+                    Key.DirectionUp -> if (part == ClosingPart.Next) line = (line - 1).coerceAtLeast(0)
+                    Key.DirectionDown -> if (part == ClosingPart.Next) line = (line + 1).coerceAtMost(request.next.lastIndex)
+                    else -> return@onPreviewKeyEvent false
                 }
+                true
             },
     ) {
-        if (crowd == null) {
+        // Under What next only until the slash has gone over it.
+        if (part == ClosingPart.Next && partClock.value > 900L) Unit else if (crowd == null) {
             AuditoriumHall(
                 frame = AuditoriumRules.closingFrame(shownMs, request.length),
-                theme = request.theme,
                 title = request.title,
                 artUrl = request.artUrl,
                 modifier = Modifier.fillMaxSize(),
+                screenLight = light.value,
                 seat = request.seat, // fork:auditorium seat
             )
         } else {
             // fork:auditorium crowd
             AuditoriumHall(
                 frame = AuditoriumRules.closingFrame(shownMs, request.length, request.lingerMs),
-                theme = request.theme,
                 title = request.title,
                 artUrl = request.artUrl,
                 modifier = Modifier.fillMaxSize(),
+                screenLight = light.value,
                 crowd = CrowdScene(
                     size = crowd.size,
                     seed = crowd.seed,
@@ -280,6 +330,26 @@ private fun AuditoriumClosing(request: AuditoriumClosingRequest, modifier: Modif
                 seat = request.seat, // fork:auditorium seat
             )
         }
+        if (request.stub != null && part != ClosingPart.Hall && (part == ClosingPart.Ticket || partClock.value <= 900L)) {
+            val ticketClock = rememberCardClock(request.stub)
+            PremiereTicket(request.stub, ticketClock)
+        }
+        if (part == ClosingPart.Next) {
+            PremiereWhatNext(request.next, line, partClock, onLine = { i -> if (i == line) open(i) else line = i }, modifier = Modifier.slashedIn(partClock))
+        }
+    }
+}
+
+/** After the curtain: the ticket is torn, and then what to watch next. */
+private enum class ClosingPart { Hall, Ticket, Next }
+
+private const val NEXT_IDLE_MS = 60_000L
+
+/** The rest of the film's set and titles like it, as its page knows them; nothing is fetched here. */
+private fun nextAfter(launch: PlayerLaunch): List<PremiereNextLine> {
+    val meta = runCatching { MetaDetailsRepository.peekAny(launch.parentMetaType, launch.parentMetaId) }.getOrNull() ?: return emptyList()
+    return (meta.collectionItems + meta.moreLikeThis).filter { it.id != launch.parentMetaId }.distinctBy { it.id }.take(12).map {
+        PremiereNextLine(it.type, it.id, it.name, it.releaseInfo?.take(4)?.takeIf { y -> y.length == 4 && y.all(Char::isDigit) }, it.banner ?: it.poster)
     }
 }
 

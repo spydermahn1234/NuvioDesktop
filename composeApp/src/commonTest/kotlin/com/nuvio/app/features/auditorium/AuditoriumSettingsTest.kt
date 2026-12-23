@@ -26,11 +26,9 @@ class AuditoriumSettingsTest {
     @Test
     fun defaults() {
         val d = AuditoriumSettings()
-        assertFalse(d.enabled)
-        assertEquals(AuditoriumThemeChoice.Random, d.theme)
+        assertTrue(d.hall)
         assertTrue(d.preshowInHall)
         assertTrue(d.closing)
-        assertFalse(d.includeSeries)
         assertEquals(AuditoriumLength.Normal, d.length)
         assertTrue(d.crowd)
         assertTrue(d.crowdSound)
@@ -47,24 +45,20 @@ class AuditoriumSettingsTest {
         var saves = 0
         AuditoriumSettingsRepository.persist = { saved = it; saves++ }
 
-        AuditoriumSettingsRepository.setEnabled(true)
-        AuditoriumSettingsRepository.setTheme(AuditoriumThemeChoice.DriveIn)
+        AuditoriumSettingsRepository.setHall(false)
         AuditoriumSettingsRepository.setPreshowInHall(false)
         AuditoriumSettingsRepository.setClosing(false)
-        AuditoriumSettingsRepository.setIncludeSeries(true)
         AuditoriumSettingsRepository.setLength(AuditoriumLength.Short)
         AuditoriumSettingsRepository.setCrowd(false)
         AuditoriumSettingsRepository.setCrowdSound(false)
         AuditoriumSettingsRepository.setObstruct(false)
         AuditoriumSettingsRepository.setStubs(false) // fork:auditorium stubs
-        assertEquals(10, saves)
+        assertEquals(8, saves)
 
         val expected = AuditoriumSettings(
-            enabled = true,
-            theme = AuditoriumThemeChoice.DriveIn,
+            hall = false,
             preshowInHall = false,
             closing = false,
-            includeSeries = true,
             length = AuditoriumLength.Short,
             crowd = false,
             crowdSound = false,
@@ -73,8 +67,7 @@ class AuditoriumSettingsTest {
         )
         assertEquals(expected, AuditoriumSettingsRepository.state.value)
         val payload = assertNotNull(saved)
-        assertTrue(payload.contains("\"enabled\":true"), payload)
-        assertTrue(payload.contains("\"DriveIn\""), payload)
+        assertTrue(payload.contains("\"hall\":false"), payload)
 
         // Back to the defaults, then load what was saved.
         AuditoriumSettingsRepository.persist = null
@@ -88,18 +81,18 @@ class AuditoriumSettingsTest {
     fun defaultsAreWrittenOutToo() {
         var saved: String? = null
         AuditoriumSettingsRepository.persist = { saved = it }
-        AuditoriumSettingsRepository.setEnabled(false)
+        AuditoriumSettingsRepository.setHall(true)
         val payload = assertNotNull(saved)
-        for (key in listOf("enabled", "theme", "preshowInHall", "closing", "includeSeries", "length", "crowd", "crowdSound", "obstruct", "pickSeat")) {
+        for (key in listOf("hall", "preshowInHall", "closing", "length", "crowd", "crowdSound", "obstruct", "pickSeat")) {
             assertTrue(payload.contains("\"$key\""), "$key missing from $payload")
         }
     }
 
     @Test
     fun unknownKeysAreIgnored() {
-        AuditoriumSettingsRepository.load("""{"enabled":true,"someFutureSwitch":5,"length":"Short"}""")
+        AuditoriumSettingsRepository.load("""{"hall":false,"someFutureSwitch":5,"length":"Short"}""")
         assertEquals(
-            AuditoriumSettings(enabled = true, length = AuditoriumLength.Short),
+            AuditoriumSettings(hall = false, length = AuditoriumLength.Short),
             AuditoriumSettingsRepository.state.value,
         )
     }
@@ -111,20 +104,22 @@ class AuditoriumSettingsTest {
         AuditoriumSettingsRepository.load("   ")
         assertEquals(AuditoriumSettings(), AuditoriumSettingsRepository.state.value)
 
-        AuditoriumSettingsRepository.load("""{"enabled":true}""")
+        AuditoriumSettingsRepository.load("""{"hall":false}""")
         AuditoriumSettingsRepository.load("")
         AuditoriumSettingsRepository.load("not json")
-        assertEquals(AuditoriumSettings(enabled = true), AuditoriumSettingsRepository.state.value)
+        assertEquals(AuditoriumSettings(hall = false), AuditoriumSettingsRepository.state.value)
     }
 
     @Test
-    fun aStoreFromBeforeTheCrowdLoadsWithTheCrowdOn() {
+    fun aStoreOfTheOldHallsLoadsWithTheNewOneOn() {
+        // Its switch, its theme and "Series episodes too" are not read any more.
         // fork:auditorium crowd - what a store saved before the crowd settings existed looks like.
         AuditoriumSettingsRepository.load(
-            """{"enabled":true,"theme":"Palace","preshowInHall":true,"closing":false,"includeSeries":false,"length":"Normal"}""",
+            """{"enabled":false,"theme":"DriveIn","preshowInHall":true,"closing":false,"includeSeries":false,"length":"Normal"}""",
         )
         val s = AuditoriumSettingsRepository.state.value
-        assertEquals(AuditoriumSettings(enabled = true, theme = AuditoriumThemeChoice.Palace, closing = false), s)
+        assertEquals(AuditoriumSettings(closing = false), s)
+        assertTrue(s.hall)
         assertTrue(s.crowd)
         assertTrue(s.crowdSound)
         assertTrue(s.obstruct)
@@ -150,7 +145,7 @@ class AuditoriumSettingsTest {
         assertTrue(d.screenLight)
         assertTrue(d.roomFollowsScreen)
         // A store from before the screen light loads with both on.
-        AuditoriumSettingsRepository.load("""{"enabled":true,"crowd":false}""")
+        AuditoriumSettingsRepository.load("""{"hall":false,"crowd":false}""")
         assertTrue(AuditoriumSettingsRepository.state.value.screenLight)
         assertTrue(AuditoriumSettingsRepository.state.value.roomFollowsScreen)
 
@@ -167,7 +162,7 @@ class AuditoriumSettingsTest {
         AuditoriumSettingsRepository.load("{}")
         AuditoriumSettingsRepository.load(payload)
         assertEquals(
-            AuditoriumSettings(enabled = true, crowd = false, screenLight = false, roomFollowsScreen = false),
+            AuditoriumSettings(hall = false, crowd = false, screenLight = false, roomFollowsScreen = false),
             AuditoriumSettingsRepository.state.value,
         )
     }
@@ -176,7 +171,7 @@ class AuditoriumSettingsTest {
     fun reactionsAreOnByDefaultAndRoundTrip() {
         // fork:auditorium reactions - on by default, on for a store saved before it existed, and saved when changed.
         assertTrue(AuditoriumSettings().reactions)
-        AuditoriumSettingsRepository.load("""{"enabled":true,"crowd":true}""")
+        AuditoriumSettingsRepository.load("""{"hall":false,"crowd":true}""")
         assertTrue(AuditoriumSettingsRepository.state.value.reactions)
         var saved: String? = null
         AuditoriumSettingsRepository.persist = { saved = it }
@@ -186,14 +181,14 @@ class AuditoriumSettingsTest {
         AuditoriumSettingsRepository.persist = null
         AuditoriumSettingsRepository.load("{}")
         AuditoriumSettingsRepository.load(payload)
-        assertEquals(AuditoriumSettings(enabled = true, reactions = false), AuditoriumSettingsRepository.state.value)
+        assertEquals(AuditoriumSettings(hall = false, reactions = false), AuditoriumSettingsRepository.state.value)
     }
 
     @Test
     fun loadingDoesNotPersist() {
         var saves = 0
         AuditoriumSettingsRepository.persist = { saves++ }
-        AuditoriumSettingsRepository.load("""{"enabled":true}""")
+        AuditoriumSettingsRepository.load("""{"hall":false}""")
         assertEquals(0, saves)
     }
 
@@ -218,7 +213,7 @@ class AuditoriumSettingsTest {
 
     @Test
     fun aStoreFromBeforeSeatsLoadsWithChoosingOnAndNoSeat() {
-        AuditoriumSettingsRepository.load("""{"enabled":true,"crowd":true}""")
+        AuditoriumSettingsRepository.load("""{"hall":false,"crowd":true}""")
         val s = AuditoriumSettingsRepository.state.value
         assertTrue(s.pickSeat)
         assertEquals(null, s.usualSeatRow)

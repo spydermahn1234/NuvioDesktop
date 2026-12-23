@@ -8,8 +8,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AuditoriumRulesTest {
-    private val on = AuditoriumSettings(enabled = true)
-    private val onWithSeries = AuditoriumSettings(enabled = true, includeSeries = true)
+    private val on = AuditoriumSettings()
+
+    private fun opens(settings: AuditoriumSettings, type: String, at: Long = 0L, untracked: Boolean = false, playlist: Boolean = false, premiere: Boolean = true) =
+        AuditoriumRules.opensFor(settings, premiere, type, at, untracked, playlist)
 
     private fun near(expected: Float, actual: Float, tolerance: Float = 1e-3f, what: String = "") {
         assertTrue(abs(expected - actual) <= tolerance, "$what: expected $expected, got $actual")
@@ -27,83 +29,58 @@ class AuditoriumRulesTest {
     // ---- who gets it ----
 
     @Test
-    fun offByDefaultAndOffMeansNever() {
-        assertFalse(AuditoriumSettings().enabled)
-        assertFalse(AuditoriumRules.opensFor(AuditoriumSettings(), "movie", 0L, false, false))
-        assertFalse(AuditoriumRules.closesFor(AuditoriumSettings(), "movie", endedNaturally = true, isPlaylist = false))
-    }
-
-    @Test
-    fun opensForAFreshFilm() {
-        assertTrue(AuditoriumRules.opensFor(on, "movie", 0L, false, false))
-        assertTrue(AuditoriumRules.opensFor(on, "Movie", 0L, false, false), "the type is matched without case")
+    fun onlyAPremiereOpensTheHall() {
+        assertTrue(AuditoriumSettings().hall)
+        assertTrue(opens(on, "movie"))
+        assertTrue(opens(on, "Movie"), "the type is matched without case")
+        assertFalse(opens(on, "movie", premiere = false), "Play goes straight to the film")
+        assertFalse(opens(on.copy(hall = false), "movie"), "the hall is off")
+        assertFalse(opens(on, "series"))
+        assertFalse(opens(on, "channel"))
     }
 
     @Test
     fun doesNotOpenForAResumeATrailerOrAPlaylist() {
-        assertFalse(AuditoriumRules.opensFor(on, "movie", 1L, false, false), "a resume")
-        assertFalse(AuditoriumRules.opensFor(on, "movie", 600_000L, false, false), "a resume")
-        assertFalse(AuditoriumRules.opensFor(on, "movie", 0L, true, false), "untracked, e.g. a trailer")
-        assertFalse(AuditoriumRules.opensFor(on, "movie", 0L, false, true), "a playlist")
+        assertFalse(opens(on, "movie", at = 1L), "a resume")
+        assertFalse(opens(on, "movie", untracked = true), "untracked, e.g. a trailer")
+        assertFalse(opens(on, "movie", playlist = true), "a playlist")
     }
 
     @Test
-    fun seriesOnlyWithIncludeSeries() {
-        assertFalse(AuditoriumRules.opensFor(on, "series", 0L, false, false))
-        assertFalse(AuditoriumRules.opensFor(on, "tv", 0L, false, false))
-        assertTrue(AuditoriumRules.opensFor(onWithSeries, "series", 0L, false, false))
-        assertTrue(AuditoriumRules.opensFor(onWithSeries, "tv", 0L, false, false))
-        assertTrue(AuditoriumRules.opensFor(onWithSeries, "movie", 0L, false, false), "films still open")
-        assertFalse(AuditoriumRules.opensFor(onWithSeries, "series", 5_000L, false, false), "a resumed episode")
-        assertFalse(AuditoriumRules.opensFor(onWithSeries, "channel", 0L, false, false), "other types never")
+    fun closesOnlyAPremiereAtItsNaturalEnd() {
+        fun closes(s: AuditoriumSettings, type: String = "movie", premiere: Boolean = true, natural: Boolean = true, playlist: Boolean = false) =
+            AuditoriumRules.closesFor(s, premiere, type, endedNaturally = natural, isPlaylist = playlist)
+        assertTrue(closes(on))
+        assertFalse(closes(on, premiere = false), "a film started with Play")
+        assertFalse(closes(on, natural = false), "Back")
+        assertFalse(closes(on.copy(closing = false)), "closing off")
+        assertFalse(closes(on.copy(hall = false)), "the hall is off")
+        assertFalse(closes(on, playlist = true), "a playlist")
+        assertFalse(closes(on, type = "series"))
     }
 
-    @Test
-    fun closesOnlyAtANaturalEnd() {
-        assertTrue(AuditoriumRules.closesFor(on, "movie", endedNaturally = true, isPlaylist = false))
-        assertFalse(AuditoriumRules.closesFor(on, "movie", endedNaturally = false, isPlaylist = false), "Back")
-        assertFalse(
-            AuditoriumRules.closesFor(on.copy(closing = false), "movie", endedNaturally = true, isPlaylist = false),
-            "closing off",
-        )
-        assertFalse(AuditoriumRules.closesFor(on, "movie", endedNaturally = true, isPlaylist = true), "a playlist")
-        assertFalse(AuditoriumRules.closesFor(on, "series", endedNaturally = true, isPlaylist = false))
-        assertTrue(AuditoriumRules.closesFor(onWithSeries, "tv", endedNaturally = true, isPlaylist = false))
-    }
-
-    // ---- which hall ----
+    // ---- through the title and back out ----
 
     @Test
-    fun fixedChoicesGiveTheirHall() {
-        for (id in listOf("", "tt0111161", "a")) {
-            assertEquals(AuditoriumTheme.Palace, AuditoriumRules.themeFor(AuditoriumThemeChoice.Palace, id))
-            assertEquals(AuditoriumTheme.Modern, AuditoriumRules.themeFor(AuditoriumThemeChoice.Modern, id))
-            assertEquals(AuditoriumTheme.DriveIn, AuditoriumRules.themeFor(AuditoriumThemeChoice.DriveIn, id))
+    fun theWayInMeetsTheHallWithoutAStep() {
+        for (length in AuditoriumLength.entries) {
+            near(0f, AuditoriumRules.lettersAt(0L, length))
+            near(1f, AuditoriumRules.lettersAt(AuditoriumRules.lettersMs(length) + 5L, length))
+            // The letters end on the picture alone: the way back starts inside the screen.
+            val from = AuditoriumRules.backFrame(0L, length)
+            near(1f, from.camera, what = "camera")
+            near(1f, from.picture, what = "picture")
+            // It ends on what the doors start on.
+            sameFrame(AuditoriumRules.backFrame(AuditoriumRules.backMs(length) + 5L, length), AuditoriumRules.doorsFrame(0L, length))
+            // And the doors end on what the opening starts on.
+            sameFrame(AuditoriumRules.doorsFrame(20_000L, length), AuditoriumRules.openingFrame(0L, length, fromDoors = true))
         }
-    }
-
-    @Test
-    fun randomIsStablePerFilm() {
-        for (id in listOf("tt0111161", "tt0068646", "tt1375666", "")) {
-            assertEquals(
-                AuditoriumRules.themeFor(AuditoriumThemeChoice.Random, id),
-                AuditoriumRules.themeFor(AuditoriumThemeChoice.Random, id),
-            )
+        var last = 2f
+        for (t in 0L..AuditoriumRules.BACK_MS step 20L) {
+            val c = AuditoriumRules.backFrame(t, AuditoriumLength.Normal).camera
+            assertTrue(c <= last + 1e-6f, "the camera went in again at $t")
+            last = c
         }
-    }
-
-    @Test
-    fun randomReachesEveryHall() {
-        // h = 31 * h + c over the id, then |h % 3|: "c" = 99 -> 0, "a" = 97 -> 1, "b" = 98 -> 2.
-        assertEquals(AuditoriumTheme.Palace, AuditoriumRules.themeFor(AuditoriumThemeChoice.Random, "c"))
-        assertEquals(AuditoriumTheme.Modern, AuditoriumRules.themeFor(AuditoriumThemeChoice.Random, "a"))
-        assertEquals(AuditoriumTheme.DriveIn, AuditoriumRules.themeFor(AuditoriumThemeChoice.Random, "b"))
-        // Real ids, whose hash overflows to a negative Int: the abs keeps the index in range.
-        assertEquals(AuditoriumTheme.Palace, AuditoriumRules.themeFor(AuditoriumThemeChoice.Random, "tt1375666"))
-        assertEquals(AuditoriumTheme.Modern, AuditoriumRules.themeFor(AuditoriumThemeChoice.Random, "tt0068646"))
-        assertEquals(AuditoriumTheme.DriveIn, AuditoriumRules.themeFor(AuditoriumThemeChoice.Random, "tt0111161"))
-        // An empty id hashes to 0.
-        assertEquals(AuditoriumTheme.Palace, AuditoriumRules.themeFor(AuditoriumThemeChoice.Random, ""))
     }
 
     // ---- opening ----
@@ -267,10 +244,10 @@ class AuditoriumRulesTest {
             assertTrue(s.y + s.height < h, "inside the view for ${w}x$h")
         }
         val s = AuditoriumRules.seatScreen(1920f, 1080f)
-        near(1113.6f, s.width, px, "width")
-        near(626.4f, s.height, px, "height")
-        near(403.2f, s.x, px, "x")
-        near(140.4f, s.y, px, "y")
+        near(1129.9f, s.width, px, "width")
+        near(635.6f, s.height, px, "height")
+        near(395.0f, s.x, px, "x")
+        near(100.2f, s.y, px, "y")
     }
 
     @Test

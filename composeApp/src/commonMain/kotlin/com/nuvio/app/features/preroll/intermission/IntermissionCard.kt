@@ -1,15 +1,24 @@
 // FORK (Spyder): Nick's intermission, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.preroll.intermission
 
+/** fork:intermission - how long the picture (the HUD's black) and the card each take to fade. */
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,37 +39,35 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nuvio.app.features.auditorium.AuditoriumIntermissionHall
-import com.nuvio.app.features.auditorium.AuditoriumIntermissionRules
-import com.nuvio.app.features.auditorium.AuditoriumSettingsRepository
+import com.nuvio.app.features.home.fanart.FanartInk
+import com.nuvio.app.features.home.fanart.FanartMotion
+import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.lights.filmhooks.FilmHookEvent
 import com.nuvio.app.features.lights.filmhooks.FilmHookKind
 import com.nuvio.app.features.lights.filmhooks.FilmHooks
+import com.nuvio.app.features.premiere.PremiereArt
+import com.nuvio.app.features.premiere.PremiereCanvas
+import com.nuvio.app.features.premiere.PremiereRules
+import com.nuvio.app.features.premiere.rememberCardClock
+import com.nuvio.app.features.premiere.rises
 
-/** fork:intermission - how long the picture (the HUD's black) and the card each take to fade. */
 internal const val INTERMISSION_FADE_MS = 600
 
 /**
- * fork:intermission - the plain card over the paused film: black, "INTERMISSION", the film's title and the
- * countdown (IntermissionController.check publishes it each second). Fades in on Covering and out on Reopening.
+ * fork:intermission - the card over the paused film in the fan-art look: its art, dark, with what is left of the interval as tall
+ * as the page, heavy minutes and thin seconds that roll (IntermissionController.check publishes it each second). Fades in on Covering and out on Reopening.
  * OK, Back and their pad buttons are Back now, so Back never leaves the player (as AuditoriumClosing's keys).
- * Draws nothing unless the controller is covering. With The Auditorium on, for a film, the hall instead
- * (AuditoriumIntermissionHall: curtains close, lights up, and back). Either way one HALL_UP and one HALL_DIM.
+ * Draws nothing unless the controller is covering. One HALL_UP and one HALL_DIM.
  */
 @Composable
 fun IntermissionLayer(modifier: Modifier = Modifier) {
     val phase = IntermissionController.state
     if (phase != IntermissionPhase.Covering && phase != IntermissionPhase.Reopening) return
     val request by IntermissionController.request.collectAsState()
-    val hall = remember {
-        AuditoriumIntermissionRules.shows(AuditoriumSettingsRepository.state.value, request?.metaType.orEmpty())
-    }
     val hooks = remember { IntermissionHallHooks(request?.metaId.orEmpty(), request?.title.orEmpty()) }
     DisposableEffect(Unit) { onDispose { hooks.on(FilmHookEvent.HALL_DIM) } } // played by hand, or ended: lights down
     val fade = remember { Animatable(0f) }
     LaunchedEffect(phase) {
-        if (hall) return@LaunchedEffect
         hooks.on(if (phase == IntermissionPhase.Covering) FilmHookEvent.HALL_UP else FilmHookEvent.HALL_DIM)
         fade.animateTo(if (phase == IntermissionPhase.Covering) 1f else 0f, tween(INTERMISSION_FADE_MS))
         if (phase == IntermissionPhase.Covering) IntermissionController.lightsUp() // the interval tune
@@ -82,53 +89,37 @@ fun IntermissionLayer(modifier: Modifier = Modifier) {
                     else -> false
                 }
             }
-    if (hall) {
-        AuditoriumIntermissionHall(
-            reopening = phase == IntermissionPhase.Reopening,
-            metaId = request?.metaId.orEmpty(),
-            title = request?.title.orEmpty(),
-            artUrl = request?.artUrl,
-            countdown = IntermissionRules.countdownLabel(request?.remainingMs ?: 0L),
-            onHallEdge = { edge ->
-                hooks.on(edge)
-                if (edge == FilmHookEvent.HALL_UP) IntermissionController.lightsUp() // the interval tune
-            },
-            modifier = keyed,
-        )
-        return
-    }
-    Column(
-        modifier = keyed
-            .graphicsLayer { alpha = fade.value }
-            .padding(48.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "INTERMISSION",
-            color = Color.White,
-            fontSize = 64.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 12.sp,
-            textAlign = TextAlign.Center,
-        )
-        val title = request?.title.orEmpty()
-        if (title.isNotBlank()) {
-            Text(
-                text = title,
-                color = Color(0xFFC8C8D0),
-                fontSize = 26.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 20.dp),
+    val (minutes, seconds) = PremiereRules.clock(request?.remainingMs ?: 0L)
+    Box(keyed.graphicsLayer { alpha = fade.value }) {
+        val clock = rememberCardClock(Unit)
+        PremiereArt(request?.artUrl, dark = 0.6f, drift = { (clock.value % 120_000L / 60_000f).let { if (it > 1f) 2f - it else it } })
+        PremiereCanvas {
+            Row(Modifier.offset(60.dp, 56.dp).rises(clock, 200, dy = -40f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                FanartText("Intermission", 48, FontWeight.Black, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
+                request?.title?.takeIf { it.isNotBlank() }?.let {
+                    FanartText("/", 40, FontWeight.SemiBold, FanartInk.Accent, Modifier.alignByBaseline(), shadow = true)
+                    FanartText(it, 40, FontWeight.ExtraLight, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
+                }
+            }
+            // The minutes stand and the seconds roll; each has its own half of the page.
+            Row(Modifier.offset(y = 170.dp).width(1920.dp).rises(clock, 0, 900, dy = 90f)) {
+                FanartText(minutes, 600, FontWeight.Black, FanartInk.Light, Modifier.width(930.dp), shadow = true, lineHeight = 1.1f, align = TextAlign.End)
+                Box(Modifier.offset(x = 60.dp).width(930.dp)) {
+                    AnimatedContent(
+                        seconds, label = "seconds", contentAlignment = Alignment.CenterStart,
+                        transitionSpec = {
+                            (slideInVertically(tween(420, easing = FanartMotion.Ease)) { it / 4 } + fadeIn(tween(300)))
+                                .togetherWith(slideOutVertically(tween(420, easing = FanartMotion.Ease)) { -it / 4 } + fadeOut(tween(240)))
+                                .using(SizeTransform(clip = false))
+                        },
+                    ) { FanartText(it, 600, FontWeight.ExtraLight, FanartInk.Light, shadow = true, lineHeight = 1.1f) }
+                }
+            }
+            FanartText(
+                "OK brings the film back", 40, FontWeight.ExtraLight, FanartInk.Light,
+                Modifier.offset(60.dp, 960.dp).width(1800.dp).rises(clock, 600, dy = 30f), shadow = true, align = TextAlign.End,
             )
         }
-        Text(
-            text = IntermissionRules.countdownLabel(request?.remainingMs ?: 0L),
-            color = Color.White,
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 36.dp),
-        )
     }
 }
 

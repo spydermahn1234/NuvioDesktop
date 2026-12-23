@@ -1,48 +1,26 @@
 package com.nuvio.app.features.preroll
 
-import com.nuvio.app.core.ui.requestFocusLogged
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.sp
-import com.nuvio.app.core.ui.NuvioAsyncImage
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -50,24 +28,26 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.requestFocusLogged
+import com.nuvio.app.features.home.fanart.FanartCutHost
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutter
+import com.nuvio.app.features.home.fanart.FanartInk
+import com.nuvio.app.features.home.fanart.FanartText
+import com.nuvio.app.features.premiere.PremiereArt
+import com.nuvio.app.features.premiere.PremiereCanvas
+import com.nuvio.app.features.premiere.PremiereFact
+import com.nuvio.app.features.premiere.PremiereLine
+import com.nuvio.app.features.premiere.PremiereQuiz
+import com.nuvio.app.features.premiere.PremiereWord
+import com.nuvio.app.features.premiere.rememberCardClock
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.action_continue
-import nuvio.composeapp.generated.resources.action_next
-import nuvio.composeapp.generated.resources.trivia_category_awards
-import nuvio.composeapp.generated.resources.trivia_category_cast
-import nuvio.composeapp.generated.resources.trivia_category_legacy
-import nuvio.composeapp.generated.resources.trivia_category_production
-import nuvio.composeapp.generated.resources.trivia_category_trivia
-import nuvio.composeapp.generated.resources.trivia_correct
 import nuvio.composeapp.generated.resources.trivia_held
-import nuvio.composeapp.generated.resources.trivia_hint_question
-import nuvio.composeapp.generated.resources.trivia_incorrect
 import nuvio.composeapp.generated.resources.trivia_not_right
 import nuvio.composeapp.generated.resources.trivia_origin_ai
 import nuvio.composeapp.generated.resources.trivia_origin_metadata
 import nuvio.composeapp.generated.resources.trivia_origin_wikipedia
-import nuvio.composeapp.generated.resources.trivia_question_progress
 import nuvio.composeapp.generated.resources.trivia_skip
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -79,7 +59,8 @@ import org.jetbrains.compose.resources.stringResource
 const val TRIVIA_SLIDE_DURATION_MS = 7_000L
 
 /**
- * The pre-show: trivia slides that advance on their own, then a short multiple-choice quiz.
+ * The pre-show: trivia slides that advance on their own, then a short multiple-choice quiz, in the fan-art look
+ * (fork:premiere): the film's own art, darkened, a fact with its number as tall as the page, and the slash between two.
  *
  * Purely presentational: it is handed a ready [pack] and reports back through [onFinished] (the
  * viewer reached the end *or* pressed skip). Fetching, caching and deciding *when* to show it are
@@ -126,10 +107,20 @@ fun TriviaPreShow(
     var cursor by remember(stage) { mutableStateOf(0) }
     val reportQuestionActive by rememberUpdatedState(onQuestionActive)
     val focus = remember(focusRequester) { focusRequester ?: FocusRequester() }
-    val palette = remember(pack) { pack.theme.toPalette() }
+    val cutter = remember { FanartCutter() }
+    val scope = rememberCoroutineScope()
+
+    /** The slash uncovers what comes next; an answer changes nothing but the answers. */
+    fun go(to: PreShowStage) {
+        if (to == stage) return
+        if (keyOf(to) != keyOf(stage) && to != PreShowStage.Finished) {
+            cutter.start(scope, FanartCutKind.Slash, if (to is PreShowStage.Slide && (stage as? PreShowStage.Slide)?.let { it.index > to.index } != false) -1 else 1)
+        }
+        stage = to
+    }
 
     fun next() {
-        stage = stage.advance(slides.size, questions.size)
+        go(stage.advance(slides.size, questions.size))
     }
 
     LaunchedEffect(stage) {
@@ -154,7 +145,7 @@ fun TriviaPreShow(
             elapsedMs += now - last
             last = now
         }
-        stage = current.advance(slides.size, questions.size)
+        go(current.advance(slides.size, questions.size))
     }
     LaunchedEffect(Unit) { focus.requestFocusLogged() }
 
@@ -185,272 +176,68 @@ fun TriviaPreShow(
                     }
                     Key.P, Key.MediaPlayPause, Key.ButtonX ->
                         { if (current is PreShowStage.Slide) held = !held; true }
-                    Key.DirectionLeft -> { stage = stage.back(slides.size); true }
+                    Key.DirectionLeft -> { go(stage.back(slides.size)); true }
                     Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.ButtonA ->
-                        { if (unanswered) stage = stage.answer(cursor) else next(); true }
+                        { if (unanswered) go(stage.answer(cursor)) else next(); true }
                     Key.DirectionRight -> { next(); true }
-                    Key.One, Key.NumPad1 -> { stage = stage.answer(0); true }
-                    Key.Two, Key.NumPad2 -> { stage = stage.answer(1); true }
-                    Key.Three, Key.NumPad3 -> { stage = stage.answer(2); true }
-                    Key.Four, Key.NumPad4 -> { stage = stage.answer(3); true }
+                    Key.One, Key.NumPad1 -> { go(stage.answer(0)); true }
+                    Key.Two, Key.NumPad2 -> { go(stage.answer(1)); true }
+                    Key.Three, Key.NumPad3 -> { go(stage.answer(2)); true }
+                    Key.Four, Key.NumPad4 -> { go(stage.answer(3)); true }
                     else -> false
                 }
             },
-        contentAlignment = Alignment.BottomStart,
     ) {
-        // Each slide and question gets its own picture, working through the title's fanart.
-        val imageIndex = when (val s = stage) {
+        val at = when (val s = stage) {
             is PreShowStage.Slide -> s.index
             is PreShowStage.Question -> slides.size + s.index
             PreShowStage.Finished -> 0
         }
-        TriviaBackdrop(
-            backdrops = artwork.backdrops,
-            imageIndex = imageIndex,
-            palette = palette,
-            modifier = Modifier.fillMaxSize(),
+        // Each slide and question gets its own picture, working through the title's fan-art.
+        PremiereArt(
+            artwork.backdrops.takeIf { it.isNotEmpty() }?.let { it[at % it.size] }, dark = 0.62f, cuts = cutter,
+            drift = { if (stage is PreShowStage.Slide) (elapsedMs.toFloat() / currentSlideMs).coerceIn(0f, 1f) else 0.5f },
         )
-
-        // Who this is about: the film's own logo when there is one, its name otherwise.
-        Box(modifier = Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 40.dp)) {
-            if (!artwork.logo.isNullOrBlank()) {
-                NuvioAsyncImage(
-                    model = artwork.logo,
-                    contentDescription = title,
-                    modifier = Modifier.height(64.dp).widthIn(max = 320.dp),
-                    contentScale = ContentScale.Fit,
-                    alignment = Alignment.CenterStart,
-                )
-            } else {
-                Text(
-                    text = title.uppercase(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.85f),
-                    letterSpacing = 3.sp,
-                )
-            }
-        }
-
-        AnimatedContent(
-            targetState = stage,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "triviaPreShowStage",
-        ) { shown ->
-            Column(
-                modifier = Modifier.widthIn(max = 860.dp).padding(start = 56.dp, end = 56.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
+        FanartCutHost(stage, keyOf(stage), cutter, Modifier.fillMaxSize()) { shown ->
+            PremiereCanvas(Modifier.fillMaxSize()) {
+                val clock = rememberCardClock(Unit)
                 when (shown) {
-                    is PreShowStage.Slide -> slides.getOrNull(shown.index)?.let { SlideBody(it, palette) }
+                    is PreShowStage.Slide -> slides.getOrNull(shown.index)?.let { PremiereFact(it.text, clock, heading = it.heading?.let(::sentence)) }
                     is PreShowStage.Question -> questions.getOrNull(shown.index)?.let {
-                        QuestionBody(
-                            question = it,
-                            number = shown.index + 1,
-                            total = questions.size,
-                            picked = shown.picked,
-                            cursor = cursor,
-                            palette = palette,
-                            onPick = { option -> stage = stage.answer(option) },
-                            onNext = ::next,
-                        )
+                        PremiereQuiz(it, shown.picked, cursor, clock, onPick = { option -> go(stage.answer(option)) }, onNext = ::next)
                     }
-
                     PreShowStage.Finished -> Unit
                 }
             }
         }
-
-        Row(
-            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (held) {
-                Text(
-                    text = stringResource(Res.string.trivia_held),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.accent,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
-            }
-            // Where the facts came from, on every slide and question.
-            Text(
-                text = stringResource(pack.origin.label()),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.6f),
-            )
-            if (onNotRight != null && pack.origin != TriviaOrigin.Metadata) {
-                TextButton(onClick = { onNotRight(); finish() }) {
-                    Text(stringResource(Res.string.trivia_not_right), color = Color.White.copy(alpha = 0.85f))
+        FanartCutLines(cutter)
+        PremiereCanvas(Modifier.fillMaxSize()) {
+            // Where the facts came from, on every one of them; these are for the mouse, OK and Back do the same.
+            Row(Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 60.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (held) FanartText(stringResource(Res.string.trivia_held), 34, FontWeight.Black, FanartInk.Light, shadow = true)
+                if (held) FanartText("/", 34, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
+                FanartText(stringResource(pack.origin.label()), 34, FontWeight.Light, FanartInk.Light, shadow = true)
+                if (onNotRight != null && pack.origin != TriviaOrigin.Metadata) {
+                    FanartText("/", 34, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
+                    PremiereWord(stringResource(Res.string.trivia_not_right)) { onNotRight(); finish() }
                 }
+                FanartText("/", 34, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
+                PremiereWord(stringResource(Res.string.trivia_skip)) { finish() }
             }
-            TextButton(onClick = { finish() }) {
-                Text(stringResource(Res.string.trivia_skip), color = Color.White.copy(alpha = 0.85f))
-            }
-        }
-
-        ProgressBars(
-            total = slides.size + questions.size,
-            current = imageIndex,
-            // Only a slide fills over time; a question's segment is simply full while it is on screen.
-            currentFraction = {
-                if (stage is PreShowStage.Slide) (elapsedMs.toFloat() / currentSlideMs).coerceIn(0f, 1f) else 1f
-            },
-            palette = palette,
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 56.dp, vertical = 40.dp),
-        )
-    }
-}
-
-@Composable
-internal fun ProgressBars(
-    total: Int,
-    current: Int,
-    currentFraction: () -> Float,
-    palette: TriviaPalette,
-    modifier: Modifier = Modifier,
-) {
-    if (total <= 1) return
-    // Read here, not in the caller, so the per-frame fill only recomposes this bar row.
-    val fraction = currentFraction()
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(total) { i ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(3.dp)
-                    .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(2.dp)),
-            ) {
-                val fill = when {
-                    i < current -> 1f
-                    i == current -> fraction
-                    else -> 0f
-                }
-                if (fill > 0f) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(fill)
-                            .background(palette.accent, RoundedCornerShape(2.dp)),
-                    )
-                }
-            }
+            if (stage is PreShowStage.Slide) PremiereLine({ elapsedMs.toFloat() / currentSlideMs })
         }
     }
 }
 
-@Composable
-private fun SlideBody(slide: TriviaSlide, palette: TriviaPalette) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.width(36.dp).height(3.dp).background(palette.accent, RoundedCornerShape(2.dp)))
-        Text(
-            text = slide.heading ?: stringResource(slide.category.label()).uppercase(),
-            style = MaterialTheme.typography.labelLarge,
-            color = palette.accent,
-            letterSpacing = 3.sp,
-        )
-    }
-    Text(
-        text = slide.text,
-        style = MaterialTheme.typography.displaySmall.copy(
-            shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 3f), 14f),
-        ),
-        fontWeight = FontWeight.SemiBold,
-        color = Color.White,
-    )
+/** What an answer does not change. */
+private fun keyOf(stage: PreShowStage): String = when (stage) {
+    is PreShowStage.Slide -> "s${stage.index}"
+    is PreShowStage.Question -> "q${stage.index}"
+    PreShowStage.Finished -> "end"
 }
 
-@Composable
-internal fun QuestionBody(
-    question: ShuffledQuestion,
-    number: Int,
-    total: Int,
-    picked: Int?,
-    cursor: Int,
-    palette: TriviaPalette,
-    onPick: (Int) -> Unit,
-    onNext: () -> Unit,
-) {
-    val colors = MaterialTheme.nuvio.colors
-    Text(
-        text = stringResource(Res.string.trivia_question_progress, number, total).uppercase(),
-        style = MaterialTheme.typography.labelLarge,
-        color = palette.accent,
-        letterSpacing = 3.sp,
-    )
-    Text(
-        text = question.question,
-        style = MaterialTheme.typography.headlineMedium.copy(
-            shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 3f), 14f),
-        ),
-        fontWeight = FontWeight.SemiBold,
-        color = Color.White,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        question.options.forEachIndexed { index, option ->
-            val answered = picked != null
-            val isCorrect = index == question.correctIndex
-            val isPicked = index == picked
-            val borderColor = when {
-                answered && isCorrect -> colors.success
-                answered && isPicked -> colors.danger
-                !answered && index == cursor -> palette.accent
-                else -> Color.White.copy(alpha = 0.28f)
-            }
-            val fill = if (!answered && index == cursor) 0.75f else 0.55f
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = fill), RoundedCornerShape(12.dp))
-                    .border(BorderStroke(1.5.dp, borderColor), RoundedCornerShape(12.dp))
-                    .clickable(enabled = !answered) { onPick(index) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "${index + 1}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.accent,
-                )
-                Text(
-                    text = option,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White,
-                    fontWeight = if (answered && isCorrect) FontWeight.SemiBold else FontWeight.Normal,
-                )
-            }
-        }
-    }
-    if (picked == null) {
-        Text(
-            text = stringResource(Res.string.trivia_hint_question),
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.6f),
-        )
-    }
-    if (picked != null) {
-        val right = picked == question.correctIndex
-        Text(
-            text = stringResource(if (right) Res.string.trivia_correct else Res.string.trivia_incorrect),
-            style = MaterialTheme.typography.titleMedium,
-            color = if (right) colors.success else colors.danger,
-        )
-        question.explanation?.let {
-            Text(text = it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-        }
-        TextButton(onClick = onNext) {
-            Text(stringResource(Res.string.action_next))
-        }
-    }
-}
-
-private fun TriviaCategory.label(): StringResource = when (this) {
-    TriviaCategory.Production -> Res.string.trivia_category_production
-    TriviaCategory.Cast -> Res.string.trivia_category_cast
-    TriviaCategory.Legacy -> Res.string.trivia_category_legacy
-    TriviaCategory.Awards -> Res.string.trivia_category_awards
-    TriviaCategory.Trivia -> Res.string.trivia_category_trivia
-}
+/** "LAST TIME" as the look writes it: "Last time". */
+internal fun sentence(heading: String): String = heading.lowercase().replaceFirstChar { it.uppercase() }
 
 private fun TriviaOrigin.label(): StringResource = when (this) {
     TriviaOrigin.Ai -> Res.string.trivia_origin_ai

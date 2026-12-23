@@ -69,7 +69,7 @@ internal const val PRESHOW_SECTION_PREVIOUSLY_ON = "Previously on"
 internal const val PRESHOW_SECTION_POST_SHOW = "Post-show"
 
 /**
- * Pre-show: everything that plays between pressing play and the film starting, then the extras around it
+ * Pre-show: everything that plays between Premiere on a film's page and the film starting, then the extras around it
  * (the "previously on" recap before an episode, post-show cards when the credits roll, theme songs).
  *
  * What plays, and in which order, is one list in one dialog: every part has its switch beside it. The sections
@@ -279,9 +279,9 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
         }
     }
 
-    // fork:auditorium - a rendered cinema hall around Play: lights, curtains, the glide into the screen (AuditoriumSettings).
+    // fork:auditorium - the cinema hall around a premiere: lights, curtain, the way into the screen (AuditoriumSettings).
     item {
-        SettingsSection(title = "The Auditorium", isTablet = isTablet) {
+        SettingsSection(title = "Premiere", isTablet = isTablet) {
             AuditoriumSettingsGroup(isTablet)
         }
     }

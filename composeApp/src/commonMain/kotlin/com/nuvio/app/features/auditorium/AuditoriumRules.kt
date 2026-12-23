@@ -1,12 +1,14 @@
 package com.nuvio.app.features.auditorium
 // FORK (Spyder): Nick's Auditorium, not in UmbraProjects. See CLAUDE.md.
 
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-/** The hall that is drawn: [AuditoriumThemeChoice] without Random. */
+/**
+ * One hall is left (fork:premiere, Dec 23 2026): [AuditoriumRules.HALL], drawn flat in the fan-art look on the Palace's
+ * seat plan. The other names stay so that the tickets of the old halls can still be read.
+ */
 enum class AuditoriumTheme { Palace, Modern, DriveIn }
 
 /** Where a sequence is. Opening ends with the camera inside the screen on black; Closing ends with the hall faded out. */
@@ -53,9 +55,20 @@ object AuditoriumRules {
     /** The screen's shape in the hall. 16:9 so a trailer or the pre-show cards fill it without bars. */
     const val SCREEN_ASPECT = 16f / 9f
     /** Seat view: the screen takes this share of the view's width... */
-    const val SEAT_SCREEN_WIDTH = 0.58f
+    const val SEAT_SCREEN_WIDTH = 0.5885f
     /** ...and its top sits this share of the view's height down from the top. */
-    const val SEAT_SCREEN_TOP = 0.13f
+    const val SEAT_SCREEN_TOP = 0.0928f
+
+    /** The hall every film opens in. */
+    val HALL = AuditoriumTheme.Palace
+
+    /** fork:premiere - through the letters of the title, at Normal length: the page stands, then the camera goes in. */
+    const val LETTERS_HOLD = 450L
+    const val LETTERS_MS = 1500L
+    /** Back out of the picture, and there is the hall. */
+    const val BACK_MS = 2300L
+    /** With the hall lit, the curtain closes over the picture as the doors open. */
+    const val DOORS_CURTAIN_MS = 1100L
 
     // Opening, at Normal length.
     const val OPEN_FADE_IN_END = 900L
@@ -84,43 +97,29 @@ object AuditoriumRules {
     // ---- who gets it ----
 
     /**
-     * The opening plays for a fresh, tracked film (not a resume, trailer, rewatch-from-progress or playlist), and for a
-     * fresh series episode only when [AuditoriumSettings.includeSeries] is on.
+     * The opening plays for a film started with Premiere on its page: a fresh, tracked start (not a resume, trailer,
+     * rewatch-from-progress or playlist). Play goes straight to the film.
      */
     fun opensFor(
         settings: AuditoriumSettings,
+        premiere: Boolean,
         metaType: String,
         initialPositionMs: Long,
         disableProgressTracking: Boolean,
         isPlaylist: Boolean,
     ): Boolean {
-        if (!settings.enabled) return false
+        if (!settings.hall || !premiere) return false
         if (initialPositionMs > 0L || disableProgressTracking || isPlaylist) return false
-        return isFilm(metaType) || (settings.includeSeries && isSeries(metaType))
+        return isFilm(metaType)
     }
 
-    /** The closing plays when the film played to its end by itself (not Back), for the same titles as the opening. */
-    fun closesFor(settings: AuditoriumSettings, metaType: String, endedNaturally: Boolean, isPlaylist: Boolean): Boolean {
-        if (!settings.enabled || !settings.closing || !endedNaturally || isPlaylist) return false
-        return isFilm(metaType) || (settings.includeSeries && isSeries(metaType))
+    /** The closing plays when a premiere ran to its end by itself (not Back). */
+    fun closesFor(settings: AuditoriumSettings, premiere: Boolean, metaType: String, endedNaturally: Boolean, isPlaylist: Boolean): Boolean {
+        if (!settings.hall || !premiere || !settings.closing || !endedNaturally || isPlaylist) return false
+        return isFilm(metaType)
     }
 
     fun isFilm(metaType: String): Boolean = metaType.equals("movie", ignoreCase = true)
-    fun isSeries(metaType: String): Boolean =
-        metaType.equals("series", ignoreCase = true) || metaType.equals("tv", ignoreCase = true)
-
-    /** [AuditoriumThemeChoice.Random] gives every film its own hall, stable across runs (a hash of its id). */
-    fun themeFor(choice: AuditoriumThemeChoice, metaId: String): AuditoriumTheme = when (choice) {
-        AuditoriumThemeChoice.Palace -> AuditoriumTheme.Palace
-        AuditoriumThemeChoice.Modern -> AuditoriumTheme.Modern
-        AuditoriumThemeChoice.DriveIn -> AuditoriumTheme.DriveIn
-        AuditoriumThemeChoice.Random -> {
-            // A fixed string hash (not String.hashCode, which is fine too but this keeps it explicit and portable).
-            var h = 0
-            for (c in metaId) h = 31 * h + c.code
-            AuditoriumTheme.entries[abs(h % AuditoriumTheme.entries.size)]
-        }
-    }
 
     // ---- timelines ----
 
@@ -154,8 +153,24 @@ object AuditoriumRules {
      * lights full, the curtains closed, the beam off and the camera at the seat, while the audience comes in. It ends
      * on exactly the frame [openingFrame] with fromDoors starts on.
      */
-    fun doorsFrame(elapsedMs: Long, length: AuditoriumLength): AuditoriumFrame =
-        openingAt(min(unscaled(elapsedMs, length), OPEN_FADE_IN_END))
+    fun doorsFrame(elapsedMs: Long, length: AuditoriumLength): AuditoriumFrame {
+        // The film's art is still on the screen from the way in: the curtain closes over it.
+        val open = 1f - easeInOut(ramp(unscaled(elapsedMs, length), 0L, DOORS_CURTAIN_MS))
+        return openingAt(OPEN_FADE_IN_END).copy(curtain = open, picture = if (open > 0f) 1f else 0f)
+    }
+
+    fun lettersMs(length: AuditoriumLength): Long = scaled(LETTERS_HOLD + LETTERS_MS, length)
+
+    /** How far through the letters the camera is, 0..1. */
+    fun lettersAt(elapsedMs: Long, length: AuditoriumLength): Float = ramp(unscaled(elapsedMs, length), LETTERS_HOLD, LETTERS_HOLD + LETTERS_MS)
+
+    fun backMs(length: AuditoriumLength): Long = scaled(BACK_MS, length)
+
+    /** Back out of the picture into the lit hall; it starts where the letters end and ends where the doors start. */
+    fun backFrame(elapsedMs: Long, length: AuditoriumLength): AuditoriumFrame {
+        val p = clamp01(elapsedMs.toFloat() / backMs(length))
+        return AuditoriumFrame(fade = 1f, houseLights = easeInOut(p), curtain = 1f, beam = 0f, camera = 1f - easeInOut(p), picture = 1f)
+    }
 
     /** The opening at [t] ms of the Normal-length timeline. */
     private fun openingAt(t: Long): AuditoriumFrame {

@@ -37,16 +37,19 @@ class AuditoriumCrowdTimelineTest {
     // ---- doors ----
 
     @Test
-    fun doorsStartsOnBlackLikeTheOpening() {
+    fun doorsStartWithTheFilmsArtOnTheScreen() {
         for (length in lengths) {
-            sameFrame(AuditoriumRules.openingFrame(0L, length), AuditoriumRules.doorsFrame(0L, length), "$length")
+            // As the way back out of the picture ends: lit, the curtain open. Then it closes over the art.
+            val f = AuditoriumRules.doorsFrame(0L, length)
+            sameFrame(AuditoriumRules.backFrame(60_000L, length), f, "$length")
+            assertEquals(1f, AuditoriumRules.doorsFrame((AuditoriumRules.DOORS_CURTAIN_MS * length.scale * 0.5f).toLong(), length).picture)
         }
     }
 
     @Test
-    fun doorsFadesInThenHoldsWithTheLightsUpAndTheCurtainsClosed() {
+    fun doorsHoldWithTheLightsUpAndTheCurtainsClosed() {
         for (length in lengths) {
-            // Well past the fade, and far past it: fully shown, lights full, nothing else has started.
+            // Well past the curtain, and far past it: fully shown, lights full, nothing else has started.
             for (t in listOf(AuditoriumRules.openingSettledMs(length), 14_000L, 60_000L)) {
                 val f = AuditoriumRules.doorsFrame(t, length)
                 assertEquals(1f, f.fade, "$length $t fade")
@@ -57,13 +60,6 @@ class AuditoriumCrowdTimelineTest {
                 assertEquals(0f, f.picture, "$length $t picture")
             }
         }
-    }
-
-    @Test
-    fun doorsFadeCompletesEvenAtShortLength() {
-        // Rounding the scaled fade's end must not leave the hall a hair short of fully shown.
-        val end = (AuditoriumRules.OPEN_FADE_IN_END * AuditoriumLength.Short.scale).toLong()
-        assertEquals(1f, AuditoriumRules.doorsFrame(end + 1L, AuditoriumLength.Short).fade)
     }
 
     @Test

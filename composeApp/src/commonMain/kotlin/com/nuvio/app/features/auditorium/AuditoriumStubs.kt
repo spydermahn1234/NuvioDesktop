@@ -27,7 +27,8 @@ data class TicketStub(
     val atMs: Long,
     /** The PC's offset from UTC then, in minutes, so the stamp shows the local time it was. */
     val zoneMinutes: Int = 0,
-    val theme: AuditoriumTheme,
+    /** Read by no one since there is one hall; kept so that the tickets of the old halls still load. */
+    val theme: AuditoriumTheme = AuditoriumRules.HALL,
     /** How full the hall was; null without a crowd (the setting off, or the drive-in). */
     val size: CrowdSize? = null,
     /** Where you sat ([SeatChoice]); null = the default view, and the stub names no seat. */
@@ -52,31 +53,7 @@ object TicketStubRules {
     /** The most stubs the box keeps; the oldest go first. */
     const val CAP = 500
 
-    private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
-    private val DAYS = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
-
     fun numberText(number: Int): String = number.coerceAtLeast(0).toString().padStart(6, '0')
-
-    /** Each hall keeps its own screen, so the same hall always prints the same screen number. */
-    fun screenNumber(theme: AuditoriumTheme): Int = when (theme) {
-        AuditoriumTheme.Palace -> 1
-        AuditoriumTheme.Modern -> 7
-        AuditoriumTheme.DriveIn -> 2
-    }
-
-    fun screenText(theme: AuditoriumTheme): String = "Screen ${screenNumber(theme)}"
-
-    fun price(theme: AuditoriumTheme): String = when (theme) {
-        AuditoriumTheme.Palace -> "1/6d"
-        AuditoriumTheme.Modern -> "£12.50"
-        AuditoriumTheme.DriveIn -> "$1 per car"
-    }
-
-    fun venue(theme: AuditoriumTheme): String = when (theme) {
-        AuditoriumTheme.Palace -> "The Royal Picture Palace"
-        AuditoriumTheme.Modern -> "Nuvio Cinemas"
-        AuditoriumTheme.DriveIn -> "Starlite Drive-In"
-    }
 
     fun sizeText(size: CrowdSize?): String? = when (size) {
         null -> null
@@ -84,7 +61,7 @@ object TicketStubRules {
         CrowdSize.Quiet -> "A quiet house"
         CrowdSize.Busy -> "A busy house"
         CrowdSize.Packed -> "Packed"
-        CrowdSize.SoldOut -> "SOLD OUT"
+        CrowdSize.SoldOut -> "Sold out"
     }
 
     /** "Row F, Seat 12" from a [SeatChoice] (row 0 is the front row, A; column 0 is about the row's middle). */
@@ -94,6 +71,19 @@ object TicketStubRules {
         val seat = (col.roundToInt() + 12).coerceAtLeast(1)
         return "Row $letter, Seat $seat"
     }
+
+    /** The ticket's one line: the day, the time, the seat, and "Sold out" when it was. */
+    fun facts(stub: TicketStub): List<String> {
+        val d = date(stub.atMs, stub.zoneMinutes)
+        return listOfNotNull(
+            "${d.day} ${LONG_MONTHS[d.month - 1]} ${d.year}", timeText(stub),
+            seatText(stub)?.substringBefore(","), seatText(stub)?.substringAfter(", "),
+            sizeText(stub.size)?.takeIf { stub.size == CrowdSize.SoldOut && stub.seatRow == null },
+        )
+    }
+
+    /** On the part that is torn off: your seat, or the ticket's own number from the back of the hall. */
+    fun bigNumber(stub: TicketStub): String = seatText(stub)?.substringAfter("Seat ") ?: stub.number.toString()
 
     fun seatText(stub: TicketStub): String? = seatText(stub.seatRow, stub.seatCol)
 
@@ -118,32 +108,17 @@ object TicketStubRules {
         return StubDate(y, m, d, weekday, minutes / 60, minutes % 60)
     }
 
-    fun dateText(stub: TicketStub): String {
-        val d = date(stub.atMs, stub.zoneMinutes)
-        return "${DAYS[d.weekday]} ${d.day} ${MONTHS[d.month - 1]} ${d.year}"
-    }
-
     private val LONG_MONTHS = listOf(
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
     )
     private val LONG_DAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
-    /** "Saturday 29 November 2026 at 20:14", for the box's detail view. */
-    fun longDateText(stub: TicketStub): String {
-        val d = date(stub.atMs, stub.zoneMinutes)
-        return "${LONG_DAYS[d.weekday]} ${d.day} ${LONG_MONTHS[d.month - 1]} ${d.year} at ${timeText(stub)}"
-    }
+    fun weekday(stub: TicketStub): String = LONG_DAYS[date(stub.atMs, stub.zoneMinutes).weekday]
 
     fun timeText(stub: TicketStub): String {
         val d = date(stub.atMs, stub.zoneMinutes)
         return "${d.hour.toString().padStart(2, '0')}:${d.minute.toString().padStart(2, '0')}"
-    }
-
-    /** The ink stamp's short date: 29 NOV 26. */
-    fun stampText(stub: TicketStub): String {
-        val d = date(stub.atMs, stub.zoneMinutes)
-        return "${d.day} ${MONTHS[d.month - 1]} ${(d.year % 100).toString().padStart(2, '0')}"
     }
 
     /** A new stub with the box's next number; [add] puts it in. */
@@ -156,7 +131,6 @@ object TicketStubRules {
         backdropUrl: String?,
         atMs: Long,
         zoneMinutes: Int,
-        theme: AuditoriumTheme,
     ): TicketStub = TicketStub(
         number = box.next.coerceAtLeast(1),
         filmId = filmId,
@@ -166,7 +140,6 @@ object TicketStubRules {
         backdropUrl = backdropUrl?.takeIf { it.isNotBlank() },
         atMs = atMs,
         zoneMinutes = zoneMinutes,
-        theme = theme,
     )
 
     /** [stub] in the box, newest first, at most [CAP]; the counter moves past it. */
@@ -190,7 +163,7 @@ object TicketStubRules {
 
     /** The box page's header: "47 films · 12 sold out · 30 to the end". */
     fun header(stubs: List<TicketStub>): String {
-        if (stubs.isEmpty()) return "No stubs yet"
+        if (stubs.isEmpty()) return "No tickets yet"
         val parts = mutableListOf(if (stubs.size == 1) "1 film" else "${stubs.size} films")
         val soldOut = stubs.count { it.size == CrowdSize.SoldOut }
         if (soldOut > 0) parts += "$soldOut sold out"
@@ -198,18 +171,6 @@ object TicketStubRules {
         if (finished > 0) parts += "$finished to the end"
         return parts.joinToString(" · ")
     }
-
-    /** A small LCG from the ticket number: the stub's grain, barcode and tear are its own and never change. */
-    fun noise(number: Int, index: Int): Float {
-        var x = (number.toLong() * 2_654_435_761L + index.toLong() * 40_503L + 0x9E3779B9L) and 0xFFFFFFFFL
-        x = (x xor (x ushr 15)) * 0x2C1B3C6DL and 0xFFFFFFFFL
-        x = (x xor (x ushr 12)) * 0x297A2D39L and 0xFFFFFFFFL
-        x = x xor (x ushr 15)
-        return (x and 0xFFFFFFL).toFloat() / 0x1000000.toFloat()
-    }
-
-    /** The barcode-like block's bar widths (1..3 units each), from the ticket number. Decorative, not a real code. */
-    fun bars(number: Int, count: Int = 34): List<Int> = List(count) { i -> 1 + (noise(number, 1000 + i) * 3f).toInt().coerceIn(0, 2) }
 }
 
 /**
@@ -263,13 +224,12 @@ object TicketStubsRepository {
         posterUrl: String?,
         backdropUrl: String?,
         atMs: Long,
-        theme: AuditoriumTheme,
     ): TicketStub {
         stubFor(launchKey)?.let { return it }
         val zone = runCatching { zoneMinutesAt(atMs) }.getOrDefault(0)
         var made: TicketStub? = null
         _state.update { box ->
-            val stub = TicketStubRules.newStub(box, filmId, title, year, posterUrl, backdropUrl, atMs, zone, theme)
+            val stub = TicketStubRules.newStub(box, filmId, title, year, posterUrl, backdropUrl, atMs, zone)
             made = stub
             TicketStubRules.add(box, stub)
         }
@@ -299,68 +259,34 @@ object TicketStubsRepository {
     fun markFinished(launchKey: String): Boolean = change(launchKey) { it.copy(finished = true) }
 }
 
-/** Where the moment is: [rise] 0 (below the view's edge) .. 1 (up in its corner), [tear] 0 (whole) .. 1 (torn off). */
-data class StubMomentPose(val rise: Float, val tear: Float) {
-    val visible: Boolean get() = rise > 0f
-}
-
 /**
- * fork:auditorium stubs - the moment the hall's first stage starts: the new stub slides up in the lower right corner,
- * the usher tears it along the perforation, and it slides away. Clear of the screen at all times ([placement]).
+ * fork:auditorium stubs - the ticket's moment after the film (fork:premiere): it is printed up out of a pink line, the
+ * slash tears it, and the pink part falls away.
  */
 object TicketStubMomentRules {
-    /** The whole ticket's width to its height (body and tear-off stub together). */
-    const val TICKET_ASPECT = 2.3f
-    /** The share of the ticket's width that is the body (left of the perforation); the rest is torn off. */
-    const val BODY_SHARE = 0.74f
+    /** The ticket, in units of the 1920 x 1080 page. */
+    const val TICKET_WIDTH = 1240f
+    const val TICKET_HEIGHT = 430f
+    /** The share of the ticket's width that is kept (left of the slash); the rest is torn off. */
+    const val BODY_SHARE = 0.72f
 
-    const val DELAY_MS = 450L
-    const val RISE_MS = 550L
-    const val HOLD_MS = 450L
-    const val TEAR_MS = 750L
-    const val AFTER_MS = 500L
-    const val FALL_MS = 500L
-    const val TOTAL_MS = DELAY_MS + RISE_MS + HOLD_MS + TEAR_MS + AFTER_MS + FALL_MS
+    const val RISE_FROM = 200L
+    const val RISE_TO = 1_500L
+    const val TEAR_FROM = 2_500L
+    const val TEAR_TO = 3_000L
+    const val FALL_FROM = 2_950L
+    const val FALL_TO = 4_450L
+    const val KEPT_FROM = 3_400L
+    const val TOTAL_MS = 5_800L
 
-    /** The ticket's width as a share of the view's width, when there is room for it. */
-    const val WIDTH_SHARE = 0.17f
+    /** 0 below its line .. 1 all the way up. */
+    fun rise(ms: Long): Float = out(AuditoriumRules.ramp(ms, RISE_FROM, RISE_TO))
 
-    fun at(ms: Long): StubMomentPose {
-        val riseEnd = DELAY_MS + RISE_MS
-        val tearStart = riseEnd + HOLD_MS
-        val tearEnd = tearStart + TEAR_MS
-        val fallStart = tearEnd + AFTER_MS
-        val rise = when {
-            ms <= DELAY_MS -> 0f
-            ms < riseEnd -> AuditoriumRules.easeInOut((ms - DELAY_MS).toFloat() / RISE_MS)
-            ms < fallStart -> 1f
-            ms < TOTAL_MS -> 1f - AuditoriumRules.easeInOut((ms - fallStart).toFloat() / FALL_MS)
-            else -> 0f
-        }
-        val tear = when {
-            ms <= tearStart -> 0f
-            ms < tearEnd -> (ms - tearStart).toFloat() / TEAR_MS
-            else -> 1f
-        }
-        return StubMomentPose(rise = AuditoriumRules.clamp01(rise), tear = AuditoriumRules.clamp01(tear))
-    }
+    /** The slash's way through the ticket. */
+    fun tear(ms: Long): Float = AuditoriumRules.easeInOut(AuditoriumRules.ramp(ms, TEAR_FROM, TEAR_TO))
 
-    /**
-     * The whole ticket's rectangle when fully up, in view pixels: the lower right corner, as wide as [WIDTH_SHARE] of
-     * the view when it fits, shrunk so it stays wholly right of [screen] or wholly below it (whichever gives more room).
-     * Sliding down from there only moves it further from the screen.
-     */
-    fun placement(viewWidth: Float, viewHeight: Float, screen: AuditoriumRect): AuditoriumRect {
-        val margin = viewHeight * 0.03f
-        val gap = viewHeight * 0.02f
-        val wanted = viewWidth * WIDTH_SHARE
-        val rightRoom = viewWidth - margin - (screen.x + screen.width + gap)
-        val belowRoom = (viewHeight - margin - (screen.y + screen.height + gap)) * TICKET_ASPECT
-        val w = minOf(wanted, maxOf(rightRoom, belowRoom, 0f))
-        val h = w / TICKET_ASPECT
-        return AuditoriumRect(x = viewWidth - margin - w, y = viewHeight - margin - h, width = w, height = h)
-    }
+    /** How far the torn part has fallen. */
+    fun fall(ms: Long): Float = AuditoriumRules.ramp(ms, FALL_FROM, FALL_TO).let { it * it * (3f - 2f * it) }
 
-    fun overlaps(a: AuditoriumRect, b: AuditoriumRect): Boolean =
-        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    private fun out(p: Float): Float = 1f - (1f - p) * (1f - p) * (1f - p)
 }

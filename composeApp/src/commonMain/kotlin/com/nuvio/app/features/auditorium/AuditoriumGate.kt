@@ -1,6 +1,8 @@
 package com.nuvio.app.features.auditorium
 // FORK (Spyder): Nick's Auditorium, not in UmbraProjects. See CLAUDE.md.
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -24,10 +26,16 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import com.nuvio.app.features.home.fanart.FanartMotion
+import com.nuvio.app.features.lights.filmhooks.FilmHookEvent // fork:film-hooks
 import com.nuvio.app.features.lights.filmhooks.FilmHookRules // fork:film-hooks
 import com.nuvio.app.features.lights.filmhooks.FilmHooks // fork:film-hooks
 import com.nuvio.app.features.player.PlayerAutoPlayMode
 import com.nuvio.app.features.player.PlayerLaunch
+import com.nuvio.app.features.premiere.PremiereCanvas
+import com.nuvio.app.features.premiere.PremiereLetters
+import com.nuvio.app.features.premiere.PremiereOrder
+import com.nuvio.app.features.premiere.PremiereOrderLine
 import kotlinx.coroutines.async // fork:auditorium crowd
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull // fork:auditorium crowd
@@ -42,8 +50,11 @@ enum class AuditoriumGateResult {
     ClearedPreshowPlayed,
 }
 
-/** [Doors] (fork:auditorium crowd) comes first only with a crowd: house lights full, curtains closed, the hall fills. */
-private enum class HallStage { Doors, Opening, Preshow, Glide, Done }
+/**
+ * [Letters]: through the title into the film's art (fork:premiere). [Back]: out of it again, and there is the hall. [Doors]:
+ * house lights full, the curtain closes, the hall fills.
+ */
+private enum class HallStage { Letters, Back, Doors, Opening, Preshow, Glide, Done }
 
 /** fork:auditorium crowd - how full the hall is and what TMDB said, chosen once per launch. */
 private class CrowdChoice(val size: CrowdSize, val facts: CrowdFacts?)
@@ -64,11 +75,13 @@ private const val PRESHOW_CROWD_FRAME_NANOS = 33_000_000L
 /** How long the gate waits for the film's TMDB facts before sizing the crowd without them. */
 private const val CROWD_FACTS_WAIT_MS = 1_200L
 
+/** fork:premiere - how far the camera goes in for a drawn card. */
+private const val NEAR = 0.42f
+
 /** One launch's hall: decided once, then driven by the clock and the keys. Never rebuilt for the same launch. */
 private class HallState(
     val opens: Boolean,
     val preshowInHall: Boolean,
-    val theme: AuditoriumTheme,
     val length: AuditoriumLength,
     val title: String,
     val artUrl: String?,
@@ -84,8 +97,9 @@ private class HallState(
     var stage by mutableStateOf(
         when {
             !opens -> HallStage.Done
-            crowd -> HallStage.Doors
-            else -> HallStage.Opening
+            // No picture to go through the title into: the camera starts at the screen.
+            artUrl == null -> HallStage.Back
+            else -> HallStage.Letters
         },
     )
     /** fork:auditorium crowd - null until chosen ([chooseCrowd]); then fixed for the launch. */
@@ -93,6 +107,9 @@ private class HallState(
     /** Elapsed time in the current stage (Doors, Opening, Glide); 0 in the others. */
     var elapsedMs by mutableLongStateOf(0L)
     var preshowPlayed by mutableStateOf(false)
+    /** fork:premiere - how far the camera has gone in for a drawn card, and where the glide starts from. */
+    var near by mutableFloatStateOf(0f)
+    private var glideFrom = 0f
     /** The frame time the current stage started at; -1 = take the next frame's. Clock-only, not drawn. */
     var stageStartNanos: Long = -1L
 
@@ -108,7 +125,7 @@ private class HallState(
         val choice = CrowdChoice(CrowdRules.sizeFor(facts, AuditoriumCrowdFacts.nowYear()), facts)
         crowdChoice = choice
         // fork:auditorium seat - the same plan the hall draws, so the phone shows who sits where.
-        seats?.let { it.planned(CrowdRules.plan(it.layout, choice.size, seed, theme, facts, obstruct)) }
+        seats?.let { it.planned(CrowdRules.plan(it.layout, choice.size, seed, AuditoriumRules.HALL, facts, obstruct)) }
     }
 
     /** fork:auditorium seat - a seat can be chosen in the doors and the opening, never once the pre-show starts. */
@@ -116,9 +133,12 @@ private class HallState(
 
     /** The current stage's length on the clock (Doors, Opening, Glide). */
     fun stageEndMs(stage: HallStage): Long = when (stage) {
-        HallStage.Doors -> CrowdRules.doorsMs(length)
+        HallStage.Letters -> AuditoriumRules.lettersMs(length)
+        HallStage.Back -> AuditoriumRules.backMs(length)
+        // Nobody to wait for: only the curtain closes.
+        HallStage.Doors -> if (crowd) CrowdRules.doorsMs(length) else (AuditoriumRules.DOORS_CURTAIN_MS * 1.4f * length.scale).toLong()
         // After the doors the hall is already lit, so the opening skips its fade-in.
-        HallStage.Opening -> AuditoriumRules.openingSettledMs(length, fromDoors = crowd)
+        HallStage.Opening -> AuditoriumRules.openingSettledMs(length, fromDoors = true)
         HallStage.Glide -> AuditoriumRules.glideMs(length)
         HallStage.Preshow, HallStage.Done -> Long.MAX_VALUE
     }
@@ -126,9 +146,11 @@ private class HallState(
     /** The next stage: Doors -> Opening -> Preshow (hall mode) or Glide -> Done. */
     fun next() {
         when (stage) {
+            HallStage.Letters -> enter(HallStage.Back)
+            HallStage.Back -> enter(HallStage.Doors)
             HallStage.Doors -> enter(HallStage.Opening)
             HallStage.Opening -> enter(if (preshowInHall) HallStage.Preshow else HallStage.Glide)
-            HallStage.Preshow -> { preshowPlayed = true; enter(HallStage.Glide) }
+            HallStage.Preshow -> { preshowPlayed = true; glideFrom = near; enter(HallStage.Glide) }
             HallStage.Glide -> enter(HallStage.Done)
             HallStage.Done -> Unit
         }
@@ -148,20 +170,22 @@ private class HallState(
     }
 
     fun frame(): AuditoriumFrame = when (stage) {
+        HallStage.Letters -> AuditoriumRules.backFrame(0L, length)
+        HallStage.Back -> AuditoriumRules.backFrame(elapsedMs, length)
         HallStage.Doors -> AuditoriumRules.doorsFrame(elapsedMs, length)
-        HallStage.Opening -> AuditoriumRules.openingFrame(elapsedMs, length, fromDoors = crowd)
+        HallStage.Opening -> AuditoriumRules.openingFrame(elapsedMs, length, fromDoors = true)
         // The settled hall, held while the pre-show plays on the screen. The camera and curtains are pinned so the
         // hall lays the pre-show out (it only does at camera 0 with the curtains fully open).
         HallStage.Preshow -> AuditoriumRules.openingFrame(AuditoriumRules.openingSettledMs(length), length)
-            .copy(camera = 0f, curtain = 1f)
-        HallStage.Glide -> AuditoriumRules.glideFrame(elapsedMs, length)
+            .copy(camera = near, curtain = 1f)
+        HallStage.Glide -> AuditoriumRules.glideFrame(elapsedMs, length).let { it.copy(camera = glideFrom + (1f - glideFrom) * it.camera) }
         HallStage.Done -> AuditoriumRules.glideFrame(AuditoriumRules.glideMs(length), length)
     }
 
     /** fork:auditorium crowd - where the hall is, for the crowd; null once it is done. */
     fun crowdMoment(clock: CrowdClock, frame: AuditoriumFrame, videoOnScreen: Boolean): CrowdMoment? {
         val phase = when (stage) {
-            HallStage.Doors -> CrowdPhase.Doors
+            HallStage.Letters, HallStage.Back, HallStage.Doors -> CrowdPhase.Doors
             HallStage.Opening -> CrowdPhase.Opening
             HallStage.Preshow -> CrowdPhase.Preshow
             HallStage.Glide -> CrowdPhase.Glide
@@ -169,7 +193,11 @@ private class HallState(
         }
         return CrowdMoment(
             phase = phase,
-            elapsedMs = if (stage == HallStage.Preshow) clock.preshowMs else elapsedMs,
+            elapsedMs = when (stage) {
+                HallStage.Letters, HallStage.Back -> 0L
+                HallStage.Preshow -> clock.preshowMs
+                else -> elapsedMs
+            },
             timeSec = clock.timeSec,
             houseLights = frame.houseLights,
             videoOnScreen = videoOnScreen,
@@ -211,6 +239,8 @@ private class HallState(
 fun auditoriumGate(
     launchKey: String,
     launch: PlayerLaunch,
+    /** fork:premiere - the film was started with Premiere on its page. */
+    premiere: Boolean,
     /** The caller's pre-show would play for this launch (it is fresh and something in it is switched on). */
     preshowEligible: Boolean,
     /** The caller's pre-show, laid out on the hall's screen; it calls onDone when it has finished or was skipped. */
@@ -222,18 +252,16 @@ fun auditoriumGate(
         val settings = AuditoriumSettingsRepository.state.value
         val opens = AuditoriumRules.opensFor(
             settings = settings,
+            premiere = premiere,
             metaType = launch.parentMetaType,
             initialPositionMs = launch.initialPositionMs,
             disableProgressTracking = launch.disableProgressTracking,
             isPlaylist = launch.autoPlayMode == PlayerAutoPlayMode.Playlist,
         )
-        val theme = AuditoriumRules.themeFor(settings.theme, launch.parentMetaId)
-        // fork:auditorium crowd - no seats at the drive-in, so no crowd there.
-        val crowd = opens && settings.crowd && theme != AuditoriumTheme.DriveIn
+        val crowd = opens && settings.crowd
         HallState(
             opens = opens,
             preshowInHall = settings.preshowInHall && preshowEligible,
-            theme = theme,
             length = settings.length,
             title = launch.title,
             artUrl = launch.background?.takeIf { it.isNotBlank() } ?: launch.poster?.takeIf { it.isNotBlank() },
@@ -243,8 +271,8 @@ fun auditoriumGate(
             seed = if (crowd) CrowdRules.seedFor(launch.parentMetaId) else 0,
             reactions = crowd && settings.reactions, // fork:auditorium reactions
             // fork:auditorium seat
-            seats = if (opens && settings.pickSeat && theme != AuditoriumTheme.DriveIn) {
-                HallSeats(auditoriumSeatLayout(theme), launch.title, settings.usualSeat())
+            seats = if (opens && settings.pickSeat) {
+                HallSeats(auditoriumSeatLayout(), launch.title, settings.usualSeat())
             } else {
                 null
             },
@@ -253,7 +281,7 @@ fun auditoriumGate(
 
     // fork:auditorium stubs - the hall opened for this film: its ticket stub (sized once the crowd is chosen).
     LaunchedEffect(launchKey) {
-        if (state.opens) recordHallStub(launchKey, launch, state.theme, state.crowd) { state.crowdChoice?.size }
+        if (state.opens) recordHallStub(launchKey, launch, state.crowd) { state.crowdChoice?.size }
     }
     // fork:auditorium stubs - the stub keeps the seat you chose (once it is recorded; every change after).
     LaunchedEffect(launchKey) {
@@ -284,7 +312,7 @@ fun auditoriumGate(
             }
             withFrameNanos { now ->
                 val stage = state.stage
-                if (stage != HallStage.Doors && stage != HallStage.Opening && stage != HallStage.Glide) return@withFrameNanos
+                if (stage == HallStage.Preshow || stage == HallStage.Done) return@withFrameNanos
                 if (state.stageStartNanos < 0L) state.stageStartNanos = now
                 val elapsed = (now - state.stageStartNanos) / 1_000_000L
                 state.elapsedMs = elapsed
@@ -320,7 +348,8 @@ private fun HallGateScreen(
         snapshotFlow { state.frame().houseLights }.collect { lights ->
             val edge = previous?.let { FilmHookRules.hallEdge(it, lights) }
             previous = lights
-            if (edge != null) {
+            // Up only happens here on the way back out of the picture, and the room should not light up for that.
+            if (edge == FilmHookEvent.HALL_DIM) {
                 val isEpisode = launch.episodeNumber != null || launch.parentMetaType.equals("series", ignoreCase = true)
                 FilmHooks.announce(edge, FilmHookRules.kindOf(false, isEpisode), launch.parentMetaId, 0L, launch.title)
             }
@@ -365,7 +394,8 @@ private fun HallGateScreen(
         // around a trailer (that is what upsets the HDMI amp). This loop has its own frames, so it keeps updating in
         // the pre-show while the gate's clock waits. Leaving composition (Escape, the hall done) stops it too.
         LaunchedEffect(launchKey) {
-            if (!state.crowdSound || state.stage != HallStage.Doors) return@LaunchedEffect
+            if (!state.crowdSound) return@LaunchedEffect
+            if (snapshotFlow { state.stage }.first { it != HallStage.Letters && it != HallStage.Back } != HallStage.Doors) return@LaunchedEffect
             AuditoriumCrowdSound.start(state.seed)
             // fork:auditorium surround - who is walking, for the footsteps around you (the setting on only).
             val surround = AuditoriumSettingsRepository.state.value.surroundCrowd
@@ -385,7 +415,7 @@ private fun HallGateScreen(
                     )
                     val choice = state.crowdChoice // fork:auditorium surround
                     if (surround && choice != null) {
-                        val tracker = space ?: CrowdSpaceTracker(state.theme, choice.size, state.seed, choice.facts, state.obstruct)
+                        val tracker = space ?: CrowdSpaceTracker(AuditoriumRules.HALL, choice.size, state.seed, choice.facts, state.obstruct)
                         space = tracker
                         tracker.offer(moment, state.length)
                     }
@@ -429,6 +459,19 @@ private fun HallGateScreen(
     LaunchedEffect(launchKey, stage) {
         if (stage != HallStage.Preshow) runCatching { focus.requestFocus() }
     }
+    // fork:premiere - nearer for what is drawn, so that it can be read; at the seat for a video.
+    LaunchedEffect(launchKey, stage, PremiereOrder.drawn) {
+        if (stage != HallStage.Preshow) return@LaunchedEffect
+        val camera = Animatable(state.near)
+        camera.animateTo(if (PremiereOrder.drawn) NEAR else 0f, tween(if (PremiereOrder.drawn) 1_100 else 650, easing = FanartMotion.Ease)) { state.near = value }
+    }
+    // fork:premiere - the running order; its words are kept while it goes, as the pre-show forgets them at its end.
+    val words = remember(launchKey) { mutableStateOf(emptyList<String>()) }.let { kept ->
+        if (PremiereOrder.parts.isNotEmpty() && kept.value != PremiereOrder.parts) kept.value = PremiereOrder.parts
+        kept.value
+    }
+    val order = remember(launchKey) { Animatable(0f) }
+    LaunchedEffect(launchKey, stage) { order.animateTo(if (stage == HallStage.Preshow) 1f else 0f, tween(500, easing = FanartMotion.Ease)) }
     val frame = state.frame()
     // Declared with its type so it is certainly a composable lambda.
     val preshowOnScreen: @Composable () -> Unit = { preshow { state.preshowFinished() } }
@@ -461,16 +504,15 @@ private fun HallGateScreen(
                 }
             },
     ) {
-        // Only while the hall is settled (camera 0, curtains open): the pre-show's native trailer surface is
-        // laid out on the screen's real bounds there, and must be gone before the camera moves.
+        // Laid out on the screen's real bounds. A trailer is a window of its own: PrerollGate waits for the camera to be
+        // back at the seat before it opens one, and it is gone before the camera moves again.
         val screenContent: (@Composable () -> Unit)? =
-            if (stage == HallStage.Preshow && frame.camera == 0f && frame.curtain == 1f) preshowOnScreen else null
+            if (stage == HallStage.Preshow) preshowOnScreen else null
         if (state.crowd) {
             HallWithCrowd(state = state, clock = crowdClock, frame = frame, screenContent = screenContent, screenLight = screenLight.value) // fork:auditorium crowd, screen-light
         } else {
             AuditoriumHall(
                 frame = frame,
-                theme = state.theme,
                 title = state.title,
                 artUrl = state.artUrl,
                 modifier = Modifier.fillMaxSize(),
@@ -479,8 +521,10 @@ private fun HallGateScreen(
                 screenContent = screenContent,
             )
         }
-        // fork:auditorium stubs - the new stub slides up in the corner and is torn, before the pre-show only.
-        TicketStubMoment(launchKey, beforePreshow = stage == HallStage.Doors || stage == HallStage.Opening, camera = frame.camera)
+        if (order.value > 0f) PremiereCanvas(Modifier.fillMaxSize()) { PremiereOrderLine(words, PremiereOrder.at, { order.value }) }
+        if (stage == HallStage.Letters) {
+            PremiereLetters(state.title, state.artUrl, at = { AuditoriumRules.lettersAt(state.elapsedMs, state.length) })
+        }
     }
 }
 
@@ -513,7 +557,6 @@ private fun HallWithCrowd(
     }
     AuditoriumHall(
         frame = frame,
-        theme = state.theme,
         title = state.title,
         artUrl = state.artUrl,
         modifier = Modifier.fillMaxSize(),

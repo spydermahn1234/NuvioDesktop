@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.nuvio.app.features.discover.DiscoverAiSettingsRepository
 import com.nuvio.app.features.player.PlayerAutoPlayMode
 import com.nuvio.app.features.player.PlayerLaunch
+import com.nuvio.app.features.premiere.Premiere
 
 /*
  * fork:preroll
@@ -28,7 +29,9 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
     // Fresh, tracked playback only: not a resume, trailer, rewatch or playlist. And only when some part
     // of the pre-show is switched on; otherwise the gate would hold the film on a black screen while it
     // looked up details and artwork for nothing.
-    val eligible = launch.initialPositionMs <= 0L &&
+    // fork:premiere - and only when the film was started with Premiere on its page: Play goes straight to the film.
+    val premiere = remember(launchKey) { Premiere.claims(launchKey, launch.parentMetaId, launch.title) }
+    val eligible = premiere && launch.initialPositionMs <= 0L &&
         !launch.disableProgressTracking &&
         launch.autoPlayMode != PlayerAutoPlayMode.Playlist &&
         (preshowHasAnythingToShow() || com.nuvio.app.features.preroll.eraident.EraIdentRules.wanted(com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository.state.value, launch.parentMetaType)) // fork:era-ident
@@ -37,6 +40,7 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
     val hall = com.nuvio.app.features.auditorium.auditoriumGate(
         launchKey = launchKey,
         launch = launch,
+        premiere = premiere,
         preshowEligible = eligible,
     ) { onDone ->
         PrerollGate(
@@ -70,7 +74,7 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
 }
 
 /** Trailers, a clip slot or trivia is on. Theme songs only play behind trivia, so they do not count. */
-private fun preshowHasAnythingToShow(): Boolean =
+internal fun preshowHasAnythingToShow(): Boolean =
     PrerollSettings.trailerCount.value > 0 ||
         PreshowSettings.enabledSlots.value.isNotEmpty() ||
         DiscoverAiSettingsRepository.snapshot().triviaEnabled

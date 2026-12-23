@@ -21,10 +21,10 @@ class AuditoriumScreenLightRenderTest {
     private val width = 1920
     private val height = 1080
 
-    private fun render(theme: AuditoriumTheme, light: ScreenLight?, name: String): Bitmap {
+    private fun render(light: ScreenLight?, name: String): Bitmap {
         val frame = AuditoriumRules.openingFrame(6000, AuditoriumLength.Normal)
         val scene = ImageComposeScene(width = width, height = height, density = Density(1f)) {
-            AuditoriumHall(frame = frame, theme = theme, title = "The Grand Budapest Hotel", artUrl = null, screenLight = light)
+            AuditoriumHall(frame = frame, title = "The Grand Budapest Hotel", artUrl = null, screenLight = light)
         }
         try {
             scene.render(0L)
@@ -61,19 +61,15 @@ class AuditoriumScreenLightRenderTest {
     fun theHallTakesTheScreensColour() {
         val red = Rgb(1f, 0.08f, 0.05f)
         val blue = Rgb(0.08f, 0.2f, 1f)
-        for (theme in listOf(AuditoriumTheme.Palace, AuditoriumTheme.Modern)) {
-            val t = theme.name.lowercase()
-            val r = render(theme, flat(red), "auditorium_screenlight_${t}_red.png")
-            val b = render(theme, flat(blue), "auditorium_screenlight_${t}_blue.png")
-            // The side walls (outer 18% each side) and the whole hall are warmer under a red screen than a blue one.
-            assertTrue(warmth(r, 0f, 0.18f) > warmth(b, 0f, 0.18f), "$theme: left wall not redder under a red screen")
-            assertTrue(warmth(r, 0.82f, 1f) > warmth(b, 0.82f, 1f), "$theme: right wall not redder under a red screen")
-        }
+        val r = render(flat(red), "auditorium_screenlight_red.png")
+        val b = render(flat(blue), "auditorium_screenlight_blue.png")
+        // The side walls (outer 18% each side) are warmer under a red screen than a blue one.
+        assertTrue(warmth(r, 0f, 0.18f) > warmth(b, 0f, 0.18f), "left wall not redder under a red screen")
+        assertTrue(warmth(r, 0.82f, 1f) > warmth(b, 0.82f, 1f), "right wall not redder under a red screen")
         // Red on the left of the picture, blue on the right: the left wall is the warmer one.
         val split = render(
-            AuditoriumTheme.Modern,
             ScreenLight(average = Rgb(0.6f, 0.15f, 0.6f), left = red, right = blue, level = 0.7f, flash = 0f),
-            "auditorium_screenlight_modern_split.png",
+            "auditorium_screenlight_split.png",
         )
         assertTrue(warmth(split, 0f, 0.18f) > warmth(split, 0.82f, 1f), "the left wall should take the picture's left side")
     }
@@ -88,8 +84,8 @@ class AuditoriumScreenLightRenderTest {
             }
             return sum
         }
-        val dark = render(AuditoriumTheme.Palace, flat(Rgb.Neutral, level = 0.05f), "auditorium_screenlight_palace_dark.png")
-        val flash = render(AuditoriumTheme.Palace, ScreenLight(Rgb.Neutral, Rgb.Neutral, Rgb.Neutral, 0.9f, 1f), "auditorium_screenlight_palace_flash.png")
+        val dark = render(flat(Rgb.Neutral, level = 0.05f), "auditorium_screenlight_dark.png")
+        val flash = render(ScreenLight(Rgb.Neutral, Rgb.Neutral, Rgb.Neutral, 0.9f, 1f), "auditorium_screenlight_flash.png")
         assertTrue(luma(flash) > luma(dark), "a flash must light the hall more than a dark scene")
         // Never fully black even in the darkest scene.
         assertTrue(luma(dark) > 0L, "a dark scene must not black the hall out")

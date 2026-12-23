@@ -390,7 +390,7 @@ internal object PhoneRemote {
                 !on -> PrerollSettings.setTrailerCount(0)
                 PrerollSettings.trailerCount.value == 0 -> PrerollSettings.setTrailerCount(PREROLL_TRAILERS_WHEN_SWITCHED_ON)
             }
-            QuickKey.Auditorium -> AuditoriumSettingsRepository.setEnabled(on)
+            QuickKey.Auditorium -> AuditoriumSettingsRepository.setHall(on)
             // The TV greys Lights out until Govee or a webhook is set up, so the phone cannot switch it on before.
             QuickKey.Lights -> if (!on || LightsSettingsRepository.snapshot().hasAnyProvider) {
                 LightsSettingsRepository.setEnabled(on)

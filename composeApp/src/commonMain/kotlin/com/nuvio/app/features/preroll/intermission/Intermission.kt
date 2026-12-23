@@ -17,7 +17,7 @@ data class IntermissionRequest(
     val phase: IntermissionPhase,
     val remainingMs: Long,
     val totalMs: Long,
-    /** The film's type and id (themeFor's hall, film hooks); phase 5. */
+    /** The film's type and id (film hooks); phase 5. */
     val metaType: String = "",
     val metaId: String = "",
 )

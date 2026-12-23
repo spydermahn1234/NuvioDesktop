@@ -137,7 +137,9 @@ import com.nuvio.app.features.tonight.TonightClock
 import com.nuvio.app.features.tonight.TonightSettingsRepository
 import com.nuvio.app.features.tonight.clockLabel
 import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.premiere.Premiere
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -572,10 +574,15 @@ internal fun FanartHome(
     }
 
     // ---- What OK does. ----
-    val pageActions = remember(card?.stableId(), actions.play != null, actions.trailer != null, actions.addToList != null) {
+    // fork:premiere - a film not half watched can have an evening made of it.
+    val premiere = remember(card?.stableId()) {
+        card is ShelfCard.Meta && Premiere.offered(card.item.type, (WatchProgressRepository.progressForVideo(card.item.id)?.takeUnless { it.isCompleted }?.lastPositionMs ?: 0L) > 0L)
+    }
+    val pageActions = remember(card?.stableId(), premiere, actions.play != null, actions.trailer != null, actions.addToList != null) {
         val titled = card != null && ShelfInfoRules.detailsKey(card) != null
         buildList {
             if (actions.play != null) add(FanartAction.Play)
+            if (actions.play != null && premiere) add(FanartAction.Premiere)
             if (titled) add(FanartAction.Details)
             if (titled && actions.trailer != null) add(FanartAction.Trailer)
             if (titled && actions.addToList != null) add(FanartAction.Keep)
@@ -591,6 +598,7 @@ internal fun FanartHome(
             card != null && card !is ShelfCard.Progress && FanartRules.kindOf(card) == FanartKind.Series -> "Episodes"
             else -> "Play"
         }
+        FanartAction.Premiere -> "Premiere"
         FanartAction.Trailer -> "Trailer"
         FanartAction.Details -> "Details"
         FanartAction.Keep -> if (card != null && actions.inList(card)) "In your library" else "Add to library"
@@ -620,8 +628,15 @@ internal fun FanartHome(
     fun act() {
         val of = card ?: return
         when (pageActions.getOrNull(actionIndex)) {
+            FanartAction.Premiere -> {
+                if (of is ShelfCard.Meta) Premiere.ask(of.item.id, of.item.name)
+                actions.play?.invoke(of)
+            }
             FanartAction.Play ->
-                if (of is ShelfCard.Meta && FanartRules.kindOf(of) == FanartKind.Series) openDetails(of) else actions.play?.invoke(of)
+                if (of is ShelfCard.Meta && FanartRules.kindOf(of) == FanartKind.Series) openDetails(of) else {
+                    Premiere.forget()
+                    actions.play?.invoke(of)
+                }
             FanartAction.Trailer -> actions.trailer?.invoke(of)
             FanartAction.Details -> openDetails(of)
             FanartAction.Keep -> actions.addToList?.invoke(of)

@@ -24,7 +24,8 @@ import kotlin.random.Random
  * the other ~40% are latecomers who creep in through the pre-show in groups of 1-3, spread over [PRESHOW_SPREAD_MS],
  * front-loaded (most in its first three minutes, a few stragglers to the end).
  *
- * People move at a human pace: about 0.45 rows a second down the aisle, 0.9 seats a second along a row, a pause of
+ * People move at a human pace: about 0.45 rows a second down the aisle, 0.9 seats a second along a row (quicker when the
+ * doors would close before they sit), a pause of
  * 0.6-1.4 s at the end of their row looking for the seat, 900 ms to sit down and settle, 800 ms to stand up.
  *
  * [murmur] and [activity] cannot see the plan (the sound only knows the crowd's size), so they follow the same
@@ -35,9 +36,9 @@ import kotlin.random.Random
  */
 object CrowdRules {
     /** The doors phase (house lights full, curtains closed, the hall fills), at Normal length. */
-    const val DOORS_MS = 20_000L
+    const val DOORS_MS = 12_000L
     /** With a crowd, the closing holds with the lights up this much longer before the fade, so people can leave. */
-    const val CLOSING_LINGER_MS = 12_000L
+    const val CLOSING_LINGER_MS = 7_000L
     /** Latecomers come in over this much of the pre-show (it runs about ten minutes of trailers and trivia). */
     const val PRESHOW_SPREAD_MS = 540_000L
 
@@ -964,8 +965,8 @@ object CrowdRules {
         val lights = clamp01(moment.houseLights)
         val v = when (moment.phase) {
             CrowdPhase.Doors -> {
-                // The hall fades in over the first 900 ms; arrivals over the first 55%, each walk ~6-8 s more.
-                val arrived = smoothstep(0f, DOORS_MS * DOORS_ARRIVE_SHARE + 6_000f, t)
+                // The hall fades in over the first 900 ms; arrivals over the first 55%, each walk a few seconds more.
+                val arrived = smoothstep(0f, DOORS_MS * DOORS_ARRIVE_SHARE + 4_000f, t)
                 base * (0.4f + 0.6f * arrived) * smoothstep(0f, AuditoriumRules.OPEN_FADE_IN_END.toFloat(), t)
             }
             CrowdPhase.Opening -> floor + (base - floor) * smoothstep(0.35f, 0.9f, lights)

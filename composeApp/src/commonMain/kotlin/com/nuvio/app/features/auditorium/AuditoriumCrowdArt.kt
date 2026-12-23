@@ -5,45 +5,36 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter // fork:auditorium screen-light
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.lerp
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /*
- * fork:auditorium crowd - the people, drawn.
+ * fork:auditorium crowd - the people, drawn flat (fork:premiere, the fan-art look).
  *
  * Every silhouette is a few procedural paths built once per shape (in units of one seat width) and drawn per person
  * with a translate, a scale and a rotation, so a full hall is a few hundred path draws a frame and no allocation
- * beyond small objects.
+ * beyond small objects. A person is drawn twice: in the light of the screen, and once more in black a hair lower, which
+ * leaves a thin lit edge along the top of their head and shoulders. No gradients and no glows.
  *
- * The crowd is drawn twice, the way the hall itself is lit:
- *  1. In the albedo pass (before the hall's light map is multiplied over everything), row by row with the seat backs,
- *     so each person is hidden by their own seat back and hides the rows in front of them. Their clothes show a muted
- *     hint of colour while the house lights are up.
- *  2. After the light map, row by row again: the part of each person above their seat back is drawn once more with
- *     light worked out for where they sit (a back lit only by the room, hardly by the screen it faces away from), so a
- *     rim of screen light, a phone's glow or a torch from a row further forward never shines through a head nearer
- *     the camera. On top of that go the rims, phones, torches and the seat tops' own rim (the hall hands those over).
+ * Row by row from the screen to the camera with the seat backs, so each person is hidden by their own seat back and hides
+ * the rows in front of them.
  */
 
 /** One seat row in the hall's pixels: a seat's centre is at `cx + stagger + col * seatW`, the seat backs' top at [top]. */
@@ -79,33 +70,14 @@ internal class CrowdGeometry(
     val h: Float,
     val screen: Rect,
     val px: Float,
-    val theme: AuditoriumTheme,
+    /** Where the camera goes in to: the middle of the screen. */
+    val eye: Offset,
 ) {
     val cx = w / 2f
     val last = rows.size - 1
     val maxSlot = 2 * max(last, 0) + 1
     val shapes = CrowdShapes()
     val layerPaint = Paint()
-
-    val charcoal: Color = if (theme == AuditoriumTheme.Palace) Color(0xFF0D0A09) else Color(0xFF0A0B0D)
-    val rimTint: Color = if (theme == AuditoriumTheme.Palace) Color(1f, 0.93f, 0.84f) else Color(0.80f, 0.87f, 1f)
-
-    val headRim: Brush = Brush.verticalGradient(
-        0f to rimTint, 0.45f to rimTint.copy(alpha = 0.55f), 1f to rimTint.copy(alpha = 0.12f),
-        startY = -0.38f, endY = 0.30f,
-    )
-    val bodyRim: Brush = Brush.verticalGradient(
-        0f to rimTint, 0.25f to rimTint.copy(alpha = 0.45f), 1f to Color.Transparent,
-        startY = -0.08f, endY = 0.55f,
-    )
-    val coldGlow: Brush = unitGlow(Color(0.72f, 0.84f, 1f))
-    val warmGlow: Brush = unitGlow(Color(1f, 0.90f, 0.74f))
-    val popGlow: Brush = unitGlow(Color(1f, 0.82f, 0.50f))
-
-    private fun unitGlow(c: Color): Brush = Brush.radialGradient(
-        0f to c, 0.22f to c.copy(alpha = 0.55f), 0.55f to c.copy(alpha = 0.16f), 1f to Color.Transparent,
-        center = Offset.Zero, radius = 1f,
-    )
 
     /** The seats' slight curve (the sides of a row sit a little higher), exactly as the hall builds them. */
     private fun curve(x: Float, row: Float): Float {
@@ -467,20 +439,6 @@ internal class CrowdShapes {
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Colours.
-// ---------------------------------------------------------------------------------------------------------------
-
-private val Garments = listOf(
-    Color(0xFF3A4150), Color(0xFF4A3B36), Color(0xFF2F3B33), Color(0xFF5A5C60),
-    Color(0xFF2B3550), Color(0xFF5B4A3A), Color(0xFF4F2E33), Color(0xFF6B6A66),
-)
-private val Hairs = listOf(
-    Color(0xFF16110E), Color(0xFF2A1C14), Color(0xFF4A3121), Color(0xFF6B3E22), Color(0xFF8C7350), Color(0xFF85807A),
-)
-private val Skins = listOf(Color(0xFF8D6A55), Color(0xFF5C4033), Color(0xFFB08A70), Color(0xFF3E2A20), Color(0xFFA07C62))
-private val Felts = listOf(Color(0xFF2A2522), Color(0xFF3B2C20), Color(0xFF3A3A3C))
-private val Trousers = listOf(Color(0xFF1E2430), Color(0xFF151515), Color(0xFF2E2A26), Color(0xFF26303F))
 private val PhoneScreen = Color(0.84f, 0.91f, 1f)
 
 private fun pick(id: Int, salt: Int, n: Int): Int {
@@ -491,108 +449,13 @@ private fun pick(id: Int, salt: Int, n: Int): Int {
     return ((x % n) + n) % n
 }
 
-private fun shade(c: Color, f: Float): Color =
-    Color((c.red * f).coerceIn(0f, 1f), (c.green * f).coerceIn(0f, 1f), (c.blue * f).coerceIn(0f, 1f), c.alpha)
-
-private fun times(c: Color, l: Color): Color = Color(c.red * l.red, c.green * l.green, c.blue * l.blue, c.alpha)
-
-/** One person's colours for one pass. */
-private class CrowdInk(
-    val garment: Color,
-    val hair: Color,
-    val skin: Color,
-    val cloth: Color,
-    val accent: Color,
-    val legs: Color,
-    val propA: Color,
-    val propB: Color,
-    val phone: Color,
-) {
-    fun of(ink: HeadInk): Color = when (ink) {
-        HeadInk.Skin -> skin
-        HeadInk.Hair -> hair
-        HeadInk.Cloth -> cloth
-        HeadInk.Accent -> accent
-    }
-
-    fun lit(l: Color, phoneGlow: Float): CrowdInk = CrowdInk(
-        garment = times(garment, l), hair = times(hair, l), skin = times(skin, l), cloth = times(cloth, l),
-        accent = times(accent, l), legs = times(legs, l), propA = times(propA, l), propB = times(propB, l),
-        phone = lerp(times(phone, l), PhoneScreen, phoneGlow.coerceIn(0f, 1f)),
-    )
+/** The hall's light for one frame, flat: [edge] is the lit top edge of people and seats, row by row darker toward you. */
+internal class CrowdLight(val edge: Color, val torch: Color) {
+    fun of(row: Float): Color = Color(edge.red, edge.green, edge.blue, (edge.alpha * (1f - 0.13f * row.coerceIn(-1f, 5f))).coerceIn(0f, 1f))
 }
 
-/** The albedo colours: a muted hint of each person's clothes with the house lights up, near-black charcoal without. */
-private fun albedoInk(p: Patron, house: Float, charcoal: Color): CrowdInk {
-    fun up(c: Color) = lerp(charcoal, c, house.coerceIn(0f, 1f))
-    val garment = shade(Garments[pick(p.id, 3, Garments.size)], 0.55f + 0.8f * p.tone.coerceIn(0f, 1f))
-    val cloth = when (p.shape) {
-        PatronShape.Hat -> Felts[pick(p.id, 5, Felts.size)]
-        else -> shade(Garments[pick(p.id, 9, Garments.size)], 0.75f + 0.5f * p.tone.coerceIn(0f, 1f))
-    }
-    val accent = when (p.shape) {
-        PatronShape.Hat -> Color(0xFF141110)
-        PatronShape.Hood -> shade(garment, 0.7f)
-        else -> shade(cloth, 1.25f)
-    }
-    val popcorn = p.prop == PatronProp.Popcorn
-    return CrowdInk(
-        garment = up(garment),
-        hair = up(Hairs[pick(p.id, 1, Hairs.size)]),
-        skin = up(Skins[pick(p.id, 2, Skins.size)]),
-        cloth = up(cloth),
-        accent = up(accent),
-        legs = up(Trousers[pick(p.id, 4, Trousers.size)]),
-        propA = up(if (popcorn) Color(0xFF7A2A26) else Color(0xFF6E6A66)),
-        propB = up(if (popcorn) Color(0xFFC9B27A) else Color(0xFF4A4A4E)),
-        phone = charcoal,
-    )
-}
-
-/**
- * The light on a person's back at ([x], [y]), from the same terms as the hall's light map (the shader in
- * AuditoriumShaders.desktop.kt): the room's house light in full, but only a share of the screen's spill and the stage
- * wash, which fall on the side of them facing the screen. Never the picture's full light, so a head in front of the
- * screen is a true silhouette.
- */
-internal fun crowdLightAt(map: AuditoriumLightMap, w: Float, h: Float, x: Float, y: Float): Color {
-    val u = x / max(w, 1f)
-    val v = y / max(h, 1f)
-    val cvx = (u - 0.5f) * 1.05f
-    val cvy = (v - 0.45f) * 1.25f
-    val room = (1f - 0.96f * (cvx * cvx + cvy * cvy)).coerceIn(0.2f, 1f)
-    val amb = map.ambient * room
-    var r = map.ambientTint.red * amb
-    var g = map.ambientTint.green * amb
-    var b = map.ambientTint.blue * amb
-    val s = map.screen
-    val qx = max(abs(x - s.center.x) - s.width / 2f, 0f)
-    val qy = max(abs(y - s.center.y) - s.height / 2f, 0f)
-    val dd = sqrt(qx * qx + qy * qy) / max(s.height, 1f)
-    val spill = map.spill * 0.22f / (1f + 7f * dd * dd)
-    val spillTint = spillTintAt(map, x) // fork:auditorium screen-light
-    r += spillTint.red * spill
-    g += spillTint.green * spill
-    b += spillTint.blue * spill
-    val st = map.stageArea
-    val svx = (x - st.center.x) / max(st.width / 2f, 1f)
-    val svy = (y - st.center.y) / max(st.height / 2f, 1f)
-    val stage = map.stage * 0.35f * exp(-(svx * svx + svy * svy) * 1.3f)
-    r += map.stageTint.red * stage
-    g += map.stageTint.green * stage
-    b += map.stageTint.blue * stage
-    val reach = max(map.sconceReach, 1f)
-    for (i in 0 until min(4, map.sconces.size)) {
-        val c = map.sconces[i]
-        val vx = (x - c.x) / (reach * 0.75f)
-        val vy = (y - c.y) / (reach * 1.5f)
-        val k = map.sconce * 0.6f * exp(-(vx * vx + vy * vy))
-        r += map.sconceTint.red * k
-        g += map.sconceTint.green * k
-        b += map.sconceTint.blue * k
-    }
-    return Color(r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), b.coerceIn(0f, 1f))
-}
+/** Rows nearer to you leave the picture faster than the screen grows, as they do when one walks toward it. */
+internal fun rowDepth(row: Float, camera: Float): Float = camera.pow(0.55f * row.coerceIn(0f, 5f))
 
 // ---------------------------------------------------------------------------------------------------------------
 // One frame of the crowd.
@@ -637,12 +500,8 @@ internal class CrowdDraw(
     val plan: CrowdPlan,
     val frame: CrowdFrame,
     val moment: CrowdMoment,
-    /** The hall's shaped house light (as the light map uses it) and the picture's level, 0..1. */
-    val house: Float,
-    val picture: Float,
-    /** fork:auditorium screen-light - the screen's light on the rims: their strength and colour (null: as before). */
-    val rimGain: Float = 1f,
-    val rimFilter: ColorFilter? = null,
+    /** How far the camera has gone in: 1 at the seat. */
+    val camera: Float = 1f,
     /** fork:auditorium seat - bands from this slot back are behind you, so not drawn (2 x your row). */
     val hideFromSlot: Int = Int.MAX_VALUE,
 ) {
@@ -719,46 +578,27 @@ internal class CrowdDraw(
         return out
     }
 
-    /**
-     * The albedo pass with the seats: for each band, front to back, the people in it and then (for a seat row) the
-     * seat backs of that row on top of them. [drawSeatRow] draws seat row r.
-     */
-    fun drawWithSeats(scope: DrawScope, drawSeatRow: DrawScope.(Int) -> Unit) = with(scope) {
+    /** Everyone and the seat backs, from the screen to the camera. [drawSeatRow] draws seat row r on top of its people. */
+    fun draw(scope: DrawScope, light: CrowdLight, drawSeatRow: DrawScope.(Int) -> Unit) = with(scope) {
         val g = geometry
         guarded {
             for (s in -1..g.maxSlot) {
                 for (f in figs) {
                     if (f.slot != s) continue
-                    faded(f) { drawFigure(f, albedoInk(f.patron, house, g.charcoal), moment.timeSec) }
-                }
-                if (s >= 0 && s % 2 == 0) drawSeatRow(this, s / 2)
-            }
-        }
-    }
-
-    /**
-     * The after-light pass, front to back: each band's people again (above their seat backs) in the light where they
-     * sit, then the screen's rim on their heads and shoulders, phones, torches and popcorn, then [drawRowRims] for a
-     * seat row (its seat tops catching the light).
-     */
-    fun drawLight(scope: DrawScope, map: AuditoriumLightMap, drawRowRims: DrawScope.(Int) -> Unit) = with(scope) {
-        val g = geometry
-        val rimBase = (0.35f * picture + 0.10f * house) * rimGain // fork:auditorium screen-light
-        guarded {
-            for (s in -1..g.maxSlot) {
-                for (f in figs) {
-                    if (f.slot != s) continue
-                    val light = crowdLightAt(map, g.w, g.h, f.headX, f.y + f.k * f.shoulderY)
-                    val ink = albedoInk(f.patron, house, g.charcoal).lit(light, f.pose.phone)
-                    clipRect(left = -g.w, top = -g.h, right = 2f * g.w, bottom = f.clipY) {
-                        faded(f) { drawFigure(f, ink, moment.timeSec) }
+                    val depth = rowDepth(f.pose.row, camera)
+                    scale(depth, depth, g.eye) {
+                        clipRect(left = -g.w, top = -g.h, right = 2f * g.w, bottom = f.clipY) {
+                            faded(f) {
+                                drawFigure(f, Color.Black, light.of(f.pose.row), lit = false)
+                                drawFigure(f, light.of(f.pose.row), light.of(f.pose.row), lit = true)
+                                translate(top = max(1.2f, RIM_T * f.k)) { drawFigure(f, Color.Black, light.of(f.pose.row), lit = false) }
+                            }
+                            drawPhone(f)
+                        }
+                        drawTorch(f, light.torch)
                     }
                 }
-                if (rimBase > 0.002f) {
-                    for (f in figs) if (f.slot == s) drawRim(f, rimBase)
-                }
-                for (f in figs) if (f.slot == s) drawGlows(f)
-                if (s >= 0 && s % 2 == 0) drawRowRims(this, s / 2)
+                if (s >= 0 && s % 2 == 0) drawSeatRow(this, s / 2)
             }
         }
     }
@@ -788,53 +628,44 @@ internal class CrowdDraw(
         drawIntoCanvas { it.restore() }
     }
 
-    private fun DrawScope.drawFigure(f: CrowdFig, ink: CrowdInk, timeSec: Float) {
+    /** The whole person in one colour; the popcorn and the cup keep a little of the [edge]'s light when not [lit]. */
+    private fun DrawScope.drawFigure(f: CrowdFig, ink: Color, edge: Color, lit: Boolean) {
         val sh = geometry.shapes
         val p = f.pose
         val turn = p.turn.coerceIn(-1f, 1f)
         val shoulderY = f.shoulderY
         val hipsY = f.hipsY
+        val held = if (lit) ink else Color(edge.red * 0.35f, edge.green * 0.35f, edge.blue * 0.35f, 1f)
         withTransform({
             translate(f.x, f.y)
             scale(f.k, f.k, Offset.Zero)
         }) {
-            if (f.legs) drawLegs(f, hipsY, ink.legs, timeSec)
+            if (f.legs) drawLegs(f, hipsY, ink)
             withTransform({ rotate(p.lean.coerceIn(-1f, 1f) * LEAN_DEG, Offset(0f, hipsY)) }) {
                 withTransform({ translate(0f, shoulderY) }) {
                     // Held in front of them: hidden by their body where it overlaps, showing beside their shoulder.
                     when (f.patron.prop) {
                         PatronProp.Popcorn -> withTransform({ scale(f.side, 1f, Offset.Zero) }) {
-                            drawPath(sh.tub, ink.propA)
-                            drawPath(sh.corn, ink.propB)
+                            drawPath(sh.tub, ink)
+                            drawPath(sh.corn, held)
                         }
                         PatronProp.Drink -> withTransform({ scale(f.side, 1f, Offset.Zero) }) {
-                            drawPath(sh.cup, ink.propA)
-                            drawPath(sh.lid, ink.propB)
+                            drawPath(sh.cup, held)
+                            drawPath(sh.lid, ink)
                         }
                         else -> Unit
                     }
-                    withTransform({ translate(turn * 0.02f, 0f) }) { drawPath(sh.neck, ink.skin) }
-                    withTransform({ scale(1f - 0.16f * abs(turn), 1f, Offset.Zero) }) { drawPath(sh.body, ink.garment) }
-                    if (p.phone > 0.02f) {
-                        // Held up by the face: the head hides most of it.
-                        drawRoundRect(
-                            color = ink.phone,
-                            topLeft = Offset(f.side * 0.19f - 0.0425f, -0.375f),
-                            size = Size(0.085f, 0.15f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.016f, 0.016f),
-                        )
-                    }
+                    withTransform({ translate(turn * 0.02f, 0f) }) { drawPath(sh.neck, ink) }
+                    withTransform({ scale(1f - 0.16f * abs(turn), 1f, Offset.Zero) }) { drawPath(sh.body, ink) }
                     withTransform({
                         translate(turn * 0.035f, HEAD_ABOVE)
                         rotate(turn * 7f, Offset(0f, 0.2f))
                         scale(f.headScale, f.headScale, Offset.Zero)
                     }) {
-                        for (part in f.art.parts) drawPath(part.path, ink.of(part.ink))
+                        drawPath(f.art.outline, ink)
                         val profile = ((abs(turn) - 0.35f) / 0.3f).coerceIn(0f, 1f)
                         if (profile > 0f && f.patron.shape != PatronShape.Hood) {
-                            withTransform({ scale(if (turn < 0f) -1f else 1f, 1f, Offset.Zero) }) {
-                                drawPath(sh.nose, ink.skin, alpha = profile)
-                            }
+                            withTransform({ scale(if (turn < 0f) -1f else 1f, 1f, Offset.Zero) }) { drawPath(sh.nose, ink, alpha = profile) }
                         }
                     }
                 }
@@ -843,11 +674,11 @@ internal class CrowdDraw(
     }
 
     /** Walking legs (only where no seat back hides them): a gentle stride, one heel lifting as the other plants. */
-    private fun DrawScope.drawLegs(f: CrowdFig, hipsY: Float, color: Color, timeSec: Float) {
+    private fun DrawScope.drawLegs(f: CrowdFig, hipsY: Float, color: Color) {
         val len = FLOOR_Y - hipsY
         if (len <= 0.05f) return
         val stride = f.pose.rise.coerceIn(0f, 1f)
-        val phase = sin(timeSec * 2f * PI.toFloat() * 0.9f + f.patron.id * 1.7f) * stride
+        val phase = sin(moment.timeSec * 2f * PI.toFloat() * 0.9f + f.patron.id * 1.7f) * stride
         for (leg in intArrayOf(-1, 1)) {
             val s = leg.toFloat()
             val heel = max(0f, s * phase) * 0.07f
@@ -861,129 +692,46 @@ internal class CrowdDraw(
         }
     }
 
-    /**
-     * The screen's light on the edge of a head and shoulders: the shape minus itself shifted away from the screen,
-     * leaving a thin crescent on the side facing the light, filled with a tint that fades downward.
-     */
-    private fun DrawScope.drawRim(f: CrowdFig, base: Float) {
-        val g = geometry
-        val rr = if (g.last > 0) (f.pose.row / g.last).coerceIn(0f, 1.4f) else 0f
-        val near = 1.15f - 0.45f * rr
-        val a = (base * near * f.alpha).coerceIn(0f, 0.75f)
-        if (a <= 0.003f) return
-        val turn = f.pose.turn.coerceIn(-1f, 1f)
-        var ux = g.screen.center.x - f.headX
-        var uy = g.screen.center.y - f.headY
-        val len = sqrt(ux * ux + uy * uy)
-        if (len < 1f) {
-            ux = 0f
-            uy = -1f
-        } else {
-            ux /= len
-            uy /= len
-        }
-        val ox = -ux * RIM_T
-        val oy = -uy * RIM_T
-        clipRect(left = -g.w, top = -g.h, right = 2f * g.w, bottom = f.clipY) {
-            withTransform({
-                translate(f.x, f.y)
-                scale(f.k, f.k, Offset.Zero)
-                rotate(f.pose.lean.coerceIn(-1f, 1f) * LEAN_DEG, Offset(0f, f.hipsY))
-                translate(0f, f.shoulderY)
-            }) {
-                withTransform({ scale(1f - 0.16f * abs(turn), 1f, Offset.Zero) }) {
-                    crescent(g.shapes.body, ox, oy, g.bodyRim, a * 0.8f, Rect(-0.6f, -0.2f, 0.6f, 0.9f))
-                }
-                withTransform({
-                    translate(turn * 0.035f, HEAD_ABOVE)
-                    rotate(turn * 7f, Offset(0f, 0.2f))
-                    scale(f.headScale, f.headScale, Offset.Zero)
-                }) {
-                    crescent(f.art.outline, ox, oy, g.headRim, a, Rect(-0.45f, -0.5f, 0.45f, 0.55f))
-                }
-            }
-        }
-    }
-
-    private fun DrawScope.crescent(path: Path, dx: Float, dy: Float, brush: Brush, alpha: Float, area: Rect) {
-        withTransform({
-            clipPath(path)
-            translate(dx, dy)
-            clipPath(path, ClipOp.Difference)
-            translate(-dx, -dy)
-        }) {
-            drawRect(brush, topLeft = area.topLeft, size = area.size, alpha = alpha, colorFilter = rimFilter, blendMode = BlendMode.Plus) // fork:auditorium screen-light
-        }
-    }
-
-    /** A soft glow: the unit radial [brush] stretched to [rx] x [ry] at ([cx], [cy]), added to the light. */
-    private fun DrawScope.glow(brush: Brush, cx: Float, cy: Float, rx: Float, ry: Float, alpha: Float) {
-        if (alpha <= 0.002f || rx <= 0.1f || ry <= 0.1f) return
-        withTransform({
-            translate(cx, cy)
-            scale(rx, ry, Offset.Zero)
-        }) {
-            drawCircle(brush, radius = 1f, center = Offset.Zero, alpha = alpha.coerceAtMost(1f), blendMode = BlendMode.Plus)
-        }
-    }
-
-    private fun DrawScope.drawGlows(f: CrowdFig) {
-        val g = geometry
-        val p = f.pose
+    /** A phone held up beside the face: a small flat lit rectangle, all the light it gives. */
+    private fun DrawScope.drawPhone(f: CrowdFig) {
+        val a = f.pose.phone.coerceIn(0f, 1f) * f.alpha
+        if (a <= 0.02f) return
         val k = f.k
-        val shoulderWorld = f.y + k * f.shoulderY
-        // A phone's cold light round their face (the screen itself is drawn with the person).
-        if (p.phone > 0.02f) {
-            val px = f.x + k * f.side * 0.19f
-            val py = shoulderWorld - k * 0.30f
-            glow(g.coldGlow, px, py, k * 0.55f, k * 0.5f, 0.38f * p.phone * f.alpha)
-            glow(g.coldGlow, px, py, k * 0.09f, k * 0.12f, 0.55f * p.phone * f.alpha)
+        drawRect(
+            PhoneScreen,
+            topLeft = Offset(f.x + k * (f.side * 0.24f - 0.045f), f.y + k * (f.shoulderY - 0.40f)),
+            size = Size(k * 0.09f, k * 0.15f), alpha = 0.85f * a,
+        )
+    }
+
+    /** A latecomer's torch: a flat cone and the flat pool it makes on the floor ahead. */
+    private fun DrawScope.drawTorch(f: CrowdFig, color: Color) {
+        val p = f.pose
+        if (p.torch <= 0.01f) return
+        val g = geometry
+        val t = p.torch.coerceIn(0f, 1f) * f.alpha
+        val hx = f.x + f.k * f.side * 0.30f
+        val hy = f.y + f.k * f.shoulderY + f.k * 0.32f
+        val spot = CrowdSpot()
+        val inAisle = f.slot % 2 != 0
+        if (inAisle) {
+            g.place(p.row + (if (f.patron.fromFront) 0.7f else -0.7f), p.col, spot)
+        } else {
+            val dir = if (p.turn > 0.1f) 1f else if (p.turn < -0.1f) -1f else 0f
+            g.place(p.row, p.col + dir * 1.2f, spot)
         }
-        // Popcorn catching the house lights.
-        if (f.patron.prop == PatronProp.Popcorn) {
-            val a = (0.16f * house + 0.06f * picture) * f.alpha
-            glow(g.popGlow, f.x + k * f.side * 0.48f, shoulderWorld - k * 0.17f, k * 0.15f, k * 0.06f, a)
+        val sw = spot.seatW
+        val poolY = if (inAisle) spot.y + FLOOR_Y * sw * K_SCALE else spot.y + 0.5f * sw
+        val rx = sw * (if (inAisle) 0.8f else 0.9f)
+        val ry = sw * (if (inAisle) 0.24f else 0.34f)
+        val cone = Path().apply {
+            moveTo(hx, hy)
+            lineTo(spot.x - rx * 0.8f, poolY)
+            lineTo(spot.x + rx * 0.8f, poolY)
+            close()
         }
-        // A latecomer's torch: the lamp, a faint cone, a pool on the floor ahead and spill on the seats round it.
-        if (p.torch > 0.01f) {
-            val t = p.torch.coerceIn(0f, 1f) * f.alpha
-            val hx = f.x + k * f.side * 0.30f
-            val hy = shoulderWorld + k * 0.32f
-            val spot = CrowdSpot()
-            val inAisle = f.slot % 2 != 0
-            if (inAisle) {
-                g.place(p.row + (if (f.patron.fromFront) 0.7f else -0.7f), p.col, spot)
-            } else {
-                val dir = if (p.turn > 0.1f) 1f else if (p.turn < -0.1f) -1f else 0f
-                g.place(p.row, p.col + dir * 1.2f, spot)
-            }
-            val sw = spot.seatW
-            val poolX = spot.x
-            val poolY = if (inAisle) spot.y + FLOOR_Y * sw * K_SCALE else spot.y + 0.5f * sw
-            val rx = sw * (if (inAisle) 0.9f else 1.1f)
-            val ry = sw * (if (inAisle) 0.28f else 0.42f)
-            val warm = Color(1f, 0.92f, 0.78f)
-            val cone = Path().apply {
-                moveTo(hx, hy)
-                lineTo(poolX - rx * 0.75f, poolY)
-                lineTo(poolX + rx * 0.75f, poolY)
-                close()
-            }
-            val top = min(hy, poolY)
-            val bottom = max(hy, poolY) + 1f
-            drawPath(
-                cone,
-                Brush.verticalGradient(
-                    listOf(warm.copy(alpha = if (hy <= poolY) 0.14f else 0.03f), warm.copy(alpha = if (hy <= poolY) 0.03f else 0.14f)),
-                    startY = top, endY = bottom,
-                ),
-                alpha = t,
-                blendMode = BlendMode.Plus,
-            )
-            glow(g.warmGlow, poolX, poolY, rx, ry, 0.55f * t)
-            glow(g.warmGlow, poolX, poolY, rx * 2.6f, ry * 2.8f, 0.14f * t)
-            glow(g.warmGlow, hx, hy, k * 0.12f, k * 0.12f, 0.7f * t)
-            drawCircle(Color(1f, 0.97f, 0.9f), radius = max(1f, k * 0.018f), center = Offset(hx, hy), alpha = t)
-        }
+        drawPath(cone, color, alpha = 0.10f * t)
+        drawOval(color, topLeft = Offset(spot.x - rx, poolY - ry), size = Size(rx * 2f, ry * 2f), alpha = 0.22f * t)
+        drawCircle(color, radius = max(1.5f, f.k * 0.022f), center = Offset(hx, hy), alpha = t)
     }
 }

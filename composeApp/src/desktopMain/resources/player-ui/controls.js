@@ -7456,7 +7456,7 @@ function applyHeroTrailerContent() {
       heroTrailerLogo.removeAttribute("src");
     }
   }
-  const useLogo = Boolean(logoUrl) && !heroTrailerLogoFailed;
+  const useLogo = Boolean(logoUrl) && !heroTrailerLogoFailed && !isPreshowSurface;
   heroTrailerLogo.style.display = useLogo ? "block" : "none";
   setHeroTrailerLine(heroTrailerTitle, useLogo ? "" : title);
   setHeroTrailerLine(heroTrailerMeta, state.heroTrailerMeta);
@@ -7496,10 +7496,61 @@ const applyHeroTrailerRevealCover = (active) => {
   heroTrailerRevealCover.classList.toggle("revealed", Boolean(state.heroTrailerRevealed));
 };
 
+// fork:premiere - a pre-show trailer opens on the slash: its fan-art lies over the video until the video moves, then the
+// slash uncovers it, and its name and year stand in the corner for a while.
+const preshowSlash = document.createElement("div");
+preshowSlash.id = "preshowSlash";
+let preshowKey = "";
+let preshowOpen = true;
+let preshowTimer = 0;
+if (isPreshowSurface) {
+  root.classList.add("preshow-page");
+  root.appendChild(preshowSlash);
+  let still = 0;
+  window.addEventListener("mousemove", () => {
+    root.classList.add("preshow-mouse");
+    window.clearTimeout(still);
+    still = window.setTimeout(() => root.classList.remove("preshow-mouse"), 2500);
+  });
+}
+
+const applyPreshowCover = () => {
+  const url = String(state.heroTrailerRevealCoverUrl || "").trim();
+  const key = `${state.heroTrailerTitle || ""}|${url}`;
+  if (key === preshowKey) return;
+  preshowKey = key;
+  heroTrailerRevealCover.getAnimations().forEach(a => a.cancel());
+  heroTrailerContent.classList.remove("told");
+  window.clearTimeout(preshowTimer);
+  preshowOpen = !url;
+  heroTrailerRevealCover.style.display = url ? "block" : "none";
+  if (!url) return;
+  heroTrailerRevealCover.src = url;
+  // Should the word that the video moves never come, nothing may stay over it.
+  preshowTimer = window.setTimeout(() => window.nuvioPreshowReveal(), 6000);
+};
+
+window.nuvioPreshowReveal = () => {
+  if (!isPreshowSurface || preshowOpen) return;
+  preshowOpen = true;
+  window.clearTimeout(preshowTimer);
+  const w = window.innerWidth, h = window.innerHeight, lean = h * 300 / 1080 / 2;
+  const cover = x => `polygon(${-lean * 3}px 0px, ${x + lean}px 0px, ${x - lean}px ${h}px, ${-lean * 3}px ${h}px)`;
+  const band = (x, half) => `polygon(${x + lean - half}px 0px, ${x + lean + half}px 0px, ${x - lean + half}px ${h}px, ${x - lean - half}px ${h}px)`;
+  const from = w + lean, to = -lean, thin = w * 0.004, thick = w * 0.026;
+  const how = { duration: 800, easing: "cubic-bezier(.45, 0, .15, 1)", fill: "forwards" };
+  const gone = heroTrailerRevealCover.animate([{ clipPath: cover(from) }, { clipPath: cover(to) }], how);
+  gone.onfinish = () => { heroTrailerRevealCover.style.display = "none"; gone.cancel(); };
+  preshowSlash.animate([{ clipPath: band(from, thin) }, { clipPath: band((from + to) / 2, thick) }, { clipPath: band(to - thick, thin) }], { ...how, fill: "none" });
+  void heroTrailerContent.offsetWidth;
+  heroTrailerContent.classList.add("told");
+};
+
 const applyHeroTrailer = () => {
   const active = Boolean(state.heroTrailerMode);
   root.classList.toggle("hero-trailer-active", active);
-  applyHeroTrailerRevealCover(active && !isChromelessSurface);
+  if (isPreshowSurface) applyPreshowCover();
+  else applyHeroTrailerRevealCover(active && !isChromelessSurface);
   if (!active) {
     heroTrailerFade.style.display = "none";
     heroTrailerContent.style.display = "none";
@@ -7527,7 +7578,7 @@ const applyHeroTrailer = () => {
     `linear-gradient(to top, ${opaque} 0%, ${soft} 26%, ${clear} 58%), ` +
     `linear-gradient(to right, ${opaque} 0%, ${soft} 18%, ${clear} 46%), ` +
     `linear-gradient(to bottom, ${soft} 0%, ${clear} 22%)`;
-  heroTrailerFade.style.display = "block";
+  heroTrailerFade.style.display = isPreshowSurface ? "none" : "block";
   applyHeroTrailerContent();
   heroTrailerContent.style.display = "flex";
   heroTrailerChrome.style.display = "flex";

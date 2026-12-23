@@ -3635,6 +3635,14 @@ private fun MainAppContent(
             }
         }
 
+        // fork:premiere - a title chosen from What next, after a premiere: its page. Not navigateIfResumed, which drops it
+        // while the player's route is still leaving.
+        LaunchedEffect(navController) {
+            com.nuvio.app.features.premiere.Premiere.opens.collectLatest { next ->
+                navController.navigate(DetailRoute(type = next.type, id = next.id))
+            }
+        }
+
         val onContinueWatchingLongPress: (ContinueWatchingItem) -> Unit = { item ->
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             selectedContinueWatchingAnchor = PosterZoomAnchorHolder.consume()

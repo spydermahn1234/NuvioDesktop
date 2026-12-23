@@ -1,43 +1,28 @@
 package com.nuvio.app.features.preroll
 
-import com.nuvio.app.core.ui.requestFocusLogged
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -45,7 +30,19 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.requestFocusLogged
+import com.nuvio.app.features.home.fanart.FanartCutHost
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutter
+import com.nuvio.app.features.home.fanart.FanartInk
+import com.nuvio.app.features.home.fanart.FanartText
+import com.nuvio.app.features.premiere.PremiereCanvas
+import com.nuvio.app.features.premiere.PremiereFact
+import com.nuvio.app.features.premiere.PremiereLine
+import com.nuvio.app.features.premiere.PremiereQuiz
+import com.nuvio.app.features.premiere.PremiereWord
+import com.nuvio.app.features.premiere.rememberCardClock
 
 /**
  * The post-show cards, drawn around the corner box the video has shrunk into.
@@ -68,7 +65,8 @@ fun PostShowScreen(
     val view = PostShowController.view
     val questions = PostShowController.questions
     val stage = view.stage
-    val palette = remember(pack) { pack.theme.toPalette() }
+    val cutter = remember { FanartCutter() }
+    val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocusLogged() }
 
@@ -93,6 +91,13 @@ fun PostShowScreen(
         is PreShowStage.Slide -> stage.index
         is PreShowStage.Question -> pack.cards.size + stage.index
         PreShowStage.Finished -> 0
+    }
+
+    // The controller moves on by itself, so the slash is asked for as the card changes.
+    val shownIndex = remember { intArrayOf(imageIndex) }
+    if (shownIndex[0] != imageIndex) {
+        cutter.start(scope, FanartCutKind.Slash, if (imageIndex > shownIndex[0]) 1 else -1)
+        shownIndex[0] = imageIndex
     }
 
     Box(
@@ -120,57 +125,26 @@ fun PostShowScreen(
                 true
             },
     ) {
-        TriviaBackdrop(
-            backdrops = emptyList(),
-            imageIndex = imageIndex,
-            palette = palette,
-            modifier = Modifier.fillMaxSize(),
-        )
-
-        Text(
-            text = PostShowController.title.uppercase(),
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White.copy(alpha = 0.85f),
-            letterSpacing = 3.sp,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 56.dp, top = 40.dp),
-        )
-
-        AnimatedContent(
-            targetState = stage,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "postShowStage",
-            modifier = Modifier.align(Alignment.CenterStart),
-        ) { shown ->
-            Column(
-                // Leaves the right third to the video box.
-                modifier = Modifier
-                    .fillMaxWidth(0.62f)
-                    .then(
-                        // A click on a card moves on; a question has its own buttons.
-                        if (shown is PreShowStage.Slide) {
-                            Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) { PostShowController.press(PostShowKey.Right) }
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(start = 56.dp, end = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+        FanartCutHost(stage, "$imageIndex", cutter, Modifier.fillMaxSize()) { shown ->
+            PremiereCanvas(
+                Modifier.fillMaxSize().then(
+                    // A click on a card moves on; a question has its own answers.
+                    if (shown is PreShowStage.Slide) {
+                        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { PostShowController.press(PostShowKey.Right) }
+                    } else {
+                        Modifier
+                    },
+                ),
             ) {
+                val clock = rememberCardClock(Unit)
+                // Set against the left edge: the picture plays on at the right.
                 when (shown) {
                     is PreShowStage.Slide -> pack.cards.getOrNull(shown.index)?.let {
-                        CardBody(it, palette, finale = PostShowController.isFinale)
+                        PremiereFact(it.text, clock, heading = sentence(it.kind.heading(PostShowController.isFinale)), left = true, width = 1_060)
                     }
                     is PreShowStage.Question -> questions.getOrNull(shown.index)?.let {
-                        QuestionBody(
-                            question = it,
-                            number = shown.index + 1,
-                            total = questions.size,
-                            picked = shown.picked,
-                            cursor = view.cursor,
-                            palette = palette,
+                        PremiereQuiz(
+                            it, shown.picked, view.cursor, clock, left = true, width = 1_060,
                             onPick = { option -> PostShowController.press(optionKey(option)) },
                             onNext = { PostShowController.press(PostShowKey.Select) },
                         )
@@ -179,63 +153,25 @@ fun PostShowScreen(
                 }
             }
         }
-
-        Row(
-            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (view.held) {
-                Text(
-                    text = "Held",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.accent,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
+        FanartCutLines(cutter)
+        PremiereCanvas(Modifier.fillMaxSize()) {
+            Row(Modifier.offset(60.dp, 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                FanartText(PostShowController.title, 40, FontWeight.Black, FanartInk.Light)
+                if (view.held) FanartText("/", 40, FontWeight.SemiBold, FanartInk.Accent)
+                if (view.held) FanartText("Held", 40, FontWeight.ExtraLight, FanartInk.Light)
             }
-            TextButton(onClick = { PostShowController.press(PostShowKey.Back) }) {
-                Text("Close", color = Color.White.copy(alpha = 0.85f))
-            }
-        }
-
-        if (skipLabel != null) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 56.dp, bottom = 72.dp)
-                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
-                    .border(BorderStroke(1.dp, palette.accent.copy(alpha = 0.7f)), RoundedCornerShape(10.dp))
-                    .clickable(onClick = onSkip)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = skipLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
-                )
-                if (skipKeyLabel.isNotBlank()) {
-                    Text(
-                        text = skipKeyLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.accent,
-                    )
+            PremiereWord("Close", Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 60.dp)) { PostShowController.press(PostShowKey.Back) }
+            if (skipLabel != null) {
+                Row(Modifier.offset(60.dp, 980.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    PremiereWord(skipLabel, size = 44, weight = FontWeight.Black, onClick = onSkip)
+                    if (skipKeyLabel.isNotBlank()) {
+                        FanartText("/", 44, FontWeight.SemiBold, FanartInk.Accent)
+                        FanartText(skipKeyLabel, 44, FontWeight.ExtraLight, FanartInk.Light)
+                    }
                 }
             }
+            if (stage is PreShowStage.Slide) PremiereLine({ elapsedMs.toFloat() / readingMs })
         }
-
-        ProgressBars(
-            total = pack.cards.size + questions.size,
-            current = imageIndex,
-            currentFraction = {
-                if (stage is PreShowStage.Slide) (elapsedMs.toFloat() / readingMs).coerceIn(0f, 1f) else 1f
-            },
-            palette = palette,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(0.62f)
-                .padding(start = 56.dp, end = 24.dp, bottom = 40.dp),
-        )
     }
 }
 
@@ -244,27 +180,6 @@ private fun optionKey(index: Int): PostShowKey = when (index) {
     1 -> PostShowKey.Option2
     2 -> PostShowKey.Option3
     else -> PostShowKey.Option4
-}
-
-@Composable
-private fun CardBody(card: PostShowCard, palette: TriviaPalette, finale: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.width(36.dp).height(3.dp).background(palette.accent, RoundedCornerShape(2.dp)))
-        Text(
-            text = card.kind.heading(finale),
-            style = MaterialTheme.typography.labelLarge,
-            color = palette.accent,
-            letterSpacing = 3.sp,
-        )
-    }
-    Text(
-        text = card.text,
-        style = MaterialTheme.typography.headlineMedium.copy(
-            shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 3f), 14f),
-        ),
-        fontWeight = FontWeight.SemiBold,
-        color = Color.White,
-    )
 }
 
 internal fun PostShowCardKind.heading(finale: Boolean = false): String = when (this) {
