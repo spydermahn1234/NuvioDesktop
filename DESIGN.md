@@ -120,6 +120,14 @@ title its own place, and the one in focus the middle of the screen.
 - A rest is three slashes that light up one after another until the singing starts.
 - Times are written with a point: `3.07`.
 
+### Music: all the details
+
+A flat page for what is mostly words. A line of words at the top, the name under it, a list at the left (eight rows) and
+what the row in focus is about at the right, in a box of one size. Left and Right are the words, Up and Down the rows. A
+row that is a choice shows it at its end ("How long, 45 min"); OK opens the choices as a menu, on the one made. What is not
+here is grey, and OK looks for it. A text that does not fit is cut at a sentence and has a row that opens it whole
+(`FanartReader`, a page at a time). A map or a line of years is drawn flat, with one pink thing in it.
+
 ### A title's full page and Sources
 
 - Places side by side, as Live TV: one line at the top (size 39), Left and Right between them, Up and Down in the list.

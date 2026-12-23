@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The New Look: All The Details In Music** - the last pages of Music in the fan-art look. An album has seven words: Record (its notes, in full or in your own words, and its other editions), Songs (the story of each, its other versions), You (what you played and what is left), Cut to fit (the album in the time you have, for a mood), Sound (its songs on a map from calm to energetic, warm to bright, with a way through it), Lineage (the records before and after it) and People (who made it, and what else of theirs you have). An artist has About, Songs, Records, Career and Similar. A record you don't have is grey, and OK looks for it. Long texts open on a page of their own. Not yet tried.
+
 - **The New Look: Calendar** - the calendar is days instead of a grid. It opens on today; Left and Right go to the next day that has something, Up and Down through what is out that day, each with its episode, its time, and whether it is a finale or already watched. Months ahead load as you go. Not yet tried.
 
 - **The New Look: Library, Folders, People And Studios** - the pages that are rows of titles are drawn by Home's own screen, in all four views. The Library opens on Films and Series; its sort and filter bar is now rows: Added last, Not watched, your lists, A to Z and the genres you save most. A collection's folder has its sources as rows. A person opens on who they are, with the portrait, then Best known, Films, Series, Newest and Not out yet. Studios, networks, badges and a list in full are the same. OK opens a title, Back goes back to it. Not yet tried.

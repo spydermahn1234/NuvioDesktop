@@ -37,6 +37,20 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: All the details in Music (Dec 23)
+
+- [ ] (must) An album, More, All the details: Left and Right go through Record, Songs, You, Cut to fit, Sound, Lineage and People; Back returns to the album
+- [ ] (must) Songs there: the story of the song in focus is at the right; OK plays it; holding OK has Other versions and Read its story
+- [ ] (must) Hold OK on an artist, All the details: About, Songs, Records, Career and Similar; Back returns
+- [ ] Record: Read the notes opens the whole text; OK turns the page and closes the last one
+- [ ] Write your own (a keyboard is needed): type, Ctrl and Enter saves, Escape leaves; the first text comes back with Go back to the first notes
+- [ ] Cut to fit: How long and What for open a list on the choice made; Play the cut plays only those songs
+- [ ] Sound: the songs you have played are on the map; Play it that way follows the pink line
+- [ ] Lineage: OK on a record you own opens it; OK on a grey one looks for it in Find
+- [ ] People: OK on a name has their songs here and their other records
+- [ ] An artist's Records: Show changes the kind; Only what plays here, no, adds the ones that don't play, in grey
+- [ ] An artist's Career: the pink mark moves along the line of years with the row in focus
+
 ## New look: Calendar (Dec 23)
 
 - [ ] (must) The Calendar opens on today, or the next day with something in it; Left and Right change the day, Up and Down go through that day

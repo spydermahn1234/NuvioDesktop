@@ -48,6 +48,7 @@ import com.nuvio.app.features.music.library.trackPopularity
 import com.nuvio.app.features.music.libraryEdition
 import com.nuvio.app.features.music.musicTrackTap
 import com.nuvio.app.features.music.nebula.MusicSource
+import com.nuvio.app.features.music.nebula.NebulaAlbumController
 import com.nuvio.app.features.music.nebula.NebulaMusicSource
 import com.nuvio.app.features.music.nebula.NebulaOffer
 import com.nuvio.app.features.music.nebula.parseAddonAlbumId
@@ -128,6 +129,47 @@ internal fun FanartAlbumPane(
     }
 }
 
+/** Where an album plays from, and what OK on one of its songs does. */
+internal class AlbumSource(
+    val nebula: NebulaAlbumController?,
+    val wantAddon: Boolean,
+    /** The album as it plays: the addon's songs when they are chosen. */
+    val view: MusicAlbum,
+    /** The song of it that plays, or -1. */
+    val row: Int,
+    val start: (track: Int, shuffled: Boolean) -> Unit,
+    /** Plays from a song: a jump when the album plays already. */
+    val play: (track: Int) -> Unit,
+)
+
+/** The music addon's lossless copy, where the person has one set, and a jump inside a queue that already plays: as on the page of before. */
+@Composable
+internal fun rememberAlbumSource(album: MusicAlbum, player: MusicPlayer, onPlayed: () -> Unit): AlbumSource {
+    val playing by player.state.collectAsState()
+    val nebula = rememberNebulaAlbumController(album, player, 0)
+    val wantAddon = nebula?.active == true
+    val view = if (wantAddon) nebula?.preparedAlbum ?: album else album
+    val loaded = playing.holds(album)
+    val fresh = !loaded || (playing.track?.let(NebulaMusicSource::owns) == true) != wantAddon
+    val start: (Int, Boolean) -> Unit = { track, shuffled ->
+        val mode = playing.mode
+        onPlayed()
+        if (wantAddon) nebula?.play(track, mode, shuffled) else player.play(album, trackIndex = track, mode = mode, shuffled = shuffled)
+    }
+    return AlbumSource(
+        nebula, wantAddon, view, row = if (loaded) playing.playingIndexIn(album) else -1, start = start,
+        play = { track ->
+            if (loaded && !fresh) when (val tap = musicTrackTap(playing, view, track, playing.mode)) {
+                is MusicTrackTap.JumpInQueue -> {
+                    onPlayed()
+                    player.jumpTo(tap.trackIndex)
+                }
+                is MusicTrackTap.StartAlbum -> start(tap.trackIndex, false)
+            } else start(track, false)
+        },
+    )
+}
+
 @Composable
 private fun AlbumLenses(
     album: MusicAlbum,
@@ -142,7 +184,6 @@ private fun AlbumLenses(
     onPlayed: () -> Unit,
     onRadio: (String, String) -> Unit,
 ) {
-    val playing by player.state.collectAsState()
     // An album found by search gets the same notes and the artist's other albums: its artist is looked up, not saved.
     val artistId = albumArtistToPreview(album)
     LaunchedEffect(artistId) { artistId?.let { MusicLibraryRepository.openPreview(it) } }
@@ -153,27 +194,11 @@ private fun AlbumLenses(
     LaunchedEffect(artist?.deezerId) { artist?.deezerId?.let { ArtistTopSongs.ensure(it) } }
     val best = artist?.deezerId?.let { ArtistTopSongs.state.collectAsState().value[it] }.orEmpty()
 
-    // The music addon's lossless copy, where the person has one set: as on the page of before.
-    val nebula = rememberNebulaAlbumController(album, player, 0)
-    val wantAddon = nebula?.active == true
-    val view = if (wantAddon) nebula?.preparedAlbum ?: album else album
-    val loaded = playing.holds(album)
-    val fresh = !loaded || (playing.track?.let(NebulaMusicSource::owns) == true) != wantAddon
-    val row = if (loaded) playing.playingIndexIn(album) else -1
-    fun start(track: Int, shuffled: Boolean = false) {
-        val mode = playing.mode
-        onPlayed()
-        if (wantAddon) nebula?.play(track, mode, shuffled) else player.play(album, trackIndex = track, mode = mode, shuffled = shuffled)
-    }
-    fun play(track: Int) {
-        if (loaded && !fresh) when (val tap = musicTrackTap(playing, view, track, playing.mode)) {
-            is MusicTrackTap.JumpInQueue -> {
-                onPlayed()
-                player.jumpTo(tap.trackIndex)
-            }
-            is MusicTrackTap.StartAlbum -> start(tap.trackIndex)
-        } else start(track)
-    }
+    val source = rememberAlbumSource(album, player, onPlayed)
+    val nebula = source.nebula
+    val wantAddon = source.wantAddon
+    val view = source.view
+    val row = source.row
 
     val cover = MusicCoverAlbum(album.browseId, album.title, album.artists.firstOrNull()?.name.orEmpty(), artistId, album.year, album.thumbnailUrl)
     val songs = remember(view, row) {
@@ -181,7 +206,7 @@ private fun AlbumLenses(
     }
     class More(val line: MusicLine, val run: () -> Unit)
     val more = buildList {
-        add(More(MusicLine("shuffle", "Shuffle this album")) { start(view.tracks.indices.filter { view.tracks[it].isAvailable }.randomOrNull() ?: 0, shuffled = true) })
+        add(More(MusicLine("shuffle", "Shuffle this album")) { source.start(view.tracks.indices.filter { view.tracks[it].isAvailable }.randomOrNull() ?: 0, true) })
         add(More(MusicLine("menu", "Play as a record, queue, playlist")) { state.go(MusicPlace.Menu(MusicMenuTarget.Album(place.known ?: cover))) })
         if (nebula?.offer is NebulaOffer.Available) add(
             More(MusicLine("addon", if (wantAddon) "Play from YouTube Music" else "Play the lossless copy", end = if (wantAddon) null else "addon")) { nebula?.choose(if (wantAddon) MusicSource.YouTube else MusicSource.Addon) },
@@ -191,11 +216,11 @@ private fun AlbumLenses(
         info?.let { (a, r) -> LibraryAlbumInfo(a, r).more }?.take(12)?.mapNotNull { r -> artist?.let { FanartMusicRules.album(it, r) } }?.forEach { a ->
             add(More(MusicLine("a:${a.id}", a.title, end = a.year)) { state.go(MusicPlace.Album(a.id, a)) })
         }
-        add(More(MusicLine("details", "All the details")) { state.go(MusicPlace.Details(place.id, artist = false)) })
+        add(More(MusicLine("details", "All the details")) { state.go(MusicPlace.Details(place.id, artist = false, name = place.known?.title ?: album.title)) })
     }
     val lines = if (state.lens == 2) more.map { it.line } else songs
     val index = FanartRules.clamp(state.index(place), lines.size)
-    val run: (Int) -> Unit = { i -> if (state.lens == 2) more.getOrNull(i)?.run?.invoke() else if (view.tracks.getOrNull(i)?.isAvailable == true) play(i) }
+    val run: (Int) -> Unit = { i -> if (state.lens == 2) more.getOrNull(i)?.run?.invoke() else if (view.tracks.getOrNull(i)?.isAvailable == true) source.play(i) }
     val hold: (Int) -> Unit = { i ->
         val track = if (state.lens == 0) view.tracks.getOrNull(i) else null
         state.go(
@@ -212,7 +237,7 @@ private fun AlbumLenses(
             page.run = run
             page.hold = hold
             page.retry = null
-            page.start = { shuffled -> start(if (shuffled) view.tracks.indices.filter { view.tracks[it].isAvailable }.randomOrNull() ?: 0 else 0, shuffled) }
+            page.start = { shuffled -> source.start(if (shuffled) view.tracks.indices.filter { view.tracks[it].isAvailable }.randomOrNull() ?: 0 else 0, shuffled) }
         }
     }
 

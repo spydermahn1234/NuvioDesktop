@@ -54,8 +54,14 @@ internal sealed interface MusicPlace {
     /** What holding OK offers. */
     data class Menu(val target: MusicMenuTarget) : MusicPlace { override val key get() = "menu:${target.key}" }
 
-    /** The album's or the artist's full page of before (lineage, versions, credits, editing the facts…), until those are in the look. */
-    data class Details(val id: String, val artist: Boolean) : MusicPlace { override val key get() = "details:$id" }
+    /** All there is to know about an album or an artist: FanartMusicDetails.kt. */
+    data class Details(val id: String, val artist: Boolean, val name: String? = null) : MusicPlace { override val key get() = "details:$id" }
+
+    /** A text to read from start to end. */
+    data class Read(val title: String, val text: String, val source: String? = null) : MusicPlace {
+        override val key get() = "read:$title"
+        val pages: List<String> by lazy { FanartDetailRules.pages(text) }
+    }
 }
 
 /** What a menu is about. */
@@ -65,6 +71,14 @@ internal sealed interface MusicMenuTarget {
     data class Album(val album: MusicCoverAlbum) : MusicMenuTarget { override val key get() = "album:${album.id}" }
     data class Artist(val id: String, val name: String) : MusicMenuTarget { override val key get() = "artist:$id" }
     data class Track(val track: MusicTrack, val name: String = track.title) : MusicMenuTarget { override val key get() = "track:${track.videoId}" }
+    /** What a details page offers: its own lines. */
+    class Lines(val title: String, val facts: List<String>, val artist: String?, val cover: String?, val items: List<MusicMenuItem>) : MusicMenuTarget { override val key get() = "lines:$title" }
+
+    companion object {
+        /** The fact of the choice that is made already: the menu opens on it. */
+        const val NOW = "now"
+    }
+
     data class Queue(val source: MusicSourceList) : MusicMenuTarget { override val key get() = "list:${source.id}" }
 }
 

@@ -120,8 +120,8 @@ phase 10.
 - [x] Done (22 Dec 2026, before phase 3 at Nick's request; not yet tried on the TV)
 
 `features/music/fanart/` has the new pages and the Stage; the Stage's own rule stays: symmetry, and nothing moves or
-resizes with content. The old album and artist pages stay behind **All the details** until their lenses are ported, and
-until phase 10.
+resizes with content. **All the details** (the lenses of the old album and artist pages) followed on 23 Dec 2026
+(`FanartMusic*Details.kt`); the old pages are not opened by the look any more and go in phase 10.
 
 ### YouTube's lists
 
@@ -140,8 +140,8 @@ YouTube's lists, in the look.
    23 Dec 2026, not yet tried on the TV. The stores keep the old values; the code behind them goes in phase 10. The accent
    colour, fonts, poster cards and page theme stay until the pages below are ported.
    Nick chose the pages that get the look next (23 Dec). Done: Library, folders and See all; people, studios and badges;
-   trailers on Home; the Calendar. `DownloadsScreen` is not used by anything (downloads are a page of Settings, in the look
-   already). Left: Pick for me in Live TV; Games; Music's All the details.
+   trailers on Home; the Calendar; Music's All the details. `DownloadsScreen` is not used by anything (downloads are a page of Settings, in the look
+   already). Left: Pick for me in Live TV; Games.
 3. A screenshot of every screen goes through the Spyder Forge review against `DESIGN.md`; fix, then review again.
 
 ## 10. Remove the old UIs

@@ -731,7 +731,7 @@ private fun StageSongPanel(artist: LibraryArtist, row: EssentialRow, single: Boo
 }
 
 /** The artist's Wikipedia opening, asked once per name per session (a miss is kept too, so it is not asked again). */
-private object StageWikipedia {
+internal object StageWikipedia {
     private val kept = HashMap<String, String?>()
 
     fun peek(name: String): String? = kept[name.lowercase()]

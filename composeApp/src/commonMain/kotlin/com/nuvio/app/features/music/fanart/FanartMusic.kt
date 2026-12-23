@@ -87,7 +87,6 @@ import com.nuvio.app.features.home.shelves.ShelfToneArea
 import com.nuvio.app.features.home.shelves.ShelfToneRules
 import com.nuvio.app.features.music.ArtistFanartRepository
 import com.nuvio.app.features.music.MusicAlbum
-import com.nuvio.app.features.music.MusicAlbumScreen
 import com.nuvio.app.features.music.MusicCatalog
 import com.nuvio.app.features.music.MusicPlayback
 import com.nuvio.app.features.music.MusicPlayer
@@ -99,11 +98,9 @@ import com.nuvio.app.features.music.defaultMusicCatalog
 import com.nuvio.app.features.music.loadPlaylistQueue
 import com.nuvio.app.features.music.home.HomeRunner
 import com.nuvio.app.features.music.home.PlayHow
-import com.nuvio.app.features.music.identity.MusicAccentScope
 import com.nuvio.app.features.music.library.GenreQuery
 import com.nuvio.app.features.music.library.LibraryArtist
 import com.nuvio.app.features.music.library.MusicAccountShelves
-import com.nuvio.app.features.music.library.MusicArtistScreen
 import com.nuvio.app.features.music.library.MusicLibraryRepository
 import com.nuvio.app.features.music.library.MusicLibraryState
 import com.nuvio.app.features.music.library.MusicPlayLog
@@ -120,7 +117,6 @@ import com.nuvio.app.features.music.library.playsByAlbum
 import com.nuvio.app.features.music.library.rankTagArtists
 import com.nuvio.app.features.music.library.shelfListenAgain
 import com.nuvio.app.features.music.library.shelfMixes
-import com.nuvio.app.features.music.musicKeyboardRoot
 import com.nuvio.app.features.music.booklet.cutAtSentence
 import com.nuvio.app.features.music.library.artistHeadline
 import com.nuvio.app.features.music.playlist.ImportPlaylistDialog
@@ -183,8 +179,22 @@ internal class FanartMusicState(start: MusicPlace) {
     fun back(): Boolean {
         if (stack.size <= 1) return false
         val left = stack.removeAt(stack.lastIndex)
-        if (left is MusicPlace.Menu || left is MusicPlace.Album || left is MusicPlace.Artist || left is MusicPlace.Songs) at.remove(left.key)
+        if (left is MusicPlace.Menu || left is MusicPlace.Album || left is MusicPlace.Artist || left is MusicPlace.Songs || left is MusicPlace.Read) at.remove(left.key)
+        if (left is MusicPlace.Details) at.keys.filter { it.startsWith("${left.key}#") }.forEach(at::remove)
         return true
+    }
+
+    /** The word a details page is on, and the row in focus under it: each word keeps its own. */
+    fun detailLens(of: MusicPlace.Details): Int = at["${of.key}#"] ?: 0
+    fun setDetailLens(of: MusicPlace.Details, lens: Int) { at["${of.key}#"] = lens }
+    fun detailRow(of: MusicPlace.Details): Int = at["${of.key}#${detailLens(of)}"] ?: 0
+    fun setDetailRow(of: MusicPlace.Details, row: Int) { at["${of.key}#${detailLens(of)}"] = row }
+
+    /** Opens a details page's own menu, on the choice that is made already. */
+    fun lines(of: MusicMenuTarget.Lines) {
+        val menu = MusicPlace.Menu(of)
+        go(menu)
+        set(of.items.indexOfFirst { it.fact == MusicMenuTarget.NOW }.coerceAtLeast(0), menu)
     }
 
     fun search(text: String) {
@@ -344,6 +354,7 @@ internal fun FanartMusic(
         MusicPlace.Front -> words.size
         MusicPlace.Albums -> wall.orEmpty().size
         is MusicPlace.Artist -> shelf.size
+        is MusicPlace.Read -> under.pages.size
         else -> rows.size
     }
     fun keyAt(i: Int): String? = when (under) {
@@ -365,6 +376,9 @@ internal fun FanartMusic(
     }
     val row = rows.getOrNull(index)
     val albumPage = remember { MusicAlbumPage() }
+    val detailPage = remember { MusicDetailPage() }
+    val details = under as? MusicPlace.Details
+    var writing by remember { mutableStateOf<MusicWriting?>(null) }
 
     // ---- What starts things. ----
     val runner = remember(catalog) { HomeRunner(scope, catalog, { state.go(MusicPlace.Album(it)) }, { state.go(MusicPlace.Artist(it)) }) }
@@ -444,6 +458,7 @@ internal fun FanartMusic(
     fun artistItem(id: String?, name: String) = id?.takeIf { under != MusicPlace.Artist(it) && (under as? MusicPlace.Artist)?.id != it }?.let { MusicMenuItem("Artist", name) { state.go(MusicPlace.Artist(it, name)) } }
     val items: List<MusicMenuItem> = when (target) {
         null -> emptyList()
+        is MusicMenuTarget.Lines -> target.items
         is MusicMenuTarget.Album -> target.album.let { a ->
             listOfNotNull(
                 MusicMenuItem("Play", a.title) { playAlbum(a, PlayHow.Now) },
@@ -459,7 +474,7 @@ internal fun FanartMusic(
                 },
                 if ((under as? MusicPlace.Album)?.id == a.id) null else MusicMenuItem("Open", "songs and notes") { state.go(MusicPlace.Album(a.id, a)) },
                 artistItem(a.artistId, a.artist),
-                MusicMenuItem("All the details", "versions, credits and history") { state.go(MusicPlace.Details(a.id, artist = false)) },
+                if (details?.id == a.id) null else MusicMenuItem("All the details", "its story, versions, people and more") { state.go(MusicPlace.Details(a.id, artist = false, name = a.title)) },
             )
         }
         is MusicMenuTarget.Artist -> {
@@ -481,7 +496,7 @@ internal fun FanartMusic(
                     MusicLibraryRepository.add(target.id, catalog)
                     NuvioToastController.show("Adding ${target.name}")
                 },
-                MusicMenuItem("All the details", "the story, the lineage and links") { state.go(MusicPlace.Details(target.id, artist = true)) },
+                if (details?.id == target.id) null else MusicMenuItem("All the details", "the story, every record and links") { state.go(MusicPlace.Details(target.id, artist = true, name = target.name)) },
             )
         }
         is MusicMenuTarget.Track -> target.track.let { t ->
@@ -530,12 +545,13 @@ internal fun FanartMusic(
         target is MusicMenuTarget.Artist -> target.name to null
         target is MusicMenuTarget.Album -> target.album.artist to target.album.cover
         target is MusicMenuTarget.Track -> target.track.artists.firstOrNull()?.name to target.track.coverUrl
+        target is MusicMenuTarget.Lines -> target.artist to target.cover
         under is MusicPlace.Artist -> (openArtist?.name ?: under.name) to openArtist?.art?.thumb
         under == MusicPlace.Front -> if (playing.isActive) playingName to (playing.track?.coverUrl ?: playing.album?.thumbnailUrl) else again.firstOrNull()?.let { it.artist to it.cover } ?: (artistRows.firstOrNull()?.artist to null)
         row != null -> row.artist to row.cover
         else -> null to null
     }
-    val flat = place !is MusicPlace.Menu && (under == MusicPlace.Albums || under is MusicPlace.Album || under == MusicPlace.Find)
+    val flat = place !is MusicPlace.Menu && (under == MusicPlace.Albums || under is MusicPlace.Album || under == MusicPlace.Find || under is MusicPlace.Details || under is MusicPlace.Read)
     var picture by remember { mutableStateOf<FanartPicture?>(null) }
     val libraryByName = remember(library.artists, library.preview) { (library.preview.values + library.artists).associateBy { it.name.lowercase() } }
     LaunchedEffect(about, flat) {
@@ -551,7 +567,7 @@ internal fun FanartMusic(
     // ---- The gallery: nothing pressed for a while, so only the picture is left. ----
     var idle by remember { mutableStateOf(false) }
     val stageOpen by MusicPlayback.nowPlayingOpen.collectAsStateWithLifecycle()
-    val canIdle = !covered && !stageOpen && !flat && place !is MusicPlace.Menu && place !is MusicPlace.Details && picture != null
+    val canIdle = !covered && !stageOpen && !flat && place !is MusicPlace.Menu && picture != null
     LaunchedEffect(input, canIdle, idle) {
         if (!canIdle) idle = false
         if (!canIdle || idle) return@LaunchedEffect
@@ -631,6 +647,16 @@ internal fun FanartMusic(
                     if (to != state.lens) { state.lens = to; state.set(0) }
                 }
             }
+            is MusicPlace.Details -> when {
+                dy != 0 -> {
+                    val n = detailPage.rows.size
+                    if (n > 0) FanartRules.clamp(state.detailRow(under), n).let { at -> state.setDetailRow(under, if (repeat) FanartRules.clamp(at + dy, n) else FanartRules.wrap(at + dy, n)) }
+                }
+                repeat -> Unit
+                dx < 0 && state.detailLens(under) == 0 -> if (!state.back()) onExit?.invoke()
+                else -> state.setDetailLens(under, (state.detailLens(under) + dx).coerceIn(0, (detailPage.words - 1).coerceAtLeast(0)))
+            }
+            is MusicPlace.Read -> if (dx + dy < 0 && index == 0) { if (dx < 0 && !repeat) state.back() } else moveTo(index + dx + dy, wraps = false)
             MusicPlace.Find -> when {
                 state.findOnLetters && dx != 0 -> { state.letter = FanartRules.wrap(state.letter + dx, FanartMusicRules.KEYS); state.findByKeys = false }
                 state.findOnLetters && dy > 0 -> if (hits.isNotEmpty()) { state.findOnLetters = false; state.set(0) }
@@ -654,6 +680,9 @@ internal fun FanartMusic(
             MusicPlace.Albums -> openAlbum(wall?.getOrNull(index))
             is MusicPlace.Artist -> openAlbum(shelf.getOrNull(index))
             is MusicPlace.Album -> albumPage.retry?.invoke() ?: if (state.lens != 1) albumPage.run(FanartRules.clamp(state.index(), albumPage.lines.size)) else albumPage.start?.invoke(false)
+            is MusicPlace.Details -> detailPage.retry?.invoke() ?: detailPage.rows.getOrNull(FanartRules.clamp(state.detailRow(under), detailPage.rows.size))?.run?.invoke()
+            // OK turns the page, and closes the last one.
+            is MusicPlace.Read -> if (index < count - 1) moveTo(index + 1, wraps = false) else state.back()
             MusicPlace.Find -> when {
                 !state.findOnLetters -> row?.let(::open)
                 state.findByKeys -> if (hits.isNotEmpty()) { state.findOnLetters = false; state.set(0) }
@@ -668,6 +697,14 @@ internal fun FanartMusic(
             is MusicPlace.Artist -> MusicMenuTarget.Artist(under.id, openArtist?.name ?: under.name.orEmpty())
             MusicPlace.Front -> null
             is MusicPlace.Album -> return albumPage.hold(FanartRules.clamp(state.index(), albumPage.lines.size))
+            is MusicPlace.Details -> {
+                val on = detailPage.rows.getOrNull(FanartRules.clamp(state.detailRow(under), detailPage.rows.size))
+                val own = on?.hold
+                if (own != null) return own()
+                if (under.artist) MusicMenuTarget.Artist(under.id, under.name.orEmpty())
+                else MusicMenuTarget.Album(MusicCoverAlbum(under.id, under.name.orEmpty(), "", null, null, albumCovers[under.id]))
+            }
+            is MusicPlace.Read -> null
             MusicPlace.Find -> if (state.findOnLetters) null else targetOf(row)
             else -> targetOf(row)
         }
@@ -682,7 +719,6 @@ internal fun FanartMusic(
     var swallowUp by remember { mutableStateOf<Key?>(null) }
     var pressed by remember { mutableStateOf<Key?>(null) }
     fun onKey(event: KeyEvent): Boolean {
-        if (place is MusicPlace.Details) return false
         // A key with a character also sends a "typed" event, which is neither.
         if (event.type != KeyEventType.KeyDown && event.type != KeyEventType.KeyUp) return false
         val nav = event.navigationKey()
@@ -781,14 +817,14 @@ internal fun FanartMusic(
 
     // The keyboard comes back here when the Stage closes, or the full page of before does.
     val yearOpen = YearStory.state.collectAsStateWithLifecycle().value != null
-    LaunchedEffect(stageOpen, covered, yearOpen, place is MusicPlace.Details) {
+    LaunchedEffect(stageOpen, covered, yearOpen) {
         // A key that went down here may have come up somewhere else.
         pressed = null
         enterAt = 0L
         held = false
         backDown = false
         swallowUp = null
-        if (stageOpen || covered || yearOpen || place is MusicPlace.Details) return@LaunchedEffect
+        if (stageOpen || covered || yearOpen) return@LaunchedEffect
         // The Stage keeps the keyboard until it has faded away, so it is asked for more than once.
         repeat(FOCUS_TRIES) {
             delay(40)
@@ -814,11 +850,6 @@ internal fun FanartMusic(
     var wheel by remember { mutableFloatStateOf(0f) }
     var pointer by remember { mutableStateOf<Offset?>(null) }
 
-    (place as? MusicPlace.Details)?.let { details ->
-        // The page of before, until its lenses are in this look. Its own Back comes back here.
-        MusicDetails(details, onBack = { state.back() }, onAlbum = { state.go(MusicPlace.Album(it)) }, onArtist = { state.go(MusicPlace.Artist(it)) }, modifier = modifier)
-        return
-    }
     BoxWithConstraints(
         modifier
             .fillMaxSize()
@@ -853,6 +884,7 @@ internal fun FanartMusic(
                 when {
                     menuOpen -> state.set(FanartRules.clamp(item + by, items.size))
                     under == MusicPlace.Albums -> FanartMusicRules.wallMove(index, 0, by, count)?.let { state.set(it) }
+                    details != null -> state.setDetailRow(details, FanartRules.clamp(state.detailRow(details) + by, detailPage.rows.size))
                     under is MusicPlace.Album -> if (state.lens != 1) state.set(FanartRules.clamp(state.index() + by, albumPage.lines.size))
                     under == MusicPlace.Find -> if (hits.isNotEmpty()) { state.findOnLetters = false; moveTo(index + by, false) }
                     else -> moveTo(index + by, false)
@@ -996,6 +1028,30 @@ internal fun FanartMusic(
                         }
                     }
                 }
+                details.let { open ->
+                    var last by remember { mutableStateOf(open) }
+                    if (open != null) last = open
+                    val alpha = fade(open != null && !menuOpen, "musicDetails")
+                    if (alpha > 0f || open != null) last?.let { of ->
+                        androidx.compose.runtime.key(of.key) {
+                            val ui = DetailUi(of, state, detailPage, palette, lit = of == open)
+                            val at = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }
+                            if (of.artist) FanartArtistDetails(
+                                ui, library, catalog, player, onPlayed = ::stageWhenPlaying,
+                                onRadio = { id, name -> play(MusicSourceList(id, name, MusicSourceList.Kind.Artist, null), PlayHow.Now) }, onWrite = { writing = it }, modifier = at,
+                            ) else FanartAlbumDetails(
+                                ui, library, catalog, player, onPlayed = ::stageWhenPlaying, onWrite = { writing = it },
+                                onCover = { url -> if (url != null) albumCovers[of.id] = url }, modifier = at,
+                            )
+                        }
+                    }
+                }
+                (under as? MusicPlace.Read).let { open ->
+                    var last by remember { mutableStateOf(open) }
+                    if (open != null) last = open
+                    val alpha = fade(open != null && !menuOpen, "musicRead")
+                    if (alpha > 0f) last?.let { of -> FanartReader(of, FanartRules.clamp(state.index(of), of.pages.size), palette, Modifier.fillMaxSize().alpha(alpha)) }
+                }
                 if (artistAlpha > 0f) {
                     var last by remember { mutableStateOf(openArtist to artistPlace?.name) }
                     if (artistPlace != null) last = openArtist to (openArtist?.name ?: artistPlace.name)
@@ -1067,6 +1123,12 @@ internal fun FanartMusic(
             }
         }
     }
+    writing?.let { w ->
+        MusicWritingDialog(w, onDone = {
+            writing = null
+            root.requestFocusLogged()
+        })
+    }
     if (importing) ImportPlaylistDialog(onDismiss = { importing = false; root.requestFocusLogged() }, onOpen = { importing = false; onEditPlaylist(it) })
 }
 
@@ -1089,6 +1151,7 @@ private fun frontNote(word: Int, year: Int?): String = when (word) {
 }
 
 private fun menuName(of: MusicMenuTarget): String = when (of) {
+    is MusicMenuTarget.Lines -> of.title
     is MusicMenuTarget.Album -> of.album.title
     is MusicMenuTarget.Artist -> of.name
     is MusicMenuTarget.Track -> of.name
@@ -1096,6 +1159,7 @@ private fun menuName(of: MusicMenuTarget): String = when (of) {
 }
 
 private fun menuFacts(of: MusicMenuTarget): List<String> = when (of) {
+    is MusicMenuTarget.Lines -> of.facts
     is MusicMenuTarget.Album -> listOf(of.album.artist)
     is MusicMenuTarget.Track -> listOf(of.track.artists.joinToString(", ") { it.name })
     else -> emptyList()
@@ -1121,33 +1185,6 @@ internal fun MusicNote(text: String, ink: androidx.compose.ui.graphics.Color, sh
 internal suspend fun musicArtOf(name: String, artist: LibraryArtist?): String? =
     artist?.art?.bestBackground ?: runCatching { ArtistFanartRepository.forArtist(name).firstOrNull() }.getOrNull()
 
-/** The page of before for an album or an artist, for what this look does not have yet. */
-@Composable
-private fun MusicDetails(place: MusicPlace.Details, onBack: () -> Unit, onAlbum: (String) -> Unit, onArtist: (String) -> Unit, modifier: Modifier) {
-    Box(modifier.fillMaxSize().fanartMusicBack(onBack)) {
-        if (place.artist) MusicAccentScope(viewedArtistId = place.id, viewedFirst = true) {
-            MusicArtistScreen(place.id, onBack = onBack, onAlbumClick = onAlbum, onArtistClick = onArtist, modifier = Modifier.fillMaxSize().musicKeyboardRoot())
-        } else MusicAccentScope(viewedAlbumBrowseId = place.id, viewedFirst = true) {
-            MusicAlbumScreen(place.id, onBack = onBack, onArtistClick = onArtist, onAlbumClick = onAlbum, modifier = Modifier.fillMaxSize().musicKeyboardRoot())
-        }
-    }
-}
-
-/** Back that nothing on the page took, as the key comes up. */
-@Composable
-private fun Modifier.fanartMusicBack(onBack: () -> Unit): Modifier {
-    var down by remember { mutableStateOf(false) }
-    return onKeyEvent { event ->
-        val nav = event.navigationKey()
-        if (event.key != Key.Back && nav != Key.Escape && nav != Key.Backspace) return@onKeyEvent false
-        if (event.type == KeyEventType.KeyDown) down = true else if (down) {
-            down = false
-            onBack()
-        }
-        true
-    }
-}
-
 /** [FanartMusic] with the app's library, play log, account and player. [state] is the tab's, or a page's of its own. */
 @Composable
 internal fun FanartMusicScreen(state: FanartMusicState, onEditPlaylist: (String) -> Unit, modifier: Modifier = Modifier, onExit: (() -> Unit)? = null) {
@@ -1161,8 +1198,8 @@ internal fun FanartMusicScreen(state: FanartMusicState, onEditPlaylist: (String)
     val account by MusicAccountShelves.state.collectAsStateWithLifecycle()
     val playlists by MusicPlaylistRepository.playlists.collectAsStateWithLifecycle()
     val year = if (rememberYearCardShown()) remember { YearEntry.thisYear() } else null
-    // The mini player makes room for these pages: they have their own foot. Not for the page of before, which has none.
-    val shown = !LocalScreenCovered.current && state.place !is MusicPlace.Details
+    // The mini player makes room for these pages: they have their own foot.
+    val shown = !LocalScreenCovered.current
     DisposableEffect(shown) {
         if (shown) MusicPlayback.fanartPages.value++
         onDispose { if (shown) MusicPlayback.fanartPages.value-- }
