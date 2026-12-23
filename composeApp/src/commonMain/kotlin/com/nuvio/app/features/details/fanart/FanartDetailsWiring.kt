@@ -1,0 +1,390 @@
+package com.nuvio.app.features.details.fanart
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.details.effectiveEpisodeNumber
+import com.nuvio.app.features.details.effectiveSeasonNumber
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.fanart.FanartAction
+import com.nuvio.app.features.home.fanart.FanartPageText
+import com.nuvio.app.features.home.fanart.FanartPicture
+import com.nuvio.app.features.home.fanart.FanartRules
+import com.nuvio.app.features.home.shelves.LiftShelfTransitionCover
+import com.nuvio.app.features.home.shelves.ShelfDetailsData
+import com.nuvio.app.features.home.shelves.ShelfDetailsEpisode
+import com.nuvio.app.features.home.shelves.ShelfDetailsActions
+import com.nuvio.app.features.home.shelves.ShelfDetailsPlay
+import com.nuvio.app.features.home.shelves.ShelfDetailsPlayRandom
+import com.nuvio.app.features.home.shelves.ShelfHomeMemory
+import com.nuvio.app.features.home.shelves.ShelfInfoPeopleRules
+import com.nuvio.app.features.home.shelves.ShelfInfoRules
+import com.nuvio.app.features.home.shelves.ShelfInfoSeasonsRules
+import com.nuvio.app.features.home.shelves.ShelfTime
+import com.nuvio.app.features.home.shelves.rememberShelfDetailsActions
+import com.nuvio.app.features.home.shelves.rememberShelfDetailsData
+import com.nuvio.app.features.home.shelves.youTubeVideoId
+import com.nuvio.app.features.mdblist.MdbListMetadataService
+import com.nuvio.app.features.music.fanart.MusicMenuItem
+import com.nuvio.app.features.playlist.PlaylistAddController
+import com.nuvio.app.features.playlist.playlistAddTargetForEpisode
+import com.nuvio.app.features.remote.RemoteEpisodePlay
+import com.nuvio.app.features.remote.RemotePlayMode
+import com.nuvio.app.features.remote.RemotePlayerHub
+import com.nuvio.app.features.remote.RemoteYouTubeOpen
+import com.nuvio.app.features.streams.StreamPickerController
+import com.nuvio.app.features.tmdb.TmdbMetadataService
+import com.nuvio.app.features.tmdb.TmdbService
+import com.nuvio.app.features.tonight.TonightClock
+import com.nuvio.app.features.tonight.clockLabel
+import com.nuvio.app.features.watching.application.WatchingActions
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/*
+ * fork:fanart-look - the full page on Nuvio's own data: the record, what was watched and what Play starts are the Shelf
+ * details page's (rememberShelfDetailsData), so both agree. Here it is only put into the page's words.
+ */
+
+/** From one title's record to what [FanartDetails] shows. */
+internal object DetailWords {
+    const val CAST_MAX = 24
+
+    fun picture(url: String?, poster: String?): FanartPicture? =
+        url?.takeIf { it.isNotBlank() }?.let { FanartPicture(FanartDetailsRules.large(it)) } ?: poster?.takeIf { it.isNotBlank() }?.let { FanartPicture(it, blurred = true) }
+
+    fun title(item: MetaPreview, fact: String? = null): DetailLine = DetailLine(
+        key = "${item.type}:${item.id}",
+        title = item.name,
+        fact = fact ?: item.releaseInfo?.take(4)?.takeIf { y -> y.length == 4 && y.all(Char::isDigit) },
+        picture = picture(item.banner, item.poster),
+        story = item.description.orEmpty(),
+        facts = listOfNotNull(
+            if (item.type == "movie") "Film" else "Series",
+            item.genres.firstOrNull(),
+            ShelfTime.runtimeMinutes(item.runtime)?.let(FanartDetailsRules::minutes),
+            item.imdbRating?.toDoubleOrNull()?.takeIf { it > 0 }?.let { "IMDb $it" },
+        ),
+    )
+
+    fun episode(tile: ShelfDetailsEpisode, meta: MetaDetails, nowMinute: Int, today: String): DetailLine {
+        val ep = tile.episode
+        val out = ShelfInfoSeasonsRules.aired(ep, today)
+        val part = tile.state.partWatched
+        val left = if (part) ShelfTime.minutesLeft(tile.state.durationMs, tile.state.positionMs) else null
+        val date = FanartDetailsRules.date(ep.released)
+        val runs = left ?: tile.minutes
+        return DetailLine(
+            key = "${ep.season}:${ep.number}:${ep.videoId}",
+            title = ep.title.ifBlank { "Episode ${ep.number}" },
+            fact = FanartDetailsRules.episodeFact(tile.watched, left, tile.minutes, date.takeIf { !out }),
+            number = "${ep.number}",
+            faint = tile.watched,
+            picture = FanartDetailsRules.episodePicture(ep.thumbnail, meta.background, meta.poster, started = tile.watched || part),
+            story = ep.overview.orEmpty(),
+            facts = listOfNotNull(date.takeIf { out }, runs?.takeIf { out }?.let { "Ends at ${clockLabel(ShelfTime.endsAt(nowMinute, it))}" }),
+            share = tile.progress.takeIf { part && it > 0f },
+        )
+    }
+
+    fun season(number: Int, tiles: List<ShelfDetailsEpisode>, meta: MetaDetails, nowMinute: Int, today: String): DetailSeason {
+        val out = tiles.filter { ShelfInfoSeasonsRules.aired(it.episode, today) }
+        val left = out.count { !it.watched }
+        val label = FanartDetailsRules.seasonLabel(number)
+        val seen = tiles.lastOrNull { it.watched && !it.episode.thumbnail.isNullOrBlank() }
+        val next = out.firstOrNull { !it.watched } ?: tiles.firstOrNull()
+        return DetailSeason(
+            number = number,
+            label = label,
+            line = DetailLine(
+                key = "s$number",
+                title = label,
+                fact = FanartDetailsRules.toWatch(left, out.size),
+                faint = out.isNotEmpty() && left == 0,
+                picture = FanartDetailsRules.episodePicture(seen?.episode?.thumbnail, meta.background, meta.poster, started = seen != null),
+                story = next?.takeIf { left > 0 }?.let { "Next: ${it.episode.title.ifBlank { "Episode ${it.episode.number}" }}" }.orEmpty(),
+                facts = listOfNotNull(
+                    tiles.firstNotNullOfOrNull { it.episode.released?.take(4)?.takeIf { y -> y.length == 4 && y.all(Char::isDigit) } },
+                    if (tiles.size == 1) "1 episode" else "${tiles.size} episodes",
+                ),
+            ),
+            episodes = tiles.map { episode(it, meta, nowMinute, today) },
+            numbers = tiles.map { it.episode.number },
+        )
+    }
+
+    fun cast(meta: MetaDetails): List<DetailPerson> = meta.cast.filter { it.name.isNotBlank() }.distinctBy { it.name }.take(CAST_MAX).map { p ->
+        DetailPerson(
+            name = p.name, role = p.role.orEmpty(), photo = p.photo?.takeIf { it.isNotBlank() }, tmdbId = p.tmdbId,
+            facts = listOfNotNull(p.episodeCount?.takeIf { it > 0 }?.let { if (it == 1) "1 episode" else "$it episodes" }),
+        )
+    }
+
+    /** Who made it, then what is known about it; with the person behind a line, when there is one. */
+    fun facts(meta: MetaDetails): List<Pair<DetailLine, DetailPerson?>> = buildList {
+        val seen = HashSet<String>()
+        fun people(names: List<String>, did: String) = names.filter { it.isNotBlank() }.take(3).forEach { name ->
+            if (seen.add("$name$did")) add(DetailLine("$did:$name", name, did) to DetailPerson(name, did, crew = true))
+        }
+        people(meta.creator, "created it")
+        people(meta.director, "directed it")
+        people(meta.writer, "wrote it")
+        people(meta.producer, "produced it")
+        fun line(value: String?, says: String) = value?.trim()?.takeIf { it.isNotEmpty() && it != "N/A" }?.let { add(DetailLine("$says:$it", it, says) to null) }
+        line(meta.networks.firstOrNull()?.name, "shows it")
+        line(meta.productionCompanies.firstOrNull()?.name, "made it")
+        line(meta.genres.take(3).joinToString(", "), "")
+        line(meta.releaseInfo, if (meta.type == "movie") "came out" else "on air")
+        line(meta.ageRating, "age rating")
+        line(meta.country, "country")
+        line(meta.language, "language")
+        line(meta.status, "status")
+        line(meta.awards, "awards")
+    }.map { (line, who) -> line.copy(fact = line.fact?.takeIf { it.isNotEmpty() }) to who }
+
+    fun scores(meta: MetaDetails): List<DetailScore> {
+        fun from(source: String) = meta.externalRatings.firstOrNull { it.source == source }?.value
+        return FanartDetailsRules.scores(ShelfInfoRules.imdb(null, meta)?.toDoubleOrNull(), from(MdbListMetadataService.PROVIDER_TOMATOES), from(MdbListMetadataService.PROVIDER_METACRITIC))
+    }
+}
+
+@Composable
+internal fun FanartDetailsScreen(
+    type: String,
+    id: String,
+    onBack: () -> Unit,
+    onPlay: ShelfDetailsPlay?,
+    onPlayRandomEpisode: ShelfDetailsPlayRandom?,
+    onOpenMeta: ((MetaPreview) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val data = rememberShelfDetailsData(type, id)
+    val shelf = rememberShelfDetailsActions(data, onPlay, onPlayRandomEpisode)
+    // The home's own page of the title was left through "Details" (or a series' "Episodes"): go on where that ends.
+    val handoff = remember(type, id) { ShelfHomeMemory.takeDetailsHandoff(id) }
+    val before = remember(type, id) { ShelfHomeMemory.takeDetailsSnapshot(id) }
+    LiftShelfTransitionCover()
+    val state = remember(type, id) { DetailMemory.stateFor("$type:$id", fromHome = handoff != null) }
+    var underArt by remember(type, id) { mutableStateOf(before) }
+    LaunchedEffect(before) {
+        delay(BEFORE_MS)
+        underArt = null
+    }
+
+    var nowMinute by remember { mutableIntStateOf(TonightClock.now().minuteOfDay) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20_000)
+            nowMinute = TonightClock.now().minuteOfDay
+        }
+    }
+    val today = CurrentDateProvider.todayIsoDate()
+    val meta = data.meta
+    val seasons = remember(meta, data.episodesBySeason, nowMinute, today) {
+        if (meta == null) emptyList() else data.seasons.map { DetailWords.season(it, data.episodesBySeason[it].orEmpty(), meta, nowMinute, today) }
+    }
+    val cast = remember(meta) { meta?.let(DetailWords::cast).orEmpty() }
+    val collection = remember(meta) { meta?.collectionItems.orEmpty().distinctBy { it.id } }
+    val like = remember(meta, data.sameCast) { (meta?.moreLikeThis.orEmpty() + data.sameCast).distinctBy { it.id } }
+    val collectionLines = remember(collection) { collection.map { DetailWords.title(it) } }
+    val likeLines = remember(like) { like.map { DetailWords.title(it) } }
+    val trailers = remember(meta) { meta?.trailers.orEmpty().mapNotNull { t -> youTubeVideoId(t.key)?.let { t to it } }.distinctBy { it.second } }
+    val trailerLines = remember(trailers) {
+        trailers.map { (t, video) ->
+            DetailLine(
+                "t$video", (t.displayName ?: t.name).ifBlank { t.type }, t.type.lowercase().takeIf { it.isNotBlank() },
+                picture = FanartPicture("https://i.ytimg.com/vi/$video/maxresdefault.jpg"),
+                facts = listOfNotNull(t.seasonNumber?.let(FanartDetailsRules::seasonLabel), FanartDetailsRules.date(t.publishedAt)),
+            )
+        }
+    }
+    val facts = remember(meta) { meta?.let(DetailWords::facts).orEmpty() }
+
+    val scope = rememberCoroutineScope()
+    val actions = remember(state) { DetailWiring(scope) }
+    val card = handoff?.card?.item
+    val art = remember(meta, card) { DetailWords.picture(meta?.background ?: card?.banner, meta?.poster ?: card?.poster) }
+    val runs = data.movieMinutesLeft ?: data.runtimeMinutes
+    val start = data.startSeason?.let { data.episodesBySeason[it]?.getOrNull(data.startEpisodeIndex) }
+    val model = DetailModel(
+        page = meta?.let { m ->
+            FanartPageText(
+                title = m.name,
+                facts = FanartRules.pageFacts(m.releaseInfo?.take(4)?.takeIf { y -> y.length == 4 && y.all(Char::isDigit) }, m.genres.firstOrNull(), m.ageRating, data.runtimeMinutes.takeIf { !data.isSeries }),
+                stars = FanartRules.stars(ShelfInfoRules.imdb(null, m)),
+                story = m.description.orEmpty(),
+                ends = (if (data.isSeries) start?.let { s -> s.state.takeIf { it.partWatched }?.let { ShelfTime.minutesLeft(it.durationMs, it.positionMs) } ?: s.minutes } else runs)
+                    ?.let { clockLabel(ShelfTime.endsAt(nowMinute, it)) },
+            )
+        },
+        art = art,
+        actions = if (meta == null) emptyList() else buildList {
+            add(FanartAction.Play to data.primaryLabel)
+            if (shelf.hasTrailer) add(FanartAction.Trailer to "Trailer")
+            add(FanartAction.Details to if (data.isSeries) "Episodes" else "Details")
+            add(FanartAction.Keep to if (data.inList) "In your library" else "Add to library")
+        },
+        seasons = seasons,
+        startSeason = data.seasons.indexOf(data.startSeason).coerceAtLeast(0),
+        startEpisode = data.startEpisodeIndex,
+        cast = cast,
+        collectionName = meta?.collectionName.orEmpty(),
+        collection = collectionLines,
+        like = likeLines,
+        trailers = trailerLines,
+        facts = remember(facts) { facts.map { it.first } },
+        scores = remember(meta) { meta?.let(DetailWords::scores).orEmpty() },
+        person = actions.person,
+        loading = data.loading,
+        error = data.error,
+    )
+    actions.now = DetailWiring.Now(type, id, data, shelf, collection, like, trailers.map { it.second }, facts.map { it.second }, onOpenMeta)
+
+    val picker by StreamPickerController.request.collectAsStateWithLifecycle()
+    val playlist by PlaylistAddController.target.collectAsStateWithLifecycle()
+    FanartDetails(state, model, actions, covered = picker != null || playlist != null, onExit = onBack, modifier = modifier, before = underArt)
+}
+
+private const val BEFORE_MS = 1_500L
+
+/** Where each open title's page was left: the player, or a title opened from it, takes the page off the screen. */
+private object DetailMemory {
+    private const val KEPT = 12
+    private val states = LinkedHashMap<String, FanartDetailsState>()
+
+    fun stateFor(key: String, fromHome: Boolean): FanartDetailsState {
+        // Asked for afresh from the home: from its first place again.
+        if (fromHome) states.remove(key)
+        val state = states.remove(key) ?: FanartDetailsState(if (fromHome) null else DetailPlace.Page)
+        states[key] = state
+        while (states.size > KEPT) states.remove(states.keys.first())
+        return state
+    }
+}
+
+private class DetailWiring(private val scope: CoroutineScope) : DetailActions {
+    class Now(
+        val type: String, val id: String, val data: ShelfDetailsData, val shelf: ShelfDetailsActions, val collection: List<MetaPreview>, val like: List<MetaPreview>,
+        val trailers: List<String>, val factPeople: List<DetailPerson?>, val onOpenMeta: ((MetaPreview) -> Unit)?,
+    )
+
+    lateinit var now: Now
+    var person by mutableStateOf<DetailPersonPage?>(null)
+    private var works: List<MetaPreview> = emptyList()
+    private var looking: Job? = null
+
+    private fun tile(season: Int, episode: Int): ShelfDetailsEpisode? =
+        now.data.seasons.getOrNull(season)?.let { now.data.episodesBySeason[it] }?.getOrNull(episode)
+
+    override fun act(action: FanartAction) = when (action) {
+        FanartAction.Play -> now.shelf.playPrimary()
+        FanartAction.Trailer -> now.shelf.playTrailer()
+        FanartAction.Keep -> now.shelf.toggleList()
+        FanartAction.Details -> Unit
+    }
+
+    override fun playEpisode(season: Int, episode: Int) {
+        tile(season, episode)?.let(now.shelf.playEpisode)
+    }
+
+    private fun play(tile: ShelfDetailsEpisode, mode: RemotePlayMode) {
+        val m = now.data.meta ?: return
+        val ep = tile.episode
+        RemotePlayerHub.playEpisode(
+            RemoteEpisodePlay(
+                type = m.type, videoId = ep.videoId, parentMetaId = m.id, parentMetaType = m.type, title = m.name, logo = m.logo, poster = m.poster, background = m.background,
+                seasonNumber = ep.season, episodeNumber = ep.number, episodeTitle = ep.title.ifEmpty { null }, episodeThumbnail = ep.thumbnail, pauseDescription = ep.overview,
+                resumePositionMs = tile.state.positionMs.takeIf { tile.state.partWatched && it > 0L }, mode = mode,
+            ),
+        )
+    }
+
+    private fun video(tile: ShelfDetailsEpisode): MetaVideo? =
+        now.data.meta?.videos?.firstOrNull { it.effectiveSeasonNumber() == tile.episode.season && it.effectiveEpisodeNumber() == tile.episode.number }
+
+    override fun episodeMenu(season: Int, episode: Int): List<MusicMenuItem> {
+        val tile = tile(season, episode) ?: return emptyList()
+        val meta = now.data.meta ?: return emptyList()
+        val video = video(tile)
+        val part = tile.state.partWatched
+        val tiles = now.data.seasons.getOrNull(season)?.let { now.data.episodesBySeason[it] }.orEmpty()
+        val upTo = tiles.take(episode + 1)
+        val left = if (part) ShelfTime.minutesLeft(tile.state.durationMs, tile.state.positionMs) else null
+        return listOfNotNull(
+            MusicMenuItem("Play", left?.let { "${FanartDetailsRules.minutes(it)} left" } ?: tile.minutes?.let(FanartDetailsRules::minutes)) { now.shelf.playEpisode(tile) },
+            if (part) MusicMenuItem("From the start", tile.minutes?.let(FanartDetailsRules::minutes)) { play(tile, RemotePlayMode.FromStart) } else null,
+            MusicMenuItem("Sources", "choose one yourself") { play(tile, RemotePlayMode.ChooseSource) },
+            video?.let { v -> MusicMenuItem(if (tile.watched) "Not watched" else "Watched", "only this one") { WatchingActions.toggleEpisodeWatched(meta, v, tile.watched) } },
+            if (upTo.size > 1 && upTo.any { !it.watched }) MusicMenuItem("Watched up to here", "${upTo.size} episodes") {
+                WatchingActions.togglePreviousEpisodesWatched(meta, upTo.filter { !it.watched }.mapNotNull(::video), areCurrentlyWatched = false)
+            } else null,
+            if (tiles.size > 1) {
+                val all = tiles.all { it.watched }
+                MusicMenuItem(if (all) "Season not watched" else "Season watched", "${tiles.size} episodes") {
+                    WatchingActions.toggleSeasonWatched(meta, tiles.filter { it.watched == all }.mapNotNull(::video), areCurrentlyWatched = all)
+                }
+            } else null,
+            video?.let { v -> MusicMenuItem("Add to a playlist") { PlaylistAddController.request(playlistAddTargetForEpisode(meta, v)) } },
+        )
+    }
+
+    override fun openTitle(place: DetailPlace, index: Int) {
+        (if (place == DetailPlace.Collection) now.collection else now.like).getOrNull(index)?.let { now.onOpenMeta?.invoke(it) }
+    }
+
+    override fun playTrailer(index: Int) {
+        now.trailers.getOrNull(index)?.let { RemotePlayerHub.openYouTube(RemoteYouTubeOpen(it, fromPhone = false)) }
+    }
+
+    override fun personOf(fact: Int): DetailPerson? = now.factPeople.getOrNull(fact)
+
+    override fun lookUp(person: DetailPerson) {
+        if (this.person?.key == person.key && this.person?.works != null) return
+        looking?.cancel()
+        this.person = DetailPersonPage(person.key)
+        looking = scope.launch {
+            val detail = try {
+                val id = person.tmdbId ?: TmdbService.findPersonId(person.name, if (!person.crew) "Acting" else if (person.role == "directed it") "Directing" else if (person.role == "produced it") "Production" else "Writing")
+                id?.let { TmdbMetadataService.fetchPersonDetail(it, preferCrewCredits = if (person.crew) null else false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            works = ShelfInfoPeopleRules.works(detail, excludeTmdbId = null, excludeName = null)
+            val year = FanartDetailsRules.date(detail?.birthday)?.takeLast(4)
+            val place = detail?.placeOfBirth?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }
+            this@DetailWiring.person = DetailPersonPage(
+                key = person.key,
+                born = when {
+                    place != null && year != null -> "Born in $place, $year"
+                    place != null -> "Born in $place"
+                    year != null -> "Born in $year"
+                    else -> null
+                },
+                photo = detail?.profilePhoto,
+                works = works.map { DetailWords.title(it) },
+            )
+        }
+    }
+
+    override fun openWork(index: Int) {
+        works.getOrNull(index)?.let { now.onOpenMeta?.invoke(it) }
+    }
+
+    override fun retry() = MetaDetailsRepository.load(now.type, now.id)
+}

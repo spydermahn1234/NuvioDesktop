@@ -6298,7 +6298,10 @@ private fun MainAppContent(
                             onDismiss = { StreamPickerController.close() },
                             animateInKey = request.launchId,
                         ) {
-                            Box(
+                            if (com.nuvio.app.features.home.fanart.fanartLookOn()) com.nuvio.app.features.streams.fanart.FanartSourceWait(
+                                launch.title, stringResource(Res.string.streams_finding_source),
+                                com.nuvio.app.features.details.fanart.FanartDetailsRules.episodePicture(null, launch.background, launch.poster, started = false),
+                            ) else Box(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -6783,7 +6786,13 @@ private fun MainAppContent(
                             },
                         )
                     }
-                    if (resolvingDebridStream) {
+                    // fork:fanart-look - one line over the picture instead of a wheel over the list.
+                    if (resolvingDebridStream && com.nuvio.app.features.home.fanart.fanartLookOn()) {
+                        com.nuvio.app.features.streams.fanart.FanartSourceWait(
+                            launch.title, stringResource(Res.string.streams_finding_source),
+                            com.nuvio.app.features.details.fanart.FanartDetailsRules.episodePicture(null, launch.background, launch.poster, started = false),
+                        )
+                    } else if (resolvingDebridStream) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()

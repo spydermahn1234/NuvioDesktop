@@ -274,6 +274,11 @@ fun MetaDetailsScreen(
     remember { ShelfHomeSettingsRepository.ensureLoaded() }
     val shelfHome by ShelfHomeSettingsRepository.state.collectAsStateWithLifecycle()
     if (shelfHome.enabled && !autoPlayOnLoad && ShelfDetailsRules.handles(type, id)) {
+        // fork:fanart-look - in the fan-art look, its own full page.
+        if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+            com.nuvio.app.features.details.fanart.FanartDetailsScreen(type, id, onBack, onPlay, onPlayRandomEpisode, onOpenMeta, modifier)
+            return
+        }
         ShelfDetailsScreen(
             type = type,
             id = id,

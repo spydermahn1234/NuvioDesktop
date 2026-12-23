@@ -38,6 +38,18 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Details and Sources (Dec 23)
+
+- [ ] (must) Open a series, then Episodes: it opens on the episode to go on with, and OK plays it (or shows Sources)
+- [ ] (must) In Sources, the list has quality, size, sound and language in columns, and OK plays the one you are on
+- [ ] (must) Close the player: you are back on the same episode, and the arrows work at once
+- [ ] An episode you have not started shows the series' picture, not its own still
+- [ ] Hold OK on an episode, then Sources: the list opens even when Nuvio picks sources by itself
+- [ ] Hold OK on an episode, then Watched up to here: the ones above go dim
+- [ ] Cast: the faces are not cut badly, and OK on one shows their other titles
+- [ ] Sources: Right goes to 4K, then 1080p; sources that are not ready are dim and last
+- [ ] A film: Details opens on Cast, and Back goes to the film's own page
+
 ## New look: YouTube (Dec 23)
 
 - [ ] (must) YouTube opens on one line of words over a picture; New shows your own subscriptions, three wide, and OK plays one

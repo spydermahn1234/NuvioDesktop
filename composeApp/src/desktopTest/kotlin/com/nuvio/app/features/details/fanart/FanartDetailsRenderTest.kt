@@ -1,0 +1,134 @@
+package com.nuvio.app.features.details.fanart
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.unit.Density
+import com.nuvio.app.features.home.fanart.FanartAction
+import com.nuvio.app.features.home.fanart.FanartPageText
+import com.nuvio.app.features.music.fanart.MusicMenuItem
+import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.fanart.FanartSources
+import com.nuvio.app.features.streams.fanart.SourceLine
+import com.nuvio.app.features.streams.fanart.SourceQuality
+import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineDispatcher
+import org.jetbrains.skia.EncodedImageFormat
+
+/** fork:fanart-look - the full page and the source list driven with keys at 1920x1080, into build/test-screenshots (fanart_details_*.png). */
+@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+class FanartDetailsRenderTest {
+    /** Everything the page starts runs here, between two frames, as on the app's own window. */
+    private class OnThisThread : CoroutineDispatcher() {
+        private val waiting = ConcurrentLinkedQueue<Runnable>()
+        override fun dispatch(context: CoroutineContext, block: Runnable) { waiting.add(block) }
+        fun run() { while (true) (waiting.poll() ?: return).run() }
+    }
+
+    private val asked = ArrayList<String>()
+    private val thread = OnThisThread()
+    private var clock = 0L
+
+    private fun ImageComposeScene.frames(count: Int) = repeat(count) {
+        thread.run()
+        clock += 40_000_000L
+        render(clock).close()
+        Thread.sleep(8)
+    }
+
+    private fun ImageComposeScene.press(key: Key) {
+        sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+        frames(1)
+        sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+        frames(2)
+    }
+
+    private fun ImageComposeScene.shot(name: String) {
+        frames(20)
+        val image = render(clock)
+        File("build/test-screenshots").apply { mkdirs() }.resolve("fanart_details_$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        image.close()
+    }
+
+    @Test
+    fun rightWalksThePlacesAndOkPlaysTheEpisodeInFocus() {
+        fun season(n: Int) = DetailSeason(n, "Season $n", DetailLine("s$n", "Season $n"), List(6) { DetailLine("$n:$it", "Episode number ${it + 1}", number = "${it + 1}") }, List(6) { it + 1 })
+        val model = DetailModel(
+            page = FanartPageText("The Crossing", listOf("2022"), 4f, "A ferry that only sails at night.", "21:41"), actions = listOf(FanartAction.Play to "Play", FanartAction.Details to "Episodes"),
+            seasons = listOf(season(1), season(2)), startSeason = 1, startEpisode = 2, cast = List(5) { DetailPerson("Person $it", "Role") }, facts = listOf(DetailLine("f", "Someone", "wrote it")),
+        )
+        val actions = object : DetailActions {
+            override fun act(action: FanartAction) { asked += "act $action" }
+            override fun playEpisode(season: Int, episode: Int) { asked += "play $season $episode" }
+            override fun episodeMenu(season: Int, episode: Int) = listOf(MusicMenuItem("Play") { asked += "menu" })
+            override fun openTitle(place: DetailPlace, index: Int) = Unit
+            override fun playTrailer(index: Int) = Unit
+            override fun personOf(fact: Int): DetailPerson? = null
+            override fun lookUp(person: DetailPerson) { asked += "person ${person.name}" }
+            override fun openWork(index: Int) = Unit
+            override fun retry() = Unit
+        }
+        val state = FanartDetailsState(DetailPlace.Page)
+        val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = thread) { FanartDetails(state, model, actions, covered = false, onExit = { asked += "exit" }) }
+        try {
+            scene.frames(20)
+            scene.press(Key.DirectionRight)
+            scene.press(Key.Enter)
+            assertEquals(DetailPlace.Episodes, state.place)
+            scene.press(Key.DirectionDown)
+            scene.press(Key.Enter)
+            assertEquals("play 1 3", asked.last())
+            scene.shot("episodes")
+            scene.press(Key.DirectionRight)
+            assertEquals(DetailPlace.Cast, state.place)
+            scene.shot("cast")
+            scene.press(Key.Enter)
+            assertEquals("person Person 0", asked.last())
+            scene.press(Key.Escape)
+            assertEquals(DetailPlace.Cast, state.place)
+            scene.press(Key.Escape)
+            assertEquals(DetailPlace.Page, state.place)
+            scene.press(Key.Escape)
+            assertEquals("exit", asked.last())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun aLateSourceDoesNotTakeTheFocusFromTheOneChosen() {
+        fun line(key: String, title: String, quality: SourceQuality) = SourceLine(StreamItem(addonName = "A", addonId = "a"), key, title, "4.1 GB", "5.1", "English", quality, true, 4L shl 30, listOf("WEB"), "")
+        var lines by mutableStateOf(listOf(line("a", "1080p", SourceQuality.Hd), line("b", "720p", SourceQuality.Lower)))
+        val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = thread) {
+            FanartSources(lines, null, "S2 E4", emptyList(), "None", {}, false, { asked += "source ${it.key}" }, { emptyList() }, { emptyList() }, { asked += "back" })
+        }
+        try {
+            scene.frames(20)
+            scene.press(Key.DirectionDown)
+            lines = listOf(line("c", "4K", SourceQuality.Uhd)) + lines
+            scene.frames(3)
+            scene.press(Key.Enter)
+            assertEquals("source b", asked.last())
+            scene.shot("sources")
+            // To the 4K ones, and OK plays the first of them.
+            scene.press(Key.DirectionRight)
+            scene.press(Key.Enter)
+            assertEquals("source c", asked.last())
+            scene.press(Key.DirectionLeft)
+            scene.press(Key.DirectionLeft)
+            assertEquals("back", asked.last())
+        } finally {
+            scene.close()
+        }
+    }
+}

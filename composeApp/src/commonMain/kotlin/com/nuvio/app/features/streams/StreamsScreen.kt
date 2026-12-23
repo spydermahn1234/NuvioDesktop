@@ -258,6 +258,8 @@ fun StreamsScreen(
     modifier: Modifier = Modifier,
 ) {
     val isPanel = presentation == StreamsPresentation.Panel
+    // fork:fanart-look - the list is the look's own page, which owns the keys (streams/fanart).
+    val fanart = isPanel && panelHome && com.nuvio.app.features.home.fanart.fanartLookOn()
     // Splits the click → visible-screen gap into "work before composition finished" vs "work
     // between composition and the first painted frame", so a stall that leaves the user staring
     // at the previous screen points at a culprit instead of a range. markPending no-ops once a
@@ -369,7 +371,11 @@ fun StreamsScreen(
     )
     // The HTPC tab is already ranked and deduped, so it bypasses the per-addon sort entirely.
     // uiState.filteredGroups cannot resolve its synthetic id and would come back empty.
-    val filterGroups = if (uiState.selectedFilter == StreamSourceMerge.HTPC_ADDON_ID) {
+    // fork:fanart-look - its All is one list, so with scores on it is ranked as one (and without doubles).
+    val fanartAll = if (fanart) rememberHtpcSourceGroup(uiState.groups, remember(screenScoreProfile) { screenScoreProfile.copy(htpcSourceTab = true) }, isEpisode, parentMetaId, type) else null
+    val filterGroups = if (fanartAll != null && uiState.selectedFilter == null) {
+        listOf(fanartAll)
+    } else if (uiState.selectedFilter == StreamSourceMerge.HTPC_ADDON_ID) {
         listOfNotNull(htpcGroup)
     } else {
         scoreSortedGroups
@@ -461,7 +467,8 @@ fun StreamsScreen(
     }
 
     LaunchedEffect(uiState.groups, storedProgress?.providerAddonId, preferredFilterApplied) {
-        if (preferredFilterApplied) return@LaunchedEffect
+        // fork:fanart-look - an add-on chosen by itself would hide sources without a word there.
+        if (preferredFilterApplied || fanart) return@LaunchedEffect
         val preferredAddonId = storedProgress?.providerAddonId ?: return@LaunchedEffect
         if (uiState.groups.any { it.addonId == preferredAddonId }) {
             StreamsRepository.selectFilter(preferredAddonId)
@@ -478,7 +485,7 @@ fun StreamsScreen(
     }
 
     LaunchedEffect(isDesktop, videoId) {
-        if (isDesktop) {
+        if (isDesktop && !fanart) {
             keyboardFocusRequester.requestFocus()
         }
     }
@@ -948,7 +955,7 @@ fun StreamsScreen(
             .fillMaxSize()
             .then(if (isPanel) Modifier else Modifier.background(MaterialTheme.colorScheme.background))
             .then(
-                if (isDesktop) {
+                if (isDesktop && !fanart) {
                     Modifier
                         // Focus router fallback (KeyLayers): an arrow or OK that went to no one puts focus back here.
                         .keyLayer("Sources") { keyboardFocusRequester.requestFocusLogged() }
@@ -1167,7 +1174,24 @@ fun StreamsScreen(
             LocalStreamPickerHeaderFocus provides StreamPickerHeaderFocus(headerFocus, openSortTick),
             LocalUsenetFormatSubject provides usenetFormatSubject,
         ) {
-        if (isPanel) {
+        if (fanart) {
+            com.nuvio.app.features.streams.fanart.FanartStreams(
+                groups = displayGroups,
+                uiState = uiState,
+                debridEnabled = debridSettings.canResolvePlayableLinks,
+                of = if (isEpisode) listOfNotNull("S$seasonNumber E$episodeNumber", episodeTitle?.takeIf { it.isNotBlank() }).joinToString(", ") else title,
+                // The episode's own still only once it was started: it can give the story away.
+                picture = com.nuvio.app.features.details.fanart.FanartDetailsRules.episodePicture(episodeThumbnail, background, poster, started = storedProgress != null),
+                runtimeMinutes = usenetFormatSubject.runtimeMinutes,
+                actions = streamRowActions,
+                covered = uiState.showDirectAutoPlayOverlay || libraryFolderPrompt != null || packSelectionPrompt != null,
+                resumePositionMs = effectiveResumePositionMs,
+                resumeProgressFraction = effectiveResumeProgressFraction,
+                onStreamSelected = tracedStreamSelection,
+                onRefresh = reloadStreams,
+                onBack = onBack,
+            )
+        } else if (isPanel) {
             PanelStreamsLayout(
                 isEpisode = isEpisode,
                 contentId = parentMetaId,
@@ -1295,7 +1319,10 @@ fun StreamsScreen(
             exit = fadeOut(animationSpec = tween(200)),
             modifier = Modifier.fillMaxSize(),
         ) {
-            Box(
+            if (fanart) com.nuvio.app.features.streams.fanart.FanartSourceWait(
+                title, uiState.overlayMessage ?: stringResource(Res.string.streams_finding_source),
+                com.nuvio.app.features.details.fanart.FanartDetailsRules.episodePicture(null, background, poster, started = false),
+            ) else Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.85f)),
@@ -2266,6 +2293,77 @@ private fun FilterChip(
 // Stream List
 // ---------------------------------------------------------------------------
 
+/** What the source list on the screen says to the voice control and to the phone: its sources, in the order they are drawn. */
+@Composable
+internal fun PublishSources(
+    streams: List<StreamItem>,
+    debridEnabled: Boolean,
+    loading: Boolean,
+    onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
+    resumePositionMs: Long?,
+    resumeProgressFraction: Float?,
+) {
+    // fork:voice-control - "source 3", "play the first one": the Nth stream in the order drawn (the
+    // order keyboard navigation walks), played as a click on it would be.
+    val voiceStreams = androidx.compose.runtime.rememberUpdatedState(streams)
+    val voiceSelect = androidx.compose.runtime.rememberUpdatedState(onStreamSelected)
+    val voiceResume = androidx.compose.runtime.rememberUpdatedState(resumePositionMs to resumeProgressFraction)
+    val voiceDebrid = androidx.compose.runtime.rememberUpdatedState(debridEnabled)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val target: (Int) -> String? = pick@{ number ->
+            val streams = voiceStreams.value
+            if (streams.isEmpty()) return@pick "No sources yet"
+            val stream = streams.getOrNull(number - 1)
+                ?: return@pick if (streams.size == 1) "There is only one source" else "There are ${streams.size} sources"
+            if (!stream.isSelectableForPlayback(voiceDebrid.value)) return@pick "Source $number can’t be played"
+            val (position, fraction) = voiceResume.value
+            voiceSelect.value(stream, position, fraction)
+            null
+        }
+        com.nuvio.app.features.voice.VoiceScreenTargets.sources = target
+        onDispose {
+            if (com.nuvio.app.features.voice.VoiceScreenTargets.sources === target) {
+                com.nuvio.app.features.voice.VoiceScreenTargets.sources = null
+            }
+        }
+    }
+
+    // fork:phone-remote sources - the same list, in the same order, for the phone to show and pick from (by place,
+    // through the voice hook above).
+    val remoteOwner = remember { Any() }
+    val remoteStreams = streams
+    val remoteLaunch by StreamPickerController.request.collectAsStateWithLifecycle()
+    LaunchedEffect(remoteStreams, debridEnabled, loading, remoteLaunch) {
+        val launch = remoteLaunch?.launch
+        val title = when {
+            launch == null -> "Sources"
+            launch.seasonNumber != null && launch.episodeNumber != null ->
+                "${launch.title} · S${launch.seasonNumber} E${launch.episodeNumber}"
+            else -> launch.title
+        }
+        com.nuvio.app.features.remote.RemoteSources.publish(
+            remoteOwner,
+            com.nuvio.app.features.remote.RemoteSourceList(
+                title = title,
+                loading = loading,
+                sources = remoteStreams.take(REMOTE_SOURCES_MAX).map { stream ->
+                    com.nuvio.app.features.remote.RemoteSource(
+                        name = stream.streamLabel,
+                        detail = (stream.description ?: stream.title)?.takeIf { it.isNotBlank() },
+                        addon = stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName,
+                        sizeBytes = stream.behaviorHints.videoSize ?: stream.debridCacheStatus?.cachedSize,
+                        instant = stream.isCachedDebridTorrentStream || stream.isDirectDebridStream,
+                        playable = stream.isSelectableForPlayback(debridEnabled),
+                    )
+                },
+            ),
+        )
+    }
+    androidx.compose.runtime.DisposableEffect(remoteOwner) {
+        onDispose { com.nuvio.app.features.remote.RemoteSources.clear(remoteOwner) }
+    }
+}
+
 @Composable
 internal fun StreamList(
     uiState: StreamsUiState,
@@ -2358,65 +2456,7 @@ internal fun StreamList(
     // sorted above it, and open near the bottom.
     KeepListAtTopWhileItemsArrive(listState, entries)
 
-    // fork:voice-control - "source 3", "play the first one": the Nth stream in the order drawn (the
-    // order keyboard navigation walks), played as a click on it would be.
-    val voiceStreams = androidx.compose.runtime.rememberUpdatedState(remember(filteredGroups) { orderedStreams(filteredGroups) })
-    val voiceSelect = androidx.compose.runtime.rememberUpdatedState(onStreamSelected)
-    val voiceResume = androidx.compose.runtime.rememberUpdatedState(resumePositionMs to resumeProgressFraction)
-    val voiceDebrid = androidx.compose.runtime.rememberUpdatedState(debridEnabled)
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        val target: (Int) -> String? = pick@{ number ->
-            val streams = voiceStreams.value
-            if (streams.isEmpty()) return@pick "No sources yet"
-            val stream = streams.getOrNull(number - 1)
-                ?: return@pick if (streams.size == 1) "There is only one source" else "There are ${streams.size} sources"
-            if (!stream.isSelectableForPlayback(voiceDebrid.value)) return@pick "Source $number can’t be played"
-            val (position, fraction) = voiceResume.value
-            voiceSelect.value(stream, position, fraction)
-            null
-        }
-        com.nuvio.app.features.voice.VoiceScreenTargets.sources = target
-        onDispose {
-            if (com.nuvio.app.features.voice.VoiceScreenTargets.sources === target) {
-                com.nuvio.app.features.voice.VoiceScreenTargets.sources = null
-            }
-        }
-    }
-
-    // fork:phone-remote sources - the same list, in the same order, for the phone to show and pick from (by place,
-    // through the voice hook above).
-    val remoteOwner = remember { Any() }
-    val remoteStreams = voiceStreams.value
-    val remoteLaunch by StreamPickerController.request.collectAsStateWithLifecycle()
-    LaunchedEffect(remoteStreams, debridEnabled, uiState.isAnyLoading, remoteLaunch) {
-        val launch = remoteLaunch?.launch
-        val title = when {
-            launch == null -> "Sources"
-            launch.seasonNumber != null && launch.episodeNumber != null ->
-                "${launch.title} · S${launch.seasonNumber} E${launch.episodeNumber}"
-            else -> launch.title
-        }
-        com.nuvio.app.features.remote.RemoteSources.publish(
-            remoteOwner,
-            com.nuvio.app.features.remote.RemoteSourceList(
-                title = title,
-                loading = uiState.isAnyLoading,
-                sources = remoteStreams.take(REMOTE_SOURCES_MAX).map { stream ->
-                    com.nuvio.app.features.remote.RemoteSource(
-                        name = stream.streamLabel,
-                        detail = (stream.description ?: stream.title)?.takeIf { it.isNotBlank() },
-                        addon = stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName,
-                        sizeBytes = stream.behaviorHints.videoSize ?: stream.debridCacheStatus?.cachedSize,
-                        instant = stream.isCachedDebridTorrentStream || stream.isDirectDebridStream,
-                        playable = stream.isSelectableForPlayback(debridEnabled),
-                    )
-                },
-            ),
-        )
-    }
-    androidx.compose.runtime.DisposableEffect(remoteOwner) {
-        onDispose { com.nuvio.app.features.remote.RemoteSources.clear(remoteOwner) }
-    }
+    PublishSources(remember(filteredGroups) { orderedStreams(filteredGroups) }, debridEnabled, uiState.isAnyLoading, onStreamSelected, resumePositionMs, resumeProgressFraction)
 
     val formatStreamSize = rememberStreamSizeLabelFormat()
     val streamCard: @Composable (StreamItem, Modifier) -> Unit = { stream, cardModifier ->

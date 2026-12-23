@@ -36,7 +36,7 @@ do not improve them, do not add settings for them, and do not make a new screen 
 | 3 | Search and Discover | Medium |
 | 4 | Settings | Medium |
 | 5 | Player controls and the pause screen | Medium |
-| 6 | The full details page and Sources | Large |
+| 6 | The full details page and Sources | done 23 Dec, not yet tried on the TV |
 | 7 | What to watch | Done 22 Dec |
 | 8 | Music and YouTube | done 23 Dec, not yet tried on the TV |
 | 9 | Dialogs, menus, top bar; remove the old looks' switches; review every screen | Medium |
@@ -87,10 +87,13 @@ layout (`DesktopHudLayout.Fanart`), so the other layouts stay.
 
 ## 6. The full details page and Sources
 
-- [ ] Done
+- [x] Done
 
 Seasons and episodes as the list with the episode's still as the art; cast, trailers and more like this as strips;
 Sources as the list with quality, size and language as facts.
+
+`features/details/fanart/` and `features/streams/fanart/`. Still to find a place before phase 10: marking a film watched, a
+random episode, badges, the recap, companies.
 
 ## 7. What to watch
 

@@ -107,6 +107,16 @@ title its own place, and the one in focus the middle of the screen.
 - A rest is three slashes that light up one after another until the singing starts.
 - Times are written with a point: `3.07`.
 
+### A title's full page and Sources
+
+- Places side by side, as Live TV: one line at the top (size 39), Left and Right between them, Up and Down in the list.
+- An episode's still is shown only once the episode was started; before that, the series' own picture.
+- The number in focus stands at the right, as tall as the list, in weight 200: it is a picture, not a word in focus.
+- Faces are slices that lean like the slash (113 over 1080). The open one stands beside the pink slash; on a person's page
+  it is alone at the left and the words are on the flat page.
+- What is compared is in columns, on every line (Sources: quality, size, sound, language). What is only about the one in
+  focus is at the foot. A source that cannot start now is at half strength and comes last.
+
 ## 7. Motion (`FanartMotion`)
 
 1. One curve for everything, `Ease`: quick away, long settle. 420 ms to move, 300 ms to fade, 700 ms for the art.
