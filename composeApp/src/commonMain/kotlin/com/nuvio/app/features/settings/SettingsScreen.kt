@@ -80,7 +80,6 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Theaters
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Explore
@@ -183,11 +182,8 @@ import com.nuvio.app.features.locallibrary.LocalLibraryRepository
 import com.nuvio.app.features.librarypvr.libraryDownloadsSection
 import com.nuvio.app.features.mdblist.MdbListSettings
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
-import com.nuvio.app.features.games.GameLibrarySettings
 import com.nuvio.app.features.screensaver.ScreensaverSettings
-import com.nuvio.app.features.games.GameLibrarySettingsRepository
 import com.nuvio.app.features.screensaver.ScreensaverSettingsRepository
-import com.nuvio.app.features.games.GameModeController
 import com.nuvio.app.features.qualicache.QualiCacheSettings
 import com.nuvio.app.features.qualicache.QualiCacheSettingsRepository
 import com.nuvio.app.features.posterservice.CustomPosterSettings
@@ -234,7 +230,6 @@ import nuvio.composeapp.generated.resources.compose_settings_page_account
 import nuvio.composeapp.generated.resources.compose_settings_page_addons
 import nuvio.composeapp.generated.resources.compose_settings_page_advanced
 import nuvio.composeapp.generated.resources.compose_settings_page_appearance
-import nuvio.composeapp.generated.resources.compose_settings_page_games
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
 import nuvio.composeapp.generated.resources.compose_settings_page_integrations
 import nuvio.composeapp.generated.resources.compose_settings_page_keyboard_shortcuts
@@ -455,13 +450,9 @@ fun SettingsScreen(
     } else {
         Modifier
     }
-    // Re-requested when game mode closes over Settings, not just on first composition: its library
-    // holds focus while it is up, and Compose leaves nothing focused once that focusable goes —
-    // which silently kills H and every other single-key shortcut until something is clicked.
     // The page's rows arrive over a few frames, so the request is retried until something inside has focus.
-    val gameModeActive by GameModeController.active.collectAsStateWithLifecycle()
-    LaunchedEffect(gameModeActive) {
-        if (!gameModeActive && isDesktop) {
+    LaunchedEffect(Unit) {
+        if (isDesktop) {
             repeat(SETTINGS_FOCUS_TRIES) { attempt ->
                 delay(if (attempt == 0) 32L else 60L)
                 if (settingsKeyboardRoot.hasFocus) return@LaunchedEffect
@@ -601,7 +592,6 @@ fun SettingsScreen(
                 MdbListSettingsRepository.ensureLoaded()
                 QualiCacheSettingsRepository.ensureLoaded()
                 CustomPosterSettingsRepository.ensureLoaded()
-                GameLibrarySettingsRepository.ensureLoaded()
                 ScreensaverSettingsRepository.ensureLoaded()
                 DebridSettingsRepository.ensureLoaded()
                 DiscordPresenceSettingsRepository.ensureLoaded()
@@ -624,7 +614,6 @@ fun SettingsScreen(
         val mdbListSettings by MdbListSettingsRepository.uiState.collectAsStateWithLifecycle()
         val qualiCacheSettings by QualiCacheSettingsRepository.uiState.collectAsStateWithLifecycle()
         val customPosterSettings by CustomPosterSettingsRepository.uiState.collectAsStateWithLifecycle()
-        val gameLibrarySettings by GameLibrarySettingsRepository.uiState.collectAsStateWithLifecycle()
         val screensaverSettings by ScreensaverSettingsRepository.uiState.collectAsStateWithLifecycle()
         val debridSettings by DebridSettingsRepository.uiState.collectAsStateWithLifecycle()
         val discordPresenceSettings by DiscordPresenceSettingsRepository.uiState.collectAsStateWithLifecycle()
@@ -833,7 +822,6 @@ fun SettingsScreen(
                     mdbListSettings = mdbListSettings,
                     qualiCacheSettings = qualiCacheSettings,
                     customPosterSettings = customPosterSettings,
-                    gameLibrarySettings = gameLibrarySettings,
                     screensaverSettings = screensaverSettings,
                     debridSettings = debridSettings,
                     discordPresenceSettings = discordPresenceSettings,
@@ -913,7 +901,6 @@ fun SettingsScreen(
                     mdbListSettings = mdbListSettings,
                     qualiCacheSettings = qualiCacheSettings,
                     customPosterSettings = customPosterSettings,
-                    gameLibrarySettings = gameLibrarySettings,
                     screensaverSettings = screensaverSettings,
                     debridSettings = debridSettings,
                     discordPresenceSettings = discordPresenceSettings,
@@ -1000,7 +987,6 @@ private fun MobileSettingsScreen(
     mdbListSettings: MdbListSettings,
     qualiCacheSettings: QualiCacheSettings,
     customPosterSettings: CustomPosterSettings,
-    gameLibrarySettings: GameLibrarySettings,
     screensaverSettings: ScreensaverSettings,
     debridSettings: DebridSettings,
     discordPresenceSettings: DiscordPresenceSettings,
@@ -1196,7 +1182,6 @@ private fun MobileSettingsScreen(
                             onDiscoverClick = { onPageChange(SettingsPage.Discover) },
                             onStreamsClick = { onPageChange(SettingsPage.Streams) },
                             onLocalLibraryClick = { onPageChange(SettingsPage.LocalLibrary) },
-                            onGamesClick = { onPageChange(SettingsPage.Games) },
                             onIptvClick = { onPageChange(SettingsPage.Iptv) },
                             onAutoDownloadsClick = { onPageChange(SettingsPage.AutoDownloads) },
                             onAppearanceClick = { onPageChange(SettingsPage.Appearance) },
@@ -1413,10 +1398,6 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     settings = customPosterSettings,
                 )
-                SettingsPage.Games -> gamesSettingsContent(
-                    isTablet = false,
-                    settings = gameLibrarySettings,
-                )
                 SettingsPage.Iptv -> iptvSettingsContent(isTablet = false)
                 SettingsPage.Screensaver -> screensaverSettingsContent(
                     isTablet = false,
@@ -1569,7 +1550,6 @@ private fun TabletSettingsScreen(
     mdbListSettings: MdbListSettings,
     qualiCacheSettings: QualiCacheSettings,
     customPosterSettings: CustomPosterSettings,
-    gameLibrarySettings: GameLibrarySettings,
     screensaverSettings: ScreensaverSettings,
     debridSettings: DebridSettings,
     discordPresenceSettings: DiscordPresenceSettings,
@@ -2130,7 +2110,6 @@ private fun TabletSettingsScreen(
                                 onDiscoverClick = { openInlinePage(SettingsPage.Discover) },
                                 onStreamsClick = { openInlinePage(SettingsPage.Streams) },
                                 onLocalLibraryClick = { openInlinePage(SettingsPage.LocalLibrary) },
-                                onGamesClick = { openInlinePage(SettingsPage.Games) },
                                 onIptvClick = { openInlinePage(SettingsPage.Iptv) },
                                 onAutoDownloadsClick = { openInlinePage(SettingsPage.AutoDownloads) },
                                 onAppearanceClick = { openInlinePage(SettingsPage.Appearance) },
@@ -2424,10 +2403,6 @@ private fun TabletSettingsScreen(
                         isTablet = true,
                         settings = customPosterSettings,
                     )
-                    SettingsPage.Games -> gamesSettingsContent(
-                        isTablet = true,
-                        settings = gameLibrarySettings,
-                    )
                     SettingsPage.Iptv -> iptvSettingsContent(isTablet = true)
                     SettingsPage.Screensaver -> screensaverSettingsContent(
                         isTablet = true,
@@ -2693,12 +2668,6 @@ private fun desktopSettingsSidebarDefaultItems(): List<DesktopSettingsSidebarIte
         group = DesktopSettingsGroup.MoreToWatch,
     ),
     DesktopSettingsSidebarItem(
-        label = stringResource(Res.string.compose_settings_page_games),
-        icon = Icons.Rounded.SportsEsports,
-        page = SettingsPage.Games,
-        group = DesktopSettingsGroup.MoreToWatch,
-    ),
-    DesktopSettingsSidebarItem(
         label = stringResource(Res.string.compose_settings_page_account),
         icon = Icons.Rounded.AccountCircle,
         page = SettingsPage.Account,
@@ -2749,7 +2718,6 @@ private fun SettingsPage.desktopSidebarPage(): SettingsPage = when (this) {
     SettingsPage.MediaServers -> SettingsPage.MediaServers
     SettingsPage.MediaServer -> SettingsPage.MediaServers
     SettingsPage.Usenet -> SettingsPage.Usenet
-    SettingsPage.Games -> SettingsPage.Games
     SettingsPage.Iptv -> SettingsPage.Iptv
     SettingsPage.AutoDownloads -> SettingsPage.AutoDownloads
     SettingsPage.Downloads -> SettingsPage.AutoDownloads
@@ -3303,11 +3271,6 @@ private fun DesktopSettingsRootNavigation(
                         onClick = request(entry),
                         contentDescription = "What to watch",
                         imageVector = Icons.Rounded.AutoAwesome,
-                    )
-                    com.nuvio.app.features.navbar.NavBarEntry.Games -> DesktopSettingsNavIcon(
-                        onClick = request(entry),
-                        contentDescription = "Games",
-                        imageVector = Icons.Rounded.SportsEsports,
                     )
                 }
             }

@@ -37,6 +37,11 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## Games removed (Dec 23)
+
+- [ ] (must) After the update Nuvio starts, and there is no Games in the navigation, the panel ring, Settings or the Keys page
+- [ ] G does nothing on Home; Up from the list still reaches the top bar, and Back works as before
+
 ## New look: Pick for me in Live TV (Dec 23)
 
 - [ ] (must) Live TV, Groups, Pick for me: each way says its answer beside it, and the picture changes with it; Back returns to the groups
@@ -93,7 +98,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] (must) Settings, Sources, Integrations, Keys: the keys you had are all there as Saved, and films still have pictures and scores
 - [ ] (must) Home, Films, Live TV, Music and the player all open in the new look after the update
 - [ ] Home Layout has two short parts, The look and What is in the rows, then Continue watching and the catalogs
-- [ ] On a page that needs a key (TMDB, Lights, Games) the key's row opens Keys on that key, and Back returns
+- [ ] On a page that needs a key (TMDB, Lights) the key's row opens Keys on that key, and Back returns
 - [ ] Type a key once in Keys: AIOMetadata and AIOStreams restart by themselves and still answer
 - [ ] There is no Random Play row or page; Settings, Playback, What to watch has the bedtime and the rest
 
@@ -1219,7 +1224,7 @@ Still worth Nick trying on the TV, highest priority first. Move up to 15 at a ti
 - [ ] No two different channels have been merged into one row; if any have, say which names _(from Live TV: On Now (Nov 13); p2: Wrong merges depend on real playlist names)_
 - [ ] Channel up/down in the player steps through merged channels (BBC One, then BBC Two), not through the copies of one _(from Live TV: On Now (Nov 13); p2: Channel up/down in player with remote)_
 - [ ] Re-check (Jamiroquai): a year line above the rows runs 1992 to 2017 to scale, a tick for each of the 8 studio albums, a dot per point, the decades marked, and the 2010 to 2017 gap dashed with "7-year break" over it _(from Artist page and Previously on (Nov 10); p2: Re-check of Story years on real Jamiroquai data)_
-- [ ] Set something different in two profiles (Settings, Gamepad dead zone; Games, backdrop style; Playback, anime filler badges), then switch profile from the profile picker: each profile shows its own values straight away, without restarting Nuvio _(from Profiles and the phone app (Nov 10); p2: Profile switch applying settings live, not testable here)_
+- [ ] Set something different in two profiles (Settings, Gamepad dead zone; Playback, anime filler badges), then switch profile from the profile picker: each profile shows its own values straight away, without restarting Nuvio _(from Profiles and the phone app (Nov 10); p2: Profile switch applying settings live, not testable here)_
 - [ ] Three Questions: the first question is always "A film, or a show?"; Left and Right answer at once, Down means "Either is fine", Back goes back a question _(from Tonight picker (phases 0 and 1, Nov 10); p2: Three Questions arrow keys answer; remote input)_
 - [ ] A "What to watch" button (sparkle icon) sits beside Search in the top bar and the sidebar; it opens the Tonight launcher over Home, Library or Discover (from Music or Live TV it goes to Home first) _(from Tonight picker: the What to watch button and a way out (Nov 10 evening); p2: What to watch button across tabs, focus and nav)_
 - [ ] Phone remote: a "What to watch?" button above the pad on the Remote tab opens Tonight on the TV, and the phone switches to the Tonight mirror _(from Tonight picker: the What to watch button and a way out (Nov 10 evening); p2: Phone button opens Tonight on TV and mirror)_

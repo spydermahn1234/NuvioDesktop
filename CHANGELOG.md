@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Games Is Gone** - the game library, its page in Settings, its entry in the navigation, its G key and the SteamGridDB key are removed. Your games and their files are not touched, and the list Nuvio kept of them stays on disk unused. On a controller, right stick down now jumps to the end of a list. Not yet tried.
+
 - **The New Look: Pick For Me In Live TV** - the ways to choose are a list over full-screen fan-art, and each says its answer already: "Tonight / Dust Road at 20:00, then 2 more". One thing, Three things, Tonight, Starting soon, I have time, Films, Sport, Matches, Earlier today, Following, Just ask, and Your week with Brakes on. OK watches what is on, changes to what is still to come, or plays what is over from its start; holding OK opens the programme's page. Tonight says yes to the whole evening at once. A match offers its other channels. The six extra views (Map, For you now, River, Picture wall, Tonight grid, Dial) are not carried over: the guide does their work. A channel's page has Your 40 and Hide this channel. Not yet tried.
 
 - **The New Look: All The Details In Music** - the last pages of Music in the fan-art look. An album has seven words: Record (its notes, in full or in your own words, and its other editions), Songs (the story of each, its other versions), You (what you played and what is left), Cut to fit (the album in the time you have, for a mood), Sound (its songs on a map from calm to energetic, warm to bright, with a way through it), Lineage (the records before and after it) and People (who made it, and what else of theirs you have). An artist has About, Songs, Records, Career and Similar. A record you don't have is grey, and OK looks for it. Long texts open on a page of their own. Not yet tried.

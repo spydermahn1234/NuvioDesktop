@@ -1436,10 +1436,7 @@ fun main(args: Array<String>) {
                                 AppShortcutAction.OpenLiveTv,
                                 AppShortcutAction.OpenMusic,
                                 AppShortcutAction.OpenYouTube,
-                                AppShortcutAction.OpenSettings,
-                                // Routed through App so it inherits the same guard the other
-                                // navigation shortcuts get: nothing fires while the player is up.
-                                AppShortcutAction.ToggleGameMode -> {
+                                AppShortcutAction.OpenSettings -> {
                                     AppShortcutBridge.emit(action)
                                     true
                                 }
@@ -1449,7 +1446,7 @@ fun main(args: Array<String>) {
                                 }
                                 AppShortcutAction.OpenPanelRing ->
                                     com.nuvio.app.features.panelring.PanelRingInput.openFromKeyboard()
-                                // Refused over the player and game mode (ShowcaseController.setBlocked).
+                                // Refused over the player (ShowcaseController.setBlocked).
                                 AppShortcutAction.StartShowcase ->
                                     com.nuvio.app.features.showcase.ShowcaseController.start(
                                         com.nuvio.app.features.showcase.ShowcaseController.Trigger.Manual,

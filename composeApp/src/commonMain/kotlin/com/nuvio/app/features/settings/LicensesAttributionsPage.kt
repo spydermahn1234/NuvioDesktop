@@ -85,7 +85,6 @@ private const val LrclibUrl = "https://lrclib.net"
 private const val MusicBrainzUrl = "https://musicbrainz.org"
 private const val TheAudioDbUrl = "https://www.theaudiodb.com"
 private const val FanartTvUrl = "https://fanart.tv"
-private const val IgdbUrl = "https://www.igdb.com"
 private const val AniListUrl = "https://anilist.co"
 private const val AniSkipUrl = "https://aniskip.com"
 
@@ -662,15 +661,6 @@ private fun attributionItems(): List<AttributionItem> = listOf(
         logoRes = Res.drawable.attribution_fanart,
         logoText = "fanart",
         link = FanartTvUrl,
-    ),
-    AttributionItem(
-        searchKey = "games-attribution",
-        titleRes = Res.string.settings_licenses_attributions_games_title,
-        bodyRes = Res.string.settings_licenses_attributions_games_body,
-        logo = null,
-        logoRes = Res.drawable.attribution_igdb,
-        logoText = "IGDB",
-        link = IgdbUrl,
     ),
     AttributionItem(
         searchKey = "anilist-attribution",

@@ -84,7 +84,6 @@ internal data class FirstRunWizardDraft(
     val liveTvPanel: Boolean = false,
     val youTubePanel: Boolean = false,
     val musicPanel: Boolean = true,
-    val gamesPanel: Boolean = false,
 )
 
 internal data class FirstRunWizardUiState(

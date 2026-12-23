@@ -1,7 +1,6 @@
 package com.nuvio.app.features.profiles
 
 import com.nuvio.app.features.details.filler.AnimeFillerSettings
-import com.nuvio.app.features.games.GameLibrarySettingsRepository
 import com.nuvio.app.features.input.gamepadSettingsProfileChanged
 import com.nuvio.app.features.qualicache.QualiCacheSettingsRepository
 
@@ -11,7 +10,6 @@ import com.nuvio.app.features.qualicache.QualiCacheSettingsRepository
 
 /** Reloads these settings for the profile just switched to. Called once from ProfileRepository.selectProfile. */
 internal fun reloadForkProfileSettings() {
-    GameLibrarySettingsRepository.onProfileChanged()
     QualiCacheSettingsRepository.onProfileChanged()
     AnimeFillerSettings.onProfileChanged()
     gamepadSettingsProfileChanged()

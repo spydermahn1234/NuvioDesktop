@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * the floating top bar and the Settings screen's bar, set in Settings > Appearance > Navigation order.
  *
  * Films and series come first by default (Library before Live TV), the other video after them, then
- * Music, then Games, which does not play inside Nuvio at all. Profile / Settings always closes the bar.
+ * Music. Profile / Settings always closes the bar.
  */
 
 /** A navigation entry that can be moved. [key] is what is stored. */
@@ -33,7 +33,6 @@ enum class NavBarEntry(val key: String, val label: String) {
     LiveTv("livetv", "Live TV"),
     YouTube("youtube", "YouTube"),
     Music("music", "Music"),
-    Games("games", "Games"),
 }
 
 internal val DEFAULT_NAV_BAR_ORDER = listOf(
@@ -45,15 +44,12 @@ internal val DEFAULT_NAV_BAR_ORDER = listOf(
     NavBarEntry.LiveTv,
     NavBarEntry.YouTube,
     NavBarEntry.Music,
-    NavBarEntry.Games,
 )
 
 internal expect object NavBarLayoutStorage {
     /** The order as comma-separated keys; null when never changed. */
     fun loadOrder(): String?
     fun saveOrder(value: String?)
-    fun loadGamesInNav(): Boolean?
-    fun saveGamesInNav(value: Boolean)
     fun loadTonightInNav(): Boolean?
     fun saveTonightInNav(value: Boolean)
 }
@@ -82,17 +78,6 @@ object NavBarLayoutRepository {
         NavBarLayoutStorage.saveOrder(null)
     }
 
-    private val _gamesInNav by lazy { MutableStateFlow(NavBarLayoutStorage.loadGamesInNav() ?: false) }
-
-    /** Settings > Games > Show in navigation: an entry that opens game mode. Off unless switched on. */
-    val gamesInNav: StateFlow<Boolean>
-        get() = _gamesInNav.asStateFlow()
-
-    fun setGamesInNav(enabled: Boolean) {
-        NavBarLayoutStorage.saveGamesInNav(enabled)
-        _gamesInNav.value = enabled
-    }
-
     private val _tonightInNav by lazy { MutableStateFlow(NavBarLayoutStorage.loadTonightInNav() ?: true) }
 
     /** fork:tonight - the "What to watch" entry (Navigation order, or Random play's Tonight section). On by default. */
@@ -106,8 +91,8 @@ object NavBarLayoutRepository {
 }
 
 /**
- * A stored order: unknown keys dropped, and any entry it does not name (one added since it was saved,
- * Games for an order kept from before it existed) put back in its default place, after the entry that
+ * A stored order: unknown keys dropped, and any entry it does not name (one added since it was saved)
+ * put back in its default place, after the entry that
  * comes before it by default.
  */
 internal fun parseNavBarOrder(stored: String?): List<NavBarEntry> {
@@ -139,7 +124,6 @@ fun navBarSlotWidth(slotCount: Int): Dp {
 fun rememberNavBarEntries(): List<NavBarEntry> {
     val order by remember { NavBarLayoutRepository.order }.collectAsStateWithLifecycle()
     val discover by remember { ThemeSettingsRepository.desktopDiscoverTabVisible }.collectAsStateWithLifecycle()
-    val games by remember { NavBarLayoutRepository.gamesInNav }.collectAsStateWithLifecycle()
     val tonight by remember { NavBarLayoutRepository.tonightInNav }.collectAsStateWithLifecycle()
     val liveTv = com.nuvio.app.features.iptv.rememberLiveTvTabVisible()
     val youTube = com.nuvio.app.features.youtube.rememberYouTubeTabVisible()
@@ -150,7 +134,6 @@ fun rememberNavBarEntries(): List<NavBarEntry> {
             NavBarEntry.LiveTv -> liveTv
             NavBarEntry.YouTube -> youTube
             NavBarEntry.Music -> music
-            NavBarEntry.Games -> games
             NavBarEntry.Tonight -> tonight
             NavBarEntry.Home, NavBarEntry.Search, NavBarEntry.Library -> true
         }

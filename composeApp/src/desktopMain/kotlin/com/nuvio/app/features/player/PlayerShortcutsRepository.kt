@@ -172,7 +172,6 @@ object AppShortcutsRepository {
         AppShortcutAction.ToggleTrailer to KeyEvent.VK_T,
         AppShortcutAction.ToggleTrailerMute to KeyEvent.VK_M,
         AppShortcutAction.TogglePeoplePanel to KeyEvent.VK_P,
-        AppShortcutAction.ToggleGameMode to KeyEvent.VK_G,
         AppShortcutAction.ToggleFullscreen to KeyEvent.VK_F11,
         AppShortcutAction.SelectFocused to KeyEvent.VK_ENTER,
         AppShortcutAction.GoBack to KeyEvent.VK_BACK_SPACE,

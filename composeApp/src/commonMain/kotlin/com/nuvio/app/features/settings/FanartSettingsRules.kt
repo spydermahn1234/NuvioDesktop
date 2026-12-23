@@ -90,7 +90,6 @@ internal object FanartSettingsRules {
         SettingsPage.Screensaver -> "What shows when nobody presses a key"
         SettingsPage.Iptv -> "Playlists, the guide, reminders and scores"
         SettingsPage.Music -> "The library, lyrics, records and your year"
-        SettingsPage.Games -> "Your game library"
         SettingsPage.Account -> "Profiles and sync"
         SettingsPage.WatchParty -> "Watch together, each at home"
         SettingsPage.Advanced -> "Cache, logs and tests"

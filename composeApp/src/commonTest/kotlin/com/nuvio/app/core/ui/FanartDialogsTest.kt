@@ -19,7 +19,7 @@ class FanartDialogsTest {
     @Test
     fun `the bar's words get smaller when there are many`() {
         val few = listOf("Home", "Library", "Live TV", "Settings")
-        val all = listOf("Home", "Search", "What to watch", "Discover", "Library", "Live TV", "YouTube", "Music", "Games", "Settings")
+        val all = listOf("Home", "Search", "What to watch", "Discover", "Library", "Live TV", "YouTube", "Music", "Settings")
         assertEquals(37, fanartBarSize(few))
         assertTrue(fanartBarSize(all) in 26..32)
         assertEquals(37, fanartBarSize(emptyList()))

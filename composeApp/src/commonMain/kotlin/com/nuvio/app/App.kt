@@ -64,7 +64,6 @@ import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.MusicNote // fork:music
 import androidx.compose.material.icons.rounded.SmartDisplay // fork:youtube-mode
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -272,8 +271,6 @@ import com.nuvio.app.features.home.encodeForRoute
 import com.nuvio.app.features.home.components.heroDiscoveryAwardLabel
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.HomeScreen
-import com.nuvio.app.features.games.GameModeController
-import com.nuvio.app.features.games.GameModeScreen
 import com.nuvio.app.features.home.components.HomeHeroTrailerGate
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeRepository
@@ -1754,12 +1751,6 @@ private fun MainAppContent(
                     com.nuvio.app.features.music.year.YearStory.close()
                     return@collect
                 }
-                // Back leaves game mode rather than navigating the app hidden behind it. Read
-                // straight off the flow: this collector is not re-keyed on the toggle.
-                if (GameModeController.active.value) {
-                    GameModeController.setActive(false)
-                    return@collect
-                }
                 // A poster's long-press sheet closes first, rather than the page behind it going back.
                 if (PosterZoomOverlayCoordinator.requestClose()) return@collect
                 // fork:youtube-mini-player - over the tab the mini player draws, Back steps back inside the
@@ -1874,7 +1865,6 @@ private fun MainAppContent(
                 selectedTab = AppScreenTab.Settings
             }
         }
-        val gameModeActive by GameModeController.active.collectAsStateWithLifecycle()
         var showLibraryListPicker by remember { mutableStateOf(false) }
         var pickerItem by remember { mutableStateOf<LibraryItem?>(null) }
         var pickerTitle by remember { mutableStateOf("") }
@@ -1925,16 +1915,10 @@ private fun MainAppContent(
      * now at the top, so it looked as if another line had been clicked.
      */
     fun handleRootTabClick(tab: AppScreenTab, focusSearchBox: Boolean = true) {
-        // fork:tonight - choosing any panel (bar, sidebar, panel ring, a hotkey) leaves the picker, as it leaves game
-        // mode. It used to stay open under the next tab, so it looked impossible to leave except by its own X
+        // fork:tonight - choosing any panel (bar, sidebar, panel ring, a hotkey) leaves the picker.
+        // It used to stay open under the next tab, so it looked impossible to leave except by its own X
         // (2026-11-15). "What to watch" opens it again after this runs.
         com.nuvio.app.features.tonight.TonightController.close()
-        // Game mode is a panel like the others (2026-11-15): choosing any panel leaves it. The tab under it is the
-        // one the user left, so choosing that one just closes game mode rather than also scrolling it to the top.
-        if (GameModeController.active.value) {
-            GameModeController.setActive(false)
-            if (tab == selectedTab && tab != AppScreenTab.Search) return
-        }
         // Discover is hidden from the navigation: nothing may select it, or the bar would show no
         // active tab and leave no way back.
         if (tab == AppScreenTab.Discover && !discoverTabVisible) return
@@ -2067,15 +2051,6 @@ private fun MainAppContent(
                 com.nuvio.app.features.navbar.NavBarEntry.LiveTv -> latestRootTabClick.value(AppScreenTab.LiveTv)
                 com.nuvio.app.features.navbar.NavBarEntry.YouTube -> latestRootTabClick.value(AppScreenTab.YouTube)
                 com.nuvio.app.features.navbar.NavBarEntry.Music -> latestRootTabClick.value(AppScreenTab.Music)
-                com.nuvio.app.features.navbar.NavBarEntry.Games -> {
-                    navController.navigate(TabsRoute) {
-                        popUpTo<TabsRoute> { inclusive = false }
-                        launchSingleTop = true
-                    }
-                    searchOverlayActive = false
-                    com.nuvio.app.features.tonight.TonightController.close()
-                    com.nuvio.app.features.games.GameModeController.setActive(true)
-                }
                 // fork:tonight - opens over Home, Library or Discover; from any other tab it goes to Home first.
                 com.nuvio.app.features.navbar.NavBarEntry.Tonight -> {
                     // A second press of "What to watch" closes it, like the other panels' entries switch away.
@@ -2083,7 +2058,6 @@ private fun MainAppContent(
                         com.nuvio.app.features.tonight.TonightController.close()
                         return@collect
                     }
-                    GameModeController.setActive(false)
                     if (selectedTab != AppScreenTab.Home && selectedTab != AppScreenTab.Library && selectedTab != AppScreenTab.Discover) {
                         latestRootTabClick.value(AppScreenTab.Home)
                     }
@@ -2340,11 +2314,6 @@ private fun MainAppContent(
                     latestRootTabClick.value(target)
                 }
                 AppShortcutAction.OpenCalendar -> navController.navigateIfResumed(CalendarRoute)
-                AppShortcutAction.ToggleGameMode -> if (GameModeController.active.value) {
-                    GameModeController.setActive(false)
-                } else {
-                    com.nuvio.app.features.navbar.NavBarNavigation.request(com.nuvio.app.features.navbar.NavBarEntry.Games)
-                }
                 else -> Unit
             }
         }
@@ -2390,17 +2359,17 @@ private fun MainAppContent(
     }.collectAsStateWithLifecycle(initialValue = false)
     // Showcase draws its own trailer over everything; Home's must not play under it.
     val showcaseActive by com.nuvio.app.features.showcase.ShowcaseController.active.collectAsStateWithLifecycle()
-    // Showcase never starts over the player (or its picture-in-picture box), game mode or the launch overlay.
+    // Showcase never starts over the player (or its picture-in-picture box) or the launch overlay.
     // Nor over a window of the app's own (the source picker, a playlist, the panel ring, the search box).
-    LaunchedEffect(currentBackStackEntry, hostedPlayer, gameModeActive, startupOverlayVisible, streamPickerOpen, playlistWindowOpen, panelRingOpen, searchOverlayActive) {
+    LaunchedEffect(currentBackStackEntry, hostedPlayer, startupOverlayVisible, streamPickerOpen, playlistWindowOpen, panelRingOpen, searchOverlayActive) {
         com.nuvio.app.features.showcase.ShowcaseController.setBlocked(
             navController.currentDestination?.hasRoute<PlayerRoute>() == true || hostedPlayer != null ||
-                gameModeActive || startupOverlayVisible != null ||
+                startupOverlayVisible != null ||
                 streamPickerOpen || playlistWindowOpen || panelRingOpen || searchOverlayActive,
         )
     }
     // Showcase's own box holds keyboard focus while it is up, and Compose drops focus entirely when it
-    // goes (as with game mode below): hand it back to the tab content, unless it opened a title's details.
+    // goes: hand it back to the tab content, unless it opened a title's details.
     var showcaseWasActive by remember { mutableStateOf(showcaseActive) }
     LaunchedEffect(showcaseActive) {
         if (showcaseWasActive && !showcaseActive &&
@@ -2411,7 +2380,7 @@ private fun MainAppContent(
         }
         showcaseWasActive = showcaseActive
     }
-    LaunchedEffect(selectedTab, currentBackStackEntry, gameModeActive, startupOverlayVisible, streamPickerOpen, playlistWindowOpen, panelRingOpen, searchOverlayActive, showcaseActive) {
+    LaunchedEffect(selectedTab, currentBackStackEntry, startupOverlayVisible, streamPickerOpen, playlistWindowOpen, panelRingOpen, searchOverlayActive, showcaseActive) {
         val onTabsWithHomeStyleTab = (
             selectedTab == AppScreenTab.Home ||
                 selectedTab == AppScreenTab.Search ||
@@ -2420,30 +2389,15 @@ private fun MainAppContent(
             ) &&
             navController.currentDestination?.hasRoute<TabsRoute>() == true
         val onFolderDetail = navController.currentDestination?.hasRoute<FolderDetailRoute>() == true
-        // Game mode covers the home screen, and the desktop trailer surface is a native canvas
-        // that would paint straight over it — so the hero must count as "not home" while it is up.
         // The search box open over the page counts as leaving it too: a trailer that started (and went full screen)
         // while someone was still typing or picking a suggestion took the page from under the box (a Dec 2026 report).
         // The Search tab's own results keep their trailers (Settings: trailers in search).
-        val nothingOver = !gameModeActive && startupOverlayVisible == null &&
+        val nothingOver = startupOverlayVisible == null &&
             !streamPickerOpen && !playlistWindowOpen && !panelRingOpen && !searchOverlayActive && !showcaseActive
         HomeHeroTrailerGate.setHomeActive(
             active = (onTabsWithHomeStyleTab || onFolderDetail) && nothingOver,
             catalogActive = navController.currentDestination?.hasRoute<CatalogRoute>() == true && nothingOver,
         )
-    }
-
-    // Game mode's library takes keyboard focus while it is up, and Compose drops focus entirely
-    // when that focusable is removed on exit: with no focused node, key events never reach the
-    // window-level shortcut handler, so G (and every other global shortcut) is dead until
-    // something focusable is clicked. Hand focus back to the tab content the way a returning
-    // route does.
-    var gameModeWasActive by remember { mutableStateOf(gameModeActive) }
-    LaunchedEffect(gameModeActive) {
-        if (gameModeWasActive && !gameModeActive) {
-            navigateToContentCount++
-        }
-        gameModeWasActive = gameModeActive
     }
 
     DisposableEffect(
@@ -4972,32 +4926,6 @@ private fun MainAppContent(
                                         )
                                     }
 
-                                    // Game mode: a panel in the tabs like the others, under the navbar and sidebar (it
-                                        // used to cover the whole window, bar included, so the only way out was G). The
-                                        // tab under it stays composed, so leaving lands on the row the user left. The
-                                        // wrapper takes the clicks that would otherwise fall through to that tab.
-                                    if (gameModeActive) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(MaterialTheme.colorScheme.background)
-                                                .clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = null,
-                                                    onClick = {},
-                                                ),
-                                        ) {
-                                            // Full height: its backdrop runs up behind the navbar like Home's hero.
-                                            GameModeScreen(
-                                                onExit = { GameModeController.setActive(false) },
-                                                onOpenSettings = {
-                                                    requestedSettingsPageName = "Games"
-                                                    handleRootTabClick(AppScreenTab.Settings)
-                                                },
-                                            )
-                                        }
-                                    }
-
                                     if (showDesktopSidebar) {
                                         DesktopHoverSidebar(
                                             selectedTab = selectedTab,
@@ -5015,7 +4943,7 @@ private fun MainAppContent(
                                         }.distinctUntilChanged()
                                     }.collectAsStateWithLifecycle(initialValue = false)
                                     if (
-                                        (useFloatingTopBar && (selectedTab != AppScreenTab.Settings || gameModeActive)) ||
+                                        (useFloatingTopBar && selectedTab != AppScreenTab.Settings) ||
                                         selectedTab == AppScreenTab.Search ||
                                         searchOverlayActive
                                     ) {
@@ -7439,7 +7367,6 @@ private fun DesktopHoverSidebar(
     onAddProfileRequested: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val gameModeOn = GameModeController.active.collectAsStateWithLifecycle().value
     val tokens = MaterialTheme.nuvio
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
@@ -7537,7 +7464,7 @@ private fun DesktopHoverSidebar(
                         when (entry) {
                             com.nuvio.app.features.navbar.NavBarEntry.Home -> DesktopSidebarItem(
                                 label = stringResource(Res.string.compose_nav_home),
-                                selected = !gameModeOn && selectedTab == AppScreenTab.Home,
+                                selected = selectedTab == AppScreenTab.Home,
                                 expanded = false,
                                 onClick = { selectTab(AppScreenTab.Home) },
                             ) { color ->
@@ -7550,7 +7477,7 @@ private fun DesktopHoverSidebar(
                             }
                             com.nuvio.app.features.navbar.NavBarEntry.Search -> DesktopSidebarItem(
                                 label = stringResource(Res.string.compose_nav_search),
-                                selected = !gameModeOn && selectedTab == AppScreenTab.Search,
+                                selected = selectedTab == AppScreenTab.Search,
                                 expanded = false,
                                 onClick = { selectTab(AppScreenTab.Search) },
                             ) { color ->
@@ -7563,7 +7490,7 @@ private fun DesktopHoverSidebar(
                             }
                             com.nuvio.app.features.navbar.NavBarEntry.Discover -> DesktopSidebarItem(
                                 label = stringResource(Res.string.compose_nav_discover),
-                                selected = !gameModeOn && selectedTab == AppScreenTab.Discover,
+                                selected = selectedTab == AppScreenTab.Discover,
                                 expanded = false,
                                 onClick = { selectTab(AppScreenTab.Discover) },
                             ) { color ->
@@ -7576,7 +7503,7 @@ private fun DesktopHoverSidebar(
                             }
                             com.nuvio.app.features.navbar.NavBarEntry.LiveTv -> DesktopSidebarItem(
                                 label = stringResource(Res.string.iptv_settings_page),
-                                selected = !gameModeOn && selectedTab == AppScreenTab.LiveTv,
+                                selected = selectedTab == AppScreenTab.LiveTv,
                                 expanded = false,
                                 onClick = { selectTab(AppScreenTab.LiveTv) },
                             ) { color ->
@@ -7591,7 +7518,7 @@ private fun DesktopHoverSidebar(
                                 LibraryNavigationContextMenu(modifier = Modifier.fillMaxWidth()) { contextModifier ->
                                     DesktopSidebarItem(
                                         label = stringResource(Res.string.compose_nav_library),
-                                        selected = !gameModeOn && selectedTab == AppScreenTab.Library,
+                                        selected = selectedTab == AppScreenTab.Library,
                                         expanded = false,
                                         onClick = { selectTab(AppScreenTab.Library) },
                                         modifier = contextModifier,
@@ -7606,7 +7533,7 @@ private fun DesktopHoverSidebar(
                                 }
                             com.nuvio.app.features.navbar.NavBarEntry.YouTube -> DesktopSidebarItem( // fork:youtube-mode
                                 label = "YouTube",
-                                selected = !gameModeOn && selectedTab == AppScreenTab.YouTube,
+                                selected = selectedTab == AppScreenTab.YouTube,
                                 expanded = false,
                                 onClick = { selectTab(AppScreenTab.YouTube) },
                             ) { color ->
@@ -7619,7 +7546,7 @@ private fun DesktopHoverSidebar(
                             }
                             com.nuvio.app.features.navbar.NavBarEntry.Music -> DesktopSidebarItem( // fork:music
                                 label = "Music",
-                                selected = !gameModeOn && selectedTab == AppScreenTab.Music,
+                                selected = selectedTab == AppScreenTab.Music,
                                 expanded = false,
                                 onClick = { selectTab(AppScreenTab.Music) },
                             ) { color ->
@@ -7632,7 +7559,7 @@ private fun DesktopHoverSidebar(
                             }
                             com.nuvio.app.features.navbar.NavBarEntry.Tonight -> DesktopSidebarItem( // fork:tonight
                                 label = "What to watch",
-                                selected = !gameModeOn && com.nuvio.app.features.tonight.TonightController.open.collectAsStateWithLifecycle().value,
+                                selected = com.nuvio.app.features.tonight.TonightController.open.collectAsStateWithLifecycle().value,
                                 expanded = false,
                                 onClick = { com.nuvio.app.features.navbar.NavBarNavigation.request(entry) },
                             ) { color ->
@@ -7643,26 +7570,12 @@ private fun DesktopHoverSidebar(
                                     tint = color,
                                 )
                             }
-                            // Not a tab: game mode opens over the app (GameModeController).
-                            com.nuvio.app.features.navbar.NavBarEntry.Games -> DesktopSidebarItem(
-                                label = "Games",
-                                selected = gameModeOn,
-                                expanded = false,
-                                onClick = { com.nuvio.app.features.navbar.NavBarNavigation.request(com.nuvio.app.features.navbar.NavBarEntry.Games) },
-                            ) { color ->
-                                Icon(
-                                    imageVector = Icons.Rounded.SportsEsports,
-                                    contentDescription = "Games",
-                                    modifier = Modifier.size(DesktopSidebarIconSize),
-                                    tint = color,
-                                )
-                            }
                         }
                     }
                 }
                 DesktopSidebarItem(
                     label = stringResource(Res.string.compose_settings_page_root),
-                    selected = !gameModeOn && selectedTab == AppScreenTab.Settings,
+                    selected = selectedTab == AppScreenTab.Settings,
                     expanded = false,
                     onClick = { selectTab(AppScreenTab.Settings) },
                 ) { color ->
@@ -7968,7 +7881,6 @@ private fun TabletFloatingTopBar(
     /** fork:navbar-search - what the box searches: the media search, or the open tab's own. */
     searchScope: BarSearchScope = BarSearchScope.Media,
 ) {
-    val gameModeOn = GameModeController.active.collectAsStateWithLifecycle().value
     val tokens = MaterialTheme.nuvio
     val focusManager = LocalFocusManager.current
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -8155,15 +8067,14 @@ private fun TabletFloatingTopBar(
                 com.nuvio.app.features.navbar.NavBarEntry.Library -> AppScreenTab.Library
                 com.nuvio.app.features.navbar.NavBarEntry.YouTube -> AppScreenTab.YouTube
                 com.nuvio.app.features.navbar.NavBarEntry.Music -> AppScreenTab.Music
-                com.nuvio.app.features.navbar.NavBarEntry.Tonight, com.nuvio.app.features.navbar.NavBarEntry.Games -> null
+                com.nuvio.app.features.navbar.NavBarEntry.Tonight -> null
             }
             com.nuvio.app.core.ui.FanartBarWord(
                 key = entry.key,
                 label = entry.label,
                 selected = when (entry) {
-                    com.nuvio.app.features.navbar.NavBarEntry.Games -> gameModeOn
-                    com.nuvio.app.features.navbar.NavBarEntry.Tonight -> !gameModeOn && tonightOpen
-                    else -> !gameModeOn && !tonightOpen && selectedTab == tab
+                    com.nuvio.app.features.navbar.NavBarEntry.Tonight -> tonightOpen
+                    else -> !tonightOpen && selectedTab == tab
                 },
                 onSecondary = if (tab == AppScreenTab.Library) ({ libraryMenuVisible = true }) else null,
             ) {
@@ -8173,7 +8084,7 @@ private fun TabletFloatingTopBar(
                     else -> com.nuvio.app.features.navbar.NavBarNavigation.request(entry)
                 }
             }
-        } + com.nuvio.app.core.ui.FanartBarWord("settings", "Settings", !gameModeOn && !tonightOpen && selectedTab == AppScreenTab.Settings) {
+        } + com.nuvio.app.core.ui.FanartBarWord("settings", "Settings", !tonightOpen && selectedTab == AppScreenTab.Settings) {
             onTabSelected(AppScreenTab.Settings)
         }
         com.nuvio.app.core.ui.FanartTopBar(
@@ -8479,7 +8390,7 @@ private fun TabletFloatingTopBar(
                             key(entry) {
                                 when (entry) {
                                     com.nuvio.app.features.navbar.NavBarEntry.Home -> NavQuadrant(
-                                        selected = !gameModeOn && selectedTab == AppScreenTab.Home,
+                                        selected = selectedTab == AppScreenTab.Home,
                                         onClick = { onTabSelected(AppScreenTab.Home) },
                                     ) { iconModifier, iconTint ->
                                         Icon(
@@ -8501,7 +8412,7 @@ private fun TabletFloatingTopBar(
                                         )
                                     }
                                     com.nuvio.app.features.navbar.NavBarEntry.Discover -> NavQuadrant(
-                                        selected = !gameModeOn && selectedTab == AppScreenTab.Discover,
+                                        selected = selectedTab == AppScreenTab.Discover,
                                         onClick = { onTabSelected(AppScreenTab.Discover) },
                                     ) { iconModifier, iconTint ->
                                         Icon(
@@ -8512,7 +8423,7 @@ private fun TabletFloatingTopBar(
                                         )
                                     }
                                     com.nuvio.app.features.navbar.NavBarEntry.LiveTv -> NavQuadrant(
-                                        selected = !gameModeOn && selectedTab == AppScreenTab.LiveTv,
+                                        selected = selectedTab == AppScreenTab.LiveTv,
                                         onClick = { onTabSelected(AppScreenTab.LiveTv) },
                                     ) { iconModifier, iconTint ->
                                         Icon(
@@ -8523,7 +8434,7 @@ private fun TabletFloatingTopBar(
                                         )
                                     }
                                     com.nuvio.app.features.navbar.NavBarEntry.Library -> NavQuadrant(
-                                        selected = !gameModeOn && selectedTab == AppScreenTab.Library,
+                                        selected = selectedTab == AppScreenTab.Library,
                                         onClick = { onTabSelected(AppScreenTab.Library) },
                                         onSecondaryClick = { libraryMenuVisible = true },
                                     ) { iconModifier, iconTint ->
@@ -8535,7 +8446,7 @@ private fun TabletFloatingTopBar(
                                         )
                                     }
                                     com.nuvio.app.features.navbar.NavBarEntry.YouTube -> NavQuadrant( // fork:youtube-mode
-                                        selected = !gameModeOn && selectedTab == AppScreenTab.YouTube,
+                                        selected = selectedTab == AppScreenTab.YouTube,
                                         onClick = { onTabSelected(AppScreenTab.YouTube) },
                                     ) { iconModifier, iconTint ->
                                         Icon(
@@ -8546,7 +8457,7 @@ private fun TabletFloatingTopBar(
                                         )
                                     }
                                     com.nuvio.app.features.navbar.NavBarEntry.Music -> NavQuadrant( // fork:music
-                                        selected = !gameModeOn && selectedTab == AppScreenTab.Music,
+                                        selected = selectedTab == AppScreenTab.Music,
                                         onClick = { onTabSelected(AppScreenTab.Music) },
                                     ) { iconModifier, iconTint ->
                                         Icon(
@@ -8557,7 +8468,7 @@ private fun TabletFloatingTopBar(
                                         )
                                     }
                                     com.nuvio.app.features.navbar.NavBarEntry.Tonight -> NavQuadrant( // fork:tonight
-                                        selected = !gameModeOn && com.nuvio.app.features.tonight.TonightController.open.collectAsStateWithLifecycle().value,
+                                        selected = com.nuvio.app.features.tonight.TonightController.open.collectAsStateWithLifecycle().value,
                                         onClick = { com.nuvio.app.features.navbar.NavBarNavigation.request(entry) },
                                     ) { iconModifier, iconTint ->
                                         Icon(
@@ -8567,29 +8478,17 @@ private fun TabletFloatingTopBar(
                                             tint = iconTint,
                                         )
                                     }
-                                    // Not a tab: game mode opens over the app (GameModeController).
-                                    com.nuvio.app.features.navbar.NavBarEntry.Games -> NavQuadrant(
-                                        selected = gameModeOn,
-                                        onClick = { com.nuvio.app.features.navbar.NavBarNavigation.request(com.nuvio.app.features.navbar.NavBarEntry.Games) },
-                                    ) { iconModifier, iconTint ->
-                                        Icon(
-                                            imageVector = Icons.Rounded.SportsEsports,
-                                            contentDescription = "Games",
-                                            modifier = iconModifier,
-                                            tint = iconTint,
-                                        )
-                                    }
                                 }
                             }
                         }
                         NavQuadrant(
-                            selected = !gameModeOn && selectedTab == AppScreenTab.Settings,
+                            selected = selectedTab == AppScreenTab.Settings,
                             onClick = { onTabSelected(AppScreenTab.Settings) },
                         ) { _, _ ->
                             // The avatar carries its own selected ring; it is not a glyph to tint.
                             Box {
                                 ProfileSwitcherTab(
-                                    selected = !gameModeOn && selectedTab == AppScreenTab.Settings,
+                                    selected = selectedTab == AppScreenTab.Settings,
                                     onClick = { onTabSelected(AppScreenTab.Settings) },
                                     onProfileSelected = onProfileSelected,
                                     onAddProfileRequested = onAddProfileRequested,

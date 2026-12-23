@@ -103,7 +103,6 @@ import nuvio.composeapp.generated.resources.settings_poster_width_standard
 import nuvio.composeapp.generated.resources.settings_appearance_app_ui_scale
 import nuvio.composeapp.generated.resources.settings_appearance_desktop_discover_tab_description
 import nuvio.composeapp.generated.resources.setup_wizard_cw_subtitle
-import nuvio.composeapp.generated.resources.setup_wizard_panels_games
 import nuvio.composeapp.generated.resources.setup_wizard_panels_later
 import nuvio.composeapp.generated.resources.setup_wizard_panels_live_tv
 import nuvio.composeapp.generated.resources.setup_wizard_panels_music
@@ -574,12 +573,6 @@ private fun PanelsStep(draft: FirstRunWizardDraft, onDraftChange: DraftChange, f
         description = stringResource(Res.string.setup_wizard_panels_music),
         checked = draft.musicPanel,
         onCheckedChange = { value -> onDraftChange { it.copy(musicPanel = value) } },
-    )
-    WizardToggleRow(
-        title = NavBarEntry.Games.label,
-        description = stringResource(Res.string.setup_wizard_panels_games),
-        checked = draft.gamesPanel,
-        onCheckedChange = { value -> onDraftChange { it.copy(gamesPanel = value) } },
     )
     WizardNote(text = stringResource(Res.string.setup_wizard_panels_later))
 }

@@ -68,7 +68,6 @@ enum class AppShortcutAction(val id: String, val displayNameRes: StringResource)
     ToggleTrailer("toggle_trailer", Res.string.shortcut_app_toggle_trailer),
     ToggleTrailerMute("toggle_trailer_mute", Res.string.shortcut_app_toggle_trailer_mute),
     TogglePeoplePanel("toggle_people_panel", Res.string.shortcut_app_toggle_people_panel),
-    ToggleGameMode("toggle_game_mode", Res.string.shortcut_app_toggle_game_mode),
     ToggleFullscreen("toggle_fullscreen", Res.string.shortcut_app_toggle_fullscreen),
     SelectFocused("select_focused", Res.string.shortcut_app_select_focused),
     GoBack("go_back", Res.string.shortcut_app_go_back),

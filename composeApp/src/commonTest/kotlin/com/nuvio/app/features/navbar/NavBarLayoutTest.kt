@@ -7,21 +7,20 @@ import kotlin.test.assertEquals
 class NavBarLayoutTest {
 
     @Test
-    fun theDefaultPutsFilmsFirstAndMusicThenGamesLast() {
+    fun theDefaultPutsFilmsFirstAndMusicLast() {
         assertEquals(DEFAULT_NAV_BAR_ORDER, parseNavBarOrder(null))
         assertEquals(
-            listOf("home", "search", "tonight", "discover", "library", "livetv", "youtube", "music", "games"),
+            listOf("home", "search", "tonight", "discover", "library", "livetv", "youtube", "music"),
             parseNavBarOrder("").map { it.key },
         )
     }
 
     @Test
     fun aSavedOrderKeepsItsOrderAndGainsNewEntriesInTheirDefaultPlace() {
-        // Saved before Games existed, with Music moved to the front: Games follows Music, the entry
-        // it comes after by default, wherever Music now is.
-        val parsed = parseNavBarOrder("music,home,search,discover,library,livetv,youtube,bogus")
+        // Saved with Music in front, before What to watch existed; Games was an entry until Dec 23 2026.
+        val parsed = parseNavBarOrder("music,home,search,discover,library,livetv,youtube,games,bogus")
         assertEquals(
-            listOf("music", "games", "home", "search", "tonight", "discover", "library", "livetv", "youtube"),
+            listOf("music", "home", "search", "tonight", "discover", "library", "livetv", "youtube"),
             parsed.map { it.key },
         )
     }

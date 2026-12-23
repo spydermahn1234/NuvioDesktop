@@ -48,7 +48,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * The navigation's order (the sidebar, the top bar and the Settings screen's bar alike), top to
  * bottom as the sidebar shows it, left to right on the bars, each optional entry with its switch.
  * The switches are the same ones each feature's own page has (Discover here under Layout, YouTube
- * under YouTube account, Music under Music, Games under Games); this is another way in to them.
+ * under YouTube account, Music under Music); this is another way in to them.
  * Rows move by dragging or with the arrows, as in the pre-show's running order; an entry that is off
  * keeps its place. Profile / Settings always closes the bar and is not listed.
  */
@@ -152,7 +152,6 @@ private fun rememberNavEntrySwitches(): Map<NavBarEntry, NavEntrySwitch> {
         MusicLibraryRepository.ensureLoaded()
         MusicLibraryRepository.state
     }.collectAsStateWithLifecycle()
-    val games by remember { NavBarLayoutRepository.gamesInNav }.collectAsStateWithLifecycle()
     val tonight by remember { NavBarLayoutRepository.tonightInNav }.collectAsStateWithLifecycle()
     val iptv by remember {
         com.nuvio.app.features.iptv.IptvRepository.ensureLoaded()
@@ -165,7 +164,6 @@ private fun rememberNavEntrySwitches(): Map<NavBarEntry, NavEntrySwitch> {
         NavBarEntry.Music to NavEntrySwitch(music.settings.tabEnabled) { on ->
             MusicLibraryRepository.updateSettings(MusicLibraryRepository.state.value.settings.copy(tabEnabled = on))
         },
-        NavBarEntry.Games to NavEntrySwitch(games, NavBarLayoutRepository::setGamesInNav),
         NavBarEntry.Tonight to NavEntrySwitch(tonight, NavBarLayoutRepository::setTonightInNav),
     )
 }
@@ -179,7 +177,6 @@ private fun NavBarEntry.navDescription(): String = when (this) {
     NavBarEntry.LiveTv -> "Shown while a Live TV playlist is added (Settings > Live TV)."
     NavBarEntry.YouTube -> "Your YouTube home, subscriptions and playlists. Needs the account under YouTube account."
     NavBarEntry.Music -> "Your music library and YouTube Music."
-    NavBarEntry.Games -> "Opens game mode, your game library, over the app."
 }
 
 /** The row under the navigation style selector that opens [NavigationOrderDialog]: the shown entries in order. */

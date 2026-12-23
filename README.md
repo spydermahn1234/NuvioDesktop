@@ -25,7 +25,7 @@ This fork is unaffiliated with the Nuvio team. If you're a Linux user check out 
 
 * New custom discovery panel to filter all of TMDB, suggestions from your watch history, AI suggestions and a content suggestion system with eight modes you can choose from. There's also a customizable random play content or random episode feature.
 
-* Full YouTube support, IPTV via either of the three main methods with many discovery options, detailed music player and there's even a built in game launcher.
+* Full YouTube support, IPTV via either of the three main methods with many discovery options and a detailed music player.
 
 * Extensive playback features including SVP, anime shaders, color profiles, HDR mode toggle, automatic failover, stream scoring based on quality, binge mode, seek thumbnails, automatic subtitle sync, external player handoff with tracking, css override and the option to completely replace the MPV config with your own setup.  
 
@@ -33,7 +33,7 @@ This fork is unaffiliated with the Nuvio team. If you're a Linux user check out 
 
 * Built in Usenet support refined from a test build of Nuvio TV, it works great and avoids having to host your own server. I highly suggest you enable failover, as well as ideally stream scoring.
 
-* Use mouse, keyboard, gamepad or turn your phone into a controller with the android companion app. There's also a ring interface to access all 10 panels with one key, no need to remember binds. Click [here](remote-android/README.md) for info on the android application.
+* Use mouse, keyboard, gamepad or turn your phone into a controller with the android companion app. There's also a ring interface to access all the panels with one key, no need to remember binds. Click [here](remote-android/README.md) for info on the android application.
 
 * Completely redesigned PC native settings menu with full hotkey remapping for keyboard and gamepad with more options than you need, and hand-picked defaults.
 

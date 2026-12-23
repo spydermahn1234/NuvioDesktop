@@ -54,7 +54,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -198,7 +197,6 @@ private fun settingsSearchEntries(
     val streamsPage = resolve(Res.string.compose_settings_page_streams)
     val streamScoringPage = resolve(Res.string.compose_settings_page_stream_scoring)
     val localLibraryPage = resolve(Res.string.compose_settings_page_local_library)
-    val gamesPage = resolve(Res.string.compose_settings_page_games)
     val integrationsPage = resolve(Res.string.compose_settings_page_integrations)
     val debridPage = resolve(Res.string.compose_settings_page_debrid)
     val notificationsPage = resolve(Res.string.compose_settings_page_notifications)
@@ -577,13 +575,6 @@ private fun settingsSearchEntries(
         description = "Jellyfin, Emby, Plex, Silo",
         icon = Icons.Rounded.Dns,
     )
-    addPage(
-        page = SettingsPage.Games,
-        key = "games",
-        title = gamesPage,
-        description = resolve(Res.string.compose_settings_root_games_description),
-        icon = Icons.Rounded.SportsEsports,
-    )
     val iptvPage = resolve(Res.string.iptv_settings_page)
     addPage(
         page = SettingsPage.Iptv,
@@ -927,7 +918,6 @@ private fun settingsSearchEntries(
         PlaybackSearchRow("musicbrainz-attribution", resolve(Res.string.settings_licenses_attributions_musicbrainz_title), resolve(Res.string.settings_licenses_attributions_musicbrainz_body)),
         PlaybackSearchRow("music-metadata-attribution", resolve(Res.string.settings_licenses_attributions_music_metadata_title), resolve(Res.string.settings_licenses_attributions_music_metadata_body)),
         PlaybackSearchRow("fanart-attribution", resolve(Res.string.settings_licenses_attributions_fanart_title), resolve(Res.string.settings_licenses_attributions_fanart_body)),
-        PlaybackSearchRow("games-attribution", resolve(Res.string.settings_licenses_attributions_games_title), resolve(Res.string.settings_licenses_attributions_games_body)),
         PlaybackSearchRow("anilist-attribution", resolve(Res.string.settings_licenses_attributions_anilist_title), resolve(Res.string.settings_licenses_attributions_anilist_body)),
         PlaybackSearchRow("aniskip-attribution", resolve(Res.string.settings_licenses_attributions_aniskip_title), resolve(Res.string.settings_licenses_attributions_aniskip_body)),
         PlaybackSearchRow("whisper-license", resolve(Res.string.settings_licenses_attributions_whisper_title), resolve(Res.string.settings_licenses_attributions_whisper_license)),
@@ -1493,31 +1483,6 @@ private fun settingsSearchEntries(
         )
     }
 
-    listOf(
-        PlaybackSearchRow("games-shortcut", gamesPage, resolve(Res.string.settings_games_shortcut_hint), resolve(Res.string.settings_games_title)),
-        PlaybackSearchRow(
-            "games-in-navigation",
-            "Show in navigation",
-            "A Games button in the sidebar and top bar that opens game mode.",
-            resolve(Res.string.settings_games_title),
-        ),
-        PlaybackSearchRow("games-metadata-source", resolve(Res.string.settings_games_metadata_source), resolve(Res.string.settings_games_metadata_source_description), resolve(Res.string.settings_games_section_metadata)),
-        PlaybackSearchRow("games-igdb-client-id", resolve(Res.string.settings_games_igdb_client_id), resolve(Res.string.settings_games_igdb_client_id_description), resolve(Res.string.settings_games_section_metadata)),
-        PlaybackSearchRow("games-igdb-client-secret", resolve(Res.string.settings_games_igdb_client_secret), resolve(Res.string.settings_games_igdb_client_secret_description), resolve(Res.string.settings_games_section_metadata)),
-        PlaybackSearchRow("games-backdrop-style", resolve(Res.string.settings_games_backdrop_style), resolve(Res.string.settings_games_backdrop_style_description), resolve(Res.string.settings_games_section_presentation)),
-        PlaybackSearchRow("games-close-after-launch", resolve(Res.string.settings_games_close_after_launch), resolve(Res.string.settings_games_close_after_launch_description), resolve(Res.string.settings_games_section_launching)),
-        PlaybackSearchRow("games-rows", resolve(Res.string.settings_games_section_rows), resolve(Res.string.settings_games_rows_description), resolve(Res.string.settings_games_section_rows)),
-    ).forEach { row ->
-        addRow(
-            page = SettingsPage.Games,
-            key = row.key,
-            title = row.title,
-            description = row.description,
-            pageLabel = gamesPage,
-            section = row.sectionOverride ?: gamesPage,
-            icon = Icons.Rounded.SportsEsports,
-        )
-    }
     addPlaybackRows(
         addRow = ::addRow,
         pageLabel = playerPage,

@@ -28,7 +28,6 @@ enum class FanartWord(val label: String, val entry: NavBarEntry? = null, val kin
     Music("Music", NavBarEntry.Music),
     YouTube("YouTube", NavBarEntry.YouTube),
     Discover("Discover", NavBarEntry.Discover),
-    Games("Games", NavBarEntry.Games),
     Search("Search", NavBarEntry.Search),
     Settings("Settings"),
     /** Discover's own, never on the Home line: its browser, as a sentence whose words can be changed. */

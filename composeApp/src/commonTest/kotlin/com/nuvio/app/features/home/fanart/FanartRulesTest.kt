@@ -42,7 +42,7 @@ class FanartRulesTest {
     fun theHomeLineKeepsItsOrderAndHidesWhatTheNavigationHides() {
         assertEquals(
             listOf("Films", "Series", "Live TV", "What to watch", "Music", "YouTube", "Discover", "Search", "Settings"),
-            FanartRules.words(NavBarEntry.entries - NavBarEntry.Games).map { it.label },
+            FanartRules.words(NavBarEntry.entries).map { it.label },
         )
         assertEquals(listOf("Films", "Series", "Settings"), FanartRules.words(emptyList()).map { it.label })
     }

@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -575,12 +574,11 @@ private fun SlotIcon(slot: PanelRingSlot, tint: Color, size: Dp) {
             NavBarEntry.LiveTv -> Icon(Icons.Rounded.LiveTv, label, modifier, tint)
             NavBarEntry.YouTube -> Icon(Icons.Rounded.SmartDisplay, label, modifier, tint)
             NavBarEntry.Music -> Icon(Icons.Rounded.MusicNote, label, modifier, tint)
-            NavBarEntry.Games -> Icon(Icons.Rounded.SportsEsports, label, modifier, tint)
         }
     }
 }
 
-/** The sidebar's names; YouTube, Music, What to watch and Games are literal there too. */
+/** The sidebar's names; YouTube, Music and What to watch are literal there too. */
 @Composable
 private fun slotLabel(slot: PanelRingSlot): String = when (slot) {
     PanelRingSlot.Settings -> stringResource(Res.string.compose_settings_page_root)
@@ -591,7 +589,7 @@ private fun slotLabel(slot: PanelRingSlot): String = when (slot) {
         NavBarEntry.Discover -> stringResource(Res.string.compose_nav_discover)
         NavBarEntry.Library -> stringResource(Res.string.compose_nav_library)
         NavBarEntry.LiveTv -> stringResource(Res.string.iptv_settings_page)
-        NavBarEntry.Tonight, NavBarEntry.YouTube, NavBarEntry.Music, NavBarEntry.Games -> slot.entry.label
+        NavBarEntry.Tonight, NavBarEntry.YouTube, NavBarEntry.Music -> slot.entry.label
     }
 }
 

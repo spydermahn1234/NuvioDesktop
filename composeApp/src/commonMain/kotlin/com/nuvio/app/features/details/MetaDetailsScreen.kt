@@ -106,7 +106,6 @@ import com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import com.nuvio.app.features.games.GameModeController
 import com.nuvio.app.features.simkl.SimklRewatchRepository
 import com.nuvio.app.features.streams.StreamPrefetchService
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
@@ -1841,12 +1840,8 @@ fun MetaDetailsScreen(
                     }
                 }
 
-                // Also re-requested when game mode closes over the details screen: its library owns
-                // focus while up, and Compose leaves nothing focused when that focusable is removed,
-                // so the global single-key shortcuts stay dead until something is clicked.
-                val gameModeActive by GameModeController.active.collectAsStateWithLifecycle()
-                LaunchedEffect(detailsKeyboardNavigationEnabled, gameModeActive) {
-                    if (detailsKeyboardNavigationEnabled && !gameModeActive) {
+                LaunchedEffect(detailsKeyboardNavigationEnabled) {
+                    if (detailsKeyboardNavigationEnabled) {
                         tvFocusRequester.requestFocusLogged()
                     }
                 }

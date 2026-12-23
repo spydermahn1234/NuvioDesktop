@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -45,7 +44,6 @@ import nuvio.composeapp.generated.resources.compose_settings_page_addons
 import nuvio.composeapp.generated.resources.compose_settings_page_advanced
 import nuvio.composeapp.generated.resources.compose_settings_page_appearance
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
-import nuvio.composeapp.generated.resources.compose_settings_page_games
 import nuvio.composeapp.generated.resources.iptv_settings_page
 import nuvio.composeapp.generated.resources.iptv_settings_description
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
@@ -66,7 +64,6 @@ import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_
 import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_title
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_description
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
-import nuvio.composeapp.generated.resources.compose_settings_root_games_description
 import nuvio.composeapp.generated.resources.compose_settings_root_general_section
 import nuvio.composeapp.generated.resources.compose_settings_root_integrations_description
 import nuvio.composeapp.generated.resources.compose_settings_root_notifications_description
@@ -111,7 +108,6 @@ internal fun LazyListScope.settingsRootContent(
     onDiscoverClick: () -> Unit,
     onStreamsClick: () -> Unit,
     onLocalLibraryClick: () -> Unit,
-    onGamesClick: () -> Unit,
     onIptvClick: () -> Unit,
     onAutoDownloadsClick: () -> Unit,
     onAppearanceClick: () -> Unit,
@@ -222,14 +218,6 @@ internal fun LazyListScope.settingsRootContent(
                         icon = Icons.Rounded.VideoLibrary,
                         isTablet = isTablet,
                         onClick = onLocalLibraryClick,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.compose_settings_page_games),
-                        description = stringResource(Res.string.compose_settings_root_games_description),
-                        icon = Icons.Rounded.SportsEsports,
-                        isTablet = isTablet,
-                        onClick = onGamesClick,
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(

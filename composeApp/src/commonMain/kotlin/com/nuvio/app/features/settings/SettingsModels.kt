@@ -20,7 +20,6 @@ import nuvio.composeapp.generated.resources.compose_settings_page_appearance
 import nuvio.composeapp.generated.resources.compose_settings_page_content_discovery
 import nuvio.composeapp.generated.resources.compose_settings_page_debrid
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
-import nuvio.composeapp.generated.resources.compose_settings_page_games
 import nuvio.composeapp.generated.resources.iptv_settings_page
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
 import nuvio.composeapp.generated.resources.compose_settings_page_integrations
@@ -145,11 +144,6 @@ internal enum class SettingsPage(
     /** Built-in Usenet: providers, indexers and the engine (NuvioTV PR 4679). */
     Usenet(
         titleRes = Res.string.compose_settings_page_usenet,
-        category = SettingsCategory.General,
-        parentPage = Root,
-    ),
-    Games(
-        titleRes = Res.string.compose_settings_page_games,
         category = SettingsCategory.General,
         parentPage = Root,
     ),

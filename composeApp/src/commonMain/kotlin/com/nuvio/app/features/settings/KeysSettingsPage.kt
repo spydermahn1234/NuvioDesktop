@@ -11,7 +11,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.discover.DiscoverAiSettingsRepository
-import com.nuvio.app.features.games.GameLibrarySettingsRepository
 import com.nuvio.app.features.lights.LightsSettingsRepository
 import com.nuvio.app.features.livescores.LiveScoreSettingsRepository
 import com.nuvio.app.features.localaddons.LocalAddonHost
@@ -44,7 +43,6 @@ internal enum class SettingsKey(val anchor: String, val title: String, val about
     AnimeSkip("key-animeskip", "AnimeSkip", "The client ID that finds the intros of anime. From anime-skip.com."),
     SkipDb("key-skipdb", "SkipDB", "To send in intro times."),
     IntroDb("key-introdb", "IntroDB", "To send in intro times."),
-    SteamGridDb("key-steamgriddb", "SteamGridDB", "Logos for your games."),
     Rpdb("key-rpdb", "RPDB", "Posters with the scores on them, in AIOStreams and AIOMetadata."),
     Govee("key-govee", "Govee", "Your Govee lights. Govee Home app, Settings, Apply for API Key."),
     ApiFootball("key-apifootball", "API-Football", "A second source for live scores, used only when ESPN does not answer."),
@@ -94,7 +92,6 @@ private fun KeysSection(isTablet: Boolean) {
         TvdbSettingsRepository.ensureLoaded()
         MdbListSettingsRepository.ensureLoaded()
         DiscoverAiSettingsRepository.ensureLoaded()
-        GameLibrarySettingsRepository.ensureLoaded()
         LightsSettingsRepository.ensureLoaded()
         LiveScoreSettingsRepository.ensureLoaded()
         LocalAddonSettingsRepository.ensureLoaded()
@@ -103,7 +100,6 @@ private fun KeysSection(isTablet: Boolean) {
     val tvdb by TvdbSettingsRepository.uiState.collectAsStateWithLifecycle()
     val mdblist by MdbListSettingsRepository.uiState.collectAsStateWithLifecycle()
     val ai by DiscoverAiSettingsRepository.uiState.collectAsStateWithLifecycle()
-    val games by GameLibrarySettingsRepository.uiState.collectAsStateWithLifecycle()
     val lights by LightsSettingsRepository.uiState.collectAsStateWithLifecycle()
     val scores by LiveScoreSettingsRepository.state.collectAsStateWithLifecycle()
     val addons by LocalAddonSettingsRepository.state.collectAsStateWithLifecycle()
@@ -143,7 +139,6 @@ private fun KeysSection(isTablet: Boolean) {
                     SettingsKey.AnimeSkip -> player.animeSkipClientId
                     SettingsKey.SkipDb -> player.skipDbApiKey
                     SettingsKey.IntroDb -> player.introDbApiKey
-                    SettingsKey.SteamGridDb -> games.steamGridDbApiKey
                     SettingsKey.Rpdb -> addons.keys.rpdb
                     SettingsKey.Govee -> lights.goveeApiKey
                     SettingsKey.ApiFootball -> scores.apiFootballKey
@@ -201,7 +196,6 @@ private fun save(key: SettingsKey, value: String) {
         SettingsKey.AnimeSkip -> PlayerSettingsRepository.setAnimeSkipClientId(value)
         SettingsKey.SkipDb -> PlayerSettingsRepository.setSkipDbApiKey(value)
         SettingsKey.IntroDb -> PlayerSettingsRepository.setIntroDbApiKey(value)
-        SettingsKey.SteamGridDb -> GameLibrarySettingsRepository.setSteamGridDbApiKey(value)
         SettingsKey.Rpdb -> saveAddonKeys { it.copy(rpdb = value) }
         SettingsKey.Govee -> LightsSettingsRepository.setGoveeApiKey(value)
         SettingsKey.ApiFootball -> LiveScoreSettingsRepository.setApiFootballKey(value)

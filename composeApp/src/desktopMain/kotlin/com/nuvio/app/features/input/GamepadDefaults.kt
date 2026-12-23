@@ -133,9 +133,7 @@ internal object GamepadDefaults {
             player = player(PlayerShortcutAction.CycleColorProfile),
         ),
         GamepadButton.RightStickDown to GamepadBinding(
-            // A game launcher is a reasonable thing to want from a controller, and nothing else on
-            // the pad wanted this direction while browsing.
-            browsing = app(AppShortcutAction.ToggleGameMode),
+            browsing = fixed(KeyEvent.VK_END, Res.string.settings_shortcuts_jump_to_bottom),
             player = shaderOrHdr,
         ),
     )

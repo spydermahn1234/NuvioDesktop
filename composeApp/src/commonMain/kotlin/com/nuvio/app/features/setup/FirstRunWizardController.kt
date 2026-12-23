@@ -184,7 +184,6 @@ internal object FirstRunWizardController {
         changed(FirstRunWizardDraft::tonightPanel, NavBarLayoutRepository::setTonightInNav)
         changed(FirstRunWizardDraft::liveTvPanel, IptvRepository::setTabEnabled)
         changed(FirstRunWizardDraft::youTubePanel, YouTubeFeedRepository::setTabEnabled)
-        changed(FirstRunWizardDraft::gamesPanel, NavBarLayoutRepository::setGamesInNav)
         changed(FirstRunWizardDraft::musicPanel) { enabled ->
             val settings = MusicLibraryRepository.state.value.settings
             MusicLibraryRepository.updateSettings(settings.copy(tabEnabled = enabled))
@@ -263,7 +262,6 @@ internal object FirstRunWizardController {
             liveTvPanel = IptvRepository.settings.value.tabShown,
             youTubePanel = YouTubeFeedRepository.tabEnabled.value == true,
             musicPanel = MusicLibraryRepository.state.value.settings.tabEnabled,
-            gamesPanel = NavBarLayoutRepository.gamesInNav.value,
         )
     }
 }

@@ -141,7 +141,7 @@ YouTube's lists, in the look.
    colour, fonts, poster cards and page theme stay until the pages below are ported.
    Nick chose the pages that get the look next (23 Dec). Done: Library, folders and See all; people, studios and badges;
    trailers on Home; the Calendar; Music's All the details; Pick for me in Live TV. `DownloadsScreen` is not used by anything (downloads are a page of Settings, in the look
-   already). Left: Games; Live TV's three questions (Fewer channels).
+   already). Games was removed instead (Nick, 23 Dec: not needed). Left: Live TV's three questions (Fewer channels).
    The six extra views of the stages go with the stages in phase 10, and so do the tests that click through the old Live TV
    pages by their words (`IptvOnNowScreenTest`, `IptvScreenTest`, `IptvLineupScreenTest`): the look is always on now.
 3. A screenshot of every screen goes through the Spyder Forge review against `DESIGN.md`; fix, then review again.

@@ -168,13 +168,6 @@ internal fun desktopSettingsSidebarSubItems(
             section(SettingsPage.Preshow, Res.string.settings_theme_song_section),
             sectionTitled(SettingsPage.Preshow, PRESHOW_SECTION_CLIP_SOURCES),
         )
-        SettingsPage.Games -> listOf(
-            section(SettingsPage.Games, Res.string.settings_games_title),
-            section(SettingsPage.Games, Res.string.settings_games_section_metadata),
-            section(SettingsPage.Games, Res.string.settings_games_section_presentation),
-            section(SettingsPage.Games, Res.string.settings_games_section_rows),
-            section(SettingsPage.Games, Res.string.settings_games_section_artwork),
-        )
         SettingsPage.Iptv -> listOf(
             section(SettingsPage.Iptv, Res.string.iptv_settings_section_playlists),
             section(SettingsPage.Iptv, Res.string.iptv_settings_section_updates),
