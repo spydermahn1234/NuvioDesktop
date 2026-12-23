@@ -24,6 +24,7 @@ internal data class NebulaTrack(
     val artist: String,
     val durationSeconds: Int,
     val isrc: String?,
+    val cover: String? = null,
 )
 
 internal data class NebulaAlbumSummary(
@@ -32,6 +33,8 @@ internal data class NebulaAlbumSummary(
     val artist: String,
     val trackCount: Int?,
     val year: Int?,
+    /** Its cover, when the addon gives one. */
+    val cover: String? = null,
 )
 
 internal data class NebulaAlbum(
@@ -62,14 +65,26 @@ private fun JsonObject.trackOrNull(): NebulaTrack? {
         artist = string("artist").orEmpty(),
         durationSeconds = int("duration") ?: 0,
         isrc = string("isrc"),
+        cover = coverOrNull(),
     )
 }
 
 private fun JsonObject.albumSummaryOrNull(): NebulaAlbumSummary? {
     val id = string("id") ?: return null
     val title = string("title") ?: return null
-    return NebulaAlbumSummary(id, title, string("artist").orEmpty(), int("trackCount"), int("year"))
+    return NebulaAlbumSummary(id, title, string("artist").orEmpty(), int("trackCount"), int("year"), coverOrNull())
 }
+
+/** Addons of this protocol do not agree on the name. */
+private fun JsonObject.coverOrNull(): String? =
+    listOf("artworkURL", "artworkUrl", "artwork", "cover", "coverUrl", "image", "thumbnail").firstNotNullOfOrNull { string(it) }?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
+/** The songs of a search response. */
+internal fun parseNebulaSearchTracks(raw: String): List<NebulaTrack> =
+    ((parseObject(raw)?.get("tracks")) as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.trackOrNull() }
+
+/** fork:music-source - what an addon answered to a search of the person's own: the addon's key, its albums and its songs. */
+internal data class NebulaFound(val addon: String, val albums: List<NebulaAlbumSummary>, val tracks: List<NebulaTrack>)
 
 /** The albums of a search response. */
 internal fun parseNebulaSearchAlbums(raw: String): List<NebulaAlbumSummary> =

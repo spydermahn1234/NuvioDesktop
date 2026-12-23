@@ -29,6 +29,8 @@ internal object NebulaFetchOnPlay {
         job?.cancel()
         val state = player.state.value
         if (state.mode == MusicPlayMode.Video) return
+        // fork:music-source - YouTube Music was asked for, for everything or for this album.
+        if (!NebulaMusicSource.wantedFor(album.browseId)) return
         val afterIndex = state.trackIndex
         job = scope.launch {
             val ready = try {
@@ -39,7 +41,7 @@ internal object NebulaFetchOnPlay {
                 log.w(e) { "Fetch on Play failed for \"${album.title}\"" }
                 null
             }
-            if (ready != null) player.swapUpcoming(album.browseId, ready)
+            if (ready != null && NebulaMusicSource.wantedFor(album.browseId)) player.swapUpcoming(album.browseId, ready)
         }
     }
 }

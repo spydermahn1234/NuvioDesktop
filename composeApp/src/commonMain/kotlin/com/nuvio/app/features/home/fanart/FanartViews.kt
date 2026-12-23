@@ -83,7 +83,7 @@ internal fun FanartHomeLine(words: List<FanartWord>, position: State<Float>, onW
 
 /** The line itself, for any [words]. A [position] well off its ends has no word in focus: all are thin. */
 @Composable
-internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier, thinSize: Int = LINE_THIN, heavySize: Int = LINE_HEAVY) {
+internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier, thinSize: Int = LINE_THIN, heavySize: Int = LINE_HEAVY, /** What a word says in focus, where that is not the same. */ heavyWords: List<String> = words) {
     val click by rememberUpdatedState(onWord)
     Layout(
         modifier = modifier,
@@ -91,7 +91,7 @@ internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord:
             words.forEachIndexed { i, word ->
                 key(word) {
                     FanartText(word, thinSize, FontWeight.Light, FanartInk.Light, Modifier.onTap { click(i) }, shadow = true, lineHeight = 1.3f)
-                    FanartText(word, heavySize, FontWeight.Black, FanartInk.Light, Modifier.onTap { click(i) }, shadow = true, lineHeight = 1.3f)
+                    FanartText(heavyWords.getOrElse(i) { word }, heavySize, FontWeight.Black, FanartInk.Light, Modifier.onTap { click(i) }, shadow = true, lineHeight = 1.3f)
                     FanartText("/", thinSize - 4, FontWeight.SemiBold, FanartInk.Accent, shadow = true, lineHeight = 1.3f)
                 }
             }

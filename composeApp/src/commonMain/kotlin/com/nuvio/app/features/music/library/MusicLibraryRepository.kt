@@ -66,6 +66,8 @@ data class MusicLibrarySettings(
     val nebulaSecretLink3: String = "",
     /** An album the addon has opens on the addon (lossless) rather than YouTube Music. The album page's switch still overrides it. */
     val preferAddon: Boolean = false,
+    /** fork:music-source - the add-on is left alone: everything plays from YouTube Music, and nothing is looked up on it. */
+    val addonOff: Boolean = false,
     /** Word-by-word lyrics from Unison, the community lyrics database (Better Lyrics). A lookup sends the song's title and artist to it. */
     val unisonLyrics: Boolean = true,
     /** Word-by-word lyrics from AMLL TTML DB, an open collection of community-timed lyrics. */
@@ -111,6 +113,19 @@ data class MusicLibrarySettings(
 
 /** The music addon links that are set, in the order they are asked (first, second, third); blanks included. */
 fun MusicLibrarySettings.addonLinks(): List<String> = listOf(nebulaSecretLink, nebulaSecretLink2, nebulaSecretLink3)
+
+/** fork:music-source - where music comes from, for the whole of Music. */
+enum class MusicFrom(val label: String, val short: String) {
+    /** YouTube Music at once, then the add-on's copy of the same album from the next song. */
+    Both("Both", "both"),
+    YouTube("YouTube Music", "YouTube"),
+    /** The add-on's copy from the first song; YouTube Music plays what it does not have. */
+    Addon("Add-on", "add-on"),
+}
+
+val MusicLibrarySettings.from: MusicFrom get() = if (addonOff) MusicFrom.YouTube else if (preferAddon) MusicFrom.Addon else MusicFrom.Both
+
+fun MusicLibrarySettings.withFrom(from: MusicFrom): MusicLibrarySettings = copy(preferAddon = from == MusicFrom.Addon, addonOff = from == MusicFrom.YouTube)
 
 /** What is happening to one artist while it is added or refreshed. */
 data class MusicLibraryProgress(val status: String)

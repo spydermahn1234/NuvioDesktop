@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.home.fanart.FanartInk
@@ -49,6 +50,19 @@ class FanartMusicRenderTest {
     }
 
     private fun pink(bitmap: Bitmap, x: IntRange, y: IntRange) = count(bitmap, x, y) { r, g, b -> r > 230 && g < 120 && b < 150 }
+
+    @Test
+    fun sourceShowsItsThreePositionsOnlyInFocus() {
+        val front = FanartMusicRules.front(addon = true, year = true)
+        for ((name, word) in listOf("source" to 5, "source_at_rest" to 4)) {
+            val shot = render(name) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF20242A))) {
+                    MusicFrontLine(front.map { if (it == FanartMusicRules.Front.Source) "Source: both" else it.label }, front, word, com.nuvio.app.features.music.library.MusicFrom.Both, 2026, {}, {})
+                }
+            }
+            assertTrue((count(shot, 300..1620, 720..760) { r, _, _ -> r > 200 } > 300) == (word == 5), "the note of $name is not in its place")
+        }
+    }
 
     @Test
     fun theFrameIsRoundTheCoverInFocusAndNoOther() {

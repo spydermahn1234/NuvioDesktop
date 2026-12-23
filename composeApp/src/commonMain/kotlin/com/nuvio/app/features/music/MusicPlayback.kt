@@ -107,8 +107,8 @@ object MusicPlayback {
                 if (NebulaMusicSource.owns(track)) NebulaMusicSource.resolve(track, album, mode)
                 // fork:music-playlists - a playlist's song plays from the addon's copy of its album when the person
                 // prefers the addon and it has that album; otherwise from YouTube Music as before.
-                else if (album.kind == "Playlist") NebulaMusicSource.resolveFromItsAlbum(track, mode) ?: resolveMusicTrack(track, album, mode)
-                else resolveMusicTrack(track, album, mode)
+                // fork:music-source - and so does everything else, with Source on Add-on.
+                else NebulaMusicSource.resolveFromItsAlbum(track, mode, album) ?: resolveMusicTrack(track, album, mode)
             },
             initialVolume = com.nuvio.app.features.music.library.MusicLibraryStorage.loadPlayerVolume() ?: DEFAULT_MUSIC_VOLUME,
             saveVolume = com.nuvio.app.features.music.library.MusicLibraryStorage::savePlayerVolume,

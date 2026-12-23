@@ -78,7 +78,7 @@ internal fun buildAddonAlbum(
         artists = listOf(albumArtist),
         year = release?.year ?: release?.releaseDate?.take(4) ?: detail.summary.year?.toString(),
         kind = release?.kind?.label ?: "Album",
-        thumbnailUrl = release?.art?.cover,
+        thumbnailUrl = release?.art?.cover ?: detail.summary.cover,
         tracks = detail.tracks.mapIndexed { index, track ->
             MusicTrack(
                 videoId = nebulaTrackVideoId(ref.addon, track.id),

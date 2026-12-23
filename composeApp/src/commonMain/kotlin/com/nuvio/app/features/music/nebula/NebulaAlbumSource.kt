@@ -78,6 +78,8 @@ internal class NebulaAlbumController(
 
     fun choose(source: MusicSource) {
         chosen = source
+        // Chosen by hand: the whole of Music's own choice leaves this album alone.
+        NebulaMusicSource.keepOnYouTube(album.browseId, source == MusicSource.YouTube)
         error = null
     }
 
@@ -86,7 +88,7 @@ internal class NebulaAlbumController(
         offer = when (val found = NebulaMusicSource.find(album)) {
             is NebulaAlbumLookup.Found -> NebulaOffer.Available(found.match).also {
                 // An album YouTube Music has no playable track for is only playable from the addon: start there.
-                if (album.tracks.none { t -> t.isAvailable } || MusicLibraryRepository.state.value.settings.preferAddon) chosen = MusicSource.Addon
+                if (album.tracks.none { t -> t.isAvailable } || (MusicLibraryRepository.state.value.settings.preferAddon && !NebulaMusicSource.keptOnYouTube(album.browseId))) chosen = MusicSource.Addon
             }
             NebulaAlbumLookup.NotFound -> NebulaOffer.NotFound.also { chosen = MusicSource.YouTube }
             is NebulaAlbumLookup.Failed -> NebulaOffer.LookupFailed(found.reason).also { chosen = MusicSource.YouTube }
@@ -114,6 +116,8 @@ internal fun rememberNebulaAlbumController(album: MusicAlbum, player: MusicPlaye
     val scope = rememberCoroutineScope()
     val controller = remember(album.browseId, links) { NebulaAlbumController(album, player, scope) }
     if (nebulaAddons(links).isEmpty()) return null
+    // fork:music-source - only YouTube Music, unless it has nothing of this album to play.
+    if (MusicLibraryRepository.state.collectAsState().value.settings.addonOff && album.tracks.any { it.isAvailable }) return null
     // An album only the addon has is already the addon's copy: no search, no YouTube Music / Addon switch.
     if (parseAddonAlbumId(album.browseId) != null) return null
     LaunchedEffect(controller, retry) { controller.check() }

@@ -362,7 +362,6 @@ import com.nuvio.app.features.setup.FirstRunWizardController
 import com.nuvio.app.features.setup.FirstRunWizardHost
 import com.nuvio.app.features.setup.FirstRunWizardPanel
 import com.nuvio.app.features.settings.SettingsScreen
-import com.nuvio.app.features.settings.settingsSkyBackground
 import com.nuvio.app.features.settings.HomescreenSettingsScreen
 import com.nuvio.app.features.settings.MetaScreenSettingsScreen
 import com.nuvio.app.features.settings.ContinueWatchingSettingsScreen
@@ -478,7 +477,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import nuvio.composeapp.generated.resources.*
-import nuvio.composeapp.generated.resources.app_wordmark_text
 import nuvio.composeapp.generated.resources.compose_catalog_subtitle_library
 import nuvio.composeapp.generated.resources.compose_catalog_subtitle_trakt_library
 import nuvio.composeapp.generated.resources.compose_nav_home
@@ -1415,7 +1413,7 @@ fun App() {
                             targetState == AppGateScreen.Loading.name ||
                             targetState == AppGateScreen.ProfileSwitching.name
                     if (coveredByLaunchOverlay) {
-                        // AppLaunchOverlay already covers Loading/ProfileSwitching and fades out
+                        // the splash (FanartSplash) already covers Loading/ProfileSwitching and fades out
                         // once Home has content; scaling MainAppContent off-screen underneath only
                         // adds 400ms of full-resolution Skia graphicsLayer compositing.
                         androidx.compose.animation.EnterTransition.None
@@ -1482,7 +1480,7 @@ fun App() {
                             )
                         } else {
                             // Window is still cloaked while settling borderless fullscreen +
-                            // rootPane bounds; keep only AppLaunchOverlay in the tree so
+                            // rootPane bounds; keep only the splash (FanartSplash) in the tree so
                             // pinRootPane / SkiaLayer.reshape runs once on a 2-node scene
                             // instead of laying out and rendering Home twice.
                             Box(modifier = Modifier.fillMaxSize())
@@ -1503,20 +1501,12 @@ fun App() {
             val launchCoverVisible = gateScreen == AppGateScreen.Loading.name ||
                 gateScreen == AppGateScreen.ProfileSwitching.name ||
                 (gateScreen == AppGateScreen.Main.name && LaunchOverlayCover.mainNeedsCover)
-            val launchCoverState = remember { androidx.compose.animation.core.MutableTransitionState(true) }
-            launchCoverState.targetState = launchCoverVisible
-            androidx.compose.animation.AnimatedVisibility(
-                visibleState = launchCoverState,
-                enter = fadeIn(),
-                exit = fadeOut(
-                    tween(
-                        durationMillis = 220,
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                    ),
-                ),
-            ) {
-                AppLaunchOverlay(modifier = Modifier.fillMaxSize())
-            }
+            // fork:fanart-look - the splash: Nuvio / Home Theatre, opening along the slash once Home is painted under it.
+            com.nuvio.app.features.home.fanart.FanartSplash(
+                up = launchCoverVisible,
+                modifier = Modifier.fillMaxSize().zIndex(NuvioTokens.Z.dialog),
+                whileUp = { LaunchOverlayFrameGapProbe() },
+            )
           }
         }
     }
@@ -8863,53 +8853,6 @@ private fun LaunchOverlayFrameGapProbe() {
         }
     }
 }
-
-@Composable
-private fun AppLaunchOverlay(
-    modifier: Modifier = Modifier,
-) {
-    val tokens = MaterialTheme.nuvio
-    LaunchOverlayFrameGapProbe()
-    Box(
-        modifier = modifier
-            // The settings sky: the same night-blue wash and two faint glows the settings pages sit
-            // on, so the app opens on the backdrop its glass is designed against.
-            .settingsSkyBackground(tokens.colors.background, tokens.colors.accent)
-            .zIndex(NuvioTokens.Z.dialog),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // The lettering alone, no glyph: the night-sky wash already is the icon. No spinner
-            // either — startup blocks the UI thread, so it froze on its first frame and only ever
-            // signalled "stuck".
-            Image(
-                painter = painterResource(Res.drawable.app_wordmark_text),
-                contentDescription = stringResource(Res.string.app_brand_name),
-                modifier = Modifier
-                    .fillMaxWidth(0.48f)
-                    .height(LaunchWordmarkHeight),
-                contentScale = ContentScale.Fit,
-            )
-            Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
-            Text(
-                text = "HOME THEATRE",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 15.sp,
-                    letterSpacing = LaunchTaglineTracking,
-                ),
-                color = tokens.colors.textMuted,
-                // Tracking trails the last letter too; pad the start by the same amount so the
-                // line sits centred under the wordmark instead of half a letter to its left.
-                modifier = Modifier.padding(start = 6.dp),
-            )
-        }
-    }
-}
-
-private val LaunchWordmarkHeight = 44.dp
-private val LaunchTaglineTracking = 6.sp
 
 /** Upper bound on waiting for the outgoing player to dispose before opening the next entry. */
 private const val PLAYLIST_HANDOFF_DISPOSE_TIMEOUT_MS = 3_000L

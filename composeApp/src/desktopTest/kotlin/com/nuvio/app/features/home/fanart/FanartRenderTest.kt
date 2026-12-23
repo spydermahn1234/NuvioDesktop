@@ -20,6 +20,8 @@ import com.nuvio.app.features.navbar.NavBarEntry
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
+import androidx.compose.ui.graphics.toArgb
+import kotlin.test.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -54,6 +56,24 @@ class FanartRenderTest {
         var n = 0
         for (py in y step 2) for (px in x step 2) if ((bitmap.getColor(px, py) shr 8 and 0xFF) > 150) n++
         return n
+    }
+
+    @Test
+    fun theSplashStandsWholeAndOpensOnWhatIsUnderIt() {
+        val under = Color(0xFF00C000)
+        fun shot(name: String, palette: FanartPalette, open: Float) = render(name) {
+            Box(Modifier.fillMaxSize().background(under)) { FanartSplashPage(palette, { open }, Modifier.fillMaxSize()) }
+        }
+        for ((name, palette) in listOf("splash_oled" to FanartPalette.Oled, "splash_light" to FanartPalette.Day)) {
+            val still = shot(name, palette, 0f)
+            for (y in 0 until 1080 step 7) for (x in 0 until 1920) {
+                val c = still.getColor(x, y)
+                assertTrue(!((c shr 8 and 0xFF) > 150 && (c shr 16 and 0xFF) < 60), "the app shows through at $x, $y")
+            }
+        }
+        shot("splash_grows", FanartPalette.Oled, 0.27f)
+        shot("splash_opens", FanartPalette.Oled, 0.5f)
+        assertEquals(1920 * 1080 / 100, shot("splash_gone", FanartPalette.Oled, 1f).let { b -> (0 until 1080 step 10).sumOf { y -> (0 until 1920 step 10).count { x -> b.getColor(x, y) == under.toArgb() } } })
     }
 
     @Test

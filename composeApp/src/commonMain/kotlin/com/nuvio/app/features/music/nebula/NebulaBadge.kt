@@ -48,7 +48,7 @@ internal fun LosslessPill(modifier: Modifier = Modifier) {
 @Composable
 internal fun AddonBadge(album: MusicAlbumSummary) {
     remember { MusicLibraryRepository.ensureLoaded() }
-    val links = MusicLibraryRepository.state.collectAsState().value.settings.addonLinks()
+    val links = MusicLibraryRepository.state.collectAsState().value.settings.let { if (it.addonOff) emptyList() else it.addonLinks() }
     if (nebulaAddons(links).isEmpty()) return
     var has by remember(album.browseId, links) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(album.browseId, links) { has = NebulaMusicSource.probablyHas(album) }

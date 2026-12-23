@@ -105,6 +105,13 @@ import com.nuvio.app.features.music.home.PlayHow
 import com.nuvio.app.features.music.library.GenreQuery
 import com.nuvio.app.features.music.library.LibraryArtist
 import com.nuvio.app.features.music.library.MusicAccountShelves
+import com.nuvio.app.features.music.library.addonLinks
+import com.nuvio.app.features.music.library.from
+import com.nuvio.app.features.music.library.withFrom
+import com.nuvio.app.features.music.nebula.NebulaFound
+import com.nuvio.app.features.music.nebula.NebulaMusicSource
+import com.nuvio.app.features.music.nebula.nebulaAddons
+import com.nuvio.app.features.music.library.MusicFrom
 import com.nuvio.app.features.music.library.MusicLibraryRepository
 import com.nuvio.app.features.music.library.MusicLibraryState
 import com.nuvio.app.features.music.library.MusicPlayLog
@@ -282,7 +289,14 @@ internal fun FanartMusic(
             MusicRow("import", "Import a playlist", listOf("from YouTube Music, Spotify, Apple Music or a list"), null, null, MusicRow.Does.ImportPlaylist)
     }
     val artistRows = remember(artists) { artists.orEmpty().map(FanartMusicRules::artistRow) }
-    val words = remember(year) { FanartMusicRules.WORDS + listOfNotNull(year?.let { "Your $it" }) }
+    // fork:music-source - YouTube Music, the add-on or both; no such word without an add-on.
+    val from = library.settings.from
+    val hasAddon = remember(library.settings.addonLinks()) { nebulaAddons(library.settings.addonLinks()).isNotEmpty() }
+    val front = remember(year, hasAddon) { FanartMusicRules.front(hasAddon, year != null) }
+    val words = remember(front, year, from) {
+        front.map { if (it == FanartMusicRules.Front.Year) "Your $year" else if (it == FanartMusicRules.Front.Source) "Source: ${from.short}" else it.label }
+    }
+    fun source(to: MusicFrom) = MusicLibraryRepository.updateSettings(MusicLibraryRepository.state.value.settings.withFrom(to))
 
     // ---- The artist whose page is open. ----
     val artistPlace = (under as? MusicPlace.Artist)
@@ -326,6 +340,17 @@ internal fun FanartMusic(
             launch { catalog.searchYouTube(text).let { videos = text to it } }
         }
     }
+    // The add-on bans who asks often, so it is asked once the typing has really stopped.
+    var lossless by remember { mutableStateOf<Pair<String, NebulaFound?>?>(null) }
+    val askAddon = hasAddon && from != MusicFrom.YouTube
+    LaunchedEffect(typed, finding, askAddon) {
+        val text = typed.trim()
+        if (!finding || !askAddon || lossless?.first == text) return@LaunchedEffect
+        lossless = null
+        if (text.length < 3) return@LaunchedEffect
+        delay(ADDON_WAIT_MS)
+        lossless = text to NebulaMusicSource.searchFor(text)
+    }
     // A genre, a mood, a decade: its radio, the library's artists in it and the best known ones.
     val genre = remember(typed) { if (typed.isBlank()) null else detectGenreQuery(typed) }
     val genreNames by produceState<List<String>>(emptyList(), genre?.tag, finding) {
@@ -335,13 +360,14 @@ internal fun FanartMusic(
         val owned = library.artists.mapTo(HashSet()) { it.name.lowercase().trim() }
         value = runCatching { MusicTagSource.searchByTag(tag) }.getOrNull()?.let { rankTagArtists(tag, it, owned) }.orEmpty().filter { !it.owned }.map { it.name }
     }
-    val hits = remember(typed, online, videos, artists, wall, history, genre, genreNames) {
+    val hits = remember(typed, online, videos, artists, wall, history, genre, genreNames, lossless, from) {
         if (typed.isBlank()) {
             history.map { MusicRow("search:$it", it, listOf("search again"), null, null, MusicRow.Does.Search(it)) }
         } else {
             val local = FanartMusicRules.local(typed, artists.orEmpty(), wall.orEmpty())
             val all = FanartMusicRules.results(local, online?.second, videos?.second.orEmpty())
-            if (genre == null) all else local + (genreRows(genre, online?.second, library.artists, genreNames) + all.drop(local.size)).filter { g -> local.none { it.key == g.key } }.distinctBy { it.key }
+            val every = if (genre == null) all else local + (genreRows(genre, online?.second, library.artists, genreNames) + all.drop(local.size)).filter { g -> local.none { it.key == g.key } }.distinctBy { it.key }
+            FanartMusicRules.withAddon(every, local.size, lossless?.takeIf { askAddon && it.first == typed.trim() }?.second, typed, first = from == MusicFrom.Addon)
         }
     }
 
@@ -508,7 +534,8 @@ internal fun FanartMusic(
                 MusicMenuItem("Play", t.title) { playTrack(t, PlayHow.Now) },
                 MusicMenuItem("Play next", "after this song") { playTrack(t, PlayHow.Next) },
                 MusicMenuItem("Add to the queue", "after everything in it") { playTrack(t, PlayHow.Queue) },
-                MusicMenuItem("Radio", "songs like this") { stageWhenPlaying(); runner.songRadio(t) },
+                // YouTube Music knows no radio from an add-on's song.
+                if (NebulaMusicSource.owns(t)) null else MusicMenuItem("Radio", "songs like this") { stageWhenPlaying(); runner.songRadio(t) },
                 MusicMenuItem("Add to a playlist") { PlaylistPicker.request(listOf(t.toPlaylistTrack(null))) },
                 t.albumBrowseId?.takeIf { (under as? MusicPlace.Album)?.id != it }?.let { id -> MusicMenuItem("Album", t.albumTitle) { state.go(MusicPlace.Album(id)) } },
                 artistItem(t.artists.firstOrNull()?.browseId, t.artists.firstOrNull()?.name.orEmpty()),
@@ -673,13 +700,15 @@ internal fun FanartMusic(
     fun enter() {
         if (place is MusicPlace.Menu) return runItem(item)
         when (under) {
-            MusicPlace.Front -> when (index) {
-                0 -> state.go(MusicPlace.Again)
-                1 -> state.go(MusicPlace.Albums)
-                2 -> state.go(MusicPlace.Artists)
-                3 -> state.go(MusicPlace.Playlists)
-                4 -> { state.findOnLetters = true; state.findByKeys = false; state.go(MusicPlace.Find) }
-                else -> YearEntry.open()
+            MusicPlace.Front -> when (front.getOrNull(index)) {
+                FanartMusicRules.Front.Again -> state.go(MusicPlace.Again)
+                FanartMusicRules.Front.Albums -> state.go(MusicPlace.Albums)
+                FanartMusicRules.Front.Artists -> state.go(MusicPlace.Artists)
+                FanartMusicRules.Front.Playlists -> state.go(MusicPlace.Playlists)
+                FanartMusicRules.Front.Find -> { state.findOnLetters = true; state.findByKeys = false; state.go(MusicPlace.Find) }
+                FanartMusicRules.Front.Source -> source(MusicFrom.entries[FanartRules.wrap(from.ordinal + 1, MusicFrom.entries.size)])
+                FanartMusicRules.Front.Year -> YearEntry.open()
+                null -> Unit
             }
             MusicPlace.Albums -> openAlbum(wall?.getOrNull(index))
             is MusicPlace.Artist -> openAlbum(shelf.getOrNull(index))
@@ -965,14 +994,10 @@ internal fun FanartMusic(
                 if (frontAlpha > 0f) {
                     // The word stays where it was while the line fades away.
                     val word = FanartRules.clamp(state.index(MusicPlace.Front), words.size)
-                    FanartWordLine(
-                        words, rememberFanartPosition(word, Unit),
+                    MusicFrontLine(
+                        words, front, word, from, year,
                         onWord = { i -> if (i == word) enter() else state.set(i, MusicPlace.Front) },
-                        modifier = Modifier.offset(y = 460.dp).size(1920.dp, 160.dp).alpha(frontAlpha), thinSize = if (words.size > 5) 50 else 60, heavySize = if (words.size > 5) 88 else 104,
-                    )
-                    FanartText(
-                        frontNote(word, year), 38, FontWeight.Light, FanartInk.Light,
-                        Modifier.offset(y = 626.dp).width(1920.dp).alpha(frontAlpha), shadow = true, align = TextAlign.Center,
+                        onSource = ::source, modifier = Modifier.alpha(frontAlpha),
                     )
                 }
                 if (listAlpha > 0f) {
@@ -1087,7 +1112,7 @@ internal fun FanartMusic(
                 if (findAlpha > 0f) {
                     Box(Modifier.fillMaxSize().alpha(findAlpha)) {
                         MusicFindLine(typed, state.letter, state.findOnLetters && !state.findByKeys, palette.text, ::pressLetter)
-                        val lines = remember(hits) { hits.map { MusicLine(it.key, it.title, listOf(it.facts.joinToString(", ")).filter { f -> f.isNotBlank() }) } }
+                        val lines = remember(hits) { hits.map { MusicLine(it.key, it.title, listOf((it.facts - FanartMusicRules.LOSSLESS).joinToString(", ")).filter { f -> f.isNotBlank() } + it.facts.filter { f -> f == FanartMusicRules.LOSSLESS }) } }
                         MusicLines(
                             lines, index, resetKey = typed, ink = palette.text, width = 1340, rowHeight = 86, rows = 6, thin = 48, heavy = 72,
                             onLine = { i -> if (!state.findOnLetters && i == index) hits.getOrNull(i)?.let(::open) else { state.findOnLetters = false; state.set(i, MusicPlace.Find) } },
@@ -1099,6 +1124,7 @@ internal fun FanartMusic(
                                 typed.isBlank() -> "Type the start of a song, an album or an artist."
                                 online?.second?.failed == true && online?.first == typed.trim() -> "Can’t reach YouTube Music. Try again soon."
                                 typed.trim().length >= 2 && online?.first != typed.trim() -> "Looking"
+                                askAddon && typed.trim().length >= 3 && lossless?.first != typed.trim() -> "Looking"
                                 typed.trim().length >= 2 -> "Nothing found. Delete a letter."
                                 else -> ""
                             },
@@ -1139,20 +1165,12 @@ internal fun FanartMusic(
 /** The character a keyboard's own Backspace carries. */
 private const val BACKSPACE = 8
 private const val SEARCH_WAIT_MS = 350L
+private const val ADDON_WAIT_MS = 900L
 private const val FOCUS_TRIES = 50
 private const val STAGE_WAIT_MS = 15_000L
 
 /** The covers of albums opened with nothing but an id, once their page is read. */
 private val albumCovers = mutableStateMapOf<String, String>()
-
-private fun frontNote(word: Int, year: Int?): String = when (word) {
-    0 -> "Go on from where you stopped"
-    1 -> "All your covers on one wall"
-    2 -> "One name at a time, on the full screen"
-    3 -> "Your lists, your liked songs and your mixes"
-    4 -> "Or type a letter at any time"
-    else -> "What you played and watched in $year"
-}
 
 private fun menuName(of: MusicMenuTarget): String = when (of) {
     is MusicMenuTarget.Lines -> of.title
@@ -1230,4 +1248,40 @@ internal fun FanartMusicScreen(state: FanartMusicState, onEditPlaylist: (String)
         state = state, library = library, entries = entries, account = account, playlists = playlists, catalog = catalog, player = MusicPlayback.player,
         onStage = { MusicPlayback.nowPlayingOpen.value = true }, onEditPlaylist = onEditPlaylist, modifier = modifier, onExit = onExit, year = year,
     )
+}
+
+/** The first page: its words and what the one in focus is for. Source has its three positions there, the one in use heavy. */
+@Composable
+internal fun MusicFrontLine(
+    words: List<String>,
+    front: List<FanartMusicRules.Front>,
+    word: Int,
+    from: MusicFrom,
+    year: Int?,
+    onWord: (Int) -> Unit,
+    onSource: (MusicFrom) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val many = words.size > 5
+    val at = front.getOrNull(word)
+    val onSourceWord = at == FanartMusicRules.Front.Source
+    Box(modifier.fillMaxSize()) {
+        FanartWordLine(
+            words, rememberFanartPosition(word, Unit), onWord = onWord,
+            modifier = Modifier.offset(y = 460.dp).size(1920.dp, 160.dp), thinSize = if (many) 50 else 60, heavySize = if (many) 88 else 104,
+            heavyWords = remember(words, front) { words.mapIndexed { i, w -> if (front.getOrNull(i) == FanartMusicRules.Front.Source) FanartMusicRules.Front.Source.label else w } },
+        )
+        if (onSourceWord) Box(Modifier.offset(y = 616.dp).width(1920.dp), contentAlignment = Alignment.Center) {
+            MusicWords(MusicFrom.entries.map { it.label }, from.ordinal, FanartInk.Light, shadow = true, onWord = { onSource(MusicFrom.entries[it]) }, size = 52)
+        }
+        FanartText(
+            when (at) {
+                FanartMusicRules.Front.Source -> FanartMusicRules.sourceNote(from)
+                FanartMusicRules.Front.Year -> "What you played and watched in $year"
+                else -> at?.note.orEmpty()
+            },
+            38, FontWeight.Light, FanartInk.Light,
+            Modifier.offset(y = if (onSourceWord) 708.dp else 626.dp).width(1920.dp), shadow = true, align = TextAlign.Center,
+        )
+    }
 }

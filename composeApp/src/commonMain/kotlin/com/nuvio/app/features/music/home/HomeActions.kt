@@ -155,7 +155,8 @@ internal class HomeRunner(
 
     fun album(browseId: String, title: String, how: PlayHow) {
         scope.launch {
-            val album = catalog.album(browseId)
+            // fork:music-source - an album only the add-on has.
+            val album = com.nuvio.app.features.music.nebula.parseAddonAlbumId(browseId)?.let { com.nuvio.app.features.music.nebula.NebulaMusicSource.openAddonAlbum(it) } ?: catalog.album(browseId)
             if (album == null) NuvioToastController.show("Couldn't open $title") else start(album, how, title)
         }
     }

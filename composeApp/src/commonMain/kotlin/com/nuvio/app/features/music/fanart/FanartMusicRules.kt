@@ -3,10 +3,12 @@ package com.nuvio.app.features.music.fanart
 
 import com.nuvio.app.features.home.fanart.FanartRules
 import com.nuvio.app.features.music.LyricLine
+import com.nuvio.app.features.music.MusicArtistRef
 import com.nuvio.app.features.music.MusicSearchEverything
 import com.nuvio.app.features.music.MusicTrack
 import com.nuvio.app.features.music.library.LibraryArtist
 import com.nuvio.app.features.music.library.LibraryRelease
+import com.nuvio.app.features.music.library.MusicFrom
 import com.nuvio.app.features.music.library.PlayEntry
 import com.nuvio.app.features.music.library.RecentPlay
 import com.nuvio.app.features.music.library.ReleaseKind
@@ -16,6 +18,12 @@ import com.nuvio.app.features.music.library.isDemo
 import com.nuvio.app.features.music.library.recentPlays
 import com.nuvio.app.features.music.lineProgress
 import com.nuvio.app.features.music.lineWords
+import com.nuvio.app.features.music.nebula.AddonAlbumRef
+import com.nuvio.app.features.music.nebula.NebulaFound
+import com.nuvio.app.features.music.nebula.addonAlbumId
+import com.nuvio.app.features.music.nebula.nebulaTrackVideoId
+import com.nuvio.app.features.music.nebula.searchTokens
+import com.nuvio.app.features.music.nebula.strictNebulaMatch
 import kotlin.math.floor
 
 /** An album as the wall, an artist's row and the results show it. */
@@ -118,7 +126,26 @@ internal data class MusicSquare(val x: Float, val y: Float, val size: Float)
 
 /** The pure part of Music in the fan-art look; tested in FanartMusicRulesTest. */
 internal object FanartMusicRules {
-    val WORDS = listOf("Listen again", "Albums", "Artists", "Playlists", "Find")
+    /** The first page's words, in their order. */
+    enum class Front(val label: String, val note: String) {
+        Again("Listen again", "Go on from where you stopped"),
+        Albums("Albums", "All your covers on one wall"),
+        Artists("Artists", "One name at a time, on the full screen"),
+        Playlists("Playlists", "Your lists, your liked songs and your mixes"),
+        Find("Find", "Or type a letter at any time"),
+        /** fork:music-source - YouTube Music, the add-on or both; only with an add-on's link set. */
+        Source("Source", ""),
+        Year("Your year", ""),
+    }
+
+    fun front(addon: Boolean, year: Boolean): List<Front> = Front.entries.filter { (it != Front.Source || addon) && (it != Front.Year || year) }
+
+    /** What Source does, under its three positions. */
+    fun sourceNote(from: MusicFrom): String = when (from) {
+        MusicFrom.Both -> "Starts at once from YouTube Music, then goes on lossless from your add-on."
+        MusicFrom.YouTube -> "Everything plays from YouTube Music. The add-on is not asked."
+        MusicFrom.Addon -> "Lossless first. What the add-on does not have plays from YouTube Music."
+    }
 
     // ---- What there is to show. ----
 
@@ -254,6 +281,48 @@ internal object FanartMusicRules {
             online.playlists.take(4).map { listRow(MusicSourceList(it.playlistId, it.title, MusicSourceList.Kind.Account, it.thumbnailUrl, note = it.subtitle)) } +
             (online.videos + videos).distinctBy { it.videoId }.take(5).map { songRow(it.copy(isVideo = true)) }
         return (local + rows).distinctBy { it.key }
+    }
+
+    /** The fact of a result the add-on has. */
+    const val LOSSLESS = "lossless"
+
+    private fun fits(typed: String, title: String, artist: String): Boolean {
+        val have = searchTokens("$title $artist")
+        return searchTokens(typed).all { want -> have.any { it.startsWith(want) } }
+    }
+
+    private fun sameSong(row: MusicTrack, title: String, artist: String): Boolean =
+        folded(row.title) == folded(title) && row.artists.any { a -> searchTokens(a.name).any { it != "the" && it in searchTokens(artist) } }
+
+    /**
+     * fork:music-source - [rows] with the add-on's answer in them: an album both have is marked, one that only the add-on
+     * has is a row of its own, and so is a song. The first [local] rows are the library's and stay on top. [first] (Source on
+     * Add-on): what is lossless comes before the rest, else the add-on's own rows go under it, so nothing moves.
+     */
+    fun withAddon(rows: List<MusicRow>, local: Int, found: NebulaFound?, typed: String, first: Boolean): List<MusicRow> {
+        if (found == null) return rows
+        val albums = found.albums.filter { fits(typed, it.title, it.artist) }
+        val had = HashSet<String>()
+        val marked = rows.map { row ->
+            val album = (row.does as? MusicRow.Does.Album)?.album ?: return@map row
+            val same = strictNebulaMatch(albums, album.title, album.artist, album.year, 0) ?: return@map row
+            had += same.id
+            row.copy(facts = row.facts + LOSSLESS)
+        }
+        val more = albums.filter { it.id !in had }.distinctBy { folded(it.title) to folded(it.artist) }.take(5).map { a ->
+            val id = addonAlbumId(AddonAlbumRef(a.id, "find", "find", found.addon))
+            albumRow(MusicCoverAlbum(id, a.title, a.artist, null, a.year?.toString(), a.cover)).let { it.copy(facts = it.facts + LOSSLESS) }
+        }
+        val songs = found.tracks.filter { t -> fits(typed, t.title, t.artist) && rows.none { r -> (r.does as? MusicRow.Does.Song)?.let { sameSong(it.track, t.title, t.artist) } == true } }
+            .distinctBy { folded(it.title) to folded(it.artist) }.take(5).map { t ->
+                songRow(MusicTrack(nebulaTrackVideoId(found.addon, t.id), t.title, listOf(MusicArtistRef(t.artist)), t.durationSeconds, 1, isAvailable = true, coverUrl = t.cover))
+                    .let { it.copy(facts = it.facts + LOSSLESS) }
+            }
+        val all = if (!first) marked + more + songs else {
+            val (lossless, rest) = marked.drop(local).partition { LOSSLESS in it.facts }
+            marked.take(local) + lossless + more + songs + rest
+        }
+        return all.distinctBy { it.key }
     }
 
     const val LETTERS = "abcdefghijklmnopqrstuvwxyz"

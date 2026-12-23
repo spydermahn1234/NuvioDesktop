@@ -173,7 +173,7 @@ internal fun LazyListScope.musicSettingsContent(isTablet: Boolean) {
                         description = stringResource(Res.string.settings_music_prefer_addon_description),
                         checked = settings.preferAddon,
                         isTablet = isTablet,
-                        onCheckedChange = { MusicLibraryRepository.updateSettings(settings.copy(preferAddon = it)) },
+                        onCheckedChange = { MusicLibraryRepository.updateSettings(settings.copy(preferAddon = it, addonOff = false)) },
                     )
                 }
                 SettingsGroupDivider(isTablet)

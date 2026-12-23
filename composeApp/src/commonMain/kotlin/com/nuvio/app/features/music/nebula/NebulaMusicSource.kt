@@ -70,6 +70,8 @@ private const val FETCH_AHEAD_POLL_MS = 5_000L
  * album nobody has fetched lately; past this the track is reported as not answering rather than left spinning.
  */
 private const val STREAM_TIMEOUT_MS = 25_000L
+/** fork:music-source - how long a song waits for the addon's copy before YouTube Music plays it. */
+private const val FROM_ALBUM_PATIENCE_MS = 25_000L
 private const val STREAM_CONNECT_TIMEOUT_MS = 10_000L
 
 /** What the player is waiting on from the addon, or what went wrong with the last track it asked for. */
@@ -129,6 +131,47 @@ internal object NebulaMusicSource {
     fun addons(): List<NebulaAddon> {
         MusicLibraryRepository.ensureLoaded()
         return nebulaAddons(MusicLibraryRepository.state.value.settings.addonLinks())
+    }
+
+    /** fork:music-source - albums the person switched to YouTube Music by hand, for this session. */
+    private val onYouTube = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    fun keepOnYouTube(albumId: String, keep: Boolean) { if (keep) onYouTube += albumId else onYouTube -= albumId }
+    fun keptOnYouTube(albumId: String): Boolean = albumId in onYouTube
+
+    /** False when [albumId] is to play from YouTube Music: because everything is, or because that was chosen for it. */
+    fun wantedFor(albumId: String): Boolean = !MusicLibraryRepository.state.value.settings.addonOff && !keptOnYouTube(albumId)
+
+    private val searches = HashMap<String, NebulaFound?>()
+
+    /**
+     * fork:music-source - Find on the addons: one search each, in their order, until one has something. In line with the
+     * availability checks ([pacedSearch]), as the addon counts them together and bans for minutes. Kept for the session.
+     * Null when there is nothing, or none could be asked (that is not kept).
+     */
+    suspend fun searchFor(text: String): NebulaFound? {
+        val addons = addons()
+        val words = searchTokens(text).joinToString(" ")
+        if (addons.isEmpty() || words.isEmpty()) return null
+        val key = addonSet(addons) + "|" + words
+        lock.withLock { if (searches.containsKey(key)) return searches[key] }
+        var failed = false
+        var found: NebulaFound? = null
+        for (addon in addons) {
+            val body = try {
+                pacedSearch(addon.base, words)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.w { "Find could not ask music addon ${addon.key}: ${(e as? AddonError)?.reason ?: e.message}" }
+                failed = true
+                continue
+            }
+            found = NebulaFound(addon.key, parseNebulaSearchAlbums(body), parseNebulaSearchTracks(body)).takeIf { it.albums.isNotEmpty() || it.tracks.isNotEmpty() }
+            if (found != null) break
+        }
+        if (found != null || !failed) lock.withLock { searches[key] = found }
+        return found
     }
 
     /** The first addon's base URL, or null when no link is set. */
@@ -604,12 +647,18 @@ internal object NebulaMusicSource {
      * same way), and the song's place in it gives the addon's track. Only in audio mode (the addon has no video), only
      * when the person prefers the addon, and null whenever any of it is missing, so the caller plays YouTube Music.
      */
-    suspend fun resolveFromItsAlbum(track: MusicTrack, mode: MusicPlayMode): MusicResolution.Playable? {
+    suspend fun resolveFromItsAlbum(track: MusicTrack, mode: MusicPlayMode, playing: MusicAlbum): MusicResolution.Playable? =
+        kotlinx.coroutines.withTimeoutOrNull(FROM_ALBUM_PATIENCE_MS) { fromItsAlbum(track, mode, playing) }
+
+    private suspend fun fromItsAlbum(track: MusicTrack, mode: MusicPlayMode, playing: MusicAlbum): MusicResolution.Playable? {
         if (mode != MusicPlayMode.Audio || baseUrl() == null) return null
         if (!MusicLibraryRepository.state.value.settings.preferAddon) return null
-        val albumId = track.albumBrowseId ?: return null
+        // fork:music-source - an album started without its page (Listen again, a menu) is that album itself.
+        val whole = playing.takeIf { it.browseId.startsWith("MPREb") }
+        val albumId = whole?.browseId ?: track.albumBrowseId ?: return null
+        if (!wantedFor(albumId)) return null
         return try {
-            val album = com.nuvio.app.features.music.defaultMusicCatalog().album(albumId) ?: return null
+            val album = whole ?: com.nuvio.app.features.music.defaultMusicCatalog().album(albumId) ?: return null
             val index = album.tracks.indexOfFirst { it.videoId == track.videoId }.takeIf { it >= 0 }
                 ?: album.tracks.indexOfFirst { it.title.equals(track.title, ignoreCase = true) }.takeIf { it >= 0 }
                 ?: return null

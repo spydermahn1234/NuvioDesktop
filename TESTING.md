@@ -23,6 +23,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The splash, and Source in Music (Dec 23)
+
+- [ ] (must) Start Nuvio: Nuvio / Home Theatre stands on a flat page, then the slash grows to the top and the foot and the screen opens along it, smoothly, on a finished Home
+- [ ] The splash is the light page when the look is set to Light, and it also comes when you change profile
+- [ ] (must) Music has the word Source (with your add-on's link set). OK goes through Both, YouTube Music and Add-on, and it is still the same after a restart
+- [ ] Source on YouTube Music: start an album the add-on has. It never changes to lossless, also not at the next songs
+- [ ] Source on Add-on: start an album from Listen again. The first song is lossless, or plays from YouTube Music when the add-on does not have it
+- [ ] (must) Find: type an album the add-on has. After a second or two it says lossless, and an album or song that only the add-on has opens and plays
+
 ## Upstream, under the hood (Dec 23)
 
 - [ ] (must) Open a series' page, go to another title from it, then Back: the first page is complete, with all its seasons and episodes

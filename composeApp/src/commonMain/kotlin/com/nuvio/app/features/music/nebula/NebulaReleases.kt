@@ -72,7 +72,7 @@ internal class AddonReleases {
 @Composable
 internal fun rememberAddonReleases(artist: LibraryArtist): AddonReleases {
     remember { MusicLibraryRepository.ensureLoaded() }
-    val links = MusicLibraryRepository.state.collectAsState().value.settings.addonLinks()
+    val links = MusicLibraryRepository.state.collectAsState().value.settings.let { if (it.addonOff) emptyList() else it.addonLinks() }
     val holder = remember(artist.id, links) { AddonReleases() }
     // fork:nebula - every album and EP tile, not only those YouTube Music lacks, so Lossless can be badged from outside the album.
     val toAsk = remember(artist.releases) { releasesToAskAddonWide(artist.releases) }
