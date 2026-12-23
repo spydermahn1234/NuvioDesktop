@@ -23,6 +23,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## What to watch, the bar and the splash: eight repairs (Dec 23)
+
+- [ ] (must) What to watch: a series says "3 episodes end at 00:11" with the whole time, and no words touch a pink slash, also with a long title at the side
+- [ ] (must) Move the mouse to the top edge in What to watch: the page's own name does not show behind the words of the bar
+- [ ] In What to watch, the thin words at the top left and over the title are easy to read on a bright picture
+- [ ] The line at the foot of What to watch has only Deal again, Ends By and Coin Toss
+- [ ] The splash: Nuvio and Home Theatre stand on one line, with the same space at the left and the right
+
 ## Premiere: no empty screen (Dec 23)
 
 - [ ] (must) Start a Premiere and touch nothing: when the curtain opens, the film's picture stays on the screen until the intro clip starts, and "Starting your pre-show" is gone
@@ -294,7 +302,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 ## New look: first fixes from the TV (Dec 22)
 
 - [ ] (must) In Live TV, over a bright picture with faces (Midsomer Murders was the bad one), every channel, programme and time can be read from the sofa
-- [ ] In What to watch, the line from Deal again to The Pile is on black under the pictures and no pink slash crosses it
+- [ ] In What to watch, the line that begins with Deal again is on black under the pictures and no pink slash crosses it
 - [ ] In What to watch, a picture does not have the film's own title painted in it under Nuvio's title (some titles have no other picture)
 - [ ] On the Stage, Visual has thin lettering like the rest of the look, square corners and bright pink
 

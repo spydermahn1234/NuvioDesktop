@@ -139,8 +139,8 @@ internal fun FanartSplashPage(palette: FanartPalette, open: () -> Float, modifie
             }
             Box(half(false)) {
                 FanartText(
-                    "Home Theatre", 120, FontWeight.ExtraLight, palette.text,
-                    Modifier.align(Alignment.CenterStart).offset(1030.dp, 43.dp), lineHeight = 1f,
+                    "Home Theatre", 108, FontWeight.ExtraLight, palette.text,
+                    Modifier.align(Alignment.CenterStart).offset(1030.dp, 55.dp), lineHeight = 1f,
                 )
             }
             Canvas(Modifier.fillMaxSize()) {

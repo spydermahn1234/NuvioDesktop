@@ -22,7 +22,7 @@ class FanartTonightRulesTest {
         assertEquals(listOf("2016", "100 MINS"), FanartTonightRules.facts(film("a")))
         assertEquals(listOf("2016", "38 MINS LEFT"), FanartTonightRules.facts(film("a", left = 38)))
         assertEquals(listOf("2016"), FanartTonightRules.facts(film("a", minutes = null)))
-        assertEquals(listOf("NEXT S2 E4", "45 MIN EPISODES"), FanartTonightRules.facts(show))
+        assertEquals(listOf("NEXT S2 E4", "45 MINS EACH"), FanartTonightRules.facts(show))
         assertEquals("Next S2 E4, 45 min episodes", FanartTonightRules.aside(show))
     }
 
@@ -30,11 +30,32 @@ class FanartTonightRulesTest {
     fun endsCountsEpisodesBeforeBed() {
         val now = 20 * 60 + 30
         assertEquals("Ends at" to "22:10", FanartTonightRules.ends(film("a"), now, 180, clock))
-        assertEquals("4 episodes before bed, until" to "23:30", FanartTonightRules.ends(show, now, 180, clock))
-        assertEquals("1 episode before bed, until" to "21:15", FanartTonightRules.ends(show, now, 60, clock))
+        assertEquals("4 episodes end at" to "23:30", FanartTonightRules.ends(show, now, 180, clock))
+        assertEquals("One episode ends at" to "21:15", FanartTonightRules.ends(show, now, 60, clock))
         assertEquals("One episode ends at" to "21:15", FanartTonightRules.ends(show, now, -10, clock))
         assertNull(FanartTonightRules.ends(film("a", minutes = null), now, 180, clock))
         assertEquals("2 eps, 22:00", FanartTonightRules.rowEnd(EndsByRowPlan(show, listOf(45, 45, 45), 2, true), now, clock))
+    }
+
+    @Test
+    fun theLineUnderTheFactsDoesNotSayThemAgain() {
+        assertEquals("", FanartTonightRules.why(show, "You're on S2 E4"))
+        assertEquals("You're on S1 E9", FanartTonightRules.why(show, "You're on S1 E9"))
+        assertEquals("From your library", FanartTonightRules.why(show, "From your library"))
+    }
+
+    @Test
+    fun wordsOnAPanelNeverReachTheNextSlash() {
+        // The words end at 870; the pictures at 930 on a 16:9 screen.
+        for (card in 0..2) {
+            val edges = FanartTonightRules.edges(3, card.toFloat())
+            for (i in 0..2) {
+                val wide = i == card
+                val end = FanartTonightRules.wordsAt(edges[i], wide) + if (wide) FanartTonightRules.WORDS_WIDE else FanartTonightRules.WORDS_NARROW
+                val slash = if (i == 2) 1920f else FanartTonightRules.edgeAt(edges[i + 1], if (wide) 822f else 870f, 930f) - 5f
+                assertTrue(end <= slash, "panel $i with $card in focus: words to $end, slash at $slash")
+            }
+        }
     }
 
     @Test

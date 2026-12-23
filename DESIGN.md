@@ -113,7 +113,8 @@ opens; OK on it opens the choices as a list, on the one made.
 Where there is something to choose between (tonight's three, Three Questions, Knockout), the screen itself is cut: pictures
 from edge to edge, with one pink slash from top to foot between them (`TonightPanels`). It is the same slash as between
 facts, so it is the one line that may cross a picture. The side in focus is wide; a choice swings the slash. Keep
-sentences on one side of it. A countdown is one very large heavy number and a pink line that runs out. A map gives every
+sentences on one side of it, clear of its lean at the foot. A panel's art is moved to show its middle: read its
+brightness there (`PanelAreas`), not under the words' place on the screen. A countdown is one very large heavy number and a pink line that runs out. A map gives every
 title its own place, and the one in focus the middle of the screen.
 
 ### Music: covers and the Stage
@@ -176,7 +177,7 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - A line to type on is one line, 45% light, pink with the caret in it. Up and Down always leave it.
 - From the mouse a menu is flat black at the pointer, one heavy word behind a pink slash; no icons, no edges.
 - A message is one line on flat black under the clock, behind a pink slash.
-- The bar: words across the top on black at 0.96, 37 or smaller so that the clock keeps its corner. Only the top edge calls it.
+- The bar: words across the top on flat black (not 0.96: the page has its own heavy words right behind it), 37 or smaller so that the clock keeps its corner. Only the top edge calls it.
 
 - A value in a menu (your rating) changes with Left and Right, stands very large at the right, and OK saves it.
 - What cannot be taken back asks in its own line of the menu ("sure? press OK again"); moving away forgets the question.

@@ -8104,8 +8104,9 @@ private fun TabletFloatingTopBar(
                 .arrowKeyFocusNavigation(),
             modifier = modifier.fillMaxWidth().alpha(barAlpha).then(hover),
         ) {
-            // The profiles, for the mouse: a click opens Settings, holding it the list of profiles, as before.
-            Box(Modifier.focusProperties { canFocus = false }) {
+            // The profiles, for the mouse, where there is more than one: a click opens Settings, holding it the list of profiles.
+            val profiles = com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle().value.profiles
+            if (profiles.size > 1) Box(Modifier.focusProperties { canFocus = false }) {
                 ProfileSwitcherTab(
                     selected = false,
                     onClick = { onTabSelected(AppScreenTab.Settings) },

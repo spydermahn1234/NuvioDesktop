@@ -17,7 +17,7 @@ internal object FanartTonightRules {
         TonightSlot.Wildcard -> "Wildcard"
     }
 
-    /** "2016", "118 MINS"; "38 MINS LEFT"; "NEXT S2 E4", "45 MIN EPISODES". Nothing that is not known. */
+    /** "2016", "118 MINS"; "38 MINS LEFT"; "NEXT S2 E4", "45 MINS EACH". Nothing that is not known. */
     fun facts(t: TonightTitle): List<String> = when (t.kind) {
         TonightKind.Film -> listOfNotNull(
             t.year?.toString(),
@@ -25,7 +25,7 @@ internal object FanartTonightRules {
         )
         TonightKind.Show -> listOfNotNull(
             t.nextEpisodeLabel?.let { "NEXT $it" } ?: t.year?.toString(),
-            t.runtimeMinutes?.let { "$it MIN EPISODES" },
+            t.runtimeMinutes?.let { "$it MINS EACH" },
         )
     }
 
@@ -35,13 +35,17 @@ internal object FanartTonightRules {
         t.minutesTonight()?.let { m -> if (t.kind == TonightKind.Show) "$m min episodes" else lengthLabel(m) + if (t.resumeMinutesLeft != null) " left" else "" },
     ).joinToString(", ")
 
-    /** When it ends, as (lead, time): a film's end, or how many episodes fit before bed. Null when the length is not known. */
+    /** The one line under the facts: why it was picked, or nothing where the facts already name that episode. */
+    fun why(t: TonightTitle, why: String): String =
+        if (t.nextEpisodeLabel != null && why == "You're on ${t.nextEpisodeLabel}") "" else why
+
+    /** When it ends, as (lead, time): a film's end, or that of the episodes that fit before bed. Null when the length is not known. */
     fun ends(t: TonightTitle, nowMinute: Int, minutesUntilBed: Int, clock: (Int) -> String): Pair<String, String>? {
         val minutes = t.minutesTonight()?.takeIf { it > 0 } ?: return null
         if (t.kind == TonightKind.Film) return "Ends at" to clock(nowMinute + minutes)
         val fit = minutesUntilBed / minutes
-        if (fit < 1) return "One episode ends at" to clock(nowMinute + minutes)
-        return (if (fit == 1) "1 episode before bed, until" else "$fit episodes before bed, until") to clock(nowMinute + minutes * fit)
+        if (fit <= 1) return "One episode ends at" to clock(nowMinute + minutes)
+        return "$fit episodes end at" to clock(nowMinute + minutes * fit)
     }
 
     /** The end of a line in Ends By: "22:52", or "2 eps, 22:40". */
@@ -68,13 +72,19 @@ internal object FanartTonightRules {
         else -> 0.48f
     }).toInt()
 
+    /** The name on a panel that stands back: smaller when it is long, so that four lines of it hold any usual title. */
+    fun asideSize(name: String): Int = if (name.length <= 26) 32 else 28
+
+    /** The other ways along the foot of tonight's three (Nick, Dec 23: fewer to choose from). The phone still has them all. */
+    val FOOT_WAYS = setOf(TonightMode.EndsBy, TonightMode.CoinToss)
+
     // ---- The panels: pictures side by side, cut by the look's slash. ----
 
     const val WIDTH = 1920f
     /** How far a slash leans from the top of the screen to its foot. */
     const val LEAN = 170f
     /** A panel that is not in focus. */
-    const val NARROW = 370f
+    const val NARROW = 400f
 
     /** The [count] + 1 edges, at half the screen's height, with the panel at [position] wide. The outer two are off the screen. */
     fun edges(count: Int, position: Float): FloatArray {
@@ -88,6 +98,13 @@ internal object FanartTonightRules {
         out[count] = x
         return cut(out)
     }
+
+    /** Where a panel's words start, past its left slash; the first panel's at the page's margin. */
+    fun wordsAt(edge: Float, wide: Boolean): Float = maxOf(60f, edge + if (wide) 50f else 20f)
+
+    /** How wide they may be: they stop short of the next slash, also at the foot, where it leans in furthest. */
+    const val WORDS_WIDE = 985f
+    const val WORDS_NARROW = 240f
 
     /** Two panels, the left one taking [share] of the screen. */
     fun split(share: Float): FloatArray = cut(floatArrayOf(0f, WIDTH * share, WIDTH))

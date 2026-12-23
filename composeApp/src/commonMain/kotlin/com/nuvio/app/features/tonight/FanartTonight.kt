@@ -66,6 +66,13 @@ import kotlinx.coroutines.delay
 /** The line of the other ways, under the pictures. */
 private const val FOOT_H = 150
 private val FootArea = listOf(ShelfToneArea(0.02f, 0.5f, 0.7f, 0.95f, 0f), ShelfToneRules.CLOCK)
+/** Tonight's three, by panel: a panel's picture is moved so that its middle shows, so its words are always over the same part of it. */
+private val PanelWords = ShelfToneArea(0.24f, 0.55f, 0.76f, 0.93f, 0f)
+private val PanelAreas = listOf(
+    listOf(PanelWords, ShelfToneArea(0.24f, 0.05f, 0.56f, 0.14f, 0f)), // where we are, and bedtime
+    listOf(PanelWords),
+    listOf(PanelWords, ShelfToneArea(0.66f, 0.04f, 0.78f, 0.15f, 0f)), // the clock
+)
 private val ListArea = listOf(ShelfToneArea(0.06f, 0.12f, 0.97f, 0.97f, 0f), ShelfToneRules.CLOCK)
 private val LeftHalf = listOf(ShelfToneArea(0.2f, 0.35f, 0.8f, 0.85f, 0f))
 
@@ -100,7 +107,7 @@ internal fun FanartTonightHome(
     val focus = rememberScreenFocus(Unit)
     val lit = hand.getOrNull(card)
     // The ways to choose. The cards themselves are Three Cards, so dealing again stands in its place.
-    val ways: List<Pair<TonightMode?, String>> = (if (reshuffleLeft) listOf(null to "Deal again") else emptyList()) + modes.filter { it.first != TonightMode.ThreeCards }
+    val ways: List<Pair<TonightMode?, String>> = (if (reshuffleLeft) listOf(null to "Deal again") else emptyList()) + modes.filter { it.first in FanartTonightRules.FOOT_WAYS }
     if (way > ways.lastIndex) way = ways.lastIndex
 
     fun openWay(i: Int) {
@@ -152,7 +159,7 @@ internal fun FanartTonightHome(
             TonightNote(if (loading) TONIGHT_GATHERING else "Nothing fits tonight yet. Add a few films or series to your library, or move bedtime later.")
         } else {
             val brights = hand.mapIndexed { i, c ->
-                val full = rememberTonightBright(c.title.fanartPicture(), FootArea)
+                val full = rememberTonightBright(c.title.fanartPicture(), PanelAreas.getOrElse(i) { FootArea })
                 if (i == card) full * (if (row == HomeRow.Cards) 1f else 0.6f) else PANEL_BACK
             }
             TonightPanels(
@@ -162,14 +169,14 @@ internal fun FanartTonightHome(
             )
             hand.forEachIndexed { i, c ->
                 Column(
-                    Modifier.offset(y = 500.dp).size(1080.dp, 370.dp).graphicsLayer {
-                        translationX = maxOf(60f, FanartTonightRules.edges(hand.size, place.value)[i] + 70f).dp.toPx()
+                    Modifier.offset(y = 500.dp).size(FanartTonightRules.WORDS_WIDE.dp, 370.dp).graphicsLayer {
+                        translationX = FanartTonightRules.wordsAt(FanartTonightRules.edges(hand.size, place.value)[i], wide = true).dp.toPx()
                         alpha = FanartRules.swap(FanartRules.focus(i, place.value)) * away
                     },
                     verticalArrangement = Arrangement.Bottom,
                 ) {
                     val ends = FanartTonightRules.ends(c.title, clock.minuteOfDay, minutesUntilBed) { clockLabel(it) }
-                    FanartText(FanartTonightRules.slotWord(c.slot), 44, FontWeight.ExtraLight, FanartInk.Light, shadow = true)
+                    FanartText(FanartTonightRules.slotWord(c.slot), 44, FontWeight.Light, FanartInk.Light, shadow = true)
                     FanartText(c.title.name, FanartTonightRules.titleSize(c.title.name, 116), FontWeight.Black, FanartInk.Light, shadow = true, maxLines = 2, lineHeight = 1.08f)
                     Row(Modifier.height(52.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                         FanartFacts(FanartTonightRules.facts(c.title), 34, FontWeight.SemiBold, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
@@ -178,18 +185,18 @@ internal fun FanartTonightHome(
                             FanartEnds(ends.first, ends.second, Modifier.alignByBaseline())
                         }
                     }
-                    FanartText(c.why, 34, FontWeight.Light, FanartInk.Light, Modifier.height(48.dp), shadow = true)
+                    FanartText(FanartTonightRules.why(c.title, c.why), 34, FontWeight.Light, FanartInk.Light, Modifier.height(48.dp), shadow = true)
                 }
                 // Standing back: what the card is, and its name.
                 Column(
-                    Modifier.offset(y = 500.dp).size(280.dp, 370.dp).graphicsLayer {
-                        translationX = maxOf(60f, FanartTonightRules.edges(hand.size, place.value)[i] + 34f).dp.toPx()
+                    Modifier.offset(y = 500.dp).size(FanartTonightRules.WORDS_NARROW.dp, 370.dp).graphicsLayer {
+                        translationX = FanartTonightRules.wordsAt(FanartTonightRules.edges(hand.size, place.value)[i], wide = false).dp.toPx()
                         alpha = (1f - FanartRules.swap(FanartRules.focus(i, place.value))) * away
                     },
                     verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
                 ) {
-                    FanartText(FanartTonightRules.slotWord(c.slot), 44, FontWeight.ExtraLight, FanartInk.Light, shadow = true)
-                    FanartText(c.title.name, 32, FontWeight.SemiBold, FanartInk.Light, Modifier.height(130.dp), shadow = true, maxLines = 3, lineHeight = 1.25f)
+                    FanartText(FanartTonightRules.slotWord(c.slot), 44, FontWeight.Light, FanartInk.Light, shadow = true)
+                    FanartText(c.title.name, FanartTonightRules.asideSize(c.title.name), FontWeight.SemiBold, FanartInk.Light, Modifier.height(142.dp), shadow = true, maxLines = 4, lineHeight = 1.25f)
                 }
             }
         }

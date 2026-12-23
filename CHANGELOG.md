@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **What To Watch, The Bar And The Splash: Eight Repairs** - a series says when its episodes end with the whole time ("3 episodes end at 00:11"), and does not name the episode twice. A long title at the side has smaller type and stays clear of the pink slash. The pictures are darkened for the words that are really over them, the top line too, and the small line over the title is a little heavier. The foot has only Deal again, Ends By and Coin Toss; the phone still has every way to choose. The top bar is fully black, so the page's name does not show through it, and the profile ring is there only when you have more than one profile. On the splash, Home Theatre stands on the same line as Nuvio, and the two are in the middle. Not yet tried.
+
 - **Premiere: No Empty Screen Before The Show** - what a pre-show needs is now looked up as soon as it starts, while the letters open and people come in, and no longer only when the curtain is already open. The intro clip took about seven seconds to find, and the bumper another six, with "Starting your pre-show" on a black screen each time. If something still is not ready, the film's picture simply stays on the screen, and the hall keeps its colours. The word under the screen is no longer Trivia while an intro clip plays. Not yet tried.
 
 - **The New Look: The Splash** - Nuvio starts on the look's own page: the name very heavy, Home Theatre very thin, and the pink slash between them, on black or on the light page. It stands still while the app loads. When Home is ready the slash grows from the top of the screen to the foot and the page opens along it. Not yet tried.

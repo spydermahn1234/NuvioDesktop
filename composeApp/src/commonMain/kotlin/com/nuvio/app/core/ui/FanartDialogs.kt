@@ -549,7 +549,7 @@ internal fun FanartTopBar(words: List<FanartBarWord>, entry: FocusRequester, row
     BoxWithConstraints(modifier) {
         val outer = androidx.compose.ui.platform.LocalDensity.current
         CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(constraints.maxWidth / 1920f, 1f), LocalFanartFont provides fanartFontFamily()) {
-            Box(Modifier.width(1920.dp).heightIn(min = 140.dp).background(FanartInk.Dark.copy(alpha = 0.96f))) {
+            Box(Modifier.width(1920.dp).heightIn(min = 140.dp).background(FanartInk.Dark)) {
                 var over by remember { mutableStateOf<String?>(null) }
                 var keys by remember { mutableStateOf<String?>(null) }
                 val lit = over ?: keys ?: words.firstOrNull { it.selected }?.key
