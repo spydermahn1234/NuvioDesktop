@@ -167,6 +167,24 @@ fun YouTubeTabScreen(
     /** Opens a playlist's next video once the player gave up on it; off in the mini player's copy of the tab. */
     opensQueueNext: Boolean = true,
 ) {
+    // fork:fanart-look - the tab in the fan-art look. The mini player's copy (opensQueueNext off) stays as it was: it is drawn
+    // around the video in the corner, where a page of one full-screen picture has no room.
+    if (opensQueueNext && com.nuvio.app.features.home.fanart.fanartLookOn()) {
+        com.nuvio.app.features.youtube.fanart.FanartTubeScreen(onPlay, onOpenSettings, modifier, opensQueueNext)
+        return
+    }
+    YouTubeTabClassic(onPlay, onOpenSettings, modifier, topChromePadding, opensQueueNext)
+}
+
+/** The tab with its grid of cards. */
+@Composable
+private fun YouTubeTabClassic(
+    onPlay: (PlayerLaunch) -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier,
+    topChromePadding: Dp?,
+    opensQueueNext: Boolean,
+) {
     val auth by remember {
         YouTubeMusicAuth.ensureLoaded()
         YouTubeMusicAuth.state
@@ -1212,7 +1230,7 @@ private val BAR_HOSTED_TRIM = 36.dp
 private const val MAX_BACK_STEPS = 12
 
 /** [YouTubeTabScreen]'s selection for the subscribed-channels list, beside the feed kinds' names. */
-private const val CHANNELS_VIEW = "Channels"
+internal const val CHANNELS_VIEW = "Channels"
 
 /**
  * Where a page on the tab's back stack was left: its scroll position and the card or tile ([itemKey]: a
@@ -1248,10 +1266,10 @@ private fun rememberReturnFocus(
 }
 
 /** [YouTubeTabScreen]'s selection for the playlist library. */
-private const val PLAYLISTS_VIEW = "Playlists"
+internal const val PLAYLISTS_VIEW = "Playlists"
 
 /** [YouTubeTabScreen]'s selection for the queue ([YouTubeWatchQueue]). */
-private const val QUEUE_VIEW = "Queue"
+internal const val QUEUE_VIEW = "Queue"
 
 /** The open playlist's name, a way back, and Play all. */
 @Composable
@@ -1427,7 +1445,7 @@ private fun PlaylistTile(playlist: YouTubePlaylist, onClick: () -> Unit, modifie
 
 /** [video]'s top comments, read-only, a page at a time as the list is scrolled. */
 @Composable
-private fun CommentsDialog(video: YouTubeVideo, title: String, onDismiss: () -> Unit) {
+internal fun CommentsDialog(video: YouTubeVideo, title: String, onDismiss: () -> Unit) {
     var comments by remember(video.videoId) { mutableStateOf<List<YouTubeComment>>(emptyList()) }
     var continuation by remember(video.videoId) { mutableStateOf<String?>(null) }
     var loading by remember(video.videoId) { mutableStateOf(true) }
@@ -1534,7 +1552,7 @@ private fun CommentRow(comment: YouTubeComment) {
 
 /** "Save to playlist": the account's playlists with a tick on those already holding [video]; a click adds or removes. */
 @Composable
-private fun SaveToPlaylistDialog(
+internal fun SaveToPlaylistDialog(
     video: YouTubeVideo,
     onDismiss: () -> Unit,
     onToggle: (YouTubePlaylistOption, Boolean) -> Unit,

@@ -114,6 +114,8 @@ data class YouTubeFeedState(
     val error: String? = null,
     /** When the first page came back; how old the feed is. */
     val loadedAtMs: Long = 0L,
+    /** fork:fanart-look - History only: the day each video stands under ("Today", "Oct 12"), by its id. */
+    val sections: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -1135,6 +1137,8 @@ object YouTubeFeedRepository {
                             loaded = true,
                             // A later page does not make the feed any newer.
                             loadedAtMs = if (continuation == null) com.nuvio.app.features.streams.epochMs() else previous.loadedAtMs,
+                            // A video of an earlier page keeps the day it has there.
+                            sections = if (continuation == null) page.sections else page.sections + previous.sections,
                         )
                     }
                     YouTubeBrowseResult.SignedOut -> YouTubeFeedState(

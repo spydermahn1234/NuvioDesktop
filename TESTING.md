@@ -38,6 +38,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: YouTube (Dec 23)
+
+- [ ] (must) YouTube opens on one line of words over a picture; New shows your own subscriptions, three wide, and OK plays one
+- [ ] (must) Close the player: you are back on the same video, and the arrows work at once
+- [ ] Hold OK on a video: Save for later, Add to the queue and Like each do what they say
+- [ ] Scroll far down New or For you: more videos keep coming
+- [ ] Channels: open one, Up and Down change between Videos, Live and Playlists
+- [ ] Find: type a few letters; the search key also comes here. Your channels are listed first, then YouTube's answers
+- [ ] Open Later or a playlist and let a video end: the next one plays
+
 ## Beat Grid: the drum network (Dec 22)
 
 - [ ] (must) On the Stage's Visual view, with a song whose beat you know, the snare row lights on the snare (mostly 2 and 4) and not on the voice

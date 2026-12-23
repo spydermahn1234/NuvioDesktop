@@ -1945,6 +1945,11 @@ private fun MainAppContent(
             com.nuvio.app.features.music.MusicTopBarSearch.requestFocus()
             return
         }
+        // fork:fanart-look - its YouTube pages have their own Find.
+        if (tab == AppScreenTab.Search && selectedTab == AppScreenTab.YouTube && com.nuvio.app.features.home.fanart.isFanartLookOn()) {
+            com.nuvio.app.features.youtube.YouTubeTopBarSearch.requestFocus()
+            return
+        }
         // fork:navbar-search - on Music, YouTube and Live TV, Search searches that tab: the bar's box opens over it.
         if (tab == AppScreenTab.Search && barSearchScopeFor(selectedTab) != BarSearchScope.Media) {
             searchOverlayActive = true
@@ -2249,6 +2254,13 @@ private fun MainAppContent(
                 com.nuvio.app.features.music.MusicTabState.homeOwnsSearch()
             ) {
                 com.nuvio.app.features.music.MusicTopBarSearch.requestFocus()
+                return@collect
+            }
+            // fork:fanart-look - its YouTube pages have their own Find.
+            if (action == AppShortcutAction.OpenSearch && selectedTab == AppScreenTab.YouTube &&
+                navController.currentDestination?.hasRoute<TabsRoute>() == true && com.nuvio.app.features.home.fanart.isFanartLookOn()
+            ) {
+                com.nuvio.app.features.youtube.YouTubeTopBarSearch.requestFocus()
                 return@collect
             }
             // fork:navbar-search - on Music, YouTube and Live TV the search key opens the bar's box, which searches the tab.

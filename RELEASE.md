@@ -38,7 +38,7 @@ do not improve them, do not add settings for them, and do not make a new screen 
 | 5 | Player controls and the pause screen | Medium |
 | 6 | The full details page and Sources | Large |
 | 7 | What to watch | Done 22 Dec |
-| 8 | Music and YouTube | Music done 22 Dec; YouTube's lists left |
+| 8 | Music and YouTube | done 23 Dec, not yet tried on the TV |
 | 9 | Dialogs, menus, top bar; remove the old looks' switches; review every screen | Medium |
 | 10 | Remove the original Nuvio UI and the Shelf home UI | Large |
 
@@ -112,7 +112,7 @@ until phase 10.
 
 ### YouTube's lists
 
-- [ ] Done
+- [x] Done
 
 YouTube's lists, in the look.
 
