@@ -77,6 +77,7 @@ class FanartDetailsRenderTest {
                 MusicMenuItem("The story so far", "up to S2 E3") { asked += "recap" }, MusicMenuItem("All watched", "12 episodes", sure = "sure? press OK again") { asked += "all" },
                 MusicMenuItem("Add to library") { asked += "library" }, MusicMenuItem("Add to a playlist") { asked += "playlist" },
             )
+            override fun moreComments() { asked += "more" }
             override fun openFact(fact: Int) { asked += "fact $fact" }
             override fun openTitle(place: DetailPlace, index: Int) = Unit
             override fun playTrailer(index: Int) = Unit
@@ -129,6 +130,76 @@ class FanartDetailsRenderTest {
             scene.press(Key.Escape)
             scene.press(Key.Escape)
             assertEquals("exit", asked.last())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun theRatingIsChosenWithLeftAndRightAndACommentIsReadInFull() {
+        var rating by mutableStateOf<Int?>(null)
+        val long = List(9) { "The night crossing is the best hour of television this year. Nobody raises a voice, and the sea does the rest." }.joinToString("\n\n")
+        val model = DetailModel(
+            page = FanartPageText("The Crossing", listOf("2022"), 4f, "A ferry that only sails at night.", "21:41"), actions = listOf(FanartAction.Play to "Play", FanartAction.More to "More"),
+            facts = listOf(DetailLine("f", "Someone", "wrote it")),
+            comments = listOf(
+                DetailComment(DetailLine("a", "Maren Holt", "9 of 10", story = long, facts = listOf("Review", "14 March 2023", "212 likes")), long, spoiler = false),
+                DetailComment(DetailLine("b", "tobias_k", "7 of 10", story = "This one gives the story away", facts = listOf("2 April 2023")), "The purser did it.", spoiler = true),
+            ),
+        )
+        val actions = object : DetailActions {
+            override fun act(action: FanartAction) = Unit
+            override fun playEpisode(season: Int, episode: Int) = Unit
+            override fun episodeMenu(season: Int, episode: Int) = emptyList<MusicMenuItem>()
+            override fun seasonMenu(season: Int) = emptyList<MusicMenuItem>()
+            override fun titleMenu() = listOf(
+                MusicMenuItem("Play") {},
+                MusicMenuItem("Your rating", FanartDetailsRules.ratingFact(null, rating, false, "Trakt"), stays = true, big = rating, step = { rating = FanartDetailsRules.ratingStep(rating, it) }) { asked += "rated $rating" },
+                MusicMenuItem("Watched") {},
+            )
+            override fun openFact(fact: Int) = Unit
+            override fun moreComments() { asked += "more" }
+            override fun openTitle(place: DetailPlace, index: Int) = Unit
+            override fun playTrailer(index: Int) = Unit
+            override fun personOf(fact: Int): DetailPerson? = null
+            override fun lookUp(person: DetailPerson) = Unit
+            override fun openWork(index: Int) = Unit
+            override fun retry() = Unit
+        }
+        val state = FanartDetailsState(DetailPlace.Page)
+        val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = thread) { FanartDetails(state, model, actions, covered = false, onExit = {}) }
+        try {
+            scene.frames(20)
+            scene.press(Key.DirectionRight)
+            scene.press(Key.Enter)
+            scene.press(Key.DirectionDown)
+            scene.press(Key.DirectionRight)
+            scene.press(Key.DirectionRight)
+            scene.shot("rating")
+            scene.press(Key.Enter)
+            assertEquals("rated 8", asked.last())
+            // Saving keeps the menu; Left on any other line leaves it.
+            assertEquals(DetailPlace.Menu, state.place)
+            scene.press(Key.DirectionDown)
+            scene.press(Key.DirectionLeft)
+            assertEquals(DetailPlace.Page, state.place)
+            scene.press(Key.DirectionDown)
+            scene.press(Key.DirectionRight)
+            assertEquals(DetailPlace.Comments, state.place)
+            scene.shot("comments")
+            assertEquals("more", asked.last())
+            scene.press(Key.Enter)
+            scene.press(Key.DirectionDown)
+            scene.shot("comment")
+            scene.press(Key.DirectionRight)
+            assertEquals(null, state.spoilerRead)
+            scene.shot("comment_spoiler")
+            scene.press(Key.Enter)
+            assertEquals("b", state.spoilerRead)
+            scene.press(Key.Escape)
+            // The list is where the reading ended.
+            assertEquals(DetailPlace.Comments, state.place)
+            assertEquals(1, state.at["Comments"])
         } finally {
             scene.close()
         }

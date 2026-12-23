@@ -73,4 +73,15 @@ class FanartDetailsRulesTest {
         // Another title is in focus there: this one's menu would be a surprise.
         assertEquals(null, FanartDetailsRules.menuOf(DetailPlace.Like))
     }
+
+    @Test
+    fun yourRatingSaysWhatOkWillDo() {
+        assertEquals(7, FanartDetailsRules.ratingStep(null, 1))
+        assertEquals(10, FanartDetailsRules.ratingStep(10, 1))
+        assertEquals(0, FanartDetailsRules.ratingStep(1, -1))
+        assertEquals("8 of 10 on Trakt", FanartDetailsRules.ratingFact(8, null, false, "Trakt"))
+        assertEquals("9 of 10, OK saves it", FanartDetailsRules.ratingFact(8, 9, false, "Trakt"))
+        assertEquals("none, OK takes it off Trakt", FanartDetailsRules.ratingFact(8, 0, false, "Trakt"))
+        assertEquals("none", FanartDetailsRules.ratingFact(null, 0, false, "Trakt"))
+    }
 }

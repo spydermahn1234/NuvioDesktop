@@ -205,8 +205,8 @@ internal object FanartMusicMemory {
     var searchHandled = MusicTopBarSearch.focusRequests
 }
 
-/** One line of a menu. [sure]: it asks once more, in these words. [step]: Left and Right change it. */
-internal class MusicMenuItem(val title: String, val fact: String? = null, val sure: String? = null, val stays: Boolean = false, val step: ((Int) -> Unit)? = null, val run: () -> Unit)
+/** One line of a menu. [sure]: it asks once more, in these words. [step]: Left and Right change it. [big]: a number to stand very large beside the list. */
+internal class MusicMenuItem(val title: String, val fact: String? = null, val sure: String? = null, val stays: Boolean = false, val step: ((Int) -> Unit)? = null, val big: Int? = null, val run: () -> Unit)
 
 /** What the album page's list can do; the page fills it in, the keys read it. */
 internal class MusicAlbumPage {

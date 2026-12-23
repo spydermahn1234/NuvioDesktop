@@ -100,9 +100,10 @@ Seasons and episodes as the list with the episode's still as the art; cast, trai
 Sources as the list with quality, size and language as facts.
 
 `features/details/fanart/` and `features/streams/fanart/`. Marking watched, a random
-episode, the recap, awards and companies came on 23 Dec under **More** and in Facts. Still only on the old page, so to be
-decided before phase 10: giving a rating, comments, the list picker for connected services, adding to all libraries, and the
-theme tune.
+episode, the recap, awards and companies came on 23 Dec under **More** and in Facts. The rating, comments, the
+lists of connected services, the theme tune, downloading by itself, and the scores and filler marks of episodes followed
+the same day (`FanartDetailsExtras.kt`), as Nick asked. Nothing is known that only the old page does. Nick tried Details,
+Sources and YouTube on the TV on 23 Dec: they work.
 
 ## 7. What to watch
 

@@ -57,6 +57,7 @@ import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.tonight.TonightClock
+import com.nuvio.app.features.trakt.TraktCommentReview
 import com.nuvio.app.features.tonight.clockLabel
 import com.nuvio.app.features.watching.application.WatchingActions
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
@@ -177,6 +178,21 @@ internal object DetailWords {
         line(meta.awards, "awards")
     }.map { it.copy(line = it.line.copy(fact = it.line.fact?.takeIf(String::isNotEmpty))) }
 
+    fun comment(c: TraktCommentReview): DetailComment {
+        val text = c.comment.trim()
+        return DetailComment(
+            DetailLine(
+                key = "c${c.id}", title = c.authorDisplayName, fact = c.rating?.let { "$it of 10" } ?: "review".takeIf { c.review },
+                story = if (c.hasSpoilerContent) "This one gives the story away" else text.replace(Regex("\\s+"), " "),
+                facts = listOfNotNull(
+                    "Review".takeIf { c.review && c.rating != null }, FanartDetailsRules.date(c.createdAt),
+                    c.likes.takeIf { it > 0 }?.let { if (it == 1) "1 like" else "$it likes" },
+                ),
+            ),
+            text, c.hasSpoilerContent,
+        )
+    }
+
     fun scores(meta: MetaDetails): List<DetailScore> {
         fun from(source: String) = meta.externalRatings.firstOrNull { it.source == source }?.value
         return FanartDetailsRules.scores(ShelfInfoRules.imdb(null, meta)?.toDoubleOrNull(), from(MdbListMetadataService.PROVIDER_TOMATOES), from(MdbListMetadataService.PROVIDER_METACRITIC))
@@ -202,6 +218,8 @@ internal fun FanartDetailsScreen(
     val before = remember(type, id) { ShelfHomeMemory.takeDetailsSnapshot(id) }
     LiftShelfTransitionCover()
     val state = remember(type, id) { DetailMemory.stateFor("$type:$id", fromHome = handoff != null) }
+    /** Back was pressed: the theme tune ends with the page, not after its way out. */
+    var leaving by remember(type, id) { mutableStateOf(false) }
     var underArt by remember(type, id) { mutableStateOf(before) }
     LaunchedEffect(before) {
         delay(BEFORE_MS)
@@ -217,8 +235,18 @@ internal fun FanartDetailsScreen(
     }
     val today = CurrentDateProvider.todayIsoDate()
     val meta = data.meta
-    val seasons = remember(meta, data.episodesBySeason, nowMinute, today) {
+    val extras = rememberDetailExtras(meta, today)
+    val shows by MetaScreenSettingsRepository.uiState.collectAsStateWithLifecycle()
+    val plainSeasons = remember(meta, data.episodesBySeason, nowMinute, today) {
         if (meta == null) emptyList() else data.seasons.map { DetailWords.season(it, data.episodesBySeason[it].orEmpty(), meta, nowMinute, today) }
+    }
+    val scores = extras?.episodeScores
+    val fillers = extras?.fillers
+    val seasons = remember(plainSeasons, scores, fillers, shows.episodeRatingsVisibility) {
+        if (extras == null || scores.isNullOrEmpty() && fillers.isNullOrEmpty()) plainSeasons
+        else plainSeasons.map { s ->
+            s.copy(episodes = s.episodes.mapIndexed { i, e -> e.copy(facts = e.facts + extras.episodeFacts(s.number, s.numbers[i], e.faint, shows.episodeRatingsVisibility::showRating)) })
+        }
     }
     val cast = remember(meta) { meta?.let(DetailWords::cast).orEmpty() }
     val collection = remember(meta) { meta?.collectionItems.orEmpty().distinctBy { it.id } }
@@ -277,15 +305,17 @@ internal fun FanartDetailsScreen(
         trailers = trailerLines,
         facts = remember(facts) { facts.map { it.line } },
         scores = remember(meta) { meta?.let(DetailWords::scores).orEmpty() },
+        comments = remember(extras?.comments) { extras?.comments.orEmpty().map(DetailWords::comment) },
         person = actions.person,
         loading = data.loading,
         error = data.error,
     )
-    actions.now = DetailWiring.Now(type, id, data, shelf, collection, like, trailers.map { it.second }, facts, onOpenMeta, onCompany, onBadge, start, ai.isRecapReady, today)
+    actions.now = DetailWiring.Now(type, id, data, shelf, collection, like, trailers.map { it.second }, facts, onOpenMeta, onCompany, onBadge, start, ai.isRecapReady, today, extras)
 
     val picker by StreamPickerController.request.collectAsStateWithLifecycle()
     val playlist by PlaylistAddController.target.collectAsStateWithLifecycle()
-    FanartDetails(state, model, actions, covered = picker != null || playlist != null || actions.recap != null, onExit = onBack, modifier = modifier, before = underArt)
+    FanartDetails(state, model, actions, covered = picker != null || playlist != null || actions.recap != null || extras?.listsOpen == true || extras?.followOpen == true, onExit = { leaving = true; onBack() }, modifier = modifier, before = underArt)
+    if (extras != null && meta != null) DetailExtrasHost(extras, meta, leaving)
     val told = actions.recap
     if (told != null && meta != null) RecapDialog(meta, told, today, onDismiss = { actions.recap = null })
 }
@@ -338,7 +368,7 @@ private class DetailWiring(private val scope: CoroutineScope) : DetailActions {
         val trailers: List<String>, val facts: List<DetailFact>, val onOpenMeta: ((MetaPreview) -> Unit)?,
         val onCompany: ((MetaCompany, String) -> Unit)?, val onBadge: ((HeroDiscoveryFact) -> Unit)?,
         /** The episode to go on with. */
-        val start: ShelfDetailsEpisode?, val recaps: Boolean, val today: String,
+        val start: ShelfDetailsEpisode?, val recaps: Boolean, val today: String, val extras: DetailExtras?,
     )
 
     lateinit var now: Now
@@ -410,10 +440,13 @@ private class DetailWiring(private val scope: CoroutineScope) : DetailActions {
             if (film) MusicMenuItem("Sources", "choose one yourself") { playFilm(RemotePlayMode.ChooseSource) } else null,
             now.shelf.playRandom?.takeIf { count > 1 }?.let { play -> MusicMenuItem("Any episode", "one of $count, by chance") { play() } },
             now.start?.let { storyItem(RecapBoundary(it.episode.season, it.episode.number)) },
+            now.extras?.ratingItem(),
             if (film) MusicMenuItem(if (data.watched) "Not watched" else "Watched") { now.shelf.toggleWatched() }
             else if (count > 0) MusicMenuItem(if (data.watched) "Nothing watched" else "All watched", if (count == 1) "1 episode" else "$count episodes", sure = "sure? press OK again") { now.shelf.toggleWatched() } else null,
             MusicMenuItem(if (data.inList) "Take it from your library" else "Add to library") { now.shelf.toggleList() },
+            now.extras?.listsItem(),
             MusicMenuItem("Add to a playlist") { PlaylistAddController.request(playlistAddTargetFor(meta)) },
+            now.extras?.followItem(film),
         )
     }
 
@@ -514,6 +547,8 @@ private class DetailWiring(private val scope: CoroutineScope) : DetailActions {
     override fun openWork(index: Int) {
         works.getOrNull(index)?.let { now.onOpenMeta?.invoke(it) }
     }
+
+    override fun moreComments() { now.extras?.moreComments() }
 
     override fun retry() = MetaDetailsRepository.load(now.type, now.id)
 }

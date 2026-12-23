@@ -12,9 +12,9 @@ import kotlin.math.roundToInt
 
 /** The places of the page, in the order Left and Right go through them. */
 internal enum class DetailPlace(val label: String) {
-    Page(""), Seasons("Seasons"), Episodes("Episodes"), Cast("Cast"), Collection("Collection"), Like("Like this"), Trailers("Trailers"), Facts("Facts"),
+    Page(""), Seasons("Seasons"), Episodes("Episodes"), Cast("Cast"), Collection("Collection"), Like("Like this"), Trailers("Trailers"), Facts("Facts"), Comments("Comments"),
     /** One person's titles, and what can be done with an episode: opened from a place, not walked to. */
-    Person(""), Menu(""),
+    Person(""), Menu(""), Comment(""),
 }
 
 /** Whose menu holding OK opens. */
@@ -57,7 +57,7 @@ internal data class DetailScore(val value: String, val from: String)
 
 internal object FanartDetailsRules {
     /** Where the page can go for a title: a place with nothing in it is left out, and Seasons where there is only one. */
-    fun places(seasons: Int, cast: Int, collection: Int, like: Int, trailers: Int, facts: Int): List<DetailPlace> = buildList {
+    fun places(seasons: Int, cast: Int, collection: Int, like: Int, trailers: Int, facts: Int, comments: Int = 0): List<DetailPlace> = buildList {
         if (seasons > 1) add(DetailPlace.Seasons)
         if (seasons > 0) add(DetailPlace.Episodes)
         if (cast > 0) add(DetailPlace.Cast)
@@ -65,14 +65,27 @@ internal object FanartDetailsRules {
         if (like > 0) add(DetailPlace.Like)
         if (trailers > 0) add(DetailPlace.Trailers)
         if (facts > 0) add(DetailPlace.Facts)
+        if (comments > 0) add(DetailPlace.Comments)
     }
 
     /** An episode and a season have their own menu; where the line in focus is no title, it is that of the page's title. */
     fun menuOf(under: DetailPlace?): DetailMenu? = when (under) {
         DetailPlace.Episodes -> DetailMenu.Episode
         DetailPlace.Seasons -> DetailMenu.Season
-        DetailPlace.Page, DetailPlace.Cast, DetailPlace.Trailers, DetailPlace.Facts -> DetailMenu.Title
-        DetailPlace.Collection, DetailPlace.Like, DetailPlace.Person, DetailPlace.Menu, null -> null
+        DetailPlace.Page, DetailPlace.Cast, DetailPlace.Trailers, DetailPlace.Facts, DetailPlace.Comments -> DetailMenu.Title
+        DetailPlace.Collection, DetailPlace.Like, DetailPlace.Person, DetailPlace.Menu, DetailPlace.Comment, null -> null
+    }
+
+    /** Left and Right on "Your rating": from nothing it starts at 7, and below 1 is none. */
+    fun ratingStep(shown: Int?, by: Int): Int = if (shown == null) 7 else (shown + by).coerceIn(0, 10)
+
+    /** What stands beside "Your rating". */
+    fun ratingFact(saved: Int?, chosen: Int?, saving: Boolean, on: String): String = when {
+        saving -> "saving"
+        chosen == null && saved == null -> "none yet, Left and Right choose"
+        chosen == null || chosen == saved -> "$saved of 10 on $on"
+        chosen == 0 -> if (saved == null) "none" else "none, OK takes it off $on"
+        else -> "$chosen of 10, OK saves it"
     }
 
     fun seasonLabel(number: Int): String = if (number == 0) "Specials" else "Season $number"

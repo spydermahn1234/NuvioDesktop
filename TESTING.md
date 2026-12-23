@@ -38,6 +38,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Rating, comments, lists, theme tune (Dec 23)
+
+- [ ] (must) A title, More, Your rating: Left and Right change the large number, OK saves it, and it is there when you open the title again
+- [ ] (must) A well-known film with Trakt connected: Comments is after Facts; OK reads one, Down reads on, Right goes to the next
+- [ ] A comment that gives the story away is hidden until you press OK
+- [ ] More, Choose its lists: tick a list, Save, and the title is in it
+- [ ] The theme tune plays on a series' page (when it is on in Settings) and stops when you go Back
+- [ ] An episode has its IMDb score at the foot; on an anime with filler it says Filler
+
 ## New look: More for a title, and the last panels (Dec 23)
 
 - [ ] (must) A film's page, More, Watched: the page then says Watched; do it again to take it back
@@ -110,6 +119,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 
 ## New look: Details and Sources (Dec 23)
 
+- [x] The screen as a whole, tried on the TV (2026-12-23)
 - [ ] (must) Open a series, then Episodes: it opens on the episode to go on with, and OK plays it (or shows Sources)
 - [ ] (must) In Sources, the list has quality, size, sound and language in columns, and OK plays the one you are on
 - [ ] (must) Close the player: you are back on the same episode, and the arrows work at once
@@ -122,6 +132,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 
 ## New look: YouTube (Dec 23)
 
+- [x] The screen as a whole, tried on the TV (2026-12-23)
 - [ ] (must) YouTube opens on one line of words over a picture; New shows your own subscriptions, three wide, and OK plays one
 - [ ] (must) Close the player: you are back on the same video, and the arrows work at once
 - [ ] Hold OK on a video: Save for later, Add to the queue and Like each do what they say

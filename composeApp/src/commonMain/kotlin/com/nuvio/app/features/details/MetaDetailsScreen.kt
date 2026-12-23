@@ -3320,7 +3320,7 @@ private fun MetaDetails.toMetaPreview(): MetaPreview =
     )
 
 /** Builds a library-monitor target from the meta's stremio id + type (year parsed from releaseInfo). */
-private fun MetaDetails.toMonitorTarget(): MonitorTarget {
+internal fun MetaDetails.toMonitorTarget(): MonitorTarget {
     val imdb = id.takeIf { it.startsWith("tt") }
     val tmdb = tmdbId ?: id.removePrefix("tmdb:").toIntOrNull().takeIf { id.startsWith("tmdb:") }
     val kitsu = id.removePrefix("kitsu:").toIntOrNull().takeIf { id.startsWith("kitsu:") }

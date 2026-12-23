@@ -150,6 +150,7 @@ title its own place, and the one in focus the middle of the screen.
 - A message is one line on flat black under the clock, behind a pink slash.
 - The bar: words across the top on black at 0.96, 37 or smaller so that the clock keeps its corner. Only the top edge calls it.
 
+- A value in a menu (your rating) changes with Left and Right, stands very large at the right, and OK saves it.
 - What cannot be taken back asks in its own line of the menu ("sure? press OK again"); moving away forgets the question.
 - A list that hangs off a control (`DropdownMenu`, `DropdownMenuItem` in `FanartDialogs.kt`): flat black, a word per line,
   heavy behind the slash. Import these in place of Material's.
