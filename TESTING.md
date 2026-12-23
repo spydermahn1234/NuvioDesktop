@@ -38,6 +38,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## Beat Grid: the drum network (Dec 22)
+
+- [ ] (must) On the Stage's Visual view, with a song whose beat you know, the snare row lights on the snare (mostly 2 and 4) and not on the voice
+- [ ] The kick row follows the kick drum, not the bass guitar; try a hip-hop song and a rock song
+- [ ] Beat lights still flash on the kick
+
 ## New look: first fixes from the TV (Dec 22)
 
 - [ ] (must) In Live TV, over a bright picture with faces (Midsomer Murders was the bad one), every channel, programme and time can be read from the sofa

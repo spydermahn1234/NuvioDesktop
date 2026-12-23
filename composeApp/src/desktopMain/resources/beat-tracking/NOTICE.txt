@@ -9,3 +9,9 @@ beat_this_small.onnx, mel_spectrogram.onnx
   sha256 beat_this_small.onnx  a5f8d39d989f31859454ba27afe61c5317ca95e4d9373e6853e5361b8937172f
   sha256 mel_spectrogram.onnx  fdd59e65c515331308e4c8841edf99972deca646bdf6197744c2a5b7755e3de9
   Licence texts: licenses\beat-this-MIT.txt
+
+drums.onnx
+  Nuvio's own network for the kick, snare and hats (Dec 22, 2026): 158,000 weights over the spectrogram the beat network uses.
+  Trained on the first minute of 1,000 songs from STAR Drums (Weber, Uhle, Mueller and Lang, Fraunhofer IIS, TISMIR 2025),
+  only those licensed CC BY or CC BY-SA; they are listed in licenses\drum-network-training-songs.txt.
+  The network is shared under CC BY-SA 4.0. How it was made: scripts/drum-network.

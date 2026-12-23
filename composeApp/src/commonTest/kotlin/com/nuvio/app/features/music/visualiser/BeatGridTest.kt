@@ -198,4 +198,51 @@ class BeatGridTest {
         for (k in 1_000 until out.size - 1_000) peak = maxOf(peak, abs(out[k]))
         assertTrue(peak < 0.01f, "15 kHz leaked through at $peak")
     }
+
+    @Test
+    fun aGridCountedAtTwiceTheBeatIsHalvedUnlessTheSnareSaysItIsThatFast() {
+        // 218 a minute, heard from the second beat of a bar on.
+        val beats = steady(218.0, 40.0)
+        val heard = assertNotNull(beatGridFrom(beats, beats.filterIndexed { i, _ -> i % 4 == 3 }))
+        fun snareOn(vararg places: Int) = FloatArray(2_100).also { a ->
+            for (i in heard.beatsMs.indices) if (heard.barPos[i].toInt() in places) (heard.beatsMs[i] / 20.0).toInt().let { f -> if (f < a.size) a[f] = 0.95f }
+        }
+        fun odds(snare: FloatArray) = DrumOdds(FloatArray(2_100), snare, FloatArray(2_100), 2_100)
+        val grid = atWalkingPace(heard, odds(snareOn(2)))
+        assertEquals(109.0, grid.bpm, 0.5)
+        assertEquals(beats[3] * 1_000.0, grid.downbeatMs, 1.0)
+        assertTrue(grid.beatsMs.indices.drop(3).all { grid.barPos[it].toInt() == (grid.barPos[it - 1] + 1) % 4 }, "each beat follows the one before")
+        assertEquals(218.0, atWalkingPace(heard, odds(snareOn(1, 3))).bpm, 0.5)
+        val fast = steady(180.0, 40.0)
+        assertEquals(180.0, atWalkingPace(assertNotNull(beatGridFrom(fast, fast.filterIndexed { i, _ -> i % 4 == 0 })), odds(FloatArray(2_100))).bpm, 0.5)
+    }
+
+    @Test
+    fun theDrumNetworksHitsLandWhereItIsSurest() {
+        fun odds(vararg at: Int) = FloatArray(200).also { a -> for (i in at) { a[i] = 0.9f; a[i - 1] = 0.6f; a[i + 1] = 0.7f } }
+        val quiet = FloatArray(200) { 0.3f }
+        val before = ByteArray(160) { (Onset.KICK or Onset.MELODY).toByte() }
+        val after = drumsFromNetwork(before, DrumOdds(odds(50, 100), odds(75), quiet, 200))
+        // 50 frames a second in, 40 out: frame 50 is one second, frame 40 of the map.
+        assertEquals(listOf(40, 80), after.indices.filter { after[it].toInt() and Onset.KICK != 0 })
+        assertEquals(listOf(60), after.indices.filter { after[it].toInt() and Onset.SNARE != 0 })
+        assertTrue(after.all { it.toInt() and Onset.HATS == 0 && it.toInt() and Onset.MELODY != 0 }, "no hats, and the melody as it was")
+    }
+
+    @Test
+    fun theBarsAroundSettleADoubtfulDrum() {
+        // Two beats a second: a sixteenth is 125 ms and a bar 100 of the network's frames.
+        val grid = assertNotNull(BeatGrid.uniform(500.0, 0.0, 0.0, 24_000.0))
+        val snare = FloatArray(1_200) { 0.02f }
+        for (bar in 0 until 11) snare[bar * 100 + 25] = if (bar == 5) 0.45f else 0.97f
+        // As doubtful, but in no other bar; and a sure one on its own, a fill.
+        snare[5 * 100 + 50] = 0.45f
+        snare[7 * 100 + 75] = 0.99f
+        val none = FloatArray(1_200)
+        val map = drumsFromNetwork(ByteArray(960), DrumOdds(none, snare, none, 1_200), grid)
+        fun lit(bar: Int, beat: Int): Boolean { val f = (bar * 2_000 + beat * 500) / MAP_FRAME_MS; return (f - 1..f + 1).any { map[it].toInt() and Onset.SNARE != 0 } }
+        assertTrue((0 until 11).all { lit(it, 1) }, "the doubtful one in the pattern is a hit")
+        assertFalse(lit(5, 2), "the doubtful one on its own is not")
+        assertTrue(lit(7, 3), "a sure fill is")
+    }
 }

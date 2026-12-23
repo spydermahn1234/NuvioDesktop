@@ -232,6 +232,10 @@ internal class TrackMapBuilder(private val sampleRate: Int) {
         return TrackMap(map.frames, map.bands, map.level, map.left, map.right, onsets, map.beat, map.complete)
     }
 
+    /** [map] with its kick, snare and hats as the drum network heard them. */
+    fun drumsFromNetwork(map: TrackMap, odds: DrumOdds): TrackMap =
+        TrackMap(map.frames, map.bands, map.level, map.left, map.right, drumsFromNetwork(map.onsets, odds, map.beat), map.beat, map.complete)
+
     private fun build(frames: Int, complete: Boolean): TrackMap {
         val n = minOf(frames, level.size, analysed)
         val beat = if (n >= BEAT_MIN_FRAMES) {

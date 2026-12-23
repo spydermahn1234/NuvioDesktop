@@ -24,6 +24,11 @@ import java.nio.FloatBuffer
 
 private val log = Logger.withTag("BeatTracker")
 
+/** Frames of spectrogram the drum network sees either side of the ones it answers for: more than its longest look (2.6 s). */
+private const val DRUM_HALO = 130
+/** The frames it answers for at a time. */
+private const val DRUM_CHUNK = 1_500
+
 private const val NET_RATE = 22_050
 private const val HOP = 441
 private const val MELS = 128
@@ -32,6 +37,8 @@ private const val MEL_STRIDE = 1_536
 
 /** The Beat This! models, loaded once. Null when they cannot be (no models in this build, ONNX Runtime will not load). */
 private object BeatModels {
+    /** The drum network (see resources/beat-tracking/NOTICE.txt); null when this build has none: the drums are then read on the grid as before. */
+    @Volatile var drums: OrtSession? = null; private set
     @Volatile private var loaded: Pair<OrtSession, OrtSession>? = null
     @Volatile private var failed = false
     val environment: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
@@ -53,6 +60,7 @@ private object BeatModels {
                     }
                     return environment.createSession(bytes, options)
                 }
+                drums = runCatching { session("drums.onnx") }.onFailure { log.w(it) { "no drum network; the drums are read on the beat grid" } }.getOrNull()
                 session("mel_spectrogram.onnx") to session("beat_this_small.onnx")
             }.onFailure {
                 failed = true
@@ -113,6 +121,40 @@ internal class BeatTracker private constructor(
             }
         }
         return grid
+    }
+
+    // ---- The drums, from the same spectrogram. ----
+
+    private var drumOdds = FloatArray(0)
+    /** Frames whose odds will not change as more is read. */
+    private var drumsDone = 0
+
+    /** The drum network's odds for the audio [grid] last read; null when it cannot run. Call it after [grid]. */
+    fun drums(final: Boolean): DrumOdds? {
+        val net = BeatModels.drums ?: return null
+        val frames = melStream.available
+        if (frames < BEAT_NET_CHUNK / 3) return null
+        if (drumOdds.size < frames * 3) drumOdds = drumOdds.copyOf(maxOf(frames * 3, drumOdds.size * 2))
+        var at = drumsDone
+        while (at < frames) {
+            val to = minOf(frames, at + DRUM_CHUNK)
+            val from = maxOf(0, at - DRUM_HALO)
+            val end = minOf(frames, to + DRUM_HALO)
+            val data = FloatArray((end - from) * MELS)
+            melStream.copyFrames(from, end, data, 0)
+            OnnxTensor.createTensor(BeatModels.environment, FloatBuffer.wrap(data), longArrayOf(1, (end - from).toLong(), MELS.toLong())).use { input ->
+                net.run(mapOf("spectrogram" to input)).use { out ->
+                    val buf = (out.get("drums").get() as OnnxTensor).floatBuffer
+                    buf.position((at - from) * 3)
+                    buf.get(drumOdds, at * 3, (to - at) * 3)
+                }
+            }
+            at = to
+        }
+        // Kept: what had its whole halo of finished spectrogram.
+        drumsDone = if (final) frames else maxOf(drumsDone, melStream.frames - DRUM_HALO)
+        fun row(d: Int) = FloatArray(frames) { drumOdds[it * 3 + d] }
+        return DrumOdds(row(0), row(1), row(2), frames)
     }
 
     /** The network's logits over the first [frames] frames, chunk by chunk as Beat This! splits them. */

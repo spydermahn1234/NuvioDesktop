@@ -574,10 +574,16 @@ actual fun MusicPlayerSurface(
         fun beatGrid(map: com.nuvio.app.features.music.visualiser.TrackMap, final: Boolean): com.nuvio.app.features.music.visualiser.TrackMap {
             val tracker = beats ?: return map
             return runCatching {
-                // With a grid it can trust, the kick, snare and hats are read again on it (DrumGrid.kt).
-                val grid = tracker.grid(final)
+                val heard = tracker.grid(final)
+                // The drum network reads the kick, snare and hats; without it, and with a grid to trust, they are read again on that (DrumGrid.kt).
+                val odds = runCatching { tracker.drums(final) }.onFailure { log.w(it) { "drum network failed; reading the drums on the beat grid" } }.getOrNull()
+                val grid = if (heard != null && odds != null) com.nuvio.app.features.music.visualiser.atWalkingPace(heard, odds) else heard
                 val withGrid = map.withBeat(grid)
-                if (grid != null) builder?.drumsOnGrid(withGrid) ?: withGrid else withGrid
+                when {
+                    odds != null -> builder?.drumsFromNetwork(withGrid, odds) ?: withGrid
+                    grid != null -> builder?.drumsOnGrid(withGrid) ?: withGrid
+                    else -> withGrid
+                }
             }
                 .onFailure {
                     log.w(it) { "beat grid network failed; using the signal-processing estimate" }

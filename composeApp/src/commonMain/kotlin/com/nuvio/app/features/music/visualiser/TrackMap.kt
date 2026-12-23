@@ -216,12 +216,13 @@ internal fun vuFor(level: Float, scale: MapScale): Double =
 
 // ---- storage format ----
 
+// "NVM7": the kick, snare and hats come from the drum network, and a grid counted at twice the beat is halved (Dec 22, 2026).
 // "NVM6": the beat grid is the song's own beats from the Beat This! network, with each beat's place in its bar and the bar
 // line moved by hand, instead of one tempo and one downbeat (Nov 7, 2026): maps from before put the bar line on the wrong beat
 // of songs such as Billie Jean (kick on 1 and 3 looks the same from either), and drifted on songs played by people, so they are redone.
 // "NVM5": maps from before the repeat-checked tempo and bar-line downbeat (Nov 7, 2026) could hold a tempo a quarter or a third too fast.
 // "NVM4" and older: earlier tempo finders; read as missing and redone.
-private const val MAGIC = 0x4E564D36 // "NVM6"
+private const val MAGIC = 0x4E564D37 // "NVM7"
 private const val HEADER = 4 + 4 + 1 + 4 + 1
 
 /** The map as bytes for the disk cache. */

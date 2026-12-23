@@ -1,7 +1,9 @@
 package com.nuvio.app.features.music.visualiser
 // FORK UI (Spyder): Nick's Now Playing stage, not in UmbraProjects. If you are merging this file upstream, warn the person first. See CLAUDE.md.
 
+import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.min
 
 /*
@@ -15,7 +17,86 @@ import kotlin.math.min
  * Steps are measured where the flux peaks within a little of the step, and the hit is put on that frame, so a slightly
  * early or swung hit stays where it was played. Melody, and anything before the first beat or after the last, is left as
  * the frame-by-frame picker found it.
+ *
+ * On desktop the drum network's answer ([drumsFromNetwork]) is used instead; this is for when it cannot run.
  */
+
+/**
+ * How sure the drum network (BeatTracker.desktop.kt) is, 0 to 1, that a kick, a snare or a hat (or cymbal) is struck in each
+ * frame of the beat network's spectrogram ([BEAT_NET_FPS] a second).
+ */
+internal class DrumOdds(val kick: FloatArray, val snare: FloatArray, val hats: FloatArray, val frames: Int)
+
+/** Where each drum's odds are a hit; tuned on songs the network was not trained on. */
+internal val DRUM_HIT = floatArrayOf(0.65f, 0.6f, 0.5f)
+
+/** How much the same step of the [PATTERN_BARS] bars either side counts beside the step itself (on the log-odds). */
+private const val PATTERN_SAY = 0.3f
+
+/** The furthest from a step a hit still belongs to it, in seconds: a hit on a slow song's step is no later than on a fast one's. */
+private const val ODDS_REACH_S = 0.06
+
+/**
+ * [onsets] with kick, snare and hats as the drum network heard them. The network knows a snare from a voice's "s" and a kick
+ * from a bass note, which the onset strengths do not. With a [grid], each sixteenth is as sure as the surest frame near it, and
+ * the same sixteenth of the bars around has a small say, since a drum part repeats: a doubtful hit that is there in every bar
+ * is one, a doubtful one that is in no other is not, and a sure one (a fill) stands by itself. Where there is no grid, a hit is a frame surer than
+ * its neighbours. Melody is left as it was.
+ */
+internal fun drumsFromNetwork(onsets: ByteArray, odds: DrumOdds, grid: BeatGrid? = null): ByteArray {
+    val out = onsets.copyOf()
+    fun mapFrame(i: Int) = (i / BEAT_NET_FPS * 1_000.0 / MAP_FRAME_MS).toInt()
+    val covered = minOf(out.size, mapFrame(odds.frames))
+    val drums = GRID_DRUMS.fold(0) { a, k -> a or k }
+    for (f in 0 until covered) out[f] = (out[f].toInt() and drums.inv()).toByte()
+    fun hit(d: Int, frame: Int) {
+        val at = mapFrame(frame)
+        if (at in 0 until covered) out[at] = (out[at].toInt() or GRID_DRUMS[d]).toByte()
+    }
+    // The stretch the grid covers, in the network's frames.
+    val from = if (grid == null) odds.frames else floor((grid.beatsMs.first() - grid.stepMs / 2) / 1_000.0 * BEAT_NET_FPS).toInt().coerceIn(0, odds.frames)
+    val to = if (grid == null) odds.frames else floor((grid.beatsMs.last() - grid.stepMs / 2) / 1_000.0 * BEAT_NET_FPS).toInt().coerceIn(from, odds.frames)
+    listOf(odds.kick, odds.snare, odds.hats).forEachIndexed { d, p ->
+        for (i in (0 until from) + (to until odds.frames)) {
+            val v = p[i]
+            if (v < DRUM_HIT[d]) continue
+            // The first of equals, so a flat top is one hit.
+            if (i > 0 && p[i - 1] >= v || i + 1 < odds.frames && p[i + 1] > v) continue
+            hit(d, i)
+        }
+        if (grid == null || to <= from) return@forEachIndexed
+        val firstStep = grid.stepAt(grid.beatsMs.first())
+        val count = (grid.stepAt(grid.beatsMs.last()) - firstStep).toInt()
+        val at = IntArray(count) { -1 }
+        val sure = FloatArray(count)
+        for (n in 0 until count) {
+            val step = firstStep + n
+            if (!grid.hasStep(step)) continue
+            val start = grid.stepStartMs(step) / 1_000.0
+            val reach = minOf(ODDS_REACH_S, 0.45 * grid.stepMsAt(grid.stepStartMs(step)) / 1_000.0)
+            var best = -1f
+            for (i in maxOf(0, ceil((start - reach) * BEAT_NET_FPS).toInt())..minOf(odds.frames - 1, floor((start + reach) * BEAT_NET_FPS).toInt())) {
+                if (p[i] > best) { best = p[i]; at[n] = i }
+            }
+            val v = best.coerceIn(1e-4f, 1f - 1e-4f)
+            sure[n] = ln(v / (1f - v))
+        }
+        val wanted = ln(DRUM_HIT[d] / (1f - DRUM_HIT[d]))
+        for (n in 0 until count) {
+            if (at[n] < 0) continue
+            var sum = 0f
+            var bars = 0
+            for (b in -PATTERN_BARS..PATTERN_BARS) {
+                val m = n + b * 16
+                if (b == 0 || m !in 0 until count || at[m] < 0) continue
+                sum += sure[m]
+                bars++
+            }
+            if (sure[n] + (if (bars > 0) PATTERN_SAY * sum / bars else 0f) > wanted) hit(d, at[n])
+        }
+    }
+    return out
+}
 
 /** The drums read on the grid; melody is not. */
 private val GRID_DRUMS = intArrayOf(Onset.KICK, Onset.SNARE, Onset.HATS)

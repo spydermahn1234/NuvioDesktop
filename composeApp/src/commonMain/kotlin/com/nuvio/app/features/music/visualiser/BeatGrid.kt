@@ -222,6 +222,44 @@ internal fun beatGridFrom(beats: List<Double>, downbeats: List<Double>): BeatGri
     return BeatGrid(DoubleArray(times.size) { times[it] * 1_000.0 }, pos.toByteArray())
 }
 
+/** Above this the network has counted the eighths of a rock song (Zeppelin at 218 for 109), and a bar is gone in a second. */
+private const val FASTEST_BPM = 200.0
+
+/** How much surer the snare must be on two and four than on one and three for a fast count to be the song's own. */
+private const val BACKBEAT = 0.3f
+
+/**
+ * A [grid] counted faster than anyone taps ([FASTEST_BPM]) at half its beat: beats one and three of each bar, two bars making
+ * one. Not when the snare answers on two and four of the fast count (gospel at 218, thrash): that song is that fast.
+ */
+internal fun atWalkingPace(grid: BeatGrid, odds: DrumOdds): BeatGrid {
+    if (grid.bpm <= FASTEST_BPM || grid.beatsPerBar != 4) return grid
+    val sum = FloatArray(2)
+    val count = IntArray(2)
+    for (i in grid.beatsMs.indices) {
+        val at = (grid.beatsMs[i] / 1_000.0 * BEAT_NET_FPS).roundToInt()
+        if (at < 2 || at + 2 >= odds.frames) continue
+        val odd = grid.barPos[i] % 2
+        sum[odd] += (at - 2..at + 2).maxOf { odds.snare[it] }
+        count[odd]++
+    }
+    if (count.all { it > 0 } && sum[1] / count[1] - sum[0] / count[0] > BACKBEAT) return grid
+    val times = ArrayList<Double>(grid.beatsMs.size / 2 + 1)
+    val pos = ArrayList<Byte>(grid.beatsMs.size / 2 + 1)
+    val first = grid.barPos.indexOfFirst { it.toInt() == 0 }
+    if (first < 0) return grid
+    // Bars from the first downbeat, which starts the first pair; the beats before it belong to the bar before.
+    var bar = -1
+    for (i in grid.beatsMs.indices) {
+        val p = grid.barPos[i].toInt()
+        if (i >= first && p == 0) bar++
+        if (p % 2 != 0) continue
+        times += grid.beatsMs[i]
+        pos += (bar.mod(2) * 2 + p / 2).toByte()
+    }
+    return if (times.size < 2) grid else BeatGrid(times.toDoubleArray(), pos.toByteArray())
+}
+
 /** True when the gaps between [beats] are whole halves of a [bar]-second bar and an odd quarter of it far less often (under 1 in 2.8). */
 private fun twoBeatBars(beats: List<Double>, bar: Double): Boolean {
     var odd = 0
