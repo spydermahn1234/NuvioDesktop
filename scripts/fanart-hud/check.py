@@ -82,6 +82,17 @@ async def main(out: pathlib.Path):
             await g.screenshot(path=out / f"{name}.jpg", type="jpeg", quality=88)
 
         await shot("paused", "Enter")
+        # What the film is rated for, under "Paused" and alone over the film; a list takes its place.
+        await g.evaluate("push({showParentalGuide:true,parentalWarnings:[['Profanity','Severe'],['Violence','Moderate'],['Alcohol/Drugs','Moderate'],['Frightening','Moderate'],['Nudity','Mild']].map(([label,severity])=>({label,severity}))})")
+        await g.evaluate("nuvioShowAlongCard({kind:'Watch-along',title:'20 notes, spoiler-free',text:'Each one turns up at its scene. Pause for who\u2019s who, or follow along on your phone.'})")
+        await shot("guide-paused")
+        await shot("guide-playing", "Enter")
+        await shot("guide-list", "ArrowDown", "Enter")
+        print("the guide steps aside for a list:", await g.evaluate("getComputedStyle(document.querySelector('.fan-guide')).opacity") == "0")
+        await g.evaluate("push({showParentalGuide:false})")
+        await shot("paused-again", "Escape", "Escape", "Enter")
+        head = await g.evaluate("(()=>{const e=document.querySelector('.fan-head');return e.scrollHeight<=e.clientHeight})()")
+        print("the head cuts nothing:", head)
         await shot("tools", "ArrowDown")
         await shot("subtitles", "Enter")
         await shot("speed", "ArrowRight", "ArrowRight", "ArrowDown")

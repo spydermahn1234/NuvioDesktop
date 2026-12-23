@@ -90,6 +90,8 @@ window.fanartHud = (() => {
   const big = make("div", "fan-big", page);
   const skip = make("button", "fan-skip", page);
   const note = make("div", "fan-note", page);
+  // What the film is rated for, at its start. Under "Playing" and always there, so nothing moves when the words come or go.
+  const guide = make("div", "fan-guide", page);
 
   const layout = () => {
     const width = Math.max(1, window.innerWidth);
@@ -909,6 +911,7 @@ window.fanartHud = (() => {
     on(line, "shown", view === "hud" || view === "seek");
     on(clock, "shown", view !== "none" || state.alwaysShowClock);
     drawClock();
+    on(guide, "away", view !== "none" && view !== "hud");
     if (view === "hud") drawHud(isPaused);
     if (view === "hud" || view === "seek") drawLine();
     if (view === "seek") drawSeek();
@@ -1045,6 +1048,12 @@ window.fanartHud = (() => {
       render();
       return true;
     },
+    /** "Profanity / severe", a line each. When they come and go is the old guide's: .parental-visible on the root. */
+    guide: warnings => guide.replaceChildren(...warnings.map(warning => {
+      const row = document.createElement("p");
+      slashed(row, [[warning.label.replace(/\s*\/\s*/g, ", ").replace(/, (\p{Lu})/gu, (all, letter) => `, ${letter.toLowerCase()}`), "s"], [warning.severity.toLowerCase(), ""]]);
+      return row;
+    })),
     /** A pill for something the open list already shows. */
     pill: () => enabled && F.s === "list",
     /** How far down the subtitles may come, in percent of the height; 0: where they are set. */

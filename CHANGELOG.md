@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix: The Ratings Stood On "Playing"** - at the start of a film the parental guide was written over the word at the top left, small and grey, in the old player's style. It is now in the look, "Profanity / severe", a line each under that word, and steps aside for a list. The foot of the y and the g in "Playing" is no longer cut, and the player's clock is spaced as on every other screen. Not yet tried.
+
 - **Fix: A Title From Search Opened On Its Cast** - a film opened from Search went straight to its cast list, and there was no way from there to the sources. It now opens on its own page with Play first, and Play goes to the sources. The Library, folders, people, studios, Discover's Make your own and Play on the phone's home had the same fault. Home is as it was: its own page of a title comes first there. Not yet tried.
 
 - **What To Watch, The Bar And The Splash: Eight Repairs** - a series says when its episodes end with the whole time ("3 episodes end at 00:11"), and does not name the episode twice. A long title at the side has smaller type and stays clear of the pink slash. The pictures are darkened for the words that are really over them, the top line too, and the small line over the title is a little heavier. The foot has only Deal again, Ends By and Coin Toss; the phone still has every way to choose. The top bar is fully black, so the page's name does not show through it, and the profile ring is there only when you have more than one profile. On the splash, Home Theatre stands on the same line as Nuvio, and the two are in the middle. Not yet tried.

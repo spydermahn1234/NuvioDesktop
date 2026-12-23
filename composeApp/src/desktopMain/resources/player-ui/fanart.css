@@ -18,7 +18,8 @@
 .fan .h { font-weight: 900; }
 .fan .s { font-weight: 600; }
 
-.fan-head { position: absolute; left: 60px; top: 62px; right: 320px; display: flex; align-items: baseline; gap: 14px; font-size: 42px; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+/* Its line is tall enough for the foot of a y or a g: the box cuts what is longer than the page. */
+.fan-head { position: absolute; left: 60px; top: 56px; right: 320px; display: flex; align-items: baseline; gap: 14px; font-size: 42px; line-height: 1.4; white-space: nowrap; overflow: hidden; }
 .fan-title { position: absolute; left: 60px; bottom: 284px; margin: 0; width: calc(100% - 118px); font-size: 168px; line-height: 1; font-weight: 900; letter-spacing: -.04em; white-space: nowrap; }
 .fan-title.two { white-space: normal; line-height: 1.02; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 12px; margin-bottom: -12px; }
 .fan-foot { position: absolute; left: 60px; right: 60px; bottom: 208px; display: flex; justify-content: space-between; gap: 60px; font-size: 38px; line-height: 1.2; white-space: nowrap; }
@@ -106,10 +107,14 @@
 .fan-clock, .fan-big, .fan-note { position: absolute; opacity: 0; transition: opacity 260ms linear; white-space: nowrap; line-height: 1; }
 .fan-clock.shown, .fan-big.shown, .fan-note.shown { opacity: 1; }
 .fan-clock { right: 60px; top: 56px; font-size: 50px; font-weight: 200; }
-.fan-clock b { font-size: 64px; font-weight: 900; letter-spacing: -.04em; }
+/* As FanartClock, so it does not change when a film starts. */
+.fan-clock b { font-size: 64px; font-weight: 900; letter-spacing: -.022em; margin-right: 7px; }
 .fan-big { right: 60px; top: 200px; height: 520px; display: flex; align-items: center; font-size: 560px; font-weight: 200; letter-spacing: -.03em; }
 .fan-note { right: 60px; bottom: 60px; display: flex; gap: 14px; font-size: 42px; line-height: 1.2; }
 .fan-note.high { bottom: auto; top: 150px; }
+.fan-guide { position: absolute; left: 60px; top: 146px; opacity: 0; transition: opacity 400ms linear; }
+.player.parental-visible .fan-guide:not(.away) { opacity: 1; }
+.fan-guide p { margin: 0; display: flex; gap: 14px; font-size: 34px; line-height: 50px; white-space: nowrap; }
 .fan .fan-skip { position: absolute; right: 60px; bottom: 56px; font-size: 72px; line-height: 1.1; font-weight: 900; letter-spacing: -.025em; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity 260ms linear, visibility 260ms linear, font-size var(--ease); }
 .fan .fan-skip::before { content: "/"; color: var(--pink); font-weight: 600; margin-right: 18px; }
 .fan .fan-skip.shown { opacity: 1; visibility: visible; pointer-events: auto; }
@@ -117,7 +122,7 @@
 .fan .fan-skip.high { bottom: auto; top: 146px; font-size: 42px; letter-spacing: 0; }
 
 /* The old controls under it. The panels it borrows, the menu, the cards and the error stay. */
-.player.fanart-hud :is(.top-gradient, .bottom-gradient, .metadata, .header-actions, .player-clock, .center-controls, .progress, .episode-notch, .source-notch, .pause-metadata-overlay, #skipPrompt, #nextEpisodeCard, .playback-info) { display: none !important; }
+.player.fanart-hud :is(.top-gradient, .bottom-gradient, .metadata, .parental-guide, .header-actions, .player-clock, .center-controls, .progress, .episode-notch, .source-notch, .pause-metadata-overlay, #skipPrompt, #nextEpisodeCard, .playback-info) { display: none !important; }
 .player.fanart-hud .preset-pill { left: auto; right: 3.125vw; top: 13vh; transform: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: #EBEDEE; font-family: "Nuvio Inter", Inter, sans-serif; text-shadow: 0 0 10px rgba(0, 0, 0, .8); }
 /* ---- The panels, menus and cards of before, drawn in the look. They keep their own keys and contents: only what they
    look like changes. A panel is flat black from the left edge to a leaning pink line, so half of the film stays in sight.

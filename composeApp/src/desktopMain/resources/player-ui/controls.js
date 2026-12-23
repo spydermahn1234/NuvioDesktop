@@ -1062,6 +1062,7 @@ const hideParentalGuide = () => {
 };
 
 const renderParentalGuideRows = warnings => {
+  window.fanartHud?.guide(warnings); // fork:fanart-look - the look has its own; the timing below is for both
   parentalGuideList.innerHTML = "";
 
   warnings.forEach(warning => {
