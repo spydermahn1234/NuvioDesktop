@@ -138,6 +138,8 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 
 ### A title's full page and Sources
 
+- It opens on the title with Play first, because Play is the way to the sources. Only from "Details" or "Episodes" on Home's
+  own page of the title does it open on its places at once (`ShelfHomeMemory.detailsPageSeen`).
 - Places side by side, as Live TV: one line at the top (size 39), Left and Right between them, Up and Down in the list.
 - An episode's still is shown only once the episode was started; before that, the series' own picture.
 - The number in focus stands at the right, as tall as the list, in weight 200: it is a picture, not a word in focus.

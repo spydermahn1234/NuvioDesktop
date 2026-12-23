@@ -543,7 +543,8 @@ internal fun FanartHome(
     val snapshot = remember { ShelfSnapshotRequest() }
     var leaving by remember { mutableStateOf(false) }
     SideEffect { ShelfHomeMemory.shownArt = (artCard as? ShelfCard.Meta)?.let { it.item.id to art.backdrop } }
-    fun openDetails(of: ShelfCard) {
+    /** [pageSeen]: from the title's page here, whose Play and Trailer the full page need not show again. */
+    fun openDetails(of: ShelfCard, pageSeen: Boolean = false) {
         val item = when (of) {
             is ShelfCard.Meta -> of.item
             is ShelfCard.Progress -> of.item.run { MetaPreview(id = parentMetaId, type = parentMetaType, name = title, poster = poster, banner = background, logo = logo) }
@@ -558,6 +559,7 @@ internal fun FanartHome(
         ShelfHomeMemory.detailsArt = ShelfHomeMemory.shownArt?.takeIf { it.first == item.id }
         ShelfHomeMemory.detailsLogo = null
         ShelfHomeMemory.detailsCard = of as? ShelfCard.Meta ?: ShelfCard.Meta(item)
+        ShelfHomeMemory.detailsPageSeen = pageSeen
         scope.launch {
             val request = CompletableDeferred<ShelfSnapshots>()
             snapshot.pending = request
@@ -633,12 +635,12 @@ internal fun FanartHome(
                 actions.play?.invoke(of)
             }
             FanartAction.Play ->
-                if (of is ShelfCard.Meta && FanartRules.kindOf(of) == FanartKind.Series) openDetails(of) else {
+                if (of is ShelfCard.Meta && FanartRules.kindOf(of) == FanartKind.Series) openDetails(of, pageSeen = true) else {
                     Premiere.forget()
                     actions.play?.invoke(of)
                 }
             FanartAction.Trailer -> actions.trailer?.invoke(of)
-            FanartAction.Details -> openDetails(of)
+            FanartAction.Details -> openDetails(of, pageSeen = true)
             FanartAction.Keep -> actions.addToList?.invoke(of)
             FanartAction.More -> longPress(of)
             null -> Unit

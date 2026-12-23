@@ -58,6 +58,7 @@ internal class FanartLeave(private val art: GraphicsLayer, private val whole: Gr
         ShelfHomeMemory.detailsArt = shown?.let { item.id to it }
         ShelfHomeMemory.detailsLogo = null
         ShelfHomeMemory.detailsCard = card
+        ShelfHomeMemory.detailsPageSeen = false
         scope.launch {
             val request = CompletableDeferred<ShelfSnapshots>()
             asked.pending = request

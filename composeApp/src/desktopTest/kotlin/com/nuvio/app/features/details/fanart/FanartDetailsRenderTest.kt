@@ -10,6 +10,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.Density
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.shelves.ShelfCard
+import com.nuvio.app.features.home.shelves.ShelfHomeMemory
 import com.nuvio.app.features.home.fanart.FanartAction
 import com.nuvio.app.features.home.fanart.FanartPageText
 import com.nuvio.app.features.music.fanart.MusicMenuItem
@@ -133,6 +136,61 @@ class FanartDetailsRenderTest {
         } finally {
             scene.close()
         }
+    }
+
+    /** Search, a folder and the Library open a title with a hand-off, as Home does, but have shown no Play: OK must lead to the sources. */
+    @Test
+    fun aFilmOpenedFromSearchStartsOnPlayAndNotOnItsCast() {
+        val item = MetaPreview(id = "tt1", type = "movie", name = "The Crossing")
+        fun handed(seen: Boolean): FanartDetailsState {
+            ShelfHomeMemory.detailsCard = ShelfCard.Meta(item)
+            ShelfHomeMemory.detailsPageSeen = seen
+            return FanartDetailsState(FanartDetailsRules.opensOn(ShelfHomeMemory.takeDetailsHandoff("tt1")!!.pageSeen))
+        }
+        val model = DetailModel(
+            page = FanartPageText("The Crossing", listOf("2022"), 4f, "A ferry that only sails at night.", "21:41"), actions = listOf(FanartAction.Play to "Play", FanartAction.Details to "Details"),
+            cast = List(5) { DetailPerson("Person $it", "Role") }, facts = listOf(DetailLine("f", "Someone", "wrote it")),
+        )
+        val actions = object : DetailActions {
+            override fun act(action: FanartAction) { asked += "act $action" }
+            override fun playEpisode(season: Int, episode: Int) = Unit
+            override fun episodeMenu(season: Int, episode: Int) = emptyList<MusicMenuItem>()
+            override fun seasonMenu(season: Int) = emptyList<MusicMenuItem>()
+            override fun titleMenu() = emptyList<MusicMenuItem>()
+            override fun openFact(fact: Int) = Unit
+            override fun moreComments() = Unit
+            override fun openTitle(place: DetailPlace, index: Int) = Unit
+            override fun playTrailer(index: Int) = Unit
+            override fun personOf(fact: Int): DetailPerson? = null
+            override fun lookUp(person: DetailPerson) { asked += "person ${person.name}" }
+            override fun openWork(index: Int) = Unit
+            override fun retry() = Unit
+        }
+        fun open(state: FanartDetailsState, use: (ImageComposeScene) -> Unit) {
+            val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = thread) { FanartDetails(state, model, actions, covered = false, onExit = { asked += "exit" }) }
+            try {
+                scene.frames(20)
+                use(scene)
+            } finally {
+                scene.close()
+            }
+        }
+        val search = handed(seen = false)
+        open(search) { scene ->
+            assertEquals(DetailPlace.Page, search.place)
+            scene.shot("from_search")
+            scene.press(Key.Enter)
+            assertEquals("act Play", asked.last())
+            // The cast is one step on, and Back comes to Play again before it leaves.
+            scene.press(Key.DirectionDown)
+            assertEquals(DetailPlace.Cast, search.place)
+            scene.press(Key.Escape)
+            assertEquals(DetailPlace.Page, search.place)
+            scene.press(Key.Escape)
+            assertEquals("exit", asked.last())
+        }
+        val home = handed(seen = true)
+        open(home) { assertEquals(DetailPlace.Cast, home.place) }
     }
 
     @Test

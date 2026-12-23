@@ -214,11 +214,12 @@ internal fun FanartDetailsScreen(
 ) {
     val data = rememberShelfDetailsData(type, id)
     val shelf = rememberShelfDetailsActions(data, onPlay, onPlayRandomEpisode)
-    // The home's own page of the title was left through "Details" (or a series' "Episodes"): go on where that ends.
+    // Home's own page of the title was left through "Details" (or a series' "Episodes"): go on where that ends. Search and
+    // the pages of rows hand over too, but have shown no Play yet.
     val handoff = remember(type, id) { ShelfHomeMemory.takeDetailsHandoff(id) }
     val before = remember(type, id) { ShelfHomeMemory.takeDetailsSnapshot(id) }
     LiftShelfTransitionCover()
-    val state = remember(type, id) { DetailMemory.stateFor("$type:$id", fromHome = handoff != null) }
+    val state = remember(type, id) { DetailMemory.stateFor("$type:$id", fresh = handoff != null, pageSeen = handoff?.pageSeen == true) }
     /** Back was pressed: the theme tune ends with the page, not after its way out. */
     var leaving by remember(type, id) { mutableStateOf(false) }
     var underArt by remember(type, id) { mutableStateOf(before) }
@@ -354,10 +355,10 @@ private object DetailMemory {
     private const val KEPT = 12
     private val states = LinkedHashMap<String, FanartDetailsState>()
 
-    fun stateFor(key: String, fromHome: Boolean): FanartDetailsState {
-        // Asked for afresh from the home: from its first place again.
-        if (fromHome) states.remove(key)
-        val state = states.remove(key) ?: FanartDetailsState(if (fromHome) null else DetailPlace.Page)
+    fun stateFor(key: String, fresh: Boolean, pageSeen: Boolean): FanartDetailsState {
+        // Asked for afresh from a list: from its first place again.
+        if (fresh) states.remove(key)
+        val state = states.remove(key) ?: FanartDetailsState(FanartDetailsRules.opensOn(pageSeen))
         states[key] = state
         while (states.size > KEPT) states.remove(states.keys.first())
         return state

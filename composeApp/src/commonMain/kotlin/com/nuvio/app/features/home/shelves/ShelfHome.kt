@@ -188,6 +188,9 @@ internal object ShelfHomeMemory {
     /** For the page: the card the home opened it from, so the logo and art are there from the first frame. */
     var detailsCard: ShelfCard.Meta? = null
 
+    /** fork:fanart-look - the title's own page (Play, Trailer, its story) was on the screen already, and was left through "Details". */
+    var detailsPageSeen = false
+
     /** Set by the page as Back leaves it: the home's row rises back in once. Snapshot state, so a kept home sees it. */
     var returningFromDetails: Boolean by mutableStateOf(false)
 
@@ -197,16 +200,17 @@ internal object ShelfHomeMemory {
      */
     fun takeDetailsHandoff(id: String): ShelfDetailsHandoff? {
         val card = detailsCard?.takeIf { it.item.id == id }
-        val handoff = card?.let { ShelfDetailsHandoff(it, detailsArt?.takeIf { art -> art.first == id }, detailsLogo) }
+        val handoff = card?.let { ShelfDetailsHandoff(it, detailsArt?.takeIf { art -> art.first == id }, detailsLogo, detailsPageSeen) }
         detailsCard = null
         detailsArt = null
         detailsLogo = null
+        detailsPageSeen = false
         return handoff
     }
 }
 
 /** fork:shelf-details motion - what the home hands a title's page: its card, the picture it showed, the logo's place. */
-internal data class ShelfDetailsHandoff(val card: ShelfCard.Meta, val art: Pair<String, String?>?, val logo: Rect?)
+internal data class ShelfDetailsHandoff(val card: ShelfCard.Meta, val art: Pair<String, String?>?, val logo: Rect?, val pageSeen: Boolean = false)
 
 private enum class ShelfScreenMode { Browse, Shelves, Info }
 

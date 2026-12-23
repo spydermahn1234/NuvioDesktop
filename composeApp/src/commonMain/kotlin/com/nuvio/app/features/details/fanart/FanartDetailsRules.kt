@@ -68,6 +68,12 @@ internal object FanartDetailsRules {
         if (comments > 0) add(DetailPlace.Comments)
     }
 
+    /**
+     * Where the page opens: on the title itself, with Play first, which is the way to the sources. Only where that was
+     * [seen] already (Home's own page of it) on what comes after it: null, the first of its places.
+     */
+    fun opensOn(seen: Boolean): DetailPlace? = if (seen) null else DetailPlace.Page
+
     /** An episode and a season have their own menu; where the line in focus is no title, it is that of the page's title. */
     fun menuOf(under: DetailPlace?): DetailMenu? = when (under) {
         DetailPlace.Episodes -> DetailMenu.Episode

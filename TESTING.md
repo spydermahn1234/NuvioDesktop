@@ -23,6 +23,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Search opened the cast and not the sources (Dec 23)
+
+- [ ] (must) Search for a film (George Michael: The Faith Tour, A Room for Romeo Brass) and press OK on it: its page opens with Play, and OK on Play goes to the sources
+- [ ] (must) The same from the Library, a collection's folder, a person's titles, and Discover's Make your own
+- [ ] On that page Down goes to the cast; Back comes to Play again, and Back once more to the results
+- [ ] A series from Search opens on its page too: Play goes on with the right episode, and Episodes shows the list
+- [ ] On Home, Details on a film's page still goes to the cast, and Episodes on a series' page to its episodes
+
 ## What to watch, the bar and the splash: eight repairs (Dec 23)
 
 - [ ] (must) What to watch: a series says "3 episodes end at 00:11" with the whole time, and no words touch a pink slash, also with a long title at the side
