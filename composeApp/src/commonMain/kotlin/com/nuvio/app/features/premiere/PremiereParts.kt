@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.auditorium.HallScreenArtLight
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.FanartCutRules
 import com.nuvio.app.features.home.fanart.FanartCutter
@@ -69,9 +70,13 @@ internal fun PremiereCanvas(modifier: Modifier = Modifier, content: @Composable 
 private const val W = 1920
 private const val H = 1080
 
-/** The film's art behind a card, darkened evenly; it fills all of the room. */
+/**
+ * The film's art behind a card, darkened evenly; it fills all of the room. [lights]: how much of it can be seen, for a
+ * card on the hall's screen (the hall takes the picture's colours); null where there is no hall.
+ */
 @Composable
-internal fun PremiereArt(url: String?, dark: Float, modifier: Modifier = Modifier, drift: () -> Float = { 0f }, cuts: FanartCutter? = null) {
+internal fun PremiereArt(url: String?, dark: Float, modifier: Modifier = Modifier, drift: () -> Float = { 0f }, cuts: FanartCutter? = null, lights: (() -> Float)? = null) {
+    if (lights != null) HallScreenArtLight(url, dark, lights)
     val picture = remember(url) { url?.takeIf { it.isNotBlank() }?.let { FanartPicture(it) } }
     FanartArt(
         picture,

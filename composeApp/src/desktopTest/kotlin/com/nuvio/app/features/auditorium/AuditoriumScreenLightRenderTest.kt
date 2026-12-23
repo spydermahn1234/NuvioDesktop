@@ -21,10 +21,10 @@ class AuditoriumScreenLightRenderTest {
     private val width = 1920
     private val height = 1080
 
-    private fun render(light: ScreenLight?, name: String): Bitmap {
+    private fun render(light: ScreenLight?, name: String, crowd: CrowdScene? = null): Bitmap {
         val frame = AuditoriumRules.openingFrame(6000, AuditoriumLength.Normal)
         val scene = ImageComposeScene(width = width, height = height, density = Density(1f)) {
-            AuditoriumHall(frame = frame, title = "The Grand Budapest Hotel", artUrl = null, screenLight = light)
+            AuditoriumHall(frame = frame, title = "The Grand Budapest Hotel", artUrl = null, crowd = crowd, screenLight = light)
         }
         try {
             scene.render(0L)
@@ -53,6 +53,30 @@ class AuditoriumScreenLightRenderTest {
             }
         }
         return sum
+    }
+
+    private val people = CrowdScene(
+        size = CrowdSize.Packed, seed = 1984, facts = CrowdFacts(80.0, 9_000, 2026, afterCredits = false), obstruct = false, length = AuditoriumLength.Normal,
+        moment = CrowdMoment(CrowdPhase.Preshow, 25_000, 30f, 0f, videoOnScreen = true),
+    )
+
+    /** The seats and the people take the side of the picture that they sit at, and stay darker than their lit edges. */
+    @Test
+    fun theSeatsAndShouldersTakeTheirSide() {
+        val split = ScreenLight(Rgb(0.6f, 0.15f, 0.6f), Rgb(1f, 0.45f, 0.08f), Rgb(0.08f, 0.3f, 1f), level = 0.7f, flash = 0f)
+        for ((name, crowd) in listOf("auditorium_screenlight_seats.png" to null, "auditorium_screenlight_people.png" to people)) {
+            val b = render(split, name, crowd)
+            fun row(x0: Float, x1: Float): Long {
+                var sum = 0L
+                for (y in (height * 0.9f).toInt() until height step 4) for (x in (width * x0).toInt() until (width * x1).toInt() step 4) {
+                    val c = b.getColor(x, y)
+                    sum += ((c shr 16) and 0xFF) - (c and 0xFF)
+                }
+                return sum
+            }
+            assertTrue(row(0.05f, 0.3f) > 0L, "$name: the seats at the left should be warm")
+            assertTrue(row(0.7f, 0.95f) < 0L, "$name: the seats at the right should be blue")
+        }
     }
 
     private fun flat(c: Rgb, level: Float = 0.7f) = ScreenLight(c, c, c, level = level, flash = 0f)

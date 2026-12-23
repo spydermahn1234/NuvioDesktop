@@ -47,6 +47,9 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] When the trailers are over, the camera goes nearer for trivia and the rating, and you can read every word from the sofa
 - [ ] A fact with a number shows the number very large, and it counts up. In the quiz, wrong answers are struck through in pink
 - [ ] The walls take the colour of the trailer, left and right by themselves
+- [ ] (must) During a trailer the seat backs and people's shoulders take its colours too, those at the left the left side's and those at the right the right side's, and it does not pull your eyes off the trailer
+- [ ] For trivia, the quiz and the rating the hall takes the colours of the picture behind the words, and changes when that picture does
+- [ ] Feature presentation: the hall goes dark for the film's name, then fills with the picture's colours as the page opens, and the name stays inside the screen
 - [ ] Arrows choose your seat while the curtain is closed, and the phone's seating plan still works
 - [ ] OK goes on to the next part, Back leaves everything and starts the film
 - [ ] (must) After the film (let it end by itself): the curtain closes, people leave, your ticket is printed and torn, then What next; OK there opens the title's page, Back returns to the film's page

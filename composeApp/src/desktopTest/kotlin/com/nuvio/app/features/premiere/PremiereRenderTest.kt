@@ -103,11 +103,18 @@ class PremiereRenderTest {
     /** No picture, so without the letters: one that loads would come in on the window's thread, and a scene in a test has none. */
     private fun launch() = PlayerLaunch(title = "The Last Ferry", sourceUrl = "x", parentMetaId = "tt1", parentMetaType = "movie", streamTitle = "", providerName = "")
 
+    /** Every frame on the window's thread, as in the app: the gate's timers wake up there, and two threads in one scene lock up. */
+    private fun <T> onWindowThread(block: () -> T): T {
+        var out: Result<T>? = null
+        javax.swing.SwingUtilities.invokeAndWait { out = runCatching(block) }
+        return out!!.getOrThrow()
+    }
+
     /** The gate from its first frame until it lets the film in; [key]: what is pressed before a frame, if anything. */
     private fun through(launchKey: String, premiere: Boolean, key: (Long) -> Key? = { null }): Pair<AuditoriumGateResult, Long> {
         if (premiere) Premiere.ask("tt1", "The Last Ferry") else Premiere.forget()
         var result: AuditoriumGateResult? = null
-        val scene = ImageComposeScene(480, 270, Density(1f)) {
+        val scene = onWindowThread { ImageComposeScene(480, 270, Density(1f)) {
             val asked = remember { Premiere.claims(launchKey, "tt1", "The Last Ferry") }
             val launch = remember { launch() }
             val r = auditoriumGate(launchKey, launch, asked, preshowEligible = true) { done ->
@@ -123,19 +130,21 @@ class PremiereRenderTest {
                 Box(Modifier.fillMaxSize().background(Color(0xFF204060)))
             }
             SideEffect { result = r }
-        }
+        } }
         try {
             var t = 0L
-            scene.render(0L)
+            onWindowThread { scene.render(0L) }
             while (result == null || result == AuditoriumGateResult.Holding) {
                 t += 33
-                key(t)?.let { scene.sendKeyEvent(KeyEvent(it, KeyEventType.KeyDown)) }
-                scene.render(t * 1_000_000)
+                onWindowThread {
+                    key(t)?.let { scene.sendKeyEvent(KeyEvent(it, KeyEventType.KeyDown)) }
+                    scene.render(t * 1_000_000)
+                }
                 check(t < 90_000) { "the gate never lets the film in" }
             }
             return result!! to t
         } finally {
-            scene.close()
+            onWindowThread { scene.close() }
         }
     }
 

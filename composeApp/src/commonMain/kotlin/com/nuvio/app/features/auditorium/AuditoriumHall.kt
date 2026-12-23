@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -48,7 +47,8 @@ import kotlin.math.roundToInt
 /**
  * fork:auditorium - the cinema hall for one [frame] of a sequence, in the fan-art look (fork:premiere, Dec 23 2026): all
  * black, flat planes for the walls in the colour of what is on the screen, a curtain that meets on the slash, two flat
- * planes for the beam, and rows of black seats and people with a thin lit edge. No gradients.
+ * planes for the beam, and rows of seats and people with a thin lit edge. Their backs and shoulders take a little of the
+ * screen, each seat one flat colour: the left of the hall that of the left of the picture. No gradients.
  *
  * It is drawn in seat-view coordinates (the screen at [AuditoriumRules.seatScreen]) inside one graphicsLayer that applies
  * [AuditoriumRules.camera], so the screen always lands exactly on [AuditoriumRules.screenAt]. The rows leave the picture
@@ -111,7 +111,7 @@ fun AuditoriumHall(
                 val glow = HallGlow.of(screenLight, follower, clock.value)
                 drawCurtain(geo, look)
                 drawBeam(geo, look, glow)
-                val light = CrowdLight(edge = glow.tone(look.lead(glow) * 0.62f), torch = WARM)
+                val light = glow.crowd(look.lead(glow))
                 val rows = seatPose.seat?.row ?: Int.MAX_VALUE // fork:auditorium seat - yours and those behind you
                 if (crowd == null || crowdPlan.patrons.isEmpty()) {
                     for (r in geo.seatRows.indices) if (r < rows) drawSeatRow(geo, r, cam.scale, light)
@@ -133,7 +133,8 @@ fun AuditoriumHall(
 
         if (screenContent != null) {
             val r = AuditoriumRules.screenAt(frame.camera, w, h, seatPose.view) // fork:auditorium seat
-            Box(Modifier.pixelRect(r.x, r.y, r.width, r.height)) { screenContent() }
+            // What moves on the screen stays on it (the feature card's halves go out past its edges).
+            Box(Modifier.pixelRect(r.x, r.y, r.width, r.height).clipToBounds()) { screenContent() }
         }
     }
 }
@@ -177,6 +178,9 @@ private class HallGlow(private val all: Rgb, private val left: Rgb, private val 
     fun left(k: Float): Color = left.times(k * PEAK)
     fun right(k: Float): Color = right.times(k * PEAK)
 
+    /** What falls on the seats and the people. */
+    fun crowd(lead: Float) = CrowdLight(left = left(lead), all = tone(lead), right = right(lead), torch = WARM)
+
     private fun Rgb.times(k: Float) = Color((r * k).coerceIn(0f, 1f), (g * k).coerceIn(0f, 1f), (b * k).coerceIn(0f, 1f))
 
     companion object {
@@ -207,6 +211,9 @@ private class HallLook(frame: AuditoriumFrame) {
 // Geometry: every path that depends only on the size, built once.
 // ---------------------------------------------------------------------------------------------------------------
 
+/** One seat's back, the lit edge along its top, and how far to the [side] it stands (-1..1). */
+private class SeatBack(val back: Path, val edge: Path, val side: Float)
+
 private class SeatRow(
     val top: Float,
     /** The seat grid: a seat's centre is at cx + [stagger] + col * [seatW]; [cols] hold a seat, the aisles none. */
@@ -216,8 +223,7 @@ private class SeatRow(
     /** The aisles' middles as fractional columns of this row's grid. */
     val leftAisle: Float,
     val rightAisle: Float,
-    /** One long back for each block of seats between the aisles. */
-    val backs: Path,
+    val seats: List<SeatBack>,
     /** The thin gaps between two seats. */
     val gaps: List<Rect>,
 )
@@ -297,30 +303,28 @@ private class HallGeometry(val w: Float, val h: Float) {
                 val dx = (x - cx) / (w / 2f)
                 return top - h * 0.028f * (1f - f * 0.6f) * dx * dx
             }
-            val backs = Path()
+            val seats = mutableListOf<SeatBack>()
+            val lit = max(1.3f, seatW * 0.024f)
             val gaps = mutableListOf<Rect>()
             var from = 0
             while (from < cols.size) {
                 var to = from
                 while (to + 1 < cols.size && cols[to + 1] == cols[to] + 1) to++
-                val x0 = cx + stagger + (cols[from] - 0.5f) * seatW + seatW * 0.06f
-                val x1 = cx + stagger + (cols[to] + 0.5f) * seatW - seatW * 0.06f
-                val steps = to - from + 1
-                backs.moveTo(x0, y(x0))
-                for (k in 1..steps) {
-                    val x = x0 + (x1 - x0) * k / steps
-                    backs.lineTo(x, y(x))
+                for (k in from..to) {
+                    val mid = cx + stagger + cols[k] * seatW
+                    val x0 = mid - seatW * (if (k == from) 0.44f else 0.5f)
+                    // A hair under the next one, so that no light shows between two of them.
+                    val x1 = mid + if (k == to) seatW * 0.44f else seatW * 0.5f + 1f
+                    fun down(a: Float, b: Float) = Path().apply { moveTo(x0, y(x0)); lineTo(x1, y(x1)); lineTo(x1, b); lineTo(x0, a); close() }
+                    seats += SeatBack(back = down(h * 2f, h * 2f), edge = down(y(x0) + lit, y(x1) + lit), side = (mid - cx) / (w / 2f))
                 }
-                backs.lineTo(x1, h * 2f)
-                backs.lineTo(x0, h * 2f)
-                backs.close()
                 for (k in from until to) {
                     val x = cx + stagger + (cols[k] + 0.5f) * seatW
                     gaps += Rect(Offset(x - seatW * 0.011f, y(x) + seatW * 0.12f), Size(seatW * 0.022f, seatW * 0.42f))
                 }
                 from = to + 1
             }
-            SeatRow(top, seatW, stagger, cols, (aisleL - cx - stagger) / seatW, (aisleR - cx - stagger) / seatW, backs, gaps)
+            SeatRow(top, seatW, stagger, cols, (aisleL - cx - stagger) / seatW, (aisleR - cx - stagger) / seatW, seats, gaps)
         }
     }
 
@@ -384,15 +388,14 @@ private fun DrawScope.drawBeam(geo: HallGeometry, look: HallLook, glow: HallGlow
     for (plane in geo.beams) drawPath(plane, glow.tone(1.2f), alpha = a.coerceAtMost(0.12f))
 }
 
-/** A row of seats: one long black back with a thin lit edge, and thin gaps between the seats. */
+/** A row of seats: each back one flat colour of the screen under a thin lit edge, and thin gaps between them. */
 private fun DrawScope.drawSeatRow(geo: HallGeometry, r: Int, camera: Float, light: CrowdLight) {
     val row = geo.seatRows[r]
-    val edge = light.of(r.toFloat())
     val depth = rowDepth(r.toFloat(), camera)
     scale(depth, depth, geo.screen.center) {
-        drawPath(row.backs, edge)
-        translate(top = max(1.3f, row.seatW * 0.024f)) { drawPath(row.backs, Color.Black) }
-        for (g in row.gaps) drawRect(edge, g.topLeft, g.size, alpha = 0.3f)
+        for (s in row.seats) drawPath(s.back, light.back(r.toFloat(), s.side))
+        for (s in row.seats) drawPath(s.edge, light.edge(r.toFloat(), s.side))
+        for (g in row.gaps) drawRect(Color.Black, g.topLeft, g.size)
     }
 }
 

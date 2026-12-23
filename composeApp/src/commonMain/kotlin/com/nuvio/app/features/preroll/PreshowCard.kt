@@ -62,7 +62,7 @@ fun PreshowCard(model: PreshowCardModel, onFinished: () -> Unit, modifier: Modif
         when (model) {
             is PreshowCardModel.Rating -> {
                 val british = model.region == RatingRegion.Bbfc
-                PremiereArt(model.art, dark = 0.72f, drift = { (clock.value / RATING_MS.toFloat()).coerceIn(0f, 1f) })
+                PremiereArt(model.art, dark = 0.72f, drift = { (clock.value / RATING_MS.toFloat()).coerceIn(0f, 1f) }, lights = { 1f })
                 PremiereCanvas {
                     PremiereRating(model.certificate, british, model.advisory, if (british) ratingGuidance(model.certificate) else mpaGuidance(model.certificate), clock)
                 }

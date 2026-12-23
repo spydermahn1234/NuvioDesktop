@@ -197,8 +197,10 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 ### Premiere: the hall and its cards
 
 - One hall, all black. Its walls are flat frames around the screen, each darker than the one before it, in the colour of what
-  is on the screen; the curtain meets on the slash with a pink edge; the beam is two flat planes; seats and people are black
-  with one thin lit edge. No gradients, no glow, no grain.
+  is on the screen; the curtain meets on the slash with a pink edge; the beam is two flat planes; seats and people are
+  dark, with one thin lit edge. Each seat back and each pair of shoulders is one flat, dim colour, from the side of the picture
+  that it stands at; heads stay black. No gradients, no glow, no grain.
+- A card lights the hall with the picture behind its words. Nothing on the screen may leave the screen's edges.
 - A row nearer to you leaves the picture faster than the screen grows.
 - Cards are laid out once on 1920 x 1080 and only scaled (`PremiereCanvas`), because the hall's screen is smaller than the
   television. While a card is up the camera is nearer; for a video it is at the seat, since a video's window must not move.

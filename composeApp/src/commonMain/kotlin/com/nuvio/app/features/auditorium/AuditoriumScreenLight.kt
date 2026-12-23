@@ -41,13 +41,26 @@ internal object ScreenLightRules {
     const val DARK_HUE_FROM = 0.015f
     const val DARK_HUE_TO = 0.09f
 
-    /** What a Compose-drawn pre-show card (the BBFC card, trivia) throws: a dim warm glow. Accuracy is not needed. */
+    /** What a drawn card without a picture throws: a dim warm glow. */
     val CardSample = ScreenSample(
         average = Rgb(0.16f, 0.13f, 0.10f),
         left = Rgb(0.15f, 0.12f, 0.10f),
         right = Rgb(0.15f, 0.12f, 0.10f),
         luma = 0.13f,
     )
+
+    /** A drawn card's type and its slashes: the light there is even over a black picture. */
+    const val CARD_FLOOR = 0.05f
+
+    /** How much of a card's darkening the hall takes over: less than all of it, or the picture's colour would not be seen. */
+    const val CARD_DARK = 0.7f
+
+    /**
+     * The light of a card with [art] behind its words, darkened by [dark] (0..1) and uncovered as far as [shown]
+     * (0: only the words). The colours stay the picture's own; only how bright it is changes.
+     */
+    fun card(art: ScreenSample, dark: Float, shown: Float): ScreenSample =
+        art.copy(luma = clamp01(CARD_FLOOR + art.luma * (1f - CARD_DARK * clamp01(dark)) * clamp01(shown)))
 
     fun clamp01(x: Float): Float = if (x.isNaN()) 0f else x.coerceIn(0f, 1f)
 
@@ -161,12 +174,12 @@ internal class ScreenLightSmoother {
     private var lastMs = Long.MIN_VALUE
     private var fed = false
 
-    /** A new picture at [nowMs]. The first one is taken as it is (no flash for the hall's first light). */
-    fun feed(sample: ScreenSample, nowMs: Long) {
+    /** A new picture at [nowMs]. The first one is taken as it is (no flash for the hall's first light); a drawn card never flashes. */
+    fun feed(sample: ScreenSample, nowMs: Long, flashes: Boolean = true) {
         advance(nowMs)
         val next = ScreenLightRules.levelOf(sample.luma)
         val jump = next - level
-        if (fed && jump > ScreenLightRules.FLASH_JUMP) {
+        if (flashes && fed && jump > ScreenLightRules.FLASH_JUMP) {
             flash = max(flash, ScreenLightRules.clamp01(0.35f + (jump - ScreenLightRules.FLASH_JUMP) * ScreenLightRules.FLASH_GAIN))
         }
         targetLevel = next

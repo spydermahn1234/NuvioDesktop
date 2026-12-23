@@ -208,4 +208,26 @@ class AuditoriumScreenLightTest {
         val (settled, _) = room.step(blue, 20_000)
         assertTrue(settled.b > settled.r, "but they get there: $settled")
     }
+
+    @Test
+    fun aCardLightsTheHallWithItsPicture() {
+        val art = ScreenSample(Rgb(0.6f, 0.3f, 0.1f), Rgb(0.8f, 0.2f, 0.1f), Rgb(0.1f, 0.2f, 0.7f), 0.4f)
+        val open = ScreenLightRules.card(art, dark = 0f, shown = 1f)
+        val dark = ScreenLightRules.card(art, dark = 0.62f, shown = 1f)
+        val words = ScreenLightRules.card(art, dark = 0f, shown = 0f)
+        // The colours are the picture's own; only the brightness follows the darkening.
+        assertEquals(art.left, dark.left)
+        assertEquals(art.right, dark.right)
+        assertTrue(open.luma > dark.luma && dark.luma > words.luma && words.luma > 0f)
+        assertEquals(1f, ScreenLightRules.card(art.copy(luma = 1f), 0f, 1f).luma)
+    }
+
+    @Test
+    fun aCardNeverFlashes() {
+        val s = ScreenLightSmoother()
+        s.feed(ScreenSample(Rgb.Black, Rgb.Black, Rgb.Black, 0.02f), 0L)
+        s.feed(ScreenSample(Rgb.Neutral, Rgb.Neutral, Rgb.Neutral, 0.9f), 1_000L, flashes = false)
+        assertEquals(0f, s.at(1_010L)?.flash)
+        assertTrue(s.at(3_000L)!!.level > 0.9f)
+    }
 }

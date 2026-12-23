@@ -195,7 +195,7 @@ fun TriviaPreShow(
         }
         // Each slide and question gets its own picture, working through the title's fan-art.
         PremiereArt(
-            artwork.backdrops.takeIf { it.isNotEmpty() }?.let { it[at % it.size] }, dark = 0.62f, cuts = cutter,
+            artwork.backdrops.takeIf { it.isNotEmpty() }?.let { it[at % it.size] }, dark = 0.62f, cuts = cutter, lights = { 1f },
             drift = { if (stage is PreShowStage.Slide) (elapsedMs.toFloat() / currentSlideMs).coerceIn(0f, 1f) else 0.5f },
         )
         FanartCutHost(stage, keyOf(stage), cutter, Modifier.fillMaxSize()) { shown ->

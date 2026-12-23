@@ -449,9 +449,31 @@ private fun pick(id: Int, salt: Int, n: Int): Int {
     return ((x % n) + n) % n
 }
 
-/** The hall's light for one frame, flat: [edge] is the lit top edge of people and seats, row by row darker toward you. */
-internal class CrowdLight(val edge: Color, val torch: Color) {
-    fun of(row: Float): Color = Color(edge.red, edge.green, edge.blue, (edge.alpha * (1f - 0.13f * row.coerceIn(-1f, 5f))).coerceIn(0f, 1f))
+/**
+ * The hall's light for one frame, flat: what falls on people and seats, row by row darker toward you, in the colour of
+ * the side of the picture that they sit at. `side` is -1 at the left wall, 0 in the middle, 1 at the right wall.
+ */
+internal class CrowdLight(private val left: Color, private val all: Color, private val right: Color, val torch: Color) {
+    /** The thin lit top edge. */
+    fun edge(row: Float, side: Float): Color = tone(0.62f, row, side)
+    /** The seat backs. */
+    fun back(row: Float, side: Float): Color = tone(BACK, row, side)
+    /** A person's shoulders: a step over the seats, so that they stand off them. */
+    fun shoulders(row: Float, side: Float): Color = tone(SHOULDERS, row, side)
+
+    private fun tone(k: Float, row: Float, side: Float): Color {
+        val s = side.coerceIn(-1f, 1f)
+        val to = if (s < 0f) left else right
+        val t = abs(s)
+        val b = k * (1f - 0.13f * row.coerceIn(-1f, 5f))
+        fun mix(a: Float, c: Float) = ((a + (c - a) * t) * b).coerceIn(0f, 1f)
+        return Color(mix(all.red, to.red), mix(all.green, to.green), mix(all.blue, to.blue))
+    }
+
+    private companion object {
+        const val BACK = 0.19f
+        const val SHOULDERS = 0.31f
+    }
 }
 
 /** Rows nearer to you leave the picture faster than the screen grows, as they do when one walks toward it. */
@@ -589,9 +611,13 @@ internal class CrowdDraw(
                     scale(depth, depth, g.eye) {
                         clipRect(left = -g.w, top = -g.h, right = 2f * g.w, bottom = f.clipY) {
                             faded(f) {
-                                drawFigure(f, Color.Black, light.of(f.pose.row), lit = false)
-                                drawFigure(f, light.of(f.pose.row), light.of(f.pose.row), lit = true)
-                                translate(top = max(1.2f, RIM_T * f.k)) { drawFigure(f, Color.Black, light.of(f.pose.row), lit = false) }
+                                val side = (f.x - g.cx) / (g.w / 2f)
+                                val edge = light.edge(f.pose.row, side)
+                                val shoulders = light.shoulders(f.pose.row, side)
+                                val rim = max(1.2f, RIM_T * f.k)
+                                drawFigure(f, edge, edge, edge, lit = true)
+                                // The dark goes away from the screen as well as down: they are lit on the side it is at.
+                                translate(left = rim * 0.8f * (side * 3f).coerceIn(-1f, 1f), top = rim) { drawFigure(f, Color.Black, shoulders, edge, lit = false) }
                             }
                             drawPhone(f)
                         }
@@ -628,8 +654,8 @@ internal class CrowdDraw(
         drawIntoCanvas { it.restore() }
     }
 
-    /** The whole person in one colour; the popcorn and the cup keep a little of the [edge]'s light when not [lit]. */
-    private fun DrawScope.drawFigure(f: CrowdFig, ink: Color, edge: Color, lit: Boolean) {
+    /** The whole person, head and legs in [ink] and the shoulders in [body]; the popcorn and the cup keep a little of the [edge]'s light when not [lit]. */
+    private fun DrawScope.drawFigure(f: CrowdFig, ink: Color, body: Color, edge: Color, lit: Boolean) {
         val sh = geometry.shapes
         val p = f.pose
         val turn = p.turn.coerceIn(-1f, 1f)
@@ -656,7 +682,7 @@ internal class CrowdDraw(
                         else -> Unit
                     }
                     withTransform({ translate(turn * 0.02f, 0f) }) { drawPath(sh.neck, ink) }
-                    withTransform({ scale(1f - 0.16f * abs(turn), 1f, Offset.Zero) }) { drawPath(sh.body, ink) }
+                    withTransform({ scale(1f - 0.16f * abs(turn), 1f, Offset.Zero) }) { drawPath(sh.body, body) }
                     withTransform({
                         translate(turn * 0.035f, HEAD_ABOVE)
                         rotate(turn * 7f, Offset(0f, 0.2f))

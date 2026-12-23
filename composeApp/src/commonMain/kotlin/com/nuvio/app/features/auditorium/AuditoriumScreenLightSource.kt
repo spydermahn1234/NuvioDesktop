@@ -2,13 +2,17 @@ package com.nuvio.app.features.auditorium
 // FORK (Spyder): Nick's Auditorium, not in UmbraProjects. See CLAUDE.md.
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import coil3.PlatformContext
 import coil3.compose.LocalPlatformContext
 import com.nuvio.app.features.home.shelves.ShelfArtLights
 import com.nuvio.app.features.home.shelves.ShelfBackdropGrids
@@ -23,7 +27,8 @@ import kotlin.time.TimeSource
  * - the pre-show's trailer (mpv): a frame grabbed about four times a second by [ScreenFrameGrabber] (desktop: mpv's
  *   own `async screenshot-to-file`, decoded small off the UI thread);
  * - the film's art (the opening, the glide): sampled once through the shelf home's picture grids;
- * - a Compose-drawn pre-show card (the BBFC card, trivia) or no picture yet: a dim warm card light.
+ * - a drawn card (trivia, the quiz, the rating, the film's name): the picture behind its words, which the card puts in
+ *   [HallScreenArt]; a card without a picture: a dim warm light.
  * Everything runs on a background dispatcher; the hall gets at most [PUBLISH_MS]-spaced updates, and only when the
  * light visibly changed. While the pre-show plays and [AuditoriumSettings.roomFollowsScreen] is on, the art lights'
  * bulbs follow it too (ShelfArtLights' hall mode); the room is handed back when the pre-show ends or the hall goes.
@@ -42,6 +47,49 @@ internal expect object ScreenFrameGrabber {
 
     /** Forgets any frame asked for and tidies its files (the hall left the pre-show or went). */
     fun reset()
+}
+
+/** What a drawn card has behind its words, for the hall around it. Written by the card, read by the hall's light. */
+internal object HallScreenArt {
+    /** [sample]: null while the picture loads (the hall keeps the light it has). [shown] may be read on any thread. */
+    class Card(val sample: ScreenSample?, val dark: Float, val shown: () -> Float)
+
+    var card by mutableStateOf<Card?>(null)
+        private set
+
+    fun show(next: Card) {
+        card = next
+    }
+
+    /** Takes [gone] away, unless another card is there already. */
+    fun clear(gone: Card) {
+        if (card === gone) card = null
+    }
+}
+
+/** This card's picture lights the hall for as long as it is on the page. */
+@Composable
+internal fun HallScreenArtLight(url: String?, dark: Float, shown: () -> Float) {
+    val context = LocalPlatformContext.current
+    val read = rememberUpdatedState(shown)
+    var sample by remember { mutableStateOf<ScreenSample?>(null) }
+    LaunchedEffect(url) {
+        // The picture before stays until the next one is known, so that a cut goes from colour to colour.
+        sample = sampleArt(context, url) ?: ScreenLightRules.CardSample
+    }
+    val now = sample
+    DisposableEffect(now, dark) {
+        val card = HallScreenArt.Card(now, dark) { read.value() }
+        HallScreenArt.show(card)
+        onDispose { HallScreenArt.clear(card) }
+    }
+}
+
+/** A picture's colours, through the shelf home's grids (kept for the session); null when it cannot be read. */
+private suspend fun sampleArt(context: PlatformContext, url: String?): ScreenSample? {
+    if (url.isNullOrBlank()) return null
+    val grid = ShelfBackdropGrids.load(context, url) ?: return null
+    return ScreenLightRules.sample(ScreenLightRules.cells(grid.argb, grid.columns, grid.rows))
 }
 
 /** How often the light is published to the hall (10 a second at most). */
@@ -72,12 +120,7 @@ internal fun rememberAuditoriumScreenLight(
             return@LaunchedEffect
         }
         // The art: sampled once (cached for the session by the shelf home's grids).
-        val art: ScreenSample? = artUrl?.takeIf { it.isNotBlank() }?.let { url ->
-            runCatching { ShelfBackdropGrids.load(context, url) }.getOrNull()?.let { grid ->
-                ScreenLightRules.sample(ScreenLightRules.cells(grid.argb, grid.columns, grid.rows))
-            }
-        }
-        val artLight = art ?: ScreenLightRules.CardSample
+        val artLight = sampleArt(context, artUrl) ?: ScreenLightRules.CardSample
         withContext(Dispatchers.Default) {
             val clock = TimeSource.Monotonic.markNow()
             val smoother = ScreenLightSmoother()
@@ -90,7 +133,11 @@ internal fun rememberAuditoriumScreenLight(
                 while (isActive) {
                     val now = clock.elapsedNow().inWholeMilliseconds
                     val preshow = runCatching { inPreshow.value() }.getOrDefault(false)
-                    if (preshow) {
+                    val card = HallScreenArt.card
+                    if (preshow && card != null) {
+                        ScreenFrameGrabber.reset()
+                        card.sample?.let { smoother.feed(ScreenLightRules.card(it, card.dark, card.shown()), now, flashes = false) }
+                    } else if (preshow) {
                         if (now >= nextGrab) {
                             nextGrab = now + GRAB_MS
                             if (ScreenFrameGrabber.hasTrailer()) {

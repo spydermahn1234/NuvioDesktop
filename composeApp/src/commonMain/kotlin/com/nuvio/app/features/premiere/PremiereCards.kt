@@ -214,11 +214,14 @@ internal fun PremiereRating(certificate: String, british: Boolean, advisory: Str
 /** The film's name as wide as the page, and then the page opens on the slash onto the film's own art. */
 @Composable
 internal fun PremiereFeature(title: String, artUrl: String?, clock: State<Long>, modifier: Modifier = Modifier) {
+    /** 0..1: how far the page has opened onto the art. */
+    fun opened(): Float = if (artUrl.isNullOrBlank()) 0f else FanartCutRules.both((clock.value - FEATURE_HOLD_MS) / FEATURE_OPEN_MS.toFloat())
     Box(modifier.fillMaxSize().background(Color.Black)) {
-        PremiereArt(artUrl, dark = 0f, drift = { clock.value.eased(0L, 6_000L) * 0.5f })
+        // The hall goes dark for the name, and takes the film's colours as the page opens.
+        PremiereArt(artUrl, dark = 0f, drift = { clock.value.eased(0L, 6_000L) * 0.5f }, lights = ::opened)
         PremiereCanvas(
             Modifier.fillMaxSize().drawWithContent {
-                val open = if (artUrl.isNullOrBlank()) 0f else FanartCutRules.both((clock.value - FEATURE_HOLD_MS) / FEATURE_OPEN_MS.toFloat())
+                val open = opened()
                 if (open <= 0f) {
                     drawRect(Color.Black)
                     drawContent()
