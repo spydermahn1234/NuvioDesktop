@@ -4436,6 +4436,12 @@ private fun StringBuilder.appendCastItemJson(item: PlayerControlCastItem) {
     appendJsonField("role", item.role)
     append(',')
     appendJsonField("photo", hudImage(item.photo))
+    if (item.seenTitles.isNotEmpty()) { // fork:seen-people
+        append(',')
+        appendJsonField("seenLead", item.seenLead)
+        append(',')
+        appendJsonArrayField("seenTitles", item.seenTitles) { append(it.toJsonString()) }
+    }
     append('}')
 }
 

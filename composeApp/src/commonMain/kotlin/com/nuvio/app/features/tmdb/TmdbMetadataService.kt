@@ -2127,6 +2127,52 @@ object TmdbMetadataService {
         works
     }
 
+    private val personRolesCache = mutableMapOf<String, com.nuvio.app.features.seenpeople.PersonRoles>()
+
+    /**
+     * fork:seen-people - everything a person has played in, with their place in the cast. "Self" appearances, talk, news,
+     * reality and documentaries are left out. One request a person, kept for the session.
+     */
+    internal suspend fun fetchPersonRoles(personId: Int): com.nuvio.app.features.seenpeople.PersonRoles? = withContext(Dispatchers.Default) {
+        val settings = TmdbSettingsRepository.snapshot()
+        if (!settings.enabled || !settings.hasApiKey) return@withContext null
+        val language = normalizeTmdbLanguage(settings.language)
+        val key = "$personId:$language"
+        peopleCacheMutex.withLock { personRolesCache[key] }?.let { return@withContext it }
+        val person = fetch<TmdbPersonRolesResponse>(
+            endpoint = "person/$personId",
+            query = mapOf("language" to language, "append_to_response" to "combined_credits"),
+        ) ?: return@withContext null
+        fun usable(credits: List<TmdbLeadsCredit>) = credits
+            .filter { (it.mediaType == "movie" || it.mediaType == "tv") && it.id > 0 && it.adult != true }
+            .filterNot { it.genreIds.any { genre -> genre in SAME_CAST_SKIP_GENRES } }
+            .filterNot { SAME_CAST_SELF.containsMatchIn(it.character.orEmpty()) }
+            .mapNotNull { c ->
+                val show = c.mediaType == "tv"
+                val title = (if (show) c.name else c.title)?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+                com.nuvio.app.features.seenpeople.PersonRole(
+                    tmdbId = c.id,
+                    isShow = show,
+                    title = title,
+                    year = (if (show) c.firstAirDate else c.releaseDate)?.take(4)?.toIntOrNull(),
+                    order = c.order,
+                    episodes = c.episodeCount,
+                    date = (if (show) c.firstAirDate else c.releaseDate)?.takeIf(String::isNotBlank),
+                    part = c.character,
+                )
+            }
+        val found = com.nuvio.app.features.seenpeople.PersonRoles(
+            gender = person.gender ?: 0,
+            roles = usable(person.credits?.cast.orEmpty()),
+            directed = usable(person.credits?.crew.orEmpty().filter { it.job == "Director" }),
+        )
+        peopleCacheMutex.withLock {
+            if (personRolesCache.size > 200) personRolesCache.clear()
+            personRolesCache[key] = found
+        }
+        found
+    }
+
     private suspend fun fetchCollection(
         collectionId: Int,
         language: String,
@@ -3163,6 +3209,13 @@ private data class TmdbLeadsShowDetails(
 private data class TmdbLeadsPersonCredits(
     val cast: List<TmdbLeadsCredit> = emptyList(),
     val crew: List<TmdbLeadsCredit> = emptyList(),
+)
+
+/** fork:seen-people */
+@Serializable
+private data class TmdbPersonRolesResponse(
+    val gender: Int? = null,
+    @SerialName("combined_credits") val credits: TmdbLeadsPersonCredits? = null,
 )
 
 @Serializable

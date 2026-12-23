@@ -294,6 +294,8 @@ internal class PlayerScreenRuntime(
     var playerMetaVideos by mutableStateOf<List<MetaVideo>>(emptyList())
     /** The title's cast from the same meta load, for the pause overlay. */
     var playerMetaCast by mutableStateOf<List<MetaPerson>>(emptyList())
+    /** fork:seen-people - by name: which of your titles somebody of [playerMetaCast] is in. */
+    var playerSeenLines by mutableStateOf<Map<String, com.nuvio.app.features.seenpeople.SeenLine>>(emptyMap())
     var playerChapters by mutableStateOf<List<PlayerChapter>>(emptyList())
     var skipIntervals by mutableStateOf<List<SkipInterval>>(emptyList())
     var seekrTrack by mutableStateOf<SeekrTrack?>(null)

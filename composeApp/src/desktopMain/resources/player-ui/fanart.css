@@ -63,6 +63,11 @@
 .fan-list.narrow .fan-window { right: 900px; }
 .fan-list.narrow .fan-row { width: 1000px; }
 .fan-list.narrow .fan-listfoot { right: 900px; }
+/* fork:seen-people - which of your titles they are in; its place is kept, so nothing moves when it comes. */
+.fan-list.narrow .fan-window { bottom: 220px; }
+.fan-seen { position: absolute; left: 60px; right: 900px; bottom: 104px; max-height: 92px; margin: 0; font-size: 38px; line-height: 1.2; font-weight: 300; overflow: hidden; opacity: 0; transition: opacity 260ms linear; }
+.fan-seen.shown { opacity: 1; }
+.fan-seen b { font-weight: 600; }
 
 .fan-seekhead { position: absolute; left: 60px; top: 44px; display: flex; align-items: baseline; gap: 26px; white-space: nowrap; }
 .fan-seektime { font-size: 250px; line-height: 1; font-weight: 900; letter-spacing: -.05em; }

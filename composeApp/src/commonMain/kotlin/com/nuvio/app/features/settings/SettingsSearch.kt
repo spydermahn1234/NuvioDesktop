@@ -1846,6 +1846,11 @@ private fun settingsSearchEntries(
                 resolve(Res.string.settings_playback_pause_overlay_source),
                 resolve(Res.string.settings_playback_pause_overlay_source_description),
             ),
+            PlaybackSearchRow( // fork:seen-people
+                "seen-people",
+                com.nuvio.app.features.seenpeople.SEEN_PEOPLE_TITLE,
+                com.nuvio.app.features.seenpeople.SEEN_PEOPLE_DESCRIPTION,
+            ),
         ),
     )
     addPlaybackRows(
@@ -2158,6 +2163,7 @@ private fun settingsSearchEntries(
     listOf(
         PlaybackSearchRow("meta-discovery-badges", resolve(Res.string.settings_meta_discovery_badges), resolve(Res.string.settings_meta_discovery_badges_description)),
         PlaybackSearchRow("meta-episode-ratings", resolve(Res.string.settings_meta_episode_ratings), resolve(Res.string.settings_meta_episode_ratings_description)),
+        PlaybackSearchRow("whole-career", com.nuvio.app.features.seenpeople.CAREER_TITLE, com.nuvio.app.features.seenpeople.CAREER_DESCRIPTION), // fork:whole-career
         PlaybackSearchRow("meta-same-cast-label", SAME_CAST_LABEL_TITLE, SAME_CAST_LABEL_DESCRIPTION),
         PlaybackSearchRow("meta-cast", resolve(Res.string.settings_meta_cast), resolve(Res.string.settings_meta_cast_description)),
         PlaybackSearchRow("meta-comments", resolve(Res.string.settings_meta_comments), resolve(Res.string.settings_meta_comments_description)),

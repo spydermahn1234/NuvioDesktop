@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -76,6 +77,17 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     isTablet = isTablet,
                     modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("meta-episode-ratings")),
                     onSelected = MetaScreenSettingsRepository::setEpisodeRatingsVisibility,
+                )
+                // fork:whole-career
+                val seenPeople by com.nuvio.app.features.seenpeople.SeenPeopleSettingsRepository.state.collectAsStateWithLifecycle()
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = com.nuvio.app.features.seenpeople.CAREER_TITLE,
+                    description = com.nuvio.app.features.seenpeople.CAREER_DESCRIPTION,
+                    checked = seenPeople.career,
+                    isTablet = isTablet,
+                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("whole-career")),
+                    onCheckedChange = com.nuvio.app.features.seenpeople.SeenPeopleSettingsRepository::setCareer,
                 )
             }
         }

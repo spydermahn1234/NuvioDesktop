@@ -158,7 +158,7 @@ internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord:
 }
 
 /** One line of a list. */
-internal data class FanartRow(val key: String, val title: String, val facts: List<String>)
+internal data class FanartRow(val key: String, val title: String, val facts: List<String>, /** Dimmer while it is not in focus. */ val faint: Boolean = false)
 
 /** What a list does besides moving; all of it is read while drawing. */
 @Stable
@@ -233,7 +233,7 @@ internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (I
                         row.title, THIN, FontWeight.ExtraLight, FanartInk.Light,
                         Modifier.wrapContentHeight(unbounded = true).widthIn(max = 1200.dp).graphicsLayer {
                             val f = FanartRules.focus(i, position.value)
-                            alpha = 1f - FanartRules.swap(f)
+                            alpha = (1f - FanartRules.swap(f)) * (if (row.faint) 0.5f else 1f)
                             val s = 1f + (heavy / THIN.toFloat() - 1f) * f
                             scaleX = s
                             scaleY = s

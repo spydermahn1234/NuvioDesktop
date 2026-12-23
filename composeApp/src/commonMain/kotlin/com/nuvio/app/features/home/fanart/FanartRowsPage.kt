@@ -3,6 +3,7 @@ package com.nuvio.app.features.home.fanart
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -54,6 +55,8 @@ internal data class FanartAbout(
     val story: String,
     val portrait: String?,
     val backdrop: String?,
+    /** fork:whole-career - how much of their work you saw. */
+    val career: com.nuvio.app.features.seenpeople.Career? = null,
 )
 
 /** What makes Home's screen one such page. */
@@ -68,6 +71,8 @@ internal class FanartSinglePage(
     /** A title's facts in a row (by its key), in place of year and length. */
     val facts: ((String, MetaPreview) -> List<String>)? = null,
     val onRow: ((String) -> Unit)? = null,
+    /** fork:whole-career - titles that stand dimmer in the list. */
+    val dim: ((MetaPreview) -> Boolean)? = null,
     val onBack: () -> Unit,
 )
 
@@ -207,6 +212,12 @@ internal fun FanartRowsPage(
     val say = rememberUpdatedState(facts)
     val atRow = rememberUpdatedState(onRow)
     val opening = rememberSaveable(key) { FanartPageMemories.opening() }
+    val dim = about?.career?.let { career ->
+        val all = career.films.mapTo(HashSet()) { "tmdb:${it.tmdbId}" }
+        val seen = career.seenIds.mapTo(HashSet()) { "tmdb:$it" }
+        val test: (MetaPreview) -> Boolean = { it.type == "movie" && it.id in all && it.id !in seen }
+        test
+    }
     val setting = remember(key, opening, title, about, note, startRow, wraps, facts != null) {
         FanartSetting(
             memory = FanartPageMemories.of("$key#$opening"), words = emptyList(), tab = ShelfDiscoverRules.DISCOVER_TAB, library = false,
@@ -214,6 +225,7 @@ internal fun FanartRowsPage(
                 title, about, startRow, wraps,
                 facts = if (facts == null) null else { row, item -> say.value?.invoke(row, item).orEmpty() },
                 onRow = { atRow.value?.invoke(it) },
+                dim = dim,
             ) { back.value() },
         )
     }
@@ -272,12 +284,19 @@ internal fun FanartAboutPane(about: FanartAbout, scroll: ScrollState, height: Dp
         Column(Modifier.offset(160.dp, 200.dp).width(1020.dp).height(height - 260.dp)) {
             FanartText(about.name, FanartRules.titleSize(about.name, 124).coerceAtLeast(76), FontWeight.Black, FanartInk.Light, maxLines = 2, lineHeight = 1f)
             Box(Modifier.padding(top = 22.dp, bottom = 34.dp)) { FanartFacts(about.facts, 32, FontWeight.SemiBold, FanartInk.Light) }
-            Box(Modifier.weight(1f).clipToBounds().verticalScroll(scroll, enabled = false)) {
-                FanartText(
-                    about.story.ifEmpty { "TMDB has no life story for ${about.name}." },
-                    36, FontWeight.Light, FanartInk.Light, maxLines = Int.MAX_VALUE, lineHeight = 1.42f,
-                )
+            BoxWithConstraints(Modifier.weight(1f)) {
+                // Whole lines only: half a line at the foot looks like a fault.
+                val line = (36 * 1.42f).dp
+                val lines = (maxHeight / line).toInt().coerceAtLeast(1)
+                Box(Modifier.height(minOf(line * lines, maxHeight)).clipToBounds().verticalScroll(scroll, enabled = false)) {
+                    FanartText(
+                        about.story.ifEmpty { "TMDB has no life story for ${about.name}." },
+                        36, FontWeight.Light, FanartInk.Light, maxLines = Int.MAX_VALUE, lineHeight = 1.42f,
+                    )
+                }
             }
+            // fork:whole-career - comes in at the foot: the story only gets shorter, nothing over it moves.
+            if (about.career != null) FanartCareerCount(about.career, Modifier.padding(top = 20.dp))
         }
         if (about.portrait != null) {
             Box(Modifier.align(Alignment.TopEnd).padding(top = 200.dp, end = 160.dp).size(460.dp, 690.dp).background(FanartInk.Dark)) {

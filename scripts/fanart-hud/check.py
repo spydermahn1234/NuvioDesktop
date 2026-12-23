@@ -47,7 +47,7 @@ window.S={fanartHudEnabled:true,title:'The Crossing',episodeText:'S2E4 • The P
  addonSubtitleItems:[{index:0,id:'x',display:'The.Crossing.S02E04.WEB',languageLabel:'English',addonName:'OpenSubtitles'},{index:1,id:'y',display:'NO',languageLabel:'Norwegian',addonName:'OpenSubtitles'}],
  sourceItems:[{index:0,label:'4K DV',subtitle:'The.Crossing.S02E04.2160p.WEB-DL.DV.Atmos.HEVC-GRP 14.2 GB',addonName:'Torrentio',isCurrent:true},{index:1,label:'1080p',subtitle:'The.Crossing.S02E04.1080p.BluRay.DDP5.1 💾 4.1 GB',addonName:'Comet'},{index:2,label:'⚡ RD+ Something',subtitle:'',addonName:'Comet'}],
  subtitleStyle:{textColor:'#FFFFFFFF',outlineColor:'#FF000000',shadowColor:'#66000000',backgroundColor:'#00000000',outlineEnabled:true,fontSizeSp:18,bottomOffset:20},subtitleColorSwatches:['#FFFFFFFF','#FFFFD700','#FF00FFFF'],subtitleFontFamilies:['','Inter'],
- pauseOverlayCast:['Henrik Solvang','Amara Quill','Callum Reeve','Nadia Okoro','Freja Lindqvist','Dario Venn'].map((n,i)=>({name:n,role:'Ida Marsh, the purser',photo:''}))};
+ pauseOverlayCast:['Henrik Solvang','Amara Quill','Callum Reeve','Nadia Okoro','Freja Lindqvist','Dario Venn'].map((n,i)=>({name:n,role:'Ida Marsh, the purser',photo:'',...[{seenLead:'You saw him in',seenTitles:['Keepers','Low Water Mark']},{},{seenLead:'You saw him in',seenTitles:['The Unlikely Pilgrimage of the Last Lighthouse Keeper','Harbour Town: The Director\u2019s Memoir']}][i]}))};
 window.upd=()=>playerUpdate({duration:3060,position:T/1000,buffered:T/1000+60,paused:P,loading:false,subtitleTracks:[{index:0,label:'English',language:'eng',selected:true},{index:1,label:'English SDH',language:'eng'}],audioTracks:[{index:0,label:'English',language:'eng',selected:true},{index:1,label:'Director’s commentary',language:'eng'}]});
 window.push=(o)=>{Object.assign(S,o||{});playerControls(S);upd()};
 push();
@@ -87,6 +87,9 @@ async def main(out: pathlib.Path):
         await shot("speed", "ArrowRight", "ArrowRight", "ArrowDown")
         await shot("episodes", "ArrowRight", "ArrowRight")
         await shot("who", "Escape", "Escape", "ArrowUp")
+        await shot("who-nothing-seen", "ArrowDown")
+        await shot("who-long", "ArrowDown")
+        await shot("who-last", "ArrowUp", "ArrowUp")
         await shot("seek", "Escape", "Enter", "ArrowRight", "ArrowRight")
         await g.wait_for_timeout(2600)
         print(await g.evaluate(FUZZ))

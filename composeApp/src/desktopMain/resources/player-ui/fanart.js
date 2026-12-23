@@ -61,6 +61,7 @@ window.fanartHud = (() => {
 
   const faces = make("div", "fan-faces", views.about);
   make("div", "fan-cut", views.about);
+  const seenLine = make("p", "fan-seen", views.about); // fork:seen-people
 
   const nextArt = make("div", "fan-nextart", views.next);
   const nextImage = make("img", "", nextArt);
@@ -708,7 +709,7 @@ window.fanartHud = (() => {
       on(el, "on", current);
       on(el, "chosen", row.on);
       on(el, "faint", row.faint && !current);
-      on(el, "away", at - index > 3 || index - at > 5);
+      on(el, "away", at - index > 3 || index - at > (about ? 4 : 5));
       put(el.children[1], row.t);
       const more = el.children[2];
       on(more, "shown", (row.m || row.dot) && (current || !["speed", "episodes", "channels"].includes(id)));
@@ -789,6 +790,29 @@ window.fanartHud = (() => {
 
   // The cast as slices of faces, the one named wide and in colour, as on the details page.
   let facesKey = "";
+  let seenKey = "";
+  // fork:seen-people - "You saw him in Keepers and Low Water Mark.", over who they play.
+  const drawSeen = person => {
+    const titles = (Array.isArray(person?.seenTitles) ? person.seenTitles : []).map(title => String(title || "").trim()).filter(Boolean);
+    const key = titles.length ? JSON.stringify([person.seenLead, titles]) : "";
+    if (key === seenKey) return;
+    seenKey = key;
+    on(seenLine, "shown", Boolean(key));
+    if (!key) { seenLine.replaceChildren(); return; }
+    const write = names => {
+      const parts = [`${String(person.seenLead || "").trim()} `];
+      names.forEach((title, index) => {
+        if (index) parts.push(index === names.length - 1 ? " and " : ", ");
+        const name = document.createElement("b");
+        name.textContent = title;
+        parts.push(name);
+      });
+      seenLine.replaceChildren(...parts);
+    };
+    write(titles);
+    // Two long titles are more than the two lines hold: the best of them, whole, rather than both cut.
+    if (seenLine.scrollHeight > seenLine.clientHeight + 4) write(titles.slice(0, 1));
+  };
   const drawAbout = () => {
     const people = cast();
     const keyNow = JSON.stringify(people.map(person => [person.name, person.photo]));
@@ -811,6 +835,7 @@ window.fanartHud = (() => {
       }));
     }
     const at = clampTo(F.at.about || 0, 0, Math.max(0, people.length - 1));
+    drawSeen(people[at]);
     const edge = page.clientWidth - 1920;
     Array.from(faces.children).forEach((slice, index) => {
       const d = wrap(index - at, people.length);

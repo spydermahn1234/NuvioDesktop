@@ -23,6 +23,18 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## You know this face, and Whole career (Dec 23)
+
+- [ ] (must) Switch on You know this face in Settings, Playback. Play a film with an actor you know, wait a minute, press Up: under the names it says "You saw him in ..." with one or two titles you did see
+- [ ] Up and Down through the names: the line changes with the name, and is not there for someone you have not seen
+- [ ] The titles it names are right: the actor is in them, and you finished them
+- [ ] In a series: the same, and the series that is playing is never named
+- [ ] (must) Switch on Whole career in Settings, Layout. Open an actor's page: "N of M films" stands at the foot, with a line for each film
+- [ ] The count is about right for an actor you know well
+- [ ] Left to Films on that page: the films you did not see are dimmer than the ones you did
+- [ ] A director's page counts the films they directed
+- [ ] An actor you have never seen: the page is as it was, with no number
+
 ## New look: Home, Films and Series (Dec 22)
 
 - [ ] (must) Home is one line of words over full-screen fan-art; Left and Right move it smoothly, with the word you are on heavy and in the middle, and each word opens the right place (Settings too)

@@ -191,7 +191,7 @@ For all of them:
 
 ## 12. You know this face
 
-- [ ] Done
+- [x] Done (23 Dec 2026; not yet tried on the TV)
 
 **Why:** you pause because you know the actor, and want to know from where.
 
@@ -200,7 +200,11 @@ For all of them:
 
 **Decided:** at most two titles, never the one that is playing: the ones where the person is highest in the cast, then the
 last seen. "Him", "her" or "them" from TMDB's gender field, "them" when it is not set. Self appearances (talk shows, awards)
-do not count. The line is looked up when the film starts, so it is there as soon as the page opens.
+do not count. The line is looked up from five seconds after the film starts, one person after the other.
+
+**As built:** `features/seenpeople/`. A title is first found by name and year, then only said when its id is the same one at
+TMDB. A series is said only when the episodes you saw and the ones they are in cannot miss each other. Kept for the session,
+not on disk. Off as it starts (Settings > Playback).
 
 **Phases:**
 1. `SeenPeopleRules` (a person's credits + what was seen → the titles to name), with tests. #13 uses it too.
@@ -209,15 +213,19 @@ do not count. The line is looked up when the film starts, so it is there as soon
 
 ## 13. Whole career
 
-- [ ] Done
+- [x] Done (23 Dec 2026; not yet tried on the TV)
 
 **Why:** a person's page lists their work, but not how much of it you have seen.
 
 **What:** on a person's page: "14 of 52", the number very large and thin; under it one small leaning line per film in order of
 year, bright for seen, dim for not, pink for the one in focus. In the list, films not seen are grey.
 
-**Decided:** films only, released, longer than 40 minutes, no self appearances; for a director, what they directed. More than
-80 films: the lines get thinner, never a second row. None seen: no number, the page is as it is now.
+**Decided:** films only, released, no self appearances and nothing uncredited; for a director, what they directed. More films:
+the lines get thinner, never a second row. None seen: no number, the page is as it is now.
+
+**As built:** at the foot of the person's first page, under the life story, which only gets shorter for it. Short films count
+too: TMDB's list does not say how long a film is. No line is pink yet, because no film is in focus on that page. Off as it
+starts (Settings > Layout).
 
 **Phases:**
 1. `CareerRules` (which credits count, seen or not, the lines' width), with tests, on #12's rules.

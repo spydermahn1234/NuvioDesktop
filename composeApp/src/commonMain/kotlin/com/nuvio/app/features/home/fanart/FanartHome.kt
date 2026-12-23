@@ -946,8 +946,8 @@ internal fun FanartHome(
                 if (flatAlpha > 0f) Box(Modifier.fillMaxSize().alpha(flatAlpha).background(palette.page))
 
                 if (browseAlpha > 0f) {
-                    val listRows = remember(cards, facts, index) {
-                        cards.mapIndexed { i, c -> FanartRow(c.stableId(), c.title(), if (i == index) facts else pageFacts(c) ?: FanartRules.facts(c)) }
+                    val listRows = remember(cards, facts, index, single) {
+                        cards.mapIndexed { i, c -> FanartRow(c.stableId(), c.title(), if (i == index) facts else pageFacts(c) ?: FanartRules.facts(c), faint = (c as? ShelfCard.Meta)?.let { single?.dim?.invoke(it.item) } == true) }
                     }
                     val frame = BrowseFrame(
                         rowId, settings.view, rowIndex, cards, listRows, index, folder?.isLoading == true,

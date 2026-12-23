@@ -486,7 +486,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
             pauseOverlayDescription = activePauseDescription.orEmpty(),
             pauseOverlaySourceEnabled = playerSettingsUiState.desktopPauseOverlaySourceEnabled,
             pauseOverlayEnabled = playerSettingsUiState.desktopPauseOverlayEnabled,
-            pauseOverlayCast = remember(playerMetaCast) {
+            pauseOverlayCast = remember(playerMetaCast, playerSeenLines) {
                 playerMetaCast
                     .filter { it.name.isNotBlank() }
                     .take(PauseOverlayCastLimit)
@@ -495,6 +495,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
                             name = person.name,
                             role = person.role.orEmpty(),
                             photo = person.photo.orEmpty(),
+                            seenLead = playerSeenLines[person.name]?.lead.orEmpty(), // fork:seen-people
+                            seenTitles = playerSeenLines[person.name]?.titles.orEmpty(),
                         )
                     }
             },
@@ -2488,7 +2490,7 @@ private fun PlayerScreenRuntime.buildPlayerControlSubtitleCueItems(): List<Playe
 private const val PLAYER_CONTROLS_SUBTITLE_CUE_WINDOW = 60
 
 // Top-billed names on the pause overlay, laid out as a two-column grid of five rows.
-private const val PauseOverlayCastLimit = 10
+internal const val PauseOverlayCastLimit = 10
 
 private fun PlayerScreenRuntime.playerControlsNearestSubtitleCues(): List<SubtitleSyncCue> {
     val capturedPositionMs = subtitleAutoSyncState.capturedPositionMs ?: return emptyList()

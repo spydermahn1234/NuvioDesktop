@@ -812,6 +812,9 @@ data class PlayerControlCastItem(
     val name: String = "",
     val role: String = "",
     val photo: String = "",
+    /** fork:seen-people - "You saw him in", and the titles; empty when there is nothing to say. */
+    val seenLead: String = "",
+    val seenTitles: List<String> = emptyList(),
 )
 
 data class PlayerControlAddonSubtitleItem(

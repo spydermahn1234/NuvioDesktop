@@ -2554,6 +2554,16 @@ private fun PlaybackSettingsSection(
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setDesktopPauseOverlaySourceEnabled,
                     )
+                    // fork:seen-people
+                    val seenPeople by com.nuvio.app.features.seenpeople.SeenPeopleSettingsRepository.state.collectAsStateWithLifecycle()
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = com.nuvio.app.features.seenpeople.SEEN_PEOPLE_TITLE,
+                        description = com.nuvio.app.features.seenpeople.SEEN_PEOPLE_DESCRIPTION,
+                        checked = seenPeople.enabled,
+                        isTablet = isTablet,
+                        onCheckedChange = com.nuvio.app.features.seenpeople.SeenPeopleSettingsRepository::setEnabled,
+                    )
                 }
             }
         }

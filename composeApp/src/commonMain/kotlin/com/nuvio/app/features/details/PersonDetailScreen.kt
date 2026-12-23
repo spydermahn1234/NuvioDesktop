@@ -157,6 +157,7 @@ fun PersonDetailScreen(
     if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
         val person = (uiState as? PersonDetailUiState.Success)?.personDetail
         val today = remember { CurrentDateProvider.todayIsoDate() }
+        val career = com.nuvio.app.features.home.fanart.rememberCareer(person, today) // fork:whole-career
         com.nuvio.app.features.home.fanart.FanartRowsPage(
             key = "person:$personId",
             title = person?.name ?: personName,
@@ -166,7 +167,7 @@ fun PersonDetailScreen(
             onPosterClick = onOpenMeta,
             onPosterLongClick = onPosterLongClick,
             modifier = modifier,
-            about = remember(person) { person?.let(com.nuvio.app.features.home.fanart.FanartPageRules::about) },
+            about = remember(person, career) { person?.let(com.nuvio.app.features.home.fanart.FanartPageRules::about)?.copy(career = career) },
         )
         return
     }

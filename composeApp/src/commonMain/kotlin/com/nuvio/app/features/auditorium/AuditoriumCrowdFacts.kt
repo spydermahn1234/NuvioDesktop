@@ -31,7 +31,7 @@ object AuditoriumCrowdFacts {
         if (metaId.isBlank()) return null
         peek(metaId)?.let { return it }
         return try {
-            val mediaType = if (AuditoriumRules.isSeries(metaType)) "tv" else "movie"
+            val mediaType = if (TmdbService.normalizeMediaType(metaType) == "tv") "tv" else "movie"
             val tmdbId = TmdbService.ensureTmdbId(metaId, mediaType)?.toIntOrNull() ?: return null
             val details = TmdbService.fetchCrowdDetails(tmdbId, mediaType) ?: return null
             val facts = factsFrom(details)
