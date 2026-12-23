@@ -33,8 +33,6 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -69,13 +67,12 @@ private const val SLASH_LEAN = 0.2926f
 private const val PAGE = 1920f
 private const val CUT_WAIT_MS = 1_900L
 private const val STEP_MS = 140
-private const val NEXT_Y = 846f
 private const val BAR_TOP = 150f
 private const val BAR_FOOT = 906f
 
 private class ShowWord(val word: FanartShowRules.Word, val cell: FanartShowRules.Cell, val layout: TextLayoutResult)
 
-private class ShowScene(val scene: FanartShowRules.Scene, val words: List<ShowWord>, val next: TextLayoutResult?)
+private class ShowScene(val scene: FanartShowRules.Scene, val words: List<ShowWord>)
 
 /**
  * Who is in the picture at [url], and how much of them is there: they come when the picture under them has settled, and go
@@ -130,7 +127,6 @@ internal fun FanartShow(
     val cut = cutout.cut
     var high by remember { mutableStateOf(1080f) }
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -0.035f).sp) }
-    val thin = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Light, fontSize = 38.sp) }
 
     val ready = remember(scenes, cut, high, heavy, measurer) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
@@ -141,7 +137,6 @@ internal fun FanartShow(
             ShowScene(
                 s,
                 s.words.mapIndexed { n, w -> ShowWord(w, cells[n], laid[n]) },
-                s.next.takeIf { it.isNotBlank() }?.let { measurer.measure(it, thin, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = 1500)) },
             )
         }
     }
@@ -219,11 +214,6 @@ private fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean,
         scale(near, Offset(PAGE / 2f, FanartShowRules.TOP + FanartShowRules.HIGH / 2f)) {
             for (w in s.words) if (w.cell.front == front) word(w, now, alpha, if (front && onPink) FanartInk.Light else ink, onPink, front, kick, map, reduced, FanartShowRules.drift(w.cell.row, through))
         }
-    }
-    if (front) s.next?.let { line ->
-        val at = Offset((PAGE - line.size.width) / 2f, NEXT_Y - (1f - come) * 14f)
-        // The dark edge of thin type, as FanartText's: it stands on the singer as often as beside them.
-        repeat(3) { drawText(line, FanartInk.Light, at, alpha, Shadow(FanartInk.Dark.copy(alpha = alpha), Offset.Zero, 9f)) }
     }
 }
 

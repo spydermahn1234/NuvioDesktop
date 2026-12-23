@@ -30,7 +30,6 @@ class FanartShowRulesTest {
         scenes.zipWithNext().forEach { (a, b) -> assertEquals(a.outMs, b.inMs) }
         // A line is there before its first word is sung, and still there at its last.
         for (s in scenes.filter { it.kind == Kind.Line }) assertTrue(s.inMs < s.words.first().fromMs && s.outMs >= s.words.last().toMs, "$s")
-        assertEquals("carry me", scenes[1].next)
         assertEquals(1, FanartShowRules.sceneAt(scenes, 6_000))
     }
 

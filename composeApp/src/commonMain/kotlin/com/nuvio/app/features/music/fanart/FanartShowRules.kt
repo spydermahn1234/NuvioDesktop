@@ -22,7 +22,7 @@ internal object FanartShowRules {
     data class Word(val text: String, val fromMs: Long, val toMs: Long, val held: Boolean = false)
 
     /** One thing on the stage: it comes at [inMs] and goes from [outMs]. */
-    data class Scene(val kind: Kind, val inMs: Long, val outMs: Long, val words: List<Word>, val next: String = "")
+    data class Scene(val kind: Kind, val inMs: Long, val outMs: Long, val words: List<Word>)
 
     const val LEAD_MS = 350L
     const val COME_MS = 240L
@@ -39,19 +39,19 @@ internal object FanartShowRules {
         if (sung.isEmpty()) return listOf(Scene(Kind.Title, 0L, end, spread(title, 0L, 0L)))
         val out = ArrayList<Scene>()
         var came = (lines[sung.first()].timeMs - LEAD_MS).coerceAtLeast(0L)
-        if (came > 0L) out += Scene(Kind.Title, 0L, came, spread(title, 0L, came), lines[sung.first()].text)
+        if (came > 0L) out += Scene(Kind.Title, 0L, came, spread(title, 0L, came))
         sung.forEachIndexed { k, i ->
             val done = sungEndMs(lines, i)
             val following = sung.getOrNull(k + 1)?.let { lines[it] }
             val nextIn = following?.let { done.coerceIn((it.timeMs - LEAD_MS).coerceAtLeast(0L), (it.timeMs - 60L).coerceAtLeast(0L)) }
             val rest = following == null || following.timeMs - done > REST_MS
             val gone = (if (rest) done + AFTER_MS else nextIn!!).coerceAtLeast(came + 1)
-            out += Scene(Kind.Line, came, gone, words(lines, i), following?.text.orEmpty())
+            out += Scene(Kind.Line, came, gone, words(lines, i))
             if (following == null) {
                 if (end > gone) out += Scene(Kind.Title, gone, end, spread(title, gone, gone))
             } else {
                 came = nextIn!!.coerceAtLeast(gone)
-                if (rest) out += Scene(Kind.Rest, gone, came, emptyList(), following.text)
+                if (rest) out += Scene(Kind.Rest, gone, came, emptyList())
             }
         }
         return out
@@ -106,7 +106,7 @@ internal object FanartShowRules {
     const val LEFT = 60f
     const val WIDE = 1800f
     const val TOP = 165f
-    const val HIGH = 665f
+    const val HIGH = 725f
     private const val LARGEST = 470f
     /** Height of a capital, and of a row, in sizes. */
     const val CAP = 0.727f
@@ -138,6 +138,8 @@ internal object FanartShowRules {
     private const val ROOM = 24f
     private const val JUMP = 480f
     private const val COLUMN_ROWS = 8
+    /** On both sides of a face: more rows than this are read as two columns. */
+    private const val SIDE_ROWS = 3
 
     private class Set(val cells: List<Cell>, val sizes: List<Float>, val ink: Float)
 
@@ -161,7 +163,7 @@ internal object FanartShowRules {
             val f = Box(faces.minOf { it.left } - ROOM, faces.minOf { it.top } - ROOM, faces.maxOf { it.right } + ROOM, faces.maxOf { it.bottom } + ROOM)
             val round = listOf(page.copy(right = f.left), page.copy(left = f.right), page.copy(bottom = f.top), page.copy(top = f.bottom))
             for (b in round) if (b.right - b.left >= 280f && b.bottom - b.top >= 120f) for (rows in 1..minOf(COLUMN_ROWS, widths.size)) tries += rows(widths, rows, b, 1f, singer, firsts)
-            if (f.left - page.left >= 220f && page.right - f.right >= 220f) for (rows in 1..minOf(ROWS, widths.size)) bothSides(widths, rows, page, f)?.let { tries += it }
+            if (f.left - page.left >= 220f && page.right - f.right >= 220f) for (rows in 1..minOf(SIDE_ROWS, widths.size)) bothSides(widths, rows, page, f)?.let { tries += it }
         }
         return tries.map { t -> judge(t, firsts, singer) }.maxBy { it.second }.first
     }

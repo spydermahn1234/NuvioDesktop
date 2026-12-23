@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Music: Only The Line Being Sung** - the small next line under the Words show is gone, and the large words have its space. Not yet tried.
+
 - **Music: The Words Keep Off The Face** - in the Words show, Nuvio now finds the faces in the picture and keeps the words off them. In a close-up the words are smaller and stand beside the face, or over or under it. A word never loses its first letter behind somebody. A black shadow on the wall is no longer taken for a part of the person. When the picture changes, the words step out for a moment and come back in their new places. Not yet tried.
 
 - **Music: The Words Are A Show** - the Words view of the Stage is new. Every line fills the screen as a poster, and the singer is cut out of the picture and stands among the words, some behind and some in front. A pink slash goes through each word as it is sung. In the chorus the whole screen turns pink along the slash, with the singer still there. The words move a little with the kick drum, a long held note stretches its letters, and a rest is three great slashes. The song's title opens and closes it. Hold OK > Words goes through the show, Scroll, Calm, Loud and off. The slash follows each word exactly only when the lyrics are timed word by word; with lyrics timed by the line, each word's moment is worked out. The cut-out is made on your PC and nothing is sent. Not yet tried.

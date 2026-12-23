@@ -25,6 +25,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 
 ## The words keep off the face (Dec 23)
 
+- [ ] There is no small next line under the large words any more, and the large words stay clear of Words / Cover / Record / Visual
 - [ ] (must) Play She Said (Plan B) with Words: no word is on his face, and every word shows its first letter
 - [ ] (must) The dark shadow behind his neck does not hide letters any more, and his shirt is still whole
 - [ ] When the picture changes during a line, the words go out and come back in their new places without a jump
