@@ -1,0 +1,111 @@
+// FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
+package com.nuvio.app.features.music.fanart
+
+import com.nuvio.app.features.music.LyricLine
+import com.nuvio.app.features.music.TimedWord
+import com.nuvio.app.features.music.fanart.FanartShowRules.Kind
+import com.nuvio.app.features.music.visualiser.SectionKind
+import com.nuvio.app.features.music.visualiser.SongSection
+import kotlin.math.abs
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** fork:lyric-show - who is on the stage and when, the poster, the pink page and the cut-out's shape. */
+class FanartShowRulesTest {
+    private val song = listOf(
+        LyricLine(5_000, "low water slow water"), LyricLine(8_000, "carry me"), LyricLine(10_000, ""),
+        LyricLine(30_000, "hold the light", listOf(TimedWord(30_000, 30_300, "hold"), TimedWord(30_300, 30_500, "the"), TimedWord(30_500, 32_500, "light"))),
+    )
+
+    @Test
+    fun thereIsAlwaysSomethingOnTheStageAndOneAfterAnother() {
+        val scenes = FanartShowRules.scenes("Last Boat Home", song, 60_000)
+        assertEquals(listOf(Kind.Title, Kind.Line, Kind.Line, Kind.Rest, Kind.Line, Kind.Title), scenes.map { it.kind })
+        assertEquals(0L, scenes.first().inMs)
+        assertEquals(60_000L, scenes.last().outMs)
+        scenes.zipWithNext().forEach { (a, b) -> assertEquals(a.outMs, b.inMs) }
+        // A line is there before its first word is sung, and still there at its last.
+        for (s in scenes.filter { it.kind == Kind.Line }) assertTrue(s.inMs < s.words.first().fromMs && s.outMs >= s.words.last().toMs, "$s")
+        assertEquals("carry me", scenes[1].next)
+        assertEquals(1, FanartShowRules.sceneAt(scenes, 6_000))
+    }
+
+    @Test
+    fun aLongNoteIsHeldOnlyWhereItsTimeIsKnown() {
+        val scenes = FanartShowRules.scenes("x", song, 60_000)
+        assertEquals(listOf(false, false, true), scenes[4].words.map { it.held })
+        assertTrue(scenes[2].words.none { it.held })
+        assertEquals(0.5f, FanartShowRules.sung(scenes[4].words[2], 31_500), 0.01f)
+    }
+
+    @Test
+    fun aSongWithNoSungLineShowsItsTitle() {
+        assertEquals(listOf(Kind.Title), FanartShowRules.scenes("x", listOf(LyricLine(0, "")), 9_000).map { it.kind })
+    }
+
+    @Test
+    fun everyLineStaysOnThePageAndInItsOrder() {
+        val random = Random(7)
+        repeat(300) {
+            val widths = List(1 + random.nextInt(16)) { 0.4f + random.nextFloat() * 5f }
+            val cells = FanartShowRules.poster(widths) { c -> if (c.x in 500f..1100f) 1f else 0f }
+            assertEquals(widths.size, cells.size)
+            for (c in cells) {
+                assertTrue(c.x >= FanartShowRules.LEFT - 1f && c.x + c.width <= FanartShowRules.LEFT + FanartShowRules.WIDE + 1f, "$c")
+                assertTrue(c.base - c.size * FanartShowRules.CAP >= FanartShowRules.TOP - 1f && c.base <= FanartShowRules.TOP + FanartShowRules.HIGH + 1f, "$c")
+            }
+            cells.zipWithNext().forEach { (a, b) -> assertTrue(b.row > a.row && b.base > a.base || b.row == a.row && b.x > a.x + a.width, "$a $b") }
+        }
+    }
+
+    @Test
+    fun aShortLineStandsBesideTheSinger() {
+        // Somebody in the middle third: one short word goes to a side, where it can be behind nobody.
+        val cell = FanartShowRules.poster(listOf(1.2f)) { c -> if (c.x + c.width > 700f && c.x < 1220f) 1f else 0f }.single()
+        assertTrue(cell.x + cell.width <= 700f || cell.x >= 1220f, "$cell")
+        assertTrue(FanartShowRules.hidden(0.1f, 0.9f) > FanartShowRules.HIDDEN)
+        assertEquals(0.1f, FanartShowRules.hidden(0.1f, 0.9f, face = true))
+        assertEquals(0.2f, CutoutRules.head(FloatArray(100) { if (it >= 20) 1f else 0f }, 10, 10).start)
+    }
+
+    @Test
+    fun theChorusIsPinkAndNothingElse() {
+        val parts = listOf(SongSection(0, 20_000, SectionKind.Verse), SongSection(20_000, 40_000, SectionKind.Chorus), SongSection(40_000, 90_000, SectionKind.Verse))
+        val pink = FanartShowRules.choruses(parts, 90_000)
+        assertNull(FanartShowRules.pink(pink, 10_000))
+        assertEquals(0f..1f, FanartShowRules.pink(pink, 30_000))
+        assertNull(FanartShowRules.pink(pink, 45_000))
+        val coming = FanartShowRules.pink(pink, 20_000 - FanartShowRules.LEAD_MS + 260)!!
+        assertTrue(coming.start == 0f && abs(coming.endInclusive - 0.5f) < 0.05f)
+        // A song that is all chorus would only be a pink screen.
+        assertEquals(emptyList(), FanartShowRules.choruses(listOf(SongSection(0, 80_000, SectionKind.Chorus)), 90_000))
+    }
+
+    @Test
+    fun onlySomebodyClearIsCutOut() {
+        fun map(inside: (Int, Int) -> Float) = FloatArray(64 * 64) { inside(it % 64, it / 64) }
+        assertTrue(CutoutRules.clear(map { x, y -> if (x in 20..44 && y > 12) 1f else 0f }))
+        assertFalse(CutoutRules.clear(map { _, _ -> 1f }), "everything")
+        assertFalse(CutoutRules.clear(map { x, y -> if (x < 3 && y < 3) 1f else 0f }), "a speck")
+        assertFalse(CutoutRules.clear(map { x, y -> (x + y) / 128f }), "a haze")
+    }
+
+    @Test
+    fun theShapeGoesToTheEdgeInThePicture() {
+        // The picture changes at 100 of 192; the coarse map only knows it is between 8 and 9 of 16.
+        val guide = FloatArray(192 * 108) { if (it % 192 < 100) 0.9f else 0.1f }
+        val shape = CutoutRules.refine(FloatArray(16 * 16) { if (it % 16 < 8) 1f else if (it % 16 == 8) 0.4f else 0f }, 16, 16, guide, 192, 108)
+        assertTrue(shape[54 * 192 + 94] > 0.8f && shape[54 * 192 + 106] < 0.2f, "${shape[54 * 192 + 94]} ${shape[54 * 192 + 106]}")
+        assertEquals(1f, CutoutRules.cover(FloatArray(100) { 1f }, 10, 10, 0f, 0f, 1f, 1f))
+    }
+
+    @Test
+    fun aScriptWrittenTheOtherWayKeepsTheOldLine() {
+        assertTrue(FanartShowRules.canShow(song))
+        assertFalse(FanartShowRules.canShow(listOf(LyricLine(0, "\u0645\u0631\u062D\u0628\u0627"))))
+    }
+}

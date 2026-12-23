@@ -126,6 +126,14 @@ title its own place, and the one in focus the middle of the screen.
 - The line being sung has a box of 1800 x 340. Its type goes from 158 down to 62 to fit. A word that is sung changes its
   brightness, never its weight.
 - A rest is three slashes that light up one after another until the singing starts.
+- The show (Words, as it starts) is the exception to that box, and the only one: each line is a poster over the whole page,
+  its place worked out once, before it comes. Nothing else on the Stage moves for it.
+- In the show the singer is cut out of the picture and stands among the words: some words behind, some in front. The face is
+  worth more than a letter. With nobody clear in the picture, all words are in front of it.
+- A pink slash goes through each word as it is sung. In the show a letter may stretch upwards on a held note, but only where
+  the word's own time is known.
+- In a chorus the page is pink, with black words behind the singer and light words in front. It comes and goes along the
+  slash. This is the only page in the accent colour. A song that is nearly all chorus has no pink page.
 - Times are written with a point: `3.07`.
 
 ### Music: all the details

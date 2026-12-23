@@ -346,9 +346,16 @@ internal fun FanartStage(
     val cover = state.coverUrl
     val picture = arts.getOrNull(if (arts.isEmpty()) 0 else turn % arts.size)?.let { FanartPicture(it) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
     val readable = rememberTonightBright(picture, StageAreas)
+    // fork:lyric-show - the words as a show, where they have times.
+    val showLines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines?.takeIf { settings.lyricShow && settings.lyricsOn && it.isNotEmpty() }
+        ?.let { l -> remember(l) { l.takeIf(FanartShowRules::canShow) } }
+    val showing = showLines != null && view == FanartMusicRules.View.Words
+    val cutout = rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url)
     val bright by animateFloatAsState(
         when {
             page != StagePage.Stage -> minOf(readable, 0.34f)
+            // Whoever is in the picture is drawn over the words again, brighter.
+            showing -> minOf(readable, 0.32f)
             view == FanartMusicRules.View.Words -> minOf(readable, 0.46f)
             view == FanartMusicRules.View.Video || view == FanartMusicRules.View.Visual -> 0.16f
             else -> minOf(readable, 0.32f)
@@ -412,7 +419,10 @@ internal fun FanartStage(
                 val visualAlpha = fade(view == FanartMusicRules.View.Visual, "stageVisual") * stageAlpha
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
-                if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
+                if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
+                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), showLines, state.durationMs, position, map?.map, cutout, { chrome.value }, reduced)
+                    else StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo)
+                }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
                     StageDisc(state, player, view == FanartMusicRules.View.Record, reduced, unit)
                     // Two columns of the same size at the same height, whatever is in them.
@@ -740,12 +750,14 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         player.setRepeat(MusicRepeat.entries[(state.repeat.ordinal + 1) % MusicRepeat.entries.size])
                     },
                 )
-                val style = when { !settings.lyricsOn -> "off"; settings.lyricStyle == LyricStyle.Scroll -> "one large line"; else -> settings.lyricStyle.label }
+                val timing = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.let { if (it.isWordTimed) ", timed by word" else ", timed by line" }.orEmpty()
+                val style = when { !settings.lyricsOn -> "off"; settings.lyricShow -> "the show$timing"; settings.lyricStyle == LyricStyle.Scroll -> "one large line"; else -> settings.lyricStyle.label }
                 add(
                     MusicMenuItem("Words", style, stays = true) {
                         change { s ->
                             when {
-                                !s.lyricsOn -> s.copy(lyricsOn = true, lyricStyle = LyricStyle.Scroll)
+                                !s.lyricsOn -> s.copy(lyricsOn = true, lyricShow = true)
+                                s.lyricShow -> s.copy(lyricShow = false, lyricStyle = LyricStyle.Scroll)
                                 s.lyricStyle == LyricStyle.entries.last() -> s.copy(lyricsOn = false)
                                 else -> s.copy(lyricStyle = s.lyricStyle.next())
                             }

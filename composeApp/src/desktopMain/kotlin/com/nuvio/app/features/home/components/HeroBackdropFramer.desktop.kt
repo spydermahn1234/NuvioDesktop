@@ -73,6 +73,9 @@ internal actual object HeroBackdropFramer {
 
     internal fun areModelsLoaded(): Boolean = FramingModels.isLoaded()
 
+    /** fork:lyric-show - what [sample] is a picture of, 0..1 on a square of the returned side; null without the model. */
+    internal fun subject(sample: FramingSample): Pair<FloatArray, Int>? = FramingModels.subject(sample.rgba, sample.width, sample.height)?.let { it to SaliencySize }
+
     internal const val DefaultModelIdleMs = 10_000L
 
     actual suspend fun profile(key: String, image: Image?): HeroBackdropFramingProfile? =
@@ -466,6 +469,20 @@ private class FramingModels private constructor(
                 val models = getLocked() ?: return null
                 return try {
                     models.analyze(rgba, width, height, imageAspect)
+                } finally {
+                    lastUsedAtMs = clockMs()
+                }
+            } finally {
+                sessionLock.unlock()
+            }
+        }
+
+        fun subject(rgba: ByteArray, width: Int, height: Int): FloatArray? {
+            sessionLock.lock()
+            try {
+                val models = getLocked() ?: return null
+                return try {
+                    models.runSaliency(rgba, width, height)
                 } finally {
                     lastUsedAtMs = clockMs()
                 }

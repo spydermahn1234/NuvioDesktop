@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Music: The Words Are A Show** - the Words view of the Stage is new. Every line fills the screen as a poster, and the singer is cut out of the picture and stands among the words, some behind and some in front. A pink slash goes through each word as it is sung. In the chorus the whole screen turns pink along the slash, with the singer still there. The words move a little with the kick drum, a long held note stretches its letters, and a rest is three great slashes. The song's title opens and closes it. Hold OK > Words goes through the show, Scroll, Calm, Loud and off. The slash follows each word exactly only when the lyrics are timed word by word; with lyrics timed by the line, each word's moment is worked out. The cut-out is made on your PC and nothing is sent. Not yet tried.
+
 - **Premiere: No Words Under The Screen** - the line "Trailers / Trivia / Rating / Film" over the seats is gone, so that the hall is only a cinema. What it named still comes on the screen. Not yet tried.
 
 - **Fix: The Ratings Stood On "Playing"** - at the start of a film the parental guide was written over the word at the top left, small and grey, in the old player's style. It is now in the look, "Profanity / severe", a line each under that word, and steps aside for a list. The foot of the y and the g in "Playing" is no longer cut, and the player's clock is spaced as on every other screen. Not yet tried.

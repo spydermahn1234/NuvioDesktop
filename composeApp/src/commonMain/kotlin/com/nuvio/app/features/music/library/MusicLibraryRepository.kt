@@ -51,6 +51,8 @@ data class MusicLibrarySettings(
     val lyricsOn: Boolean = true,
     /** How the lyric view sets its lyrics: the scrolling list, one calm marker-pen line, or loud stacked chunks. */
     val lyricStyle: com.nuvio.app.features.music.LyricStyle = com.nuvio.app.features.music.LyricStyle.Scroll,
+    /** fork:lyric-show - the fan-art Stage sets timed words as a show (FanartShow.kt), whatever [lyricStyle] says. Off gives [lyricStyle] back. */
+    val lyricShow: Boolean = true,
     /** The artist page's "Where next?" ladder builds by itself (lazily, behind other MusicBrainz calls). Off for a slow connection: it then waits for a button. */
     val autoWhereNext: Boolean = true,
     /** The Music tab in the navigation bar. Off hides it everywhere; the library and these settings are kept. */

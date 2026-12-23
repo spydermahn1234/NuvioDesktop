@@ -23,6 +23,17 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The words are a show (Dec 23)
+
+- [ ] (must) Play a song with lyrics and open the Stage's Words: every line fills the screen, and the pink slash goes through each word as it is sung
+- [ ] (must) With a picture of one clear person, that person stands among the words, some behind and some in front, and the edge of the hair looks right
+- [ ] (must) The movement is smooth on the TV, with no stops when a line changes
+- [ ] In the chorus the screen turns pink along the slash and turns back after it; song name, clock and foot can still be read
+- [ ] A long gap shows three great slashes, and the song's title is there before the first line and after the last
+- [ ] Hold OK > Words goes through the show, Scroll, Calm, Loud and off, and the choice stays for the next song
+- [ ] A picture of a whole band, or a cover with nobody on it, still looks right
+- [ ] Skip through several songs quickly: the cut-out person is always the one in the picture
+
 ## The player's words at the top (Dec 23)
 
 - [ ] (must) Start a film that has a parental guide (A Room for Romeo Brass) and press Pause at once: the ratings stand under "Playing" or "Paused" and not on it, as "Profanity / severe"
