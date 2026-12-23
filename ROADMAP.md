@@ -34,8 +34,16 @@ Rules for every feature here:
 | 9 | Bedtime handoff | House & lights | NuvioDesktop, then Switchboard |
 | 10 | Lyrics light the room | Music | NuvioDesktop |
 | 11 | Tonight queue | Phone remote | NuvioDesktop (desktop + `remote-android/`), after #4 |
+| 12 | You know this face | Player | NuvioDesktop |
+| 13 | Whole career | Films & series | NuvioDesktop, after #12 |
+| 14 | Living wall | Screensaver | NuvioDesktop |
+| 15 | The thread | Films & series | NuvioDesktop |
+| 16 | The original | Films & series | NuvioDesktop |
+| 17 | From the page | Films & series | NuvioDesktop, with #16 |
+| 18 | Which version? | Sources | NuvioDesktop |
+| 19 | Sleep check | Player | NuvioDesktop |
 
-Features 9–11 were added on 2 Dec 2026 (a Previously-on idea was dropped: Pre-show › Previously on already does it). #9 is small and can go ahead of the open ones above it.
+Features 9–11 were added on 2 Dec 2026 (a Previously-on idea was dropped: Pre-show › Previously on already does it). #9 is small and can go ahead of the open ones above it. Features 12–19 were added on 23 Dec 2026.
 
 ---
 
@@ -359,3 +367,162 @@ phone is asked.
 3. Desktop runner on top of Double bill's.
 4. Phone: **Add to Tonight** on film and episode sheets, and the Tonight sheet.
 5. Docs: `remote-android/README.md`, CHANGELOG, TESTING.md `(must)`.
+
+---
+
+# Chosen on 23 Dec 2026 (features 12–19)
+
+Nick picked these eight in a brainstorm; the pictures to build to are the canvas **Nuvio from scratch**, page *New ideas*
+(https://claude.ai/artifact/DcqekoV96pgAnRy27wu79W#page-copanew). Films, people and facts on it are examples.
+For all of them:
+
+- They are in the fan-art look only, by `DESIGN.md`, and wait for `RELEASE.md`'s phase 10 like everything here.
+- They tell, they do not ask: no votes and no reminders (Nick turned those ideas down). A line with nothing true to say is
+  not there, and a missing line does not move anything else.
+- A wrong link is worse than none: match people and titles by id, never by name alone.
+- "Seen" is what Nuvio counts as finished (local watched list, Trakt, Simkl). Nothing is uploaded, and no AI is used.
+- The **Decided** lines below are first defaults written by Claude from the mockup; Nick has not gone through them one by one.
+
+## 12. You know this face
+
+- [ ] Done
+
+**Why:** you pause because you know the actor, and want to know from where.
+
+**What:** on Who is this (Up in the player), the person in focus gets one line over the facts: "You saw him in **Keepers** and
+**Low Water Mark**."
+
+**Decided:** at most two titles, never the one that is playing: the ones where the person is highest in the cast, then the
+last seen. "Him", "her" or "them" from TMDB's gender field, "them" when it is not set. Self appearances (talk shows, awards)
+do not count. The line is looked up when the film starts, so it is there as soon as the page opens.
+
+**Phases:**
+1. `SeenPeopleRules` (a person's credits + what was seen → the titles to name), with tests. #13 uses it too.
+2. Look-up and a cache per person for a week; switch (off to start with).
+3. The line in `player-ui/fanart.js` / `fanart.css` (the `about` view) through `NativePlayerBridge`. 4. Docs, TESTING.md.
+
+## 13. Whole career
+
+- [ ] Done
+
+**Why:** a person's page lists their work, but not how much of it you have seen.
+
+**What:** on a person's page: "14 of 52", the number very large and thin; under it one small leaning line per film in order of
+year, bright for seen, dim for not, pink for the one in focus. In the list, films not seen are grey.
+
+**Decided:** films only, released, longer than 40 minutes, no self appearances; for a director, what they directed. More than
+80 films: the lines get thinner, never a second row. None seen: no number, the page is as it is now.
+
+**Phases:**
+1. `CareerRules` (which credits count, seen or not, the lines' width), with tests, on #12's rules.
+2. The number and the lines on the person's About page (`FanartRowsPage.about`). 3. Grey for not seen, the pink line follows
+   the focus. 4. Render tests (12, 52 and 120 films), docs, TESTING.md.
+
+## 14. Living wall
+
+- [ ] Done
+
+**Why:** an idle screen that is about your own evenings, not about what is popular.
+
+**What:** when Nuvio is idle, fan-art of films you finished, each with one large fact: "A Tuesday in March", and under it "You
+saw North by Rail / 2025". Every fifth picture is five films as leaning slices: "Five films / Since the clocks went back".
+
+**Decided:** a third choice beside Showcase and the plain screensaver (Settings > Screensaver), with the same idle time.
+20 seconds a picture, drifting as the gallery does, with its cuts (Slices, Doors, Dive). A film comes back only when all have
+been shown. A day of the week needs a real watch date; imports that give many titles the same minute have none, and those films
+only say their name. The place of the words changes from picture to picture, because of the OLED. Any key only wakes the screen.
+
+**Phases:**
+1. `WallRules` (facts from a watch date, bulk imports, order, groups of five), with tests.
+2. The source: finished films with fan-art and dates. 3. The single picture. 4. The five slices.
+5. The Screensaver setting beside `ShowcaseController`; docs, TESTING.md with a `(must)` for burn-in (nothing stands still).
+
+## 15. The thread
+
+- [ ] Done
+
+**Why:** the film ends and you are still in it: one real link to the next one, not a list.
+
+**What:** after a film, the screen is cut by the slash: the film that ended is narrow and dark at the left, one film at the
+right with the link as a sentence: "Slow Harbour wrote the music for both." OK opens its page, Back closes it.
+
+**Decided:** one film, not seen, that can be played here (in the library, or a source is found). The best link wins: composer,
+director of photography, writer, director, a lead actor; not the same set (What next has that). No link, no screen. It is one
+screen of Premiere's What next, and stands alone after a film started with Play. Never after an episode or Live TV, never when
+Bedtime is set.
+
+**Phases:**
+1. `ThreadRules` (credits of the film + candidates → one film and its sentence), with tests.
+2. Look-up during the film, so nothing loads at the end. 3. The screen (`TonightPanels`' cut).
+4. Its place in `PremiereAfter` / `PostShowController`; docs, TESTING.md.
+
+## 16. The original
+
+- [ ] Done
+
+**Why:** a remake is better when you know what it was made from.
+
+**What:** a remake's page has a place **The original**: the two versions beside each other, cut by the slash, the years very
+large (1978 thin, 2024 heavy), each with its length and whether you saw it. OK opens the one in focus.
+
+**Decided:** the link comes from Wikidata (`OpenLineage.kt` already asks it for music) by TMDB or IMDb id, films with films and
+series with series. More than two versions: the first one, the others as a list under it. The old picture is shown as it is:
+grey only if the film is black and white.
+
+**Phases:**
+1. `OriginalRules` + the Wikidata query and parser, tested with recorded answers. 2. Cache (30 days, "none" as well).
+3. The place on the page (`features/details/fanart/`). 4. Docs, TESTING.md.
+
+## 17. From the page
+
+- [ ] Done
+
+**Why:** a lot of films were books first.
+
+**What:** a title from a book has a place **The book**: its name very heavy, the writer, the year and the pages, one or two
+sentences, and the cover at the right.
+
+**Decided:** built with #16: the same query, another kind of work. Cover and pages from Open Library by the book's id. The
+sentence is the book's own short description; how film and book differ is not promised, because no source here says it and it
+can give the story away (the mockup's sentence is an example only). No cover: the words alone.
+
+**Phases:**
+1. Books in #16's query, `BookRules` with tests. 2. Open Library look-up and cache. 3. The place on the page. 4. Docs, TESTING.md.
+
+## 18. Which version?
+
+- [ ] Done
+
+**Why:** Sources knows that a file is an extended cut (`StreamTraits.isSpecialEdition`), but not what that means tonight.
+
+**What:** Sources has a column with the version (Cinema, Director's cut, Extended). For the one in focus the foot says "17
+minutes longer than the cinema version", with a line: the cinema version light, the extra minutes pink.
+
+**Decided:** the column is there only when the results have more than one version. "Cinema" is said only when a source says so;
+nothing in the name stays empty. The minutes are shown only when the length of that cut is known (from the source, the file or
+a list of cuts by TMDB id); with a different frame rate (PAL) nothing is said. Ends at uses that length.
+
+**Phases:**
+1. `isSpecialEdition` grows into the edition's name (`StreamTraits`, `StreamParser`), with tests on real names.
+2. `EditionRules` (length, difference, PAL), with tests. 3. The column and the foot (`features/streams/fanart/`).
+4. Docs, TESTING.md.
+
+## 19. Sleep check
+
+- [ ] Done
+
+**Why:** you fall asleep and the series goes on without you.
+
+**What:** after three episodes in a row without a key, the next one does not start. The screen is almost black and says
+**Asleep?**, with Carry on / Back to S2 E4 / Turn off, and a pink line that runs out in two minutes. Then the screen goes off.
+
+**Decided:** three episodes (2, 3, 4 or Off in Settings). A key, the phone, the mouse or the voice counts as awake. Back to is
+the place of the last key, and that place is what Continue watching gets; the episodes after it are marked not watched only
+when that is chosen or nobody answers. When the line runs out it ends the night as `PlayerBedtime` does (Lights out off, and
+#9's `BEDTIME` if that is in). Not for films, Live TV or music, and not while Bedtime is set.
+
+**Phases:**
+1. `SleepCheckRules` (episodes since the last key, the kept place), with tests.
+2. The last key from every input, and the stop before the next episode (`PlayerNextEpisodeAutoPlay.kt`).
+3. The screen in the player. 4. No answer: the place, the watched marks, the lights. 5. Setting, docs, TESTING.md with a
+   `(must)`: after no answer, Continue watching offers the right episode.
