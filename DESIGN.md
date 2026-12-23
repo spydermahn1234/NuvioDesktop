@@ -80,6 +80,12 @@ guide. Never show a missing value (`N/A`, `0`), a codec tag, a feed code or a to
 between them, Up and Down always go through a list, and going down the guide keeps the time. Holding a key never changes the
 place. Digits go to a channel.
 
+### A trailer
+
+A trailer covers the whole screen or it is not there: no small window. After 6 seconds on a title the words go and the art goes
+black together (500 ms), then the trailer's picture lifts from black (700 ms). A key takes it away at once and does nothing
+else. When it ends the gallery goes on; the words do not jump back in. It never plays by itself in the gallery.
+
 ### Live TV's pictures and guide
 
 - The picture is what is on: a film's or a series' fan-art, by its **exact** title. A near match is never used: a wrong picture

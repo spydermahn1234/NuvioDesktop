@@ -18,8 +18,10 @@ data class ShelfExtrasSettings(
     val eveningHome: Boolean = true,
     /** Minutes after midnight the evening home starts (21:00 by default, changeable). */
     val eveningStartMinute: Int = 21 * 60,
-    /** Phase 5: a muted trailer behind the art after 4 s still on a title. */
+    /** The trailer of a title you stay on (the fan-art home: over the whole screen, FanartTrailer.kt). */
     val trailers: Boolean = false,
+    /** Whether that trailer is heard. */
+    val trailerSound: Boolean = false,
     /** Phase 8: a show's theme quietly while it is focused. */
     val themeTunes: Boolean = false,
     /** Phase 7: the chosen bulbs take the art's colour while browsing. */
@@ -36,6 +38,7 @@ internal object ShelfExtrasCodec {
         "eveningHome=${s.eveningHome}",
         "eveningStartMinute=${s.eveningStartMinute}",
         "trailers=${s.trailers}",
+        "trailerSound=${s.trailerSound}",
         "themeTunes=${s.themeTunes}",
         "artLights=${s.artLights}",
         "livePreview=${s.livePreview}",
@@ -55,6 +58,7 @@ internal object ShelfExtrasCodec {
                 "eveningStartMinute" -> value.toIntOrNull()?.takeIf { it in 0 until 24 * 60 }
                     ?.let { s.copy(eveningStartMinute = it) } ?: s
                 "trailers" -> bool?.let { s.copy(trailers = it) } ?: s
+                "trailerSound" -> bool?.let { s.copy(trailerSound = it) } ?: s
                 "themeTunes" -> bool?.let { s.copy(themeTunes = it) } ?: s
                 "artLights" -> bool?.let { s.copy(artLights = it) } ?: s
                 "livePreview" -> bool?.let { s.copy(livePreview = it) } ?: s

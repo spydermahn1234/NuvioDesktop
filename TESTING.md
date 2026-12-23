@@ -37,6 +37,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: Trailers on Home (Dec 23)
+
+- [ ] (must) Settings, Home Layout, Trailers on Silent: stay on a film for about 6 seconds; the words go, the screen goes dark and the trailer fills it
+- [ ] Any key stops it and only brings the list back (it does not also move or open)
+- [ ] A move of the mouse stops it too, and the keys still work after it
+- [ ] When it ends the words stay away and the pictures go on; the same title does not start again by itself
+- [ ] With sound: it is heard; with music playing it stays silent and the music goes on
+
 ## New look: Settings cleaned up (Dec 23)
 
 - [ ] (must) Settings, Sources, Integrations, Keys: the keys you had are all there as Saved, and films still have pictures and scores

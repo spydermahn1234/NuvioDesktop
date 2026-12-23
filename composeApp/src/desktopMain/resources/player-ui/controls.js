@@ -7392,8 +7392,11 @@ const heroTrailerNavDismissBand = () => {
   const topFrac = Number(state.heroTrailerNavDismissBandFraction);
   if (edge === "top") return { edge, size: Math.round(window.innerHeight * (topFrac > 0 ? topFrac : 0.22)) };
   if (edge === "left") return { edge, size: Math.min(120, Math.round(window.innerWidth * 0.10)) };
+  // fork:fanart-look - the trailer over the whole of Home: any real move of the mouse brings Home back.
+  if (edge === "all") return { edge, size: 1 };
   return { edge: "none", size: 0 };
 };
+let heroTrailerFirstPointer = null;
 // The floating top bar is centered and narrow, so the top trigger is limited to the central
 // slice of the width (not the whole top edge). The sidebar spans the full left edge height.
 const heroTrailerNavTopCenterFraction = 0.40;
@@ -7405,6 +7408,10 @@ window.addEventListener("mousemove", event => {
   if (edge === "top") {
     const halfSpan = (window.innerWidth * heroTrailerNavTopCenterFraction) / 2;
     inBand = event.clientY <= size && Math.abs(event.clientX - window.innerWidth / 2) <= halfSpan;
+  } else if (edge === "all") {
+    // The first event only says where the pointer already was.
+    if (!heroTrailerFirstPointer) heroTrailerFirstPointer = [event.screenX, event.screenY];
+    inBand = Math.hypot(event.screenX - heroTrailerFirstPointer[0], event.screenY - heroTrailerFirstPointer[1]) > 4;
   } else {
     inBand = event.clientX <= size;
   }

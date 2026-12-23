@@ -108,13 +108,14 @@ internal fun LazyListScope.homescreenSettingsContent(
                     onCheckedChange = { on -> com.nuvio.app.features.home.shelves.ShelfExtrasRepository.update { it.copy(textlessArt = on) } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
+                SettingsChoiceRow(
                     title = stringResource(Res.string.settings_home_shelf_trailers),
                     description = stringResource(Res.string.settings_home_shelf_trailers_description),
-                    checked = shelfExtras.trailers,
+                    options = listOf(SettingsChoiceOption(0, "Off"), SettingsChoiceOption(1, "Silent"), SettingsChoiceOption(2, "With sound")),
+                    selectedValue = if (!shelfExtras.trailers) 0 else if (shelfExtras.trailerSound) 2 else 1,
                     isTablet = isTablet,
                     modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("home-shelf-trailers")),
-                    onCheckedChange = { on -> com.nuvio.app.features.home.shelves.ShelfExtrasRepository.update { it.copy(trailers = on) } },
+                    onSelected = { pick -> com.nuvio.app.features.home.shelves.ShelfExtrasRepository.update { it.copy(trailers = pick > 0, trailerSound = pick == 2) } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(

@@ -3976,8 +3976,8 @@
     <string name="settings_home_shelf_evening_description">In the evening a "Fits before bed" row leads Home: titles from your rows that end before your bedtime (set in What to watch).</string>
     <string name="settings_home_shelf_evening_start">Evening starts at</string>
     <string name="settings_home_shelf_evening_start_description">When "Fits before bed" starts leading Home.</string>
-    <string name="settings_home_shelf_trailers">Trailers beside the art</string>
-    <string name="settings_home_shelf_trailers_description">Stay on a title and its trailer plays over the picture. The words go away until you press a key.</string>
+    <string name="settings_home_shelf_trailers">Trailers</string>
+    <string name="settings_home_shelf_trailers_description">Stay on a title for a few seconds and its trailer fills the screen. Any key brings the list back.</string>
     <string name="settings_home_shelf_theme_tunes">Theme tunes</string>
     <string name="settings_home_shelf_theme_tunes_description">A show's theme plays quietly while it is focused (at the theme song volume), and fades when you move on.</string>
     <string name="settings_home_shelf_live_preview">Live picture on Live TV favourites</string>

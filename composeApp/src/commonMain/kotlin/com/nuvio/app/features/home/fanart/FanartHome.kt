@@ -372,12 +372,13 @@ internal fun FanartHome(
     var idle by remember { mutableStateOf(false) }
     var input by remember { mutableIntStateOf(0) }
     val canIdle = !covered && place != FanartPlace.Page
-    LaunchedEffect(input, canIdle, idle) {
+    val trailer = remember { FanartTrailerState() }
+    LaunchedEffect(input, canIdle, idle, trailer.showing) {
         if (!canIdle) {
             idle = false
             return@LaunchedEffect
         }
-        if (idle) return@LaunchedEffect
+        if (idle || trailer.showing) return@LaunchedEffect
         delay(FanartMotion.IDLE_AFTER_MS)
         idle = true
     }
@@ -484,7 +485,7 @@ internal fun FanartHome(
         if (extras.artLights && !covered) ShelfArtLights.show(accent) else ShelfArtLights.release()
     }
     DisposableEffect(Unit) { onDispose { ShelfArtLights.release() } }
-    ShelfThemeTune(card = artCard, active = extras.themeTunes && place != FanartPlace.Menu && !covered)
+    ShelfThemeTune(card = artCard, active = extras.themeTunes && place != FanartPlace.Menu && !covered && !(trailer.showing && extras.trailerSound))
 
     // ---- Leaving for a title's full page: the same hand-off the Shelf home makes, so there is no black frame. ----
     val artLayer = rememberGraphicsLayer()
@@ -648,7 +649,7 @@ internal fun FanartHome(
     fun onKey(event: KeyEvent): Boolean {
         val nav = event.navigationKey()
         val down = event.type == KeyEventType.KeyDown
-        if (idle) {
+        if (idle || trailer.showing) {
             // Any key only wakes the screen.
             if (down) {
                 wake()
@@ -758,18 +759,21 @@ internal fun FanartHome(
     LaunchedEffect(Unit) { RemoteShelfHome.actions.collect { onPhone(it) } }
 
     // ---- Drawing. ----
-    val flat = place == FanartPlace.Browse && settings.view != FanartView.List && !idle
+    // No words: the gallery, or a trailer.
+    val quiet = idle || trailer.showing
+    val flat = place == FanartPlace.Browse && settings.view != FanartView.List && !quiet
     @Composable
     fun fade(on: Boolean, label: String): Float {
-        val ms = if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS
+        val ms = if (trailer.showing) FanartTrailerRules.LIGHTS_OUT_MS else if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS
         return animateFloatAsState(if (on) 1f else 0f, tween(ms, easing = LinearEasing), label = label).value
     }
     val menuAlpha = fade(place == FanartPlace.Menu && !idle, "fanartMenu")
-    val browseAlpha = fade(place == FanartPlace.Browse && !idle, "fanartBrowse")
+    val browseAlpha = fade(place == FanartPlace.Browse && !quiet, "fanartBrowse")
     val pageAlpha = fade(place == FanartPlace.Page, "fanartPage")
     val flatAlpha = fade(flat, "fanartFlat")
     val idleAlpha = fade(idle, "fanartIdle")
-    val toastAlpha = fade(toastUp && !idle, "fanartToast")
+    val toastAlpha = fade(toastUp && !quiet, "fanartToast")
+    val darkAlpha = fade(trailer.showing, "fanartLightsOut")
 
     var wheel by remember { mutableStateOf(0f) }
     var pointer by remember { mutableStateOf<Offset?>(null) }
@@ -802,12 +806,12 @@ internal fun FanartHome(
                 if (before != null && (abs(at.x - before.x) > 2f || abs(at.y - before.y) > 2f)) wake()
             }
             .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { event ->
-                if (idle) event.changes.forEach { it.consume() }
+                if (quiet) event.changes.forEach { it.consume() }
                 wake()
                 root.requestFocusLogged()
             }
             .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Main) { event ->
-                val was = idle
+                val was = quiet
                 wake()
                 if (was) return@onPointerEvent
                 wheel += event.changes.sumOf { (it.scrollDelta.y + it.scrollDelta.x).toDouble() }.toFloat()
@@ -959,8 +963,21 @@ internal fun FanartHome(
                 if (toastAlpha > 0f) {
                     FanartText(toast, 40, FontWeight.Black, if (flat) palette.text else FanartInk.Light, Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 50.dp).alpha(toastAlpha), shadow = !flat)
                 }
+                if (darkAlpha > 0f) Box(Modifier.fillMaxSize().alpha(darkAlpha).background(FanartInk.Dark))
             }
         }
+        FanartTrailer(
+            state = trailer,
+            card = card,
+            on = extras.trailers,
+            still = place == FanartPlace.Browse && !covered && !idle && !leaving,
+            sound = extras.trailerSound,
+            input = input,
+            // The gallery takes over: the words do not jump back in.
+            onEnded = { idle = true },
+            onPointer = { wake() },
+            onGone = { root.requestFocusLogged() },
+        )
     }
 }
 

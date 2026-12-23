@@ -168,4 +168,13 @@ class FanartRulesTest {
         val section: HomeCatalogSection? = FanartRules.librarySection(listOf(MetaPreview("a", "movie", "a")))
         assertEquals(1, section?.items?.size)
     }
+
+    @Test
+    fun aTrailerStartsOncePerTitleAndOnlyWhereItMay() {
+        assertEquals(true, FanartTrailerRules.mayStart(on = true, still = true, key = "movie:a", spent = "movie:b"))
+        assertEquals(false, FanartTrailerRules.mayStart(on = true, still = true, key = "movie:a", spent = "movie:a"))
+        assertEquals(false, FanartTrailerRules.mayStart(on = true, still = true, key = null, spent = null))
+        assertEquals(false, FanartTrailerRules.mayStart(on = false, still = true, key = "movie:a", spent = null))
+        assertEquals(false, FanartTrailerRules.mayStart(on = true, still = false, key = "movie:a", spent = null))
+    }
 }
