@@ -38,6 +38,23 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: The player (Dec 23)
+
+- [ ] (must) Play something: OK pauses and shows the title very large, OK plays again, and Back from the picture leaves the player
+- [ ] (must) Down, then OK on Subtitles: pick another one, and it changes; Left and Right go on to Audio, Speed, Picture, Episodes, Sources and More
+- [ ] (must) Left and Right seek at once, also when you hold the key, and Back goes to where you started
+- [ ] (must) The same with the pad: A pauses, and picks in the lists
+- [ ] Up shows the cast with their faces, and the film goes on when you press Back
+- [ ] Skip intro: OK skips it; Back sends the words away and you stay in the film
+- [ ] At the end of an episode the next one cuts in at the right; OK plays it, Back leaves the credits on, and the next one starts at the end
+- [ ] Episodes: pick another episode, and it plays; the old list does not come back by itself
+- [ ] Sources: pick another source, and it goes on from the same place
+- [ ] Subtitles, Timing: the subtitle stays in sight while you move it; Look: Left and Right change the size and the colour
+- [ ] Live TV: Up opens the channels on the one you watch, and OK changes channel
+- [ ] More, Watch together and What is playing: the panel opens, the arrows work in it, and Back closes it
+- [ ] A YouTube video: Comments and the related videos still open
+- [ ] The mouse: moving it shows the controls, the words and the line can be clicked, and the wheel changes the volume
+
 ## New look: Details and Sources (Dec 23)
 
 - [ ] (must) Open a series, then Episodes: it opens on the episode to go on with, and OK plays it (or shows Sources)

@@ -357,6 +357,8 @@ enum class DesktopHudLayout {
     Official,
     /** fork:home-style player - the Standard bar in the home screen's look (controls.css `.player.home-hud`). */
     Home,
+    /** fork:fanart-look - the player in the fan-art look (`player-ui/fanart.js` and `.css`); the default on this branch. */
+    Fanart,
 }
 
 enum class DesktopBufferPreset(val labelRes: StringResource, val descriptionRes: StringResource) {

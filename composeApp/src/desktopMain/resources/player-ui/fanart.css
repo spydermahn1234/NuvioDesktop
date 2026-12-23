@@ -1,0 +1,117 @@
+
+/* ================================================================================================
+   fork:fanart-look - the player in the fan-art look (fanart.js, DESIGN.md). Joined to the end of controls.css by
+   NativePlayerBridge. Everything is laid out on a page 1920 wide (or 1080 tall, whichever is the tighter) and scaled as one.
+   Flat black over the film, never a gradient; words have a dark edge so they read on a bright scene.
+   ================================================================================================ */
+.fan { --ink: #EBEDEE; --pink: #FF5174; --ease: 420ms cubic-bezier(.2, 0, 0, 1);
+  position: absolute; inset: 0; z-index: 30; overflow: hidden; display: none; pointer-events: none; color: var(--ink);
+  font-family: "Nuvio Inter", Inter, "Segoe UI", sans-serif; font-weight: 300; -webkit-font-smoothing: antialiased; }
+.fan.ready { display: block; }
+.fan button { appearance: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; outline: none; }
+.fan .fan-dim { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; opacity: 0; transition: opacity 260ms linear; cursor: default; }
+.fan-page { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.fan-view { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 260ms linear, visibility 260ms linear; }
+.fan-view.shown { opacity: 1; visibility: visible; }
+.fan-page, .fan-page button { text-shadow: 0 0 16px rgba(0, 0, 0, .8); }
+.fan-slash { color: var(--pink); font-weight: 600; letter-spacing: 0; }
+.fan .h { font-weight: 900; }
+.fan .s { font-weight: 600; }
+
+.fan-head { position: absolute; left: 60px; top: 62px; right: 320px; display: flex; align-items: baseline; gap: 14px; font-size: 42px; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+.fan-title { position: absolute; left: 60px; bottom: 284px; margin: 0; width: calc(100% - 118px); font-size: 168px; line-height: 1; font-weight: 900; letter-spacing: -.04em; white-space: nowrap; }
+.fan-title.two { white-space: normal; line-height: 1.02; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 12px; margin-bottom: -12px; }
+.fan-foot { position: absolute; left: 60px; right: 60px; bottom: 208px; display: flex; justify-content: space-between; gap: 60px; font-size: 38px; line-height: 1.2; white-space: nowrap; }
+.fan-foot > div { display: flex; gap: 14px; }
+.fan-foot > .l { min-width: 0; overflow: hidden; }
+
+.fan .fan-line { position: absolute; left: 60px; right: 60px; bottom: 144px; height: 42px; opacity: 0; visibility: hidden; transition: opacity 260ms linear, visibility 260ms linear; }
+.fan .fan-line.shown { opacity: 1; visibility: visible; pointer-events: auto; }
+.fan-line i { position: absolute; display: block; }
+.fan-line-all { left: 0; right: 0; top: 18px; height: 6px; background: var(--ink); }
+.fan-line-fill { left: 0; top: 12px; height: 18px; width: 0; background: var(--pink); transition: width 260ms linear; }
+.fan-line-cut { top: 8px; width: 8px; height: 26px; margin-left: -4px; background: #000; opacity: .85; }
+
+.fan-words { position: absolute; left: 60px; bottom: 32px; height: 90px; display: flex; align-items: center; gap: 22px; white-space: nowrap; }
+.fan .fan-word { display: flex; align-items: center; gap: 22px; font-size: 44px; line-height: 1; font-weight: 300; }
+.fan-hud.shown .fan-word, .fan-list.shown .fan-word { pointer-events: auto; }
+.fan-word .fan-slash { font-size: 42px; }
+.fan-word-text { transition: font-size var(--ease); }
+.fan-word.on .fan-word-text { font-size: 78px; font-weight: 900; letter-spacing: -.025em; }
+.fan-word:hover .fan-word-text { font-weight: 900; }
+
+.fan-tabs { position: absolute; left: 60px; top: 62px; display: flex; align-items: baseline; gap: 14px; white-space: nowrap; }
+.fan-tabs .fan-word { font-size: 42px; gap: 14px; align-items: baseline; }
+.fan-tabs .fan-word.on .fan-word-text { font-size: 42px; letter-spacing: 0; }
+.fan-listfoot { position: absolute; left: 60px; right: 60px; bottom: 46px; margin: 0; font-size: 34px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fan-window { position: absolute; left: 0; right: 0; top: 150px; bottom: 130px; overflow: hidden; }
+.fan-rows { position: absolute; left: 0; right: 0; top: 250px; transition: transform var(--ease); }
+.fan-rows.still, .fan-rows.still * { transition: none !important; }
+.fan .fan-row { position: absolute; left: 0; width: 100%; height: 84px; display: flex; align-items: center; padding-left: 140px; box-sizing: border-box; white-space: nowrap; pointer-events: none; transition: opacity 260ms linear; }
+.fan-list.shown .fan-row { pointer-events: auto; }
+.fan-row > i { position: absolute; left: 60px; top: 38px; width: 34px; height: 8px; background: var(--pink); opacity: 0; }
+.fan-row.chosen > i { opacity: 1; }
+.fan-row > .t { font-size: 50px; line-height: 1.2; transition: font-size var(--ease); }
+.fan-row.on > .t { font-size: 78px; font-weight: 900; letter-spacing: -.025em; }
+.fan-row > .m { display: flex; align-items: center; gap: 14px; margin: 14px 0 0 20px; font-size: 36px; font-weight: 300; opacity: 0; transition: opacity 260ms linear; min-width: 0; }
+.fan-row > .m.shown { opacity: 1; }
+.fan-row > .m > .w { overflow: hidden; text-overflow: ellipsis; }
+.fan-row .dot { display: none; width: 34px; height: 34px; background: #fff; }
+.fan-row .dotted .dot { display: block; }
+.fan-row.faint { opacity: .5; }
+.fan-row.away { opacity: 0; pointer-events: none !important; }
+.fan-list.narrow .fan-window { right: 900px; }
+.fan-list.narrow .fan-row { width: 1000px; }
+.fan-list.narrow .fan-listfoot { right: 900px; }
+
+.fan-seekhead { position: absolute; left: 60px; top: 44px; display: flex; align-items: baseline; gap: 26px; white-space: nowrap; }
+.fan-seektime { font-size: 250px; line-height: 1; font-weight: 900; letter-spacing: -.05em; }
+.fan-seekhead .fan-slash, .fan-seekjump { font-size: 42px; }
+.fan-seekhead .fan-slash { margin-right: -12px; }
+.fan-strip { position: absolute; left: 0; right: 0; bottom: 280px; height: 440px; overflow: hidden; }
+.fan-seek:not(.strip) .fan-strip { display: none; }
+.fan-cell { position: absolute; top: 0; height: 440px; overflow: hidden; transform: skewX(-6deg); transition: left var(--ease), width var(--ease), opacity 260ms linear; box-shadow: -12px 0 0 #000; }
+.fan-cell > div { position: absolute; left: 50%; top: 0; width: 860px; height: 484px; margin-left: -430px; transform: skewX(6deg); }
+.fan-cell canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fan-seek.strip .fan-strip::before, .fan-seek.strip .fan-strip::after { content: ""; position: absolute; z-index: 2; top: 0; width: 12px; height: 440px; background: var(--pink); transform: skewX(-6deg); }
+.fan-strip::before { left: calc(100% * 578 / 1920); }
+.fan-strip::after { left: calc(100% * 1330 / 1920); }
+
+.fan-about { overflow: hidden; }
+.fan-face { position: absolute; top: 0; height: 100%; overflow: hidden; background: #000; transform: skewX(-6deg); transition: left var(--ease), width var(--ease), opacity 260ms linear; }
+.fan-face img { position: absolute; left: 50%; top: 0; width: 930px; height: 100%; max-width: none; margin-left: -465px; object-fit: cover; object-position: 50% 20%; transform: skewX(6deg); filter: brightness(.55); transition: filter var(--ease); }
+.fan-face.on img { filter: none; }
+.fan-face:not(.on) span { display: none; }
+.fan-face span { position: absolute; left: 50%; top: 40%; transform: translateX(-50%) skewX(6deg); font-size: 170px; line-height: 1; font-weight: 200; }
+.fan-cut { position: absolute; top: -10px; bottom: -10px; right: 835px; width: 12px; background: var(--pink); transform: skewX(-6deg); }
+
+.fan-next { overflow: hidden; }
+.fan-nextart { position: absolute; right: -180px; top: 0; width: 1200px; height: 100%; overflow: hidden; background: #000; transform: skewX(-6deg); }
+.fan-nextart img { position: absolute; left: -90px; top: 0; width: 1380px; height: 100%; object-fit: cover; transform: skewX(6deg); filter: brightness(.5); }
+.fan-next .fan-cut { right: 1020px; }
+.fan-nextcount { position: absolute; right: 60px; width: 850px; top: 190px; font-size: 420px; line-height: 1; font-weight: 900; letter-spacing: -.05em; white-space: nowrap; }
+.fan .fan-nextwords { position: absolute; right: 60px; bottom: 90px; width: 900px; }
+.fan-next.shown .fan-nextwords { pointer-events: auto; }
+.fan-nextwords p { margin: 0; font-size: 42px; line-height: 1.2; display: flex; gap: 14px; white-space: nowrap; }
+.fan-nextwords h2 { margin: 12px 0 0; font-size: 116px; line-height: .98; font-weight: 900; letter-spacing: -.035em; }
+.fan-nextwords .fan-small { margin-top: 22px; font-size: 36px; }
+.fan-nextline { position: absolute; left: 60px; right: 60px; bottom: 42px; height: 4px; background: var(--ink); }
+.fan-nextline div { position: absolute; left: 0; top: -5px; height: 14px; width: 0; background: var(--pink); transition: width 1000ms linear; }
+
+.fan-clock, .fan-big, .fan-note { position: absolute; opacity: 0; transition: opacity 260ms linear; white-space: nowrap; line-height: 1; }
+.fan-clock.shown, .fan-big.shown, .fan-note.shown { opacity: 1; }
+.fan-clock { right: 60px; top: 56px; font-size: 50px; font-weight: 200; }
+.fan-clock b { font-size: 64px; font-weight: 900; letter-spacing: -.04em; }
+.fan-big { right: 60px; top: 200px; height: 520px; display: flex; align-items: center; font-size: 560px; font-weight: 200; letter-spacing: -.03em; }
+.fan-note { right: 60px; bottom: 60px; display: flex; gap: 14px; font-size: 42px; line-height: 1.2; }
+.fan-note.high { bottom: auto; top: 150px; }
+.fan .fan-skip { position: absolute; right: 60px; bottom: 56px; font-size: 72px; line-height: 1.1; font-weight: 900; letter-spacing: -.025em; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity 260ms linear, visibility 260ms linear, font-size var(--ease); }
+.fan .fan-skip::before { content: "/"; color: var(--pink); font-weight: 600; margin-right: 18px; }
+.fan .fan-skip.shown { opacity: 1; visibility: visible; pointer-events: auto; }
+.fan .fan-skip.quiet { font-size: 42px; font-weight: 300; letter-spacing: 0; }
+.fan .fan-skip.high { bottom: auto; top: 146px; font-size: 42px; letter-spacing: 0; }
+
+/* The old controls under it. The panels it borrows, the menu, the cards and the error stay. */
+.player.fanart-hud :is(.top-gradient, .bottom-gradient, .metadata, .header-actions, .player-clock, .center-controls, .progress, .episode-notch, .source-notch, .pause-metadata-overlay, #skipPrompt, #nextEpisodeCard, .playback-info) { display: none !important; }
+.player.fanart-hud .preset-pill { left: auto; right: 3.125vw; top: 13vh; transform: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: #EBEDEE; font-family: "Nuvio Inter", Inter, sans-serif; text-shadow: 0 0 10px rgba(0, 0, 0, .8); }
+@media (prefers-reduced-motion: reduce) { .fan, .fan * { transition-duration: 0ms !important; } }

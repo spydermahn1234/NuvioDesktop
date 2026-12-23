@@ -438,6 +438,8 @@ let state = {
   desktopColorProfileLabel: "Neutral",
   desktopAnimeModeLabel: "Off",
   desktopAnimeSvpEnabled: false,
+  fanartHudEnabled: false, // fork:fanart-look
+  stopAfterEpisode: false, // fork:bedtime
   rtxVsrEnabled: false,
   rtxTrueHdrEnabled: false,
   seekThumbnailsEnabled: true,
@@ -3054,6 +3056,7 @@ const notifyModalClosed = (closingModal, notifyDismiss) => {
 };
 
 const closePlayerModal = (notifyDismiss = false, animated = true) => {
+  if (!activeModal && window.fanartHud) window.fanartHud.closed(); // fork:fanart-look
   closeSubtitleHexPrompt();
   closeStyleDropdown();
   const closingModal = activeModal;
@@ -3079,6 +3082,7 @@ const setMenuStyleForInput = input => {
 };
 
 const openPlayerModal = modal => {
+  if (window.fanartHud && window.fanartHud.takeModal(modal)) return; // fork:fanart-look
   const targetModal = modalByName[modal];
   // A panel switch inside an open panel keeps the style it opened with.
   if (!activeModal) setMenuStyleForInput();
@@ -3195,6 +3199,8 @@ const hudLayoutItems = [
   ["official", "Official Nuvio", "player_hud_official_nuvio"],
   // fork:home-style player - the Standard bar in the home screen's look (.player.home-hud).
   ["home", "Home", "player_hud_home"],
+  // fork:fanart-look - fanart.js draws it.
+  ["fanart", "Fan-art", "player_hud_fanart"],
 ].map(([value, label, textKey], index) => ({
   label,
   textKey,
@@ -3203,6 +3209,7 @@ const hudLayoutItems = [
   selectedValue: value,
 }));
 const currentHudLayoutValue = () => {
+  if (state.fanartHudEnabled) return "fanart";
   if (state.homeHudEnabled) return "home";
   if (state.officialHudEnabled) return "official";
   if (state.ultraHudEnabled) return "ultra";
@@ -3818,6 +3825,7 @@ const executeContextAction = action => {
       ultraHudEnabled: value === "ultra",
       officialHudEnabled: value === "official",
       homeHudEnabled: value === "home",
+      fanartHudEnabled: value === "fanart",
     };
     renderChrome();
     refreshContextMenuIndicators();
@@ -7163,7 +7171,8 @@ const renderChrome = () => {
   root.classList.toggle("ultra-hud", ultraHud);
   root.classList.toggle("official-hud", officialHud);
   // fork:home-style player - a skin over the Standard bar: the repository clears the other flags.
-  root.classList.toggle("home-hud", Boolean(state.homeHudEnabled) && !officialHud && !ultraHud && !minimalHud);
+  // fork:fanart-look - it is also what the fan-art layout wears where fanart.js does not draw (the watch page, locked).
+  root.classList.toggle("home-hud", Boolean(state.homeHudEnabled || state.fanartHudEnabled) && !officialHud && !ultraHud && !minimalHud);
   root.classList.toggle("seek-handle-hidden", state.seekHandleEnabled === false);
   root.classList.toggle("vignette-hidden", state.hudVignetteEnabled === false);
   applyHiddenHudButtons(state.hiddenHudButtons);
@@ -7309,6 +7318,7 @@ const renderChrome = () => {
   syncChromeAutoHideTimer(showOpening);
   updatePlayerClock();
   renderPlaybackInfoPanel();
+  if (window.fanartHud) window.fanartHud.render(); // fork:fanart-look
 };
 
 const playerClockFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -7742,7 +7752,9 @@ let lastCursorHidden = null;
 let lastHudSubtitleClearance = null;
 const syncHudSubtitleClearance = isChromeHidden => {
   let clearance = 0;
-  if (!isChromeHidden && !isHeroTrailerSurface && !state.heroTrailerMode && seek) {
+  if (window.fanartHud && window.fanartHud.active()) {
+    clearance = window.fanartHud.clearance(); // fork:fanart-look
+  } else if (!isChromeHidden && !isHeroTrailerSurface && !state.heroTrailerMode && seek) {
     const rect = seek.getBoundingClientRect();
     const height = window.innerHeight || root.clientHeight || 0;
     if (height > 0 && rect.height > 0) {
@@ -7782,6 +7794,7 @@ const syncPlayerVolumeControl = () => {
 };
 
 const showVolumePill = () => {
+  if (window.fanartHud && window.fanartHud.volume(localVolume, localMuted)) return; // fork:fanart-look
   if (!volumePill) return;
   const percentage = Math.round(localVolume);
   volumePillLabel.textContent = `${percentage}%`;
@@ -7836,6 +7849,7 @@ window.nuvioSyncMute = muted => {
 // advance, or a source picked from the panel). Drop what a freshly loaded page would not have:
 // an open panel and the previous file's seek previews.
 window.nuvioSourceReplaced = () => {
+  if (window.fanartHud) window.fanartHud.reset(); // fork:fanart-look
   if (activeModal) closePlayerModal();
   window.clearTimeout(seekThumbnailRequestTimer);
   seekThumbnailRequestTimer = 0;
@@ -8454,6 +8468,7 @@ let presetPillHideTimer = null;
 
 window.nuvioShowPresetPill = (title, value, durationMs) => {
   if (!presetPill) return;
+  if (window.fanartHud && window.fanartHud.pill()) return; // fork:fanart-look
   if (presetPillTitle) presetPillTitle.textContent = String(title == null ? "" : title);
   if (presetPillValue) presetPillValue.textContent = String(value == null ? "" : value);
   presetPill.classList.add("visible");

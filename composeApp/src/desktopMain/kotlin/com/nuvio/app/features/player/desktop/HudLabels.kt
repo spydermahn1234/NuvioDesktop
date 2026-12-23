@@ -158,6 +158,7 @@ private val hudLabelResources: Map<String, StringResource> = mapOf(
     "player_hud_not_applied_to_hdr_playback" to Res.string.player_hud_not_applied_to_hdr_playback,
     "player_hud_official_nuvio" to Res.string.player_hud_official_nuvio,
     "player_hud_home" to Res.string.player_hud_home,
+    "player_hud_fanart" to Res.string.player_hud_fanart,
     "player_hud_open_episodes" to Res.string.player_hud_open_episodes,
     "player_hud_open_sources" to Res.string.player_hud_open_sources,
     "player_hud_open_style_panel" to Res.string.player_hud_open_style_panel,

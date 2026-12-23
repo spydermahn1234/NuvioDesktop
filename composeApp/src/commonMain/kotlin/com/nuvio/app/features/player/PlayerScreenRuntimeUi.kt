@@ -576,6 +576,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
             ultraHudEnabled = playerSettingsUiState.desktopUltraHudEnabled,
             officialHudEnabled = playerSettingsUiState.desktopOfficialHudEnabled,
             homeHudEnabled = playerSettingsUiState.desktopHomeHudEnabled,
+            fanartHudEnabled = playerSettingsUiState.desktopFanartHudEnabled,
+            stopAfterEpisode = PlayerBedtime.armed.collectAsStateWithLifecycle().value,
             seekHandleEnabled = playerSettingsUiState.desktopSeekHandleEnabled,
             hudVignetteEnabled = playerSettingsUiState.desktopHudVignetteEnabled,
             hiddenHudButtons = playerSettingsUiState.desktopHiddenHudButtons.sorted().joinToString(","),
@@ -1568,6 +1570,19 @@ private fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: D
                 playNextEpisode()
             }
         }
+        // fork:fanart-look - Back on the next episode's half of the picture: the credits run on, and what comes next waits
+        // for the end of the file.
+        "dismissNextEpisode" -> {
+            nextEpisodeCardDismissedFor = activeVideoId
+            nextEpisodeAutoPlayJob?.cancel()
+            nextEpisodeAdvanceInProgress = false
+            showNextEpisodeCard = false
+            manualEpisodeSwitchInfo = null
+            nextEpisodeAutoPlaySearching = false
+            nextEpisodeAutoPlaySourceName = null
+            nextEpisodeAutoPlayCountdown = null
+        }
+        "stopAfterEpisode" -> PlayerBedtime.set(value != 0.0) // fork:bedtime
         "previousEpisode" -> {
             val previous = PlayerNextEpisodeRules.resolvePreviousEpisode(
                 videos = playerMetaVideos,

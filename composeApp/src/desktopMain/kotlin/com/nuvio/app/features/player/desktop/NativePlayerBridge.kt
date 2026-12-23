@@ -610,14 +610,15 @@ internal object NativePlayerBridge {
         val root = File(System.getProperty("java.io.tmpdir"), "nuvio-player-ui").apply { mkdirs() }
         val fontsDir = root.resolve("fonts").apply { mkdirs() }
         val htmlFile = root.resolve("controls.html")
-        val baseCss = readTextResource("/player-ui/controls.css")
+        // fork:fanart-look - the fan-art layout is two files of its own, joined on: one page, one version key.
+        val baseCss = (readTextResource("/player-ui/controls.css") + readTextResource("/player-ui/fanart.css"))
             .replace("/* __NUVIO_PLAYER_FONT_FACES__ */", nativePlayerFontFaces())
         val cssText = if (customCss.isNotBlank()) {
             "$baseCss\n\n/* ── User custom CSS ── */\n$customCss\n"
         } else {
             baseCss
         }
-        val jsText = readTextResource("/player-ui/controls.js")
+        val jsText = readTextResource("/player-ui/controls.js") + readTextResource("/player-ui/fanart.js")
         // The page names its stylesheet and script with a hand-maintained `?v=` key. WebView2 keeps
         // a disk cache across launches and treats an unchanged URL as unchanged content, so when a
         // release edited controls.css/js without remembering to bump that key, the old files kept
@@ -648,6 +649,12 @@ internal object NativePlayerBridge {
             resource = "/composeResources/nuvio.composeapp.generated.resources/font/jetbrains_sans_bold.ttf",
             target = fontsDir.resolve("jetbrains_sans_bold.ttf"),
         )
+        INTER_FACES.forEach { (file, _) ->
+            copyResourceIfChanged(
+                resource = "/composeResources/nuvio.composeapp.generated.resources/font/$file.ttf",
+                target = fontsDir.resolve("$file.ttf"),
+            )
+        }
         return ControlsPageAssets(
             url = htmlFile.toURI().toASCIIString(),
         )
@@ -676,7 +683,26 @@ internal object NativePlayerBridge {
               font-style: normal;
               font-display: block;
             }
-        """.trimIndent()
+        """.trimIndent() + INTER_FACES.joinToString("") { (file, weight) ->
+            """
+
+            @font-face {
+              font-family: "Nuvio Inter";
+              src: url("fonts/$file.ttf") format("truetype");
+              font-weight: $weight;
+              font-style: normal;
+              font-display: block;
+            }
+            """.trimIndent()
+        }
+
+    /** fork:fanart-look - the look's own type, the same four cuts the app's screens use. */
+    private val INTER_FACES = listOf(
+        "inter_extralight" to "100 200",
+        "inter_light" to "300 500",
+        "inter_semibold" to "600",
+        "inter_black" to "700 900",
+    )
 
     private fun readTextResource(resource: String): String =
         NativePlayerBridge::class.java.getResourceAsStream(resource)

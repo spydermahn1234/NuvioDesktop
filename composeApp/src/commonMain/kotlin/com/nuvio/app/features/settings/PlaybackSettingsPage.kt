@@ -1276,6 +1276,7 @@ private fun PlaybackSettingsSection(
                             DesktopHudLayout.Ultra to stringResource(Res.string.settings_playback_hud_layout_ultra),
                             DesktopHudLayout.Official to stringResource(Res.string.settings_playback_hud_layout_official),
                             DesktopHudLayout.Home to stringResource(Res.string.settings_playback_hud_layout_home),
+                            DesktopHudLayout.Fanart to stringResource(Res.string.settings_playback_hud_layout_fanart),
                         )
                         val hudLayoutDescriptions = mapOf(
                             DesktopHudLayout.Standard to
@@ -1290,6 +1291,8 @@ private fun PlaybackSettingsSection(
                                 stringResource(Res.string.settings_playback_hud_layout_official_description),
                             DesktopHudLayout.Home to
                                 stringResource(Res.string.settings_playback_hud_layout_home_description),
+                            DesktopHudLayout.Fanart to
+                                stringResource(Res.string.settings_playback_hud_layout_fanart_description),
                         )
                         SettingsChoiceRow(
                             title = stringResource(Res.string.settings_playback_hud_layout),

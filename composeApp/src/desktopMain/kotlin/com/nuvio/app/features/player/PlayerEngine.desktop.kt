@@ -593,6 +593,11 @@ private fun NativePlayerSurface(
                 event.consume()
                 return@KeyEventDispatcher true
             }
+            // fork:fanart-look - the fan-art layout: OK pauses, Down is the tools, Up is who is on the screen.
+            if (panelKey != null && panelKey != "Escape" && controller.dispatchFanartKey(panelKey)) {
+                event.consume()
+                return@KeyEventDispatcher true
+            }
             if (event.keyCode == KeyEvent.VK_ESCAPE &&
                 controller.dismissSkipSubmitToastIfShown()
             ) {

@@ -494,6 +494,7 @@ internal class NativePlayerController(
             val reuseHandle = if (canReuseLivePlayer(pending, hostViewPtr)) synchronized(handleLock) { handle } else 0L
             var previousHandle = if (reuseHandle != 0L) 0L else takePlayerHandle()
             keyboardPanelOpen = false
+            fanartKeysWanted = false
             lastSentControlsStructureKey = null
             // A reused player keeps its controls page, which already has its labels.
             if (reuseHandle == 0L) hudLabelsSent = false
@@ -1539,6 +1540,21 @@ internal class NativePlayerController(
         return true
     }
 
+    /** fork:fanart-look - the fan-art layout is on screen and wants the arrows and OK (fanart.js says so). */
+    @Volatile
+    private var fanartKeysWanted = false
+
+    /**
+     * fork:fanart-look - an arrow or OK that reached the app's window with no panel open. The page decides what it does and
+     * sends the seek or the pause back as an event, so the keys do the same whichever window has the keyboard.
+     */
+    fun dispatchFanartKey(code: String): Boolean {
+        if (!fanartKeysWanted) return false
+        val current = handle.takeIf { it != 0L } ?: return false
+        NativePlayerBridge.runJavaScript(current, "window.nuvioFanartKey && window.nuvioFanartKey(${code.toJsonString()})")
+        return true
+    }
+
     /** Pushes the hero-trailer volume to the overlay slider/mute icon. Needed because volume is
      * excluded from the controls structure key (to avoid re-sending the full JSON on every slider
      * drag), so a programmatic change (the [ / ] shortcuts) wouldn't otherwise reach the overlay. */
@@ -1732,6 +1748,10 @@ internal class NativePlayerController(
         }
         if (type == "keyboardPanelClosed") {
             keyboardPanelOpen = false
+            return
+        }
+        if (type == "fanartReady") {
+            fanartKeysWanted = value != 0.0
             return
         }
         when (type) {
@@ -2201,6 +2221,7 @@ internal class NativePlayerController(
             value
         }
         keyboardPanelOpen = false
+        fanartKeysWanted = false
         lastSentControlsStructureKey = null
         hudLabelsSent = false
         lastSentMediaSessionKey = null
@@ -3754,6 +3775,10 @@ internal fun PlayerControlsState.toControlsJson(
         appendJsonField("officialHudEnabled", hud.officialHudEnabled)
         append(',')
         appendJsonField("homeHudEnabled", hud.homeHudEnabled)
+        append(',')
+        appendJsonField("fanartHudEnabled", hud.fanartHudEnabled)
+        append(',')
+        appendJsonField("stopAfterEpisode", hud.stopAfterEpisode)
         append(',')
         appendJsonField("seekHandleEnabled", hud.seekHandleEnabled)
         append(',')

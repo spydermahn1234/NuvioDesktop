@@ -117,6 +117,15 @@ title its own place, and the one in focus the middle of the screen.
 - What is compared is in columns, on every line (Sources: quality, size, sound, language). What is only about the one in
   focus is at the foot. A source that cannot start now is at half strength and comes last.
 
+### The player
+
+- It is HTML (`player-ui/fanart.css`), on the same page of 1920, always dark: the film is behind it. The dark is flat black at
+  one strength per place: 0.55 paused, 0.64 under a list, 0.36 while the subtitles must stay in sight.
+- One frame: where you are at the top left, the clock at the top right, the title above the line, the tools as words under it.
+- A list puts the facts of every line beside it when two lines can have the same name (subtitles, sources).
+- What is only a number (volume, speed, timing, a channel) is one number, 560 high, weight 200.
+- What cuts in from outside the film (the next episode, faces) comes from the right, behind the pink slash.
+
 ## 7. Motion (`FanartMotion`)
 
 1. One curve for everything, `Ease`: quick away, long settle. 420 ms to move, 300 ms to fade, 700 ms for the art.

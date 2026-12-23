@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.frameBudgetSetProbesEnabled
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
@@ -77,6 +78,8 @@ data class PlayerSettingsUiState(
     val desktopOfficialHudEnabled: Boolean = false,
     // fork:home-style player - the Home controls layout.
     val desktopHomeHudEnabled: Boolean = false,
+    /** fork:fanart-look - the fan-art controls layout. */
+    val desktopFanartHudEnabled: Boolean = false,
     // Minimal layout only: each control group sits on its own translucent pill.
     val desktopMinimalHudPillsEnabled: Boolean = true,
     // Minimal + pills only: the player panels grow out of the tool pill, at its width.
@@ -305,6 +308,7 @@ data class PlayerSettingsUiState(
 ) {
     val desktopHudLayout: DesktopHudLayout
         get() = when {
+            desktopFanartHudEnabled -> DesktopHudLayout.Fanart
             desktopHomeHudEnabled -> DesktopHudLayout.Home
             desktopOfficialHudEnabled -> DesktopHudLayout.Official
             desktopUltraHudEnabled -> DesktopHudLayout.Ultra
@@ -328,6 +332,7 @@ object PlayerSettingsRepository {
     private var desktopUltraHudEnabled = false
     private var desktopOfficialHudEnabled = false
     private var desktopHomeHudEnabled = false
+    private var desktopFanartHudEnabled = false
     private var desktopMinimalHudPillsEnabled = true
     private var desktopDockPanelFromBarEnabled = false
     private var desktopSeekHandleEnabled = true
@@ -493,6 +498,7 @@ object PlayerSettingsRepository {
         desktopUltraHudEnabled = false
         desktopOfficialHudEnabled = false
         desktopHomeHudEnabled = false
+        desktopFanartHudEnabled = isDesktop
         desktopMinimalHudPillsEnabled = true
         desktopDockPanelFromBarEnabled = false
         desktopSeekHandleEnabled = true
@@ -654,6 +660,8 @@ object PlayerSettingsRepository {
         desktopUltraHudEnabled = storedUltraHud ?: false
         desktopOfficialHudEnabled = storedOfficialHud ?: false
         desktopHomeHudEnabled = storedHomeHud ?: false
+        // fork:fanart-look - the player's layout until another is picked, over one stored before it existed (Nick, Dec 23).
+        desktopFanartHudEnabled = PlayerSettingsStorage.loadDesktopFanartHudEnabled() ?: isDesktop
         desktopMinimalHudPillsEnabled = PlayerSettingsStorage.loadDesktopMinimalHudPillsEnabled() ?: true
         desktopDockPanelFromBarEnabled = PlayerSettingsStorage.loadDesktopDockPanelFromBarEnabled() ?: false
         desktopSeekHandleEnabled = PlayerSettingsStorage.loadDesktopSeekHandleEnabled() ?: true
@@ -672,7 +680,8 @@ object PlayerSettingsRepository {
             .orEmpty()
         // The stored flags, one layout: home beats official beats ultra beats minimal beats legacy if
         // several were ever set.
-        if (desktopHomeHudEnabled) {
+        if (desktopFanartHudEnabled) desktopHomeHudEnabled = false
+        if (desktopFanartHudEnabled || desktopHomeHudEnabled) {
             desktopOfficialHudEnabled = false
             desktopUltraHudEnabled = false
             desktopMinimalHudEnabled = false
@@ -1077,12 +1086,14 @@ object PlayerSettingsRepository {
         val ultra = layout == DesktopHudLayout.Ultra
         val official = layout == DesktopHudLayout.Official
         val home = layout == DesktopHudLayout.Home
+        val fanart = layout == DesktopHudLayout.Fanart
         if (
             desktopLegacyHudEnabled == legacy &&
             desktopMinimalHudEnabled == minimal &&
             desktopUltraHudEnabled == ultra &&
             desktopOfficialHudEnabled == official &&
-            desktopHomeHudEnabled == home
+            desktopHomeHudEnabled == home &&
+            desktopFanartHudEnabled == fanart
         ) {
             return
         }
@@ -1091,12 +1102,14 @@ object PlayerSettingsRepository {
         desktopUltraHudEnabled = ultra
         desktopOfficialHudEnabled = official
         desktopHomeHudEnabled = home
+        desktopFanartHudEnabled = fanart
         publish()
         PlayerSettingsStorage.saveDesktopLegacyHudEnabled(legacy)
         PlayerSettingsStorage.saveDesktopMinimalHudEnabled(minimal)
         PlayerSettingsStorage.saveDesktopUltraHudEnabled(ultra)
         PlayerSettingsStorage.saveDesktopOfficialHudEnabled(official)
         PlayerSettingsStorage.saveDesktopHomeHudEnabled(home)
+        PlayerSettingsStorage.saveDesktopFanartHudEnabled(fanart)
     }
 
     fun setDesktopAlwaysShowClockEnabled(enabled: Boolean) {
@@ -1947,6 +1960,7 @@ object PlayerSettingsRepository {
             desktopUltraHudEnabled = desktopUltraHudEnabled,
             desktopOfficialHudEnabled = desktopOfficialHudEnabled,
             desktopHomeHudEnabled = desktopHomeHudEnabled,
+            desktopFanartHudEnabled = desktopFanartHudEnabled,
             desktopMinimalHudPillsEnabled = desktopMinimalHudPillsEnabled,
             desktopDockPanelFromBarEnabled = desktopDockPanelFromBarEnabled,
             desktopSeekHandleEnabled = desktopSeekHandleEnabled,

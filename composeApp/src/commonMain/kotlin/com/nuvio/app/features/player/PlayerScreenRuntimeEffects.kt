@@ -421,7 +421,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 
     // fork:home-style player - the Home layout's own subtitle edge and shadow (HomeSubtitleLook.kt).
-    val homeSubtitles = playerSettingsUiState.desktopHomeHudEnabled
+    val homeSubtitles = playerSettingsUiState.desktopHomeHudEnabled || playerSettingsUiState.desktopFanartHudEnabled
     LaunchedEffect(playerController, subtitleStyle, homeSubtitles) {
         playerController?.applySubtitleStyle(if (homeSubtitles) subtitleStyle.homeLook() else subtitleStyle)
     }
@@ -1620,6 +1620,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         skipCaptureSession = null
         submittedSkipSegments.clear()
         showNextEpisodeCard = false
+        nextEpisodeCardDismissedFor = null
         nextEpisodeThresholdStableSamples = 0
         nextEpisodeAutoPlayJob?.cancel()
         nextEpisodeAutoPlaySearching = false
@@ -2148,7 +2149,8 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             showNextEpisodeCard = true
             return@LaunchedEffect
         }
-        val shouldShow = PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
+        val dismissed = nextEpisodeCardDismissedFor != null && nextEpisodeCardDismissedFor == activeVideoId // fork:fanart-look
+        val shouldShow = !dismissed && PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
             positionMs = playbackSnapshot.positionMs,
             durationMs = playbackSnapshot.durationMs,
             skipIntervals = skipIntervals,

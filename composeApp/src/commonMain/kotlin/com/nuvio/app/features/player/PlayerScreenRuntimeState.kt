@@ -323,6 +323,8 @@ internal class PlayerScreenRuntime(
     /** AnimeFillerList categories for [playerMetaVideos], by video id; empty for non-anime. */
     var playerFillerKinds by mutableStateOf<Map<String, com.nuvio.app.features.details.filler.AnimeEpisodeKind>>(emptyMap())
     var showNextEpisodeCard by mutableStateOf(false)
+    /** fork:fanart-look - the episode whose next-episode card was sent away with Back; it stays away until the end. */
+    var nextEpisodeCardDismissedFor by mutableStateOf<String?>(null)
     // Playlist playback replaces next-episode binge with "the next thing in the playlist". The
     // entry is resolved once per player — a playlist edited mid-playback takes effect at the next
     // advance, which reads the repository afresh.

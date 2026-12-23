@@ -22,7 +22,7 @@ internal val PlayerScreenRuntime.liveSubtitleStyle: SubtitleStyleState
 internal fun PlayerScreenRuntime.updateSubtitleStyle(style: SubtitleStyleState) {
     PlayerSettingsRepository.setSubtitleStyle(style)
     playerController?.applySubtitleStyle(
-        if (PlayerSettingsRepository.uiState.value.desktopHomeHudEnabled) style.homeLook() else style, // fork:home-style player
+        if (PlayerSettingsRepository.uiState.value.let { it.desktopHomeHudEnabled || it.desktopFanartHudEnabled }) style.homeLook() else style, // fork:home-style player
     )
 }
 

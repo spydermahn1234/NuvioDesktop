@@ -79,7 +79,12 @@ in the look.
 
 ## 5. Player controls and the pause screen
 
-- [ ] Done
+- [x] Done (23 Dec 2026; not yet tried on the TV)
+
+`player-ui/fanart.js` and `fanart.css`, joined to controls.js and controls.css by `NativePlayerBridge`; the default layout
+(Nick approved the mockup, canvas page *Player*). **Decided** (Nick, 23 Dec): Up pauses and shows who is on the screen; it
+replaces the layout in use. Still in the old look, borrowed as they are: watch party, stream info, timestamps, the colour
+panel, the player menu, YouTube's comments, the opening screen and the cards (phase 9 and the last polish).
 
 Paused: "Paused" top left, the title very heavy bottom left, "41 mins left / Ends at 22:51", one thin line with the played
 part in pink. Playing controls: the same frame with the tools as words. In `controls.css` / `controls.js` as a fifth

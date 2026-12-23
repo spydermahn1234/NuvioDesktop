@@ -494,6 +494,10 @@ data class PlayerHudSettings(
     val officialHudEnabled: Boolean = false,
     /** fork:home-style player - the Home controls layout. */
     val homeHudEnabled: Boolean = false,
+    /** fork:fanart-look - the fan-art controls layout. */
+    val fanartHudEnabled: Boolean = false,
+    /** fork:bedtime - "Stop after this episode" is set, shown and changed under More in that layout. */
+    val stopAfterEpisode: Boolean = false,
     val seekHandleEnabled: Boolean = true,
     val hudVignetteEnabled: Boolean = true,
     // Comma-separated controls.html `data-command`s the user hid from the HUD.
