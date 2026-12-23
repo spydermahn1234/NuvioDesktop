@@ -63,4 +63,14 @@ class FanartDetailsRulesTest {
         assertEquals(listOf(DetailScore("8.4", "IMDb"), DetailScore("81", "Metacritic")), FanartDetailsRules.scores(8.42, null, 81.0))
         assertEquals(emptyList(), FanartDetailsRules.scores(0.0, 0.0, null))
     }
+
+    @Test
+    fun aMenuIsOfWhatIsInFocus() {
+        assertEquals(DetailMenu.Episode, FanartDetailsRules.menuOf(DetailPlace.Episodes))
+        assertEquals(DetailMenu.Season, FanartDetailsRules.menuOf(DetailPlace.Seasons))
+        assertEquals(DetailMenu.Title, FanartDetailsRules.menuOf(DetailPlace.Page))
+        assertEquals(DetailMenu.Title, FanartDetailsRules.menuOf(DetailPlace.Facts))
+        // Another title is in focus there: this one's menu would be a surprise.
+        assertEquals(null, FanartDetailsRules.menuOf(DetailPlace.Like))
+    }
 }

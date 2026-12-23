@@ -17,6 +17,9 @@ internal enum class DetailPlace(val label: String) {
     Person(""), Menu(""),
 }
 
+/** Whose menu holding OK opens. */
+internal enum class DetailMenu { Episode, Season, Title }
+
 /** One line of a list, and what the page shows while it is in focus. */
 @Immutable
 internal data class DetailLine(
@@ -62,6 +65,14 @@ internal object FanartDetailsRules {
         if (like > 0) add(DetailPlace.Like)
         if (trailers > 0) add(DetailPlace.Trailers)
         if (facts > 0) add(DetailPlace.Facts)
+    }
+
+    /** An episode and a season have their own menu; where the line in focus is no title, it is that of the page's title. */
+    fun menuOf(under: DetailPlace?): DetailMenu? = when (under) {
+        DetailPlace.Episodes -> DetailMenu.Episode
+        DetailPlace.Seasons -> DetailMenu.Season
+        DetailPlace.Page, DetailPlace.Cast, DetailPlace.Trailers, DetailPlace.Facts -> DetailMenu.Title
+        DetailPlace.Collection, DetailPlace.Like, DetailPlace.Person, DetailPlace.Menu, null -> null
     }
 
     fun seasonLabel(number: Int): String = if (number == 0) "Specials" else "Season $number"

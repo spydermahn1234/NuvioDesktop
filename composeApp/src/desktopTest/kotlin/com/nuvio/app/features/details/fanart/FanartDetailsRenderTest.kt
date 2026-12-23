@@ -64,13 +64,20 @@ class FanartDetailsRenderTest {
     fun rightWalksThePlacesAndOkPlaysTheEpisodeInFocus() {
         fun season(n: Int) = DetailSeason(n, "Season $n", DetailLine("s$n", "Season $n"), List(6) { DetailLine("$n:$it", "Episode number ${it + 1}", number = "${it + 1}") }, List(6) { it + 1 })
         val model = DetailModel(
-            page = FanartPageText("The Crossing", listOf("2022"), 4f, "A ferry that only sails at night.", "21:41"), actions = listOf(FanartAction.Play to "Play", FanartAction.Details to "Episodes"),
+            page = FanartPageText("The Crossing", listOf("2022"), 4f, "A ferry that only sails at night.", "21:41"), actions = listOf(FanartAction.Play to "Play", FanartAction.Details to "Episodes", FanartAction.More to "More"),
             seasons = listOf(season(1), season(2)), startSeason = 1, startEpisode = 2, cast = List(5) { DetailPerson("Person $it", "Role") }, facts = listOf(DetailLine("f", "Someone", "wrote it")),
         )
         val actions = object : DetailActions {
             override fun act(action: FanartAction) { asked += "act $action" }
             override fun playEpisode(season: Int, episode: Int) { asked += "play $season $episode" }
             override fun episodeMenu(season: Int, episode: Int) = listOf(MusicMenuItem("Play") { asked += "menu" })
+            override fun seasonMenu(season: Int) = listOf(MusicMenuItem("Watched") { asked += "season $season" })
+            override fun titleMenu() = listOf(
+                MusicMenuItem("Play S2 E3", "Storm Warning") { asked += "title play" }, MusicMenuItem("Any episode", "one of 12, by chance") { asked += "random" },
+                MusicMenuItem("The story so far", "up to S2 E3") { asked += "recap" }, MusicMenuItem("All watched", "12 episodes", sure = "sure? press OK again") { asked += "all" },
+                MusicMenuItem("Add to library") { asked += "library" }, MusicMenuItem("Add to a playlist") { asked += "playlist" },
+            )
+            override fun openFact(fact: Int) { asked += "fact $fact" }
             override fun openTitle(place: DetailPlace, index: Int) = Unit
             override fun playTrailer(index: Int) = Unit
             override fun personOf(fact: Int): DetailPerson? = null
@@ -98,6 +105,28 @@ class FanartDetailsRenderTest {
             assertEquals(DetailPlace.Cast, state.place)
             scene.press(Key.Escape)
             assertEquals(DetailPlace.Page, state.place)
+            // The title's own menu: what cannot be taken back asks once more, and moving away forgets the question.
+            scene.press(Key.Menu)
+            assertEquals(DetailPlace.Menu, state.place)
+            scene.shot("title_menu")
+            repeat(3) { scene.press(Key.DirectionDown) }
+            scene.press(Key.Enter)
+            scene.shot("title_menu_sure")
+            scene.press(Key.DirectionDown)
+            scene.press(Key.DirectionUp)
+            scene.press(Key.Enter)
+            assertEquals(DetailPlace.Menu, state.place)
+            scene.press(Key.Enter)
+            assertEquals("all", asked.last())
+            assertEquals(DetailPlace.Page, state.place)
+            // A line of the facts with no person behind it.
+            scene.press(Key.DirectionDown)
+            scene.press(Key.DirectionRight)
+            scene.press(Key.DirectionRight)
+            assertEquals(DetailPlace.Facts, state.place)
+            scene.press(Key.Enter)
+            assertEquals("fact 0", asked.last())
+            scene.press(Key.Escape)
             scene.press(Key.Escape)
             assertEquals("exit", asked.last())
         } finally {

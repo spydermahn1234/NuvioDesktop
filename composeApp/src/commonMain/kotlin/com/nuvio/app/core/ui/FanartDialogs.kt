@@ -600,3 +600,72 @@ private fun FanartBarClock(modifier: Modifier) {
     }
     com.nuvio.app.features.home.fanart.FanartClock(minute, FanartInk.Light, modifier.padding(top = 50.dp, end = 60.dp))
 }
+
+// ---- A short list that hangs off a control. ----
+
+/** Inside a [DropdownMenu] drawn in the look. */
+private val LocalFanartDrop = staticCompositionLocalOf { false }
+
+/** Material's drop-down with the look off. In the look: flat black, square, a word per line, heavy behind the pink slash. */
+@Composable
+fun DropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    properties: PopupProperties = PopupProperties(focusable = true),
+    shape: Shape = androidx.compose.material3.MenuDefaults.shape,
+    containerColor: androidx.compose.ui.graphics.Color = androidx.compose.material3.MenuDefaults.containerColor,
+    tonalElevation: androidx.compose.ui.unit.Dp = androidx.compose.material3.MenuDefaults.TonalElevation,
+    shadowElevation: androidx.compose.ui.unit.Dp = androidx.compose.material3.MenuDefaults.ShadowElevation,
+    border: BorderStroke? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    if (!fanartMenusOn()) {
+        androidx.compose.material3.DropdownMenu(
+            expanded, onDismissRequest, modifier, properties = properties, shape = shape, containerColor = containerColor,
+            tonalElevation = tonalElevation, shadowElevation = shadowElevation, border = border, content = content,
+        )
+        return
+    }
+    androidx.compose.material3.DropdownMenu(
+        expanded, onDismissRequest, modifier, properties = properties, shape = androidx.compose.ui.graphics.RectangleShape,
+        containerColor = androidx.compose.ui.graphics.Color.Black, tonalElevation = 0.dp, shadowElevation = 0.dp, border = null,
+    ) {
+        val column = this
+        CompositionLocalProvider(LocalFanartDrop provides true) { column.content() }
+    }
+}
+
+/** A line of a [DropdownMenu]. */
+@Composable
+fun DropdownMenuItem(
+    text: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    if (!LocalFanartDrop.current) {
+        androidx.compose.material3.DropdownMenuItem(text, onClick, modifier, leadingIcon, trailingIcon, enabled)
+        return
+    }
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val hovered by source.collectIsHoveredAsState()
+    val lit = focused || hovered
+    Row(
+        modifier.heightIn(min = 40.dp).alpha(if (enabled) 1f else 0.4f).hoverable(source)
+            .clickable(source, indication = null, enabled = enabled, onClick = onClick).padding(start = 14.dp, end = 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The slash keeps its place, so nothing moves when the keys arrive.
+        androidx.compose.material3.Text("/", Modifier.alpha(if (lit) 1f else 0f), color = FanartInk.Accent, fontSize = 17.sp, fontFamily = fanartFontFamily(), fontWeight = FontWeight.SemiBold)
+        leadingIcon?.invoke()
+        CompositionLocalProvider(
+            LocalContentColor provides FanartInk.Light,
+            LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontFamily = fanartFontFamily(), fontWeight = if (lit) FontWeight.Black else FontWeight.Light),
+        ) { Box(Modifier.weight(1f, fill = false)) { text() } }
+        trailingIcon?.invoke()
+    }
+}

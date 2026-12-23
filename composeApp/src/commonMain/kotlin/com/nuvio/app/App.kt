@@ -8201,19 +8201,7 @@ private fun TabletFloatingTopBar(
                 )
             }
         }
-        if (libraryMenuVisible) Popup(
-            alignment = Alignment.TopCenter,
-            offset = IntOffset(0, with(LocalDensity.current) { 74.dp.roundToPx() }),
-            properties = PopupProperties(focusable = true),
-            onDismissRequest = { libraryMenuVisible = false },
-        ) {
-            com.nuvio.app.core.ui.KeyRouteLayer("app menu")
-            LibraryQuickAccessMenuPanel(
-                shape = androidx.compose.ui.graphics.RectangleShape,
-                modifier = Modifier.width(topBarWidth),
-                onDismissRequest = { libraryMenuVisible = false },
-            )
-        }
+        if (libraryMenuVisible) com.nuvio.app.features.library.FanartLibraryQuickMenu { libraryMenuVisible = false }
         return
     }
 

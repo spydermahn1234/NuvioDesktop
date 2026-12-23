@@ -28,7 +28,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** What OK does on a title's page; Left and Right go through them. */
-internal enum class FanartAction { Play, Trailer, Details, Keep }
+internal enum class FanartAction { Play, Trailer, Details, Keep, More }
 
 /** Every word of a title's page. */
 internal data class FanartPageText(

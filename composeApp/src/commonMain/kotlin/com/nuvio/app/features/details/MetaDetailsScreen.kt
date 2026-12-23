@@ -276,7 +276,7 @@ fun MetaDetailsScreen(
     if (shelfHome.enabled && !autoPlayOnLoad && ShelfDetailsRules.handles(type, id)) {
         // fork:fanart-look - in the fan-art look, its own full page.
         if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
-            com.nuvio.app.features.details.fanart.FanartDetailsScreen(type, id, onBack, onPlay, onPlayRandomEpisode, onOpenMeta, modifier)
+            com.nuvio.app.features.details.fanart.FanartDetailsScreen(type, id, onBack, onPlay, onPlayRandomEpisode, onOpenMeta, modifier, onCompanyClick, onBadgeClick)
             return
         }
         ShelfDetailsScreen(

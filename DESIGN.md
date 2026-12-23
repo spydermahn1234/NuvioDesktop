@@ -150,6 +150,10 @@ title its own place, and the one in focus the middle of the screen.
 - A message is one line on flat black under the clock, behind a pink slash.
 - The bar: words across the top on black at 0.96, 37 or smaller so that the clock keeps its corner. Only the top edge calls it.
 
+- What cannot be taken back asks in its own line of the menu ("sure? press OK again"); moving away forgets the question.
+- A list that hangs off a control (`DropdownMenu`, `DropdownMenuItem` in `FanartDialogs.kt`): flat black, a word per line,
+  heavy behind the slash. Import these in place of Material's.
+
 ### The player
 
 - It is HTML (`player-ui/fanart.css`), on the same page of 1920, always dark: the film is behind it. The dark is flat black at
@@ -157,6 +161,8 @@ title its own place, and the one in focus the middle of the screen.
 - One frame: where you are at the top left, the clock at the top right, the title above the line, the tools as words under it.
 - A list puts the facts of every line beside it when two lines can have the same name (subtitles, sources).
 - What is only a number (volume, speed, timing, a channel) is one number, 560 high, weight 200.
+- An older panel keeps its contents and keys and is drawn by the last part of `fanart.css`: flat black from the left edge to a
+  leaning pink line, so the film stays in sight. Where the keys are, the row's name is heavy behind the slash.
 - What cuts in from outside the film (the next episode, faces) comes from the right, behind the pink slash.
 
 ## 7. Motion (`FanartMotion`)

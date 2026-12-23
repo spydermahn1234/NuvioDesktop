@@ -7999,6 +7999,7 @@ window.nuvioShowScoreCard = card => {
   const look = card.look === "BigFlash" && card.favourite ? "flash" : (card.look === "Ticker" ? "ticker" : "corner");
   const accent = card.group === "Cards" ? "#e5484d" : (card.group === "PenaltiesVar" ? "#f5a524" : "#3dd68c");
   const el = document.createElement("div");
+  el.className = `score-card ${look}`; // fork:fanart-look - fanart.css draws it in that layout
   const base = [
     "position:fixed", "z-index:2147483001", "pointer-events:none", "color:#fff", "box-sizing:border-box",
     "background:rgba(14,14,20,0.78)", "border:1px solid rgba(255,255,255,0.14)",
@@ -8011,7 +8012,7 @@ window.nuvioShowScoreCard = card => {
     ticker: ["left:0", "right:0", "top:0", "height:56px", "border-radius:0", "border-width:0 0 1px 0", "transform:translateY(-56px)"],
     flash: ["left:50%", "top:50%", "width:640px", "height:260px", "margin:-130px 0 0 -320px", "border-radius:24px", "transform:scale(0.92)"],
   }[look];
-  el.style.cssText = base.concat(place).join(";");
+  el.style.cssText = base.concat(place, [`--kind:${accent}`]).join(";");
   const text = (tag, value, css) => {
     const node = document.createElement(tag);
     node.textContent = value == null ? "" : String(value);
@@ -8114,6 +8115,7 @@ window.nuvioShowAlongCard = card => {
   }
   if (!card || typeof card !== "object") return;
   const el = document.createElement("div");
+  el.className = "along-card"; // fork:fanart-look
   const home = alongHome();
   const place = home ? alongHomePlace() : null;
   el.style.cssText = home ? [
@@ -8162,6 +8164,7 @@ const renderAlongPanel = () => {
   }
   if (!alongPanelEl) {
     alongPanelEl = document.createElement("div");
+    alongPanelEl.className = "along-panel"; // fork:fanart-look
     alongPanelEl.style.cssText = [
       "position:fixed", "right:56px", "top:50%", "width:420px", "transform:translateX(24px)", "margin-top:-260px",
       "height:520px", "overflow:hidden", "z-index:7", "pointer-events:none", "color:#fff", "box-sizing:border-box",
@@ -8284,6 +8287,7 @@ window.nuvioShowChoice = (title, line, options, focused, timeoutMs) => {
   if (!labels.length) return;
   let at = Math.min(Math.max(Number(focused) || 0, 0), labels.length - 1);
   const el = document.createElement("div");
+  el.className = "choice-card"; // fork:fanart-look - fanart.css draws it in that layout
   el.style.cssText = [
     // fork:live-tv-brakes - three answers get a wider card, so every button keeps one line.
     "position:fixed", "left:50%", "top:50%",
@@ -8313,6 +8317,7 @@ window.nuvioShowChoice = (title, line, options, focused, timeoutMs) => {
   const paint = () => buttons.forEach((b, index) => {
     b.style.background = index === at ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.08)";
     b.style.color = index === at ? "#101014" : "#fff";
+    b.classList.toggle("on", index === at);
   });
   paint();
   el.appendChild(head);

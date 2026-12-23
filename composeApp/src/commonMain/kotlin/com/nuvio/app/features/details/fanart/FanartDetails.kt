@@ -122,10 +122,15 @@ internal interface DetailActions {
     fun act(action: FanartAction)
     fun playEpisode(season: Int, episode: Int)
     fun episodeMenu(season: Int, episode: Int): List<MusicMenuItem>
+    fun seasonMenu(season: Int): List<MusicMenuItem>
+    /** What can be done with the title itself. */
+    fun titleMenu(): List<MusicMenuItem>
     fun openTitle(place: DetailPlace, index: Int)
     fun playTrailer(index: Int)
     /** The person behind a line of the facts, or null. */
     fun personOf(fact: Int): DetailPerson?
+    /** A line of the facts with no person behind it: a studio, an award. */
+    fun openFact(fact: Int)
     fun lookUp(person: DetailPerson)
     fun openWork(index: Int)
     fun retry()
@@ -143,6 +148,8 @@ internal class FanartDetailsState(first: DetailPlace? = DetailPlace.Page) {
     val at = mutableStateMapOf<String, Int>()
     var action by mutableIntStateOf(0)
     var menuAt by mutableIntStateOf(0)
+    /** The line of the menu that asked "sure?" and waits for a second OK. */
+    var asked by mutableIntStateOf(-1)
     var person by mutableStateOf<DetailPerson?>(null)
     /** The faces shown beside a person who is not in the cast are only their own. */
     var fromCast by mutableStateOf(true)
@@ -230,10 +237,15 @@ internal fun FanartDetails(
     val index = FanartRules.clamp(state.at[slot] ?: first, lines.size)
     val line = lines.getOrNull(index)
 
-    // ---- The menu of an episode. ----
-    val menu: List<MusicMenuItem> = if (menuOpen && under == DetailPlace.Episodes) actions.episodeMenu(season, index) else emptyList()
+    // ---- The menu: of the episode or the season in focus, or of the title itself. ----
+    val menu: List<MusicMenuItem> = if (!menuOpen) emptyList() else when (FanartDetailsRules.menuOf(under)) {
+        DetailMenu.Episode -> actions.episodeMenu(season, index)
+        DetailMenu.Season -> actions.seasonMenu(index)
+        DetailMenu.Title -> actions.titleMenu()
+        null -> emptyList()
+    }
     val menuIndex = FanartRules.clamp(state.menuAt, menu.size)
-    val menuLines = menu.map { DetailLine(it.title, it.title, it.fact) }
+    val menuLines = menu.mapIndexed { i, it -> DetailLine(it.title, it.title, if (i == state.asked) it.sure else it.fact) }
 
     // ---- The picture. ----
     val faces = !menuOpen && (under == DetailPlace.Cast || under == DetailPlace.Person)
@@ -292,16 +304,37 @@ internal fun FanartDetails(
         state.into(DetailPlace.Person)
     }
     fun openPlaces() { home?.let { state.into(it) } }
+    val holds = !menuOpen && when (FanartDetailsRules.menuOf(under)) {
+        null -> false
+        DetailMenu.Title -> model.page != null && model.error == null
+        else -> lines.isNotEmpty()
+    }
+    fun hold(i: Int = index) {
+        if (!holds) return
+        if (lines.isNotEmpty()) set(i)
+        state.menuAt = 0
+        state.asked = -1
+        state.into(DetailPlace.Menu)
+    }
+    fun menuTo(to: Int) {
+        state.menuAt = to
+        state.asked = -1
+    }
     fun press(i: Int) {
         when (val a = model.actions.getOrNull(i)?.first) {
             null -> Unit
             FanartAction.Details -> openPlaces()
+            FanartAction.More -> hold()
             else -> act.act(a)
         }
     }
     fun enter() {
         when {
             menuOpen -> menu.getOrNull(menuIndex)?.let { chosen ->
+                if (chosen.sure != null && state.asked != menuIndex) {
+                    state.asked = menuIndex
+                    return
+                }
                 if (!chosen.stays) state.back()
                 chosen.run()
             }
@@ -313,20 +346,14 @@ internal fun FanartDetails(
             under == DetailPlace.Cast -> model.cast.getOrNull(index)?.let { openPerson(it, true) }
             under == DetailPlace.Collection || under == DetailPlace.Like -> act.openTitle(under, index)
             under == DetailPlace.Trailers -> act.playTrailer(index)
-            under == DetailPlace.Facts -> act.personOf(index)?.let { openPerson(it, false) }
+            under == DetailPlace.Facts -> act.personOf(index)?.let { openPerson(it, false) } ?: act.openFact(index)
             under == DetailPlace.Person -> act.openWork(index)
         }
-    }
-    fun hold(i: Int = index) {
-        if (menuOpen || under != DetailPlace.Episodes || lines.isEmpty()) return
-        set(i)
-        state.menuAt = 0
-        state.into(DetailPlace.Menu)
     }
     fun goTo(to: DetailPlace) { if (to != under) state.beside(to) }
     fun arrows(dx: Int, dy: Int, repeat: Boolean) {
         when {
-            menuOpen -> if (dy != 0 && menu.isNotEmpty()) state.menuAt = if (repeat) FanartRules.clamp(menuIndex + dy, menu.size) else FanartRules.wrap(menuIndex + dy, menu.size) else if (dx < 0 && !repeat) state.back()
+            menuOpen -> if (dy != 0 && menu.isNotEmpty()) menuTo(if (repeat) FanartRules.clamp(menuIndex + dy, menu.size) else FanartRules.wrap(menuIndex + dy, menu.size)) else if (dx < 0 && !repeat) state.back()
             under == DetailPlace.Page -> if (dx != 0) { if (model.actions.isNotEmpty()) state.action = FanartRules.wrap(state.action + dx, model.actions.size) } else if (dy > 0 && !repeat) openPlaces()
             dy != 0 -> moveBy(dy, repeat)
             // A held key never changes the place.
@@ -383,12 +410,12 @@ internal fun FanartDetails(
                     // The OK that opened the page is still down when it opens: only a press that began here counts.
                     if (!repeat) enterAt = at
                     held = false
-                } else if (!held && at - enterAt >= FanartMotion.HOLD_MS && !menuOpen) {
+                } else if (!held && at - enterAt >= FanartMotion.HOLD_MS && holds) {
                     held = true
                     hold()
                 }
             } else if (enterAt != 0L) {
-                val long = at - enterAt >= FanartMotion.HOLD_MS && under == DetailPlace.Episodes && !menuOpen
+                val long = at - enterAt >= FanartMotion.HOLD_MS && holds
                 enterAt = 0L
                 if (!held) if (long) hold() else enter()
             }
@@ -433,7 +460,7 @@ internal fun FanartDetails(
         animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS), label = label).value
     val facesAlpha = fade(faces, "detailFaces")
     val wordsAlpha = fade(!idle, "detailWords")
-    val listed = under != null && under != DetailPlace.Page && under != DetailPlace.Person
+    val listed = menuOpen || under != null && under != DetailPlace.Page && under != DetailPlace.Person
     val tabsAlpha = fade(listed && !idle, "detailTabs")
     val numberAlpha = fade(!idle && !menuOpen && (under == DetailPlace.Seasons || under == DetailPlace.Episodes), "detailNumber")
     val scoresAlpha = fade(!idle && under == DetailPlace.Facts, "detailScores")
@@ -471,7 +498,7 @@ internal fun FanartDetails(
                 if (abs(wheel) < 1f) return@onPointerEvent
                 val by = if (wheel > 0) 1 else -1
                 wheel = 0f
-                if (menuOpen) state.menuAt = FanartRules.clamp(menuIndex + by, menu.size) else if (under != DetailPlace.Page) moveBy(by, true)
+                if (menuOpen) menuTo(FanartRules.clamp(menuIndex + by, menu.size)) else if (under != DetailPlace.Page) moveBy(by, true)
             },
     ) {
         val density = LocalDensity.current
@@ -563,7 +590,7 @@ internal fun FanartDetails(
                     }
                 }
                 if (tabsAlpha > 0f) {
-                    val names = if (menuOpen) listOf(line?.title.orEmpty()) else places.map { p ->
+                    val names = if (menuOpen) listOf((if (FanartDetailsRules.menuOf(under) == DetailMenu.Title) model.page?.title else line?.title).orEmpty()) else places.map { p ->
                         when (p) {
                             DetailPlace.Episodes -> open?.label ?: p.label
                             else -> p.label

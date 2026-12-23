@@ -111,6 +111,7 @@ fun ProfileSwitcherTab(
     var showPopup by remember { mutableStateOf(false) }
     // Keep popup composed while exit animation plays
     var popupVisible by remember { mutableStateOf(false) }
+    var lockedProfile by remember { mutableStateOf<NuvioProfile?>(null) } // fork:fanart-look
     var pinProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var dragTargetProfileIndex by remember { mutableStateOf<Int?>(null) }
     var triggerCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -253,8 +254,37 @@ fun ProfileSwitcherTab(
             )
         }
 
+        // fork:fanart-look - the profiles as the look's menu; a locked one asks for its PIN in the look's dialog.
+        val fanart = com.nuvio.app.core.ui.fanartMenusOn()
+        if (fanart && showPopup && profiles.isNotEmpty()) {
+            val add = stringResource(Res.string.compose_profile_add_profile)
+            com.nuvio.app.core.ui.FanartMenu(
+                title = "Who is watching?",
+                actions = profiles.map { profile ->
+                    val here = profile.profileIndex == activeProfile?.profileIndex
+                    com.nuvio.app.core.ui.PosterZoomOverlayAction(
+                        Icons.Rounded.Person,
+                        profile.name + if (here) ", now" else if (profile.pinEnabled) ", locked" else "",
+                        onSelected = { if (profile.pinEnabled) lockedProfile = profile else onProfileSelected(profile) },
+                    )
+                } + if (profiles.size < 4) listOf(com.nuvio.app.core.ui.PosterZoomOverlayAction(Icons.Rounded.Add, add, onSelected = onAddProfileRequested)) else emptyList(),
+                onDismiss = { showPopup = false },
+            )
+        }
+        lockedProfile?.let { profile ->
+            PinEntryDialog(
+                profileName = profile.name,
+                onVerify = { pin -> ProfileRepository.verifyPin(profile.profileIndex, pin) },
+                onDismiss = { lockedProfile = null },
+                onVerified = {
+                    lockedProfile = null
+                    onProfileSelected(profile)
+                },
+            )
+        }
+
         // Floating profile popup (stays composed during exit animation)
-        if (popupVisible && profiles.isNotEmpty()) {
+        if (!fanart && popupVisible && profiles.isNotEmpty()) {
             Popup(
                 alignment = Alignment.BottomCenter,
                 offset = IntOffset(0, with(density) { -NuvioTokens.Space.s64.roundToPx() }),

@@ -99,8 +99,10 @@ layout (`DesktopHudLayout.Fanart`), so the other layouts stay.
 Seasons and episodes as the list with the episode's still as the art; cast, trailers and more like this as strips;
 Sources as the list with quality, size and language as facts.
 
-`features/details/fanart/` and `features/streams/fanart/`. Still to find a place before phase 10: marking a film watched, a
-random episode, badges, the recap, companies.
+`features/details/fanart/` and `features/streams/fanart/`. Marking watched, a random
+episode, the recap, awards and companies came on 23 Dec under **More** and in Facts. Still only on the old page, so to be
+decided before phase 10: giving a rating, comments, the list picker for connected services, adding to all libraries, and the
+theme tune.
 
 ## 7. What to watch
 
@@ -131,8 +133,8 @@ YouTube's lists, in the look.
 - [ ] Done
 
 1. ~~Dialogs, menus, messages and the top bar in the look.~~ Done 23 Dec 2026, not yet tried on the TV (canvas page *Menus and
-   dialogs*). Left: the player's own older panels, the profile list on the bar, and what an old menu draws itself (the
-   Library's quick menu, the drop-downs in Local Library and Discover's settings).
+   dialogs*). The last parts (the player's
+   older panels and cards, the profiles, the Library's quick menu, the drop-downs) followed the same day.
 2. Remove what the new look replaced from Settings (New look, Shelf home, Home look everywhere, Shelf home look, accent
    and font pickers). The new look is then always on (`fanartLookOn()` returns true).
 3. A screenshot of every screen goes through the Spyder Forge review against `DESIGN.md`; fix, then review again.

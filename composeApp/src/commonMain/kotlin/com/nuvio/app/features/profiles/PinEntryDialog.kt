@@ -11,6 +11,9 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +50,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioDialogSurface
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
@@ -217,6 +221,8 @@ private fun PinKeypad(
         listOf("", "0", "⌫"),
     )
 
+    // fork:fanart-look - the keys are only their digits, very thin, and heavy where the keys or the mouse are.
+    val fanart = com.nuvio.app.core.ui.fanartMenusOn()
     Column(
         modifier = Modifier.pinKeyInput(onDigit, onBackspace),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -227,6 +233,10 @@ private fun PinKeypad(
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             ) {
                 row.forEach { key ->
+                    if (fanart && key.isNotEmpty()) {
+                        FanartPinKey(key) { if (key == "⌫") onBackspace() else onDigit(key) }
+                        return@forEach
+                    }
                     when (key) {
                         "" -> Spacer(modifier = Modifier.size(64.dp))
                         "⌫" -> {
@@ -267,5 +277,24 @@ private fun PinKeypad(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FanartPinKey(key: String, onClick: () -> Unit) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val hovered by source.collectIsHoveredAsState()
+    Box(
+        Modifier.size(64.dp).hoverable(source).clickable(source, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (key == "⌫") "←" else key,
+            color = if (key == "⌫") com.nuvio.app.features.home.fanart.FanartInk.Accent else com.nuvio.app.features.home.fanart.FanartInk.Light,
+            fontSize = 40.sp,
+            fontFamily = com.nuvio.app.features.home.fanart.fanartFontFamily(),
+            fontWeight = if (focused || hovered) FontWeight.Black else FontWeight.ExtraLight,
+        )
     }
 }

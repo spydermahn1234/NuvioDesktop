@@ -38,6 +38,20 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] New look: fan-art off brings back the Shelf home as it was
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## New look: More for a title, and the last panels (Dec 23)
+
+- [ ] (must) A film's page, More, Watched: the page then says Watched; do it again to take it back
+- [ ] (must) A series, hold OK on its page or on Cast, Any episode: an episode plays, by chance
+- [ ] The story so far (AI recap on in Settings): it tells the story up to your next episode and gives nothing away after it
+- [ ] A series, More, All watched: the first OK only asks "sure?"; moving away forgets the question
+- [ ] Hold OK on a season: Watched marks that season only
+- [ ] Facts: awards are there on a well-known film, and OK on a studio opens its titles
+- [ ] (must) In a film: More, Everything else opens the player menu in the new look, and the keys reach all of it
+- [ ] In a film: Subtitles, Look, Everything else: change the size and the colour, Back returns to the film
+- [ ] In a film: Picture, Your own colour: Left and Right change it while the film is in sight
+- [ ] Hold the mouse on the profile picture at the end of the bar: the profiles are a list; a locked one asks for its PIN
+- [ ] Right-click Library in the bar: a list with Local library and its settings
+
 ## New look: Menus, dialogs and the top bar (Dec 23)
 
 - [ ] (must) Hold OK on a title you are watching: what you can do is a list over the dark, OK does it, Back leaves

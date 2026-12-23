@@ -531,6 +531,8 @@ internal fun FanartHome(
             if (titled) add(FanartAction.Details)
             if (titled && actions.trailer != null) add(FanartAction.Trailer)
             if (titled && actions.addToList != null) add(FanartAction.Keep)
+            // What holding OK gives, as a word: watched, a playlist, the sources.
+            if (card is ShelfCard.Meta && onPosterLongClick != null || card is ShelfCard.Progress && onContinueWatchingLongPress != null) add(FanartAction.More)
         }
     }
     val actionIndex = FanartRules.wrap(action, pageActions.size)
@@ -544,6 +546,7 @@ internal fun FanartHome(
         FanartAction.Trailer -> "Trailer"
         FanartAction.Details -> "Details"
         FanartAction.Keep -> if (card != null && actions.inList(card)) "In your library" else "Add to library"
+        FanartAction.More -> "More"
         null -> ""
     }
     fun openPage() {
@@ -574,6 +577,7 @@ internal fun FanartHome(
             FanartAction.Trailer -> actions.trailer?.invoke(of)
             FanartAction.Details -> openDetails(of)
             FanartAction.Keep -> actions.addToList?.invoke(of)
+            FanartAction.More -> longPress(of)
             null -> Unit
         }
     }

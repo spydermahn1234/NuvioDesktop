@@ -114,4 +114,104 @@
 /* The old controls under it. The panels it borrows, the menu, the cards and the error stay. */
 .player.fanart-hud :is(.top-gradient, .bottom-gradient, .metadata, .header-actions, .player-clock, .center-controls, .progress, .episode-notch, .source-notch, .pause-metadata-overlay, #skipPrompt, #nextEpisodeCard, .playback-info) { display: none !important; }
 .player.fanart-hud .preset-pill { left: auto; right: 3.125vw; top: 13vh; transform: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: #EBEDEE; font-family: "Nuvio Inter", Inter, sans-serif; text-shadow: 0 0 10px rgba(0, 0, 0, .8); }
+/* ---- The panels, menus and cards of before, drawn in the look. They keep their own keys and contents: only what they
+   look like changes. A panel is flat black from the left edge to a leaning pink line, so half of the film stays in sight.
+   What the keys are on turns heavy behind a pink slash; nothing has a box, a ring or a round corner. ---- */
+html.fanart { --ink: #EBEDEE; --pink: #FF5174; --fan-font: "Nuvio Inter", Inter, "Segoe UI", sans-serif; --z: var(--fan-zoom, 1); }
+.fanart .player.fanart-look :is(.modal-layer, .context-menu, .grade-panel) :is(*, *::before, *::after) { border-radius: 0; font-family: var(--fan-font); text-shadow: none; }
+.fanart .player.fanart-look .modal-layer { background: rgba(0, 0, 0, .3); }
+.fanart .player.fanart-look :is(.modal-layer, .context-menu, .grade-panel) .kbd-nav-focus:not(.swatch) { outline: none !important; background: none !important; color: #fff !important; font-weight: 900 !important; box-shadow: none !important; }
+
+.fanart .player.fanart-look .modal-layer.dock-modal .dock-frame { left: 0 !important; right: auto !important; top: 0 !important; bottom: 0 !important; height: 100% !important; transform: none !important; }
+.fanart .player.fanart-look .modal-layer.dock-modal .dock-frame::before,
+.fanart .player.fanart-look .modal-layer.dock-modal .dock-frame::after { content: ""; position: absolute; top: 0; bottom: 0; transform: skewX(-6deg); }
+.fanart .player.fanart-look .modal-layer.dock-modal .dock-frame::before { left: -10vw; right: 0; background: #000; }
+.fanart .player.fanart-look .modal-layer.dock-modal .dock-frame::after { right: calc(var(--z) * -12px); width: calc(var(--z) * 12px); background: var(--pink); }
+.fanart .player.fanart-look .modal-layer.dock-modal .track-panel.dock-panel { position: relative; z-index: 1; display: block !important; width: calc(var(--z) * 1080px) !important; height: 100% !important; max-height: none !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; clip-path: none !important; transform: none !important; overflow: visible; color: var(--ink); }
+.fanart .player.fanart-look :is(.dock-rail, .dock-resize) { display: none; }
+.fanart .player.fanart-look .dock-body { zoom: calc(var(--z) * 1.65); height: 100%; padding: 34px 80px 30px 36px; }
+.fanart .player.fanart-look .modal-layer:not(.dock-modal) .track-panel { zoom: calc(var(--z) * 1.65); width: 620px; max-width: none; height: auto; max-height: 90%; padding: 34px 40px 30px; border: 0 !important; border-radius: 0 !important; background: #000 !important; box-shadow: none !important; color: var(--ink); }
+.fanart .player.fanart-look #subtitleHexModal, .fanart .player.fanart-look #p2pConsentModal { background: rgba(0, 0, 0, .7); }
+
+.fanart .player.fanart-look .modal-layer .track-header-row { padding: 0; margin: 0 0 22px; border: 0; background: none; min-height: 0; align-items: baseline; }
+.fanart .player.fanart-look .modal-layer :is(.track-title, .track-header) { padding: 0; border: 0; background: none; color: #fff !important; font-size: 44px !important; line-height: 1.05 !important; font-weight: 900 !important; letter-spacing: -.035em !important; text-transform: none; }
+.fanart .player.fanart-look .modal-layer .track-header { margin: 0 0 18px; }
+.fanart .player.fanart-look .modal-layer :is(.style-label, .style-value, .party-text, .consent-body, .stream-info-body, .track-empty, .submit-status) { color: var(--ink); font-size: 18px; line-height: 1.35; font-weight: 300; }
+.fanart .player.fanart-look .modal-layer .party-text.strong { font-size: 24px; font-weight: 600; }
+.fanart .player.fanart-look .modal-layer .form-label { color: var(--ink); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: lowercase; }
+.fanart .player.fanart-look .modal-layer .form-label::first-letter { text-transform: uppercase; }
+.fanart .player.fanart-look .modal-layer .style-group { border-color: rgba(255, 255, 255, .22); }
+.fanart .player.fanart-look .modal-layer .style-row { border: 0; background: none; box-shadow: none; }
+
+/* A button is a word. Its slash keeps its place, so nothing moves when the keys arrive. */
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) :is(.panel-button, .segment-button, .capture-button, .subtitle-tab, .party-tab, .round-step, .grade-close, .style-reset, .icon-button) { border: 0; background: none; box-shadow: none; backdrop-filter: none; color: var(--ink); font-size: 18px; font-weight: 300; text-transform: none; letter-spacing: 0; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) :is(.panel-button, .segment-button, .capture-button, .party-tab) { position: relative; padding-left: 16px; padding-right: 6px; text-align: left; justify-content: flex-start; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) :is(.panel-button, .segment-button, .capture-button, .party-tab)::before { content: "/"; position: absolute; left: 2px; color: var(--pink); font-weight: 600; opacity: 0; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) :is(.panel-button, .segment-button, .capture-button, .party-tab):is(.kbd-nav-focus, :hover)::before { opacity: 1; }
+.fanart .player.fanart-look .modal-layer :is(.segment-button.selected, .party-tab.selected, .panel-button.primary) { color: #fff; font-weight: 600; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) button:hover:not(:disabled) { background: none; box-shadow: none; color: #fff; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) button:disabled { opacity: .4; }
+.fanart .player.fanart-look .modal-layer .modal-actions { display: flex; justify-content: flex-start; gap: 34px; margin-top: 26px; }
+.fanart .player.fanart-look .modal-layer .modal-actions .panel-button { flex: none; width: auto; font-size: 26px; }
+.fanart .player.fanart-look .modal-layer .segment-row { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.fanart .player.fanart-look .modal-layer .segment-button { flex: none; width: auto; font-size: 24px; }
+.fanart .player.fanart-look .modal-layer .segment-button.selected { font-weight: 900; }
+
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) .stepper { border: 0 !important; background: none !important; box-shadow: none !important; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) .style-row { position: relative; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) .style-row:has(.kbd-nav-focus) > .style-label { color: #fff; font-weight: 900; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) .style-row:has(.kbd-nav-focus)::before { content: "/"; position: absolute; left: -13px; color: var(--pink); font-size: 18px; font-weight: 600; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) .stepper-value { color: #fff; font-size: 18px; font-weight: 600; }
+.fanart .player.fanart-look :is(.modal-layer, .grade-panel) .round-step.kbd-nav-focus { color: var(--pink) !important; }
+.fanart .player.fanart-look .modal-layer :is(.style-dropdown, .style-select, .style-dropdown-menu) { border: 0 !important; border-radius: 0; background: #000 !important; box-shadow: none !important; color: #fff; font-size: 18px; font-weight: 300; }
+.fanart .player.fanart-look .modal-layer .style-dropdown-menu { box-shadow: inset 0 2px 0 var(--ink); }
+.fanart .player.fanart-look .modal-layer .style-dropdown-item { background: none; color: var(--ink); font-size: 17px; }
+.fanart .player.fanart-look .modal-layer :is(input[type="text"], input[type="number"], input:not([type]), textarea) { border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; box-shadow: none; color: #fff; padding-left: 0; font-size: 30px; font-weight: 200; }
+.fanart .player.fanart-look .modal-layer :is(input[type="text"], input[type="number"], input:not([type]), textarea):is(:focus, .kbd-nav-focus) { border-bottom: 4px solid var(--pink); margin-bottom: -2px; }
+.fanart .player.fanart-look .modal-layer .style-switch { border: 0 !important; background: rgba(255, 255, 255, .3) !important; box-shadow: none !important; }
+.fanart .player.fanart-look .modal-layer .style-switch:is(.on, .is-on, .selected, [aria-checked="true"], [aria-pressed="true"]) { background: var(--pink) !important; }
+.fanart .player.fanart-look .modal-layer .swatch.kbd-nav-focus { background-color: var(--swatch) !important; }
+.fanart .player.fanart-look .modal-layer :is(.style-switch, .swatch).kbd-nav-focus { outline: 3px solid var(--ink) !important; outline-offset: 4px; }
+
+.fanart .player.fanart-look .grade-panel { zoom: calc(var(--z) * 1.65); right: 36px; width: 400px; padding: 26px 30px; gap: 14px; border: 0; border-radius: 0; background: #000; box-shadow: inset 7px 0 0 var(--pink); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.fanart .player.fanart-look .grade-panel .grade-title { font-size: 34px; font-weight: 900; letter-spacing: -.035em; }
+.fanart .player.fanart-look .grade-panel :is(.style-label, .grade-note) { color: var(--ink); font-size: 18px; font-weight: 300; }
+.fanart .player.fanart-look .grade-panel .grade-note { font-size: 15px; }
+
+/* The player menu, by the keys and by the mouse. */
+.fanart .player.fanart-look :is(.context-menu, .context-menu-submenu) { border: 0 !important; border-radius: 0 !important; background: #000 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; color: var(--ink); font-weight: 300; }
+.fanart .player.fanart-look .context-menu-item { border: 0; background: none; box-shadow: none; color: var(--ink); font-weight: 300; }
+.fanart .player.fanart-look .context-menu-item:is(:hover, :focus-visible, .kbd-nav-focus), .fanart .player.fanart-look .context-menu-group.is-open > .context-menu-item { background: none !important; box-shadow: none !important; color: #fff; font-weight: 900; }
+.fanart .player.fanart-look .context-menu-item :is(.context-menu-label, .context-menu-quick-name) { font-weight: inherit; }
+.fanart .player.fanart-look .context-menu-item.is-active { color: #fff; font-weight: 600; }
+.fanart .player.fanart-look .context-menu-item :is(.context-menu-state, .context-menu-value) { background: none; border: 0; color: var(--pink); font-weight: 600; }
+.fanart .player.fanart-look .context-menu-item .context-menu-arrow { color: var(--pink); }
+.fanart .player.fanart-look.tv-menus .context-menu { padding: calc(var(--z) * 44px) calc(var(--z) * 52px); }
+.fanart .player.fanart-look.tv-menus .context-menu-item { position: relative; min-height: 0; padding: calc(var(--z) * 9px) calc(var(--z) * 24px); }
+.fanart .player.fanart-look.tv-menus .context-menu-item .context-menu-label { text-align: left !important; font-size: calc(var(--z) * 36px); line-height: 1.25; }
+.fanart .player.fanart-look.tv-menus .context-menu-item:is(.kbd-nav-focus, :hover)::before { content: "/"; position: absolute; left: 0; color: var(--pink); font-weight: 600; font-size: calc(var(--z) * 36px); line-height: 1.25; }
+.fanart .player.fanart-look.tv-menus .context-menu-quick { border-color: rgba(255, 255, 255, .22); }
+.fanart .player.fanart-look.tv-menus .context-menu-quick-title { text-transform: none; letter-spacing: 0; text-align: left; padding-left: calc(var(--z) * 24px); color: var(--ink); font-size: calc(var(--z) * 26px); }
+.fanart .player.fanart-look.tv-menus .context-menu-quick-tile { align-items: flex-start; text-align: left; }
+.fanart .player.fanart-look.tv-menus .context-menu-quick-tile::before { font-size: calc(var(--z) * 28px) !important; }
+.fanart .player.fanart-look.tv-menus .context-menu-quick-name { font-size: calc(var(--z) * 28px); line-height: 1.25; }
+.fanart .player.fanart-look.tv-menus .context-menu-quick-value { font-size: calc(var(--z) * 24px); color: var(--pink); }
+
+/* Cards that come by themselves: a question, a score, the companion. */
+.fanart :is(.choice-card, .score-card, .along-card, .along-panel) { font-family: var(--fan-font) !important; border-radius: 0 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
+.fanart .choice-card { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; margin: 0 !important; padding: calc(var(--z) * 64px) calc(var(--z) * 60px) calc(var(--z) * 72px) !important; border: 0 !important; background: rgba(0, 0, 0, .86) !important; text-align: left !important; color: var(--ink) !important; }
+.fanart .choice-card > div:nth-child(1) { font-size: calc(var(--z) * 96px) !important; line-height: 1; font-weight: 900 !important; letter-spacing: -.04em; color: #fff; }
+.fanart .choice-card > div:nth-child(2) { margin-top: calc(var(--z) * 18px) !important; font-size: calc(var(--z) * 38px) !important; font-weight: 300; color: var(--ink) !important; }
+.fanart .choice-card > div:nth-child(3) { margin-top: calc(var(--z) * 48px) !important; gap: calc(var(--z) * 56px) !important; justify-content: flex-start !important; }
+.fanart .choice-card > div:nth-child(3) > div { position: relative; flex: none !important; padding: 0 0 0 calc(var(--z) * 34px) !important; border: 0 !important; background: none !important; color: var(--ink) !important; font-size: calc(var(--z) * 54px) !important; line-height: 1.15; font-weight: 200 !important; }
+.fanart .choice-card > div:nth-child(3) > div.on { color: #fff !important; font-weight: 900 !important; letter-spacing: -.02em; }
+.fanart .choice-card > div:nth-child(3) > div.on::before { content: "/"; position: absolute; left: 0; color: var(--pink); font-weight: 600; }
+.fanart .score-card { background: #000 !important; border: 0 !important; }
+.fanart .score-card.corner { right: 0 !important; bottom: auto !important; top: 88px !important; zoom: calc(var(--z) * 1.7); box-shadow: inset 6px 0 0 var(--kind) !important; }
+.fanart .score-card.flash { zoom: calc(var(--z) * 1.5); box-shadow: inset 9px 0 0 var(--kind) !important; }
+.fanart .score-card span { letter-spacing: 0 !important; }
+.fanart .along-card { zoom: calc(var(--z) * 1.5); top: 100px !important; right: 0 !important; width: 480px !important; padding: 20px 40px 22px 30px !important; box-shadow: inset 6px 0 0 var(--pink) !important; }
+.fanart .along-card > div:first-child { font-size: 15px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--ink) !important; }
+.fanart .along-card > div:nth-child(2):not(:last-child) { font-size: 28px !important; font-weight: 900 !important; letter-spacing: -.03em; }
+.fanart .along-card > div:last-child { font-size: 18px !important; font-weight: 300; color: var(--ink) !important; }
 @media (prefers-reduced-motion: reduce) { .fan, .fan * { transition-duration: 0ms !important; } }

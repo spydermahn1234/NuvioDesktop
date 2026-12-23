@@ -97,6 +97,7 @@ window.fanartHud = (() => {
     page.style.width = `${Math.round(width / scale)}px`;
     page.style.height = `${Math.round(height / scale)}px`;
     page.style.transform = `scale(${scale})`;
+    document.documentElement.style.setProperty("--fan-zoom", String(scale)); // the old panels, fanart.css
   };
   layout();
 
@@ -856,6 +857,7 @@ window.fanartHud = (() => {
     const ready = usable();
     on(root, "fanart-hud", Boolean(state.fanartHudEnabled) && (ready || isOpeningOverlayActive() || state.isLocked));
     on(root, "fanart-look", Boolean(state.fanartHudEnabled));
+    on(document.documentElement, "fanart", Boolean(state.fanartHudEnabled)); // the cards beside the player
     enabled = ready;
     // The key navigation of a panel that was borrowed: it ends with the panel.
     old = oldOpen();

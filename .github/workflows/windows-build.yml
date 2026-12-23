@@ -116,6 +116,7 @@ jobs:
           --tests "com.nuvio.app.features.home.LiveTvHomeRowTest"
           --tests "com.nuvio.app.features.home.shelves.*"
           --tests "com.nuvio.app.features.home.fanart.*"
+          --tests "com.nuvio.app.features.details.fanart.*"
           --tests "com.nuvio.app.features.search.fanart.*"
           --tests "com.nuvio.app.features.settings.FanartSettings*"
           --tests "com.nuvio.app.core.ui.FanartDialogs*"
