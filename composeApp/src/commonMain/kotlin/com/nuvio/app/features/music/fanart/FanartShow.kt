@@ -66,6 +66,7 @@ private const val UNSUNG_FRONT = 0.36f
 private const val SLASH_LEAN = 0.2926f
 private const val PAGE = 1920f
 private const val CUT_WAIT_MS = 1_900L
+private const val CUT_READY_MS = 1_000L
 private const val STEP_MS = 140
 private const val BAR_TOP = 150f
 private const val BAR_FOOT = 906f
@@ -92,8 +93,10 @@ internal fun rememberShowCutout(url: String?): ShowCutout {
         val since = System.currentTimeMillis()
         launch { state.words.animateTo(1f, tween(STEP_MS)) }
         if (state.alpha.value > 0f) state.alpha.animateTo(0f, tween(FanartMotion.FADE_MS))
+        // Known beforehand, they come as soon as the picture has faded in.
+        val wait = if (url != null && StageCutouts.ready(url)) CUT_READY_MS else CUT_WAIT_MS
         val found = url?.let { StageCutouts.of(context, it) }
-        if (found != null) delay(CUT_WAIT_MS - (System.currentTimeMillis() - since))
+        if (found != null) delay(wait - (System.currentTimeMillis() - since))
         if (found !== state.cut) {
             state.words.animateTo(0f, tween(STEP_MS))
             state.cut = found
@@ -133,7 +136,7 @@ internal fun FanartShow(
         ready.getOrPut(i) {
             val laid = s.words.map { measurer.measure(it.text, heavy, softWrap = false, maxLines = 1) }
             val firsts = s.words.mapIndexed { n, w -> if (w.text.isEmpty()) 0f else laid[n].getBoundingBox(0).width / SET }
-            val cells = FanartShowRules.poster(laid.map { it.size.width / SET }, firsts, cut?.let { singer(it, high) })
+            val cells = FanartShowRules.poster(laid.map { it.size.width / SET }, firsts, cut?.let { singer(it, high) }, s.words.map { FanartShowRules.hasTail(it.text) })
             ShowScene(
                 s,
                 s.words.mapIndexed { n, w -> ShowWord(w, cells[n], laid[n]) },

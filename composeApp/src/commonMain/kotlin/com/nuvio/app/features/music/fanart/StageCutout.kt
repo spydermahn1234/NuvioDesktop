@@ -7,9 +7,13 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * fork:lyric-show - whoever is in a picture of [width] x [height]. [image]: them alone, cut out of it, clear where nobody is;
@@ -26,31 +30,49 @@ internal class StageCutout(val image: ImageBitmap?, small: FloatArray, val cols:
 /** The model that finds what a picture is of is the one that frames Home's backdrops. Null: neither somebody nor a face. Slow; not on the UI thread. */
 internal expect fun cutOut(image: Image): StageCutout?
 
-/** The last few, for the session: an artist's pictures come round again. UI coroutines only. */
+/**
+ * The last few, for the session: an artist's pictures come round again. Finding somebody takes a second or more, so it is
+ * also done before a picture is shown ([StageWarm], and the Stage for its next one). One that is being looked for goes on
+ * when whoever asked has gone, and is waited for, not started twice.
+ */
 internal object StageCutouts {
-    private const val KEPT = 4
     private const val W = 1600
     private const val H = 900
-    private val kept = LinkedHashMap<String, StageCutout?>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val kept = WarmStore<StageCutout?>(6, scope)
 
-    suspend fun of(context: PlatformContext, url: String): StageCutout? {
-        if (url in kept) return kept.remove(url).also { kept[url] = it }
-        val found = try {
-            withContext(Dispatchers.Default) {
-                val result = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(W, H).build())
-                // A picture that did not come is asked for again the next time round.
-                val image = (result as? SuccessResult)?.image ?: return@withContext null to false
-                cutOut(image) to true
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
+    suspend fun of(context: PlatformContext, url: String): StageCutout? = kept.of(url) {
+        val result = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(W, H).build())
+        // A picture that did not come is asked for again the next time round.
+        val image = (result as? SuccessResult)?.image ?: return@of null to false
+        try {
+            cutOut(image) to true
         } catch (error: Throwable) {
             null to true
         }
-        if (found.second) {
-            kept[url] = found.first
-            while (kept.size > KEPT) kept.remove(kept.keys.first())
-        }
-        return found.first
     }
+
+    /** Whether it is known who is in the picture at [url]. */
+    suspend fun ready(url: String): Boolean = kept.has(url)
+}
+
+/** The [most] last used answers. Each is made once in [scope], whoever asks and however often. */
+internal class WarmStore<T>(private val most: Int, private val scope: CoroutineScope) {
+    private val lock = Mutex()
+    private val kept = LinkedHashMap<String, Deferred<Pair<T?, Boolean>>>()
+
+    /** [make] gives the answer, and whether it is one to keep. */
+    suspend fun of(key: String, make: suspend () -> Pair<T?, Boolean>): T? {
+        val job = lock.withLock {
+            val found = kept.remove(key) ?: scope.async { runCatching { make() }.getOrElse { null to false } }
+            kept[key] = found
+            while (kept.size > most) kept.remove(kept.keys.first())
+            found
+        }
+        val (value, keep) = job.await()
+        if (!keep) lock.withLock { if (kept[key] === job) kept.remove(key) }
+        return value
+    }
+
+    suspend fun has(key: String): Boolean = lock.withLock { kept[key]?.isCompleted == true }
 }

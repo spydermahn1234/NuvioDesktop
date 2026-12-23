@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.music.home.MusicHeroInfo
 import com.nuvio.app.features.music.library.MusicLibraryRepository
+import com.nuvio.app.features.music.library.artistNameRank
 import com.nuvio.app.features.streams.epochMs
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
@@ -580,6 +581,27 @@ object ArtistFanartRepository {
         val found = MusicHeroInfo.artist(artist) ?: return if (MusicHeroInfo.hasAnswer(artist)) ArtistPictures(emptyList()) else null
         return ArtistPictures((found.fanarts + listOfNotNull(found.fanart)).distinct(), found.thumb)
     }
+
+    /**
+     * fork:more-pictures - what there is of [artist] beside TheAudioDB: fanart.tv's (with a key), then the large picture of
+     * their page on YouTube Music, whose id is [browseId] when it is known. That one comes last: it is nearly always there and
+     * sharp, but for a few names it is of somebody else (The Blues Brothers' is of James Brown).
+     */
+    internal suspend fun more(artist: String, browseId: String? = null, catalog: MusicCatalog = defaultMusicCatalog()): List<String> {
+        if (artist.isBlank()) return emptyList()
+        val id = browseId?.takeIf { it.startsWith("UC") }
+            ?: catalog.searchArtists(artist).mapNotNull { hit -> artistNameRank(hit.name, null, artist)?.let { it to hit.browseId } }.minByOrNull { it.first }?.second
+        return (MusicHeroInfo.fanartOf(artist) + listOfNotNull(id?.let { catalog.artist(it) }?.thumbnailUrl?.let(::widePicture))).distinct()
+    }
+
+    /** YouTube Music's picture [url] as large as the page; null for a square one, which is a small portrait or a cover. */
+    internal fun widePicture(url: String): String? {
+        val (w, h) = YT_SIZE.find(url)?.destructured ?: return null
+        if (w.toInt() < h.toInt() * 1.5f) return null
+        return url.substring(0, YT_SIZE.find(url)!!.range.first) + "=w2560-h1440-p-l90-rj"
+    }
+
+    private val YT_SIZE = Regex("""=w(\d+)-h(\d+).*$""")
 
     suspend fun forArtist(artist: String): List<String> = lookup(artist)?.wide.orEmpty()
 }

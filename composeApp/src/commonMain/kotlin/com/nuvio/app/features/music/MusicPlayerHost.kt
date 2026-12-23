@@ -185,6 +185,7 @@ fun MusicPlayerHost(
         return
     }
     lastActive[0] = state
+    if (!hidden) com.nuvio.app.features.music.fanart.StageWarm(player) // fork:lyric-show
     val corner = musicBarCorner(state, slimRequested, nowPlayingOpen, barStyle)
     val docked = musicPlayerDocked(state, nowPlayingOpen, barStyle)
     val ownFoot = MusicPlayback.fanartPages.collectAsStateWithLifecycle().value > 0 || // fork:fanart-look

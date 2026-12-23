@@ -166,6 +166,9 @@ internal object MusicHeroInfo {
         return found
     }
 
+    /** fork:more-pictures - fanart.tv's background photos of the artist [name]; empty without a key. */
+    suspend fun fanartOf(name: String): List<String> = artist(name)?.musicBrainzId?.let { fanartBackgrounds(it) }.orEmpty()
+
     /** fanart.tv's background photos of the artist, when a key is set (kept per session). */
     private suspend fun fanartBackgrounds(mbid: String): List<String> = fanartArtist(mbid)?.backgrounds?.take(6).orEmpty()
 

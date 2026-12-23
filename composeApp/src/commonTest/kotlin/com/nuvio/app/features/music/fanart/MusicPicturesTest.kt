@@ -5,6 +5,8 @@ import com.nuvio.app.features.home.fanart.FanartPicture
 import com.nuvio.app.features.music.ArtistPictures
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import com.nuvio.app.features.music.ArtistFanartRepository
 import kotlinx.coroutines.runBlocking
 
 /** fork:artist-names - an artist's picture when the look-up fails, finds nothing, or finds a picture that does not load. */
@@ -34,5 +36,12 @@ class MusicPicturesTest {
     @Test
     fun aPictureThatDoesNotLoadIsPassedOver() {
         assertEquals(listOf(FanartPicture("second")), shown("cover", setOf("first"), ArtistPictures(listOf("first", "second"))).first)
+    }
+
+    @Test
+    fun youTubeMusicsWidePictureIsTakenAndItsSquareOneIsNot() {
+        assertEquals("https://yt3.googleusercontent.com/abc=w2560-h1440-p-l90-rj", ArtistFanartRepository.widePicture("https://yt3.googleusercontent.com/abc=w2880-h1200-p-l90-rj"))
+        assertNull(ArtistFanartRepository.widePicture("https://yt3.googleusercontent.com/abc=w544-h544-l90-rj"))
+        assertNull(ArtistFanartRepository.widePicture("https://yt3.googleusercontent.com/abc=s900"))
     }
 }

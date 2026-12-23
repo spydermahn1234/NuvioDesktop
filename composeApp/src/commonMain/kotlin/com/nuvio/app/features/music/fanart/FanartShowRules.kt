@@ -147,6 +147,11 @@ internal object FanartShowRules {
     private const val FOOT = 0.2f
     /** Between two words, in sizes. */
     const val GAP = 0.2f
+    /** How far a g or a y goes under its line, with a little room. */
+    private const val TAIL = 0.235f
+
+    /** Whether [text] goes under its line. */
+    fun hasTail(text: String): Boolean = text.any { it in "gjpqyQ" }
     private const val ROWS = 5
 
     /** Where a word stands: its left edge, its baseline and its size, and whether it is in [front] of the singer or behind. */
@@ -165,6 +170,9 @@ internal object FanartShowRules {
     const val HIDDEN = 0.3f
     /** Its first letter has to be seen: "eave" is not "leave". */
     const val FIRST = 0.2f
+    /** Its last letter may be hidden in part, not whole: "Mone" is not "Money". */
+    const val LAST = 0.5f
+    private const val LETTER = 0.5f
     /** A word in front may touch a face with this much of itself, and no more. */
     const val TOUCH = 0.02f
     private const val ROOM = 24f
@@ -177,25 +185,25 @@ internal object FanartShowRules {
 
     /**
      * [widths]: every word at size 1; [firsts]: its first letter. The line as large as it can be, each word in its place.
-     * With a [singer] every place is judged: a word is behind them where it can still be read, in front where it cannot, and
+     * [tails]: which words go under their line ([hasTail]). With a [singer] every place is judged: a word is behind them where it can still be read, in front where it cannot, and
      * never on a face as long as there is anywhere else, even if the words have to be smaller for it: beside a face that
      * fills the screen, over or under it, or on both sides.
      */
-    fun poster(widths: List<Float>, firsts: List<Float> = widths.map { it * 0.25f }, singer: Singer? = null): List<Cell> {
+    fun poster(widths: List<Float>, firsts: List<Float> = widths.map { it * 0.25f }, singer: Singer? = null, tails: List<Boolean> = widths.map { false }): List<Cell> {
         if (widths.isEmpty()) return emptyList()
         val page = Box(LEFT, TOP, LEFT + WIDE, TOP + HIGH)
         val tries = ArrayList<Set>()
         for (scale in if (singer == null) listOf(1f) else SCALES) for (rows in 1..minOf(ROWS, widths.size)) {
-            tries += rows(widths, rows, page, scale, singer, firsts)
+            tries += rows(widths, rows, page, scale, singer, firsts, tails)
             // And all to one side, where a line can be read down.
-            if (singer != null) for (at in listOf(0f, 1f)) tries += rows(widths, rows, page, scale, singer, firsts, listOf(at))
+            if (singer != null) for (at in listOf(0f, 1f)) tries += rows(widths, rows, page, scale, singer, firsts, tails, listOf(at))
         }
         val faces = singer?.faces.orEmpty().filter { it.shared(page) > 0f }
         if (faces.isNotEmpty()) {
             val f = Box(faces.minOf { it.left } - ROOM, faces.minOf { it.top } - ROOM, faces.maxOf { it.right } + ROOM, faces.maxOf { it.bottom } + ROOM)
             val round = listOf(page.copy(right = f.left), page.copy(left = f.right), page.copy(bottom = f.top), page.copy(top = f.bottom))
-            for (b in round) if (b.right - b.left >= 280f && b.bottom - b.top >= 120f) for (rows in 1..minOf(COLUMN_ROWS, widths.size)) tries += rows(widths, rows, b, 1f, singer, firsts)
-            if (f.left - page.left >= 220f && page.right - f.right >= 220f) for (rows in 1..minOf(SIDE_ROWS, widths.size)) bothSides(widths, rows, page, f)?.let { tries += it }
+            for (b in round) if (b.right - b.left >= 280f && b.bottom - b.top >= 120f) for (rows in 1..minOf(COLUMN_ROWS, widths.size)) tries += rows(widths, rows, b, 1f, singer, firsts, tails)
+            if (f.left - page.left >= 220f && page.right - f.right >= 220f) for (rows in 1..minOf(SIDE_ROWS, widths.size)) bothSides(widths, rows, page, f, tails)?.let { tries += it }
         }
         return tries.map { t -> judge(t, firsts, singer) }.maxBy { it.second }.first
     }
@@ -204,16 +212,17 @@ internal object FanartShowRules {
     private val ASIDE = listOf(0.5f, 0f, 1f, 0.25f, 0.75f)
 
     /** [rows] rows in [box], each as wide as it or [scale] of that, and each moved to where it is worth the most. */
-    private fun rows(widths: List<Float>, rows: Int, box: Box, scale: Float, singer: Singer?, firsts: List<Float>, asides: List<Float> = ASIDE): Set {
+    private fun rows(widths: List<Float>, rows: Int, box: Box, scale: Float, singer: Singer?, firsts: List<Float>, tails: List<Boolean>, asides: List<Float> = ASIDE): Set {
         val cut = split(widths, rows)
+        val feet = cut.map { r -> r.any { tails[it] } }
         val wide = box.right - box.left
         val high = box.bottom - box.top
         val full = cut.map { r -> minOf(LARGEST, wide / rowWidth(widths, r)) * scale }
-        val set = full.map { it * minOf(1f, high / height(full)) }
-        var y = box.top + (high - height(set)) / 2f
+        val set = full.map { it * minOf(1f, high / height(full, feet)) }
+        var y = box.top + (high - height(set, feet)) / 2f
         val cells = cut.flatMapIndexed { row, range ->
             val size = set[row]
-            y += if (row == 0) size * CAP else size * LEAD
+            y += if (row == 0) size * CAP else step(set[row - 1], size, feet[row - 1])
             val slack = wide - rowWidth(widths, range) * size
             // The middle first: the sides are only for a row that is in the way there.
             val places = if (singer == null) asides.take(1) else asides
@@ -223,18 +232,19 @@ internal object FanartShowRules {
     }
 
     /** Rows that stop at the face [f] and go on after it. */
-    private fun bothSides(widths: List<Float>, rows: Int, page: Box, f: Box): Set? {
+    private fun bothSides(widths: List<Float>, rows: Int, page: Box, f: Box, tails: List<Boolean>): Set? {
         val cut = split(widths, rows)
+        val feet = cut.map { r -> r.any { tails[it] } }
         if (cut.any { it.last == it.first }) return null
         val breaks = cut.map { r ->
             (r.first until r.last).map { k -> k to minOf(LARGEST, (f.left - page.left) / rowWidth(widths, r.first..k), (page.right - f.right) / rowWidth(widths, k + 1..r.last)) }.maxBy { it.second }
         }
-        val shrink = minOf(1f, HIGH / height(breaks.map { it.second }))
+        val shrink = minOf(1f, HIGH / height(breaks.map { it.second }, feet))
         val set = breaks.map { it.second * shrink }
-        var y = page.top + (HIGH - height(set)) / 2f
+        var y = page.top + (HIGH - height(set, feet)) / 2f
         val cells = cut.flatMapIndexed { row, r ->
             val size = set[row]
-            y += if (row == 0) size * CAP else size * LEAD
+            y += if (row == 0) size * CAP else step(set[row - 1], size, feet[row - 1])
             val k = breaks[row].first
             place(widths, r.first..k, row, size, y, page.left) + place(widths, k + 1..r.last, row, size, y, page.right - rowWidth(widths, k + 1..r.last) * size)
         }
@@ -271,7 +281,7 @@ internal object FanartShowRules {
     private fun canHide(c: Cell, first: Float, singer: Singer): Boolean {
         val behind = singer.behind ?: return false
         val b = box(c)
-        return behind(b) <= HIDDEN && behind(b.copy(right = b.left + first * c.size)) <= FIRST
+        return behind(b) <= HIDDEN && behind(b.copy(right = b.left + first * c.size)) <= FIRST && behind(b.copy(left = maxOf(b.left, b.right - c.size * LETTER))) <= LAST
     }
 
     /** 0 beside a face; otherwise how much of the word or of the face, whichever is more, is on the other. */
@@ -288,7 +298,11 @@ internal object FanartShowRules {
 
     private fun rowWidth(widths: List<Float>, r: IntRange): Float = r.sumOf { widths[it].toDouble() }.toFloat() + GAP * (r.last - r.first)
 
-    private fun height(sizes: List<Float>): Float = sizes.first() * CAP + sizes.drop(1).sum() * LEAD + sizes.last() * FOOT
+    /** From one baseline to the next. The tail of a large y stays off the smaller row under it. */
+    private fun step(above: Float, size: Float, tail: Boolean): Float = maxOf(size * LEAD, if (tail) size * CAP + above * TAIL else 0f)
+
+    private fun height(sizes: List<Float>, feet: List<Boolean>): Float =
+        sizes.first() * CAP + (1 until sizes.size).sumOf { step(sizes[it - 1], sizes[it], feet[it - 1]).toDouble() }.toFloat() + sizes.last() * FOOT
 
     /** [rows] runs of words as even in width as they can be, in their order. */
     private fun split(widths: List<Float>, rows: Int): List<IntRange> {
@@ -381,20 +395,34 @@ internal object CutoutRules {
     }
 
     private const val WHITE_FROM = 0.6f
-    private const val WHITE_KEPT = 0.3f
+    private const val WHITE_FULL = 0.85f
+    /** What is taken off the light of a white shirt. */
+    private const val WHITE_OFF = 0.3f
 
-    /**
-     * What to multiply a colour of somebody by, so that light words can be read against them: white cloth is taken down to a
-     * light grey. Colour is left alone, and with it skin; in a black-and-white picture ([mono]) it is done by half.
-     */
-    fun dimWhite(r: Float, g: Float, b: Float, mono: Boolean): Float {
+    /** How much a colour is white cloth, 0..1. Bright skin and the shine on it can be as white as cloth, so this is never used for one point alone. */
+    fun white(r: Float, g: Float, b: Float): Float {
         val light = r * 0.299f + g * 0.587f + b * 0.114f
-        if (light <= WHITE_FROM) return 1f
+        if (light <= WHITE_FROM) return 0f
         val most = maxOf(r, g, b)
         val colour = (most - minOf(r, g, b)) / most
-        val plain = (1f - (colour - 0.08f) / 0.12f).coerceIn(0f, 1f) * if (mono) 0.5f else 1f
-        val to = (WHITE_FROM + (light - WHITE_FROM) * WHITE_KEPT) / light
-        return 1f - (1f - to) * plain
+        return ((light - WHITE_FROM) / (WHITE_FULL - WHITE_FROM)).coerceAtMost(1f) * (1f - (colour - 0.08f) / 0.12f).coerceIn(0f, 1f)
+    }
+
+    /**
+     * What to multiply the light of every point of somebody by, so that light words can be read against white clothes. [white]
+     * is spread wide over the [shape] first: a shirt goes darker as a whole, as if less light fell there, and a point is
+     * never treated otherwise than the ones round it. A shine on a nose or a hand is too small to count. By half in a
+     * black-and-white picture ([mono]), where a face is as white as a shirt.
+     */
+    fun dims(white: FloatArray, shape: FloatArray, w: Int, h: Int, mono: Boolean): FloatArray {
+        val r = (w / 28).coerceAtLeast(2)
+        val most = if (mono) WHITE_OFF / 2f else WHITE_OFF
+        val part = box(box(FloatArray(w * h) { white[it] * shape[it] }, w, h, r), w, h, r)
+        val whole = box(box(shape, w, h, r), w, h, r)
+        return FloatArray(w * h) { i ->
+            val t = if (whole[i] <= 0.001f) 0f else (part[i] / whole[i]).coerceIn(0f, 1f)
+            1f - most * t * t * (3f - 2f * t)
+        }
     }
 
     /**

@@ -84,6 +84,7 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
+import coil3.compose.LocalPlatformContext
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
@@ -356,6 +357,13 @@ internal fun FanartStage(
         ?.let { l -> remember(l) { l.takeIf(FanartShowRules::canShow) } }
     val showing = showLines != null && view == FanartMusicRules.View.Words
     val cutout = rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url)
+    // The next picture of the gallery, while this one is looked at.
+    val context = LocalPlatformContext.current
+    LaunchedEffect(arts, turn, showing) {
+        if (!showing || arts.size < 2) return@LaunchedEffect
+        delay(3_000)
+        StageCutouts.of(context, arts[(turn + 1) % arts.size])
+    }
     val bright by animateFloatAsState(
         when {
             page != StagePage.Stage -> minOf(readable, 0.34f)
@@ -711,14 +719,19 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val ref = track?.artists?.firstOrNull() ?: album?.artists?.firstOrNull()
     val leftOut = settings.leftOutPictures
     // All there are, the ones left out too: the menu can bring those back.
-    val allArts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name, leftOut) {
+    val allArts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name, ref?.browseId, leftOut) {
         val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
         value = known
-        val name = ref?.name?.takeIf { (known - leftOut).isEmpty() && it.isNotBlank() } ?: return@produceState
-        for (wait in ArtistFanartRepository.TRIES_MS) {
-            delay(wait)
-            value = (known + (ArtistFanartRepository.lookup(name)?.wide ?: continue)).distinct()
-            break
+        val name = ref?.name?.takeIf { it.isNotBlank() } ?: return@produceState
+        // What comes later goes behind what is there, so that the picture on the screen stays.
+        var answered = (known - leftOut).isNotEmpty()
+        for ((i, wait) in ArtistFanartRepository.TRIES_MS.withIndex()) {
+            if (!answered) {
+                delay(wait)
+                ArtistFanartRepository.lookup(name)?.let { value = (value + it.wide).distinct(); answered = true }
+            }
+            if (i == 0) value = (value + ArtistFanartRepository.more(name, ref.browseId)).distinct()
+            if (answered) break
         }
     }
     val arts = remember(allArts, leftOut) { allArts - leftOut }

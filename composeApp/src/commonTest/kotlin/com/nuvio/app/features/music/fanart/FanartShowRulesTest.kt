@@ -153,13 +153,42 @@ class FanartShowRulesTest {
     }
 
     @Test
-    fun whiteClothIsGreyAndSkinIsNot() {
-        assertTrue(CutoutRules.dimWhite(1f, 1f, 1f, false) < 0.75f)
-        assertEquals(1f, CutoutRules.dimWhite(0.95f, 0.8f, 0.72f, false))
-        assertEquals(1f, CutoutRules.dimWhite(0.3f, 0.3f, 0.3f, false))
-        assertTrue(CutoutRules.dimWhite(1f, 1f, 1f, true) in 0.75f..0.9f)
-        // Lighter is never darker than what was less light.
-        val greys = (0..20).map { it / 20f }.map { it * CutoutRules.dimWhite(it, it, it, false) }
-        assertEquals(greys.sorted(), greys)
+    fun aWhiteShirtIsDarkerAndAShineOnSkinIsNot() {
+        val w = 280
+        val h = 160
+        val skin = CutoutRules.white(0.8f, 0.55f, 0.42f)
+        assertEquals(0f, skin)
+        assertEquals(1f, CutoutRules.white(0.96f, 0.96f, 0.94f))
+        // A shirt on the left; on the right skin with a shine of 6 x 6 on it, as white as the shirt.
+        val white = FloatArray(w * h) { i -> if (i % w < 140 || (i % w in 220..225 && i / w in 80..85)) 1f else skin }
+        val dims = CutoutRules.dims(white, FloatArray(w * h) { 1f }, w, h, false)
+        assertTrue(dims[80 * w + 60] < 0.72f)
+        assertTrue(dims[82 * w + 222] > 0.98f)
+        // Nowhere a step that can be seen: that is what made a hand grey in patches.
+        for (y in 0 until h) for (x in 1 until w) assertTrue(kotlin.math.abs(dims[y * w + x] - dims[y * w + x - 1]) < 0.03f)
+        assertTrue(CutoutRules.dims(white, FloatArray(w * h) { 1f }, w, h, true)[80 * w + 60] in 0.8f..0.9f)
+        // Nobody there: nothing to darken, and no division by nothing.
+        assertTrue(CutoutRules.dims(white, FloatArray(w * h), w, h, false).all { it == 1f })
+    }
+
+    @Test
+    fun theTailOfALargeWordStaysOffTheNextRow() {
+        val widths = listOf(2.4f, 2.0f, 1.0f, 0.9f)
+        fun rows(tails: List<Boolean>) = FanartShowRules.poster(widths, tails = tails).groupBy { it.row }.toSortedMap().values.map { it.first() }
+        val with = rows(listOf(true, false, false, false))
+        assertTrue(with.size > 1)
+        assertTrue(with[0].base + with[0].size * 0.2f < with[1].base - with[1].size * FanartShowRules.CAP)
+        assertTrue(FanartShowRules.hasTail("Money") && !FanartShowRules.hasTail("Game"))
+    }
+
+    @Test
+    fun aWordKeepsItsLastLetter() {
+        // Somebody from 700 on, with a face well inside: a long word next to it could lose one letter and still be mostly there.
+        val face = FanartShowRules.Box(900f, 200f, 1300f, 800f)
+        fun behind(b: FanartShowRules.Box) = b.shared(FanartShowRules.Box(700f, 0f, 1920f, 1080f)) / b.area
+        for (c in FanartShowRules.poster(listOf(3f, 2.8f, 2.2f), singer = FanartShowRules.Singer(listOf(face), ::behind))) if (!c.front) {
+            val end = FanartShowRules.Box(c.x + c.width - c.size * 0.5f, c.base - c.size * FanartShowRules.CAP, c.x + c.width, c.base)
+            assertTrue(behind(end) <= 0.55f)
+        }
     }
 }

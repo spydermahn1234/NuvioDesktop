@@ -23,6 +23,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Hands, more pictures and the early cut-out (Dec 23)
+
+- [ ] (must) Money Game, Pt. 3 (Ren), Words, on the picture with his hand at his mouth: hand, nose and ear have their own colour, without grey patches, and the shirt is a light grey
+- [ ] (must) Play a song, wait about ten seconds, then open the Stage on Words: the singer stands in front of the picture almost at once
+- [ ] Skip to a song by another artist from the queue: the singer comes about as fast
+- [ ] (must) Leave the Stage open on an artist who had one or two pictures: there are more now (each stays 20 seconds)
+- [ ] In a close-up no word loses its whole last letter behind the singer, and the tail of a large y is not on the row under it
+
 ## Half a face was cut out (Dec 23)
 
 - [ ] (must) She Caught the Katy (The Blues Brothers), Words, in the chorus: both men are whole, with their hats and faces

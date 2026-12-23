@@ -40,6 +40,7 @@ internal fun cutOut(bitmap: Bitmap, rgba: ByteArray, sw: Int, sh: Int, map: Floa
     fun of(i: Int) = (rgba[i].toInt() and 0xFF) / 255f
     val inside = (0 until sw * sh step 7).filter { shape[it] > 0.5f }
     val mono = inside.isNotEmpty() && inside.map { i -> maxOf(of(i * 4), of(i * 4 + 1), of(i * 4 + 2)) - minOf(of(i * 4), of(i * 4 + 1), of(i * 4 + 2)) }.average() < 0.03
+    val dims = CutoutRules.dims(FloatArray(sw * sh) { i -> CutoutRules.white(of(i * 4), of(i * 4 + 1), of(i * 4 + 2)) }, shape, sw, sh, mono)
     // Row by row, so the shape at full size is never held whole.
     for (y in 0 until h) {
         val sy = ((y + 0.5f) * sh / h - 0.5f).coerceIn(0f, sh - 1f)
@@ -57,8 +58,7 @@ internal fun cutOut(bitmap: Bitmap, rgba: ByteArray, sw: Int, sh: Int, map: Floa
                 for (c in 0..3) pixels[at + c] = 0
                 continue
             }
-            fun ink(c: Int) = (pixels[at + c].toInt() and 0xFF) / 255f
-            val dim = CutoutRules.dimWhite(ink(0), ink(1), ink(2), mono)
+            val dim = (dims[y0 * sw + x0] * (1 - fx) + dims[y0 * sw + x1] * fx) * (1 - fy) + (dims[y1 * sw + x0] * (1 - fx) + dims[y1 * sw + x1] * fx) * fy
             for (c in 0..3) pixels[at + c] = ((pixels[at + c].toInt() and 0xFF) * (if (c < 3) a * dim else a) + 0.5f).toInt().toByte()
         }
     }

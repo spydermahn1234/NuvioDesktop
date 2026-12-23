@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fix: Grey Patches On A Hand** - in the Words show, white clothes are now darkened softly as a whole, and a bright hand, nose or ear next to them keeps its own colour. A word no longer loses its whole last letter behind the singer, and the tail of a large y stays off the row under it. Not yet tried.
+
+- **Music: More Pictures Of An Artist** - the Stage now also shows the large official picture from the artist's YouTube Music page, and fanart.tv's pictures when its key is set. The Music pages use them when TheAudioDB has none. For a few names YouTube Music shows somebody else (James Brown for The Blues Brothers): Not this picture takes that one away. Not yet tried.
+
+- **Music: The Singer Is Cut Out Beforehand** - while a song plays, Nuvio already finds the singer in the first picture, then in that of the next artist in the queue, and on the Stage in the next picture of the gallery. The singer then comes about a second sooner. Not yet tried.
+
 - **Fix: Half A Face Was Cut Out** - who is cut out of a picture for the Words show is now decided by two models together: one with good edges, and a small new one that only looks for people. The Blues Brothers are both whole. The crowd behind is mostly left out, and if a main face still cannot be cut out whole, nobody is. The download is 6 MB larger. Not yet tried.
 
 - **Fix: The Words Show, Broken Words And White On White** - a word that a lyrics service sends in pieces ("can ’ t") is one word again, and a comma or a bracket stands by its word. White clothes on the person in the picture are a light grey, so that the white words can be read on and beside them; skin and colours stay as they are. Not yet tried.

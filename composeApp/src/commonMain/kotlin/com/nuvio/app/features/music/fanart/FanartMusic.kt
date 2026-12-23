@@ -1224,11 +1224,14 @@ internal suspend fun musicPictures(cover: String?, refused: Set<String>, ask: su
     }
 }
 
-/** An artist's fan-art: what the library knows and is not [refused], else TheAudioDB's. Null when that did not answer. */
+/** An artist's fan-art: what the library knows and is not [refused], else TheAudioDB's, else the other sources'. Null when nobody has any and TheAudioDB did not answer. */
 internal suspend fun musicArtOf(name: String, artist: LibraryArtist?, refused: Set<String>): ArtistPictures? {
     val known = artist?.art?.let { it.backgrounds + listOfNotNull(it.wideThumb) }.orEmpty() - refused
     if (known.isNotEmpty()) return ArtistPictures(known, artist?.art?.thumb)
-    return ArtistFanartRepository.lookup(name)
+    val found = ArtistFanartRepository.lookup(name)
+    if (found != null && found.wide.any { it !in refused }) return found
+    val more = ArtistFanartRepository.more(name, artist?.id)
+    return if (more.isEmpty()) found else ArtistPictures(found?.wide.orEmpty() + more, found?.portrait)
 }
 
 /** [FanartMusic] with the app's library, play log, account and player. [state] is the tab's, or a page's of its own. */
