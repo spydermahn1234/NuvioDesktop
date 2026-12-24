@@ -132,7 +132,7 @@ title its own place, and the one in focus the middle of the screen.
 - In the show the singer is cut out of the picture and stands among the words: some words behind, some in front. A word is
   never on a face, and never loses its first letter: it is smaller or stands to the side instead. A line is read down, and
   does not jump from one side of the page to the other. Only the line being sung is there: the next one is not shown. With nobody clear in the picture, all words are in front of it.
-- A held note makes the whole word larger, never one letter. A stage full of dancers without a clear face is not cut out.
+- A held note makes the whole word larger, never one letter. Nobody is cut out when it is not sure where they end: half a head is worse than words in front of the picture.
 - Each song starts with a different picture of the artist. The picture on the screen does not change because more came in.
 - White clothes on who is cut out are taken down to a light grey, so that the words stay the lightest thing. It is done softly over a whole
   area, never point by point, so that a hand or a nose has no patches. A word does not lose its whole last letter either, and the tail of a large letter stays off the row under it.
@@ -140,6 +140,8 @@ title its own place, and the one in focus the middle of the screen.
   the word's own time is known.
 - In a chorus the page is pink, with black words behind the singer and light words in front. It comes and goes along the
   slash. This is the only page in the accent colour. A song that is nearly all chorus has no pink page.
+  Without somebody cut out there is no pink page either: the picture stays, and only the slash goes over it. The picture does
+  not change by itself while the page is pink.
 - Times are written as in the player: `3:07`.
 
 ### Music: the player outside Music

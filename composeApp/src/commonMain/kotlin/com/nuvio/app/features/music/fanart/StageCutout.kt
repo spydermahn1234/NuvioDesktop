@@ -27,11 +27,16 @@ internal class StageCutout(val image: ImageBitmap?, small: FloatArray, val cols:
     fun cover(b: FanartShowRules.Box): Float = CutoutRules.cover(sums, cols, rows, b.left, b.top, b.right, b.bottom)
 }
 
-/** The model that finds what a picture is of is the one that frames Home's backdrops. Null: neither somebody nor a face. Slow; not on the UI thread. */
-internal expect fun cutOut(image: Image): StageCutout?
+/**
+ * Null: neither somebody nor a face. Slow the first time; what was found for [key] is kept on the disk. Not on the UI thread.
+ */
+internal expect fun cutOut(image: Image, key: String): StageCutout?
+
+/** Whether the model is here and there is memory for it; if it is not here, it starts to come. Until then only faces are found. */
+internal expect fun cutoutModelReady(): Boolean
 
 /**
- * The last few, for the session: an artist's pictures come round again. Finding somebody takes a second or more, so it is
+ * The last few, for the session: an artist's pictures come round again. Finding somebody takes some seconds, so it is
  * also done before a picture is shown ([StageWarm], and the Stage for its next one). One that is being looked for goes on
  * when whoever asked has gone, and is waited for, not started twice.
  */
@@ -45,8 +50,9 @@ internal object StageCutouts {
         val result = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(W, H).build())
         // A picture that did not come is asked for again the next time round.
         val image = (result as? SuccessResult)?.image ?: return@of null to false
+        val ready = cutoutModelReady()
         try {
-            cutOut(image) to true
+            cutOut(image, url) to ready
         } catch (error: Throwable) {
             null to true
         }

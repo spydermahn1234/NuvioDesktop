@@ -42,9 +42,9 @@ class FanartShowRenderTest {
             hook(20_000) + hook(25_000) + hook(30_000) + LyricLine(50_000, "One more boat")
         val position = mutableStateOf(0L)
         val cut = somebody()
+        val held = ShowCutout().also { it.cut = cut }
         val scene = ImageComposeScene(1920, 1080, Density(1f)) {
             CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
-                val held = remember { ShowCutout().also { it.cut = cut } }
                 LaunchedEffect(Unit) { held.alpha.snapTo(1f) }
                 Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartShow("Last Boat Home", lines, 80_000, position, null, held, { 0f }, reduced = false) }
             }
@@ -74,6 +74,13 @@ class FanartShowRenderTest {
             assertTrue(count(late, pink) < 4_000, "a verse is pink")
             assertTrue(late.getColor(960, 330).let { (it shr 8 and 0xFF) > (it shr 16 and 0xFF) }, "nobody stands in the middle")
             assertTrue(count(shot("chorus", 27_000), pink) > 30_000, "the chorus is not pink")
+            assertTrue(FanartStageMemory.pink, "the gallery does not wait")
+            // The next picture has nobody who can be cut out: it stays, also when somebody is found halfway.
+            held.cut = null
+            assertTrue(count(shot("chorus_nobody", 27_000), pink) < 6_000, "an empty pink page")
+            assertTrue(!FanartStageMemory.pink)
+            held.cut = cut
+            assertTrue(count(shot("chorus_late", 27_100), pink) < 6_000, "it turned pink halfway")
             shot("rest", 40_000)
         } finally {
             scene.close()

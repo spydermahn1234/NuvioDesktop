@@ -9,6 +9,7 @@ yunet.onnx
   https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
   MIT License.
 
-modnet.onnx (cuts the artist out of the picture, for the lyrics on the Music Stage)
-  MODNet: Trimap-Free Portrait Matting in Real Time, Zhanghan Ke et al., https://github.com/ZHKKKe/MODNet
-  Apache License 2.0. ONNX export (fp16) as distributed at https://huggingface.co/Xenova/modnet
+birefnet-lite-512.onnx (cuts the artist out of the picture, for the words on the Music Stage; not in the app, downloaded once)
+  Bilateral Reference for High-Resolution Dichotomous Image Segmentation (BiRefNet lite), Peng Zheng et al.,
+  https://github.com/ZhengPeng7/BiRefNet
+  MIT License. ONNX export at 512 x 512 as distributed at https://huggingface.co/studioludens/birefnet-lite-512

@@ -6,6 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -65,6 +67,7 @@ private const val UNSUNG_FRONT = 0.36f
 private const val SLASH_LEAN = 0.2926f
 private const val PAGE = 1920f
 private const val CUT_WAIT_MS = 1_900L
+private const val CUT_STAY_MS = 500L
 private const val CUT_READY_MS = 1_000L
 private const val STEP_MS = 140
 private const val BAR_TOP = 150f
@@ -94,6 +97,8 @@ internal fun rememberShowCutout(url: String?): ShowCutout {
         if (state.alpha.value > 0f) state.alpha.animateTo(0f, tween(FanartMotion.FADE_MS))
         // Known beforehand, they come as soon as the picture has faded in.
         val wait = if (url != null && StageCutouts.ready(url)) CUT_READY_MS else CUT_WAIT_MS
+        // Somebody who goes through the pictures does not stop at each one.
+        if (url != null && !StageCutouts.ready(url)) delay(CUT_STAY_MS)
         val found = url?.let { StageCutouts.of(context, it) }
         if (found != null) delay(wait - (System.currentTimeMillis() - since))
         if (found !== state.cut) {
@@ -127,6 +132,17 @@ internal fun FanartShow(
     val choruses = remember(lines, durationMs) { FanartShowRules.choruses(songSections(lines, durationMs), durationMs) }
     val at by remember(scenes) { derivedStateOf { FanartShowRules.sceneAt(scenes, position.value) } }
     val cut = cutout.cut
+    // A chorus is pink only with somebody on the page: without them the picture stays, and only the slash goes over it. It
+    // does not turn pink halfway either, when they are found later.
+    val chorus by remember(choruses) { derivedStateOf { choruses.indexOfLast { position.value >= it.first } } }
+    val turns = remember(chorus, choruses) { mutableStateOf(cut?.image != null) }
+    val paged = turns.value && cut?.image != null
+    val held by remember(choruses) { derivedStateOf { FanartShowRules.pink(choruses, position.value) != null } }
+    SideEffect {
+        if (cut?.image == null) turns.value = false
+        FanartStageMemory.pink = paged && held
+    }
+    DisposableEffect(Unit) { onDispose { FanartStageMemory.pink = false } }
     var high by remember { mutableStateOf(1080f) }
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -0.035f).sp) }
 
@@ -151,7 +167,8 @@ internal fun FanartShow(
         val tall = size.height / unit
         if (tall != high) high = tall
         val now = position.value
-        val pink = FanartShowRules.pink(choruses, now)
+        val turn = FanartShowRules.pink(choruses, now)
+        val pink = turn?.takeIf { paged }
         val kick = if (reduced) 0f else FanartShowRules.pulse(map?.sinceLast(Onset.KICK, now, 500L))
         val here = listOfNotNull(scene(at - 1)?.takeIf { FanartShowRules.gone(it.scene, now) < 1f }, scene(at))
         scale(unit, Offset.Zero) {
@@ -168,6 +185,7 @@ internal fun FanartShow(
                 drawPath(pinkPage(pink, tall), FanartInk.Accent)
                 for (edge in listOf(pink.start, pink.endInclusive)) if (edge > 0f && edge < 1f) edgeAt(edge, tall).let { (a, b) -> drawLine(FanartInk.Light, a, b, 14f) }
             }
+            if (turn != null && !paged) for (edge in listOf(turn.start, turn.endInclusive)) if (edge > 0f && edge < 1f) edgeAt(edge, tall).let { (a, b) -> drawLine(FanartInk.Accent, a, b, 40f) }
             both { onPink -> here.forEach { act(it, now, cutout.words.value, front = false, onPink, kick, map, reduced, tall) } }
             cut?.image?.let { image ->
                 val c = cut

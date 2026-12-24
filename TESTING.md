@@ -23,6 +23,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Whole heads, or no cut-out (Dec 24)
+
+- [ ] (must) Play a song with words and leave it for a few minutes: the file `birefnet-lite-512.onnx` (192 MB) is in `models` in Nuvio's data folder
+- [ ] (must) 2Pac, Words, in the chorus: his whole head is on the pink page, the top too
+- [ ] (must) Go through 10 pictures with Next picture and wait at each one: no cut-out has a part of a head missing (the words in front of the picture and nobody cut out is right too)
+- [ ] (must) A chorus on a picture where nobody is cut out: the picture stays, there is no empty pink page
+- [ ] The music does not stutter while a new picture is looked at (about 10 seconds the first time)
+- [ ] A picture you have seen before, after a restart of Nuvio: the singer is there almost at once
+- [ ] The Blues Brothers: both men are whole, and nobody from the crowd is on the pink page
+
 ## Repairs after the screenshots (Dec 24)
 
 - [ ] (must) Player: pause with subtitles on: the subtitles go while the title and the tools show, and come back when you play again

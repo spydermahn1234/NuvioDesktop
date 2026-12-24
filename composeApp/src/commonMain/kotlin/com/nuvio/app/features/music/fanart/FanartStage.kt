@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -150,6 +151,7 @@ import com.nuvio.app.features.music.visualiser.songSections
 import com.nuvio.app.features.tonight.rememberTonightBright
 import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /*
  * fork:fanart-look - the Stage (what is playing) in the fan-art look (Nick, Dec 22 2026; approved mockup: canvas "Nuvio
@@ -166,6 +168,8 @@ internal object FanartStageMemory {
     var art by mutableStateOf<String?>(null)
     /** Set by the menu: the next picture now. */
     var further by mutableIntStateOf(0)
+    /** The page is pink for a chorus: the picture does not change by itself. */
+    var pink by mutableStateOf(false)
 }
 
 private enum class StagePage { Stage, Menu, Queue }
@@ -352,6 +356,7 @@ internal fun FanartStage(
     LaunchedEffect(now, arts.size > 1, page) {
         if (arts.size < 2 || page != StagePage.Stage) return@LaunchedEffect
         delay(FanartMotion.GALLERY_STEP_MS)
+        snapshotFlow { FanartStageMemory.pink }.first { !it }
         nextPicture()
     }
     LaunchedEffect(FanartStageMemory.further) {

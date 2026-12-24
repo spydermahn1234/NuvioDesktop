@@ -384,7 +384,7 @@ internal object CutoutRules {
     }
 
     private const val LEAST = 0.035f
-    private const val MOST = 0.66f
+    private const val MOST = 0.75f
     private const val UNSURE = 0.42f
 
     /** Whether [map] (0..1) holds somebody who can be cut out: not a speck, not everything, and with an edge. */
@@ -426,6 +426,33 @@ internal object CutoutRules {
             val t = if (whole[i] <= 0.001f) 0f else (part[i] / whole[i]).coerceIn(0f, 1f)
             1f - most * t * t * (3f - 2f * t)
         }
+    }
+
+    /**
+     * The colour of the points on the edge of somebody, without the wall: a hair before a white wall is half white, and on
+     * pink it would have a white rim. [front] and [back]: the colour round here of who is cut out and of the wall, [a] how
+     * much of the point is theirs.
+     */
+    fun own(colour: Float, front: Float, back: Float, a: Float): Float = (front + a * (colour - a * front - (1f - a) * back)).coerceIn(0f, 1f)
+
+    /** [map] at a place between its points. */
+    fun at(map: FloatArray, w: Int, h: Int, x: Float, y: Float): Float {
+        val sx = x.coerceIn(0f, w - 1f)
+        val sy = y.coerceIn(0f, h - 1f)
+        val x0 = sx.toInt()
+        val y0 = sy.toInt()
+        val x1 = minOf(x0 + 1, w - 1)
+        val y1 = minOf(y0 + 1, h - 1)
+        val fx = sx - x0
+        val fy = sy - y0
+        return (map[y0 * w + x0] * (1 - fx) + map[y0 * w + x1] * fx) * (1 - fy) + (map[y1 * w + x0] * (1 - fx) + map[y1 * w + x1] * fx) * fy
+    }
+
+    /** [value] smoothed over about [r] points, counting each by [weight]. */
+    fun near(value: FloatArray, weight: FloatArray, w: Int, h: Int, r: Int): FloatArray {
+        val sum = box(box(FloatArray(w * h) { value[it] * weight[it] }, w, h, r), w, h, r)
+        val all = box(box(weight, w, h, r), w, h, r)
+        return FloatArray(w * h) { if (all[it] < 0.0005f) value[it] else sum[it] / all[it] }
     }
 
     fun resize(from: FloatArray, fw: Int, fh: Int, w: Int, h: Int): FloatArray {
