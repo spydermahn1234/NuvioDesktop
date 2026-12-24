@@ -124,6 +124,7 @@ jobs:
           --tests "com.nuvio.app.core.ui.FanartDialogs*"
           --tests "com.nuvio.app.features.iptv.FanartTv*"
           --tests "com.nuvio.app.features.iptv.FanartPick*"
+          --tests "com.nuvio.app.features.iptv.FanartFew*"
           --tests "com.nuvio.app.features.seenpeople.*"
           --tests "com.nuvio.app.features.sleepcheck.*"
           --tests "com.nuvio.app.features.watchalong.*"

@@ -90,6 +90,14 @@ place. Digits go to a channel.
   along the left and right side with its middle 40 from the edge, or over and under the picture where rows change with Up and Down. Any key takes
   it away. Where an arrow goes nowhere there is no name.
 
+### Live TV: Fewer channels
+
+- A flat page. The questions are places on one line, as Live TV's own; a choice that is kept has a pink slash before it, one that
+  is left out stands at half strength. In the first ten the favourite's number stands there.
+- One number is very large: how many channels are left. It runs to its new value and keeps one size, that of the longest it can be.
+- The playlist is 208 slashes that lean like the look's. Each question deals the ones still in to its choices, by size. Pink is only
+  the choice in focus, weaker while it is left out.
+
 ### A page of rows
 
 A folder, a person, a studio, the Library: Home's own screen with other rows. The page's name stands heavy at the top left with

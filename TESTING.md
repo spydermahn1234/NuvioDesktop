@@ -23,6 +23,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Fewer channels in the look (Dec 24)
+
+- [ ] (must) Live TV > Groups > Fewer channels: choose countries, languages and kinds, go to Done, OK on Save: the lists and the guide have only those channels
+- [ ] (must) Open it again, change something, and press Back until it closes: nothing has changed
+- [ ] The large number and the slashes follow each OK, without a wait
+- [ ] The examples at the foot are real channels of the choice in focus
+- [ ] First ten: OK on a channel gives it the next number, and after Save it is in Favourites
+- [ ] Done > Show every channel brings all channels back
+- [ ] With the light theme on, everything on the page can be read
+
 ## The title fills up, and names at the edges (Dec 24)
 
 - [ ] (must) Films > Continue watching: the title in focus is bright as far as you saw it, dim after that, with the pink slash between

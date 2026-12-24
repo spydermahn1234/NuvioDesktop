@@ -143,9 +143,10 @@ YouTube's lists, in the look.
    colour, fonts, poster cards and page theme stay until the pages below are ported.
    Nick chose the pages that get the look next (23 Dec). Done: Library, folders and See all; people, studios and badges;
    trailers on Home; the Calendar; Music's All the details; Pick for me in Live TV. `DownloadsScreen` is not used by anything (downloads are a page of Settings, in the look
-   already). Games was removed instead (Nick, 23 Dec: not needed). Left: Live TV's three questions (Fewer channels).
+   already). Games was removed instead (Nick, 23 Dec: not needed). Live TV's questions (Fewer channels) followed on 24 Dec, not
+   yet tried on the TV (canvas page *Fewer channels*): no page of the old look is left to port.
    The six extra views of the stages go with the stages in phase 10, and so do the tests that click through the old Live TV
-   pages by their words (`IptvOnNowScreenTest`, `IptvScreenTest`, `IptvLineupScreenTest`): the look is always on now.
+   pages by their words (`IptvOnNowScreenTest`, `IptvScreenTest`, `IptvLineupScreenTest`, `IptvTriageScreenTest`): the look is always on now.
 3. The motion (Nick, 23 Dec: "buttery smooth and mind blowing"; his choices from the motion lab: one cut for each key, all five
    cuts, as strong as in the lab). ~~Smoothness everywhere, then Home.~~ Done 23 Dec 2026, not yet tried on the TV. Next:
    the cuts on the other screens; depth in two layers from real fan-art (the

@@ -96,6 +96,10 @@ internal fun DetailList(
     onLineSecondary: (Int) -> Unit,
     modifier: Modifier = Modifier,
     size: DetailListSize = DetailListSize(),
+    /** What stands before the title: an episode's number in the words' own ink, or a mark in another. */
+    numberInk: Color = ink,
+    /** Its weight at rest and in focus; null: it goes with the title. */
+    numberWeight: FontWeight? = null,
 ) {
     val click by rememberUpdatedState(onLine)
     val secondary by rememberUpdatedState(onLineSecondary)
@@ -125,7 +129,7 @@ internal fun DetailList(
                         .tap { click(i) },
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    line.number?.let { Swap(it, 36, 36, i, position, ink, shadow, Modifier.offset(x = size.numberX.dp).width((size.x - size.numberX).dp)) }
+                    line.number?.let { Swap(it, 36, 36, i, position, numberInk, shadow, Modifier.offset(x = size.numberX.dp).width((size.x - size.numberX).dp), thin = numberWeight ?: FontWeight.ExtraLight, heavy = numberWeight ?: FontWeight.Black) }
                     // A long title is set smaller rather than cut short.
                     // It may use the columns after it that this line leaves empty.
                     val next = line.columns.indexOfFirst(String::isNotEmpty)

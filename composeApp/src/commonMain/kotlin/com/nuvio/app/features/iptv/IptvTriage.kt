@@ -120,7 +120,7 @@ object IptvTriageRules {
     }
 
     /** The language of each channel in [categories], by channel key. */
-    private fun languagesIn(content: IptvPlaylistContent, categories: List<IptvCategory>, categoryRegions: Map<String, String>): Map<String, String> {
+    internal fun languagesIn(content: IptvPlaylistContent, categories: List<IptvCategory>, categoryRegions: Map<String, String>): Map<String, String> {
         val expected = categories.sumOf { content.byCategory[it.id]?.size ?: 0 }
         val out = HashMap<String, String>((expected * 4) / 3 + 16)
         categories.forEach { category ->

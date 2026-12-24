@@ -377,6 +377,11 @@ fun IptvScreen(
     // sidebar category counts, and filtered channel list — those scan tens of thousands of
     // channels and the full EPG guide even though Stage never uses them.
     if (triageOpen && content != null) {
+        // fork:fanart-look - the questions in the look (FanartFew.kt).
+        if (com.nuvio.app.features.home.fanart.fanartLookOn()) {
+            FanartFewScreen(playlist, content, categoryRegions, settings, modifier, onClose = { triageOpen = false })
+            return
+        }
         IptvTriageScreen(
             playlist = playlist,
             content = content,
