@@ -20,7 +20,8 @@ do not improve them, do not add settings for them, and do not make a new screen 
 
 - Until phase 10 is ticked there are no new features: the Spyder Forge and the Brain bridge take the **first unticked
   phase here**, not a ROADMAP.md feature. Bug fixes are fine at any time.
-  One exception (Nick, 23 Dec): ROADMAP.md's features 12 to 19 are being built now.
+  Two exceptions: ROADMAP.md's features 12 to 19 are being built now (Nick, 23 Dec), and the title that fills up with the names
+  at the edges is built (Nick, 24 Dec; canvas page *Title and edges*; not yet tried on the TV).
 - Code goes in the feature's own `fanart` files, marked `fork:fanart-look`, drawn with the shared parts in
   `features/home/fanart/` (`FanartLook.kt`: inks, type, facts, clock; `FanartViews.kt`: the list, strip, grid and
   billboard; `FanartArt.kt`: the art layer). Do not copy them; make a missing part there.

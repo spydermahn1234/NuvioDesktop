@@ -158,7 +158,7 @@ internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord:
 }
 
 /** One line of a list. */
-internal data class FanartRow(val key: String, val title: String, val facts: List<String>, /** Dimmer while it is not in focus. */ val faint: Boolean = false)
+internal data class FanartRow(val key: String, val title: String, val facts: List<String>, /** Dimmer while it is not in focus. */ val faint: Boolean = false, /** How much of it was seen, when it was started: the title in focus is its own progress. */ val share: Float? = null)
 
 /** What a list does besides moving; all of it is read while drawing. */
 @Stable
@@ -257,7 +257,7 @@ internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (I
                                 drawContent()
                                 val held = motion.held()
                                 if (held > 0f) drawRect(FanartInk.Accent, Offset(0f, size.height * 0.92f), Size(size.width * held, 7.dp.toPx()))
-                            },
+                            }.seenPart(row.share),
                             shadow = true, lineHeight = 1.3f,
                         )
                         FanartFacts(
@@ -364,7 +364,7 @@ internal fun FanartStrip(cards: List<ShelfCard>, position: State<Float>, palette
         Column(Modifier.offset(y = 900.dp).width(1920.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(360.dp, 6.dp).background(palette.text))
             Spacer(Modifier.height(34.dp))
-            FanartText(cards.getOrNull(at)?.title().orEmpty(), 56, FontWeight.Black, palette.text, Modifier.widthIn(max = 1600.dp))
+            FanartText(cards.getOrNull(at)?.title().orEmpty(), 56, FontWeight.Black, palette.text, Modifier.widthIn(max = 1600.dp).seenPart(FanartEdgeRules.share(cards.getOrNull(at)), tall = 1f))
         }
     }
 }

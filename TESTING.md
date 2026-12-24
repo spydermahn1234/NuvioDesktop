@@ -23,6 +23,17 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The title fills up, and names at the edges (Dec 24)
+
+- [ ] (must) Films > Continue watching: the title in focus is bright as far as you saw it, dim after that, with the pink slash between
+- [ ] (must) Wait two seconds on a row: the names of the rows beside it come in at the left and right edge, and Left and Right go to those rows
+- [ ] Any key takes the names away at once, and they do not come back while you hold a key
+- [ ] The names can be read on a very bright picture
+- [ ] Open a started film's page (hold OK): the title is filled there too, and the edges name the actions beside Resume
+- [ ] Strip (V): the names are over and under the picture, and Up and Down go there
+- [ ] Series > Continue watching: a next episode that was not started has a title in full strength, without a slash
+- [ ] After a minute without a key the gallery shows only the picture, without the names
+
 ## Whole heads, or no cut-out (Dec 24)
 
 - [ ] (must) Play a song with words and leave it for a few minutes: the file `birefnet-lite-512.onnx` (192 MB) is in `models` in Nuvio's data folder

@@ -81,6 +81,15 @@ guide. Never show a missing value (`N/A`, `0`), a codec tag, a feed code or a to
 between them, Up and Down always go through a list, and going down the guide keeps the time. Holding a key never changes the
 place. Digits go to a channel.
 
+### A started title, and the edges
+
+- A started title in focus is its own progress (`Modifier.seenPart`): the seen part at full strength, the rest at 40%, a pink
+  slash where you stopped. Only the one in focus, and only what was started: never the next episode of a series. A title on
+  two lines fills one line after the other.
+- After 1.5 seconds without a key, what the arrows go to stands at the edges (`FanartEdges`): 38 light behind a pink slash,
+  along the left and right side with its middle 40 from the edge, or over and under the picture where rows change with Up and Down. Any key takes
+  it away. Where an arrow goes nowhere there is no name.
+
 ### A page of rows
 
 A folder, a person, a studio, the Library: Home's own screen with other rows. The page's name stands heavy at the top left with

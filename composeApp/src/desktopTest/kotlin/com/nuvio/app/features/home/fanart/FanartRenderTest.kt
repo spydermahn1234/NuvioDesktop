@@ -127,6 +127,34 @@ class FanartRenderTest {
         assertTrue(lit(page, 200..1720, 200..460) > 5_000, "no title on the page")
     }
 
+    @Test
+    fun aStartedTitleIsBrightAsFarAsItWasSeenAndTheEdgesHaveNames() {
+        val rows = cards.map { FanartRow(it.item.id, it.item.name, FanartRules.facts(it), share = 0.5f) }
+        val list = render("edges_list") {
+            Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
+                FanartList(rows, mutableFloatStateOf(2f), {}, {}, Modifier.fillMaxSize())
+                FanartEdges(FanartEdgeNames("Your library", "New films"), on = true, upDown = false, height = 1080.dp, ink = FanartInk.Light, shadow = true, onStep = {})
+            }
+        }
+        // "North of Nowhere": its first letters are bright, its last ones are not.
+        assertTrue(lit(list, 140..400, 505..575) > 1_500, "the seen part is not bright")
+        assertTrue(lit(list, 640..740, 505..575) < 100, "the rest is as bright")
+        assertTrue(lit(list, 15..70, 380..700) > 200, "no name at the left edge")
+        assertTrue(lit(list, 1850..1905, 380..700) > 200, "no name at the right edge")
+        render("edges_strip") {
+            Box(Modifier.fillMaxSize().background(FanartPalette.Oled.page)) {
+                FanartStrip(cards, mutableFloatStateOf(1f), FanartPalette.Oled, {}, {}, Modifier.fillMaxSize())
+                FanartEdges(FanartEdgeNames("Your library", "New films"), on = true, upDown = true, height = 1080.dp, ink = FanartInk.Light, shadow = false, onStep = {})
+            }
+        }
+        for ((name, title) in listOf("edges_page" to "North of Nowhere", "edges_page_long" to "The Lighthouse Keeper's Daughter and the Last Boat Home Again")) render(name) {
+            Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
+                FanartTitlePage(FanartPageText(title, listOf("2021", "DRAMA", "52 MINS"), 3.5f, STORY, "22:51", share = 0.6f), "Resume", true, {}, {})
+                FanartEdges(FanartEdgeNames("More", "Details"), on = true, upDown = false, height = 1080.dp, ink = FanartInk.Light, shadow = true, onStep = {})
+            }
+        }
+    }
+
     private companion object {
         const val STORY = "A keeper's last winter on the rock, told in the letters his daughter never sent. When the light fails, she has one night " +
             "to bring the last boat home, and to decide what to do with the truth about her mother."

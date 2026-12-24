@@ -211,6 +211,9 @@ private val MenuAreas = listOf(ShelfToneArea(0f, 0.42f, 1f, 0.58f, 0f), ShelfTon
 private val ListAreas = listOf(
     ShelfToneArea(0.05f, 0.05f, 0.6f, 0.95f, 0f),
     ShelfToneArea(0.6f, 0.86f, 0.98f, 0.97f, 0f),
+    // The names at the edges.
+    ShelfToneArea(0.01f, 0.35f, 0.035f, 0.65f, 0f),
+    ShelfToneArea(0.965f, 0.35f, 0.99f, 0.65f, 0f),
     ShelfToneRules.CLOCK,
 )
 
@@ -716,6 +719,17 @@ internal fun FanartHome(
         FanartPlace.Menu -> false
     }
 
+    // ---- The names at the edges: a moment without a key, and they say where the arrows go. ----
+    var typed by remember { mutableIntStateOf(0) }
+    var pointing by remember { mutableStateOf(false) }
+    val still = !idle && !trailer.showing && !covered
+    LaunchedEffect(typed, place, rowId, index, actionIndex, settings.view, still) {
+        pointing = false
+        if (!still) return@LaunchedEffect
+        delay(FanartEdgeRules.AFTER_MS)
+        pointing = true
+    }
+
     // ---- Keys. ----
     val root = remember { FocusRequester() }
     var enterAt by remember { mutableStateOf(0L) }
@@ -754,6 +768,11 @@ internal fun FanartHome(
             return true
         }
         input++
+        if (down) {
+            typed++
+            // At once, so that they leave with the words they had.
+            pointing = false
+        }
         if (!down && swallowUp == event.key) {
             swallowUp = null
             return true
@@ -949,7 +968,7 @@ internal fun FanartHome(
 
                 if (browseAlpha > 0f) {
                     val listRows = remember(cards, facts, index, single) {
-                        cards.mapIndexed { i, c -> FanartRow(c.stableId(), c.title(), if (i == index) facts else pageFacts(c) ?: FanartRules.facts(c), faint = (c as? ShelfCard.Meta)?.let { single?.dim?.invoke(it.item) } == true) }
+                        cards.mapIndexed { i, c -> FanartRow(c.stableId(), c.title(), if (i == index) facts else pageFacts(c) ?: FanartRules.facts(c), faint = (c as? ShelfCard.Meta)?.let { single?.dim?.invoke(it.item) } == true, share = FanartEdgeRules.share(c)) }
                     }
                     val frame = BrowseFrame(
                         rowId, settings.view, rowIndex, cards, listRows, index, folder?.isLoading == true,
@@ -1045,6 +1064,7 @@ internal fun FanartHome(
                             stars = FanartRules.stars((card as? ShelfCard.Meta)?.item?.imdbRating ?: details?.imdbRating),
                             story = story.orEmpty(),
                             ends = ends,
+                            share = FanartEdgeRules.share(card),
                         ),
                         action = actionLabel(pageActions.getOrNull(actionIndex)),
                         several = pageActions.size > 1,
@@ -1061,6 +1081,19 @@ internal fun FanartHome(
                 if (idleAlpha > 0f && place == FanartPlace.Browse) {
                     FanartText(artCard?.title().orEmpty(), 40, FontWeight.Black, FanartInk.Light, Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 56.dp).alpha(idleAlpha), shadow = true)
                 }
+                // Strip changes its row with Up and Down; Grid does so only from its first and last line, so it names nothing.
+                val upDown = place == FanartPlace.Browse && settings.view == FanartView.Strip && about == null
+                val edges = when {
+                    place == FanartPlace.Page -> FanartEdgeRules.beside(pageActions.map { actionLabel(it) }, actionIndex)
+                    place == FanartPlace.Browse && (settings.view != FanartView.Grid || about != null) -> FanartEdgeRules.beside(rows.map { it.title }, rowIndex, single?.wraps != false)
+                    else -> FanartEdgeNames(null, null)
+                }
+                FanartEdges(
+                    edges, on = pointing && still, upDown = upDown, height = height,
+                    ink = if (flat) palette.text else FanartInk.Light, shadow = !flat,
+                    onStep = { by -> if (upDown) arrows(0, by) else arrows(by, 0) },
+                )
+
                 val clockInk = if (flat) palette.text else FanartInk.Light
                 Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(IntrinsicClock.dp), contentAlignment = Alignment.TopEnd) {
                     FanartClock(nowMinute, clockInk, shadow = !flat)

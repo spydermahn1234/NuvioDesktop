@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -39,6 +40,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,8 @@ internal data class FanartPageText(
     /** "22:51", or null when the length is not known. */
     val ends: String?,
     val endsLead: String = "Ends at",
+    /** How much of it was seen, when it was started. */
+    val share: Float? = null,
 )
 
 /**
@@ -117,6 +121,7 @@ internal fun FanartTitlePage(
             // Out of the list: the same words, from the list's place and size to their own. A title on two lines only fades.
             var middle by remember { mutableFloatStateOf(0f) }
             var left by remember { mutableFloatStateOf(0f) }
+            var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
             FanartText(
                 text.title, size, FontWeight.Black, FanartInk.Light,
                 Modifier
@@ -142,8 +147,9 @@ internal fun FanartTitlePage(
                             alpha = q
                             translationY = 40.dp.toPx() * (1f - q)
                         }
-                    },
-                maxLines = 2, lineHeight = 1f, align = TextAlign.Center,
+                    }
+                    .seenPart(text.share, tall = 1.1f) { laid },
+                maxLines = 2, lineHeight = 1f, align = TextAlign.Center, onLaid = if (text.share == null) null else { it -> laid = it },
             )
         }
         Box(Modifier.offset(y = 496.dp).size(1920.dp, 50.dp).dealt(0f, dx = -60f), contentAlignment = Alignment.Center) {

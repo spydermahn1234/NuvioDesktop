@@ -163,6 +163,8 @@ internal fun FanartText(
     maxLines: Int = 1,
     lineHeight: Float = 1.15f,
     align: androidx.compose.ui.text.style.TextAlign? = null,
+    /** Where the words came to stand. */
+    onLaid: ((TextLayoutResult) -> Unit)? = null,
 ) {
     // Thin type casts next to no shadow of its own, so over a picture it gets a dark edge that hugs the letters as well.
     val edge = shadow && weight <= FontWeight.Normal
@@ -172,7 +174,7 @@ internal fun FanartText(
         modifier = if (!edge) modifier else modifier.drawBehind {
             laid?.let { layout -> repeat(FanartEdgePasses) { drawText(layout, shadow = FanartEdge) } }
         },
-        onTextLayout = if (edge) { it -> laid = it } else null,
+        onTextLayout = if (edge || onLaid != null) { it -> if (edge) laid = it; onLaid?.invoke(it) } else null,
         color = color,
         maxLines = maxLines,
         softWrap = maxLines > 1,
