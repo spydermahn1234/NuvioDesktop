@@ -95,16 +95,3 @@ private fun relativeReleaseCountdown(
         else -> ReleaseCountdown.InDays((remainingMs / DayMs).toInt())
     }
 }
-
-/**
- * How long a badge showing [countdown] can go without being recomputed before it reads wrong.
- *
- * A badge is only ever wrong between ticks, so this is the accuracy knob: fast enough that a
- * minute counter moves, slow enough that a row of cards is not waking up constantly. The
- * day-and-longer case still needs a poll because a bare date changes meaning at local midnight.
- */
-fun countdownRefreshIntervalMs(countdown: ReleaseCountdown?): Long = when (countdown) {
-    is ReleaseCountdown.InMinutes -> 15 * 1_000L
-    is ReleaseCountdown.InHours -> MinuteMs
-    else -> 5 * MinuteMs
-}

@@ -44,7 +44,6 @@ object CatalogRepository {
     // and gets its position back, while opening the catalog again is a new entry and starts at the
     // top. clear() only runs on the screen's own back button, so request-only keys let a visit that
     // left any other way (mouse Back, the sidebar) hand its scroll position to the next one.
-    private val scrollPositions = linkedMapOf<Pair<String, CatalogRequest>, CatalogScrollPosition>()
 
     fun load(
         target: CatalogTarget,
@@ -85,28 +84,7 @@ object CatalogRepository {
     fun clear() {
         activeJob?.cancel()
         activeRequest = null
-        scrollPositions.clear()
         _uiState.value = CatalogUiState()
-    }
-
-    fun scrollPosition(
-        entryKey: String,
-        target: CatalogTarget,
-    ): CatalogScrollPosition =
-        scrollPositions[entryKey to catalogRequest(target)]
-            ?: CatalogScrollPosition()
-
-    fun saveScrollPosition(
-        entryKey: String,
-        target: CatalogTarget,
-        firstVisibleItemIndex: Int,
-        firstVisibleItemScrollOffset: Int,
-    ) {
-        val request = catalogRequest(target)
-        scrollPositions[entryKey to request] = CatalogScrollPosition(
-            firstVisibleItemIndex = firstVisibleItemIndex,
-            firstVisibleItemScrollOffset = firstVisibleItemScrollOffset,
-        )
     }
 
     private fun fetchInternalLibrary(request: CatalogRequest) = publishInMemoryItems(request) {

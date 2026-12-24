@@ -12,7 +12,6 @@ import com.nuvio.app.features.settings.settingsGlassGlyph
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import com.nuvio.app.core.ui.smoothBorder
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -32,7 +31,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
@@ -43,7 +41,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,7 +49,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.Icons
@@ -69,12 +65,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -83,7 +77,6 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -143,7 +136,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
@@ -151,11 +143,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -186,7 +176,6 @@ import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.sync.AppForegroundMonitor
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.SyncManager
-import com.nuvio.app.core.ui.ImageCacheSettingsRepository
 import com.nuvio.app.core.ui.KeptAliveLayer
 import com.nuvio.app.core.ui.rememberChildLifecycleOwner
 import com.nuvio.app.core.ui.NuvioNavigationBar
@@ -254,7 +243,6 @@ import com.nuvio.app.features.downloads.playbackLabels
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaDetailsScreen
-import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.PersonDetailScreen
 import com.nuvio.app.features.details.resolveSeriesEpisodePosition
 import com.nuvio.app.features.details.HeroBadgeBrowseScreen
@@ -274,14 +262,6 @@ import com.nuvio.app.features.home.HomeScreen
 import com.nuvio.app.features.home.components.HomeHeroTrailerGate
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeRepository
-import com.nuvio.app.features.home.RandomPlayAction
-import com.nuvio.app.features.home.RandomPlayCandidatePool
-import com.nuvio.app.features.home.RandomPlayCollectionPool
-import com.nuvio.app.features.home.pickRandomPlayItem
-import com.nuvio.app.features.home.randomPlaySourceSections
-import com.nuvio.app.features.home.withRandomPlayPool
-import com.nuvio.app.features.home.randomPlayCategoryOrNull
-import com.nuvio.app.features.home.randomPlayPickTrace
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryNavigationContextMenu
 import com.nuvio.app.features.library.LibraryQuickAccess
@@ -291,9 +271,7 @@ import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.librarypvr.ReleaseYearResolver
 import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.library.LibrarySourceMode
-import com.nuvio.app.features.library.LibraryScreen
 import com.nuvio.app.features.library.toLibraryItem
-import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.locallibrary.FilenameParser
 import com.nuvio.app.features.locallibrary.LocalLibraryPlaybackPreference
 import com.nuvio.app.features.locallibrary.LocalLibraryRepository
@@ -354,9 +332,7 @@ import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.ProfileSwitcherTab
 import com.nuvio.app.features.profiles.SidebarProfileSwitcherStack
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
-import com.nuvio.app.features.search.SearchScreen
 import com.nuvio.app.features.search.SearchRepository
-import com.nuvio.app.features.search.discoverCatalogDisplayLabels
 import com.nuvio.app.features.settings.ApiKeysOnboardingHost
 import com.nuvio.app.features.setup.FirstRunWizardController
 import com.nuvio.app.features.setup.FirstRunWizardHost
@@ -381,7 +357,6 @@ import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsSyncService
 import com.nuvio.app.features.collection.FolderDetailScreen
 import com.nuvio.app.features.collection.FolderDetailRepository
-import com.nuvio.app.features.collection.clearFolderScrollSession
 import com.nuvio.app.features.streams.mediaFilename
 import com.nuvio.app.features.streams.BingeGroupCacheRepository
 import com.nuvio.app.features.streams.StreamBehaviorHints
@@ -414,10 +389,8 @@ import com.nuvio.app.features.simkl.SimklWatchedAdapter
 import com.nuvio.app.features.simkl.SimklHistoryWriter
 import com.nuvio.app.features.simkl.SimklRatingWriter
 import com.nuvio.app.features.tracking.CalendarSourceRepository
-import com.nuvio.app.features.tracking.ContinueWatchingSource
 import com.nuvio.app.features.tracking.ContinueWatchingSourceRepository
 import com.nuvio.app.features.tracking.RatingPromptHost
-import com.nuvio.app.features.tracking.RatingPromptRepository
 import com.nuvio.app.features.tracking.LibrarySourceRepository
 import com.nuvio.app.features.tracking.migratedCalendarSource
 import com.nuvio.app.features.tracking.migratedContinueWatchingSource
@@ -453,7 +426,6 @@ import com.nuvio.app.features.servers.serverPlaybackMessage
 import com.nuvio.app.features.servers.serverResumePositionMs
 import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
-import com.nuvio.app.features.watchprogress.nextUpDismissKey
 import com.nuvio.app.features.watchprogress.opensDetails
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import com.nuvio.app.features.watching.application.WatchingActions
@@ -469,7 +441,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -485,7 +456,6 @@ import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -790,9 +760,6 @@ private data class PendingProfileSwitch(
 )
 
 private val appStartupLog = Logger.withTag("AppStartup")
-
-/** Why a Random Play click landed on the title it did; see [randomPlayPickTrace]. */
-private val randomPlayLog = Logger.withTag("RandomPlay")
 
 /** Startup work that waits for Home (see StartupReadySignal); IO because it is mostly probing. */
 private val deferredStartupScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
@@ -1578,17 +1545,11 @@ private fun MainAppContent(
         var selectedTab by rememberSaveable { mutableStateOf(AppScreenTab.Home) }
         var rootTabBackStack by remember { mutableStateOf<List<AppScreenTab>>(emptyList()) }
         var searchFocusRequestCount by remember { mutableStateOf(0) }
-        var navigateToContentCount by remember { mutableStateOf(0) }
         var searchQuery by rememberSaveable { mutableStateOf("") }
         var submittedSearchQuery by rememberSaveable { mutableStateOf("") }
         var searchOverlayActive by rememberSaveable { mutableStateOf(false) }
         // The confident-match lookup for the latest submit; a newer submit replaces it.
         val confidentSearchJob = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
-        val searchSubmitRequests = remember { MutableSharedFlow<String>(extraBufferCapacity = 1) }
-        val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
-        val searchScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
-        val libraryScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
-        val discoverScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val settingsRootActionRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
         LaunchedEffect(Unit) {
@@ -1628,44 +1589,14 @@ private fun MainAppContent(
             if (entry.destination.hasRoute<PlayerRoute>()) return@LaunchedEffect
             StreamPickerController.close()
         }
-        // Closing a modal picker over the tabs leaves no focused node; hand focus back to the tab
-        // content the way a returning route does. The details page reclaims its own.
-        val streamPickerClosedCount by StreamPickerController.closedCount.collectAsStateWithLifecycle()
-        LaunchedEffect(streamPickerClosedCount) {
-            if (streamPickerClosedCount == 0) return@LaunchedEffect
-            if (navController.currentDestination?.hasRoute<TabsRoute>() == true) {
-                navigateToContentCount++
-            }
-        }
         var previousDestinationWasTabs by remember { mutableStateOf<Boolean?>(null) }
         LaunchedEffect(currentBackStackEntry) {
             val destinationIsTabs = currentBackStackEntry?.destination?.hasRoute<TabsRoute>() == true
-            if (
-                destinationIsTabs &&
-                previousDestinationWasTabs == false &&
-                (
-                    selectedTab == AppScreenTab.Home ||
-                        selectedTab == AppScreenTab.Library ||
-                        selectedTab == AppScreenTab.Discover
-                    )
+            // Back from a title to Search with nothing found: the line to type on, as when the tab is entered.
+            if (destinationIsTabs && previousDestinationWasTabs == false && selectedTab == AppScreenTab.Search &&
+                SearchRepository.uiState.value.sections.isEmpty()
             ) {
-                // Pushed routes (notably Calendar) can retain focus during their exit transition.
-                // Tell the tab content to reclaim it once the Tabs destination becomes active.
-                navigateToContentCount++
-            } else if (
-                destinationIsTabs &&
-                previousDestinationWasTabs == false &&
-                selectedTab == AppScreenTab.Search
-            ) {
-                // Search was left out above because its text field, not the content, holds focus
-                // there - but nothing asked the field either, so back from a result's details the
-                // keyboard had nothing focused. Back on the results the user came from when there
-                // are some; otherwise the field, as on entering the tab.
-                if (SearchRepository.uiState.value.sections.isNotEmpty()) {
-                    navigateToContentCount++
-                } else {
-                    searchFocusRequestCount++
-                }
+                searchFocusRequestCount++
             }
             previousDestinationWasTabs = destinationIsTabs
         }
@@ -1794,7 +1725,6 @@ private fun MainAppContent(
                     when {
                         searchOverlayActive -> {
                             searchOverlayActive = false
-                            navigateToContentCount++
                         }
                         // fork:music - a page open inside the tab (the Music ladder) closes before the tab is left.
                         com.nuvio.app.core.ui.TabBackInterceptor.handle() -> Unit
@@ -1948,13 +1878,8 @@ private fun MainAppContent(
         }
 
         when (tab) {
-            AppScreenTab.Home -> homeScrollToTopRequests.tryEmit(Unit)
-            AppScreenTab.Search -> {
-                if (focusSearchBox) searchFocusRequestCount++
-                searchScrollToTopRequests.tryEmit(Unit)
-            }
-            AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
-            AppScreenTab.Discover -> discoverScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.Home, AppScreenTab.Library, AppScreenTab.Discover -> Unit
+            AppScreenTab.Search -> if (focusSearchBox) searchFocusRequestCount++
             AppScreenTab.LiveTv -> com.nuvio.app.features.iptv.IptvTopBarSearch.text = "" // fork:navbar-search
             AppScreenTab.Music -> com.nuvio.app.features.music.MusicTabState.query = "" // fork:navbar-search - back to the Library
             AppScreenTab.YouTube -> com.nuvio.app.features.youtube.YouTubeTopBarSearch.clear() // fork:navbar-search
@@ -1974,7 +1899,6 @@ private fun MainAppContent(
         searchQuery = ""
         searchOverlayActive = false
         handleRootTabClick(AppScreenTab.Search, focusSearchBox = false)
-        navigateToContentCount++
         confidentSearchJob[0]?.cancel()
         confidentSearchJob[0] = coroutineScope.launch {
             val match = com.nuvio.app.features.search.ConfidentSearch.resolve(confidentQuery.trim())
@@ -2025,7 +1949,6 @@ private fun MainAppContent(
         if (selectedTab == AppScreenTab.Search) {
             selectedTab = AppScreenTab.Home
         }
-        navigateToContentCount++
     }
 
     // The collector below outlives compositions; the click handler it calls must be the current
@@ -2362,18 +2285,6 @@ private fun MainAppContent(
                 streamPickerOpen || playlistWindowOpen || panelRingOpen || searchOverlayActive,
         )
     }
-    // Showcase's own box holds keyboard focus while it is up, and Compose drops focus entirely when it
-    // goes: hand it back to the tab content, unless it opened a title's details.
-    var showcaseWasActive by remember { mutableStateOf(showcaseActive) }
-    LaunchedEffect(showcaseActive) {
-        if (showcaseWasActive && !showcaseActive &&
-            com.nuvio.app.features.showcase.ShowcaseController.lastStopReason !=
-            com.nuvio.app.features.showcase.ShowcaseController.STOP_OPENED_DETAILS
-        ) {
-            navigateToContentCount++
-        }
-        showcaseWasActive = showcaseActive
-    }
     LaunchedEffect(selectedTab, currentBackStackEntry, startupOverlayVisible, streamPickerOpen, playlistWindowOpen, panelRingOpen, searchOverlayActive, showcaseActive) {
         val onTabsWithHomeStyleTab = (
             selectedTab == AppScreenTab.Home ||
@@ -2498,7 +2409,6 @@ private fun MainAppContent(
     var resumePromptItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     // Session-scoped (survives tab switches, unlike Home-local state): the TV-Mode dismissal of the
     // continue-watching resume hero. Reset only when playback starts or the session ends.
-    var continueWatchingHeroDismissed by remember { mutableStateOf(false) }
     var lastExternalPlayerLaunch by remember { mutableStateOf<PlayerLaunch?>(null) }
     val launchExternalPlayer = rememberExternalPlayerLauncher { result ->
         if (result != null && result.positionMs > 0L) {
@@ -2619,7 +2529,6 @@ private fun MainAppContent(
         // Entering the player counts as "playback" — clear any TV-Mode dismissal so the
         // continue-watching resume hero returns for the next home visit.
         if (currentBackStackEntry?.destination?.hasRoute<PlayerRoute>() == true) {
-            continueWatchingHeroDismissed = false
         }
     }
 
@@ -3798,7 +3707,6 @@ private fun MainAppContent(
                             when {
                                 searchOverlayActive -> {
                                     searchOverlayActive = false
-                                    navigateToContentCount++
                                 }
                                 clearOpenTabSearch(selectedTab) -> Unit // fork:navbar-search
                                 rootTabBackStack.isNotEmpty() -> {
@@ -3932,8 +3840,6 @@ private fun MainAppContent(
                     PersonDetailScreen(
                         personId = route.personId,
                         personName = route.personName,
-                        initialProfilePhoto = route.personPhoto,
-                        avatarTransitionKey = route.castAvatarTransitionKey,
                         preferCrew = route.preferCrew,
                         onBack = { navController.popBackStack() },
                         onOpenMeta = { preview ->
@@ -3954,8 +3860,6 @@ private fun MainAppContent(
                             selectedPosterMenuPosition = ContextMenuInvocation.consume()
                             selectedPosterActionTarget = PosterActionTarget(preview = meta)
                         },
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        animatedVisibilityScope = this,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -4461,10 +4365,6 @@ private fun MainAppContent(
                     CalendarScreen(
                         modifier = Modifier.fillMaxSize(),
                         onBack = onBack,
-                        onNavigateHome = {
-                            handleRootTabClick(AppScreenTab.Home)
-                            onBack()
-                        },
                         onItemClick = { entry ->
                             navController.navigateIfResumed(
                                 DetailRoute(type = entry.type, id = entry.contentId),
@@ -4565,12 +4465,8 @@ private fun MainAppContent(
                         entryKey = backStackEntry.id,
                         onBack = {
                             FolderDetailRepository.clear()
-                            clearFolderScrollSession(backStackEntry.id)
                             navController.popBackStack()
                         },
-                        onCatalogClick = onCatalogClick,
-                        onCastClick = onHeroCastClick,
-                        onBadgeClick = { fact, item -> onHeroBadgeClick(fact, item.type) },
                         onPosterClick = { meta ->
                             MetaDetailsRepository.seedPreview(meta)
                             navController.navigateIfResumed(DetailRoute(type = meta.type, id = meta.id))
@@ -4697,40 +4593,15 @@ private fun MainAppContent(
                                                 .padding(start = if (showDesktopSidebar) DesktopSidebarCollapsedWidth else 0.dp),
                                             selectedTab = selectedTab,
                                             topChromePadding = topChromePadding,
-                                            searchFocusRequestCount = searchFocusRequestCount,
-                                            navigateToContentCount = navigateToContentCount,
-                                            searchQuery = searchQuery,
-                                            submittedSearchQuery = submittedSearchQuery,
-                                            onSearchQueryChange = { searchQuery = it },
-                                            searchSubmitRequests = searchSubmitRequests,
                                             rootActionsEnabled = tabsRouteActive,
-                                            homeScrollToTopRequests = homeScrollToTopRequests,
                                             onTonightPlay = { type, id -> // fork:tonight
                                                 navController.navigateIfResumed(DetailRoute(type = type, id = id, autoPlay = true))
                                             },
                                             onTonightDetails = { type, id -> // fork:tonight
                                                 navController.navigateIfResumed(DetailRoute(type = type, id = id))
                                             },
-                                            searchScrollToTopRequests = searchScrollToTopRequests,
-                                            libraryScrollToTopRequests = libraryScrollToTopRequests,
-                                            discoverScrollToTopRequests = discoverScrollToTopRequests,
                                             settingsRootActionRequests = settingsRootActionRequests,
-                                            animateHomeCollectionGifs = tabsRouteActive,
-                                            resumePromptItem = resumePromptItem.takeIf { resumePromptUsesHero },
-                                            resumePromptLabel = stringResource(Res.string.resume_prompt_question),
-                                            onResumePromptAction = {
-                                                val item = resumePromptItem
-                                                if (item != null) {
-                                                    resumePromptItem = null
-                                                    openContinueWatching(item, false, false)
-                                                }
-                                            },
-                                            onResumePromptDismiss = { resumePromptItem = null },
-                                            continueWatchingHeroDismissed = continueWatchingHeroDismissed,
-                                            onContinueWatchingHeroDismiss = { continueWatchingHeroDismissed = true },
-                                            onCatalogClick = onCatalogClick,
                                             onCastClick = onHeroCastClick,
-                                            onBadgeClick = { fact, item -> onHeroBadgeClick(fact, item.type) },
                                             onPosterClick = posterClick@{ meta ->
                                                 // fork:home-live-tv - a Live TV favourite on Home plays its channel.
                                                 if (meta.type == com.nuvio.app.features.home.LIVE_TV_HOME_ITEM_TYPE) {
@@ -4743,64 +4614,10 @@ private fun MainAppContent(
                                                     openPlaylistId = meta.id
                                                     return@posterClick
                                                 }
-                                                val randomCategory = meta.randomPlayCategoryOrNull()
-                                                if (randomCategory != null) {
-                                                    val randomSettings = HomeCatalogSettingsRepository.uiState.value
-                                                    val randomSourceSections = randomPlaySourceSections(
-                                                        homeSections = HomeRepository.uiState.value.sections,
-                                                        collectionSections = RandomPlayCollectionPool.sections.value,
-                                                        settings = randomSettings,
-                                                    )
-                                                    val selected = pickRandomPlayItem(
-                                                        category = randomCategory,
-                                                        sourceSections = randomSourceSections
-                                                            .withRandomPlayPool(RandomPlayCandidatePool.state.value),
-                                                        settings = randomSettings,
-                                                        watchedKeys = WatchedRepository.uiState.value.watchedKeys,
-                                                    )
-                                                    // Warm the next window of collection sources for
-                                                    // the pick after this one. No-op once every source
-                                                    // is covered, or when collections are not included.
-                                                    RandomPlayCollectionPool.ensureLoaded()
-                                                    // Likewise top the candidate pool back up: this
-                                                    // pick may have been the one that took a card
-                                                    // under its target.
-                                                    RandomPlayCandidatePool.ensureFilled(
-                                                        sourceSections = randomSourceSections,
-                                                        settings = randomSettings,
-                                                        watchedKeys = WatchedRepository.uiState.value.watchedKeys,
-                                                    )
-                                                    randomPlayLog.i {
-                                                        val pooled = randomSourceSections
-                                                            .withRandomPlayPool(RandomPlayCandidatePool.state.value)
-                                                        "Pick for $randomCategory: " + (
-                                                            selected?.let { randomPlayPickTrace(pooled, it) }
-                                                                ?: "no candidates"
-                                                            )
-                                                    }
-                                                    if (selected == null) {
-                                                        coroutineScope.launch {
-                                                            NuvioToastController.show(
-                                                                getString(Res.string.random_play_no_matches),
-                                                            )
-                                                        }
-                                                    } else {
-                                                        MetaDetailsRepository.seedPreview(selected)
-                                                        navController.navigateIfResumed(
-                                                            DetailRoute(
-                                                                type = selected.type,
-                                                                id = selected.id,
-                                                                autoPlay = randomSettings.randomPlayAction == RandomPlayAction.Play,
-                                                            ),
-                                                        )
-                                                    }
-                                                    return@posterClick
-                                                }
                                                 MetaDetailsRepository.seedPreview(meta)
                                                 navController.navigateIfResumed(DetailRoute(type = meta.type, id = meta.id))
                                             },
                                             onPosterLongClick = posterLongClick@{ meta ->
-                                                if (meta.randomPlayCategoryOrNull() != null) return@posterLongClick
                                                 if (meta.type == com.nuvio.app.features.home.LIVE_TV_HOME_ITEM_TYPE) return@posterLongClick
                                                 // Library, tracker and watched actions mean nothing
                                                 // for a playlist card; its screen holds its actions.
@@ -4813,29 +4630,6 @@ private fun MainAppContent(
                                                 selectedPosterMenuPosition = ContextMenuInvocation.consume()
                                                 selectedPosterActionTarget = PosterActionTarget(preview = meta)
                                             },
-                                            onLibraryPosterClick = { item ->
-                                                MetaDetailsRepository.seedPreview(item.toMetaPreview())
-                                                navController.navigateIfResumed(
-                                                    DetailRoute(type = item.type, id = item.id),
-                                                )
-                                            },
-                                            onLocalLibraryPosterClick = { meta ->
-                                                MetaDetailsRepository.seedPreview(meta)
-                                                navController.navigateIfResumed(
-                                                    DetailRoute(type = meta.type, id = meta.id),
-                                                )
-                                            },
-                                            onLibraryPosterLongClick = { item, section ->
-                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                selectedPosterAnchor = PosterZoomAnchorHolder.consume()
-                                                selectedPosterMenuPosition = ContextMenuInvocation.consume()
-                                                selectedPosterActionTarget = PosterActionTarget(
-                                                    preview = item.toMetaPreview(),
-                                                    libraryItem = item,
-                                                    libraryListKey = section.type,
-                                                )
-                                            },
-                                            onLibrarySectionViewAllClick = onLibrarySectionViewAllClick,
                                             onCloudFilePlay = { item, file ->
                                                 coroutineScope.launch {
                                                     val resumeItem = WatchProgressRepository
@@ -4853,10 +4647,6 @@ private fun MainAppContent(
                                                         NuvioToastController.show(cloudLibraryPlayFailedText)
                                                     }
                                                 }
-                                            },
-                                            onConnectCloudClick = {
-                                                requestedSettingsPageName = "Debrid"
-                                                selectedTab = AppScreenTab.Settings
                                             },
                                             onContinueWatchingClick = onContinueWatchingClick,
                                             onContinueWatchingPlay = onContinueWatchingPlay,
@@ -4981,9 +4771,9 @@ private fun MainAppContent(
                                             onSearchOverlayDismiss = {
                                                 when (barSearchScopeFor(selectedTab)) {
                                                     BarSearchScope.Media -> dismissSearchOverlay()
-                                                    BarSearchScope.Music -> { com.nuvio.app.features.music.MusicTabState.query = ""; searchOverlayActive = false; navigateToContentCount++ }
-                                                    BarSearchScope.YouTube -> { com.nuvio.app.features.youtube.YouTubeTopBarSearch.clear(); searchOverlayActive = false; navigateToContentCount++ }
-                                                    BarSearchScope.LiveTv -> { com.nuvio.app.features.iptv.IptvTopBarSearch.text = ""; searchOverlayActive = false; navigateToContentCount++ }
+                                                    BarSearchScope.Music -> { com.nuvio.app.features.music.MusicTabState.query = ""; searchOverlayActive = false }
+                                                    BarSearchScope.YouTube -> { com.nuvio.app.features.youtube.YouTubeTopBarSearch.clear(); searchOverlayActive = false }
+                                                    BarSearchScope.LiveTv -> { com.nuvio.app.features.iptv.IptvTopBarSearch.text = ""; searchOverlayActive = false }
                                                 }
                                             },
                                             searchQuery = when (barSearchScopeFor(selectedTab)) {
@@ -5015,12 +4805,11 @@ private fun MainAppContent(
                                                         com.nuvio.app.features.youtube.YouTubeTopBarSearch.text = q
                                                         com.nuvio.app.features.youtube.YouTubeTopBarSearch.submit()
                                                         searchOverlayActive = false
-                                                        navigateToContentCount++
                                                     }
-                                                    BarSearchScope.LiveTv -> { searchOverlayActive = false; navigateToContentCount++ }
+                                                    BarSearchScope.LiveTv -> { searchOverlayActive = false }
                                                 }
                                             },
-                                            onNavigateToContent = { navigateToContentCount++ },
+                                            onNavigateToContent = {},
                                         )
                                     }
                                     val setupPanelOpen by remember {
@@ -7039,36 +6828,12 @@ private fun AppTabHost(
     selectedTab: AppScreenTab,
     modifier: Modifier = Modifier,
     topChromePadding: Dp? = null,
-    searchFocusRequestCount: Int = 0,
-    navigateToContentCount: Int = 0,
-    searchQuery: String = "",
-    submittedSearchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {},
-    searchSubmitRequests: Flow<String> = emptyFlow(),
     rootActionsEnabled: Boolean = true,
-    homeScrollToTopRequests: Flow<Unit>,
-    searchScrollToTopRequests: Flow<Unit>,
-    libraryScrollToTopRequests: Flow<Unit>,
-    discoverScrollToTopRequests: Flow<Unit>,
     settingsRootActionRequests: Flow<Unit>,
-    animateHomeCollectionGifs: Boolean = true,
-    resumePromptItem: ContinueWatchingItem? = null,
-    resumePromptLabel: String = "",
-    onResumePromptAction: (() -> Unit)? = null,
-    onResumePromptDismiss: (() -> Unit)? = null,
-    continueWatchingHeroDismissed: Boolean = false,
-    onContinueWatchingHeroDismiss: () -> Unit = {},
-    onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     onCastClick: ((HeroCastMember) -> Unit)? = null,
-    onBadgeClick: ((HeroDiscoveryFact, MetaPreview) -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
-    onLibraryPosterClick: ((LibraryItem) -> Unit)? = null,
-    onLocalLibraryPosterClick: ((MetaPreview) -> Unit)? = null,
-    onLibraryPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = null,
-    onLibrarySectionViewAllClick: ((LibrarySection) -> Unit)? = null,
     onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
-    onConnectCloudClick: (() -> Unit)? = null,
     onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     onContinueWatchingPlay: ((ContinueWatchingItem) -> Unit)? = null,
     onContinueWatchingSourceShortcut: ((ContinueWatchingItem) -> Unit)? = null,
@@ -7152,30 +6917,13 @@ private fun AppTabHost(
                     val isHomeOnlySurface = !isSearch && !isLib && !isDiscover
                     HomeScreen(
                         modifier = Modifier.fillMaxSize(),
-                        topChromePadding = topChromePadding,
                         contentMode = when {
-                            isSearch -> com.nuvio.app.features.home.HomeContentMode.Search(
-                                autoFocusCount = searchFocusRequestCount,
-                            )
+                            isSearch -> com.nuvio.app.features.home.HomeContentMode.Search
                             isLib -> com.nuvio.app.features.home.HomeContentMode.Library
                             isDiscover -> com.nuvio.app.features.home.HomeContentMode.Discover
                             else -> com.nuvio.app.features.home.HomeContentMode.Normal
                         },
-                        // fork:fanart-look - its Search runs its own searches (FanartSeekMemory).
-                        searchQuery = if (isSearch && !com.nuvio.app.features.home.fanart.fanartLookOn()) submittedSearchQuery else "",
-                        searchSubmitRequests = if (isSearch) searchSubmitRequests else emptyFlow(),
-                        animateCollectionGifs = animateHomeCollectionGifs && isHomeOnlySurface && !homeHidden,
-                        scrollToTopRequests = when {
-                            isLib -> libraryScrollToTopRequests
-                            isSearch -> searchScrollToTopRequests
-                            isDiscover -> discoverScrollToTopRequests
-                            else -> homeScrollToTopRequests
-                        },
-                        // Search and Library need this too: with "See more arrows" on, their rows
-                        // render a capped preview whose arrow opens the full catalog.
-                        onCatalogClick = onCatalogClick,
                         onCastClick = onCastClick,
-                        onBadgeClick = onBadgeClick,
                         onPosterClick = { meta ->
                             if (meta.type.equals(CloudLibraryContentType, ignoreCase = true)) {
                                 meta.findCloudLibraryItemForPreview()?.let { item ->
@@ -7193,26 +6941,12 @@ private fun AppTabHost(
                             }
                         },
                         onPosterLongClick = onPosterLongClick,
-                        onLocalLibraryPosterClick = onLocalLibraryPosterClick,
-                        // fork:home-style browse - Library has a Continue watching tab in the home style.
-                        onContinueWatchingClick = if (isHomeOnlySurface || isLib) onContinueWatchingClick else null,
+                        onContinueWatchingClick = if (isHomeOnlySurface) onContinueWatchingClick else null,
                         onContinueWatchingPlay = if (isHomeOnlySurface) onContinueWatchingPlay else null,
                         onContinueWatchingSourceShortcut = if (isHomeOnlySurface) onContinueWatchingSourceShortcut else null,
-                        onContinueWatchingLongPress = if (isHomeOnlySurface || isLib) onContinueWatchingLongPress else null,
+                        onContinueWatchingLongPress = if (isHomeOnlySurface) onContinueWatchingLongPress else null,
                         onFolderClick = if (isHomeOnlySurface) onFolderClick else null,
                         onFirstCatalogRendered = if (isHomeOnlySurface) onInitialHomeContentRendered else null,
-                        onNavigateToSearch = onNavigateToSearch,
-                        onNavigateToLibrary = if (!isLib) onNavigateToLibrary else null,
-                        onNavigateToDiscover = if (!isDiscover) onNavigateToDiscover else null,
-                        onNavigateToCalendar = onNavigateToCalendar,
-                        onNavigateToHome = if (!isHomeOnlySurface) onNavigateToHome else null,
-                        navigateToContentCount = navigateToContentCount,
-                        resumePromptItem = if (isHomeOnlySurface) resumePromptItem else null,
-                        resumePromptLabel = resumePromptLabel,
-                        onResumePromptAction = onResumePromptAction,
-                        onResumePromptDismiss = onResumePromptDismiss,
-                        continueWatchingHeroDismissed = if (isHomeOnlySurface) continueWatchingHeroDismissed else false,
-                        onContinueWatchingHeroDismiss = onContinueWatchingHeroDismiss,
                     )
                 }
             }
@@ -8756,51 +8490,12 @@ private val NavBarTopOffset = 17.dp
 private val NavBarIconSize = 22.dp
 private val NavBarItemHeight = 40.dp
 
-private fun Float.isInCenteredActivationBand(widthPx: Int): Boolean {
-    if (widthPx <= 0) return false
-    val horizontalInset = widthPx * 0.125f
-    return this >= horizontalInset && this <= widthPx - horizontalInset
-}
-
 private fun ContinueWatchingItem.isCloudLibraryContinueWatchingItem(): Boolean =
     parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)
 
 private fun MetaPreview.findCloudLibraryItemForPreview(): CloudLibraryItem? {
     if (!type.equals(CloudLibraryContentType, ignoreCase = true)) return null
     return CloudLibraryRepository.uiState.value.items.firstOrNull { item -> item.stableKey == id }
-}
-
-@Composable
-private fun TabletTopPillItem(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    Surface(
-        onClick = onClick,
-        color = if (selected) tokens.colors.overlaySelected else tokens.colors.surface,
-        shape = tokens.shapes.chip,
-        tonalElevation = if (selected) tokens.elevation.raised else tokens.elevation.flat,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = tokens.components.chipHorizontalPadding, vertical = NuvioTokens.Space.s10),
-            horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            icon()
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) {
-                    tokens.colors.textPrimary
-                } else {
-                    tokens.colors.textMuted
-                },
-            )
-        }
-    }
 }
 
 /**

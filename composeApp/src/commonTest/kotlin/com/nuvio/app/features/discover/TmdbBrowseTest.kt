@@ -102,17 +102,6 @@ class TmdbBrowseTest {
         assertEquals(TmdbBrowseSort.TopRated, cleared.sort)
     }
 
-    @Test
-    fun `filter labels read like the tracker's`() {
-        assertEquals("Genres", browseFilterSummary("Genres", emptyList()))
-        assertEquals("Genres: Drama, Crime", browseFilterSummary("Genres", listOf("Drama", "Crime")))
-        assertEquals("Genres: Drama +2", browseFilterSummary("Genres", listOf("Drama", "Crime", "War")))
-        assertEquals("Rating: 7+, 1,000+ votes", browseRatingLabel(7.0, 1000))
-        assertEquals("Year: 2010–…", browseYearLabel(2010, null))
-        assertEquals("60–90 min", browseRuntimeLabel(60, 90))
-        assertEquals("Length", browseRuntimeLabel(null, null))
-    }
-
     private val heist = TmdbBrowseKeyword(10051, "heist")
     private val timeTravel = TmdbBrowseKeyword(4379, "time travel")
 

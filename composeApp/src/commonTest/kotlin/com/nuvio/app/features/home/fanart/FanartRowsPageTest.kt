@@ -73,4 +73,21 @@ class FanartRowsPageTest {
         assertEquals(listOf("Popular, films", "Popular, series", "New"), rows.map { it.title })
         assertEquals(3, rows.map { it.key }.toSet().size)
     }
+
+    /** The Library also has the playlists, what was watched and the media servers; an empty one of these is no row. */
+    @Test
+    fun theLibrarysOtherRowsStandAfterTheNewest() {
+        fun of(key: String, type: String = "movie", count: Int = 1) =
+            FanartPageRules.row(key, key, List(count) { com.nuvio.app.features.home.MetaPreview(id = "$key$it", type = type, name = key) })
+        val rows = FanartPageRules.libraryWith(
+            own = listOf(of("library:latest"), of("library:unseen"), of("library:az")),
+            more = listOf(of("playlists", "nuvio_playlist"), of("history", count = 0), of("server")),
+        )
+        assertEquals(listOf("library:latest", "library:unseen", "playlists", "server", "library:az"), rows.map { it.key })
+        // Nothing saved yet: they still are there.
+        assertEquals(listOf("server"), FanartPageRules.libraryWith(emptyList(), listOf(of("server"))).map { it.key })
+        val playlist = com.nuvio.app.features.home.shelves.ShelfCard.Meta(rows[2].items.single())
+        assertTrue(FanartRules.isPlaylist(playlist))
+        for (kind in FanartKind.entries) assertEquals(listOf(playlist), FanartRules.cardsOf(kind, listOf(playlist)))
+    }
 }

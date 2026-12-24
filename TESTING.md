@@ -23,6 +23,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Old look removed, part 1 (Dec 24)
+
+- [ ] (must) Start Nuvio: Home opens with Continue watching first, as before, and all your rows are there
+- [ ] (must) Library: a Playlists row and a History row are there; OK on a playlist opens it
+- [ ] Open a long catalog page and go right for a while: more titles keep coming
+- [ ] Open a collection's folder, a person, a studio (from a title's facts) and the calendar: each opens, and Back returns to where you were
+- [ ] Search for a film, open it, and press Back: the results are still there
+- [ ] Library with a media server connected: its library is a row, and it loads more at its end
+- [ ] Change the profile: Home shows the other profile's rows
+
 ## Accent colour (Dec 24)
 
 - [ ] (must) Settings > Home screen > Look > Accent colour > Blue: the slashes on that page change at once, and Home, Live TV and Music are blue too

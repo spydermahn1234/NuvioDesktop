@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.fanart
 
+import com.nuvio.app.features.playlist.isPlaylistPreview
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.shelves.Shelf
@@ -78,9 +79,12 @@ internal object FanartRules {
         }
     }
 
-    /** [cards] of [kind]; folders stay in both lists, live channels in neither (they have the Live TV page). */
+    /** [cards] of [kind]; folders and playlists stay in both lists, live channels in neither (they have the Live TV page). */
     fun cardsOf(kind: FanartKind, cards: List<ShelfCard>): List<ShelfCard> =
-        cards.filter { it is ShelfCard.Folder || kindOf(it) == kind }
+        cards.filter { it is ShelfCard.Folder || isPlaylist(it) || kindOf(it) == kind }
+
+    /** One of the user's playlists: it opens its own window, and has no page of a title. */
+    fun isPlaylist(card: ShelfCard): Boolean = card is ShelfCard.Meta && card.item.isPlaylistPreview()
 
     /** The user's saved titles as a row, or null when nothing is saved. */
     fun librarySection(items: List<MetaPreview>): HomeCatalogSection? =

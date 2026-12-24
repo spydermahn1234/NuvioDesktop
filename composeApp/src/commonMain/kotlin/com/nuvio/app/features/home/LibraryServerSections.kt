@@ -32,8 +32,6 @@ internal suspend fun loadLibraryServerSections(): List<HomeCatalogSection> = cor
     }.awaitAll().filterNotNull()
 }
 
-internal fun HomeCatalogSection.isLibraryServerRow(): Boolean = key.startsWith(LIBRARY_SERVER_ROW_KEY_PREFIX)
-
 /**
  * [section] with the server's next page added (titles it already shows are not repeated), or null
  * when there is nothing more to read or the read failed. HomeScreen stops a failed row where it is;

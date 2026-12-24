@@ -96,14 +96,4 @@ class ReleaseCountdownTest {
         )
         assertNull(releaseCountdown(dateOnly("2026-08-29"), 0L, today))
     }
-
-    @Test
-    fun `the refresh interval matches the unit on screen`() {
-        // A minutes badge has to move; a days badge only has to survive midnight.
-        assertEquals(15_000L, countdownRefreshIntervalMs(ReleaseCountdown.InMinutes(5)))
-        assertEquals(60_000L, countdownRefreshIntervalMs(ReleaseCountdown.InHours(5)))
-        assertEquals(300_000L, countdownRefreshIntervalMs(ReleaseCountdown.InDays(5)))
-        assertEquals(300_000L, countdownRefreshIntervalMs(ReleaseCountdown.Tomorrow))
-        assertEquals(300_000L, countdownRefreshIntervalMs(null))
-    }
 }

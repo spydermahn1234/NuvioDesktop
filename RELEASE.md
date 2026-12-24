@@ -158,7 +158,7 @@ YouTube's lists, in the look.
 
 ## 10. Remove the old UIs
 
-- [ ] Done
+- [ ] Done (begun 24 Dec, Nick: "Remove old ui"; the pages of rows, Home, Search and Library are gone; CLAUDE.md has the list)
 
 Only after Nick has used the new look on the TV for every screen and says so. One commit per screen, so one can be put back.
 

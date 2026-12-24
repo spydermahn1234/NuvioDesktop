@@ -159,6 +159,12 @@ internal object FanartPageRules {
         }.filter { it.items.isNotEmpty() }
     }
 
+    /** The saved titles' own rows, with playlists, history and servers after "Not watched" and before the lists and the genres. */
+    fun libraryWith(own: List<HomeCatalogSection>, more: List<HomeCatalogSection>): List<HomeCatalogSection> {
+        val (first, rest) = own.partition { it.key == "library:latest" || it.key == "library:unseen" }
+        return first + more.filter { it.items.isNotEmpty() } + rest
+    }
+
     /** A folder's sources by name; two with one name say which holds the films ("Popular, films"). */
     fun folder(sections: List<HomeCatalogSection>): List<HomeCatalogSection> {
         val twice = sections.groupingBy { it.title.trim().lowercase() }.eachCount().filterValues { it > 1 }.keys
@@ -254,10 +260,12 @@ internal fun FanartLibrary(
     modifier: Modifier = Modifier,
 ) {
     val watched by WatchedRepository.uiState.collectAsStateWithLifecycle()
-    val rows = remember(library.items, library.sections, library.sourceMode, watched.items) {
+    val own = remember(library.items, library.sections, library.sourceMode, watched.items) {
         val seen = WatchedContentFilter.forHistory(watched.items)
         FanartPageRules.library(library.items, library.sections, library.sourceMode) { seen.isWatched(it.type, it.id) }
     }
+    val more = rememberLibraryMore(library.items, watched.items)
+    val rows = remember(own, more.rows) { FanartPageRules.libraryWith(own, more.rows) }
     val waiting = !library.isLoaded || library.isLoading
     val setting = remember(waiting) {
         FanartSetting(
@@ -272,6 +280,7 @@ internal fun FanartLibrary(
         modifier = modifier,
         onPosterClick = onPosterClick,
         onPosterLongClick = onPosterLongClick,
+        onLoadMoreCatalog = more.loadMore,
         actions = infoActions,
         setting = setting,
     )

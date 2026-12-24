@@ -115,10 +115,6 @@ private fun visibleRowDotCount(headerWidth: Dp, dotCount: Int, anchor: HomeTvRow
     return (halfWidthBudget * 2f / DotHitSize).toInt().coerceIn(minDots, dotCount)
 }
 
-/** Where the strip's left end sits in a header [headerWidth] wide — the edge a title must stop at. */
-internal fun homeTvRowDotStripStart(headerWidth: Dp, dotCount: Int, anchor: HomeTvRowDotsAnchor): Dp =
-    headerWidth * anchor.centreFraction - DotHitSize * visibleRowDotCount(headerWidth, dotCount, anchor) / 2f
-
 /**
  * Clickable per-row dots rendered beside the shelf title in TV Mode.
  *

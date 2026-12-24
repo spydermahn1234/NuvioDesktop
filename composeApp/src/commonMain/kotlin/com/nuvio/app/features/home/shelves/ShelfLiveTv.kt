@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,17 +25,14 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.features.home.LiveTvHomeCard
 import com.nuvio.app.features.home.HomeLiveTvRow
 import com.nuvio.app.features.home.isLiveTvHomeCard
 import com.nuvio.app.features.iptv.IptvEpgEntry
-import com.nuvio.app.features.iptv.IptvFilmArt
 import com.nuvio.app.features.iptv.IptvGuideText
 import com.nuvio.app.features.iptv.IptvLivePreview
 import com.nuvio.app.features.iptv.IptvPlaybackSession
 import com.nuvio.app.features.iptv.IptvPreviewCover
 import com.nuvio.app.features.iptv.IptvProgrammeKind
-import com.nuvio.app.features.iptv.IptvShowArt
 import com.nuvio.app.features.iptv.IptvChannelKind
 import com.nuvio.app.features.iptv.IptvTriageRules
 import com.nuvio.app.features.tonight.clockLabel
@@ -169,42 +165,6 @@ internal fun shelfLiveClock(epochMs: Long): String {
     return clockLabel(time.hour * 60 + time.minute)
 }
 
-/** The favourites as the Live TV row knows them, by ref. */
-@Composable
-internal fun rememberShelfLiveCards(): Map<String, LiveTvHomeCard> {
-    val cards by HomeLiveTvRow.cards.collectAsStateWithLifecycle()
-    return remember(cards) { cards.associateBy { it.ref } }
-}
-
-/**
- * The backdrop for what [live] has on now: a film's TMDB backdrop, else the guide's own picture, else a series'
- * TMDB backdrop. Null while nothing is known (the sky shows) or for a card that is not live.
- */
-@Composable
-internal fun rememberShelfLiveBackdrop(live: LiveTvHomeCard?): String? {
-    val entry = live?.now
-    val title = ShelfLiveRules.title(entry).orEmpty()
-    val film = ShelfLiveRules.isFilm(entry, live?.name)
-    val guidePicture = entry?.image?.takeIf { it.isNotBlank() }
-    val initial = when {
-        entry == null -> null
-        film -> ShelfLiveRules.sharper(IptvFilmArt.peek(title)?.backdrop) ?: guidePicture
-        guidePicture != null -> guidePicture
-        else -> IptvShowArt.peek(title)?.picture ?: ShelfLiveRules.sharper(IptvFilmArt.peek(title)?.backdrop)
-    }
-    return produceState(initial, title, film, guidePicture) {
-        if (entry == null || title.isBlank()) return@produceState
-        value = when {
-            film -> ShelfLiveRules.sharper(IptvFilmArt.find(title)?.backdrop) ?: guidePicture
-            guidePicture != null -> guidePicture
-            // A series first (exact name), then a film by the same name: a guide without kinds hides films.
-            ShelfLiveRules.wantsShowArt(entry) ->
-                IptvShowArt.find(title)?.picture ?: ShelfLiveRules.sharper(IptvFilmArt.find(title)?.backdrop)
-            else -> null
-        }
-    }.value
-}
-
 /** Layers 1 and 2: the time-of-day sky with a glow of the channel's [glow] colour from the right. */
 @Composable
 internal fun ShelfLiveSky(nowMinute: Int, glow: Color, modifier: Modifier = Modifier) {
@@ -222,36 +182,6 @@ internal fun ShelfLiveSky(nowMinute: Int, glow: Color, modifier: Modifier = Modi
                     ),
                 ),
             )
-        }
-    }
-}
-
-/**
- * fork:shelf-home live-tv - Paper has no backdrop layer, so there what is on now is a picture printed on the page: the
- * programme's art in the trailers' window, with a hairline frame (Nick chose this on Nov 28). Nothing when there is no
- * art. Place it full size inside ShelfHome's frame, before [ShelfLivePreviewLayer].
- */
-@Composable
-internal fun ShelfLivePaperPicture(url: String?, modifier: Modifier = Modifier, topInset: Dp = 0.dp) {
-    val ink = LocalShelfPalette.current.ink
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val window = ShelfTrailerRules.window(maxWidth.value, maxHeight.value, topInset.value) ?: return@BoxWithConstraints
-        androidx.compose.animation.Crossfade(
-            targetState = url,
-            animationSpec = tween(ShelfTrailerRules.FADE_MS),
-            modifier = Modifier.offset(window.left.dp, window.top.dp).size(window.width.dp, window.height.dp),
-            label = "shelfLivePaper",
-        ) { shown ->
-            if (shown != null) {
-                Box(Modifier.fillMaxSize().border(1.dp, ink.copy(alpha = 0.18f)).padding(1.dp)) {
-                    com.nuvio.app.core.ui.NuvioAsyncImage(
-                        model = shown,
-                        contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
         }
     }
 }

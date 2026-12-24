@@ -27,9 +27,6 @@ import kotlin.time.TimeSource
 /** One card's pictures, in order. [fallback]: no real backdrop, [urls] holds only its wide picture or poster. */
 internal data class ShelfArtSet(val urls: List<String>, val fallback: Boolean = false)
 
-/** What the frame's art cross-fades between: the card (for its blurred poster) and the backdrop over it, if any. */
-internal data class ShelfArtFrame(val card: ShelfCard?, val backdrop: String?)
-
 internal object ShelfArtRules {
     /** How long one backdrop is held before the next comes in, while the same card stays. */
     const val HOLD_MS = 8_000L

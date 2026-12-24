@@ -2,48 +2,28 @@
 package com.nuvio.app.features.home.shelves
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
-import com.nuvio.app.core.ui.secondaryClick
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
@@ -191,171 +171,6 @@ internal object ShelfLogoStripRules {
 
     /** The name drawn when there is no logo: capitals, trimmed. */
     fun nameLabel(card: ShelfCard): String = card.title().trim().uppercase()
-}
-
-/**
- * The logo row (V2Logos, top 880): every card's clearlogo in a line, 64 apart, sized by area. The
- * focused one is in full colour, the others greyed out at 60%. Under each logo, as wide as it, a 3 dp
- * bar: on a Continue Watching card a track filled as far as you got (brighter when focused); on any
- * other card only the focused one has it, filled. Every logo keeps the bar's room, so none moves
- * when the focus does. The row keeps the focused
- * logo's left edge at its start when it can (the last logos stop at the end) and is always
- * [ShelfLogoStripRules.ROW_H] high. A logo the row's edges would cut is hidden, not cropped.
- */
-@Composable
-internal fun ShelfLogoRow(
-    cards: List<ShelfCard>,
-    focusedIndex: Int,
-    onClickCard: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    // fork:shelf-home - right-click a logo for the same actions menu as the Posters view.
-    onSecondaryClickCard: ((Int) -> Unit)? = null,
-) {
-    val rules = ShelfLogoStripRules
-    val count = cards.size
-    val focused = rules.clamp(focusedIndex, count)
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = focused)
-    // Each logo's shape once its picture has loaded, by url, so its width is right at either size.
-    val aspects = remember { mutableStateMapOf<String, Float>() }
-    val click by rememberUpdatedState(onClickCard)
-    val secondary by rememberUpdatedState(onSecondaryClickCard)
-    // The logos wholly inside the row; one cut by either edge is faded out rather than cropped.
-    val whole by remember {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            info.visibleItemsInfo
-                .filter { rules.fullyInside(it.offset, it.size, info.viewportStartOffset, info.viewportEndOffset) }
-                .mapTo(HashSet()) { it.index }
-        }
-    }
-
-    LaunchedEffect(focused, count) {
-        if (count == 0) return@LaunchedEffect
-        if (rules.jumps(listState.firstVisibleItemIndex, focused)) {
-            listState.scrollToItem(focused)
-            return@LaunchedEffect
-        }
-        // Ease toward where the focused logo is now, every frame. animateScrollToItem measured the
-        // distance once while the logos were still changing size, overshot and snapped back (a bounce
-        // into the left edge); chasing the live position can't overshoot.
-        listState.scroll {
-            var last = 0L
-            var still = 0
-            while (still < rules.SETTLE_FRAMES) {
-                val now = withFrameNanos { it }
-                val dtMs = if (last == 0L) 16f else ((now - last) / 1_000_000f).coerceIn(1f, 50f)
-                last = now
-                val info = listState.layoutInfo
-                val item = info.visibleItemsInfo.firstOrNull { it.index == focused }
-                val delta = when {
-                    item != null -> (item.offset - info.viewportStartOffset).toFloat()
-                    focused > (info.visibleItemsInfo.lastOrNull()?.index ?: focused) ->
-                        (info.viewportEndOffset - info.viewportStartOffset).toFloat()
-                    else -> -(info.viewportEndOffset - info.viewportStartOffset).toFloat()
-                }
-                val step = rules.easeStep(delta, dtMs)
-                val used = if (step == 0f) 0f else scrollBy(step)
-                // Settled once there is nothing left to do, or the row can't go further (its end).
-                still = if (abs(delta) < 0.5f || abs(used) < 0.5f) still + 1 else 0
-            }
-        }
-    }
-
-    LazyRow(
-        state = listState,
-        userScrollEnabled = false,
-        horizontalArrangement = Arrangement.spacedBy(rules.GAP.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.height(rules.ROW_H.dp),
-    ) {
-        itemsIndexed(cards) { index, card ->
-            RowLogo(
-                card = card,
-                focused = index == focused,
-                whole = index in whole,
-                aspects = aspects,
-                modifier = Modifier
-                    .pointerInput(index) {
-                        detectTapGestures(onTap = { click(index) })
-                    }
-                    .secondaryClick(if (onSecondaryClickCard != null) ({ secondary?.invoke(index) }) else null),
-            )
-        }
-    }
-}
-
-@Composable
-private fun RowLogo(
-    card: ShelfCard,
-    focused: Boolean,
-    whole: Boolean,
-    aspects: MutableMap<String, Float>,
-    modifier: Modifier = Modifier,
-) {
-    val rules = ShelfLogoStripRules
-    val ink = LocalShelfPalette.current.ink
-    val dim by animateFloatAsState(if (focused) 1f else rules.DIM_ALPHA, tween(200))
-    val edge by animateFloatAsState(if (whole) 1f else 0f, tween(rules.EDGE_FADE_MS))
-    val alpha = dim * edge
-    val saturation by animateFloatAsState(if (focused) 1f else rules.DIM_SATURATION, tween(200))
-    val url = rules.logoUrl(card)
-    val base = if (focused) rules.FOCUSED_LOGO_H else rules.LOGO_H
-    val logoH by animateDpAsState(rules.logoHeight(base, url?.let { aspects[it] }).dp, tween(200))
-    val progress = rules.progress(card)
-    // A logo that fails to load falls back to the name, so the row never shows a hole.
-    var failed by remember(url) { mutableStateOf(false) }
-    val greyed = remember(saturation) {
-        if (saturation >= 1f) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) })
-    }
-
-    Column(
-        modifier.width(IntrinsicSize.Max).alpha(alpha),
-        horizontalAlignment = Alignment.Start,
-    ) {
-        if (url != null && !failed) {
-            val w = rules.logoWidth(logoH.value, aspects[url])
-            NuvioAsyncImage(
-                model = url,
-                contentDescription = card.title(),
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterStart,
-                // fork:shelf-home paper-logos - a pale logo in ink on Paper.
-                colorFilter = rememberPaperLogoFilter(url, greyed),
-                onSuccess = { state ->
-                    aspects[url] = rules.aspect(state.result.image.width, state.result.image.height)
-                },
-                onError = { failed = true },
-                modifier = Modifier.width(w.dp).height(logoH),
-            )
-        } else {
-            Text(
-                rules.nameLabel(card),
-                fontSize = (if (focused) rules.FOCUSED_NAME_SP else rules.NAME_SP).sp,
-                lineHeight = (if (focused) rules.FOCUSED_NAME_SP else rules.NAME_SP).sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.sp,
-                color = ink,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        Spacer(Modifier.height(rules.BAR_GAP.dp))
-        Box(Modifier.fillMaxWidth().height(rules.BAR_H.dp)) {
-            when {
-                progress != null -> {
-                    // The row's alpha already dims an unfocused logo; these are on top of it.
-                    Box(Modifier.fillMaxSize().background(ink.copy(alpha = if (focused) rules.FOCUSED_TRACK_ALPHA else rules.TRACK_ALPHA)))
-                    if (progress > 0f) {
-                        Box(
-                            Modifier.fillMaxWidth(progress).height(rules.BAR_H.dp)
-                                .background(ink.copy(alpha = if (focused) 1f else rules.FILL_ALPHA)),
-                        )
-                    }
-                }
-                focused -> Box(Modifier.fillMaxSize().background(ink))
-            }
-        }
-    }
 }
 
 /**

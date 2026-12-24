@@ -1,18 +1,11 @@
 // fork:shelf-home
 package com.nuvio.app.features.home.shelves
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
@@ -171,17 +164,6 @@ internal object ShelfEveningRules {
         if (rise <= 0 || elapsed >= rise) return WARMTH_LAST_HOUR
         return WARMTH_START + (WARMTH_LAST_HOUR - WARMTH_START) * (elapsed.toFloat() / rise)
     }
-}
-
-/** The wash's colour, rgba(255,140,60). */
-private val EveningAmber = Color(0xFFFF8C3C)
-
-/** The amber wash over the art and its scrims, under the words. [warmth] is its alpha (0 draws nothing). */
-@Composable
-internal fun ShelfEveningWash(warmth: Float, modifier: Modifier = Modifier) {
-    val alpha by animateFloatAsState(warmth.coerceIn(0f, 1f), tween(2_000), label = "eveningWash")
-    if (alpha <= 0f) return
-    Box(modifier.fillMaxSize().background(EveningAmber.copy(alpha = alpha)))
 }
 
 /**

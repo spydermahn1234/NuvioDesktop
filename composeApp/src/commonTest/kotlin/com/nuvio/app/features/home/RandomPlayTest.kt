@@ -345,56 +345,6 @@ class RandomPlayTest {
     }
 
     @Test
-    fun aResolvedEpisodeListOverrulesAnAddonThatTypedAShowAsAFilm() {
-        // Verbatim from a reported pick: Takopi's Original Sin, a six-episode show, arrives from a
-        // SIMKL anime row typed `movie`, with no animeType, no defaultVideoId and a bare year. No
-        // field in that payload contradicts the type — only the meta's own episode list does.
-        val row = section(
-            contentType = "anime",
-            items = listOf(
-                preview(
-                    id = "mal:60489",
-                    type = "movie",
-                    rating = "8.7",
-                    releaseInfo = "2025",
-                    genres = listOf("Drama", "Psychological", "Science Fiction"),
-                    carriesAnimeCatalogueId = true,
-                ),
-            ),
-        )
-
-        assertEquals(listOf("mal:60489"), candidates(row, RandomPlayCategory.AnimeMovie))
-        assertTrue(row.items.single().randomPlayAnimeMovieNeedsVerifying(row.randomPlayRow()))
-
-        val verified = randomPlaySourceSections(
-            homeSections = listOf(row),
-            collectionSections = emptyList(),
-            settings = HomeCatalogSettingsUiState(),
-            pool = RandomPlayPoolState(
-                facts = mapOf("movie:mal:60489" to RandomPlayMetaFacts(episodeCount = 6)),
-            ),
-        )
-
-        assertEquals(
-            listOf("mal:60489"),
-            randomPlayCandidates(
-                sourceSections = verified,
-                category = RandomPlayCategory.AnimeSeries,
-                allowedGenres = RandomPlayGenres.toSet(),
-                minimumImdbRating = 0f,
-            ).map(MetaPreview::id),
-        )
-        assertTrue(
-            randomPlayCandidates(
-                sourceSections = verified,
-                category = RandomPlayCategory.AnimeMovie,
-                allowedGenres = RandomPlayGenres.toSet(),
-                minimumImdbRating = 0f,
-            ).isEmpty(),
-        )
-    }
-
-    @Test
     fun aSingleVideoIsNotAnEpisodeListAndAStatedFilmIsNotReVerified() {
         // A film's meta legitimately carries one video for itself, so only a real list demotes.
         val film = preview(id = "mal:1", type = "movie", rating = "8.0")
@@ -525,44 +475,6 @@ class RandomPlayTest {
     }
 
     @Test
-    fun lateResolvedGenresRescueItemsTheCatalogDescribedWithNone() {
-        // The public Kitsu addon sends no genres at all on its Trending and Highest Rated rows —
-        // the app fills them in later. Judged on the raw row, a narrowed allow-list dropped every
-        // one of those titles.
-        val row = section(
-            contentType = "anime",
-            items = listOf(preview(id = "kitsu:1", type = "movie", rating = "8.0")),
-        )
-        val settings = HomeCatalogSettingsUiState(randomPlayGenres = setOf("Drama"))
-
-        val beforeFacts = randomPlayCandidates(
-            sourceSections = listOf(row),
-            category = RandomPlayCategory.AnimeMovie,
-            allowedGenres = settings.randomPlayGenres,
-            minimumImdbRating = 0f,
-        )
-        assertTrue(beforeFacts.isEmpty())
-
-        val resolved = randomPlaySourceSections(
-            homeSections = listOf(row),
-            collectionSections = emptyList(),
-            settings = settings,
-            pool = RandomPlayPoolState(
-                facts = mapOf("movie:kitsu:1" to RandomPlayMetaFacts(genres = listOf("Drama"))),
-            ),
-        )
-        assertEquals(
-            listOf("kitsu:1"),
-            randomPlayCandidates(
-                sourceSections = resolved,
-                category = RandomPlayCategory.AnimeMovie,
-                allowedGenres = settings.randomPlayGenres,
-                minimumImdbRating = 0f,
-            ).map(MetaPreview::id),
-        )
-    }
-
-    @Test
     fun aResolvedYearRangeOverridesTheCatalogsBareStartYear() {
         // Catalogs hand out a bare start year for shows and films alike, which tells the form
         // inference nothing. The run of years the metadata layer returns is the whole point of
@@ -601,36 +513,6 @@ class RandomPlayTest {
         assertFalse(
             preview(id = "d", type = "anime", rating = "")
                 .randomPlayFormIsGuessed(RandomPlayRow(contentType = "movie")),
-        )
-    }
-
-    @Test
-    fun extraPagesJoinTheirRowWithoutDuplicatingIt() {
-        val row = section(items = listOf(preview(id = "page1", type = "movie", rating = "8.0")))
-        val settings = HomeCatalogSettingsUiState()
-
-        val widened = randomPlaySourceSections(
-            homeSections = listOf(row),
-            collectionSections = emptyList(),
-            settings = settings,
-            pool = RandomPlayPoolState(
-                extraPages = mapOf(
-                    row.key to listOf(
-                        preview(id = "page1", type = "movie", rating = "8.0"),
-                        preview(id = "page2", type = "movie", rating = "8.0"),
-                    ),
-                ),
-            ),
-        )
-
-        assertEquals(
-            listOf("page1", "page2"),
-            randomPlayCandidates(
-                sourceSections = widened,
-                category = RandomPlayCategory.Movie,
-                allowedGenres = RandomPlayGenres.toSet(),
-                minimumImdbRating = 0f,
-            ).map(MetaPreview::id),
         )
     }
 
@@ -687,24 +569,6 @@ class RandomPlayTest {
 
         assertEquals(listOf(RANDOM_PLAY_SECTION_KEY, "catalog"), result.map { it.key })
         assertFalse(result.first().heroSourceEnabled)
-    }
-
-    @Test
-    fun collageOnlyUsesPostersFromItsCategory() {
-        val categoryPosters = (1..7).map { "category-$it" }
-
-        val categoryCollage = randomPlayPosterCollage(
-            category = RandomPlayCategory.Movie,
-            posters = categoryPosters,
-        )
-        val emptyAnimeCollage = randomPlayPosterCollage(
-            category = RandomPlayCategory.AnimeSeries,
-            posters = emptyList(),
-        )
-
-        assertEquals(5, categoryCollage.size)
-        assertTrue(categoryCollage.all { it in categoryPosters })
-        assertTrue(emptyAnimeCollage.isEmpty())
     }
 
     @Test

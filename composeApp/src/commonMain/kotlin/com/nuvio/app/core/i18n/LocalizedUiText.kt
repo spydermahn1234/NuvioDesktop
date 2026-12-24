@@ -22,18 +22,6 @@ import nuvio.composeapp.generated.resources.date_month_may
 import nuvio.composeapp.generated.resources.date_month_november
 import nuvio.composeapp.generated.resources.date_month_october
 import nuvio.composeapp.generated.resources.date_month_september
-import nuvio.composeapp.generated.resources.date_month_short_apr
-import nuvio.composeapp.generated.resources.date_month_short_aug
-import nuvio.composeapp.generated.resources.date_month_short_dec
-import nuvio.composeapp.generated.resources.date_month_short_feb
-import nuvio.composeapp.generated.resources.date_month_short_jan
-import nuvio.composeapp.generated.resources.date_month_short_jul
-import nuvio.composeapp.generated.resources.date_month_short_jun
-import nuvio.composeapp.generated.resources.date_month_short_mar
-import nuvio.composeapp.generated.resources.date_month_short_may
-import nuvio.composeapp.generated.resources.date_month_short_nov
-import nuvio.composeapp.generated.resources.date_month_short_oct
-import nuvio.composeapp.generated.resources.date_month_short_sep
 import nuvio.composeapp.generated.resources.media_anime
 import nuvio.composeapp.generated.resources.media_channels
 import nuvio.composeapp.generated.resources.media_movie
@@ -115,23 +103,6 @@ fun localizedMonthName(month: Int): String =
         10 -> resourceString("October") { getString(Res.string.date_month_october) }
         11 -> resourceString("November") { getString(Res.string.date_month_november) }
         12 -> resourceString("December") { getString(Res.string.date_month_december) }
-        else -> month.toString()
-    }
-
-fun localizedShortMonthName(month: Int): String =
-    when (month) {
-        1 -> resourceString("Jan") { getString(Res.string.date_month_short_jan) }
-        2 -> resourceString("Feb") { getString(Res.string.date_month_short_feb) }
-        3 -> resourceString("Mar") { getString(Res.string.date_month_short_mar) }
-        4 -> resourceString("Apr") { getString(Res.string.date_month_short_apr) }
-        5 -> resourceString("May") { getString(Res.string.date_month_short_may) }
-        6 -> resourceString("Jun") { getString(Res.string.date_month_short_jun) }
-        7 -> resourceString("Jul") { getString(Res.string.date_month_short_jul) }
-        8 -> resourceString("Aug") { getString(Res.string.date_month_short_aug) }
-        9 -> resourceString("Sep") { getString(Res.string.date_month_short_sep) }
-        10 -> resourceString("Oct") { getString(Res.string.date_month_short_oct) }
-        11 -> resourceString("Nov") { getString(Res.string.date_month_short_nov) }
-        12 -> resourceString("Dec") { getString(Res.string.date_month_short_dec) }
         else -> month.toString()
     }
 

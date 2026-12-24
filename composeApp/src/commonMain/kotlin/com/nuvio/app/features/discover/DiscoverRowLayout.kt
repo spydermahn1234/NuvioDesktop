@@ -459,39 +459,3 @@ fun <T> orderDiscoverRows(rows: List<T>, order: List<String>, entryIdOf: (T) -> 
         .sortedWith(compareBy({ rank[entryIdOf(it.value)] ?: Int.MAX_VALUE }, { it.index }))
         .map { it.value }
 }
-
-/**
- * What produced a Discover row, as far as it is worth telling the user — plan §7, phase 7.
- *
- * **Deliberately about the row's *kind*, not about which tracking provider the history came from.**
- * §7 lists "Nuvio/Trakt/Simkl/AI", but the first three are one global setting: watch history follows
- * the Continue Watching source, so every history-derived row on the tab would carry the same badge
- * at once. A label that is identical on six consecutive rows is decoration, not information.
- *
- * What is genuinely per-row, and invisible without a badge, is the distinction between a shelf that
- * a model wrote, a list that was imported and will never change on its own, and a query the user
- * wrote themselves. The built-in generated families are the default and are left unbadged: badging
- * everything is the same as badging nothing.
- */
-enum class DiscoverRowProvenance {
-    Ai,
-    Imported,
-    Custom,
-}
-
-/**
- * The badge for a rendered row, keyed off the row key the renderer already has, or null for a
- * built-in family.
- *
- * Matches on prefix rather than equality because `ensureUniqueKeys` may append a disambiguating
- * suffix before the row reaches the renderer — it never touches the front of the key.
- */
-fun discoverRowProvenance(rowKey: String): DiscoverRowProvenance? = when {
-    rowKey.startsWith(AI_ENTRY_PREFIX) -> DiscoverRowProvenance.Ai
-    rowKey.startsWith(IMPORTED_ENTRY_PREFIX) -> DiscoverRowProvenance.Imported
-    // Note this is the *row key* prefix, `discover:custom:`, not the entry id's `custom:` — a
-    // custom row carries both and they are deliberately different strings.
-    rowKey.startsWith(DiscoverRecommendationsRepository.CUSTOM_ROW_KEY_PREFIX) ->
-        DiscoverRowProvenance.Custom
-    else -> null
-}

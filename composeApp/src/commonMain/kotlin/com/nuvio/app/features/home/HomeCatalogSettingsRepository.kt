@@ -507,22 +507,6 @@ fun HomeCatalogSettingsUiState.hoverPreviewTrailerActive(
     mode: HomeDisplayMode = homeShownDisplayModeOf(this),
 ): Boolean = mode == HomeDisplayMode.Basic && hoverPreviewBasicEnabled && hoverPreviewTrailerEnabled
 
-/**
- * Whether Basic's hero may host a trailer.
- *
- * Basic is the only mode whose hero neither follows focus nor floats above the rows: it is a
- * static rotation living inside the rows list. That is why it gets trailers on different terms
- * from Adaptive/TV — full screen only, and manual or autoplay only while it is actually on
- * screen. [isNormalHomeMode] keeps Search, Library and Discover out: their heroes follow the
- * focused result, which is a different feature answering to `heroFollowsFocusedItem`.
- */
-fun basicHeroTrailersAllowed(
-    mode: HomeDisplayMode,
-    isDesktop: Boolean,
-    heroVisible: Boolean,
-    isNormalHomeMode: Boolean,
-): Boolean = isDesktop && heroVisible && isNormalHomeMode && mode == HomeDisplayMode.Basic
-
 fun homeDisplayModeOf(state: HomeCatalogSettingsUiState): HomeDisplayMode = homeDisplayModeOf(
     adaptiveHeroEnabled = state.adaptiveHeroEnabled,
     tvModeEnabled = state.tvModeEnabled,
@@ -977,7 +961,6 @@ object HomeCatalogSettingsRepository {
         persist()
         HomeRepository.applyCurrentSettings()
     }
-
 
     fun setHeroInfoPriority(priority: String) {
         if (heroInfoPriority == priority) return

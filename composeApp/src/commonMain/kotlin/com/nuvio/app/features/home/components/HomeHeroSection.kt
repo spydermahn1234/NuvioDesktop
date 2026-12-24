@@ -47,7 +47,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
@@ -56,12 +55,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -130,7 +123,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -150,7 +142,6 @@ import com.nuvio.app.features.details.GenreSubgenres
 import com.nuvio.app.features.details.ImdbInterest
 import com.nuvio.app.features.details.ImdbInterestsService
 import com.nuvio.app.core.ui.NuvioPosterHoverTooltip
-import com.nuvio.app.features.qualicache.QualiCacheQualityService
 import com.nuvio.app.features.qualicache.QualityBadgeArt
 import com.nuvio.app.features.qualicache.QualityHighlight
 import com.nuvio.app.features.qualicache.QualityInlineBadges
@@ -175,12 +166,10 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.trailer.HeroTrailerMetadataService
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -305,20 +294,6 @@ private val IMMERSIVE_HERO_CONTENT_MIN_OFFSET_Y = 16.dp
 private val IMMERSIVE_HERO_CONTENT_MAX_OFFSET_Y = 42.dp
 private val IMMERSIVE_HERO_LANDSCAPE_SHELF_OVERLAP = 72.dp
 private val HERO_PEOPLE_TAB_HEIGHT = 40.dp
-private val HERO_DISCOVERY_PANEL_PADDING_HORIZONTAL = 20.dp
-private val HERO_DISCOVERY_BADGE_SIZE = 58.dp
-private val HERO_DISCOVERY_BADGE_CELL_SIZE = 58.dp
-private val HERO_DISCOVERY_BADGE_GAP = 16.dp
-private const val HERO_DISCOVERY_BADGE_COLUMNS = 3
-private val HERO_DISCOVERY_PANEL_WIDTH =
-    HERO_DISCOVERY_PANEL_PADDING_HORIZONTAL * 2 +
-        HERO_DISCOVERY_BADGE_CELL_SIZE * HERO_DISCOVERY_BADGE_COLUMNS +
-        HERO_DISCOVERY_BADGE_GAP * (HERO_DISCOVERY_BADGE_COLUMNS - 1)
-private val HERO_DISCOVERY_ICON_SIZE = 46.dp
-private val HERO_DISCOVERY_GRID_COLUMN_GAP = 22.dp
-private val HERO_DISCOVERY_GRID_ROW_GAP = 18.dp
-private val HERO_DISCOVERY_PILL_ICON_SIZE = 38.dp
-private val HERO_DISCOVERY_PILL_GAP = 10.dp
 private val HERO_DISCOVERY_MEDAL_SIZE = 46.dp
 private val HERO_DISCOVERY_MEDAL_GAP = 14.dp
 private val HERO_DISCOVERY_MEDAL_EDGE_PADDING = 42.dp
@@ -2683,41 +2658,6 @@ private fun heroPageVisibility(
 }
 
 @Composable
-fun HomeHeroReservedSpace(
-    modifier: Modifier = Modifier,
-    viewportHeight: Dp? = null,
-    mobileBelowSectionHeightHint: Dp? = null,
-    heightOverride: Dp? = null,
-    roundedBottomCorners: Boolean = true,
-) {
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (roundedBottomCorners) {
-                    Modifier.clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                } else {
-                    Modifier
-                },
-            ),
-    ) {
-        val baseLayout = homeHeroLayout(
-            maxWidthDp = maxWidth.value,
-            viewportHeightDp = viewportHeight?.value,
-            mobileBelowSectionHeightHintDp = mobileBelowSectionHeightHint?.value,
-            preferDesktopLayout = isDesktop,
-        )
-        val layout = heightOverride?.let { baseLayout.copy(heroHeight = it) } ?: baseLayout
-
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(layout.heroHeight),
-        )
-    }
-}
-
-@Composable
 private fun HeroContentBlock(
     item: MetaPreview,
     layout: HomeHeroLayout,
@@ -4478,13 +4418,6 @@ private fun HeroMetaText(text: String) {
     )
 }
 
-/**
- * Basic's desktop hero height: upstream NuvioDesktop's desktop hero baseline (`desktopHeroHeight`,
- * without its ultrawide stretch). Basic doesn't follow focus, so it can afford upstream's taller
- * hero rather than the 360-440dp band Adaptive scales from.
- */
-internal fun basicDesktopHeroHeight(maxWidthDp: Float): Dp = (maxWidthDp * 0.56f).dp.coerceIn(460.dp, 640.dp)
-
 internal fun homeHeroLayout(
     maxWidthDp: Float,
     viewportHeightDp: Float? = null,
@@ -5165,4 +5098,3 @@ private fun String.isUnavailableReleaseStatusLabel(): Boolean =
     trim().let { status ->
         status.equals("Cinema", ignoreCase = true) || status.equals("Production", ignoreCase = true)
     }
-

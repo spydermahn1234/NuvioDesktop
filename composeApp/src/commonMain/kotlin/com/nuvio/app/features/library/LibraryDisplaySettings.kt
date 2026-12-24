@@ -121,13 +121,6 @@ private fun <T : Comparable<T>> List<LibraryItem>.sortedByFact(
     return sortedWith(ordered.thenBy { it.sortTitle() }.thenBy { it.id })
 }
 
-internal fun sortLibrarySections(
-    sections: List<LibrarySection>,
-    option: LibrarySortOption,
-    sourceMode: LibrarySourceMode,
-    facts: Map<String, LibraryTitleFacts> = emptyMap(),
-): List<LibrarySection> = sections.map { it.copy(items = sortLibraryItems(it.items, option, sourceMode, facts)) }
-
 internal data class LibraryGridEntry(val item: LibraryItem, val section: LibrarySection)
 
 internal fun libraryGridEntries(

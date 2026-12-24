@@ -1,38 +1,10 @@
 package com.nuvio.app.features.home.components
 
-import com.nuvio.app.core.ui.ExtraLargePosterCardWidthDp
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class HomeContinueWatchingSectionTest {
-    @Test
-    fun `tv card width ignores the saved poster size`() {
-        listOf(104, 140, 180).forEach { savedPosterWidthDp ->
-            assertEquals(
-                ExtraLargePosterCardWidthDp,
-                effectiveContinueWatchingCardBaseWidthDp(
-                    basePosterWidthDpOverride = null,
-                    savedPosterWidthDp = savedPosterWidthDp,
-                    tvModeEnabled = true,
-                ),
-            )
-        }
-    }
-
-    @Test
-    fun `explicit tv shelf width takes precedence`() {
-        assertEquals(
-            136,
-            effectiveContinueWatchingCardBaseWidthDp(
-                basePosterWidthDpOverride = 136,
-                savedPosterWidthDp = 104,
-                tvModeEnabled = true,
-            ),
-        )
-    }
-
-    @Test
+class HomeContinueWatchingSectionTest {    @Test
     fun `tv mode respects poster continue watching style`() {
         assertEquals(
             ContinueWatchingSectionStyle.Poster,

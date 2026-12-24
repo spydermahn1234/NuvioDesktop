@@ -66,33 +66,6 @@ class LibraryBrowseTest {
     }
 
     @Test
-    fun `a show is watched once every episode is`() {
-        val factsForShow = facts[libraryItemKey(show.id, show.type)]
-        val noProgress = emptySet<String>()
-        assertEquals(LibraryWatchFilter.Unwatched, libraryWatchState(show, factsForShow, emptyMap(), noProgress))
-        assertEquals(LibraryWatchFilter.InProgress, libraryWatchState(show, factsForShow, buildWatchedByTitle(watchedEpisodes(10)), noProgress))
-        assertEquals(LibraryWatchFilter.Watched, libraryWatchState(show, factsForShow, buildWatchedByTitle(watchedEpisodes(73)), noProgress))
-    }
-
-    @Test
-    fun `a film is watched once it has a watched row, in progress while part-played`() {
-        val watched = buildWatchedByTitle(listOf(WatchedItem(id = film.id, type = "movie", name = film.name, markedAtEpochMs = 0)))
-        assertEquals(LibraryWatchFilter.Watched, libraryWatchState(film, null, watched, emptySet()))
-        assertEquals(LibraryWatchFilter.InProgress, libraryWatchState(film, null, emptyMap(), setOf("movie:${film.id}")))
-    }
-
-    @Test
-    fun `filtered sections drop what is left empty`() {
-        val sections = listOf(
-            LibrarySection(type = "movie", displayTitle = "Movies", items = listOf(film)),
-            LibrarySection(type = "series", displayTitle = "Series", items = listOf(show, unknown)),
-        )
-        val result = filterLibrarySections(sections, LibraryBrowseFilters(networks = listOf(49)), facts, emptyMap(), emptySet(), today)
-        assertEquals(listOf("Series"), result.map { it.displayTitle })
-        assertEquals(listOf(show), result.single().items)
-    }
-
-    @Test
     fun `fact sorts put unknown titles last`() {
         val items = listOf(unknown, film, show)
         val byRating = sortLibraryItems(items, LibrarySortOption.TOP_RATED, LibrarySourceMode.LOCAL, facts)

@@ -5,7 +5,6 @@ import com.nuvio.app.features.metadata.isAnimeNativeId
 import com.nuvio.app.features.watching.application.WatchingState
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.math.absoluteValue
 import kotlin.random.Random
 
 internal const val RANDOM_PLAY_SECTION_KEY = "nuvio:random-play"
@@ -112,22 +111,6 @@ internal fun expandLegacyRandomPlayGenres(stored: Set<String>): Set<String> {
     return if (coversEveryStandardGenre) RandomPlayGenres.toSet() else stored
 }
 
-data class RandomPlayLabels(
-    val sectionTitle: String,
-    val sectionSubtitle: String,
-    val movie: String,
-    val series: String,
-    val animeMovie: String,
-    val animeSeries: String,
-) {
-    fun category(category: RandomPlayCategory): String = when (category) {
-        RandomPlayCategory.Movie -> movie
-        RandomPlayCategory.Series -> series
-        RandomPlayCategory.AnimeMovie -> animeMovie
-        RandomPlayCategory.AnimeSeries -> animeSeries
-    }
-}
-
 fun MetaPreview.randomPlayCategoryOrNull(): RandomPlayCategory? =
     takeIf { type == RANDOM_PLAY_ITEM_TYPE && id.startsWith(RANDOM_PLAY_ITEM_PREFIX) }
         ?.id
@@ -199,26 +182,6 @@ private fun bestRandomPlayReleaseInfo(own: String?, fetched: String?): String? =
     else -> own ?: fetched
 }
 
-/**
- * The catalogs Random Play may draw from: the loaded Home rows, plus — when the user opted in —
- * the collection catalogs [RandomPlayCollectionPool] keeps warm, both widened by whatever
- * [RandomPlayCandidatePool] has since paged in or resolved. Duplicate titles across the sources
- * are collapsed later by [randomPlayCandidates]'s stable-key pass.
- */
-fun randomPlaySourceSections(
-    homeSections: List<HomeCatalogSection>,
-    collectionSections: List<HomeCatalogSection>,
-    settings: HomeCatalogSettingsUiState,
-    pool: RandomPlayPoolState = RandomPlayPoolState.Empty,
-): List<HomeCatalogSection> {
-    val base = if (settings.randomPlayIncludeCollections) {
-        homeSections + collectionSections
-    } else {
-        homeSections
-    }
-    return base.withRandomPlayPool(pool)
-}
-
 /** The rows widened by what [RandomPlayCandidatePool] has paged in and resolved since. */
 fun List<HomeCatalogSection>.withRandomPlayPool(pool: RandomPlayPoolState): List<HomeCatalogSection> {
     if (pool.isEmpty) return this
@@ -230,81 +193,6 @@ fun List<HomeCatalogSection>.withRandomPlayPool(pool: RandomPlayPoolState): List
             section.copy(items = (section.items + extra).map { it.withRandomPlayFacts(pool.facts) })
         }
     }
-}
-
-/** Builds the four Random Play launch cards from the already-loaded catalog pool. */
-fun buildRandomPlaySection(
-    sourceSections: List<HomeCatalogSection>,
-    settings: HomeCatalogSettingsUiState,
-    labels: RandomPlayLabels,
-    watchedKeys: Set<String> = emptySet(),
-): HomeCatalogSection? {
-    if (!settings.randomPlayEnabled || settings.randomPlayCategories.isEmpty()) return null
-
-    val cards = settings.randomPlayCategories
-        .sortedBy(RandomPlayCategory::ordinal)
-        .map { category ->
-            val candidates = randomPlayCandidates(
-                sourceSections = sourceSections,
-                category = category,
-                allowedGenres = settings.randomPlayGenres,
-                minimumImdbRating = settings.randomPlayMinimumImdbRating,
-                watchedKeys = watchedKeys,
-            )
-            // Folded rather than joined: `joinToString` built one string containing every
-            // candidate's key purely to throw it away after `hashCode()`, and the pool this runs
-            // over grows as Random Play pages catalogs in. Same job, no allocation.
-            val seed = candidates.fold(7) { acc, item -> acc * 31 + item.stableKey().hashCode() }
-            val sample = candidates.getOrNull(candidates.indices.randomIndexOrNull(seed = seed))
-            val categoryPosters = candidates.mapNotNull(MetaPreview::preferredRandomPlayPoster)
-            MetaPreview(
-                id = RANDOM_PLAY_ITEM_PREFIX + category.name,
-                type = RANDOM_PLAY_ITEM_TYPE,
-                name = labels.category(category),
-                banner = sample?.banner,
-                posterShape = PosterShape.Poster,
-                description = labels.sectionSubtitle,
-                posterCollage = randomPlayPosterCollage(
-                    category = category,
-                    posters = categoryPosters,
-                ),
-            )
-        }
-
-    val fallbackTarget = sourceSections.firstOrNull()?.target ?: CatalogTarget.Library(
-        contentType = RANDOM_PLAY_ITEM_TYPE,
-        sectionType = RANDOM_PLAY_SECTION_KEY,
-    )
-    return HomeCatalogSection(
-        key = RANDOM_PLAY_SECTION_KEY,
-        title = labels.sectionTitle,
-        subtitle = labels.sectionSubtitle,
-        addonName = "Nuvio",
-        target = fallbackTarget,
-        items = cards,
-    )
-}
-
-/**
- * A stable, arbitrary-looking poster order per category.
- *
- * The salt is hashed once and combined arithmetically rather than by concatenating
- * `category.name + poster`. `sortedBy` invokes its selector on every *comparison*, so the old form
- * allocated and hashed a fresh string per comparison — O(n log n) throwaway strings — while
- * `String.hashCode` caches, making this form free after the first pass. A JFR profile of a scroll
- * (2026-09-07) put **67 of 71 UI-thread `String.hashCode` samples inside this one sort**, roughly a
- * sixth of all Java-level UI-thread samples, because the enclosing section rebuilds whenever the
- * Random Play pool or the watched set changes.
- */
-internal fun randomPlayPosterCollage(
-    category: RandomPlayCategory,
-    posters: List<String>,
-): List<String> {
-    val categorySalt = category.name.hashCode()
-    return posters
-        .distinct()
-        .sortedBy { poster -> categorySalt * 31 + poster.hashCode() }
-        .take(RANDOM_PLAY_COLLAGE_POSTER_LIMIT)
 }
 
 /**
@@ -644,39 +532,6 @@ internal fun randomPlayClassificationTrace(
         }
     }
 
-/**
- * The same signals for one picked title, plus the row it was drawn from. A card holding the wrong
- * kind of title is a report about a single click, so the click has to be able to explain itself.
- */
-fun randomPlayPickTrace(sourceSections: List<HomeCatalogSection>, item: MetaPreview): String {
-    val section = sourceSections.firstOrNull { candidate ->
-        candidate.key != RANDOM_PLAY_SECTION_KEY &&
-            candidate.items.any { it.stableKey() == item.stableKey() }
-    }
-    val row = section?.randomPlayRow() ?: RandomPlayRow()
-    return buildString {
-        append(item.name)
-        append(' ')
-        append(item.id)
-        append("(type=")
-        append(item.type)
-        item.animeType?.let { append(",animeType=$it") }
-        item.resolvedMetadataType?.let { append(",resolvedType=$it") }
-        item.defaultVideoId?.let { append(",defaultVideo=$it") }
-        item.releaseInfo?.let { append(",release=$it") }
-        if (item.resolvedEpisodeCount > 0) append(",episodes=${item.resolvedEpisodeCount}")
-        if (item.carriesAnimeCatalogueId) append(",animeId")
-        if (item.genres.isNotEmpty()) append(",genres=${item.genres.joinToString("/")}")
-        append(") from row ")
-        append(section?.title ?: "unknown")
-        append('[')
-        append(row.contentType)
-        append(']')
-        append(" -> ")
-        append(item.randomPlayCategoryIn(row))
-    }
-}
-
 /** The enabled cards that cannot yet offer [RANDOM_PLAY_TARGET_CANDIDATES] distinct titles. */
 internal fun randomPlayShortCategories(
     sourceSections: List<HomeCatalogSection>,
@@ -702,13 +557,3 @@ private fun normalizeRandomPlayGenre(value: String): String = value
 private fun String?.randomPlayRatingOrNull(): Float? = this
     ?.let { rating -> Regex("\\d+(?:\\.\\d+)?").find(rating)?.value }
     ?.toFloatOrNull()
-
-private fun MetaPreview.preferredRandomPlayPoster(): String? =
-    poster?.takeIf(String::isNotBlank) ?: posterFallback?.takeIf(String::isNotBlank)
-
-private fun IntRange.randomIndexOrNull(seed: Int): Int {
-    if (isEmpty()) return -1
-    return Random(seed.absoluteValue + 1).nextInt(first, last + 1)
-}
-
-private const val RANDOM_PLAY_COLLAGE_POSTER_LIMIT = 5

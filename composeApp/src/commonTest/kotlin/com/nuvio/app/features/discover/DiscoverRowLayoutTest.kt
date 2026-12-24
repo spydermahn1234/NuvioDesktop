@@ -176,44 +176,6 @@ class DiscoverRowLayoutTest {
     }
 
     @Test
-    fun `only the three non-obvious row kinds carry a provenance badge`() {
-        assertEquals(DiscoverRowProvenance.Ai, discoverRowProvenance(aiDiscoverEntryId("row-1")))
-        assertEquals(
-            DiscoverRowProvenance.Imported,
-            discoverRowProvenance(importedDiscoverEntryId("row-2")),
-        )
-        assertEquals(
-            DiscoverRowProvenance.Custom,
-            discoverRowProvenance("${DiscoverRecommendationsRepository.CUSTOM_ROW_KEY_PREFIX}row-3"),
-        )
-
-        // The built-in families are the default, and badging every one of them says nothing.
-        assertNull(discoverRowProvenance(DiscoverRecommendationsRepository.FINISH_ROW_KEY))
-        assertNull(discoverRowProvenance(DiscoverRecommendationsRepository.FAVOURITES_ROW_KEY))
-        assertNull(discoverRowProvenance(DiscoverRecommendationsRepository.HIDDEN_GEMS_ROW_KEY))
-        assertNull(discoverRowProvenance("${DiscoverRecommendationsRepository.TRENDING_ROW_KEY_PREFIX}horror"))
-        assertNull(discoverRowProvenance("discover:because:tv:1396"))
-    }
-
-    @Test
-    fun `a custom row is matched on its row key, not its entry id`() {
-        // The two differ on purpose — `discover:custom:x` addresses the row, `custom:x` addresses
-        // the row-management entry — and the renderer only ever holds the former. Matching the
-        // entry id here would badge nothing and look like the feature was never wired up.
-        assertEquals(
-            DiscoverRowProvenance.Custom,
-            discoverRowProvenance("${DiscoverRecommendationsRepository.CUSTOM_ROW_KEY_PREFIX}q1"),
-        )
-        assertNull(discoverRowProvenance(customDiscoverEntryId("q1")))
-    }
-
-    @Test
-    fun `a key made unique by a suffix keeps its badge`() {
-        // ensureUniqueKeys disambiguates by appending, so prefix matching has to survive it.
-        assertEquals(DiscoverRowProvenance.Ai, discoverRowProvenance(aiDiscoverEntryId("row-1") + "#2"))
-    }
-
-    @Test
     fun `TMDB vote averages format the way the poster badge reads them`() {
         assertEquals("7.4", tmdbVoteAverageLabel(7.44))
         assertEquals("7.5", tmdbVoteAverageLabel(7.46))

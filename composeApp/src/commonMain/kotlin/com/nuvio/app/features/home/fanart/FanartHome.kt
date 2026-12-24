@@ -556,6 +556,10 @@ internal fun FanartHome(
                 return
             }
         }
+        if (FanartRules.isPlaylist(of)) {
+            onPosterClick?.invoke(item)
+            return
+        }
         if (leaving) return
         leaving = true
         ShelfHomeMemory.detailsFrom = Triple(item.type, item.id, shelf?.title.orEmpty())
@@ -612,7 +616,7 @@ internal fun FanartHome(
     }
     fun openPage() {
         val of = card ?: return
-        if (of is ShelfCard.Folder) {
+        if (of is ShelfCard.Folder || FanartRules.isPlaylist(of)) {
             openDetails(of)
             return
         }
@@ -857,7 +861,7 @@ internal fun FanartHome(
                 if (of is ShelfCard.Progress) onContinueWatchingClick?.invoke(of.item) else openDetails(of)
             }
             is RemoteShelfHomeAction.Info -> named(asked.index, asked.title)?.let { of ->
-                if (of is ShelfCard.Folder) openDetails(of) else {
+                if (of is ShelfCard.Folder || FanartRules.isPlaylist(of)) openDetails(of) else {
                     action = 0
                     goPlace(FanartPlace.Page)
                 }

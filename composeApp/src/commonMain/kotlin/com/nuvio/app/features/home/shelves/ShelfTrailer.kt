@@ -1,43 +1,12 @@
 package com.nuvio.app.features.home.shelves
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import co.touchlab.kermit.Logger
-import com.nuvio.app.features.home.components.HomeHeroTrailerGate
 import com.nuvio.app.features.home.components.HomeHeroTrailerSurface
 import com.nuvio.app.features.home.isOffCatalogHeroItem
 import com.nuvio.app.features.trailer.HeroTrailerMetadataService
-import com.nuvio.app.features.trailer.TrailerPlaybackSource
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /*
  * fork:shelf-home v3 - phase 5, the trailer behind the art (board V3Art; plan in design-notes/home-shelves-v3.md).
@@ -52,8 +21,6 @@ import kotlinx.coroutines.launch
  * block and between the status lines and the row (ShelfTrailerRules.window), fades in by starting black and lifting
  * (revealFadeMs), and is taken out of composition (so the player is released) the moment it should stop.
  */
-
-private val shelfTrailerLog = Logger.withTag("ShelfTrailer")
 
 /** The title whose trailer is looked up: a catalog type and id. */
 internal data class ShelfTrailerSubject(val type: String, val id: String) {
@@ -122,161 +89,4 @@ internal object ShelfTrailerRules {
         if (width < MIN_WIDTH_DP || height < MIN_HEIGHT_DP) return null
         return ShelfTrailerWindow(left = right - width, top = top, width = width, height = height)
     }
-}
-
-/** What the home reads back: [showing] for "● TRAILER · MUTED", [progress] for anything else that wants it. */
-@Stable
-internal class ShelfTrailerState {
-    var showing by mutableStateOf(false)
-        internal set
-    var progress by mutableFloatStateOf(0f)
-        internal set
-}
-
-/**
- * The trailer behind the art. Place it full size inside ShelfHome's BoxWithConstraints after the scrims and the evening
- * wash, before the Browse words. [active] is the lead's browse gate; [input] is the home's input serial (any key or real
- * pointer move stops the trailer and starts the 4 s again); [topInset] is ShelfHome's `topShift`;
- * [onFocusEscaped] gives the keyboard back to the home if the native window ever takes it.
- */
-@Composable
-internal fun ShelfTrailerLayer(
-    card: ShelfCard?,
-    active: Boolean,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    input: Int = 0,
-    topInset: Dp = 0.dp,
-    onFocusEscaped: () -> Unit = {},
-): ShelfTrailerState {
-    val state = remember { ShelfTrailerState() }
-    val homeActive by HomeHeroTrailerGate.homeActive.collectAsState()
-    val subject = remember(card) { ShelfTrailerRules.subject(card) }
-    val key = subject?.key
-    val live = active && homeActive
-    val ink = LocalShelfPalette.current.ink
-    val scope = rememberCoroutineScope()
-
-    var source by remember { mutableStateOf<TrailerPlaybackSource?>(null) }
-    var sourceKey by remember { mutableStateOf<String?>(null) }
-    var spentKey by remember { mutableStateOf<String?>(null) }
-    var revealed by remember { mutableStateOf(false) }
-
-    fun stop() {
-        source = null
-        sourceKey = null
-        revealed = false
-        state.progress = 0f
-    }
-
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val window = ShelfTrailerRules.window(maxWidth.value, maxHeight.value, topInset.value)
-        val hasWindow = window != null
-
-        LaunchedEffect(key, live, input, hasWindow) {
-            stop()
-            if (!ShelfTrailerRules.shouldArm(live, key, spentKey, hasWindow)) return@LaunchedEffect
-            val asked = subject ?: return@LaunchedEffect
-            delay(maxOf(ShelfTrailerRules.WAIT_MS, HomeHeroTrailerGate.startupGraceRemainingMillis()))
-            val resolved = HeroTrailerMetadataService.resolve(asked.type, asked.id)
-            if (resolved == null) {
-                shelfTrailerLog.i { "no trailer for ${asked.key}" }
-                spentKey = asked.key
-                return@LaunchedEffect
-            }
-            source = resolved
-            sourceKey = asked.key
-        }
-
-        val playing = source
-        // Same frame as the gate or the card changes: the native window leaves composition and the player is released.
-        val mounted = playing != null && live && window != null && sourceKey != null && sourceKey == key
-        SideEffect { state.showing = mounted && revealed }
-
-        val shade by animateFloatAsState(
-            targetValue = if (mounted) 1f else 0f,
-            animationSpec = tween(if (mounted) ShelfTrailerRules.FADE_MS else 0),
-            label = "shelfTrailerShade",
-        )
-        val lineAlpha by animateFloatAsState(
-            targetValue = if (mounted && revealed) 1f else 0f,
-            animationSpec = tween(if (mounted && revealed) ShelfTrailerRules.FADE_MS else 0),
-            label = "shelfTrailerLine",
-        )
-
-        if (window != null && (mounted || shade > 0f)) {
-            // A hairline frame just outside the picture (the picture itself cannot be drawn over), and under it a shade
-            // that darkens the art while the trailer loads, so the art goes dark and the picture lifts out of it.
-            Box(
-                Modifier
-                    .offset((window.left - 1f).dp, (window.top - 1f).dp)
-                    .size((window.width + 2f).dp, (window.height + 2f).dp)
-                    .alpha(shade)
-                    .border(1.dp, ink.copy(alpha = 0.16f)),
-            ) {
-                Box(Modifier.padding(1.dp).fillMaxSize().background(Color(0xFF06090A).copy(alpha = 0.88f)))
-            }
-            if (mounted && playing != null) {
-                val playingKey = sourceKey
-                Box(
-                    Modifier
-                        .offset(window.left.dp, window.top.dp)
-                        .size(window.width.dp, window.height.dp),
-                ) {
-                    HomeHeroTrailerSurface(
-                        sourceUrl = playing.videoUrl,
-                        // Always muted: the audio stream is not even fetched.
-                        sourceAudioUrl = null,
-                        sourceHeaders = playing.headers,
-                        playWhenReady = true,
-                        muted = true,
-                        volume = 0,
-                        backgroundColor = Color(0xFF06090A),
-                        logoUrl = null,
-                        title = "",
-                        meta = "",
-                        description = "",
-                        modifier = Modifier.fillMaxSize(),
-                        navDismissEdge = "none",
-                        onReady = { revealed = true },
-                        onEnded = {
-                            spentKey = playingKey
-                            stop()
-                        },
-                        onError = {
-                            shelfTrailerLog.i { "trailer failed for $playingKey" }
-                            spentKey = playingKey
-                            stop()
-                            // As the hero does: the cached googlevideo URLs may be the dead part; look again next time.
-                            subject?.takeIf { it.key == playingKey }?.let { s ->
-                                scope.launch { HeroTrailerMetadataService.invalidate(s.type, s.id) }
-                            }
-                        },
-                        onSurfaceDisposed = onFocusEscaped,
-                        normalizeAudio = false,
-                        chromeless = true,
-                        revealFadeMs = ShelfTrailerRules.FADE_MS,
-                        onProgress = { position, duration ->
-                            state.progress = ShelfTrailerRules.progress(position, duration)
-                        },
-                    )
-                }
-            }
-        }
-
-        // The progress line along the very top, in the accent.
-        if (lineAlpha > 0f) {
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxWidth()
-                    .height(ShelfTrailerRules.LINE_DP.dp)
-                    .alpha(lineAlpha)
-                    .background(ink.copy(alpha = 0.12f)),
-            ) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(state.progress).background(accent))
-            }
-        }
-    }
-    return state
 }

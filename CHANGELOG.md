@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The Old Look, First Part Removed** - The old Home, Search and Library, and the old pages of a catalog, a folder, a person, a company and the calendar are out of Nuvio: about 21,000 lines. With them went work that nobody saw: the old Home still looked up pictures and facts for its big banner at each start, and an opened catalog loaded all its pages one after the other; it now loads more as you go along. Not yet tried.
+- **Library: Playlists, History and Media Servers** - The new Library now has the rows that only the old one had: your playlists (OK opens the playlist), what you watched, latest first, and the libraries of your media servers. Not yet tried.
+
 - **The New Look: Your Own Accent Colour** - The pink is yours to change: Settings > Home screen > Look > Accent colour has Pink, Red, Orange, Green, Teal, Blue and Purple, and Your own colour takes any code of six signs. The slashes, the frames, the played part of a line, the cuts and the page of a chorus take it at once, on every screen and in the player; each profile has its own. A colour too dark or too pale to see is moved only as far as it must be. Not yet tried.
 
 - **The New Look: The Cuts on Every Screen** - What a key does to the picture on Home, it now does everywhere: Up and Down push the next picture in, Left and Right bring the pink slash, and going into a word or back is the dive. The slash takes the words with it where Left and Right change the whole list: the places of a title's page, the seasons with [ and ], the qualities in Sources, Groups / Channels / Guide in Live TV, Pick for me, Fewer channels, History's days in YouTube and the groups in Settings. A page that is white or black comes in behind the slash too, and the clock and the tabs keep their colour until it has passed them. On the Stage another song comes in behind the slash, and its gallery takes turns as Home's does. Not yet tried.
