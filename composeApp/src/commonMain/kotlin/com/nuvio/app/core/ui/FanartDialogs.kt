@@ -473,7 +473,7 @@ internal fun fanartMenuStep(at: Int, by: Int, enabled: List<Boolean>): Int {
 
 // ---- The small ones: a menu from the mouse, a message, the prompt to go on. ----
 
-internal val FanartMenuAccent = FanartInk.Accent
+internal val FanartMenuAccent get() = FanartInk.Accent
 
 /** [content] on the look's own scale wherever it is drawn: [by] times the page 1920 wide. As it was with the look off. */
 @Composable

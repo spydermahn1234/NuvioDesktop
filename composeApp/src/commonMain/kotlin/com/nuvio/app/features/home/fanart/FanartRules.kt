@@ -50,10 +50,11 @@ internal object FanartRules {
     private val seriesTypes = setOf("series", "tv", "show")
     private val filmForms = setOf("movie", "film")
 
-    fun settings(theme: String?, view: String?, brightness: String?): FanartSettings = FanartSettings(
+    fun settings(theme: String?, view: String?, brightness: String?, accent: String? = null): FanartSettings = FanartSettings(
         light = theme == "light",
         view = FanartView.entries.firstOrNull { it.name == view } ?: FanartView.List,
         brightness = brightness?.toIntOrNull()?.takeIf { it in FanartSettings.BRIGHTNESS } ?: FanartSettings.DEFAULT_BRIGHTNESS,
+        accent = FanartAccentRules.code(accent) ?: FanartAccentRules.DEFAULT,
     )
 
     /** The Home line: Films, Series and Settings always; the rest while the navigation shows them. */

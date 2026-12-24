@@ -29,8 +29,12 @@ In code: `fork:fanart-look`, `features/home/fanart/`. A screen that is not porte
 |---|---|---|
 | Light | `#EBEDEE` | Words on art and on black; the light page |
 | Dark | `#000000` | The OLED page; words on the light page |
-| Accent | `#FF5174` | Slashes, the caret, the focus frame in the grid, the played part of a line. Never for words |
+| Accent | `#FF5174`, or the user's | Slashes, the caret, the focus frame in the grid, the played part of a line. Never for words |
 | Star | `#FFED78` | Rating stars only |
+
+The accent is one colour at a time, chosen in Settings > Home screen > Look (`FanartAccent.kt`; Nick, 24 Dec): seven ready ones, or
+a code of one's own. Pink is what it is at first, and what these rules call it. Never write the value anywhere: `FanartInk.Accent`
+in the app, read while drawing and never kept, and `var(--pink)` in the player. No yellow is offered: that is the stars'.
 
 The Billboard's title may take its colour from the art (OLED only). No other colours.
 

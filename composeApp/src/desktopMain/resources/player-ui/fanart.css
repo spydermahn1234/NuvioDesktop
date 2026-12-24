@@ -4,7 +4,7 @@
    NativePlayerBridge. Everything is laid out on a page 1920 wide (or 1080 tall, whichever is the tighter) and scaled as one.
    Flat black over the film, never a gradient; words have a dark edge so they read on a bright scene.
    ================================================================================================ */
-.fan { --ink: #EBEDEE; --pink: #FF5174; --ease: 420ms cubic-bezier(.2, 0, 0, 1);
+.fan { --ink: #EBEDEE; --ease: 420ms cubic-bezier(.2, 0, 0, 1);
   position: absolute; inset: 0; z-index: 30; overflow: hidden; display: none; pointer-events: none; color: var(--ink);
   font-family: "Nuvio Inter", Inter, "Segoe UI", sans-serif; font-weight: 300; -webkit-font-smoothing: antialiased; }
 .fan.ready { display: block; }
@@ -127,7 +127,7 @@
 /* ---- The panels, menus and cards of before, drawn in the look. They keep their own keys and contents: only what they
    look like changes. A panel is flat black from the left edge to a leaning pink line, so half of the film stays in sight.
    What the keys are on turns heavy behind a pink slash; nothing has a box, a ring or a round corner. ---- */
-html.fanart { --ink: #EBEDEE; --pink: #FF5174; --fan-font: "Nuvio Inter", Inter, "Segoe UI", sans-serif; --z: var(--fan-zoom, 1); }
+html.fanart { --ink: #EBEDEE; --fan-font: "Nuvio Inter", Inter, "Segoe UI", sans-serif; --z: var(--fan-zoom, 1); }
 .fanart .player.fanart-look :is(.modal-layer, .context-menu, .grade-panel) :is(*, *::before, *::after) { border-radius: 0; font-family: var(--fan-font); text-shadow: none; }
 .fanart .player.fanart-look .modal-layer { background: rgba(0, 0, 0, .3); }
 .fanart .player.fanart-look :is(.modal-layer, .context-menu, .grade-panel) .kbd-nav-focus:not(.swatch) { outline: none !important; background: none !important; color: #fff !important; font-weight: 900 !important; box-shadow: none !important; }
@@ -245,7 +245,7 @@ html.fanart { --ink: #EBEDEE; --pink: #FF5174; --fan-font: "Nuvio Inter", Inter,
 .fan-waywait { position: absolute; left: calc(60 / 1920 * 100vw); bottom: calc(78 / 1920 * 100vw); z-index: 19; display: none; gap: calc(14 / 1920 * 100vw); color: #EBEDEE;
   font: 300 calc(42 / 1920 * 100vw)/1.2 "Nuvio Inter", Inter, "Segoe UI", sans-serif; white-space: nowrap; pointer-events: none; }
 .fan-waywait.shown { display: flex; }
-.fan-waywait .fan-slash { color: #FF5174; font-weight: 600; animation: fan-way-slash 1680ms linear infinite; }
+.fan-waywait .fan-slash { color: var(--pink); font-weight: 600; animation: fan-way-slash 1680ms linear infinite; }
 .fan-waywait .fan-slash:nth-child(3) { animation-delay: 420ms; }
 .fan-waywait .fan-slash:nth-child(4) { animation-delay: 840ms; }
 .fan-waywait:not(.shown) .fan-slash { animation: none; }

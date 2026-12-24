@@ -123,6 +123,11 @@ class FanartSettingsRenderTest {
         stage.shot("cut", after = 330)
         stage.key(Key.DirectionDown)
         stage.shot("front")
+        // Another accent is there at once, on the page that is open.
+        val pink = com.nuvio.app.features.home.fanart.FanartInk.Accent
+        com.nuvio.app.features.home.fanart.FanartInk.Accent = com.nuvio.app.features.home.fanart.FanartAccentRules.color("#4C9BFF")
+        stage.shot("front_blue")
+        com.nuvio.app.features.home.fanart.FanartInk.Accent = pink
         assertTrue(FanartSettingsMemory.cuts.running.isEmpty(), "a slash that has ended is still there")
         stage.key(Key.Enter)
         assertEquals(listOf("Player"), opened)

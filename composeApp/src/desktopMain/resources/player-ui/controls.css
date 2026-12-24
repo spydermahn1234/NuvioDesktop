@@ -8204,7 +8204,7 @@ svg {
   position: absolute;
   inset: 0;
   z-index: 5;
-  background: #FF5174;
+  background: var(--pink, #FF5174);
   clip-path: polygon(0 0, 0 0, 0 0, 0 0);
   pointer-events: none;
 }
@@ -8242,7 +8242,7 @@ svg {
   white-space: nowrap;
   text-shadow: 0 0 10px rgba(0, 0, 0, .9);
 }
-.preshow-page #heroTrailerMeta::before { content: "/"; margin-right: 1.1vw; font-weight: 600; color: #FF5174; }
+.preshow-page #heroTrailerMeta::before { content: "/"; margin-right: 1.1vw; font-weight: 600; color: var(--pink, #FF5174); }
 
 /* fork:youtube-watch-page - the watch page's corner player wears PiP's controls (the pip-ui rules). */
 

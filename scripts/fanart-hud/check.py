@@ -40,7 +40,7 @@ SETUP='''()=>{
 window.sent=[];window.T=1072000;window.P=false;
 document.documentElement.style.background="ART_HERE"; document.body.style.background='none';
 const eps=['Cabin Nine','Green Sky','Low Water','The Purser’s Book','Storm Warning','Ice in the Glass','The Long Way Round','Two Horizons'];
-window.S={fanartHudEnabled:true,title:'The Crossing',episodeText:'S2E4 • The Purser’s Book',pauseOverlayEpisodeInfo:'S2E4',pauseOverlayEpisodeTitle:'The Purser’s Book',controlsVisible:false,isLoading:false,showOpeningOverlay:false,mouseMoveRevealsControlsEnabled:true,showEpisodes:true,showSources:true,showSubmitIntro:true,
+window.S={fanartHudEnabled:true,fanartAccent:'#FF5174',title:'The Crossing',episodeText:'S2E4 • The Purser’s Book',pauseOverlayEpisodeInfo:'S2E4',pauseOverlayEpisodeTitle:'The Purser’s Book',controlsVisible:false,isLoading:false,showOpeningOverlay:false,mouseMoveRevealsControlsEnabled:true,showEpisodes:true,showSources:true,showSubmitIntro:true,
  resizeModeLabel:'Fit',seekSegments:[{start:74,end:136,kind:'intro'},{start:2930,end:3040,kind:'outro'}],
  episodeItems:eps.map((t,i)=>({index:i+8,id:'e'+i,title:t,season:2,episode:i+1,isCurrent:i==3,isWatched:i<3})).concat(eps.map((t,i)=>({index:i,id:'f'+i,title:'First '+t,season:1,episode:i+1,isWatched:true}))),
  audioTrackItems:[{index:0,label:'English',languageLabel:'English'}],

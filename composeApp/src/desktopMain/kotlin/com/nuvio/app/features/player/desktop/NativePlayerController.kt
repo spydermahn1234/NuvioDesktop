@@ -3836,6 +3836,8 @@ internal fun PlayerControlsState.toControlsJson(
         append(',')
         appendJsonField("fanartHudEnabled", hud.fanartHudEnabled)
         append(',')
+        appendJsonField("fanartAccent", com.nuvio.app.features.home.fanart.FanartSettingsRepository.state.value.accent) // fork:fanart-look accent
+        append(',')
         appendJsonField("stopAfterEpisode", hud.stopAfterEpisode)
         append(',')
         appendJsonField("seekHandleEnabled", hud.seekHandleEnabled)

@@ -43,9 +43,11 @@ import org.jetbrains.compose.resources.Font
  * idea, the colours and the type sizes; the font is Inter (OFL). Rules in DESIGN.md.
  */
 
-/** The look's colours. White-ish and black are the skin's own; pink is the only accent. */
+/** The look's colours. White-ish and black are the skin's own; there is one accent, the skin's pink until another is chosen. */
 internal object FanartInk {
-    val Accent = Color(0xFFFF5174)
+    /** Read while drawing or composing, never kept: it changes at once in Settings, and with the profile. */
+    var Accent by mutableStateOf(FanartAccentRules.color(FanartAccentRules.DEFAULT))
+        internal set
     val Light = Color(0xFFEBEDEE)
     val Dark = Color(0xFF000000)
     val Star = Color(0xFFFFED78)
@@ -70,6 +72,8 @@ data class FanartSettings(
     val view: FanartView = FanartView.List,
     /** Brightness of the art behind words, in percent. */
     val brightness: Int = DEFAULT_BRIGHTNESS,
+    /** The slashes, the frame and the played part of a line, as "#RRGGBB". */
+    val accent: String = FanartAccentRules.DEFAULT,
 ) {
     companion object {
         const val DEFAULT_BRIGHTNESS = 85
@@ -91,8 +95,10 @@ object FanartSettingsRepository {
                 theme = ShelfHomeStorage.getString("fanart_theme"),
                 view = ShelfHomeStorage.getString("fanart_view"),
                 brightness = ShelfHomeStorage.getString("fanart_brightness"),
+                accent = ShelfHomeStorage.getString("fanart_accent"),
             )
         }.getOrDefault(FanartSettings())
+        FanartInk.Accent = FanartAccentRules.color(_state.value.accent)
     }
 
     /** Re-read after a profile switch (the store is profile-scoped). */
@@ -104,6 +110,13 @@ object FanartSettingsRepository {
     fun setLight(on: Boolean) = change("fanart_theme", if (on) "light" else "oled") { it.copy(light = on) }
     fun setView(view: FanartView) = change("fanart_view", view.name) { it.copy(view = view) }
     fun setBrightness(percent: Int) = change("fanart_brightness", percent.toString()) { it.copy(brightness = percent) }
+
+    /** Nothing happens when [typed] is no colour. */
+    fun setAccent(typed: String) {
+        val code = FanartAccentRules.code(typed) ?: return
+        change("fanart_accent", code) { it.copy(accent = code) }
+        FanartInk.Accent = FanartAccentRules.color(code)
+    }
 
     private fun change(key: String, value: String, edit: (FanartSettings) -> FanartSettings) {
         ensureLoaded()

@@ -23,6 +23,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Accent colour (Dec 24)
+
+- [ ] (must) Settings > Home screen > Look > Accent colour > Blue: the slashes on that page change at once, and Home, Live TV and Music are blue too
+- [ ] (must) Play a film: the slashes and the played line in the player are blue, also after Nuvio was closed and opened again
+- [ ] Your own colour: type #35C274 and save: everything is green; type words that are no colour: nothing changes
+- [ ] A song with Lyrics as a show, in the chorus: the page has your colour and the words on it can be read
+- [ ] A Premiere's trailers: the slash before the name has your colour
+
 ## The cuts on every screen (Dec 24)
 
 - [ ] (must) A title's Details: Right and Left through Episodes, Cast, More like this: the pink slash takes the words with it, and nothing flashes

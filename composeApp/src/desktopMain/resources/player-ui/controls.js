@@ -439,6 +439,7 @@ let state = {
   desktopAnimeModeLabel: "Off",
   desktopAnimeSvpEnabled: false,
   fanartHudEnabled: false, // fork:fanart-look
+  fanartAccent: "#FF5174", // fork:fanart-look accent
   stopAfterEpisode: false, // fork:bedtime
   rtxVsrEnabled: false,
   rtxTrueHdrEnabled: false,
@@ -1195,6 +1196,7 @@ const applyTheme = () => {
   // Matches ThemeColors.kt selectionTextFallback (#D4AF37) when the theme's accent is white.
   style.setProperty("--theme-accent-text", isNearWhiteColor(accentColor) ? "#d4af37" : accentColor);
   setColor("--theme-accent-strong", state.themeAccentStrongColor, "#3c7bff");
+  setColor("--pink", state.fanartAccent, "#FF5174"); // fork:fanart-look accent: the look's one colour, whatever it is
   // A paint, not a colour: cssColorOrFallback would reject the gradient form.
   const accentFill = typeof state.themeAccentFill === "string" ? state.themeAccentFill.trim() : "";
   style.setProperty("--theme-accent-fill", accentFill || "var(--theme-accent)");

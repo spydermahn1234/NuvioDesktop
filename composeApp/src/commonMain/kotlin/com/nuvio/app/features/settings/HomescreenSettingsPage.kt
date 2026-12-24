@@ -79,6 +79,28 @@ internal fun LazyListScope.homescreenSettingsContent(
                     onSelected = com.nuvio.app.features.home.fanart.FanartSettingsRepository::setLight,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                // fork:fanart-look accent
+                val ready = com.nuvio.app.features.home.fanart.FanartAccent.entries.map { SettingsChoiceOption(it.code, it.label) }
+                SettingsChoiceRow(
+                    title = stringResource(Res.string.settings_home_fanart_accent),
+                    description = stringResource(Res.string.settings_home_fanart_accent_description),
+                    options = if (ready.any { it.value == fanartLook.accent }) ready else ready + SettingsChoiceOption(fanartLook.accent, fanartLook.accent),
+                    selectedValue = fanartLook.accent,
+                    isTablet = isTablet,
+                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("home-fanart-accent")),
+                    onSelected = com.nuvio.app.features.home.fanart.FanartSettingsRepository::setAccent,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsTextInputRow(
+                    title = stringResource(Res.string.settings_home_fanart_accent_own),
+                    description = stringResource(Res.string.settings_home_fanart_accent_own_description),
+                    value = fanartLook.accent,
+                    placeholder = com.nuvio.app.features.home.fanart.FanartAccentRules.DEFAULT,
+                    isTablet = isTablet,
+                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("home-fanart-accent-own")),
+                    onSave = com.nuvio.app.features.home.fanart.FanartSettingsRepository::setAccent,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsChoiceRow(
                     title = stringResource(Res.string.settings_home_fanart_view),
                     description = stringResource(Res.string.settings_home_fanart_view_description),

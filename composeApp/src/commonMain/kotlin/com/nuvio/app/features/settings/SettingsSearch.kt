@@ -2124,6 +2124,8 @@ private fun settingsSearchEntries(
         PlaybackSearchRow("home-hide-unreleased", resolve(Res.string.layout_hide_unreleased), resolve(Res.string.layout_hide_unreleased_sub)),
         PlaybackSearchRow("home-hide-watched", resolve(Res.string.layout_hide_watched), resolve(Res.string.layout_hide_watched_sub)),
         PlaybackSearchRow("home-fanart-theme", resolve(Res.string.settings_home_fanart_theme), resolve(Res.string.settings_home_fanart_theme_description)), // fork:fanart-look
+        PlaybackSearchRow("home-fanart-accent", resolve(Res.string.settings_home_fanart_accent), resolve(Res.string.settings_home_fanart_accent_description)), // fork:fanart-look
+        PlaybackSearchRow("home-fanart-accent-own", resolve(Res.string.settings_home_fanart_accent_own), resolve(Res.string.settings_home_fanart_accent_own_description)), // fork:fanart-look
         PlaybackSearchRow("home-fanart-view", resolve(Res.string.settings_home_fanart_view), resolve(Res.string.settings_home_fanart_view_description)), // fork:fanart-look
         PlaybackSearchRow("home-fanart-brightness", resolve(Res.string.settings_home_fanart_brightness), resolve(Res.string.settings_home_fanart_brightness_description)), // fork:fanart-look
         PlaybackSearchRow("home-shelf-textless-art", resolve(Res.string.settings_home_shelf_textless_art), resolve(Res.string.settings_home_shelf_textless_art_description)), // fork:shelf-home
