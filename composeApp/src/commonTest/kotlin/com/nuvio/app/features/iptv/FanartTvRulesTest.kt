@@ -151,6 +151,6 @@ class FanartTvRulesTest {
     fun startsInReadsAsWords() {
         assertEquals("1 minute", FanartTvRules.startsIn(now + 20_000L, now))
         assertEquals("48 minutes", FanartTvRules.startsIn(now + 48 * minute, now))
-        assertEquals("2 h 05 min", FanartTvRules.startsIn(now + 125 * minute, now))
+        assertEquals("2 h 5 mins", FanartTvRules.startsIn(now + 125 * minute, now))
     }
 }

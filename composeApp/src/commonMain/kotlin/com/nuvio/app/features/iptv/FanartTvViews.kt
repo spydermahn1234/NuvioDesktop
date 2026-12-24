@@ -116,9 +116,10 @@ internal fun FanartTvList(
                     // A time is wider than a channel's number, and must not touch the name.
                     row.number?.let { Swap(it, if (it.length > 3) 30 else 34, if (it.length > 3) 30 else 34, i, position, Modifier.offset(x = 140.dp).width(104.dp), thin = FontWeight.Light) }
                     val nameX = if (row.number == null) 140 else 250
+                    // At rest every name has one size and a long one is cut; only the one in focus is set smaller to fit.
                     val long = row.name.length
                     Swap(
-                        row.name, if (long <= 22) 52 else 42, when { long <= 14 -> 78; long <= 19 -> 62; long <= 25 -> 50; else -> 42 },
+                        row.name, 52, when { long <= 14 -> 78; long <= 19 -> 62; else -> 54 },
                         i, position, Modifier.offset(x = nameX.dp).width((860 - nameX).dp),
                     )
                     row.aside?.let { aside ->

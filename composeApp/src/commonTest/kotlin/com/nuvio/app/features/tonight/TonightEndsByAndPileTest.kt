@@ -27,6 +27,15 @@ class TonightEndsByAndPileTest {
     }
 
     @Test
+    fun aSeriesNamedAfterOneOfItsFilesIsThereOnce() {
+        val whole = show("it", episodeMinutes = 24).copy(name = "The IT Crowd")
+        val coded = show("tt9", episodeMinutes = 24).copy(name = "The IT Crowd S02E06")
+        assertEquals(listOf("it"), tonightEndsByRows(listOf(coded, whole), TonightTaste.Empty, 74).map { it.title.id })
+        assertEquals(listOf("The IT Crowd"), tonightOnce(listOf(coded)).map { it.name })
+        assertEquals("Class of 1999", seriesName("Class of 1999"))
+    }
+
+    @Test
     fun blocksStopAtFour() {
         val row = tonightEndsByRows(listOf(show("s", episodeMinutes = 20)), TonightTaste.Empty, 200).single()
         assertEquals(TONIGHT_MAX_EPISODE_BLOCKS, row.blockMinutes.size)

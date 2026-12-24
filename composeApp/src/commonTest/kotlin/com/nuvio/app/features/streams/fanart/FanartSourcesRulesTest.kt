@@ -24,7 +24,7 @@ class FanartSourcesRulesTest {
         assertEquals("Atmos", uhd.sound)
         assertEquals(SourceQuality.Uhd, uhd.quality)
         assertEquals("14.0 GB", uhd.size)
-        assertTrue("WEB" in uhd.facts && "Torrentio" in uhd.facts && "33 Mbit a second" in uhd.facts, uhd.facts.toString())
+        assertTrue(uhd.release == "WEB" && "Torrentio" in uhd.facts && "33 Mbit a second" in uhd.facts, uhd.facts.toString())
         assertEquals("1080p", line("The.Crossing.S02E04.1080p.BluRay.x264-SALTY").title)
         assertEquals("Filmed in a cinema", line("The.Crossing.2024.1080p.HDCAM.x264").title)
         // Nothing known: the add-on's own first words, never an empty line.

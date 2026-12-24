@@ -25,7 +25,7 @@ internal enum class DetailMenu { Episode, Season, Title }
 internal data class DetailLine(
     val key: String,
     val title: String,
-    /** Beside the title while it is in focus: "33 min left". */
+    /** Beside the title while it is in focus: "33 mins left". */
     val fact: String? = null,
     /** Before the title: an episode's number. */
     val number: String? = null,
@@ -117,7 +117,7 @@ internal object FanartDetailsRules {
         else -> minutes?.let(::minutes)
     }
 
-    fun minutes(m: Int): String = if (m >= 60) "${m / 60} h" + (if (m % 60 > 0) " ${m % 60} min" else "") else "$m min"
+    fun minutes(m: Int): String = FanartRules.minutes(m)
 
     fun toWatch(left: Int, total: Int): String = when {
         total == 0 -> "no episodes yet"

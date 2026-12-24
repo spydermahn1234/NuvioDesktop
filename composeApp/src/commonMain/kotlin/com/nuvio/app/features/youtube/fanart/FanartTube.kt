@@ -437,7 +437,8 @@ internal fun FanartTube(
         when {
             idle -> 1f
             menuOpen -> minOf(readable, 0.34f)
-            under == TubePlace.Front -> minOf(readable, 0.68f)
+            // The line stands in the middle of it, over faces and large words.
+            under == TubePlace.Front -> minOf(readable, FRONT_BRIGHT)
             // Thumbnails are full of words and faces: darker behind a list than the art of a film.
             else -> minOf(readable, 0.45f)
         },
@@ -556,6 +557,7 @@ internal fun FanartTube(
             val letter = if (down) FanartMusicRules.typed(event.utf16CodePoint) else null
             if (letter != null) {
                 type(letter)
+                state.letter = FanartMusicRules.letterOf(letter, state.letter)
                 state.findByKeys = true
                 swallowUp = event.key
                 return true
@@ -850,7 +852,7 @@ internal fun FanartTube(
                 }
                 if (findAlpha > 0f) {
                     Box(Modifier.fillMaxSize().alpha(findAlpha)) {
-                        MusicFindLine(typed, state.letter, state.findOnLetters && !state.findByKeys, palette.text, ::pressLetter)
+                        MusicFindLine(typed, state.letter, state.findOnLetters, palette.text, ::pressLetter)
                         var hits by remember { mutableStateOf(items to index) }
                         if (finding && !menuOpen) hits = items to index
                         val lines = remember(hits.first) { hits.first.map { MusicLine(it.key, it.title, it.facts) } }
@@ -892,6 +894,7 @@ internal fun FanartTube(
 private const val BACKSPACE = 8
 private const val SEARCH_WAIT_MS = 400L
 private const val READY_MS = 600L
+private const val FRONT_BRIGHT = 0.18f
 private const val FOCUS_TRIES = 50
 private val MISSING_FOR = 1.minutes
 
@@ -967,7 +970,22 @@ private fun TubePicture(spot: TubeSpot, onClick: () -> Unit, onSecondary: () -> 
             .background(Tile),
     ) {
         if (spot.item.url == null) FanartText(spot.item.title, 34, FontWeight.Black, FanartInk.Light, Modifier.padding(20.dp), maxLines = 4)
-        else NuvioAsyncImage(spot.item.url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else {
+            // A film's trailer has black bars in its thumbnail: it is enlarged until they are gone, so every tile is as large.
+            val url = spot.item.url
+            var zoom by remember(url) { mutableFloatStateOf(TubeBars.known[url] ?: 1f) }
+            Box(Modifier.fillMaxSize().clipToBounds()) {
+                NuvioAsyncImage(
+                    url, null, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }, contentScale = ContentScale.Crop,
+                    onSuccess = { done ->
+                        zoom = TubeBars.known.getOrPut(url) {
+                            val image = done.result.image
+                            TubeBars.zoom(image.width, image.height, spot.at.w / spot.at.h, tubeRowLight(image))
+                        }
+                    },
+                )
+            }
+        }
         if (spot.item.percent > 0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(spot.item.percent / 100f).height(12.dp).background(FanartInk.Accent))
     }
 }

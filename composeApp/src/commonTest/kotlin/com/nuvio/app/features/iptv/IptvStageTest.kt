@@ -37,11 +37,11 @@ class IptvStageTest {
     @Test
     fun `labels read as on a television`() {
         assertEquals("20:00", IptvStageRules.clock(now + 2 * minute, zone))
-        assertEquals("55 min", IptvStageRules.length(55 * minute))
-        assertEquals("1h 55m", IptvStageRules.length(115 * minute))
+        assertEquals("55 mins", IptvStageRules.length(55 * minute))
+        assertEquals("1 h 55 mins", IptvStageRules.length(115 * minute))
         assertEquals("Today", IptvStageRules.dayLabel(now - 60 * minute, now, zone))
         assertEquals("Yesterday", IptvStageRules.dayLabel(now - 24 * 60 * minute, now, zone))
-        assertEquals("in 2 min", IptvStageRules.untilText(IptvEpgEntry("x", now + 2 * minute, now + 30 * minute), now))
+        assertEquals("in 2 mins", IptvStageRules.untilText(IptvEpgEntry("x", now + 2 * minute, now + 30 * minute), now))
         assertEquals("On now", IptvStageRules.untilText(IptvEpgEntry("x", now - minute, now + 30 * minute), now))
         assertEquals("in 2 days", IptvStageRules.untilText(IptvEpgEntry("x", now + 50 * 60 * minute, now + 51 * 60 * minute), now))
         assertEquals("tonight 20:00 on Channel 2", IptvStageRules.foundText(p(2, "x", 2, 30), now, zone))

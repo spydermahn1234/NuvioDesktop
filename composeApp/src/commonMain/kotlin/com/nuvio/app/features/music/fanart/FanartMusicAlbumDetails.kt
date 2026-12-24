@@ -41,6 +41,7 @@ import com.nuvio.app.features.home.fanart.FanartFacts
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.FanartPalette
+import com.nuvio.app.features.home.fanart.FanartRules
 import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.music.BookletUi
 import com.nuvio.app.features.music.MusicAlbum
@@ -521,7 +522,7 @@ private fun AlbumDetail.Cut() {
     val order = remember(cut) { cut.order }
     val rows = buildList {
         add(
-            DetailRow(MusicLine("time", "How long", end = minutes?.let { "$it min" } ?: "no limit")) {
+            DetailRow(MusicLine("time", "How long", end = minutes?.let { FanartRules.minutes(it) } ?: "no limit")) {
                 menu("How long", listOf(album.title), CUT_TIMES.map { m -> MusicMenuItem(m?.let { "$it minutes" } ?: "No limit", if (m == minutes) MusicMenuTarget.NOW else null) { DetailChoices.minutes[id] = m ?: DetailChoices.ALL } })
             },
         )

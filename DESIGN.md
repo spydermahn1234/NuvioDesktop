@@ -63,6 +63,7 @@ Sentence case. No spaced capitals; only units in facts are capitals (`131 MINS`)
 
 ## 5. Words and formats
 
+A length in small type is `FanartRules.minutes`: `45 mins`, `2 h 5 mins`. The clock is always `00:19`, never `0:19`.
 Facts: `2021 / 131 MINS`, `S4 E1 / 76 MINS LEFT`. End time: `Ends at 22:51`, the time heavy. Plain and factual, like a TV
 guide. Never show a missing value (`N/A`, `0`), a codec tag, a feed code or a tool's name.
 
@@ -137,7 +138,7 @@ title its own place, and the one in focus the middle of the screen.
   the word's own time is known.
 - In a chorus the page is pink, with black words behind the singer and light words in front. It comes and goes along the
   slash. This is the only page in the accent colour. A song that is nearly all chorus has no pink page.
-- Times are written with a point: `3.07`.
+- Times are written as in the player: `3:07`.
 
 ### Music: the player outside Music
 
@@ -165,13 +166,14 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - The number in focus stands at the right, as tall as the list, in weight 200: it is a picture, not a word in focus.
 - Faces are slices that lean like the slash (113 over 1080). The open one stands beside the pink slash; on a person's page
   it is alone at the left and the words are on the flat page.
-- What is compared is in columns, on every line (Sources: quality, size, sound, language). What is only about the one in
+- What is compared is in columns, on every line (Sources: size first and largest, because it differs most, then quality, where it comes from, sound, language). What is only about the one in
   focus is at the foot. A source that cannot start now is at half strength and comes last.
 
 ### Search, and a sentence to turn
 
 - A line that is typed into is the heaviest thing on the page (170, 116 or 80 by length) with a pink caret; the letters under
   it are for a pad. A letter on a keyboard always goes to the line, wherever the focus is.
+- While the line has the keys one letter is always heavy, also with a keyboard: the page always shows where you are.
 - Results are slices that lean like the slash: the one in focus is 672 wide at the left, between two pink slashes, the others
   338. The title is under them, heavy only while the results have the keys. The page behind has the same picture at 0.38.
 - Filters are a sentence, not a bar: each word is one filter in plain English ("from the 1990s", "on any service"). The word in
@@ -209,7 +211,8 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 ### The player
 
 - It is HTML (`player-ui/fanart.css`), on the same page of 1920, always dark: the film is behind it. The dark is flat black at
-  one strength per place: 0.55 paused, 0.64 under a list, 0.36 while the subtitles must stay in sight.
+  one strength per place: 0.55 paused, 0.64 under a list, 0.36 while the subtitles must stay in sight. While the title and the tools
+  show, the subtitles are away.
 - One frame: where you are at the top left, the clock at the top right, the title above the line, the tools as words under it.
 - A list puts the facts of every line beside it when two lines can have the same name (subtitles, sources).
 - What is only a number (volume, speed, timing, a channel) is one number, 560 high, weight 200.

@@ -724,6 +724,7 @@ internal fun FanartSettingsFront(
             if (letter != null || finding && event.key == Key.Spacebar) {
                 if (down) {
                     type(letter ?: ' ')
+                    if (letter != null) memory.letter = FanartMusicRules.letterOf(letter, memory.letter)
                     memory.byKeys = true
                 }
                 return true
@@ -814,7 +815,7 @@ internal fun FanartSettingsFront(
                 )
             }
             if (listAlpha < 1f) Box(Modifier.fillMaxSize().alpha(1f - listAlpha)) {
-                MusicFindLine(memory.typed, memory.letter, !onHits && !memory.byKeys, FanartInk.Light, ::press)
+                MusicFindLine(memory.typed, memory.letter, !onHits, FanartInk.Light, ::press)
                 MusicLines(
                     remember(hits) { hits.map { MusicLine(it.key, it.title, listOf(it.page)) } }, hit, resetKey = memory.typed, ink = FanartInk.Light,
                     width = 1700, rowHeight = 86, rows = 5, thin = 44, heavy = 64,

@@ -79,6 +79,8 @@ internal data class DetailListSize(
     val width: Int = 1100,
     /** Where the columns start, when the lines have any. */
     val columns: List<Int> = emptyList(),
+    val columnThin: Int = 38,
+    val columnHeavy: Int = 42,
     val numberX: Int = 60,
 )
 
@@ -125,15 +127,18 @@ internal fun DetailList(
                 ) {
                     line.number?.let { Swap(it, 36, 36, i, position, ink, shadow, Modifier.offset(x = size.numberX.dp).width((size.x - size.numberX).dp)) }
                     // A long title is set smaller rather than cut short.
-                    val fit = size.width * 100 / (line.title.length.coerceAtLeast(1) * 56)
+                    // It may use the columns after it that this line leaves empty.
+                    val next = line.columns.indexOfFirst(String::isNotEmpty)
+                    val room = if (size.columns.isEmpty()) size.width else maxOf(size.width, (size.columns.getOrNull(next) ?: 1880) - size.x - 24)
+                    val fit = room * 100 / (line.title.length.coerceAtLeast(1) * 56)
                     val heavy = minOf(size.heavy, maxOf(fit, size.thin - 6))
-                    Swap(line.title, size.thin, heavy, i, position, ink, shadow, Modifier.offset(x = size.x.dp), size.width) {
+                    Swap(line.title, size.thin, heavy, i, position, ink, shadow, Modifier.offset(x = size.x.dp), room) {
                         line.fact?.let { FanartFacts(listOf(it), 36, FontWeight.Light, ink, Modifier.alignByBaseline().padding(start = 20.dp), lead = true, shadow = shadow) }
                     }
                     line.columns.forEachIndexed { c, text ->
                         val x = size.columns.getOrNull(c) ?: return@forEachIndexed
                         val end = size.columns.getOrNull(c + 1) ?: 1880
-                        if (text.isNotEmpty()) Swap(text, 38, 42, i, position, ink, shadow, Modifier.offset(x = x.dp), end - x - 24, thin = FontWeight.ExtraLight, heavy = FontWeight.SemiBold)
+                        if (text.isNotEmpty()) Swap(text, size.columnThin, size.columnHeavy, i, position, ink, shadow, Modifier.offset(x = x.dp), end - x - 24, thin = FontWeight.ExtraLight, heavy = FontWeight.SemiBold)
                     }
                 }
             }

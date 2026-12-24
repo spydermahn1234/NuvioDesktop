@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.home.fanart.FanartRules
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -85,7 +86,7 @@ object IptvStageRules {
     /** "55 min", "1h 55m". */
     fun length(ms: Long): String {
         val minutes = (ms / MINUTE).toInt().coerceAtLeast(0)
-        return if (minutes < 60) "$minutes min" else "${minutes / 60}h ${minutes % 60}m"
+        return FanartRules.minutes(minutes)
     }
 
     /** "Today", "Yesterday", then the weekday. */
@@ -126,7 +127,7 @@ object IptvStageRules {
         if (entry.startMs <= now) return "On now"
         val minutes = (entry.startMs - now + MINUTE - 1) / MINUTE
         return when {
-            minutes < 60 -> "in $minutes min"
+            minutes < 60 -> "in ${FanartRules.minutes(minutes.toInt())}"
             minutes < 24 * 60 -> "in ${minutes / 60} h"
             else -> "in ${minutes / (24 * 60)} days"
         }

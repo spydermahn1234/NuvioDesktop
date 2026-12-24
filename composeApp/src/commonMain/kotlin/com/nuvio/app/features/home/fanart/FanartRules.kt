@@ -39,6 +39,13 @@ data class FanartRect(val x: Float, val y: Float, val w: Float, val h: Float)
 
 /** The pure part of the look; tested in FanartRulesTest. */
 internal object FanartRules {
+    /** A length in small type, the same on every page: "1 min", "45 mins", "2 h 5 mins". In facts it is "131 MINS". */
+    fun minutes(m: Int): String {
+        val left = m % 60
+        val rest = if (left == 1) "1 min" else "$left mins"
+        return if (m < 60) rest else if (left == 0) "${m / 60} h" else "${m / 60} h $rest"
+    }
+
     const val LIBRARY_KEY = "fanart:library"
     private val seriesTypes = setOf("series", "tv", "show")
     private val filmForms = setOf("movie", "film")

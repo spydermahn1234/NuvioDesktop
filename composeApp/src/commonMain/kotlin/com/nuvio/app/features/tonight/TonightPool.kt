@@ -176,8 +176,7 @@ object TonightPool {
         // also answers `tmdb:` ids (trending's) and ids the history knows under another name.
         val watchedTitles = com.nuvio.app.features.home.WatchedContentFilter.forHistory(WatchedRepository.uiState.value.items)
 
-        fun snapshotFilteredAndPeeked(): List<TonightTitle> = merged.values
-            .filter { it.key !in notInterested && it.type in setOf("movie", "series") }
+        fun snapshotFilteredAndPeeked(): List<TonightTitle> = tonightOnce(merged.values.filter { it.key !in notInterested && it.type in setOf("movie", "series") })
             .map { raw ->
                 val watchedFixed = if (!raw.watched && watchedTitles.isWatched(raw.type, raw.id)) raw.copy(watched = true) else raw
                 hydrateFromMemoryCache(watchedFixed)

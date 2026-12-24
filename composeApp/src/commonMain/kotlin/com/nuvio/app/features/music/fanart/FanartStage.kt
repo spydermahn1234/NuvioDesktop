@@ -465,10 +465,20 @@ internal fun FanartStage(
                 if (view == FanartMusicRules.View.Video && realVideo) Box(Modifier.fillMaxSize().alpha(stageAlpha)) { StageVideo(lyrics, position) }
 
                 // ---- The title, the views and the time: the same place on every view. ----
+                // While the title itself is what fills the page, only the artist stands over it.
+                val scenes = showLines?.let { l -> stageSongTitle(state.track?.title.orEmpty()).let { t -> remember(t, l, state.durationMs) { FanartShowRules.scenes(t, l, state.durationMs) } } }
+                val large by remember(scenes, lyrics.shown, settings.lyricsOn, settings.lyricStyle) {
+                    derivedStateOf {
+                        if (scenes != null) scenes.getOrNull(FanartShowRules.sceneAt(scenes, position.value))?.kind == FanartShowRules.Kind.Title
+                        else !wordsShown(lyrics, settings)
+                    }
+                }
+                val named = fade(view != FanartMusicRules.View.Words || !large, "stageNamed")
                 if (chrome > 0f) {
                     val artist = (state.track?.artists?.takeIf { it.isNotEmpty() } ?: state.album?.artists.orEmpty()).joinToString(", ") { it.name }
                     Box(Modifier.offset(160.dp, 50.dp).width(1600.dp).alpha(chrome), contentAlignment = Alignment.Center) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        FanartText(artist, 38, FontWeight.Light, FanartInk.Light, Modifier.widthIn(max = 1200.dp).alpha(1f - named), shadow = true)
+                        Row(Modifier.alpha(named), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             FanartText(stageSongTitle(state.track?.title.orEmpty()), 52, FontWeight.Black, FanartInk.Light, Modifier.alignByBaseline().weight(1f, fill = false), shadow = true)
                             if (artist.isNotBlank()) {
                                 FanartText("/", 40, FontWeight.SemiBold, FanartInk.Accent, Modifier.alignByBaseline(), shadow = true)
@@ -526,6 +536,12 @@ private const val PAD_REPEAT_MS = 200L
 private const val NEXT = 5
 private const val VISUAL_SCALE = 1.7f
 private const val UNSUNG = 0.34f
+
+/** False while [StageWords] has only the song's name to show. */
+private fun wordsShown(lyrics: StageLyrics, settings: MusicLibrarySettings): Boolean {
+    val found = (lyrics.shown as? LyricsUi.Ready)?.lyrics
+    return settings.lyricsOn && (found is Lyrics.Synced || found is Lyrics.Plain)
+}
 
 /** The words: the line being sung in the largest type its box takes, the ones before and after it thin. */
 @Composable

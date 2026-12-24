@@ -29,6 +29,7 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.discover.DiscoverAiSettingsRepository
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartPalette
+import com.nuvio.app.features.home.fanart.FanartRules
 import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.music.MusicAlbum
 import com.nuvio.app.features.music.MusicCatalog
@@ -399,7 +400,7 @@ private fun ArtistDetail.Records() {
         DetailFacts(
             listOfNotNull(
                 (r.releaseDate ?: r.year)?.let { "Released" to it },
-                listOfNotNull(r.trackCount?.let { FanartMusicRules.count(it, "song") }, r.durationSeconds?.let { "${it / 60} min" }).takeIf { it.isNotEmpty() }?.let { "Length" to it.joinToString(", ") },
+                listOfNotNull(r.trackCount?.let { FanartMusicRules.count(it, "song") }, r.durationSeconds?.let { FanartRules.minutes(it / 60) }).takeIf { it.isNotEmpty() }?.let { "Length" to it.joinToString(", ") },
                 r.label?.let { "Label" to it.substringBefore(" / ") },
                 (r.style ?: r.genres.firstOrNull())?.let { "Style" to it },
                 if (idOf(r) == null) "Plays" to "not here: OK looks for it" else if (r.ytBrowseId == null) "Plays" to "from your addon, lossless" else null,

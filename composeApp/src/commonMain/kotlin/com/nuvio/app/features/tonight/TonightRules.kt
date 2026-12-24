@@ -159,3 +159,20 @@ fun lengthLabel(minutes: Int): String = when {
  */
 fun tonightNightOf(localIsoDate: String, minuteOfDay: Int, previousIsoDate: String): String =
     if (minuteOfDay < 6 * 60) previousIsoDate else localIsoDate
+
+private val episodeInName = Regex("[\\s._:,(\\[–-]+S\\d{1,2}[\\s._]?E\\d{1,3}\\b.*$", RegexOption.IGNORE_CASE)
+
+/** "The IT Crowd" for "The IT Crowd S02E06": some lists name a series after one of its files. */
+fun seriesName(name: String): String = name.replace(episodeInName, "").trim().ifEmpty { name }
+
+/** A title named after one episode goes when its series is there too, and otherwise has the series' own name. */
+fun tonightOnce(titles: List<TonightTitle>): List<TonightTitle> {
+    fun coded(t: TonightTitle) = seriesName(t.name) != t.name
+    if (titles.none(::coded)) return titles
+    val names = titles.filterNot(::coded).filter { it.kind == TonightKind.Show }.mapTo(HashSet()) { it.name.trim().lowercase() }
+    return titles.mapNotNull { t ->
+        if (!coded(t)) return@mapNotNull t
+        val name = seriesName(t.name)
+        if (names.add(name.lowercase())) t.copy(name = name) else null
+    }
+}

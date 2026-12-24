@@ -24,21 +24,21 @@ class FanartTubeRulesTest {
 
     @Test
     fun factsAreWrittenOut() {
-        assertEquals(listOf("Channel UC1", "31 min", "8 hours ago"), FanartTubeRules.facts(video("a", length = "31:10")))
-        assertEquals("7 h 2 min", FanartTubeRules.length(video("a", length = "7:02:00")))
+        assertEquals(listOf("Channel UC1", "31 mins", "8 hours ago"), FanartTubeRules.facts(video("a", length = "31:10")))
+        assertEquals("7 h 2 mins", FanartTubeRules.length(video("a", length = "7:02:00")))
         assertEquals("1 h", FanartTubeRules.length(video("a", length = "59:50")))
         assertEquals("45 s", FanartTubeRules.length(video("a", length = "0:45")))
         assertEquals("live", FanartTubeRules.length(video("a", length = "LIVE")))
         assertNull(FanartTubeRules.length(video("a", length = null)))
         assertEquals("streamed 3 days ago", FanartTubeRules.age("9K views • Streamed 3 days ago"))
-        assertEquals(listOf("10 min", "9K views"), FanartTubeRules.facts(video("a", details = "9K views"), channel = false))
+        assertEquals(listOf("10 mins", "9K views"), FanartTubeRules.facts(video("a", details = "9K views"), channel = false))
     }
 
     @Test
     fun whatIsLeftOfAVideo() {
-        assertEquals("5 h 29 min left", FanartTubeRules.left(video("a", length = "7:02:00", percent = 22)))
+        assertEquals("5 h 29 mins left", FanartTubeRules.left(video("a", length = "7:02:00", percent = 22)))
         assertEquals("watched", FanartTubeRules.left(video("a", percent = 95)))
-        assertEquals("10 min", FanartTubeRules.left(video("a", percent = 0)))
+        assertEquals("10 mins", FanartTubeRules.left(video("a", percent = 0)))
         assertTrue(FanartTubeRules.started(video("a", percent = 40)))
         assertFalse(FanartTubeRules.started(video("a", percent = 100)))
     }

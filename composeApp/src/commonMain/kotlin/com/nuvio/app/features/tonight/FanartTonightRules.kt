@@ -1,5 +1,6 @@
 package com.nuvio.app.features.tonight
 
+import com.nuvio.app.features.home.fanart.FanartRules
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.sqrt
@@ -32,7 +33,7 @@ internal object FanartTonightRules {
     /** The same as one plain line, for a list. */
     fun aside(t: TonightTitle): String = listOfNotNull(
         if (t.kind == TonightKind.Show) t.nextEpisodeLabel?.let { "Next $it" } ?: "Series" else t.year?.toString(),
-        t.minutesTonight()?.let { m -> if (t.kind == TonightKind.Show) "$m min episodes" else lengthLabel(m) + if (t.resumeMinutesLeft != null) " left" else "" },
+        t.minutesTonight()?.let { m -> if (t.kind == TonightKind.Show) "$m-minute episodes" else FanartRules.minutes(m) + if (t.resumeMinutesLeft != null) " left" else "" },
     ).joinToString(", ")
 
     /** The one line under the facts: why it was picked, or nothing where the facts already name that episode. */

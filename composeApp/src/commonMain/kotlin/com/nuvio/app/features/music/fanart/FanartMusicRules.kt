@@ -328,6 +328,8 @@ internal object FanartMusicRules {
     const val LETTERS = "abcdefghijklmnopqrstuvwxyz"
     /** The letters, then a space and delete. */
     const val KEYS = LETTERS.length + 2
+    /** Where [typed] stands among the letters, or [at] when it has no place there: the letters go along with a keyboard. */
+    fun letterOf(typed: Char, at: Int): Int = LETTERS.indexOf(typed).takeIf { it >= 0 } ?: at
 
     // ---- Where the covers are. ----
 
@@ -442,10 +444,10 @@ internal object FanartMusicRules {
         }
     }
 
-    /** "3.07": minutes and seconds the way the look writes times. */
+    /** "3:07": minutes and seconds, as the player writes them. */
     fun time(ms: Long): String {
         val total = ms.coerceAtLeast(0L) / 1000L
-        return "${total / 60}.${(total % 60).toString().padStart(2, '0')}"
+        return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
     }
 
     fun progress(positionMs: Long, durationMs: Long): Float = if (durationMs <= 0L) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)

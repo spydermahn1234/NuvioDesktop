@@ -11,6 +11,7 @@ import com.nuvio.app.features.home.fanart.FanartKind
 import com.nuvio.app.features.home.fanart.FanartRules
 import com.nuvio.app.features.home.shelves.ShelfCard
 import com.nuvio.app.features.home.shelves.ShelfFrameRules
+import com.nuvio.app.features.home.shelves.fanartUrl
 import com.nuvio.app.features.search.DiscoverEmptyStateReason
 import com.nuvio.app.features.search.DiscoverUiState
 import com.nuvio.app.features.search.SearchEmptyStateReason
@@ -50,12 +51,15 @@ internal object FanartSeekRules {
     fun once(items: List<MetaPreview>): List<ShelfCard.Meta> {
         val ids = HashSet<String>()
         val names = HashSet<String>()
+        val pictures = HashSet<String>()
         return items.map { ShelfCard.Meta(it) }.filter { card ->
             val item = card.item
             val year = ShelfFrameRules.year(card)
             // Two addons can know a title by different ids; without a year a name alone proves nothing.
             val named = year == null || names.add("${words(item.name)}|$year|${FanartRules.kindOf(card)}")
-            ids.add("${item.type.lowercase()}|${item.id}") && named
+            // Nor can they be told apart by eye when they have the very same picture.
+            val pictured = card.fanartUrl()?.let { pictures.add("$it|${FanartRules.kindOf(card)}") } ?: true
+            ids.add("${item.type.lowercase()}|${item.id}") && named && pictured
         }
     }
 

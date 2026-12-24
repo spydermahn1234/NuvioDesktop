@@ -16,7 +16,7 @@ const val TONIGHT_MAX_EPISODE_BLOCKS = 4
  */
 fun tonightEndsByRows(pool: List<TonightTitle>, taste: TonightTaste, minutesUntilBed: Int): List<EndsByRowPlan> {
     val bed = minutesUntilBed.coerceAtLeast(1)
-    return pool.distinctBy { it.key }.mapNotNull { t ->
+    return tonightOnce(pool.distinctBy { it.key }).mapNotNull { t ->
         val minutes = t.minutesTonight() ?: return@mapNotNull null
         if (minutes <= 0) return@mapNotNull null
         when (t.kind) {

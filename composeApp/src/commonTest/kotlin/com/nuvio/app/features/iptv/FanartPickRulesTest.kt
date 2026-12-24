@@ -32,7 +32,7 @@ class FanartPickRulesTest {
         assertEquals("Dust Road at 20:00, then 2 more", plan.note)
         assertEquals("Channel 1, followed", plan.rows.first().aside)
         assertEquals("20:00", plan.rows.first().number)
-        assertEquals("in 20 min", plan.rows.first().end)
+        assertEquals("in 20 mins", plan.rows.first().end)
         assertTrue(plan.rows.any { it.act == PickAct.Approve } && plan.rows.none { it.act == PickAct.CallOff })
         val done = rules.tonight(order, approved = true, from = "now", bed = "at 23:30") { "a film" }
         assertEquals("Planned: Dust Road, The Crossing and 1 more", done.note)
@@ -57,8 +57,8 @@ class FanartPickRulesTest {
         val board = IptvMinutesBoard(alreadyOn = listOf(IptvFit(p(1, "Long One", -20, 60), 15)), starting = listOf(IptvFit(p(2, "Short One", 5, 30), 0)), catchUp = listOf(IptvFit(p(3, "Old One", -120, -90), 0)))
         val page = rules.minutes(board, 45)
         assertEquals("45 minutes: Short One and Old One", page.note)
-        assertTrue(page.rows.first { it.name == "Long One" }.let { it.faint && it.aside!!.endsWith("15 min too long") })
-        assertEquals("30 min", page.rows.first { it.name == "Old One" }.end)
+        assertTrue(page.rows.first { it.name == "Long One" }.let { it.faint && it.aside!!.endsWith("15 mins too long") })
+        assertEquals("30 mins", page.rows.first { it.name == "Old One" }.end)
         assertEquals("Play from the start", rules.takes(p(3, "Old One", -120, -90)))
         assertEquals("Change to it at 20:00", rules.takes(p(3, "x", 20, 30)))
     }
@@ -74,7 +74,7 @@ class FanartPickRulesTest {
         val live = rules.match(IptvWallItem.Match(match(MatchPhase.Live, 2, 1, now - 70 * minute), listOf(IptvSportMatch.Candidate(p(4, "Arsenal v Leeds", -70, 40), IptvSportMatch.Level.Maybe))))
         assertEquals(listOf("Arsenal v Leeds", "2–1", "63'", "Channel 4, maybe, Cup"), listOf(live.name, live.number, live.end, live.aside))
         val later = rules.match(IptvWallItem.Match(match(MatchPhase.Before, 0, 0, now + 20 * minute)))
-        assertEquals(listOf("20:00", "in 20 min", "no channel found, Cup"), listOf(later.number, later.end, later.aside))
+        assertEquals(listOf("20:00", "in 20 mins", "no channel found, Cup"), listOf(later.number, later.end, later.aside))
         assertTrue(later.faint && !live.faint)
         assertIs<PickAct.Match>(later.act)
         val page = rules.wall(PickWay.Fixtures, null, "none")

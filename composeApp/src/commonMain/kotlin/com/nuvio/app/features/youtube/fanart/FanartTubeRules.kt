@@ -67,7 +67,7 @@ internal object FanartTubeRules {
     fun length(seconds: Int): String {
         if (seconds < 60) return "$seconds s"
         val minutes = (seconds / 60f).roundToInt()
-        return if (minutes < 60) "$minutes min" else listOfNotNull("${minutes / 60} h", (minutes % 60).takeIf { it > 0 }?.let { "$it min" }).joinToString(" ")
+        return FanartRules.minutes(minutes)
     }
 
     fun length(video: YouTubeVideo): String? = seconds(video.duration)?.let(::length) ?: video.duration?.takeIf { it.isNotBlank() }?.lowercase()
@@ -77,7 +77,7 @@ internal object FanartTubeRules {
 
     fun started(video: YouTubeVideo): Boolean = (video.watchedPercent ?: 0) > 0 && !isYouTubeVideoWatched(video)
 
-    /** What is left of it: "5 h 29 min left", "watched", or its length. */
+    /** What is left of it: "5 h 29 mins left", "watched", or its length. */
     fun left(video: YouTubeVideo): String? = when {
         isYouTubeVideoWatched(video) -> "watched"
         started(video) -> seconds(video.duration)?.let { length((it * (100 - (video.watchedPercent ?: 0)) / 100f).roundToInt()) + " left" } ?: length(video)

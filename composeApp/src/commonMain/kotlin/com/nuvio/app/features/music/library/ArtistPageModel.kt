@@ -238,12 +238,15 @@ internal fun groupLinks(links: List<ArtistLink>): Map<LinkGroup, List<ArtistLink
 // region headline
 
 /** "hip hop / rapcore / Rap · United Kingdom · since 1990": what the old header said, in one line. */
-internal fun artistHeadline(artist: LibraryArtist): String = listOfNotNull(
-    artist.genres.take(3).joinToString(" / ").takeIf { it.isNotEmpty() },
+internal fun artistHeadline(artist: LibraryArtist): String =
+    (listOfNotNull(artist.genres.take(3).joinToString(" / ").takeIf { it.isNotEmpty() }) + artistFacts(artist).drop(minOf(artist.genres.size, 3))).joinToString(" · ")
+
+/** The same as facts, each on its own: the kinds of music, where from, since when. */
+internal fun artistFacts(artist: LibraryArtist): List<String> = artist.genres.take(3) + listOfNotNull(
     artist.area ?: artist.country,
     artist.beginYear?.let { begin ->
         if (artist.ended && artist.endYear != null) "$begin–${artist.endYear}" else "since $begin"
     },
-).joinToString(" · ")
+)
 
 // endregion

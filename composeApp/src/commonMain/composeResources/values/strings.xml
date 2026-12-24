@@ -693,12 +693,12 @@
     <string name="compose_settings_page_account">Account</string>
     <string name="compose_settings_page_addons">Addons</string>
     <string name="compose_settings_page_advanced">Advanced</string>
-    <string name="compose_settings_page_appearance">Layout</string>
+    <string name="compose_settings_page_appearance">Display and language</string>
     <string name="compose_settings_page_content_discovery">Content &amp; Discovery</string>
     <string name="compose_settings_page_continue_watching">Continue Watching</string>
     <string name="compose_settings_page_debrid">Debrid Services</string>
     <string name="compose_settings_page_games">Games</string>
-    <string name="compose_settings_page_homescreen">Home Layout</string>
+    <string name="compose_settings_page_homescreen">Home screen</string>
     <string name="compose_settings_page_integrations">Integrations</string>
     <string name="compose_settings_page_licenses_attributions">Licenses &amp; Attribution</string>
     <string name="compose_settings_page_mdblist_ratings">MDBList Ratings</string>
@@ -4011,7 +4011,7 @@
     <string name="settings_home_tv_ambient_background_description">Tints the screen with a blurred wash of the backdrop instead of black.</string>
     <string name="settings_home_tv_two_rows">Two rows</string>
     <string name="settings_home_tv_two_rows_description">Shows the next row under the focused one and moves the title, details and cast up to make room.</string>
-    <string name="settings_home_tv_two_rows_needs_landscape">Needs landscape posters (Settings &gt; Layout &gt; Landscape Posters).</string>
+    <string name="settings_home_tv_two_rows_needs_landscape">Needs landscape posters (Settings &gt; Display and language &gt; Landscape Posters).</string>
     <string name="settings_home_row_jump_dots">Row jump dots</string>
     <string name="settings_home_row_jump_dots_description">Clickable dots for quick navigation.</string>
     <string name="settings_home_search_trailers">Trailers in Search</string>
@@ -5256,7 +5256,7 @@
     <string name="settings_meta_below_poster">Below Poster</string>
     <string name="settings_subtitle_color_soft_black">Soft black</string>
     <string name="settings_favorites_display_mode">Display Mode</string>
-    <string name="settings_favorites_home_layout">Home Layout</string>
+    <string name="settings_favorites_home_layout">Home screen</string>
     <string name="settings_cont_watching">Cont Watching</string>
     <string name="settings_connected">Connected</string>
     <string name="settings_not_connected">Not connected</string>

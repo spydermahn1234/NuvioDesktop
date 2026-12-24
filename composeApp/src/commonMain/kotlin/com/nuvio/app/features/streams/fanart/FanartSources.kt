@@ -84,7 +84,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 private val Areas = listOf(ShelfToneArea(0.03f, 0.14f, 0.97f, 0.72f, 0f), ShelfToneArea(0.03f, 0.77f, 0.97f, 0.95f, 0f), ShelfToneRules.CLOCK)
-private val Lines = DetailListSize(thin = 50, heavy = 72, width = 670, columns = listOf(840, 1070, 1410))
+private val Lines = DetailListSize(thin = 50, heavy = 72, width = 316, columns = listOf(480, 862, 1200, 1570), columnThin = 42, columnHeavy = 46)
 private const val FOCUS_TRIES = 50
 
 /** The sources of a film or an episode. [empty] is said while there are none; OK then does [onEmpty]. */
@@ -123,7 +123,11 @@ internal fun FanartSources(
     }
     val most = remember(lines) { lines.maxOfOrNull { it.bytes ?: 0L }?.takeIf { it > 0 } }
     val rows = remember(shown, most) {
-        shown.map { DetailLine(it.key, it.title, faint = !it.ready, story = it.note, facts = it.facts, columns = listOf(it.size, it.sound, it.language), share = if (it.bytes != null && most != null) (it.bytes.toFloat() / most).coerceIn(0.01f, 1f) else null) }
+        shown.map {
+            // Without a size the quality has the first place, never an empty one.
+            val sized = it.size.isNotEmpty()
+            DetailLine(it.key, if (sized) it.size else it.title, faint = !it.ready, story = it.note, facts = it.facts, columns = listOf(if (sized) it.title else "", it.release, it.sound, it.language), share = if (it.bytes != null && most != null) (it.bytes.toFloat() / most).coerceIn(0.01f, 1f) else null)
+        }
     }
 
     // ---- The menus: of the source in focus, or of the list. ----

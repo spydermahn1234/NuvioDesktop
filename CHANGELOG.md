@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The New Look: Eleven Repairs After The Screenshots** - the picture behind YouTube's menu is much darker. Search, YouTube, Music and Settings always show which letter has the focus, also after typing on a keyboard. Sources has the size first and largest, then quality, where it comes from, sound and language. In Settings, "Home and look" is Appearance, "Home Layout" is Home screen and "Layout" is Display and language. A series is no longer in What to watch a second time under the name of one episode, and two search results with the same picture are one. Lengths and times are written one way everywhere. The slashes on an artist's page are pink. Names in a list have one size, and a long one is cut. Black bars in a YouTube thumbnail are cut off. In the player the subtitles are away while the title and the tools show. On the Stage the song's name is not there twice before the singing starts. Not yet tried.
+
 - **Music: A New Player Outside Music** - the old card with its green buttons is gone. While music plays, Home and the other pages have only a thin pink line on the bottom edge, and a new song says its name under the clock for six seconds. The music key, or a click on the line, opens a page over the artist's picture: the song, Pause / Next / Previous / Like / Queue / Stage, and the next songs. Back closes it and you are where you were. The bar, the corner card and the dock are no longer used. Not yet tried.
 
 - **Fix: Grey Patches On A Hand** - in the Words show, white clothes are now darkened softly as a whole, and a bright hand, nose or ear next to them keeps its own colour. A word no longer loses its whole last letter behind the singer, and the tail of a large y stays off the row under it. Not yet tried.

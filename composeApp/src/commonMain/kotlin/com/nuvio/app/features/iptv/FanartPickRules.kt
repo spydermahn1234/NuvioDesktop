@@ -1,6 +1,7 @@
 // FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.home.fanart.FanartRules
 import com.nuvio.app.features.livescores.LiveMatch
 import com.nuvio.app.features.livescores.MatchPhase
 
@@ -71,7 +72,7 @@ internal class PickPage(val way: PickWay, val note: String, val rows: List<PickR
 internal class FanartPickRules(private val now: Long, private val clock: (Long) -> String) {
     private fun name(p: IptvWallProgramme) = FanartTvRules.cleanName(p.channel.primary.name, p.channel.primary.num)
 
-    /** "until 21:00", "in 12 min", "yesterday". */
+    /** "until 21:00", "in 12 mins", "yesterday". */
     fun ends(p: IptvWallProgramme): String = when {
         p.entry.endMs <= now -> IptvStageRules.length(p.entry.endMs - p.entry.startMs)
         p.entry.startMs <= now -> "until ${clock(p.entry.endMs)}"
@@ -125,7 +126,7 @@ internal class FanartPickRules(private val now: Long, private val clock: (Long) 
     )
 
     fun minutes(board: IptvMinutesBoard, minutes: Int): PickPage {
-        fun of(fit: IptvFit, prefix: String, why: String) = row(fit.programme, prefix, if (fit.overMin > 0) "${fit.overMin} min too long" else why, faint = fit.overMin > 0)
+        fun of(fit: IptvFit, prefix: String, why: String) = row(fit.programme, prefix, if (fit.overMin > 0) "${FanartRules.minutes(fit.overMin)} too long" else why, faint = fit.overMin > 0)
         val rows = board.starting.map { of(it, "s", "from its start") } + board.alreadyOn.map { of(it, "o", "on already") } + board.catchUp.map { of(it, "c", "recorded") }
         val fit = (board.starting + board.alreadyOn + board.catchUp).filter { it.overMin <= 0 }
         return PickPage(

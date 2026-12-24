@@ -31,8 +31,8 @@ class FanartDetailsRulesTest {
     fun anEpisodeSaysHowItStands() {
         assertEquals("29 October 2026", FanartDetailsRules.episodeFact(false, null, 50, "29 October 2026"))
         assertEquals("watched", FanartDetailsRules.episodeFact(true, 12, 50, null))
-        assertEquals("33 min left", FanartDetailsRules.episodeFact(false, 33, 50, null))
-        assertEquals("1 h 12 min", FanartDetailsRules.episodeFact(false, null, 72, null))
+        assertEquals("33 mins left", FanartDetailsRules.episodeFact(false, 33, 50, null))
+        assertEquals("1 h 12 mins", FanartDetailsRules.episodeFact(false, null, 72, null))
         assertEquals("2 h", FanartDetailsRules.minutes(120))
         assertEquals("5 to watch", FanartDetailsRules.toWatch(5, 8))
         assertEquals("8 episodes", FanartDetailsRules.toWatch(8, 8))

@@ -110,4 +110,11 @@ class FanartSeekRulesTest {
         assertEquals(listOf("films", "Popular, One", "any kind"), parts.map { it.label })
         assertEquals(2, FanartSeekRules.sentence(state.copy(selectedCatalogKey = "2"), 2026).size)
     }
+
+    @Test
+    fun twoEntriesWithTheVerySamePictureAreOne() {
+        fun film(id: String, name: String, banner: String?) = com.nuvio.app.features.home.MetaPreview(id = id, type = "movie", name = name, banner = banner)
+        val cards = FanartSeekRules.once(listOf(film("a", "Romeo", "p1"), film("b", "Romeo no Aoi Sora", "p1"), film("c", "Other", "p2"), film("d", "None", null), film("e", "Nor here", null)))
+        assertEquals(listOf("a", "c", "d", "e"), cards.map { it.item.id })
+    }
 }

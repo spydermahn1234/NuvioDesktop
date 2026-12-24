@@ -156,12 +156,14 @@ window.fanartHud = (() => {
   const minutes = ms => {
     const total = Math.max(0, Math.round(ms / 60000));
     if (total < 1) return `${Math.max(0, Math.round(ms / 1000))} s`;
-    return total < 60 ? `${total} min` : `${Math.floor(total / 60)} h ${two(total % 60)}`;
+    const rest = `${total % 60} ${total % 60 === 1 ? "min" : "mins"}`;
+    return total < 60 ? rest : total % 60 ? `${Math.floor(total / 60)} h ${rest}` : `${total / 60} h`;
   };
   const clockParts = date => {
     const parts = playerClockFormatter.formatToParts(date);
     const of = type => (parts.find(part => part.type === type) || {}).value || "";
-    return [of("hour"), of("minute")];
+    // "00:19" as on every other page; a 12-hour clock has no zero in front.
+    return [of("dayPeriod") ? of("hour") : of("hour").padStart(2, "0"), of("minute")];
   };
   const episodeCode = text => {
     const match = /S\s*0*(\d+)\s*[:.\- ]?\s*E\s*0*(\d+)/i.exec(String(text || "")) || /Season\s+(\d+)\D+Episode\s+(\d+)/i.exec(String(text || ""));
@@ -1056,8 +1058,8 @@ window.fanartHud = (() => {
     })),
     /** A pill for something the open list already shows. */
     pill: () => enabled && F.s === "list",
-    /** How far down the subtitles may come, in percent of the height; 0: where they are set. */
-    clearance: () => (views.hud.classList.contains("shown") ? 53 : 0),
+    /** How far down the subtitles may come, in percent of the height; 0: where they are set; -1: not at all, the title and the tools have their place. */
+    clearance: () => (views.hud.classList.contains("shown") ? -1 : 0),
     active: () => enabled,
     debug: () => ({ ...F, tool: toolId(), owning, mode: keyboardPanelMode }),
   };

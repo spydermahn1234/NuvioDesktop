@@ -265,7 +265,7 @@ class FanartDetailsRenderTest {
 
     @Test
     fun aLateSourceDoesNotTakeTheFocusFromTheOneChosen() {
-        fun line(key: String, title: String, quality: SourceQuality) = SourceLine(StreamItem(addonName = "A", addonId = "a"), key, title, "4.1 GB", "5.1", "English", quality, true, 4L shl 30, listOf("WEB"), "")
+        fun line(key: String, title: String, quality: SourceQuality) = SourceLine(StreamItem(addonName = "A", addonId = "a"), key, title, "4.1 GB", "5.1", "English", quality, true, 4L shl 30, listOf("ntb"), "", "WEB")
         var lines by mutableStateOf(listOf(line("a", "1080p", SourceQuality.Hd), line("b", "720p", SourceQuality.Lower)))
         val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = thread) {
             FanartSources(lines, null, "S2 E4", emptyList(), "None", {}, false, { asked += "source ${it.key}" }, { emptyList() }, { emptyList() }, { asked += "back" })

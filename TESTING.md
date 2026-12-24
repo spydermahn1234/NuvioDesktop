@@ -23,6 +23,19 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Repairs after the screenshots (Dec 24)
+
+- [ ] (must) Player: pause with subtitles on: the subtitles go while the title and the tools show, and come back when you play again
+- [ ] (must) Sources: the size is the first and largest word, and quality, WEB or Blu-ray, sound and language are beside it without touching
+- [ ] YouTube: the words of the menu can be read on every picture
+- [ ] Search: type "dune" on a keyboard: one letter is heavy, and with the remote the arrows go on from there
+- [ ] Settings: the group is Appearance, with Home screen and Display and language in it
+- [ ] What to watch > Ends By: The IT Crowd is there once, and all names at rest have the same size
+- [ ] Search "room for romeo": the same picture is not there twice
+- [ ] YouTube > New: a video with black bars in its picture fills its tile
+- [ ] Music > an artist without a story (Jamiroquai): the slashes in the line under the name are pink
+- [ ] Stage, Words, before the singing starts: only the artist stands at the top; the song's name comes there with the first line
+
 ## The player outside Music (Dec 24)
 
 - [ ] (must) Play a song and go to Home: the old card is gone, a thin pink line at the bottom edge shows how far the song is, and the song's name is under the clock for 6 seconds when a new song starts

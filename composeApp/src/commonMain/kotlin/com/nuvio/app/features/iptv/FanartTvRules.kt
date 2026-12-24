@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.home.fanart.FanartRules
 import java.text.Normalizer
 import kotlin.math.floor
 import kotlin.math.max
@@ -243,10 +244,10 @@ internal object FanartTvRules {
         return (first - 1).coerceAtLeast(0)..(first + (height / ROW).toInt()).coerceAtMost(count - 1)
     }
 
-    /** "in 25 minutes", "in 2 h 10 min". */
+    /** "in 25 minutes", "in 2 h 10 mins". */
     fun startsIn(startMs: Long, now: Long): String {
         val m = ((startMs - now + MINUTE - 1) / MINUTE).coerceAtLeast(1)
-        return if (m < 60) "$m ${if (m == 1L) "minute" else "minutes"}" else "${m / 60} h ${(m % 60).toString().padStart(2, '0')} min"
+        return if (m < 60) "$m ${if (m == 1L) "minute" else "minutes"}" else FanartRules.minutes(m.toInt())
     }
 
     fun kindLabel(kind: String?): String? = when (kind) {

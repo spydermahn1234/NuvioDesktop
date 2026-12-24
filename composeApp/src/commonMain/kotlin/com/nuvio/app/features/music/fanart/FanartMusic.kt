@@ -130,7 +130,7 @@ import com.nuvio.app.features.music.library.rankTagArtists
 import com.nuvio.app.features.music.library.shelfListenAgain
 import com.nuvio.app.features.music.library.shelfMixes
 import com.nuvio.app.features.music.booklet.cutAtSentence
-import com.nuvio.app.features.music.library.artistHeadline
+import com.nuvio.app.features.music.library.artistFacts
 import com.nuvio.app.features.music.playlist.ImportPlaylistDialog
 import com.nuvio.app.features.music.playlist.MusicPlaylist
 import com.nuvio.app.features.music.playlist.MusicPlaylistRepository
@@ -786,6 +786,7 @@ internal fun FanartMusic(
             val letter = if (down) FanartMusicRules.typed(event.utf16CodePoint) else null
             if (letter != null) {
                 type(letter)
+                state.letter = FanartMusicRules.letterOf(letter, state.letter)
                 state.findByKeys = true
                 swallowUp = event.key
                 return true
@@ -1092,11 +1093,13 @@ internal fun FanartMusic(
                     val a = last.first
                     Box(Modifier.fillMaxSize().alpha(artistAlpha)) {
                         val story = remember(a) {
-                            a?.biography?.takeIf { it.isNotBlank() }?.let { cutAtSentence(it.replace('\n', ' '), 190) } ?: a?.let(::artistHeadline)?.replace(" · ", ", ").orEmpty()
+                            a?.biography?.takeIf { it.isNotBlank() }?.let { cutAtSentence(it.replace('\n', ' '), 190) }
                         }
                         val size = FanartMusicRules.nameSize(name)
                         FanartText(name, size, FontWeight.Black, FanartInk.Light, Modifier.offset(80.dp, 150.dp).width(1760.dp), shadow = true, lineHeight = 1.15f, align = TextAlign.Center)
-                        FanartText(story, 40, FontWeight.Light, FanartInk.Light, Modifier.offset(260.dp, 450.dp).width(1400.dp), shadow = true, maxLines = 3, lineHeight = 1.3f, align = TextAlign.Center)
+                        if (story == null) Box(Modifier.offset(60.dp, 450.dp).width(1800.dp), contentAlignment = Alignment.TopCenter) {
+                            com.nuvio.app.features.home.fanart.FanartFacts(remember(a) { a?.let(::artistFacts).orEmpty() }, 40, FontWeight.Light, FanartInk.Light, shadow = true)
+                        } else FanartText(story, 40, FontWeight.Light, FanartInk.Light, Modifier.offset(260.dp, 450.dp).width(1400.dp), shadow = true, maxLines = 3, lineHeight = 1.3f, align = TextAlign.Center)
                         val on = shelf.getOrNull(index)
                         if (on != null) Box(Modifier.offset(y = 940.dp).width(1920.dp), contentAlignment = Alignment.Center) {
                             androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
@@ -1115,7 +1118,7 @@ internal fun FanartMusic(
                 }
                 if (findAlpha > 0f) {
                     Box(Modifier.fillMaxSize().alpha(findAlpha)) {
-                        MusicFindLine(typed, state.letter, state.findOnLetters && !state.findByKeys, palette.text, ::pressLetter)
+                        MusicFindLine(typed, state.letter, state.findOnLetters, palette.text, ::pressLetter)
                         val lines = remember(hits) { hits.map { MusicLine(it.key, it.title, listOf((it.facts - FanartMusicRules.LOSSLESS).joinToString(", ")).filter { f -> f.isNotBlank() } + it.facts.filter { f -> f == FanartMusicRules.LOSSLESS }) } }
                         MusicLines(
                             lines, index, resetKey = typed, ink = palette.text, width = 1340, rowHeight = 86, rows = 6, thin = 48, heavy = 72,

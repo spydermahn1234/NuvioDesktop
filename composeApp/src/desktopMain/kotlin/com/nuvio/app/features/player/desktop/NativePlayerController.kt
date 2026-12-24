@@ -213,6 +213,7 @@ internal class NativePlayerController(
     // would fall below it are lifted onto it for as long as it is there; see
     // effectiveSubtitlePosition.
     private var hudSubtitleClearancePercent = 0.0
+    private var hudHidesSubtitles = false
     /** The player handle a negative bottom offset last set `sub-margin-y` on, or 0. */
     private var subtitleMarginYWrittenFor = 0L
     @Volatile
@@ -1951,10 +1952,15 @@ internal class NativePlayerController(
                 NativePlayerBridge.setCursorHidden(current, hide)
             }
             "hudSubtitleClearance" -> {
+                // fork:fanart-look - below 0: the HUD has the subtitles' place, so they are away while it shows.
+                val hidden = value < 0.0
                 val percent = value.coerceIn(0.0, 100.0)
-                if (percent == hudSubtitleClearancePercent) return
+                if (percent == hudSubtitleClearancePercent && hidden == hudHidesSubtitles) return
+                val changed = hidden != hudHidesSubtitles
                 hudSubtitleClearancePercent = percent
+                hudHidesSubtitles = hidden
                 val current = handle.takeIf { it != 0L } ?: return
+                if (changed) NativePlayerBridge.setMpvProperty(current, "sub-visibility", if (hidden) "no" else "yes")
                 val style = pendingSubtitleStyle ?: return
                 // The bridge queues its light paused repaint for any sub-* write; the full
                 // forceVideoRedraw flashed the video black whenever the HUD showed or hid paused.

@@ -419,6 +419,7 @@ internal fun FanartSeek(
             val letter = if (down) FanartMusicRules.typed(event.utf16CodePoint) else null
             if (letter != null) {
                 type(letter)
+                state.letter = FanartMusicRules.letterOf(letter, state.letter)
                 state.byKeys = true
                 swallowUp = event.key
                 return true
@@ -606,7 +607,7 @@ internal fun FanartSeek(
                             onTurn = { by -> state.onRow = false; turn(by, repeat = false) },
                         )
                     } else {
-                        MusicFindLine(typed, state.letter, !row && past < 0 && !state.byKeys, FanartInk.Light, ::pressLetter)
+                        MusicFindLine(typed, state.letter, !row && past < 0, FanartInk.Light, ::pressLetter)
                         if (pastAlpha > 0f) {
                             var last by remember { mutableStateOf(recent) }
                             if (recent.isNotEmpty()) last = recent

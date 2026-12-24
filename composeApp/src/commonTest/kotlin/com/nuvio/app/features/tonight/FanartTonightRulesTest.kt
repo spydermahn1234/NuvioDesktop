@@ -23,7 +23,7 @@ class FanartTonightRulesTest {
         assertEquals(listOf("2016", "38 MINS LEFT"), FanartTonightRules.facts(film("a", left = 38)))
         assertEquals(listOf("2016"), FanartTonightRules.facts(film("a", minutes = null)))
         assertEquals(listOf("NEXT S2 E4", "45 MINS EACH"), FanartTonightRules.facts(show))
-        assertEquals("Next S2 E4, 45 min episodes", FanartTonightRules.aside(show))
+        assertEquals("Next S2 E4, 45-minute episodes", FanartTonightRules.aside(show))
     }
 
     @Test

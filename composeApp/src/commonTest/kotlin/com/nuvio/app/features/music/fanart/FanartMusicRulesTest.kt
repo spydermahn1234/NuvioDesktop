@@ -122,8 +122,8 @@ class FanartMusicRulesTest {
 
     @Test
     fun timesAreWrittenWithAPoint() {
-        assertEquals("3.07", FanartMusicRules.time(187_400))
-        assertEquals("0.00", FanartMusicRules.time(-5))
+        assertEquals("3:07", FanartMusicRules.time(187_400))
+        assertEquals("0:00", FanartMusicRules.time(-5))
         assertEquals(listOf("Words", "Cover", "Record", "Visual"), FanartMusicRules.views(false).map { it.label })
     }
 }
