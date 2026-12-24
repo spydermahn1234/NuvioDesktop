@@ -23,6 +23,14 @@ class FanartMusicRulesTest {
     private val dune = LibraryArtist("UC2", "Dune Radio", releases = listOf(release("Heat Map", "2022"), release("Glass", "2021", ReleaseKind.EP)))
 
     @Test
+    fun aSongFiledAsAnAlbumIsASingle() {
+        val song = release("Runaway", "2006").copy(trackCount = 2, durationSeconds = 480)
+        assertEquals(ReleaseKind.Single, FanartMusicRules.kindOf(song))
+        assertEquals(ReleaseKind.Album, FanartMusicRules.kindOf(song.copy(durationSeconds = 2700)), "two long pieces are an album")
+        assertEquals(ReleaseKind.Album, FanartMusicRules.kindOf(song.copy(trackCount = null)))
+    }
+
+    @Test
     fun theWallStartsWithWhatWasPlayedAndLeavesOutWhatCannotPlay() {
         val wall = FanartMusicRules.wall(listOf(harbour, dune), mapOf("MPREb_Small Boats" to 5L))
         assertEquals(listOf("Small Boats", "Heat Map", "Glass", "Low Water"), wall.map { it.title })

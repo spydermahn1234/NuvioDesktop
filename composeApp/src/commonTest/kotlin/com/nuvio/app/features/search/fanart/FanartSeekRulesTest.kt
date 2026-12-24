@@ -20,6 +20,17 @@ class FanartSeekRulesTest {
     private fun row(key: String, vararg items: MetaPreview) = HomeCatalogSection(key = key, title = key, subtitle = "", addonName = "", items = items.toList())
 
     @Test
+    fun whatOnlySharesAWordIsLeftOut() {
+        val loose = (1..30).map { film("Living Room $it") }
+        val hits = FanartSeekRules.hits(listOf(row("a", *(loose + film("A Room for Romeo Brass")).toTypedArray())), "room for romeo")
+        assertEquals("A Room for Romeo Brass", hits.first().item.name)
+        assertEquals(1 + FanartSeekRules.LOOSE_KEPT, hits.size)
+        // Nothing fits, as with an actor's name: then everything stays.
+        assertEquals(30, FanartSeekRules.hits(listOf(row("a", *loose.toTypedArray())), "tom hanks").size)
+        assertEquals(3, FanartSeekRules.fit("Romeo + Juliet", "romeo and juliet"))
+    }
+
+    @Test
     fun theNameThatWasTypedComesFirst() {
         val hits = FanartSeekRules.hits(listOf(row("a", film("A Bridge Too Far"), film("Heat Wave"), film("Dead Heat"), film("The Heat"), film("Heat", "1995"))), "heat")
         assertEquals(listOf("The Heat", "Heat", "Heat Wave", "Dead Heat", "A Bridge Too Far"), hits.map { it.item.name })

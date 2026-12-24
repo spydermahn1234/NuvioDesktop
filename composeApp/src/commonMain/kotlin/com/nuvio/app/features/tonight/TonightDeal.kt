@@ -4,7 +4,7 @@ import kotlin.random.Random
 
 /*
  * fork:tonight - Three Cards (design-notes/tonight-picker.md): only three titles, deliberately
- * different. Safe = like what you finish; New to you = unseen but inside your taste;
+ * different. Safe = something you have seen, or right up your street, but not what Continue watching already offers; New to you = unseen but inside your taste;
  * Wildcard = outside your usual taste. One reshuffle a night deals three others.
  */
 
@@ -49,10 +49,13 @@ fun tonightDeal(
     val unseen = candidates.filter { !it.watched && !it.started }
     val median = unseen.map(taste::score).sorted().let { if (it.isEmpty()) 0.5f else it[it.size / 2] }
 
+    // Something you are in the middle of is in Continue watching already: it is dealt only when little else is left.
+    val fits = { t: TonightTitle -> taste.score(t) * 0.7f + rating10(t) * 0.3f }
     val safe = take(
-        pick(candidates.filter { it.started || it.watched }) { t ->
-            taste.score(t) * 0.5f + rating10(t) * 0.3f + (if (t.started) 0.4f else 0f)
-        } ?: pick(candidates) { t -> taste.score(t) * 0.7f + rating10(t) * 0.3f },
+        pick(candidates.filter { it.watched && !it.started }, fits)
+            ?: (if (unseen.size >= 3) pick(unseen, fits) else null)
+            ?: pick(candidates.filter { it.started }, fits)
+            ?: pick(candidates, fits),
     )
     val new = take(
         pick(unseen.filter { taste.score(it) >= median }) { t -> taste.score(t) * 0.5f + rating10(t) * 0.5f },

@@ -716,7 +716,7 @@ internal fun FanartTube(
                 val spots: List<TubeSpot> = when {
                     menuOpen || idle -> emptyList()
                     wall -> FanartTubeRules.wallWindow(top, count).map { i ->
-                        TubeSpot(items[i], FanartTubeRules.wallRect(i, top), if (FanartTubeRules.wallShows(i, top)) 1f else 0f, i == index)
+                        TubeSpot(items[i], FanartTubeRules.wallRect(i, top), if (FanartTubeRules.wallShows(i, top)) 1f else 0f, i == index, caption = true)
                     }
                     openChannel != null -> FanartTubeRules.rowWindow(index, count).map { i -> TubeSpot(items[i], FanartTubeRules.rowRect(i, index, count), 1f, i == index) }
                     finding && item?.url != null -> listOf(TubeSpot(item.copy(percent = 0), FanartTubeRules.FIND_RECT))
@@ -740,7 +740,7 @@ internal fun FanartTube(
                             items[i].video?.let { state.go(TubePlace.Menu(it)) }
                         }
                     },
-                    Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize(), ink = palette.text,
                 )
                 TubeFrame(
                     when {
@@ -910,7 +910,7 @@ private fun titleOf(place: TubePlace): String = when (place) {
 // ---- The parts. ----
 
 /** One picture and where it belongs now. [strength] 0: it is on its way in or out, just off the page. */
-internal data class TubeSpot(val item: TubeItem, val at: TubeRect, val strength: Float = 1f, val front: Boolean = false)
+internal data class TubeSpot(val item: TubeItem, val at: TubeRect, val strength: Float = 1f, val front: Boolean = false, /** Its name stands under it. */ val caption: Boolean = false)
 
 private val RectVector = TwoWayConverter<TubeRect, AnimationVector4D>({ AnimationVector4D(it.x, it.y, it.w, it.h) }, { TubeRect(it.v1, it.v2, it.v3, it.v4) })
 
@@ -918,7 +918,7 @@ private val Tile = Color(0xFF24272A)
 
 /** The videos' pictures: one that has no place on the new page fades where it is, instead of being gone at once. */
 @Composable
-internal fun TubePictures(spots: List<TubeSpot>, onPicture: (String) -> Unit, onPictureSecondary: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun TubePictures(spots: List<TubeSpot>, onPicture: (String) -> Unit, onPictureSecondary: (String) -> Unit, modifier: Modifier = Modifier, ink: Color = FanartInk.Light) {
     val click by rememberUpdatedState(onPicture)
     val secondary by rememberUpdatedState(onPictureSecondary)
     val kept = remember { LinkedHashMap<String, TubeSpot>() }
@@ -944,12 +944,12 @@ internal fun TubePictures(spots: List<TubeSpot>, onPicture: (String) -> Unit, on
         if (kept.keys.retainAll(wanted.keys)) swept++
     }
     Box(modifier) {
-        for (spot in shown) key(spot.item.key) { TubePicture(spot, { click(spot.item.key) }, { secondary(spot.item.key) }) }
+        for (spot in shown) key(spot.item.key) { TubePicture(spot, ink, { click(spot.item.key) }, { secondary(spot.item.key) }) }
     }
 }
 
 @Composable
-private fun TubePicture(spot: TubeSpot, onClick: () -> Unit, onSecondary: () -> Unit) {
+private fun TubePicture(spot: TubeSpot, ink: Color, onClick: () -> Unit, onSecondary: () -> Unit) {
     val place = remember { Animatable(spot.at, RectVector) }
     val strength = remember { Animatable(0f) }
     FanartChase(place, spot.at)
@@ -962,13 +962,19 @@ private fun TubePicture(spot: TubeSpot, onClick: () -> Unit, onSecondary: () -> 
             // The place is read while laying out, so a moving picture recomposes nothing.
             .layout { measurable, _ ->
                 val at = place.value
-                val placeable = measurable.measure(Constraints.fixed(at.w.dp.roundToPx(), at.h.dp.roundToPx()))
+                val placeable = measurable.measure(Constraints.fixed(at.w.dp.roundToPx(), at.h.dp.roundToPx() + CAPTION.dp.roundToPx()))
                 layout(placeable.width, placeable.height) { placeable.place(at.x.dp.roundToPx(), at.y.dp.roundToPx()) }
             }
             .graphicsLayer { alpha = strength.value }
-            .then(if (spot.strength > 0f) Modifier.secondaryClick { secondary() }.pointerInput(Unit) { detectTapGestures { click() } } else Modifier)
-            .background(Tile),
+            .then(if (spot.strength > 0f) Modifier.secondaryClick { secondary() }.pointerInput(Unit) { detectTapGestures { click() } } else Modifier),
     ) {
+        // Weight is the mark of the one in focus, here as everywhere.
+        val named by animateFloatAsState(if (spot.caption) 1f else 0f, tween(FanartMotion.FADE_MS), label = "tubeCaption")
+        if (named > 0f) FanartText(
+            spot.item.title, 32, if (spot.front) FontWeight.Black else FontWeight.Light, ink,
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().height((CAPTION - 16).dp).graphicsLayer { alpha = named },
+        )
+        Box(Modifier.fillMaxSize().padding(bottom = CAPTION.dp).background(Tile)) {
         if (spot.item.url == null) FanartText(spot.item.title, 34, FontWeight.Black, FanartInk.Light, Modifier.padding(20.dp), maxLines = 4)
         else {
             // A film's trailer has black bars in its thumbnail: it is enlarged until they are gone, so every tile is as large.
@@ -987,8 +993,12 @@ private fun TubePicture(spot: TubeSpot, onClick: () -> Unit, onSecondary: () -> 
             }
         }
         if (spot.item.percent > 0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(spot.item.percent / 100f).height(12.dp).background(FanartInk.Accent))
+        }
     }
 }
+
+/** The room under a picture for its name. */
+private const val CAPTION = 62
 
 /** The pink frame, one for the whole page: it glides from picture to picture. */
 @Composable

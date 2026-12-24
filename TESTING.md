@@ -188,6 +188,19 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## Nine more repairs (Dec 24)
+
+- [ ] (must) Sources: at least six sources show at once when there are that many, and there is no pink line at the foot
+- [ ] (must) What to watch: "New to you" is never something you have watched in Nuvio or on Trakt
+- [ ] What to watch: Safe is not a title from Continue watching
+- [ ] Ends By: the pink line has as many episodes as the row says, and stops before Bed
+- [ ] Search "room for romeo": A Room for Romeo Brass is first, with only a few other titles after it
+- [ ] Search: a title that has only a poster shows the whole poster, no words cut off
+- [ ] Search an actor's name: their films still show
+- [ ] YouTube: every video on the wall has its name under it, heavy for the one in focus
+- [ ] Jamiroquai's page: the name does not cover his face, and Runaway is with the singles
+- [ ] The player says "Skip recap" and "Skip intro"
+
 ## Through the title into the film (Dec 24)
 
 - [ ] (must) Play a film, choose a source: the title stands large at the bottom left with three pink slashes, no logo and no spinner, then the camera goes through a letter and the film plays inside the letters until it fills the screen

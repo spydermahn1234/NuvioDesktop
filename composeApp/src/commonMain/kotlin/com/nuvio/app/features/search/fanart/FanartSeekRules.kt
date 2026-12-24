@@ -44,8 +44,16 @@ internal object FanartSeekRules {
         val mixed = buildList {
             for (i in 0 until (rows.maxOfOrNull { it.size } ?: 0)) for (row in rows) row.getOrNull(i)?.let(::add)
         }
-        return once(mixed).sortedBy { fit(it.item.name, query) }
+        val found = once(mixed).map { it to fit(it.item.name, query) }.sortedBy { it.second }
+        // A name that fits: of the rest only the first few stay. They can be the title under another name ("La casa de
+        // papel" for "Money Heist"), which an add-on puts first; what it lists after them only shares a word.
+        val fitting = found.count { it.second < LOOSE_FIT }
+        return (if (fitting == 0) found else found.take(fitting + LOOSE_KEPT)).map { it.first }
     }
+
+    private const val LOOSE_FIT = 4
+    const val LOOSE_KEPT = 4
+    private val small = setOf("a", "an", "the", "of", "and", "in", "on", "for", "to", "at", "s")
 
     /** Titles as cards, the same title from a second place left out. */
     fun once(items: List<MetaPreview>): List<ShelfCard.Meta> {
@@ -66,17 +74,19 @@ internal object FanartSeekRules {
     private val signs = Regex("[^\\p{L}\\p{N}]+")
     private fun words(text: String): String = text.lowercase().replace("'", "").replace("’", "").replace(signs, " ").trim()
 
-    /** 0: the name itself, 1: starts with it, 2: a word of it starts with it, 3: anything else. "The" in front does not count. */
+    /** 0: the name itself, 1: starts with it, 2: a word of it starts with it, 3: it has every word that says
+     * something, 4: anything else. "The" in front does not count. */
     fun fit(name: String, query: String): Int {
         val wanted = words(query)
         val whole = words(name)
         val bare = whole.removePrefix("the ")
         return when {
-            wanted.isEmpty() -> 3
+            wanted.isEmpty() -> 4
             whole == wanted || bare == wanted -> 0
             whole.startsWith(wanted) || bare.startsWith(wanted) -> 1
             " $whole".contains(" $wanted") -> 2
-            else -> 3
+            wanted.split(' ').filter { it !in small }.let { said -> said.isNotEmpty() && said.all { " $whole".contains(" $it") } } -> 3
+            else -> 4
         }
     }
 

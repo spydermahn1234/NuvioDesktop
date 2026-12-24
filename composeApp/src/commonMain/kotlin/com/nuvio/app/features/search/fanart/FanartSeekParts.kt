@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.features.home.fanart.FanartCardPicture
 import com.nuvio.app.features.home.fanart.fanartSpring
@@ -54,6 +56,7 @@ import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.home.fanart.LocalFanartFont
 import com.nuvio.app.features.home.shelves.ShelfCard
 import com.nuvio.app.features.home.shelves.fanartUrl
+import com.nuvio.app.features.home.shelves.posterUrl
 import com.nuvio.app.features.home.shelves.stableId
 import kotlin.math.roundToInt
 
@@ -107,8 +110,11 @@ internal fun SeekSlices(cards: List<ShelfCard.Meta>, position: State<Float>, lit
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    // A wide picture keeps its size while its slice opens; a poster fills the slice.
-                    Box(if (wide) Modifier.requiredSize(800.dp, 450.dp) else Modifier.fillMaxSize()) { FanartCardPicture(card, wide = true) }
+                    // A wide picture keeps its size while its slice opens. A poster stands whole in the slice: filling it cut the words on it.
+                    val poster = if (wide) null else card.posterUrl()
+                    if (poster != null) Box(Modifier.fillMaxSize().background(Color(0xFF0F1415))) {
+                        NuvioAsyncImage(model = poster, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    } else Box(if (wide) Modifier.requiredSize(800.dp, 450.dp) else Modifier.fillMaxSize()) { FanartCardPicture(card, wide = true) }
                 }
             }
         }

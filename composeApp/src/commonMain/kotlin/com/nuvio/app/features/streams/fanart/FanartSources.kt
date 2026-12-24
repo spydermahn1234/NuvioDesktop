@@ -84,7 +84,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 private val Areas = listOf(ShelfToneArea(0.03f, 0.14f, 0.97f, 0.72f, 0f), ShelfToneArea(0.03f, 0.77f, 0.97f, 0.95f, 0f), ShelfToneRules.CLOCK)
-private val Lines = DetailListSize(thin = 50, heavy = 72, width = 316, columns = listOf(480, 862, 1200, 1570), columnThin = 42, columnHeavy = 46)
+private val Lines = DetailListSize(y = 316, above = 2, below = 5, thin = 50, heavy = 72, width = 316, columns = listOf(480, 862, 1200, 1570), columnThin = 42, columnHeavy = 46)
 private const val FOCUS_TRIES = 50
 
 /** The sources of a film or an episode. [empty] is said while there are none; OK then does [onEmpty]. */
@@ -121,12 +121,11 @@ internal fun FanartSources(
         stored = index
         focused = source?.key
     }
-    val most = remember(lines) { lines.maxOfOrNull { it.bytes ?: 0L }?.takeIf { it > 0 } }
-    val rows = remember(shown, most) {
+    val rows = remember(shown) {
         shown.map {
             // Without a size the quality has the first place, never an empty one.
             val sized = it.size.isNotEmpty()
-            DetailLine(it.key, if (sized) it.size else it.title, faint = !it.ready, story = it.note, facts = it.facts, columns = listOf(if (sized) it.title else "", it.release, it.sound, it.language), share = if (it.bytes != null && most != null) (it.bytes.toFloat() / most).coerceIn(0.01f, 1f) else null)
+            DetailLine(it.key, if (sized) it.size else it.title, faint = !it.ready, story = it.note, facts = it.facts, columns = listOf(if (sized) it.title else "", it.release, it.sound, it.language))
         }
     }
 
@@ -300,11 +299,11 @@ internal fun FanartSources(
                     val waiting = FanartSourcesRules.looking(looking)
                     DetailFoot(
                         story = if (source == null) "" else source.note.ifEmpty { waiting },
-                        facts = source?.facts.orEmpty(), share = rows.getOrNull(index)?.share, ink = FanartInk.Light, shadow = true, height = height, aside = of,
+                        facts = source?.facts.orEmpty(), share = null, ink = FanartInk.Light, shadow = true, height = height, aside = of,
                     )
                     if (source == null) FanartText(
                         if (looking.isEmpty()) empty else waiting, 44, FontWeight.ExtraLight, FanartInk.Light,
-                        Modifier.offset(140.dp, 410.dp).width(1300.dp).pointerInput(Unit) { detectTapGestures { enter() } }, shadow = true, maxLines = 3, lineHeight = 1.3f,
+                        Modifier.offset(140.dp, 326.dp).width(1300.dp).pointerInput(Unit) { detectTapGestures { enter() } }, shadow = true, maxLines = 3, lineHeight = 1.3f,
                     )
                 }
                 if (menuAlpha > 0f) {

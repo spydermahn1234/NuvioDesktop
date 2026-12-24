@@ -151,10 +151,17 @@ internal object FanartMusicRules {
 
     fun cover(release: LibraryRelease): String? = release.art.cover
 
+    /** A record that no source calls a single is filed as an album; one to three songs in under 25 minutes is a single. */
+    fun kindOf(release: LibraryRelease): ReleaseKind {
+        val songs = release.trackCount ?: return release.kind
+        val long = release.durationSeconds
+        return if (release.kind == ReleaseKind.Album && (songs in 1..3 && long != null && long < 25 * 60 || songs == 1 && long == null)) ReleaseKind.Single else release.kind
+    }
+
     fun album(artist: LibraryArtist, release: LibraryRelease): MusicCoverAlbum? = release.ytBrowseId?.let { id ->
         MusicCoverAlbum(
             id = id, title = release.title, artist = artist.name, artistId = artist.id, year = release.year, cover = cover(release),
-            kind = release.kind.label.takeIf { release.kind != ReleaseKind.Album },
+            kind = kindOf(release).label.takeIf { kindOf(release) != ReleaseKind.Album },
         )
     }
 
@@ -172,7 +179,7 @@ internal object FanartMusicRules {
         val order = listOf(ReleaseKind.Album, ReleaseKind.EP, ReleaseKind.Live, ReleaseKind.Compilation, ReleaseKind.Other, ReleaseKind.Single)
         return artist.releases.filter { it.isPlayable && !it.isDemo() }
             .distinctBy { it.dedupeKey() }
-            .sortedWith(compareBy<LibraryRelease> { order.indexOf(it.kind) }.thenByDescending { it.releaseDate ?: it.year ?: "" })
+            .sortedWith(compareBy<LibraryRelease> { order.indexOf(kindOf(it)) }.thenByDescending { it.releaseDate ?: it.year ?: "" })
             .mapNotNull { album(artist, it) }
     }
 
@@ -456,7 +463,7 @@ internal object FanartMusicRules {
     fun titleSize(title: String, large: Int): Int = FanartRules.titleSize(title, large)
 
     /** An artist's name goes on one line. */
-    fun nameSize(name: String): Int = (1760f / (name.length.coerceAtLeast(1) * 0.6f)).toInt().coerceIn(84, 236)
+    fun nameSize(name: String): Int = (1760f / (name.length.coerceAtLeast(1) * 0.6f)).toInt().coerceIn(84, 156)
 
     /** A letter typed on a real keyboard. A pad's button or a remote's key arrives with no character, and stays the app's shortcut. */
     fun typed(codePoint: Int): Char? = codePoint.takeIf { it in 0x21..0xFFFE && it != 0x7F }?.toChar()?.takeIf { it.isLetterOrDigit() || it in "'&-.!" }?.lowercaseChar()

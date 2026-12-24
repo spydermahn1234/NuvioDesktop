@@ -132,18 +132,23 @@ internal class WatchedContentFilter private constructor(private val keys: Set<St
          */
         suspend fun prepareForLoad(items: List<MetaPreview>, resolveBudgetMs: Long = 0) {
             if (!HomeCatalogSettingsRepository.snapshot().hideWatchedContent) return
+            resolveIds(items.map { it.type to it.id }, resolveBudgetMs)
+        }
+
+        /** The same for whoever asks [isWatched] with the setting off (What to watch): [titles] as type and id. */
+        suspend fun resolveIds(titles: List<Pair<String, String>>, resolveBudgetMs: Long) {
             TmdbService.ensureExternalIdCacheLoaded()
             if (resolveBudgetMs <= 0) return
             // Once every watched title's TMDB id is known, a `tmdb:` row is judged from that index
             // and looking the row up adds nothing. Until then (first run, a fresh watch, no TMDB
             // key) the page is resolved exactly as before.
             if (WatchedTmdbIndex.covers(forHistory(WatchedRepository.uiState.value.items).keys)) return
-            val unmapped = items.mapNotNull { item ->
-                val tmdbId = item.id.takeIf { it.startsWith("tmdb:") }
+            val unmapped = titles.mapNotNull { (type, id) ->
+                val tmdbId = id.takeIf { it.startsWith("tmdb:") }
                     ?.removePrefix("tmdb:")
                     ?.toIntOrNull()
                     ?: return@mapNotNull null
-                val mediaType = tmdbMediaTypeFor(item.type)
+                val mediaType = tmdbMediaTypeFor(type)
                 (tmdbId to mediaType).takeIf { TmdbService.peekTmdbToImdb(tmdbId, mediaType) == null }
             }.distinct()
             if (unmapped.isEmpty()) return

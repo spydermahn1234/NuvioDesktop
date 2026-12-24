@@ -52,6 +52,10 @@ data class EndsByRowPlan(
     val minutesBeforeBed: Int
         get() = if (title.kind == TonightKind.Show) blockMinutes.take(episodesBeforeBed).sum() else blockMinutes.sum()
 
+    /** What the evening's line shows: only what ends before bed, as the row says; something that does not fit as it is. */
+    val shownBlocks: List<Int>
+        get() = if (title.kind == TonightKind.Show && episodesBeforeBed > 0) blockMinutes.take(episodesBeforeBed) else blockMinutes
+
     /** The label at the bar's end: "ends 22:52" or "3 eps · 22:40". */
     fun endLabel(nowMinuteOfDay: Int): String = when (title.kind) {
         TonightKind.Film -> "ends ${clockLabel(nowMinuteOfDay + blockMinutes.sum())}"

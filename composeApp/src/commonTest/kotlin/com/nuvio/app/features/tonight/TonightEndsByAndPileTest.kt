@@ -7,6 +7,14 @@ import kotlin.test.assertTrue
 
 class TonightEndsByAndPileTest {
     @Test
+    fun theLineStopsWhereTheRowSaysItDoes() {
+        val row = tonightEndsByRows(listOf(show("s", episodeMinutes = 30)), TonightTaste.Empty, 100).single()
+        assertEquals(3, row.episodesBeforeBed)
+        assertEquals(row.minutesBeforeBed, row.shownBlocks.sum())
+        assertEquals(1, tonightEndsByRows(listOf(show("long", episodeMinutes = 60)), TonightTaste.Empty, 30).single().shownBlocks.size)
+    }
+
+    @Test
     fun filmsThatRunPastBedtimeSinkToTheBottom() {
         val pool = listOf(film("heat", minutes = 170), film("nice", minutes = 116), film("short", minutes = 90))
         val rows = tonightEndsByRows(pool, TonightTaste.Empty, minutesUntilBed = 140)

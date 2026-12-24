@@ -698,7 +698,7 @@ internal fun TonightTimeline(row: EndsByRowPlan, clock: TonightClock, minutesUnt
     val (start, end) = tonightEndsByAxis(clock.minuteOfDay, minutesUntilBed)
     val px = 1720f / (end - start)
     fun x(minute: Int) = ((minute - start) * px).coerceIn(0f, 1720f)
-    val length by animateFloatAsState(row.blockMinutes.sum() * px, tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease), label = "tonightLength")
+    val length by animateFloatAsState(row.shownBlocks.sum() * px, tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease), label = "tonightLength")
     val bed by animateFloatAsState(x(clock.minuteOfDay + minutesUntilBed), tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease), label = "tonightBed")
     Box(Modifier.offset(140.dp, 900.dp).size(1720.dp, 150.dp)) {
         for (hour in start until end step 60) {
@@ -718,7 +718,7 @@ internal fun TonightTimeline(row: EndsByRowPlan, clock: TonightClock, minutesUnt
                 rect(from, length, 18f, FanartInk.Accent)
                 // Where one episode ends and the next begins.
                 var at = 0
-                row.blockMinutes.dropLast(1).forEach { at += it; if (at * px < length - 4f) rect(from + at * px - 4f, 8f, 18f, FanartInk.Dark) }
+                row.shownBlocks.dropLast(1).forEach { at += it; if (at * px < length - 4f) rect(from + at * px - 4f, 8f, 18f, FanartInk.Dark) }
                 rect(bed - 4f, 8f, 44f, FanartInk.Light)
             },
         )

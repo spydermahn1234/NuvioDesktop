@@ -364,7 +364,10 @@ internal fun parseArtist(body: String, browseId: String): MusicArtist? {
         ?: findAll(root, "musicHeaderRenderer").firstOrNull()
     val name = textOf(header?.get("title")).trim().ifEmpty { return null }
     val self = MusicArtistRef(name, browseId)
+    // A tile often says only its year: the shelf it stands in ("Singles & EPs") then says what it is.
+    val shelfKinds = parseArtistShelves(body, self).flatMap { it.items }.associate { it.browseId to it.kind }
     val albums = findAll(root, "musicTwoRowItemRenderer").mapNotNull { it.toTwoRowAlbum(self, fallbackKind = null) }
+        .map { if (it.kind == null) it.copy(kind = shelfKinds[it.browseId]) else it }
         .distinctBy { it.browseId }
     // fork:music-radio - the header's Radio button (or Shuffle's list, which is the same kind of mix).
     val radio = findAll(header ?: root, "watchPlaylistEndpoint").mapNotNull { it["playlistId"].str() }

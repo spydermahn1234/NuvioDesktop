@@ -70,6 +70,11 @@ class TonightQuestionsAndDealTest {
     }
 
     @Test
+    fun safeIsNotWhatContinueWatchingAlreadyOffers() {
+        for (seed in 1L..20L) assertTrue(!tonightDeal(mixed, TonightTaste.from(mixed), seed).first { it.slot == TonightSlot.Safe }.title.started)
+    }
+
+    @Test
     fun aStartedShowSaysWhichEpisode() {
         val pool = listOf(show("s", listOf("Comedy"), started = true).copy(nextEpisodeLabel = "S2 E4"))
         val card = tonightDeal(pool, TonightTaste.from(pool), seed = 1L).single()

@@ -65,6 +65,7 @@ object TonightPool {
     private const val TRENDING_PER_KIND = 40
     private const val ENRICH_MAX = 130
     private const val DISCOVER_WAIT_MS = 20_000L
+    private const val WATCHED_WAIT_MS = 6_000L
     private const val RECOMMENDED_PER_ROW = 15
     private const val RECOMMENDED_MAX = 80
     private const val ENRICH_PARALLEL = 6
@@ -176,11 +177,11 @@ object TonightPool {
         // also answers `tmdb:` ids (trending's) and ids the history knows under another name.
         val watchedTitles = com.nuvio.app.features.home.WatchedContentFilter.forHistory(WatchedRepository.uiState.value.items)
 
+        fun judged(raw: TonightTitle): TonightTitle =
+            if (!raw.watched && watchedTitles.isWatched(raw.type, raw.id)) raw.copy(watched = true) else raw
+
         fun snapshotFilteredAndPeeked(): List<TonightTitle> = tonightOnce(merged.values.filter { it.key !in notInterested && it.type in setOf("movie", "series") })
-            .map { raw ->
-                val watchedFixed = if (!raw.watched && watchedTitles.isWatched(raw.type, raw.id)) raw.copy(watched = true) else raw
-                hydrateFromMemoryCache(watchedFixed)
-            }
+            .map { raw -> hydrateFromMemoryCache(judged(raw)) }
 
         // Stage 1 (instant): publish titles already in memory (Continue watching, Library, and any
         // already-loaded Discover rows), hydrated from the in-memory lightweight meta cache so the
@@ -202,9 +203,12 @@ object TonightPool {
         trendingTitles.forEach { add(it) }
         recommendedTitles.forEach { add(it) }
 
+        // Trending and Discover know a title by its TMDB id, the history by its IMDb id. Until the two were matched a show
+        // you know was dealt as "New to you" (The Simpsons, Dec 24), so they are matched before anything is judged.
+        com.nuvio.app.features.home.WatchedContentFilter.resolveIds(merged.values.filter { !it.watched && !it.started }.map { it.type to it.id }, WATCHED_WAIT_MS)
         val kept = snapshotFilteredAndPeeked()
         publishIntermediate(kept)
-        return enrich(kept)
+        return enrich(kept).map(::judged)
     }
 
     /** What was watched to the end, with genres from the pool or the cached lightweight meta. */
