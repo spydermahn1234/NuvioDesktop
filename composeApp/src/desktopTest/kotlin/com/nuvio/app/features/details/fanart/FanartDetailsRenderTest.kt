@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.EncodedImageFormat
 
@@ -58,9 +59,15 @@ class FanartDetailsRenderTest {
 
     private fun ImageComposeScene.shot(name: String) {
         frames(20)
+        still(name)
+    }
+
+    private fun ImageComposeScene.still(name: String): org.jetbrains.skia.Bitmap {
         val image = render(clock)
         File("build/test-screenshots").apply { mkdirs() }.resolve("fanart_details_$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        val map = org.jetbrains.skia.Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }
         image.close()
+        return map
     }
 
     @Test
@@ -100,7 +107,13 @@ class FanartDetailsRenderTest {
             scene.press(Key.Enter)
             assertEquals("play 1 3", asked.last())
             scene.shot("episodes")
+            // To a flat page of faces: the slash takes the words, and the page comes in behind it.
             scene.press(Key.DirectionRight)
+            Thread.sleep(80)
+            scene.frames(8)
+            val half = scene.still("cut")
+            // The episode's very large number was at the right, where the slash has been already.
+            for (x in 1500..1780 step 4) for (y in 330..640 step 4) assertTrue((half.getColor(x, y) and 0xFF) < 200, "a part of the number is left at $x, $y")
             assertEquals(DetailPlace.Cast, state.place)
             scene.shot("cast")
             scene.press(Key.Enter)

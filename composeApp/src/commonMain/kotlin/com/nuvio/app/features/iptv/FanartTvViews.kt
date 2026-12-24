@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.secondaryClick
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.fanartSpring
 import com.nuvio.app.features.home.fanart.FanartInk
@@ -254,7 +255,7 @@ internal fun FanartTvMark(url: String, modifier: Modifier = Modifier) {
 
 /** What fills a place: the programme's picture, else the logo over it. The picture stays until the next one can be drawn. */
 @Composable
-internal fun FanartTvBackdrop(art: FanartTvArt?, modifier: Modifier = Modifier, drift: () -> Float = { 0f }, logoStrength: () -> Float = { 1f }, logoInset: PaddingValues = PaddingValues(0.dp), nameSize: Int = 210) {
+internal fun FanartTvBackdrop(art: FanartTvArt?, modifier: Modifier = Modifier, drift: () -> Float = { 0f }, logoStrength: () -> Float = { 1f }, logoInset: PaddingValues = PaddingValues(0.dp), nameSize: Int = 210, cuts: FanartCutter? = null) {
     var loaded by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
     // The last logo asked for stays the one drawn while it fades away.
@@ -271,7 +272,7 @@ internal fun FanartTvBackdrop(art: FanartTvArt?, modifier: Modifier = Modifier, 
     val up by animateFloatAsState(if (logoUp) 1f else 0f, tween(FanartMotion.ART_FADE_MS), label = "fanartTvLogo")
     Box(modifier) {
         FanartArt(
-            (art as? FanartTvArt.Picture)?.let { FanartPicture(it.url) }, Modifier.fillMaxSize(), drift,
+            (art as? FanartTvArt.Picture)?.let { FanartPicture(it.url) }, Modifier.fillMaxSize(), drift, cuts = cuts,
             onShown = { url, _ -> loaded = url },
             onFailed = { url -> if ((fallback as? FanartTvArt.Picture)?.url == url) failed = url },
         )

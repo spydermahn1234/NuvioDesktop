@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,6 +101,13 @@ import com.nuvio.app.core.ui.TabBackHandler
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.home.HomeRepository
+import com.nuvio.app.features.home.fanart.withCut
+import com.nuvio.app.features.home.fanart.alpha
+import com.nuvio.app.features.home.fanart.fanartAlpha
+import com.nuvio.app.features.home.fanart.FanartCutHost
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.FanartInk
@@ -149,6 +157,8 @@ internal object FanartSettingsMemory {
     var choosing by mutableStateOf(false)
     /** The front is on the screen and owns the keys. */
     var front by mutableStateOf(false)
+    /** How one picture, and one group's list, becomes the next (FanartCuts.kt). */
+    val cuts = FanartCutter()
 
     fun find(text: String) {
         typed = text
@@ -555,14 +565,14 @@ internal fun FanartSettingsArt(page: SettingsPage, front: Boolean, modifier: Mod
     val wanted = FanartSettingsRules.pictureFor(page, pictures)
     var card by remember { mutableStateOf(wanted) }
     LaunchedEffect(wanted?.item?.id) {
-        if (card != null) delay(FanartMotion.ART_WAIT_MS)
+        if (card != null && !FanartSettingsMemory.cuts.hurried) delay(FanartMotion.ART_WAIT_MS)
         if (wanted != null) card = wanted
     }
     val picture = rememberShelfArt(card, enabled = extras.textlessArt).backdrop?.let { FanartPicture(it) }
     val readable = rememberTonightBright(picture, PageAreas)
     val bright by animateFloatAsState(minOf(readable, if (front) 0.5f else 0.28f), tween(500), label = "settingsBright")
     Box(modifier.background(FanartInk.Dark)) {
-        FanartArt(picture, Modifier.fillMaxSize())
+        FanartArt(picture, Modifier.fillMaxSize(), cuts = FanartSettingsMemory.cuts)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
     }
 }
@@ -660,12 +670,16 @@ internal fun FanartSettingsFront(
         memory.find("")
         memory.byKeys = false
     }
-    fun toGroup(to: Int) {
+    val scope = rememberCoroutineScope()
+    /** [dir]: the key that asked, for a line that goes round. */
+    fun toGroup(to: Int, dir: Int = if (to > groupAt) 1 else -1) {
         val i = FanartRules.wrap(to, words.size)
+        if (i != groupAt) memory.cuts.start(scope, FanartCutKind.Slash, dir, quick = true)
         if (i == groups.size) openFind() else memory.group = groups[i].group
     }
     fun toPage(to: Int) {
         val g = group ?: return
+        memory.cuts.plan(FanartCutKind.Depth, if (to > at) 1 else -1)
         g.items.getOrNull(FanartRules.clamp(to, g.items.size))?.let { memory.pages[g.group] = it.page }
     }
     fun type(ch: Char) {
@@ -683,7 +697,7 @@ internal fun FanartSettingsFront(
     }
     fun arrows(dx: Int, dy: Int, repeat: Boolean) {
         when {
-            !finding -> if (dx != 0) { if (!repeat) toGroup(groupAt + dx) } else toPage(at + dy)
+            !finding -> if (dx != 0) { if (!repeat) toGroup(groupAt + dx, dx) } else toPage(at + dy)
             onHits -> if (dy < 0 && hit == 0) { if (!repeat) memory.onHits = false } else if (dy != 0) memory.hit = FanartRules.clamp(hit + dy, hits.size)
             dx != 0 -> {
                 memory.letter = FanartRules.wrap(memory.letter + dx, FanartMusicRules.KEYS)
@@ -781,7 +795,8 @@ internal fun FanartSettingsFront(
     }
     TabBackHandler(enabled = !covered && finding) { back() }
 
-    val listAlpha by animateFloatAsState(if (finding) 0f else 1f, tween(FanartMotion.FADE_MS), label = "settingsList")
+    val listAlpha = fanartAlpha(animateFloatAsState(if (finding) 0f else 1f, tween(FanartMotion.FADE_MS), label = "settingsList")).withCut(!finding, memory.cuts)
+    val findAlpha = fanartAlpha(animateFloatAsState(if (finding) 1f else 0f, tween(FanartMotion.FADE_MS), label = "settingsFind")).withCut(finding, memory.cuts)
     var wheel by remember { mutableStateOf(0f) }
     FanartSettingsUnit {
         Box(
@@ -804,17 +819,19 @@ internal fun FanartSettingsFront(
                 },
         ) {
             if (listAlpha > 0f) Box(Modifier.fillMaxSize().alpha(listAlpha)) {
-                MusicWords(words, groupAt, FanartInk.Light, shadow = true, onWord = ::toGroup, modifier = Modifier.offset(60.dp, 58.dp), size = 33)
+                MusicWords(words, groupAt, FanartInk.Light, shadow = true, onWord = { toGroup(it) }, modifier = Modifier.offset(60.dp, 58.dp), size = 33)
+                FanartCutHost(Triple(groupAt, pages, at), key = groupAt, cutter = memory.cuts, modifier = Modifier.fillMaxSize()) { (inGroup, rows, on) ->
                 FanartList(
-                    remember(pages) { pages.map { FanartRow(it.page.name, it.label, emptyList()) } }, rememberFanartPosition(at, groupAt),
-                    onRow = { i -> if (i == at) enter() else toPage(i) }, onRowSecondary = {}, modifier = Modifier.fillMaxSize(),
+                    remember(rows) { rows.map { FanartRow(it.page.name, it.label, emptyList()) } }, rememberFanartPosition(on, inGroup),
+                    onRow = { i -> if (inGroup == groupAt) { if (i == at) enter() else toPage(i) } }, onRowSecondary = {}, modifier = Modifier.fillMaxSize(),
                 )
                 FanartText(
-                    pages.getOrNull(at)?.let { FanartSettingsRules.about(it.page) }.orEmpty(), 38, FontWeight.Light, FanartInk.Light,
+                    rows.getOrNull(on)?.let { FanartSettingsRules.about(it.page) }.orEmpty(), 38, FontWeight.Light, FanartInk.Light,
                     Modifier.align(Alignment.BottomStart).padding(start = 140.dp, bottom = 36.dp), shadow = true,
                 )
+                }
             }
-            if (listAlpha < 1f) Box(Modifier.fillMaxSize().alpha(1f - listAlpha)) {
+            if (findAlpha > 0f) Box(Modifier.fillMaxSize().alpha(findAlpha)) {
                 MusicFindLine(memory.typed, memory.letter, !onHits, FanartInk.Light, ::press)
                 MusicLines(
                     remember(hits) { hits.map { MusicLine(it.key, it.title, listOf(it.page)) } }, hit, resetKey = memory.typed, ink = FanartInk.Light,
@@ -830,6 +847,7 @@ internal fun FanartSettingsFront(
                 )
             }
             SettingsClock(Modifier.align(Alignment.TopEnd))
+            FanartCutLines(memory.cuts)
         }
     }
 }

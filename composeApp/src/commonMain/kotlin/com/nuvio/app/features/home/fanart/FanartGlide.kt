@@ -19,6 +19,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.abs
 import kotlin.math.exp
@@ -176,14 +178,18 @@ internal fun FanartGlide.map(to: (Float) -> Float): State<Float> = remember(this
 
 /** How much of something shows, 0..1. Comparing it with 0 or 1 composes again only when it gets there or leaves. */
 @Stable
-internal class FanartAlpha(private val read: () -> Float) {
+internal class FanartAlpha(
+    /** Draws only what a slash has left of it, or uncovered (FanartCuts.kt). */
+    val cut: (ContentDrawScope.() -> Unit)? = null,
+    private val read: () -> Float,
+) {
     val value: Float get() = read()
     private val some by derivedStateOf { read() > 0f }
     private val all by derivedStateOf { read() >= 1f }
 
     /** Only `> 0f` and `< 1f` are asked. */
     operator fun compareTo(edge: Float): Int = if (edge <= 0f) (if (some) 1 else 0) else (if (all) 0 else -1)
-    operator fun times(other: FanartAlpha): FanartAlpha = FanartAlpha { read() * other.read() }
+    operator fun times(other: FanartAlpha): FanartAlpha = FanartAlpha(cut ?: other.cut) { read() * other.read() }
 }
 
 @Composable
@@ -193,4 +199,7 @@ internal fun fanartAlpha(state: State<Float>): FanartAlpha = remember(state) { F
 internal operator fun Float.minus(a: FanartAlpha): FanartAlpha = FanartAlpha { this - a.value }
 
 /** `Modifier.alpha` that is read while drawing. */
-internal fun Modifier.alpha(of: FanartAlpha): Modifier = graphicsLayer { alpha = of.value }
+internal fun Modifier.alpha(of: FanartAlpha): Modifier {
+    val cut = of.cut
+    return if (cut == null) graphicsLayer { alpha = of.value } else graphicsLayer { alpha = of.value }.drawWithContent(cut)
+}

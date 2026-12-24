@@ -92,7 +92,10 @@ internal fun FanartArt(
         if (picture == null || items.lastOrNull()?.picture == picture) return@LaunchedEffect
         // Pictures passed over before they had loaded are not worth keeping.
         items.removeAll { !it.loaded }
-        if (items.lastOrNull()?.picture != picture) items += FanartArtItem(picture)
+        if (items.lastOrNull()?.picture != picture) {
+            items += FanartArtItem(picture)
+            cuts?.asked()
+        }
     }
     Box(modifier.clipToBounds()) {
         items.forEachIndexed { i, item ->

@@ -1,5 +1,12 @@
 package com.nuvio.app.features.tonight
 
+import com.nuvio.app.core.ui.navigationKey
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.Key
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -51,6 +58,9 @@ import coil3.compose.LocalPlatformContext
 import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.FanartInk
@@ -80,6 +90,21 @@ internal class TonightStage {
     var picture by mutableStateOf<FanartPicture?>(null)
     var bright by mutableStateOf(1f)
     var height by mutableStateOf(1080.dp)
+    /** How one picture becomes the next: a key has its own cut (FanartCuts.kt). */
+    val cuts = FanartCutter()
+
+    /** Before the screen has the key: the picture it asks for comes in this way. */
+    fun key(event: KeyEvent) {
+        if (event.type != KeyEventType.KeyDown) return
+        when (event.navigationKey()) {
+            Key.DirectionUp -> cuts.plan(FanartCutKind.Depth, -1)
+            Key.DirectionDown -> cuts.plan(FanartCutKind.Depth, 1)
+            Key.DirectionLeft -> cuts.plan(FanartCutKind.Slash, -1)
+            Key.DirectionRight -> cuts.plan(FanartCutKind.Slash, 1)
+            Key.Enter, Key.NumPadEnter, Key.Back, Key.Escape, Key.Backspace -> cuts.plan(FanartCutKind.Dive)
+            else -> Unit
+        }
+    }
 }
 
 internal val LocalTonightStage = staticCompositionLocalOf { TonightStage() }
@@ -119,7 +144,7 @@ internal fun TonightTitle.fanartPicture(): FanartPicture? =
 internal fun FanartTonightFrame(clock: TonightClock, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val stage = remember { TonightStage() }
     remember { FanartSettingsRepository.ensureLoaded() }
-    BoxWithConstraints(modifier.fillMaxSize().background(FanartInk.Dark)) {
+    BoxWithConstraints(modifier.fillMaxSize().background(FanartInk.Dark).onPreviewKeyEvent { stage.key(it); false }) {
         val density = LocalDensity.current
         val unit = with(density) { maxWidth.toPx() } / 1920f
         if (unit <= 0f) return@BoxWithConstraints
@@ -128,8 +153,10 @@ internal fun FanartTonightFrame(clock: TonightClock, modifier: Modifier = Modifi
         val bright by animateFloatAsState(stage.bright, tween(600), label = "tonightBright")
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily(), LocalTonightStage provides stage) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
-                FanartArt(stage.picture, Modifier.fillMaxSize())
+                FanartArt(stage.picture, Modifier.fillMaxSize(), cuts = stage.cuts)
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
+                // Under the words: over the three pictures of the home, which move their own slashes, there is none.
+                FanartCutLines(stage.cuts)
                 content()
                 Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(220.dp), contentAlignment = Alignment.TopEnd) {
                     FanartClock(clock.minuteOfDay, FanartInk.Light, shadow = true)

@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,6 +85,10 @@ import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.core.ui.secondaryClick
+import com.nuvio.app.features.home.fanart.FanartCutHost
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.FanartChase
 import com.nuvio.app.features.home.fanart.minus
@@ -405,11 +410,13 @@ internal fun FanartTube(
         else -> item?.pictures.orEmpty()
     }
     var picture by remember { mutableStateOf<FanartPicture?>(null) }
+    val cuts = remember { FanartCutter() }
+    val scope = rememberCoroutineScope()
     val best = wanted.firstOrNull { (missing[it.url]?.elapsedNow() ?: Duration.INFINITE) > MISSING_FOR }
     LaunchedEffect(best, flat) {
         if (best == null) return@LaunchedEffect
         // Going fast through a list asks for nothing on the way; behind a wall it is only made ready for the menu.
-        if (flat) delay(READY_MS) else if (picture != null && !menuOpen) delay(FanartMotion.ART_WAIT_MS)
+        if (flat) delay(READY_MS) else if (picture != null && !menuOpen && !cuts.hurried) delay(FanartMotion.ART_WAIT_MS)
         picture = best
     }
 
@@ -447,9 +454,22 @@ internal fun FanartTube(
 
     // ---- Keys. ----
     fun set(to: Int) { state.at[slot] = to }
-    fun moveBy(by: Int, repeat: Boolean) { if (count > 0) set(FanartTubeRules.step(index, by, count, repeat)) }
-    fun moveTo(to: Int) { if (count > 0) set(FanartRules.clamp(to, count)) }
-    fun dayTo(to: Int) { days.getOrNull(to)?.let { state.day = it.first } }
+    fun moveBy(by: Int, repeat: Boolean) {
+        if (count <= 0) return
+        cuts.plan(if (under == TubePlace.Front) FanartCutKind.Slash else FanartCutKind.Depth, by)
+        set(FanartTubeRules.step(index, by, count, repeat))
+    }
+    fun moveTo(to: Int) {
+        if (count <= 0) return
+        cuts.plan(if (under == TubePlace.Front) FanartCutKind.Slash else FanartCutKind.Depth, if (to >= index) 1 else -1)
+        set(FanartRules.clamp(to, count))
+    }
+    /** [dir]: the key that asked, for a line that goes round. */
+    fun dayTo(to: Int, dir: Int = if (to > dayAt) 1 else -1) {
+        val day = days.getOrNull(to)?.takeIf { to != dayAt } ?: return
+        cuts.start(scope, FanartCutKind.Slash, dir, quick = true)
+        state.day = day.first
+    }
     fun tabTo(to: Int) { YouTubeChannelTab.entries.getOrNull(to)?.let { if (it != tab && info != null) act.channelTab(it) } }
     fun type(ch: Char) {
         if (state.place != TubePlace.Find) state.search("")
@@ -485,7 +505,7 @@ internal fun FanartTube(
                 !state.findOnLetters && dy != 0 -> moveTo(index + dy)
             }
             dy != 0 -> moveBy(dy, repeat)
-            under == TubePlace.History -> dayTo(FanartTubeRules.step(dayAt, dx, days.size, repeat))
+            under == TubePlace.History -> dayTo(FanartTubeRules.step(dayAt, dx, days.size, repeat), dx)
             repeat -> Unit
             dx < 0 -> if (!state.back()) onExit?.invoke()
             else -> item?.let(::open)
@@ -497,6 +517,7 @@ internal fun FanartTube(
             problem != null && model.problemUrl != null -> { seenProblem = problem; act.openProblemOnline() }
             under == TubePlace.Front -> {
                 val to = words[index].place
+                cuts.plan(FanartCutKind.Dive)
                 if (to == TubePlace.Find) { state.findOnLetters = true; state.findByKeys = false }
                 state.go(to)
             }
@@ -518,7 +539,10 @@ internal fun FanartTube(
             under == TubePlace.Front || under is TubePlace.Channel || items.isEmpty() && under != TubePlace.Find -> state.openOptions()
         }
     }
-    fun back() { if (!state.back()) onExit?.invoke() }
+    fun back() {
+        val menu = menuOpen
+        if (!state.back()) onExit?.invoke() else if (!menu) cuts.plan(FanartCutKind.Dive)
+    }
 
     val root = remember { FocusRequester() }
     var enterAt by remember { mutableLongStateOf(0L) }
@@ -707,7 +731,7 @@ internal fun FanartTube(
         val height: Dp = (with(density) { maxHeight.toPx() } / unit).dp
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
-                FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value }, onFailed = { missing[it] = TimeSource.Monotonic.markNow() })
+                FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value }, cuts = cuts, onFailed = { missing[it] = TimeSource.Monotonic.markNow() })
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
                 if (flatAlpha > 0f) Box(Modifier.fillMaxSize().alpha(flatAlpha).background(palette.page))
 
@@ -757,7 +781,7 @@ internal fun FanartTube(
                     val word = FanartRules.clamp(state.at[TubePlace.Front.key] ?: 0, words.size)
                     FanartWordLine(
                         remember(words) { words.map { it.title } }, rememberFanartPosition(word, words.size),
-                        onWord = { i -> if (i == word) enter() else state.at[TubePlace.Front.key] = i },
+                        onWord = { i -> if (i == word) enter() else moveTo(i) },
                         modifier = Modifier.offset(y = 460.dp).size(1920.dp, 160.dp).alpha(frontAlpha),
                         thinSize = if (words.size > 7) 50 else 58, heavySize = if (words.size > 7) 98 else 112,
                     )
@@ -769,22 +793,25 @@ internal fun FanartTube(
                 if (listAlpha > 0f) {
                     var last by remember { mutableStateOf(TubeShown(under, slot, items, index, note)) }
                     if (list && !menuOpen) last = TubeShown(under, slot, items, index, note)
-                    val rows = remember(last.items) { last.items.map { FanartRow(it.key, it.title, it.facts) } }
                     Box(Modifier.fillMaxSize().alpha(listAlpha)) {
                         Box(Modifier.alpha(headAlpha)) {
                             when (last.place) {
-                                TubePlace.History -> TubeTabs(days.map { it.first }, dayAt, ::dayTo)
+                                TubePlace.History -> TubeTabs(days.map { it.first }, dayAt, { dayTo(it) })
                                 TubePlace.Playlists -> TubeTabs(listOf("Playlists"), 0) {}
                                 else -> TubeTabs(listOf("Channels"), 0) {}
                             }
                         }
-                        FanartList(
-                            rows, rememberFanartPosition(last.index, last.slot),
-                            onRow = { i -> if (i == last.index) last.items.getOrNull(i)?.let(::open) else state.at[last.slot] = i },
-                            onRowSecondary = { i -> state.at[last.slot] = i; hold(last.items.getOrNull(i)) },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        last.note?.let { TubeSays(it, FanartInk.Light, shadow = true, onClick = ::enter) }
+                        // A day of History comes in behind the slash, with its own list.
+                        FanartCutHost(last, key = last.slot, cutter = cuts, modifier = Modifier.fillMaxSize()) { shown ->
+                            val rows = remember(shown.items) { shown.items.map { FanartRow(it.key, it.title, it.facts) } }
+                            FanartList(
+                                rows, rememberFanartPosition(shown.index, shown.slot),
+                                onRow = { i -> if (i == shown.index) shown.items.getOrNull(i)?.let(::open) else state.at[shown.slot] = i },
+                                onRowSecondary = { i -> state.at[shown.slot] = i; hold(shown.items.getOrNull(i)) },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            shown.note?.let { TubeSays(it, FanartInk.Light, shadow = true, onClick = ::enter) }
+                        }
                     }
                 }
                 if (menuAlpha > 0f) {
@@ -885,6 +912,7 @@ internal fun FanartTube(
                 Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(220.dp), contentAlignment = Alignment.TopEnd) {
                     FanartClock(clock.hour * 60 + clock.minute, ink, shadow = !flat)
                 }
+                FanartCutLines(cuts)
             }
         }
     }

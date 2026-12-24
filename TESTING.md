@@ -23,6 +23,21 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The cuts on every screen (Dec 24)
+
+- [ ] (must) A title's Details: Right and Left through Episodes, Cast, More like this: the pink slash takes the words with it, and nothing flashes
+- [ ] (must) The same page, Right to Cast and Left back, quickly and many times: the white or black page follows the slash, and the last place is the right one
+- [ ] (must) Live TV: Left and Right between Groups, the channels and the Guide: the slash goes the way of the key, and the keys work at once
+- [ ] Live TV, Up and Down through channels with a programme picture: the next picture slides in from the side the key points to
+- [ ] Sources: Left and Right between the qualities: the old list goes behind the slash with its own rows
+- [ ] Music and YouTube, first page: Left and Right bring the next picture behind the slash; OK dives in, Back dives out
+- [ ] YouTube > History: Left and Right change the day behind the slash
+- [ ] Settings: Left and Right between the groups, also to Find and back
+- [ ] The Stage without Lyrics as a show: Right brings the next song's picture behind the slash
+- [ ] Live TV > Pick for me and Fewer channels: Left and Right are the slash there too
+- [ ] What to watch > The Map and The Pile: the picture moves the way of the key
+- [ ] Is it too much anywhere? Say on which screen
+
 ## Fewer channels in the look (Dec 24)
 
 - [ ] (must) Live TV > Groups > Fewer channels: choose countries, languages and kinds, go to Done, OK on Save: the lists and the guide have only those channels

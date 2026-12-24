@@ -86,6 +86,10 @@ import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import coil3.compose.LocalPlatformContext
+import com.nuvio.app.features.home.fanart.FanartCutRules
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
@@ -224,6 +228,10 @@ internal fun FanartStage(
         idle = true
     }
 
+    // Another song's picture comes in behind the slash, the gallery's next one with the slideshow's cuts (FanartCuts.kt).
+    val cuts = remember { FanartCutter() }
+    var galleryTurn by remember { mutableIntStateOf(0) }
+
     // ---- Keys. ----
     fun look(delta: Int) { if (MusicPlayback.videoView.value != MusicVideoView.Fullscreen) FanartStageMemory.view = views[FanartRules.wrap(views.indexOf(view) + delta, views.size)] }
     fun ok() { if (record?.awaitingFlip == true) player.flip() else player.togglePlayback() }
@@ -311,7 +319,10 @@ internal fun FanartStage(
                     sideDown = event.key.takeIf { now - sideUpAt >= PAD_REPEAT_MS }
                     sought = false
                 } else {
-                    if (sideDown == event.key && !sought) if (side > 0) player.next() else player.previous()
+                    if (sideDown == event.key && !sought) {
+                        cuts.plan(FanartCutKind.Slash, side)
+                        if (side > 0) player.next() else player.previous()
+                    }
                     sideDown = null
                     sideUpAt = now
                 }
@@ -351,7 +362,7 @@ internal fun FanartStage(
     // More pictures may still come in; the one on the screen stays.
     val now = pinned?.takeIf { it.first == song && it.second in arts }?.second ?: StageArts.first(arts, song)
     SideEffect { if (now != null && pinned != song to now) pinned = song to now }
-    fun nextPicture() { StageArts.after(arts, now)?.let { pinned = song to it } }
+    fun nextPicture() { StageArts.after(arts, now)?.let { cuts.plan(FanartCutRules.gallery(galleryTurn++)); pinned = song to it } }
     // It waits while the menu is open: "Not this picture" is about the one you see.
     LaunchedEffect(now, arts.size > 1, page) {
         if (arts.size < 2 || page != StagePage.Stage) return@LaunchedEffect
@@ -442,8 +453,10 @@ internal fun FanartStage(
         val height: Dp = (with(density) { maxHeight.toPx() } / unit).dp
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
-                FanartArt(picture, Modifier.fillMaxSize())
+                // In the show somebody of this picture stands among the words, drawn apart from it: there it only fades.
+                FanartArt(picture, Modifier.fillMaxSize(), cuts = cuts.takeIf { !showing })
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
+                FanartCutLines(cuts)
 
                 val wordsAlpha = fade(view == FanartMusicRules.View.Words, "stageWords") * stageAlpha
                 val visualAlpha = fade(view == FanartMusicRules.View.Visual, "stageVisual") * stageAlpha

@@ -65,6 +65,8 @@ import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.discover.TmdbBrowseMedia
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
@@ -266,6 +268,8 @@ internal fun FanartSeek(
     // ---- The picture. ----
     val wantedCard = card ?: model.quiet.takeIf { empty }
     var artCard by remember { mutableStateOf<ShelfCard?>(null) }
+    // Results and the sentence's words are gone through one by one: the picture behind moves with the key (FanartCuts.kt).
+    val cuts = remember { FanartCutter() }
     LaunchedEffect(wantedCard?.stableId()) {
         val next = wantedCard ?: return@LaunchedEffect
         if (artCard != null) delay(FanartMotion.ART_WAIT_MS)
@@ -326,6 +330,7 @@ internal fun FanartSeek(
         val to = if (repeat) FanartRules.clamp(on.index + by, on.options.size) else FanartRules.wrap(on.index + by, on.options.size)
         if (to == on.index) return
         state.start()
+        cuts.plan(FanartCutKind.Depth, by)
         turned = by
         turns++
         ahead = on.id to on.options[to].key
@@ -341,7 +346,7 @@ internal fun FanartSeek(
     fun arrows(dx: Int, dy: Int, repeat: Boolean) {
         when {
             row -> when {
-                dx != 0 -> state.at = FanartRules.clamp(index + dx, hits.size)
+                dx != 0 -> { cuts.plan(FanartCutKind.Depth, dx); state.at = FanartRules.clamp(index + dx, hits.size) }
                 repeat -> Unit
                 dy < 0 -> state.onRow = false
                 counts.isNotEmpty() -> {
@@ -554,6 +559,7 @@ internal fun FanartSeek(
                     turn(by, repeat = false)
                 } else if (hits.isNotEmpty()) {
                     state.onRow = true
+                    cuts.plan(FanartCutKind.Depth, by)
                     state.at = FanartRules.clamp(index + by, hits.size)
                 }
             },
@@ -565,7 +571,7 @@ internal fun FanartSeek(
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
                 Box(Modifier.fillMaxSize().then(leave?.picture() ?: Modifier)) {
-                    FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value }) { url, painter -> ShelfHomeMemory.shownArtPainter = url to painter }
+                    FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value }, cuts = cuts) { url, painter -> ShelfHomeMemory.shownArtPainter = url to painter }
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
                 }
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {

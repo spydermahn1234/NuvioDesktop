@@ -32,8 +32,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -58,14 +61,28 @@ internal class FanartCutRun(val kind: FanartCutKind, val dir: Int = 1) {
     /** The picture it brings is decoded. */
     val ready = CompletableDeferred<Unit>()
 
-    suspend fun play(waitMs: Long = 0L) {
-        if (waitMs > 0L) withTimeoutOrNull(waitMs) { ready.await() }
+    /** The screen has asked for another picture. */
+    val asked = CompletableDeferred<Unit>()
+    private val began = TimeSource.Monotonic.markNow()
+
+    /** False: too long ago for a picture that comes now to be its answer. */
+    val fresh: Boolean get() = began.elapsedNow() < FRESH_MS.milliseconds
+
+    /** [quick]: it begins at once when no other picture is asked for, so a page that keeps its picture does not wait. */
+    suspend fun play(waitMs: Long = 0L, quick: Boolean = false) {
+        if (waitMs > 0L && (!quick || withTimeoutOrNull(ASK_MS) { asked.await() } != null)) withTimeoutOrNull(waitMs) { ready.await() }
         animate(0f, 1f, animationSpec = tween(kind.ms, easing = LinearEasing)) { value, _ -> p = value }
         p = 1f
     }
 
     suspend fun done() {
         snapshotFlow { p >= 1f }.first { it }
+    }
+
+    private companion object {
+        const val FRESH_MS = 2_500
+        /** A few frames: enough for the page to be composed. */
+        const val ASK_MS = 50L
     }
 }
 
@@ -77,16 +94,17 @@ internal class FanartCutter {
     private var forPicture: FanartCutRun? = null
     private var planned: FanartCutRun? = null
 
-    /** A cut of the whole screen, words and picture together. It waits a moment for the picture, never long. */
-    fun start(scope: CoroutineScope, kind: FanartCutKind, dir: Int) {
+    /** A cut of the whole screen, words and picture together. It waits a moment for the picture, never long; [quick]: only when one is asked for. */
+    fun start(scope: CoroutineScope, kind: FanartCutKind, dir: Int, quick: Boolean = false) {
         val run = FanartCutRun(kind, dir)
         forWords = run
         forPicture = run
         planned = null
         running += run
-        scope.launch {
+        // At once, so that a page that closes before the next frame still takes its line away.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                run.play(WAIT_MS)
+                run.play(WAIT_MS, quick)
             } finally {
                 running -= run
             }
@@ -107,21 +125,27 @@ internal class FanartCutter {
     fun plan(kind: FanartCutKind, dir: Int = 1) {
         planned = FanartCutRun(kind, dir)
         forPicture = null
+        forWords = null
     }
 
-    /** True from the key until the picture has been asked for: the picture then follows at once. */
-    val hurried: Boolean get() = forPicture != null
+    /** The screen has asked for another picture. */
+    fun asked() { forPicture?.asked?.complete(Unit) }
 
-    fun takeWords(): FanartCutRun? = forWords.also { forWords = null }
+    /** True from the key until the picture has been asked for: the picture then follows at once. */
+    val hurried: Boolean get() = forPicture?.fresh == true
+
+    /** The slash the words that change now belong to. All of them have the same one: a list, its number, the page behind it. */
+    fun takeWords(): FanartCutRun? = forWords?.takeIf { it.kind == FanartCutKind.Slash && it.fresh && it.p <= FanartCutRules.YOUNG }
 
     /** The cut the next picture belongs to; second is true when the picture must play it itself. */
     fun takePicture(): Pair<FanartCutRun, Boolean> {
-        forPicture?.let { run ->
-            forPicture = null
+        val shared = forPicture?.takeIf { it.fresh }
+        forPicture = null
+        shared?.let { run ->
             if (run.p <= FanartCutRules.LATE) return run to false
             return FanartCutRun(FanartCutKind.Depth, run.dir) to true
         }
-        val own = planned ?: FanartCutRun(FanartCutKind.Settle)
+        val own = planned?.takeIf { it.fresh } ?: FanartCutRun(FanartCutKind.Settle)
         planned = null
         return own to true
     }
@@ -137,6 +161,8 @@ internal object FanartCutRules {
     const val SLICES = 7
     /** A picture that is ready later than this into a cut comes in by itself afterwards. */
     const val LATE = 0.04f
+    /** Words that change later than this into a cut only fade. */
+    const val YOUNG = 0.25f
 
     /** The slideshow's cuts, taking turns. */
     fun gallery(turn: Int): FanartCutKind = GALLERY[((turn % GALLERY.size) + GALLERY.size) % GALLERY.size]
@@ -298,7 +324,7 @@ internal fun <T> FanartCutHost(target: T, key: Any, cutter: FanartCutter, modifi
     if (top == null) {
         layers += CutLayer(key, null, false, target)
     } else if (top.key != key) {
-        val run = cutter.takeWords()?.takeIf { it.kind == FanartCutKind.Slash }
+        val run = cutter.takeWords()
         layers += CutLayer(key, run ?: FanartCutRun(FanartCutKind.Settle), run == null, target)
         if (layers.size > MAX_LAYERS) layers.removeAt(0)
     } else {
@@ -338,6 +364,46 @@ internal fun <T> FanartCutHost(target: T, key: Any, cutter: FanartCutter, modifi
 }
 
 private const val MAX_LAYERS = 4
+
+/** What the slashes have done to one part of a page: after each of them it is there ([on]) on the side already passed. */
+private class CutSteps(val before: Boolean, val steps: List<Pair<FanartCutRun, Boolean>>) {
+    val moving: Boolean get() = steps.any { it.first.p < 1f }
+
+    fun draw(scope: ContentDrawScope, at: Int = steps.lastIndex) {
+        val (run, on) = steps.getOrNull(at) ?: return if (before) scope.drawContent() else Unit
+        with(scope) {
+            when {
+                run.p >= 1f -> if (on) drawContent()
+                run.p <= 0f -> draw(this, at - 1)
+                else -> {
+                    val new = half(run)
+                    if (on) clipPath(new) { this@with.drawContent() }
+                    clipPath(new, ClipOp.Difference) { draw(this@with, at - 1) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A part of a page that comes or goes ([on]) as a whole, for pages that fade between such parts: with a slash on its way
+ * it is uncovered or covered by it, else it fades as this says. `Modifier.alpha` does both, on something as large as the
+ * page: the slash is measured in what it is put on.
+ */
+@Composable
+internal fun FanartAlpha.withCut(on: Boolean, cutter: FanartCutter): FanartAlpha {
+    val was = remember { booleanArrayOf(on) }
+    var cut by remember { mutableStateOf<CutSteps?>(null) }
+    if (was[0] != on) {
+        val run = cutter.takeWords()
+        // One pressed during another goes on from what that one has uncovered.
+        val old = cut?.takeIf { it.moving }
+        cut = if (run == null) null else CutSteps(old?.before ?: was[0], old?.steps.orEmpty() + (run to on))
+        was[0] = on
+    }
+    val now = cut ?: return this
+    return remember(this, now) { FanartAlpha({ now.draw(this) }) { if (now.moving) 1f else value } }
+}
 
 /** Words fade faster than a picture. */
 private fun fast(p: Float): Float = FanartCutRules.unit(p * (FanartCutKind.Settle.ms / FanartMotion.FADE_MS.toFloat()))

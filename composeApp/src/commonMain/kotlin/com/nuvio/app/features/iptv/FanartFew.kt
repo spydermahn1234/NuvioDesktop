@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +69,10 @@ import com.nuvio.app.features.details.fanart.DetailLine
 import com.nuvio.app.features.details.fanart.DetailList
 import com.nuvio.app.features.details.fanart.DetailListSize
 import com.nuvio.app.features.details.fanart.DetailTabs
+import com.nuvio.app.features.home.fanart.FanartCutHost
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
@@ -92,6 +97,9 @@ import kotlin.math.abs
 
 /** A channel offered for the first ten. */
 internal data class FewChannel(val uid: Int, val name: String)
+
+/** What a question says and offers, kept as it was while the slash takes it away. */
+private class FewShown(val place: FewPlace, val asks: String, val lines: List<DetailLine>, val index: Int, val foot: String, val reading: Boolean)
 
 /** [book] null: the playlist is still being read. [ten] null: the channels to choose from are not known yet. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -142,7 +150,14 @@ internal fun FanartFew(
     val option = options.getOrNull(index)
 
     fun moveTo(i: Int) { idAt(FanartRules.clamp(i, size))?.let { focusedIds[place] = it } }
-    fun go(by: Int) { FewPlace.entries.getOrNull(place.ordinal + by)?.let(onPlace) }
+    val cuts = remember { FanartCutter() }
+    val scope = rememberCoroutineScope()
+    fun goTo(to: FewPlace) {
+        if (to == place) return
+        cuts.start(scope, FanartCutKind.Slash, if (to > place) 1 else -1, quick = true)
+        onPlace(to)
+    }
+    fun go(by: Int) { FewPlace.entries.getOrNull(place.ordinal + by)?.let(::goTo) }
     fun flip(set: Set<String>, id: String) = if (id in set) set - id else set + id
     fun enter() {
         if (book == null) return
@@ -263,18 +278,22 @@ internal fun FanartFew(
         val height: Dp = (with(LocalDensity.current) { maxHeight.toPx() } / unit).dp
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
-                DetailTabs(FewPlace.entries.map { it.label }, place.ordinal, ink, false, onTab = { onPlace(FewPlace.entries[it]) })
-                if (book == null) FewWait(ink, Modifier.offset(140.dp, 158.dp)) else {
+                DetailTabs(FewPlace.entries.map { it.label }, place.ordinal, ink, false, onTab = { goTo(FewPlace.entries[it]) })
+                val said = FewShown(place, if (place == FewPlace.Done) FanartFewRules.sentence(countries, languages, kinds) else place.ask, lines, index, foot, book == null)
+                FanartCutHost(said, key = place to said.reading, cutter = cuts, modifier = Modifier.fillMaxSize()) { now ->
+                    if (now.reading) FewWait(ink, Modifier.offset(140.dp, 158.dp)) else {
                     FanartText(
-                        if (place == FewPlace.Done) FanartFewRules.sentence(countries, languages, kinds) else place.ask,
+                        now.asks,
                         42, FontWeight.Light, ink, Modifier.offset(140.dp, 158.dp).width(900.dp), maxLines = 4, lineHeight = 1.35f,
                     )
                     DetailList(
-                        lines, index, place.name, ink, false,
-                        onLine = { i -> if (i == index) enter() else moveTo(i) }, onLineSecondary = { moveTo(it) },
-                        Modifier.fillMaxSize(), if (place == FewPlace.Done) DoneSize else ListSize,
-                        numberInk = if (place == FewPlace.Ten) ink else FanartInk.Accent, numberWeight = FontWeight.SemiBold,
+                        now.lines, now.index, now.place.name, ink, false,
+                        onLine = { i -> if (now.place == place) { if (i == index) enter() else moveTo(i) } }, onLineSecondary = { if (now.place == place) moveTo(it) },
+                        Modifier.fillMaxSize(), if (now.place == FewPlace.Done) DoneSize else ListSize,
+                        numberInk = if (now.place == FewPlace.Ten) ink else FanartInk.Accent, numberWeight = FontWeight.SemiBold,
                     )
+                    }
+                    FanartText(now.foot, 36, FontWeight.Light, ink, Modifier.offset(60.dp, height - 104.dp).width(1800.dp))
                 }
 
                 // How many are left: it runs to the new number, and keeps one size on a page.
@@ -292,7 +311,6 @@ internal fun FanartFew(
                 }
                 FewField(field, if (place == FewPlace.Ten) field.size else FanartFewRules.COLUMNS, ink, Modifier.offset(1120.dp, 676.dp).size(740.dp, 224.dp))
 
-                FanartText(foot, 36, FontWeight.Light, ink, Modifier.offset(60.dp, height - 104.dp).width(1800.dp))
                 val clock by produceState(LocalTime.now()) {
                     while (true) {
                         delay(5_000)
@@ -302,6 +320,7 @@ internal fun FanartFew(
                 Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(220.dp), contentAlignment = Alignment.TopEnd) {
                     FanartClock(clock.hour * 60 + clock.minute, ink)
                 }
+                FanartCutLines(cuts)
             }
         }
     }

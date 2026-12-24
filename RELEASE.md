@@ -148,8 +148,8 @@ YouTube's lists, in the look.
    The six extra views of the stages go with the stages in phase 10, and so do the tests that click through the old Live TV
    pages by their words (`IptvOnNowScreenTest`, `IptvScreenTest`, `IptvLineupScreenTest`, `IptvTriageScreenTest`): the look is always on now.
 3. The motion (Nick, 23 Dec: "buttery smooth and mind blowing"; his choices from the motion lab: one cut for each key, all five
-   cuts, as strong as in the lab). ~~Smoothness everywhere, then Home.~~ Done 23 Dec 2026, not yet tried on the TV. Next:
-   the cuts on the other screens; depth in two layers from real fan-art (the
+   cuts, as strong as in the lab). ~~Smoothness everywhere, then Home.~~ Done 23 Dec 2026, not yet tried on the TV.
+   ~~The cuts on the other screens.~~ Done 24 Dec 2026, not yet tried on the TV. Next: depth in two layers from real fan-art (the
    subject-finding network in `backdrop-framing/`; try it on real pictures before promising it).
 4. ~~Premiere: the Auditorium, the pre-show and what follows the film in the look, and the way in through the letters of the
    title.~~ Done 23 Dec 2026, not yet tried on the TV (Nick's choices: only the new hall; ask on the film's page; people, sounds,

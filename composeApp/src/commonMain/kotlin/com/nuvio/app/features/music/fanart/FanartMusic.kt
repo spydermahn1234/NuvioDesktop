@@ -68,6 +68,9 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
@@ -585,6 +588,7 @@ internal fun FanartMusic(
     }
     val flat = place !is MusicPlace.Menu && (under == MusicPlace.Albums || under is MusicPlace.Album || under == MusicPlace.Find || under is MusicPlace.Details || under is MusicPlace.Read)
     var picture by remember { mutableStateOf<FanartPicture?>(null) }
+    val cuts = remember { FanartCutter() }
     val libraryByName = remember(library.artists, library.preview) { (library.preview.values + library.artists).associateBy { it.name.lowercase() } }
     // Pictures that could not be loaded: the next one is taken.
     var refused by remember(about) { mutableStateOf(emptySet<String>()) }
@@ -632,7 +636,11 @@ internal fun FanartMusic(
 
     // ---- Keys. ----
     fun openAlbum(album: MusicCoverAlbum?) { if (album != null) state.go(MusicPlace.Album(album.id, album)) }
-    fun moveTo(to: Int, wraps: Boolean) { if (count > 0) state.set(if (wraps) FanartRules.wrap(to, count) else FanartRules.clamp(to, count), under) }
+    fun moveTo(to: Int, wraps: Boolean) {
+        if (count <= 0) return
+        cuts.plan(if (under == MusicPlace.Front) FanartCutKind.Slash else FanartCutKind.Depth, if (to >= index) 1 else -1)
+        state.set(if (wraps) FanartRules.wrap(to, count) else FanartRules.clamp(to, count), under)
+    }
     fun type(ch: Char) {
         if (place != MusicPlace.Find) {
             state.search("")
@@ -703,6 +711,7 @@ internal fun FanartMusic(
     }
     fun enter() {
         if (place is MusicPlace.Menu) return runItem(item)
+        if (under == MusicPlace.Front) cuts.plan(FanartCutKind.Dive)
         when (under) {
             MusicPlace.Front -> when (front.getOrNull(index)) {
                 FanartMusicRules.Front.Again -> state.go(MusicPlace.Again)
@@ -747,7 +756,7 @@ internal fun FanartMusic(
         }
         if (of != null) state.go(MusicPlace.Menu(of)) else if (under == MusicPlace.Front && playing.isActive) onStage()
     }
-    fun back(): Boolean = state.back() || (onExit != null).also { if (it) onExit?.invoke() }
+    fun back(): Boolean = (if (place is MusicPlace.Menu) state.back() else state.back().also { if (it) cuts.plan(FanartCutKind.Dive) }) || (onExit != null).also { if (it) onExit?.invoke() }
 
     val root = remember { FocusRequester() }
     var enterAt by remember { mutableLongStateOf(0L) }
@@ -935,7 +944,7 @@ internal fun FanartMusic(
         val height: Dp = (with(density) { maxHeight.toPx() } / unit).dp
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
-                FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value }, onFailed = { refused = refused + it })
+                FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value }, cuts = cuts, onFailed = { refused = refused + it })
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
                 if (flatAlpha > 0f) Box(Modifier.fillMaxSize().alpha(flatAlpha).background(palette.page))
 
@@ -1001,7 +1010,7 @@ internal fun FanartMusic(
                     val word = FanartRules.clamp(state.index(MusicPlace.Front), words.size)
                     MusicFrontLine(
                         words, front, word, from, year,
-                        onWord = { i -> if (i == word) enter() else state.set(i, MusicPlace.Front) },
+                        onWord = { i -> if (i == word) enter() else moveTo(i, wraps = false) },
                         onSource = ::source, modifier = Modifier.alpha(frontAlpha),
                     )
                 }
@@ -1158,6 +1167,7 @@ internal fun FanartMusic(
                 Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(220.dp), contentAlignment = Alignment.TopEnd) {
                     FanartClock(clock.hour * 60 + clock.minute, ink, shadow = !flat)
                 }
+                FanartCutLines(cuts)
             }
         }
     }

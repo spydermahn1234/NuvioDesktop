@@ -142,4 +142,34 @@ class FanartMotionTest {
         // The same title's next picture comes by itself, so it only fades.
         assertEquals(FanartCutKind.Settle, cutter.takePicture().first.kind)
     }
+
+    @Test
+    fun everyPartOfAPageHasTheSameSlashAndItWaitsOnlyForAPictureThatWasAskedFor() = clocked { frame ->
+        val cutter = FanartCutter()
+        assertEquals(null, cutter.takeWords())
+        cutter.start(this, FanartCutKind.Slash, 1, quick = true)
+        val run = cutter.takeWords()
+        assertTrue(run != null && cutter.takeWords() === run)
+        // No other picture: it goes on its way by itself, and words that come late are not part of it.
+        kotlinx.coroutines.delay(90)
+        repeat(20) { frame() }
+        assertTrue(run!!.p > FanartCutRules.YOUNG, "still waiting at ${run.p}")
+        assertEquals(null, cutter.takeWords())
+        // A picture that comes only now has a cut of its own.
+        val (late, own) = cutter.takePicture()
+        assertEquals(FanartCutKind.Depth, late.kind)
+        assertTrue(own)
+
+        cutter.start(this, FanartCutKind.Slash, -1, quick = true)
+        cutter.asked()
+        kotlinx.coroutines.delay(70)
+        repeat(3) { frame() }
+        val (shared, alone) = cutter.takePicture()
+        assertEquals(0f, shared.p)
+        assertEquals(FanartCutKind.Slash, shared.kind)
+        assertTrue(!alone)
+        // A step through a list is no slash for the words.
+        cutter.plan(FanartCutKind.Depth, 1)
+        assertEquals(null, cutter.takeWords())
+    }
 }

@@ -15,6 +15,10 @@ import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartPalette
 import com.nuvio.app.features.home.fanart.LocalFanartFont
 import com.nuvio.app.features.home.fanart.fanartFontFamily
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import com.nuvio.app.features.home.fanart.FanartSettingsRepository
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
@@ -22,7 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /** fork:fanart-look - Live TV's list and guide at 1920x1080, into build/test-screenshots (fanart_tv_*.png). */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 class FanartTvRenderTest {
     private val minute = 60_000L
     private val base = 1_000_000L * 30 * minute
@@ -96,6 +100,67 @@ class FanartTvRenderTest {
             // Now is 12 minutes in.
             assertTrue(pink(shot, FanartTvRules.LEFT..FanartTvRules.LEFT + 12 * FanartTvRules.PX, 220..236) > 300, "no pink up to now")
             assertTrue(pink(shot, FanartTvRules.LEFT + 12 * FanartTvRules.PX + 4..1860, 220..236) == 0, "pink after now")
+        }
+    }
+
+    @Test
+    fun theThreeListsLieBesideEachOtherAndTheSlashGoesTheWayOfTheKey() {
+        val channels = names.mapIndexed { i, name -> IptvMergedChannel(listOf(IptvChannel(uid = i, key = "k$i", num = 101 + i, name = name, categoryId = "c"))) }
+        val groups = listOf(FanartTvGroup("g1", "Favourites", channels), FanartTvGroup("g2", "United Kingdom", channels.take(4)))
+        val programmes = listOf(IptvEpgEntry("The Crossing", base - 15 * minute, base + 45 * minute), IptvEpgEntry("Low Water", base + 45 * minute, base + 90 * minute))
+        val watched = ArrayList<String>()
+        val waiting = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        val thread = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { waiting.add(block) }
+        }
+        val light = FanartSettingsRepository.state.value.light
+        FanartSettingsRepository.setLight(true)
+        val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = thread) {
+            FanartTv(
+                groups, channels, { programmes }, { "" }, { _, _, _ -> emptyList() }, onWatch = { ch, _ -> watched += ch.primary.name }, onDoor = {},
+                logoOf = { null }, peek = { null to true }, find = { null }, clock = { now },
+            )
+        }
+        var time = 0L
+        fun frames(count: Int) = repeat(count) {
+            while (true) (waiting.poll() ?: break).run()
+            time += 40_000_000L
+            scene.render(time).close()
+            Thread.sleep(8)
+        }
+        fun press(key: Key) {
+            scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+            frames(1)
+            scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+            frames(1)
+        }
+        fun still(name: String): Bitmap {
+            val image = scene.render(time)
+            File(File("build/test-screenshots").apply { mkdirs() }, "fanart_tv_$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            return Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }.also { image.close() }
+        }
+        fun white(of: Bitmap, x: IntRange) = count(of, x, 960..1060) { r, g, b -> r > 200 && g > 200 && b > 200 }
+        fun middle() { Thread.sleep(80); frames(8) }
+        try {
+            frames(30)
+            press(Key.DirectionRight)
+            middle()
+            // The white guide comes in from the right, and the list is still there at the left of the slash.
+            val half = still("cut_guide")
+            assertTrue(white(half, 1700..1900) > 4_000, "the guide's page is not there at the right")
+            assertTrue(white(half, 0..100) < 200, "the guide's page is at the left already")
+            frames(25)
+            val guide = still("after_cut")
+            assertTrue(white(guide, 0..100) > 2_000 && pink(guide, 0..60, 0..1079) == 0, "the slash is still on the screen")
+            press(Key.DirectionLeft)
+            middle()
+            assertTrue(white(still("cut_back"), 0..100) < 200, "the list does not come in from the left")
+            frames(25)
+            press(Key.Enter)
+            assertTrue(watched == listOf("Drama"), "OK after two cuts did not play the channel: $watched")
+        } finally {
+            scene.close()
+            FanartSettingsRepository.setLight(light)
         }
     }
 }

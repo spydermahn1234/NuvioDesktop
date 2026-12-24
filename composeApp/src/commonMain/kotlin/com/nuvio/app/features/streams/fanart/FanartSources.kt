@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +62,10 @@ import com.nuvio.app.features.details.fanart.DetailLine
 import com.nuvio.app.features.details.fanart.DetailList
 import com.nuvio.app.features.details.fanart.DetailListSize
 import com.nuvio.app.features.details.fanart.DetailTabs
+import com.nuvio.app.features.home.fanart.FanartCutHost
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
@@ -86,6 +91,9 @@ import kotlinx.coroutines.delay
 private val Areas = listOf(ShelfToneArea(0.03f, 0.14f, 0.97f, 0.72f, 0f), ShelfToneArea(0.03f, 0.77f, 0.97f, 0.95f, 0f), ShelfToneRules.CLOCK)
 private val Lines = DetailListSize(y = 316, above = 2, below = 5, thin = 50, heavy = 72, width = 316, columns = listOf(480, 862, 1200, 1570), columnThin = 42, columnHeavy = 46)
 private const val FOCUS_TRIES = 50
+
+/** The list of one quality, kept as it was while the slash takes it away. */
+private class SourcesShown(val rows: List<DetailLine>, val index: Int, val tab: SourceQuality, val source: SourceLine?)
 
 /** The sources of a film or an episode. [empty] is said while there are none; OK then does [onEmpty]. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -147,8 +155,11 @@ internal fun FanartSources(
         stored = at
         focused = shown.getOrNull(at)?.key
     }
+    val cuts = remember { FanartCutter() }
+    val scope = rememberCoroutineScope()
     fun tabTo(to: SourceQuality) {
         if (to == tab) return
+        cuts.start(scope, FanartCutKind.Slash, if (tabs.indexOf(to) > tabs.indexOf(tab)) 1 else -1, quick = true)
         quality = to
         touched = false
         stored = 0
@@ -289,22 +300,24 @@ internal fun FanartSources(
                         tabs.map { if (it != SourceQuality.All) it.label else if (lines.isEmpty()) (if (looking.isEmpty()) "Sources" else "Looking") else FanartSourcesRules.count(lines.size) }
                     }
                     DetailTabs(names, tabs.indexOf(tab), FanartInk.Light, true, onTab = { i -> if (!menuOpen) tabs.getOrNull(i)?.let(::tabTo) })
+                    val waiting = FanartSourcesRules.looking(looking)
+                    FanartCutHost(SourcesShown(rows, index, tab, source), key = tab, cutter = cuts, modifier = Modifier.fillMaxSize()) { page ->
                     DetailList(
-                        rows, index, tab.name, FanartInk.Light, true,
+                        page.rows, page.index, page.tab.name, FanartInk.Light, true,
                         onLine = { i -> if (!menuOpen) { if (i == index) enter() else moveTo(i) } },
                         onLineSecondary = { i -> if (!menuOpen) { moveTo(i); hold(shown.getOrNull(i)) } },
                         Modifier.fillMaxSize(), Lines,
                     )
                     // What a source has to say comes first; the add-ons still at work are said when it has nothing.
-                    val waiting = FanartSourcesRules.looking(looking)
                     DetailFoot(
-                        story = if (source == null) "" else source.note.ifEmpty { waiting },
-                        facts = source?.facts.orEmpty(), share = null, ink = FanartInk.Light, shadow = true, height = height, aside = of,
+                        story = if (page.source == null) "" else page.source.note.ifEmpty { waiting },
+                        facts = page.source?.facts.orEmpty(), share = null, ink = FanartInk.Light, shadow = true, height = height, aside = of,
                     )
-                    if (source == null) FanartText(
+                    if (page.source == null) FanartText(
                         if (looking.isEmpty()) empty else waiting, 44, FontWeight.ExtraLight, FanartInk.Light,
                         Modifier.offset(140.dp, 326.dp).width(1300.dp).pointerInput(Unit) { detectTapGestures { enter() } }, shadow = true, maxLines = 3, lineHeight = 1.3f,
                     )
+                    }
                 }
                 if (menuAlpha > 0f) {
                     val now = menu.map { DetailLine(it.title, it.title, it.fact) }
@@ -329,6 +342,7 @@ internal fun FanartSources(
                 Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(220.dp), contentAlignment = Alignment.TopEnd) {
                     FanartClock(clock.hour * 60 + clock.minute, FanartInk.Light, shadow = true)
                 }
+                FanartCutLines(cuts)
             }
         }
     }

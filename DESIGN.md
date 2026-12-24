@@ -274,6 +274,12 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 4. **A key has its own cut** (`FanartCuts.kt`; Nick, 23 Dec, after the motion lab): Up and Down are Depth, Left and Right
    the pink Slash, which takes the words with it. Into a word and back is Dive. The slideshow takes turns with Slices,
    Doors and Dive. A picture that changes by itself only fades (Settle).
+   - It is so on every screen. In a row that is gone through one by one (Strip, Search's results) Left and Right are Depth
+     too: the slash is for another list, not for the next title.
+   - Each screen has one `FanartCutter`. `plan` is for the picture alone; `start(quick = true)` is for a whole page, and does not
+     wait when the picture stays. Words that change are a `FanartCutHost`; a part that comes or goes is `fade(on).withCut(on, cuts)`.
+   - Where a flat page comes in over a picture, what stands on both (tabs, clock) is drawn once in each ink, cut by the same slash.
+   - Where only a part of a page changes (an album's right half, the word lists of All the details, a wall of covers), it fades.
 5. A title's page opens out of the list: its name flies to its place, the others part, the lines are dealt out. Back is
    the same movement the other way. The list leans like the slash with its speed, a row further away follows later, and the
    end of a list gives a little.

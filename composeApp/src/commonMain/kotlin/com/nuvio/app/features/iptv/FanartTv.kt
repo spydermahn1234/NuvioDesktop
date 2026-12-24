@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +72,10 @@ import com.nuvio.app.core.ui.LocalScreenCovered
 import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
+import com.nuvio.app.features.home.fanart.withCut
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
@@ -213,7 +218,14 @@ internal fun FanartTv(
     val hit = if (typed.isEmpty() || group == null) null else remember(typed, group, all) { FanartTvRules.typed(typed, group, all) }
     val shownChannel = hit?.first ?: channel
 
+    // How one picture becomes the next, and one list the next: a key has its own cut (FanartCuts.kt).
+    val cuts = remember { FanartCutter() }
+    val scope = rememberCoroutineScope()
     fun goPlace(to: FanartTvPlace) {
+        val from = BESIDE.indexOf(place)
+        val at = BESIDE.indexOf(to)
+        // The three lists lie beside each other; a programme's page is over them.
+        if (from >= 0 && at >= 0 && from != at) cuts.start(scope, FanartCutKind.Slash, if (at > from) 1 else -1, quick = true)
         place = to
         if (to == FanartTvPlace.Groups || to == FanartTvPlace.Channels) FanartTvMemory.place = to
     }
@@ -262,7 +274,7 @@ internal fun FanartTv(
     LaunchedEffect(shownChannel, artEntry?.title, artEntry?.startMs) {
         val ch = shownChannel ?: return@LaunchedEffect
         // Going fast through the list asks for nothing on the way.
-        if (art != null) delay(FanartMotion.ART_WAIT_MS)
+        if (art != null && !cuts.hurried) delay(FanartMotion.ART_WAIT_MS)
         val logo = FanartTvArt.Logo(logoOf(ch), nameOf(ch))
         val looks = looksOf(ch, artEntry)
         val known = if (looks.isEmpty()) null to true else peek(looks)
@@ -375,6 +387,7 @@ internal fun FanartTv(
     fun moveChannel(delta: Int, wraps: Boolean) {
         if (inGroup.isEmpty()) return
         val to = if (wraps) FanartRules.wrap(index + delta, inGroup.size) else FanartRules.clamp(index + delta, inGroup.size)
+        cuts.plan(FanartCutKind.Depth, delta)
         setChannel(inGroup[to])
     }
     fun moveTime(delta: Int, repeat: Boolean) {
@@ -386,7 +399,7 @@ internal fun FanartTv(
     }
     fun arrows(dx: Int, dy: Int, repeat: Boolean) {
         when (place) {
-            FanartTvPlace.Groups -> if (dy != 0) setGroup(if (repeat) FanartRules.clamp(groupIndex + dy, groups.size) else groupIndex + dy) else if (dx > 0 && !repeat) enterGroup()
+            FanartTvPlace.Groups -> if (dy != 0) { cuts.plan(FanartCutKind.Depth, dy); setGroup(if (repeat) FanartRules.clamp(groupIndex + dy, groups.size) else groupIndex + dy) } else if (dx > 0 && !repeat) enterGroup()
             FanartTvPlace.Channels -> when {
                 dy != 0 -> moveChannel(dy, wraps = !repeat)
                 repeat -> Unit
@@ -545,9 +558,13 @@ internal fun FanartTv(
     fun fade(on: Boolean, label: String): FanartAlpha =
         fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS, easing = LinearEasing), label = label))
     val typing = typed.isNotEmpty()
-    val groupsAlpha = fade(place == FanartTvPlace.Groups && !idle && !typing, "fanartTvGroups")
-    val channelsAlpha = fade(place == FanartTvPlace.Channels && !idle && !typing, "fanartTvChannels")
-    val guideAlpha = fade(place == FanartTvPlace.Guide && !typing, "fanartTvGuide")
+    @Composable
+    fun part(on: Boolean, label: String): FanartAlpha = fade(on, label).withCut(on, cuts)
+    val groupsAlpha = part(place == FanartTvPlace.Groups && !idle && !typing, "fanartTvGroups")
+    val channelsAlpha = part(place == FanartTvPlace.Channels && !idle && !typing, "fanartTvChannels")
+    val guideAlpha = part(place == FanartTvPlace.Guide && !typing, "fanartTvGuide")
+    // Off the guide's page: what stands on the picture keeps its own colour until the slash has passed it.
+    val offGuideAlpha = part(place != FanartTvPlace.Guide || typing, "fanartTvOffGuide")
     val pageAlpha = fade(place == FanartTvPlace.Page && !typing, "fanartTvPage")
     val numberAlpha = fade(typing, "fanartTvNumber")
     val lineAlpha = fade(place != FanartTvPlace.Page && !idle && !typing, "fanartTvLine")
@@ -600,7 +617,7 @@ internal fun FanartTv(
         val height: Dp = (with(density) { maxHeight.toPx() } / unit).dp
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
-                FanartTvBackdrop(art, Modifier.fillMaxSize(), { drift.value }, { logoStrength }, logoInset = PaddingValues(150.dp))
+                FanartTvBackdrop(art, Modifier.fillMaxSize(), { drift.value }, { logoStrength }, logoInset = PaddingValues(150.dp), cuts = cuts)
                 // The logo itself, sharp, beside the clock, under the same darkening as its page: behind the words it is only a shadow of it.
                 val sharp = fade(art is FanartTvArt.Logo && (place == FanartTvPlace.Channels || place == FanartTvPlace.Groups) && !idle && !typing, "fanartTvSharp")
                 if (sharp > 0f) (art as? FanartTvArt.Logo)?.url?.let { FanartTvMark(it, Modifier.offset(1240.dp, 40.dp).size(360.dp, 100.dp).alpha(sharp)) }
@@ -631,7 +648,7 @@ internal fun FanartTv(
                         onLineSecondary = { i -> inGroup.getOrNull(i)?.let { setChannel(it); openPage() } },
                         modifier = Modifier.fillMaxSize().alpha(channelsAlpha),
                     )
-                    if (inGroup.isEmpty()) FanartText("No channels found", 52, FontWeight.ExtraLight, FanartInk.Light, Modifier.align(Alignment.Center).alpha(channelsAlpha), shadow = true)
+                    if (inGroup.isEmpty()) Box(Modifier.fillMaxSize().alpha(channelsAlpha), contentAlignment = Alignment.Center) { FanartText("No channels found", 52, FontWeight.ExtraLight, FanartInk.Light, shadow = true) }
                     val on = nowSlot?.entry
                     val next = slots.firstOrNull { it.entry != null && it.startMs > now }
                     FanartTvFoot(
@@ -670,10 +687,13 @@ internal fun FanartTv(
                     }
                 }
 
-                val flat = place == FanartTvPlace.Guide && !typing
-                val ink = if (flat) palette.text else FanartInk.Light
-                if (lineAlpha > 0f) {
-                    Row(Modifier.offset(60.dp, 58.dp).alpha(lineAlpha), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                @Composable
+                fun inBoth(content: @Composable (flat: Boolean, ink: Color, on: Modifier) -> Unit) {
+                    if (offGuideAlpha > 0f) content(false, FanartInk.Light, Modifier.fillMaxSize().alpha(offGuideAlpha))
+                    if (guideAlpha > 0f) content(true, palette.text, Modifier.fillMaxSize().alpha(guideAlpha))
+                }
+                if (lineAlpha > 0f) inBoth { flat, ink, on ->
+                    Box(on) { Row(Modifier.offset(60.dp, 58.dp).alpha(lineAlpha), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                         val here = if (place == FanartTvPlace.Groups) 0 else if (place == FanartTvPlace.Guide) 2 else 1
                         val named = groups.getOrNull(groupIndex)?.takeIf { it.does == null }?.name ?: "Channels"
                         listOf("Groups", named, "Guide").forEachIndexed { i, word ->
@@ -692,7 +712,7 @@ internal fun FanartTv(
                                 shadow = !flat,
                             )
                         }
-                    }
+                    } }
                 }
                 if (pageAlpha > 0f && shownChannel != null && slot != null) {
                     val entry = slot.entry
@@ -733,15 +753,18 @@ internal fun FanartTv(
                     }
                 }
                 val minute = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).let { it.hour * 60 + it.minute }
-                Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(220.dp), contentAlignment = Alignment.TopEnd) {
-                    FanartClock(minute, ink, shadow = !flat)
+                inBoth { flat, ink, on ->
+                    Box(on.padding(top = 50.dp, end = 60.dp), contentAlignment = Alignment.TopEnd) { FanartClock(minute, ink, shadow = !flat) }
                 }
+                FanartCutLines(cuts)
             }
         }
     }
 }
 
 private const val PHONE_GROUPS = 24
+/** The lists as they lie beside each other. */
+private val BESIDE = listOf(FanartTvPlace.Groups, FanartTvPlace.Channels, FanartTvPlace.Guide)
 private const val PHONE_ROWS = 60
 
 /** The number being typed, as large as the screen takes, and the channel it is so far. */

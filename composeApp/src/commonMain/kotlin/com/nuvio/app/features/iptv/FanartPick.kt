@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,6 +71,10 @@ import com.nuvio.app.core.ui.LocalScreenCovered
 import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
+import com.nuvio.app.features.home.fanart.withCut
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
@@ -169,14 +174,20 @@ internal fun FanartPick(
     var action by remember(paged?.channel?.primary?.uid, paged?.entry?.startMs) { mutableIntStateOf(0) }
     var optionAt by remember(options) { mutableIntStateOf(options?.at ?: 0) }
 
+    // How one picture becomes the next, and one list the next: a key has its own cut (FanartCuts.kt).
+    val cuts = remember { FanartCutter() }
+    val scope = rememberCoroutineScope()
     fun setRow(to: Int) { page.rows.getOrNull(to)?.let { memory.line[way] = to to it.key } }
     fun setWay(to: Int) { pages.getOrNull(to)?.let { memory.way = it.way } }
     fun enterWay() {
         opened = null
-        if (page.rows.isNotEmpty()) memory.inside = true
+        if (page.rows.isEmpty()) return
+        cuts.start(scope, FanartCutKind.Slash, 1, quick = true)
+        memory.inside = true
     }
     fun leaveWay() {
         opened = null
+        cuts.start(scope, FanartCutKind.Slash, -1, quick = true)
         memory.inside = false
     }
 
@@ -186,7 +197,7 @@ internal fun FanartPick(
     LaunchedEffect(about?.channel?.primary?.uid, about?.entry?.title, about?.entry?.startMs) {
         val p = about ?: return@LaunchedEffect
         // Going fast through the list asks for nothing on the way.
-        if (art != null) delay(FanartMotion.ART_WAIT_MS)
+        if (art != null && !cuts.hurried) delay(FanartMotion.ART_WAIT_MS)
         val logo = FanartTvArt.Logo(logoOf(p.channel), FanartTvRules.cleanName(p.channel.primary.name, p.channel.primary.num))
         val looks = looksOf(p)
         val known = if (looks.isEmpty()) null to true else peek(looks)
@@ -256,6 +267,7 @@ internal fun FanartPick(
         if (p != null && asks(p)) openPage(p) else onAct(way, of)
     }
     fun step(delta: Int, wraps: Boolean) {
+        if (options == null) cuts.plan(FanartCutKind.Depth, delta)
         fun to(at: Int, size: Int) = if (wraps) FanartRules.wrap(at + delta, size) else FanartRules.clamp(at + delta, size)
         when {
             options != null -> if (options.items.isNotEmpty()) optionAt = to(optionAt, options.items.size)
@@ -403,8 +415,10 @@ internal fun FanartPick(
     @Composable
     fun fade(on: Boolean, label: String): FanartAlpha =
         fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS, easing = LinearEasing), label = label))
-    val waysAlpha = fade(!inside && options == null && !idle, "pickWays")
-    val rowsAlpha = fade(inside && paged == null && options == null && !idle, "pickRows")
+    val onWays = !inside && options == null && !idle
+    val onRows = inside && paged == null && options == null && !idle
+    val waysAlpha = fade(onWays, "pickWays").withCut(onWays, cuts)
+    val rowsAlpha = fade(onRows, "pickRows").withCut(onRows, cuts)
     val optionsAlpha = fade(options != null, "pickOptions")
     val pageAlpha = fade(paged != null && options == null, "pickPage")
     val lineAlpha = fade((paged == null || options != null) && !idle, "pickLine")
@@ -449,7 +463,7 @@ internal fun FanartPick(
         val height: Dp = (with(LocalDensity.current) { maxHeight.toPx() } / unit).dp
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
-                FanartTvBackdrop(art, Modifier.fillMaxSize(), { drift.value }, { logoStrength }, logoInset = PaddingValues(150.dp))
+                FanartTvBackdrop(art, Modifier.fillMaxSize(), { drift.value }, { logoStrength }, logoInset = PaddingValues(150.dp), cuts = cuts)
                 val sharp = fade(art is FanartTvArt.Logo && paged == null && options == null && !idle, "pickSharp")
                 if (sharp > 0f) (art as? FanartTvArt.Logo)?.url?.let { FanartTvMark(it, Modifier.offset(1240.dp, 40.dp).size(360.dp, 100.dp).alpha(sharp)) }
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
@@ -472,9 +486,9 @@ internal fun FanartPick(
                         modifier = Modifier.fillMaxSize().alpha(rowsAlpha),
                     )
                     // Nothing but choices: say why under them.
-                    if (page.rows.none { it.act !is PickAct.Choose } && page.empty.isNotBlank()) FanartText(
-                        page.empty, 44, FontWeight.ExtraLight, FanartInk.Light, Modifier.offset(250.dp, 800.dp).width(1500.dp).alpha(rowsAlpha), shadow = true, maxLines = 2, lineHeight = 1.3f,
-                    )
+                    if (page.rows.none { it.act !is PickAct.Choose } && page.empty.isNotBlank()) Box(Modifier.fillMaxSize().alpha(rowsAlpha)) { FanartText(
+                        page.empty, 44, FontWeight.ExtraLight, FanartInk.Light, Modifier.offset(250.dp, 800.dp).width(1500.dp), shadow = true, maxLines = 2, lineHeight = 1.3f,
+                    ) }
                     val p = row?.programme
                     FanartTvFoot(
                         about = p?.entry?.desc.orEmpty(),

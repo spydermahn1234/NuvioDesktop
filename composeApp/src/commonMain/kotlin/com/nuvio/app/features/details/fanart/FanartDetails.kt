@@ -1,12 +1,10 @@
 package com.nuvio.app.features.details.fanart
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -43,6 +41,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -69,6 +68,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import com.nuvio.app.features.home.fanart.withCut
+import com.nuvio.app.features.home.fanart.FanartCutHost
+import com.nuvio.app.features.home.fanart.FanartCutLines
+import com.nuvio.app.features.home.fanart.FanartCutKind
+import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartFacts
 import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
@@ -247,6 +251,8 @@ internal fun FanartDetails(
         DetailPlace.Comment -> DetailPlace.Comments.name
         else -> under?.name ?: "none"
     }
+    // How one picture becomes the next, and one place the next: a key has its own cut (FanartCuts.kt).
+    val cuts = remember { FanartCutter() }
     val first = when {
         under == DetailPlace.Seasons -> season
         under == DetailPlace.Episodes && season == model.startSeason -> model.startEpisode
@@ -282,7 +288,7 @@ internal fun FanartDetails(
     var picture by remember { mutableStateOf<FanartPicture?>(null) }
     LaunchedEffect(best) {
         if (best == null) return@LaunchedEffect
-        if (picture != null) delay(FanartMotion.ART_WAIT_MS)
+        if (picture != null && !cuts.hurried) delay(FanartMotion.ART_WAIT_MS)
         picture = best
     }
 
@@ -320,7 +326,13 @@ internal fun FanartDetails(
 
     // ---- What the keys do. ----
     fun set(to: Int) { state.at[slot] = to }
-    fun moveBy(by: Int, repeat: Boolean) { if (lines.isNotEmpty()) set(if (repeat) FanartRules.clamp(index + by, lines.size) else FanartRules.wrap(index + by, lines.size)) }
+    fun moveBy(by: Int, repeat: Boolean) {
+        if (lines.isEmpty()) return
+        cuts.plan(FanartCutKind.Depth, by)
+        set(if (repeat) FanartRules.clamp(index + by, lines.size) else FanartRules.wrap(index + by, lines.size))
+    }
+    /** To what lies beside: the slash takes the words with it. */
+    fun slash(dir: Int) = cuts.start(scope, FanartCutKind.Slash, dir, quick = true)
     fun leave() { if (!state.back()) onExit() }
     fun openPerson(who: DetailPerson, fromCast: Boolean) {
         state.person = who
@@ -329,7 +341,7 @@ internal fun FanartDetails(
         act.lookUp(who)
         state.into(DetailPlace.Person)
     }
-    fun openPlaces() { home?.let { state.into(it) } }
+    fun openPlaces() { home?.let { cuts.plan(FanartCutKind.Dive); state.into(it) } }
     val holds = !menuOpen && when (FanartDetailsRules.menuOf(under)) {
         null -> false
         DetailMenu.Title -> model.page != null && model.error == null
@@ -367,7 +379,7 @@ internal fun FanartDetails(
             model.error != null -> act.retry()
             under == DetailPlace.Page -> press(FanartRules.wrap(state.action, model.actions.size))
             line == null -> Unit
-            under == DetailPlace.Seasons -> { state.season = index; state.beside(DetailPlace.Episodes) }
+            under == DetailPlace.Seasons -> { state.season = index; slash(1); state.beside(DetailPlace.Episodes) }
             under == DetailPlace.Episodes -> act.playEpisode(season, index)
             under == DetailPlace.Cast -> model.cast.getOrNull(index)?.let { openPerson(it, true) }
             under == DetailPlace.Collection || under == DetailPlace.Like -> act.openTitle(under, index)
@@ -378,20 +390,24 @@ internal fun FanartDetails(
             reading -> state.spoilerRead = line.key
         }
     }
-    fun goTo(to: DetailPlace) { if (to != under) state.beside(to) }
+    fun goTo(to: DetailPlace) {
+        if (to == under) return
+        slash(if (places.indexOf(to) > places.indexOf(under)) 1 else -1)
+        state.beside(to)
+    }
     fun read(by: Int) { scope.launch { scroll.animateScrollTo((scroll.value + by * (scroll.viewportSize * 0.6f).toInt()).coerceIn(0, scroll.maxValue), tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)) } }
     fun arrows(dx: Int, dy: Int, repeat: Boolean) {
         when {
             menuOpen && dx != 0 && menu.getOrNull(menuIndex)?.step != null -> menu[menuIndex].step?.invoke(dx)
             menuOpen -> if (dy != 0 && menu.isNotEmpty()) menuTo(if (repeat) FanartRules.clamp(menuIndex + dy, menu.size) else FanartRules.wrap(menuIndex + dy, menu.size)) else if (dx < 0 && !repeat) state.back()
             // In a comment Up and Down read on, Left and Right go to the one beside it.
-            reading -> if (dy != 0) read(dy) else if (!repeat && index + dx in lines.indices) set(index + dx)
+            reading -> if (dy != 0) read(dy) else if (!repeat && index + dx in lines.indices) { slash(dx); set(index + dx) }
             under == DetailPlace.Page -> if (dx != 0) { if (model.actions.isNotEmpty()) state.action = FanartRules.wrap(state.action + dx, model.actions.size) } else if (dy > 0 && !repeat) openPlaces()
             dy != 0 -> moveBy(dy, repeat)
             // A held key never changes the place.
             repeat || dx == 0 -> Unit
             under == DetailPlace.Person -> if (dx < 0) leave()
-            under == DetailPlace.Seasons && dx > 0 -> { state.season = index; state.beside(DetailPlace.Episodes) }
+            under == DetailPlace.Seasons && dx > 0 -> { state.season = index; slash(1); state.beside(DetailPlace.Episodes) }
             else -> {
                 val to = places.indexOf(under) + dx
                 if (to < 0) leave() else places.getOrNull(to)?.let(::goTo)
@@ -463,7 +479,9 @@ internal fun FanartDetails(
             Key.PageDown -> { { if (!menuOpen && lines.isNotEmpty()) set(FanartRules.clamp(index + 7, lines.size)) } }
             Key.LeftBracket, Key.RightBracket -> { {
                 if (!repeat && under == DetailPlace.Episodes && !menuOpen) {
-                    state.season = FanartRules.clamp(season + if (nav == Key.LeftBracket) -1 else 1, model.seasons.size)
+                    val by = if (nav == Key.LeftBracket) -1 else 1
+                    if (season + by in model.seasons.indices) slash(by)
+                    state.season = FanartRules.clamp(season + by, model.seasons.size)
                     state.at.remove(DetailPlace.Seasons.name)
                 }
             } }
@@ -490,15 +508,18 @@ internal fun FanartDetails(
     @Composable
     fun fade(on: Boolean, label: String): FanartAlpha =
         fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS), label = label))
-    val facesAlpha = fade(faces, "detailFaces")
+    val facesAlpha = fade(faces, "detailFaces").withCut(faces, cuts)
+    // Off the faces: what stands on the picture keeps its own colour until the slash has passed it.
+    val darkAlpha = fade(!faces, "detailDark").withCut(!faces, cuts)
     val wordsAlpha = fade(!idle, "detailWords")
     val listed = menuOpen || under != null && under != DetailPlace.Page && under != DetailPlace.Person
     val tabsAlpha = fade(listed && !idle, "detailTabs")
-    val numberAlpha = fade(!idle && !menuOpen && (under == DetailPlace.Seasons || under == DetailPlace.Episodes), "detailNumber")
+    val numbered = !idle && !menuOpen && (under == DetailPlace.Seasons || under == DetailPlace.Episodes)
+    val numberAlpha = fade(numbered, "detailNumber").withCut(numbered, cuts)
     val big = menu.getOrNull(menuIndex)?.big
     val bigAlpha = fade(big != null, "detailBig")
-    val scoresAlpha = fade(!idle && under == DetailPlace.Facts, "detailScores")
-    val ink = if (faces) palette.text else FanartInk.Light
+    val scored = !idle && under == DetailPlace.Facts
+    val scoresAlpha = fade(scored, "detailScores").withCut(scored, cuts)
     var wheel by remember { mutableFloatStateOf(0f) }
     var pointer by remember { mutableStateOf<Offset?>(null) }
 
@@ -542,7 +563,7 @@ internal fun FanartDetails(
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
                 before?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
-                FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value }, onFailed = { missing[it] = TimeSource.Monotonic.markNow() })
+                FanartArt(picture, Modifier.fillMaxSize(), drift = { drift.value }, cuts = cuts, onFailed = { missing[it] = TimeSource.Monotonic.markNow() })
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
                 if (facesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(facesAlpha)) {
                     Box(Modifier.fillMaxSize().background(palette.page))
@@ -564,14 +585,14 @@ internal fun FanartDetails(
                     val number = if (under == DetailPlace.Seasons) model.seasons.getOrNull(index)?.number else open?.numbers?.getOrNull(FanartRules.clamp(state.at["Episodes:${open.number}"] ?: if (season == model.startSeason) model.startEpisode else 0, open.numbers.size))
                     var last by remember { mutableIntStateOf(number ?: 1) }
                     if (number != null && (under == DetailPlace.Seasons || under == DetailPlace.Episodes)) last = number
-                    DetailNumber(last, Modifier.alpha(numberAlpha))
+                    Box(Modifier.fillMaxSize().alpha(numberAlpha)) { DetailNumber(last) }
                 }
                 if (bigAlpha > 0f) {
                     var last by remember { mutableIntStateOf(big ?: 1) }
                     if (big != null) last = big
                     DetailNumber(last, Modifier.alpha(bigAlpha))
                 }
-                if (scoresAlpha > 0f) DetailScores(model.scores, Modifier.alpha(scoresAlpha))
+                if (scoresAlpha > 0f) Box(Modifier.fillMaxSize().alpha(scoresAlpha)) { DetailScores(model.scores) }
 
                 // ---- The words of a place: the old ones fade away as they were. ----
                 val note = when {
@@ -581,9 +602,7 @@ internal fun FanartDetails(
                     else -> null
                 }
                 val shown = if (menuOpen) Shown("Menu:$slot", DetailPlace.Menu, menuLines, menuIndex, null) else Shown(if (reading) "Comment:$index" else slot, under, lines, index, note)
-                updateTransition(shown, label = "detailPlace").Crossfade(
-                    Modifier.fillMaxSize().alpha(wordsAlpha), animationSpec = tween(FanartMotion.FADE_MS), contentKey = { it.slot },
-                ) { page ->
+                FanartCutHost(shown, key = shown.slot, cutter = cuts, modifier = Modifier.fillMaxSize().alpha(wordsAlpha)) { page ->
                     val flat = page.place == DetailPlace.Cast || page.place == DetailPlace.Person
                     val color = if (flat) palette.text else FanartInk.Light
                     val at = page.lines.getOrNull(page.index)
@@ -646,7 +665,12 @@ internal fun FanartDetails(
                     }
                     var last by remember { mutableStateOf(names to 0) }
                     if (listed) last = names to if (menuOpen) 0 else places.indexOf(if (under == DetailPlace.Comment) DetailPlace.Comments else under)
-                    DetailTabs(last.first, last.second, ink, !faces, onTab = { i -> if (!menuOpen) places.getOrNull(i)?.let { p -> if (p == under) Unit else goTo(p) } }, Modifier.alpha(tabsAlpha))
+                    @Composable
+                    fun tabs(color: Color, shadow: Boolean, on: FanartAlpha) {
+                        if (on > 0f) Box(Modifier.fillMaxSize().alpha(on)) { DetailTabs(last.first, last.second, color, shadow, onTab = { i -> if (!menuOpen) places.getOrNull(i)?.let { p -> if (p == under) Unit else goTo(p) } }, Modifier.alpha(tabsAlpha)) }
+                    }
+                    tabs(FanartInk.Light, true, darkAlpha)
+                    tabs(palette.text, false, facesAlpha)
                 }
                 val clock by produceState(LocalTime.now()) {
                     while (true) {
@@ -659,6 +683,7 @@ internal fun FanartDetails(
                     val onPage = under == DetailPlace.Person && !menuOpen
                     FanartClock(clock.hour * 60 + clock.minute, if (onPage) palette.text else FanartInk.Light, shadow = !onPage)
                 }
+                FanartCutLines(cuts)
             }
         }
     }

@@ -67,8 +67,8 @@ class FanartSettingsRenderTest {
             run(12)
         }
 
-        fun shot(name: String) {
-            run(500)
+        fun shot(name: String, after: Long = 500) {
+            run(after)
             val image = scene.render(System.nanoTime() - began)
             val data = image.encodeToData(EncodedImageFormat.PNG)!!
             File("build/test-screenshots").apply { mkdirs() }.resolve("fanart_settings_$name.png").writeBytes(data.bytes)
@@ -96,6 +96,8 @@ class FanartSettingsRenderTest {
     private val entries = listOf(entry("Subtitle size", "Player"), entry("Preferred subtitle language", "Player"), entry("Seek step", "Player"))
 
     private fun forget() {
+        // A window of an earlier test that closed during a cut never got to end it.
+        FanartSettingsMemory.cuts.running.clear()
         FanartSettingsMemory.endFind()
         FanartSettingsMemory.group = null
         FanartSettingsMemory.pages.clear()
@@ -118,8 +120,10 @@ class FanartSettingsRenderTest {
         val stage = front(opened)
         stage.run(400)
         stage.key(Key.DirectionRight)
+        stage.shot("cut", after = 330)
         stage.key(Key.DirectionDown)
         stage.shot("front")
+        assertTrue(FanartSettingsMemory.cuts.running.isEmpty(), "a slash that has ended is still there")
         stage.key(Key.Enter)
         assertEquals(listOf("Player"), opened)
 
