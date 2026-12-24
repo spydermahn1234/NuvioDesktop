@@ -29,7 +29,7 @@ In code: `fork:fanart-look`, `features/home/fanart/`. A screen that is not porte
 |---|---|---|
 | Light | `#EBEDEE` | Words on art and on black; the light page |
 | Dark | `#000000` | The OLED page; words on the light page |
-| Accent | `#FF5174`, or the user's | Slashes, the caret, the focus frame in the grid, the played part of a line. Never for words |
+| Accent | `#FF5174`, or the user's | Slashes, the caret, the focus frame in the grid, the played part of a line. Never for words, but for the sung letters in the show |
 | Star | `#FFED78` | Rating stars only |
 
 The accent is one colour at a time, chosen in Settings > Home screen > Look (`FanartAccent.kt`; Nick, 24 Dec): seven ready ones, or
@@ -157,7 +157,8 @@ title its own place, and the one in focus the middle of the screen.
 - Each song starts with a different picture of the artist. The picture on the screen does not change because more came in.
 - White clothes on who is cut out are taken down to a light grey, so that the words stay the lightest thing. It is done softly over a whole
   area, never point by point, so that a hand or a nose has no patches. A word does not lose its whole last letter either, and the tail of a large letter stays off the row under it.
-- A pink slash goes through each word as it is sung. In the show a letter may stretch upwards on a held note, but only where
+- A pink slash goes through each word as it is sung. In the show each letter turns pink when the slash has gone past it, and
+  not before: the letter under the slash is light. On the pink page the words stay black and light. In the show a letter may stretch upwards on a held note, but only where
   the word's own time is known.
 - In a chorus the page is pink, with black words behind the singer and light words in front. It comes and goes along the
   slash. This is the only page in the accent colour. A song that is nearly all chorus has no pink page.

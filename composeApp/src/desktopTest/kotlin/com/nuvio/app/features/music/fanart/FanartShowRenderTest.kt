@@ -65,22 +65,27 @@ class FanartShowRenderTest {
             return n
         }
         val pink = { r: Int, g: Int, b: Int -> r > 240 && g in 70..95 && b in 100..130 }
+        // Beside the words, at the edge of the page.
+        fun page(b: Bitmap) = b.getColor(12, 540).let { pink(it shr 16 and 0xFF, it shr 8 and 0xFF, it and 0xFF) }
         val light = { r: Int, g: Int, _: Int -> r > 225 && g > 225 }
         try {
             shot("title", 2_000)
             val early = shot("line_early", 4_200)
             val late = shot("line_late", 7_300)
-            assertTrue(count(late, light) > count(early, light) * 2, "the words are not lit as they are sung")
-            assertTrue(count(late, pink) < 4_000, "a verse is pink")
+            // The slash leaves its colour on the letters, and never on the page.
+            assertTrue(count(late, pink) > count(early, pink) * 2, "the letters do not take the colour of the slash")
+            assertTrue(!page(late), "a verse is pink")
+            val within = shot("line_within", 5_650)
+            assertTrue(count(within, pink) > 0 && count(within, light) > 0, "the letter under the slash is not light")
             assertTrue(late.getColor(960, 330).let { (it shr 8 and 0xFF) > (it shr 16 and 0xFF) }, "nobody stands in the middle")
-            assertTrue(count(shot("chorus", 27_000), pink) > 30_000, "the chorus is not pink")
+            assertTrue(shot("chorus", 27_000).let { page(it) && count(it, pink) > 30_000 }, "the chorus is not pink")
             assertTrue(FanartStageMemory.pink, "the gallery does not wait")
             // The next picture has nobody who can be cut out: it stays, also when somebody is found halfway.
             held.cut = null
-            assertTrue(count(shot("chorus_nobody", 27_000), pink) < 6_000, "an empty pink page")
+            assertTrue(!page(shot("chorus_nobody", 27_000)), "an empty pink page")
             assertTrue(!FanartStageMemory.pink)
             held.cut = cut
-            assertTrue(count(shot("chorus_late", 27_100), pink) < 6_000, "it turned pink halfway")
+            assertTrue(!page(shot("chorus_late", 27_100)), "it turned pink halfway")
             shot("rest", 40_000)
         } finally {
             scene.close()

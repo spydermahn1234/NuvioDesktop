@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Music: Sung Letters Take The Slash's Colour** - in the Words show, each letter turns the accent colour when the slash has gone past it, and keeps it until the line leaves. On the pink page of a chorus the words stay black and white. Not yet tried.
+
 - **Phone Remote: One Page, And The Phone Leads** - the Nuvio remote in Spyder's Brain is one page now. Its pad shows what the TV has in focus, and a swipe moves it at once, also when the gallery has taken the screen. This Nuvio sends that page what it needs: Home, a title's page, Live TV, Music and YouTube each say what is in focus and what lies in every direction. Six keys on the phone go straight to Continue watching, Films, Series, Live TV, Music and YouTube; Films and Series open on the first row of titles to choose from, and Continue pressed twice goes from series to films or back. The red key plays a film directly. The old remote app works as before. Not yet tried.
 - **Fewer Keys** - 21 of the 42 keyboard shortcuts start without a key, and a key you gave one of them earlier is taken away once: the second play/pause key, speed (three), episodes, the player's menu, SVP, HDR, colour profile, anime and diagnostics in the player; Library, Discover, Calendar, the music player, both trailer keys, the people panel, voice, the panel ring and Showcase in the app. Give any of them a key again in Settings > Keyboard shortcuts. A gamepad button that did one of these does nothing until then. Not yet tried.
 

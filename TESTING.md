@@ -23,6 +23,11 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Sung letters take the slash's colour (Dec 24)
+
+- [ ] (must) Play a song with Words: each letter turns the accent colour when the slash has gone past it, and the letters that are not sung yet stay dim
+- [ ] In a chorus with a pink page the words are still black and light, and can be read
+
 ## Phone remote: one page (Dec 24, needs the new Brain too)
 
 - [ ] (must) Brain > House > Remote, swipe up and down on the pad over Films: the TV's list moves with each swipe, and the phone shows the same title and picture

@@ -126,6 +126,9 @@ internal object FanartShowRules {
         else -> (atMs - w.fromMs) / (w.toMs - w.fromMs).toFloat()
     }
 
+    /** How far a word has the slash's colour when the slash is at [slash]: to the end of the last letter it has gone past. [ends]: where each letter ends. */
+    fun past(ends: List<Float>, slash: Float): Float = ends.lastOrNull { it <= slash } ?: 0f
+
     fun through(s: Scene, atMs: Long): Float = ((atMs - s.inMs) / (s.outMs - s.inMs).coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
 
     private fun ease(x: Float): Float = 1f - (1f - x.coerceIn(0f, 1f)).let { it * it * it }

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -55,7 +56,7 @@ import kotlinx.coroutines.launch
 /*
  * fork:lyric-show - the words of a song as a show. A line fills the page like a poster, in rows as wide as the screen, and
  * whoever is in the picture stands in the middle of it: some words are behind them, some in front. The look's pink slash
- * goes through each word as it is sung and leaves it lit. A long note makes its letters grow with the sound. The chorus
+ * goes through each word as it is sung, and each letter it has gone past takes its colour. A long note makes its letters grow with the sound. The chorus
  * turns the page pink. What is where, and when, is in FanartShowRules; this only draws it.
  */
 
@@ -65,6 +66,10 @@ private const val UNSUNG = 0.22f
 /** In front of the singer there is more to read it against. */
 private const val UNSUNG_FRONT = 0.36f
 private const val SLASH_LEAN = 0.2926f
+/** Letters are set this much closer. */
+private const val TIGHT = 0.035f
+/** Half of the slash across, at its widest: a letter is behind it only when nothing of it is on the letter. */
+private const val SLASH_HALF = 0.063f
 private const val PAGE = 1920f
 private const val CUT_WAIT_MS = 1_900L
 private const val CUT_STAY_MS = 500L
@@ -73,7 +78,10 @@ private const val STEP_MS = 140
 private const val BAR_TOP = 150f
 private const val BAR_FOOT = 906f
 
-private class ShowWord(val word: FanartShowRules.Word, val cell: FanartShowRules.Cell, val layout: TextLayoutResult)
+private class ShowWord(val word: FanartShowRules.Word, val cell: FanartShowRules.Cell, val layout: TextLayoutResult) {
+    /** Where each letter ends, in the middle of the gap to the next. */
+    val ends = word.text.indices.map { layout.getBoundingBox(it).right + SET * TIGHT / 2f }
+}
 
 private class ShowScene(val scene: FanartShowRules.Scene, val words: List<ShowWord>)
 
@@ -144,7 +152,7 @@ internal fun FanartShow(
     }
     DisposableEffect(Unit) { onDispose { FanartStageMemory.pink = false } }
     var high by remember { mutableStateOf(1080f) }
-    val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -0.035f).sp) }
+    val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
 
     val ready = remember(scenes, cut, high, heavy, measurer) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
@@ -248,7 +256,9 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
     val edge = -lean + (wide + lean) * sung
     val wait = if (front) UNSUNG_FRONT else UNSUNG
     val grows = w.word.held && !reduced && map != null && sung > 0f && sung < 1f
-    fun DrawScope.letters(strength: Float) {
+    // On the pink page the slash is light, and the words stay as they are.
+    val sungInk = if (onPink) ink else FanartInk.Accent
+    fun DrawScope.letters(strength: Float, ink: Color) {
         val top = Offset(0f, -w.layout.firstBaseline)
         // A shadow is not drawn fainter with its letters, so it is made so.
         val shadow = if (front) Shadow(FanartInk.Dark.copy(alpha = 0.75f * strength), Offset.Zero, 30f / k) else null
@@ -265,8 +275,8 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
         val up = SET * 1.5f
         val down = SET * 0.5f
         when {
-            sung >= 1f -> letters(alpha)
-            sung <= 0f -> letters(alpha * wait)
+            sung >= 1f -> letters(alpha, sungInk)
+            sung <= 0f -> letters(alpha * wait, ink)
             else -> {
                 val lit = Path().apply {
                     moveTo(-SET, -up)
@@ -275,8 +285,16 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
                     lineTo(-SET, down)
                     close()
                 }
-                clipPath(lit, androidx.compose.ui.graphics.ClipOp.Difference) { letters(alpha * wait) }
-                clipPath(lit) { letters(alpha) }
+                clipPath(lit, androidx.compose.ui.graphics.ClipOp.Difference) { letters(alpha * wait, ink) }
+                val past = if (onPink) 0f else FanartShowRules.past(w.ends, edge - SET * SLASH_HALF)
+                clipPath(lit) {
+                    if (past <= 0f) {
+                        letters(alpha, ink)
+                    } else {
+                        clipRect(-SET, -up, past, down) { letters(alpha, sungInk) }
+                        clipRect(past, -up, wide + SET, down) { letters(alpha, ink) }
+                    }
+                }
                 val over = cap + SET * 0.13f
                 val under = SET * 0.13f
                 drawLine(

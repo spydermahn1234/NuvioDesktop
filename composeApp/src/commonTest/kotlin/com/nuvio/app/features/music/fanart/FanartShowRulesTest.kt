@@ -42,6 +42,12 @@ class FanartShowRulesTest {
     }
 
     @Test
+    fun aLetterChangesColourOnlyWhenTheSlashHasGonePastIt() {
+        val ends = listOf(50f, 120f, 180f)
+        assertEquals(listOf(0f, 0f, 50f, 50f, 120f, 180f), listOf(-20f, 49f, 50f, 119f, 130f, 200f).map { FanartShowRules.past(ends, it) })
+    }
+
+    @Test
     fun aSongWithNoSungLineShowsItsTitle() {
         assertEquals(listOf(Kind.Title), FanartShowRules.scenes("x", listOf(LyricLine(0, "")), 9_000).map { it.kind })
     }
