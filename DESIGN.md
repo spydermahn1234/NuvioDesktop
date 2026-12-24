@@ -222,6 +222,12 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
   leaning pink line, so the film stays in sight. Where the keys are, the row's name is heavy behind the slash.
 - What cuts in from outside the film (the next episode, faces) comes from the right, behind the pink slash.
 
+### The way into a film
+
+- While a film loads, the page of Sources stays: its picture at 45 percent, the title at the bottom left, one word and three
+  slashes. No logo, no spinner. When the film is there the camera goes through a letter of the title (1.5 s), and what is
+  inside the letters is the film itself, already playing. A Premiere goes through the title once, on its way to the hall.
+
 ### Premiere: the hall and its cards
 
 - One hall, all black. Its walls are flat frames around the screen, each darker than the one before it, in the colour of what

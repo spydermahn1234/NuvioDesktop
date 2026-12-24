@@ -238,3 +238,17 @@ html.fanart { --ink: #EBEDEE; --pink: #FF5174; --fan-font: "Nuvio Inter", Inter,
 .fanart .along-card > div:nth-child(2):not(:last-child) { font-size: 28px !important; font-weight: 900 !important; letter-spacing: -.03em; }
 .fanart .along-card > div:last-child { font-size: 18px !important; font-weight: 300; color: var(--ink) !important; }
 @media (prefers-reduced-motion: reduce) { .fan, .fan * { transition-duration: 0ms !important; } }
+
+/* fork:way-in - the title while a film loads, and the way through one of its letters into the film. */
+.fan-way { position: absolute; inset: 0; z-index: 19; width: 100%; height: 100%; display: none; pointer-events: none; }
+.fan-way.shown { display: block; }
+.fan-waywait { position: absolute; left: calc(60 / 1920 * 100vw); bottom: calc(78 / 1920 * 100vw); z-index: 19; display: none; gap: calc(14 / 1920 * 100vw); color: #EBEDEE;
+  font: 300 calc(42 / 1920 * 100vw)/1.2 "Nuvio Inter", Inter, "Segoe UI", sans-serif; white-space: nowrap; pointer-events: none; }
+.fan-waywait.shown { display: flex; }
+.fan-waywait .fan-slash { color: #FF5174; font-weight: 600; animation: fan-way-slash 1680ms linear infinite; }
+.fan-waywait .fan-slash:nth-child(3) { animation-delay: 420ms; }
+.fan-waywait .fan-slash:nth-child(4) { animation-delay: 840ms; }
+.fan-waywait:not(.shown) .fan-slash { animation: none; }
+@keyframes fan-way-slash { 0% { opacity: .25; } 18%, 50% { opacity: 1; } 68%, 100% { opacity: .25; } }
+.fanart-way .opening-overlay, .fanart-way .opening-back { background: none; }
+.fanart-way .opening-overlay::before, .fanart-way .opening-artwork, .fanart-way .opening-scrim, .fanart-way .opening-content { display: none !important; }

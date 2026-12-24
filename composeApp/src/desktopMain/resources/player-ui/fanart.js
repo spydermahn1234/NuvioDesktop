@@ -881,6 +881,190 @@ window.fanartHud = (() => {
     }
   };
 
+  // ---- The way in --------------------------------------------------------------------------------
+  // fork:way-in - a film opens through its own title (Nick, Dec 24). While it loads the page of Sources stays: the picture,
+  // the title and three slashes. When the film is there, the camera goes through a letter of the title and the film itself
+  // is what is inside the letters. One canvas draws both, so nothing jumps between them. The numbers are PremiereLetters.kt's.
+  const WAY_MS = 1500;
+  /** The title stands at least this long, also when the film is there at once. */
+  const WAY_STANDS_MS = 700;
+  const WAY_REACH = 2250;
+  const way = document.createElement("canvas");
+  way.className = "fan-way";
+  way.setAttribute("aria-hidden", "true");
+  openingOverlay.before(way);
+  const wayWait = make("div", "fan-waywait");
+  openingOverlay.before(wayWait);
+  const wayWords = make("span", "", wayWait);
+  for (let i = 0; i < 3; i++) make("span", "fan-slash", wayWait).textContent = "/";
+  const W = { s: "", title: "", since: 0, start: 0, frame: 0, timer: 0, set: null, key: "" };
+
+  const wayFont = size => `900 ${size}px "Nuvio Inter", Inter, "Segoe UI", sans-serif`;
+  const wayType = (ctx, size) => { ctx.font = wayFont(size); ctx.letterSpacing = `${size * -0.022}px`; ctx.textBaseline = "alphabetic"; };
+  /** FanartRules.titleSize at 150, so that the title stands where the page before this one had it. */
+  const waySize = title => {
+    const longest = Math.max(0, ...title.split(" ").map(word => word.length));
+    const n = title.length;
+    const byLength = n <= 14 ? 1 : n <= 24 ? 0.78 : n <= 40 ? 0.6 : 0.48;
+    return Math.max(51, Math.floor(150 * Math.min(byLength, longest > 8 ? 8.6 / longest : 1)));
+  };
+  /** The title in at most two lines, and the largest page-shaped piece of ink in it (PremiereRules.deepest). */
+  const setWay = title => {
+    const size = waySize(title);
+    const probe = document.createElement("canvas");
+    probe.width = 1700;
+    probe.height = size * 2 + 60;
+    const ctx = probe.getContext("2d", { willReadFrequently: true });
+    wayType(ctx, size);
+    const lines = [""];
+    for (const word of title.split(/\s+/)) {
+      const at = lines.length - 1;
+      const longer = lines[at] ? `${lines[at]} ${word}` : word;
+      if (!lines[at] || ctx.measureText(longer).width <= 1700) lines[at] = longer; else lines.push(word);
+    }
+    if (lines.length > 2) {
+      lines.length = 2;
+      while (lines[1].length > 1 && ctx.measureText(`${lines[1]}\u2026`).width > 1700) lines[1] = lines[1].slice(0, -1).trimEnd();
+      lines[1] += "\u2026";
+    }
+    const base = i => i * size + size * 0.864;
+    lines.forEach((text, i) => ctx.fillText(text, 0, base(i)));
+    const wide = Math.max(1, Math.min(1700, Math.ceil(Math.max(...lines.map(text => ctx.measureText(text).width)))));
+    const high = probe.height;
+    const pixels = ctx.getImageData(0, 0, wide, high).data;
+    const ink = (x, y) => pixels[(y * wide + x) * 4 + 3] > 199;
+    const fits = (x, y, half) => {
+      const up = Math.floor(half * 9 / 16);
+      if (x - half < 0 || x + half >= wide || y - up < 0 || y + up >= high) return false;
+      for (let k = -4; k <= 4; k++) {
+        const dx = Math.trunc(half * k / 4);
+        const dy = Math.trunc(up * k / 4);
+        if (!ink(x + dx, y - up) || !ink(x + dx, y + up) || !ink(x - half, y + dy) || !ink(x + half, y + dy)) return false;
+      }
+      return true;
+    };
+    let best = { x: wide / 2, y: size / 2, reach: 12 };
+    let most = 0;
+    for (let y = 0; y < high; y += 3) for (let x = 0; x < wide; x += 3) {
+      if (!ink(x, y)) continue;
+      let half = 1;
+      while (fits(x, y, half + 1)) half++;
+      const worth = half - Math.abs(x - wide / 2) / wide * 2;
+      if (worth > most) { most = worth; best = { x, y, reach: Math.max(4, half * 2) }; }
+    }
+    return { size, lines, base, high: lines.length * size, ink: best };
+  };
+
+  /** The page at [q]: 0 is the title at rest, 1 the film alone. */
+  const drawWay = q => {
+    const box = root.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0 || !W.set) return;
+    // Sharp enough for a television, and never more to fill than it needs.
+    const dense = Math.min(window.devicePixelRatio || 1, Math.max(1, 2560 / box.width));
+    const width = Math.round(box.width * dense);
+    const height = Math.round(box.height * dense);
+    if (way.width !== width || way.height !== height) { way.width = width; way.height = height; }
+    const ctx = way.getContext("2d");
+    const { size, lines, base, high, ink } = W.set;
+    const unit = width / 1920;
+    const pageHigh = height / unit;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, width, height);
+    const dark = 0.55 + 0.45 * clampTo(q * 2.2, 0, 1);
+    if (dark < 1 && openingArtwork.getAttribute("src") && openingArtwork.complete && openingArtwork.naturalWidth > 0) {
+      const cover = Math.max(width / openingArtwork.naturalWidth, height / openingArtwork.naturalHeight);
+      const w = openingArtwork.naturalWidth * cover;
+      const h = openingArtwork.naturalHeight * cover;
+      ctx.globalAlpha = 1 - dark;
+      ctx.drawImage(openingArtwork, (width - w) / 2, (height - h) / 2, w, h);
+    }
+    // Slow at first, then ever faster; the piece of ink it goes through comes to the middle of the page on the way.
+    const s = Math.exp(Math.log(WAY_REACH / ink.reach) * Math.pow(q, 1.7));
+    const e = q * q * (3 - 2 * q);
+    const x = 60 + ink.x;
+    const y = pageHigh - 150 - high + ink.y;
+    ctx.setTransform(unit * s, 0, 0, unit * s, unit * (x + (960 - x) * e - ink.x * s), unit * (y + (pageHigh / 2 - y) * e - ink.y * s));
+    wayType(ctx, size);
+    const write = () => lines.forEach((text, i) => ctx.fillText(text, 0, base(i)));
+    const open = clampTo(q * 5, 0, 1);
+    if (open > 0) {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.globalAlpha = 1;
+      write();
+      ctx.globalCompositeOperation = "source-over";
+    }
+    if (open < 1) {
+      ctx.globalAlpha = 1 - open;
+      ctx.fillStyle = "#EBEDEE";
+      write();
+    }
+    css(way, "opacity", String(1 - clampTo((q - 0.93) / 0.07, 0, 1)));
+  };
+
+  const endWay = () => {
+    window.cancelAnimationFrame(W.frame);
+    window.clearTimeout(W.timer);
+    const flew = W.s === "fly";
+    W.s = "";
+    on(way, "shown", false);
+    on(wayWait, "shown", false);
+    if (flew) render();
+  };
+  const flyStep = now => {
+    if (W.s !== "fly") return;
+    if (!W.start) W.start = now;
+    const q = (now - W.start) / WAY_MS;
+    if (q >= 1) { endWay(); return; }
+    drawWay(Math.max(0, q));
+    W.frame = window.requestAnimationFrame(flyStep);
+  };
+  const fly = () => {
+    W.s = "fly";
+    W.start = 0;
+    on(wayWait, "shown", false);
+    W.frame = window.requestAnimationFrame(flyStep);
+    // No frames come while the page is not drawn: the film must never stay behind the title.
+    W.timer = window.setTimeout(endWay, WAY_MS + 900);
+  };
+  /** From controls.js, each time it draws its opening cover: [shown] while the film loads. */
+  const opening = shown => {
+    const mine = Boolean(state.fanartHudEnabled && hasReceivedPlayerControls && !state.iptv && !state.heroTrailerMode && !isCompactPlayerUi() && !state.watchPage);
+    const title = String(state.openingTitle || state.title || "").trim();
+    on(root, "fanart-way", mine && Boolean(title));
+    if (!mine || !title || playbackErrorText()) { if (W.s) endWay(); return; }
+    if (shown) {
+      // Kotlin's word on loading can be half a second old: it never pulls the camera back out.
+      if (W.s === "fly" && W.title === title) return;
+      if (W.s === "last" && W.title === title) { window.clearTimeout(W.timer); W.s = "stand"; }
+      if (W.s !== "stand" || W.title !== title) {
+        endWay();
+        W.s = "stand";
+        W.title = title;
+        W.since = Date.now();
+        W.set = setWay(title);
+        W.key = "";
+        on(way, "shown", true);
+        on(wayWait, "shown", true);
+        // The face may still be on its way: set the title again when it is there.
+        document.fonts?.load(wayFont(100), title).then(() => {
+          if ((W.s === "stand" || W.s === "last") && W.title === title) { W.set = setWay(title); drawWay(0); }
+        }).catch(() => {});
+      }
+      put(wayWords, String(state.openingMessage || "").trim() || document.getElementById("iptvLoadingEyebrow")?.textContent || "");
+      const key = `${openingArtwork.getAttribute("src")}|${root.clientWidth}|${root.clientHeight}`;
+      if (key !== W.key) { W.key = key; drawWay(0); }
+    } else if (W.s === "stand") {
+      // After a premiere the hall has already been through the title: the page only goes.
+      if (state.openingFlight === false) { endWay(); return; }
+      W.s = "last";
+      W.timer = window.setTimeout(fly, Math.max(0, WAY_STANDS_MS - (Date.now() - W.since)));
+    }
+  };
+  openingArtwork.addEventListener("load", () => { if (W.s === "stand" || W.s === "last") drawWay(0); });
+
   let skipTimer = 0;
   const render = () => {
     const ready = usable();
@@ -904,7 +1088,7 @@ window.fanartHud = (() => {
     }
     const isPaused = paused();
     const chrome = !root.classList.contains("chrome-hidden");
-    const view = F.s === "play" ? (nextShown() ? "next" : openingOverlay.classList.contains("visible") ? "none" : isPaused || chrome ? "hud" : "none") : F.s === "tools" ? "hud" : F.s === "about" ? "about" : F.s;
+    const view = F.s === "play" ? (nextShown() ? "next" : W.s || openingOverlay.classList.contains("visible") ? "none" : isPaused || chrome ? "hud" : "none") : F.s === "tools" ? "hud" : F.s === "about" ? "about" : F.s;
     Object.entries(views).forEach(([name, el]) => on(el, "shown", name === view || (name === "list" && view === "about")));
     const strip = view === "seek" && hasStrip();
     const tuning = F.s === "list" && ["timing", "look", "volume", "match"].includes(F.sub);
@@ -913,7 +1097,7 @@ window.fanartHud = (() => {
     on(line, "shown", view === "hud" || view === "seek");
     on(clock, "shown", view !== "none" || state.alwaysShowClock);
     drawClock();
-    on(guide, "away", view !== "none" && view !== "hud");
+    on(guide, "away", Boolean(W.s) || (view !== "none" && view !== "hud"));
     if (view === "hud") drawHud(isPaused);
     if (view === "hud" || view === "seek") drawLine();
     if (view === "seek") drawSeek();
@@ -1016,10 +1200,11 @@ window.fanartHud = (() => {
   };
 
   window.setInterval(() => { if (enabled && !document.hidden) drawClock(); }, 5000);
-  window.addEventListener("resize", () => { layout(); titleKey = ""; if (enabled) window.requestAnimationFrame(() => render()); });
+  window.addEventListener("resize", () => { layout(); if (W.s === "stand" || W.s === "last") drawWay(0); titleKey = ""; if (enabled) window.requestAnimationFrame(() => render()); });
 
   return {
     render,
+    opening,
     /** A panel of the old player asked for by a key, the phone or Kotlin: the look's own list instead, when it has one. */
     takeModal: modal => {
       if (!usable() || state.isYouTubeVideo) return false;
@@ -1061,6 +1246,7 @@ window.fanartHud = (() => {
     /** How far down the subtitles may come, in percent of the height; 0: where they are set; -1: not at all, the title and the tools have their place. */
     clearance: () => (views.hud.classList.contains("shown") ? -1 : 0),
     active: () => enabled,
+    way: () => W.s,
     debug: () => ({ ...F, tool: toolId(), owning, mode: keyboardPanelMode }),
   };
 })();

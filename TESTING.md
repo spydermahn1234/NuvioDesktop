@@ -188,6 +188,15 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Settings > Home screen: Theme Light makes Strip, Grid and Billboard pale with black type; Fan-art brightness changes the picture
 - [ ] Nuvio Remote's Home still shows the row and moves the TV
 
+## Through the title into the film (Dec 24)
+
+- [ ] (must) Play a film, choose a source: the title stands large at the bottom left with three pink slashes, no logo and no spinner, then the camera goes through a letter and the film plays inside the letters until it fills the screen
+- [ ] (must) The flight is smooth on the TV, and the film is moving inside the letters, not black
+- [ ] The title does not jump between "Finding source" and "Loading"
+- [ ] The same with an episode, and with a film that you carry on in the middle
+- [ ] Start a Premiere: after the hall the film starts without a second flight
+- [ ] A live channel still has its own loading page
+
 ## New look: Premiere (Dec 23)
 
 - [ ] (must) A film that you have not started has a second word beside Play: Premiere (Home's page of the film, its full page, and What to watch). OK on it, pick a source, and the camera goes through a letter of the title into the film's picture, then back out of it into the hall

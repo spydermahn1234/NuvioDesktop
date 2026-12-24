@@ -534,6 +534,8 @@ data class PlayerOpeningOverlayState(
     val openingTitle: String = "",
     val openingMessage: String? = null,
     val openingProgress: Float? = null,
+    /** fork:way-in - when it has loaded, the camera goes through a letter of the title into the film. */
+    val openingFlight: Boolean = true,
 )
 
 /** The skip-intro/outro button. */

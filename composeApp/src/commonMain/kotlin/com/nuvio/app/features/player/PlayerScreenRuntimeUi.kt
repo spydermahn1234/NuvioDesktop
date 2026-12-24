@@ -794,6 +794,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
             openingTitle = title,
             openingMessage = p2pInitialLoadingMessage,
             openingProgress = p2pInitialLoadingProgress,
+            // fork:way-in - a premiere has been through the title already, on its way to the hall.
+            openingFlight = com.nuvio.app.features.premiere.Premiere.film == null,
         ),
         // Poster first here, unlike openingArtwork: the flyout thumbnail is a small near-square
         // tile, which a portrait poster survives better than a cropped 16:9 backdrop.

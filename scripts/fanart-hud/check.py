@@ -48,7 +48,7 @@ window.S={fanartHudEnabled:true,title:'The Crossing',episodeText:'S2E4 • The P
  sourceItems:[{index:0,label:'4K DV',subtitle:'The.Crossing.S02E04.2160p.WEB-DL.DV.Atmos.HEVC-GRP 14.2 GB',addonName:'Torrentio',isCurrent:true},{index:1,label:'1080p',subtitle:'The.Crossing.S02E04.1080p.BluRay.DDP5.1 💾 4.1 GB',addonName:'Comet'},{index:2,label:'⚡ RD+ Something',subtitle:'',addonName:'Comet'}],
  subtitleStyle:{textColor:'#FFFFFFFF',outlineColor:'#FF000000',shadowColor:'#66000000',backgroundColor:'#00000000',outlineEnabled:true,fontSizeSp:18,bottomOffset:20},subtitleColorSwatches:['#FFFFFFFF','#FFFFD700','#FF00FFFF'],subtitleFontFamilies:['','Inter'],
  pauseOverlayCast:['Henrik Solvang','Amara Quill','Callum Reeve','Nadia Okoro','Freja Lindqvist','Dario Venn'].map((n,i)=>({name:n,role:'Ida Marsh, the purser',photo:'',...[{seenLead:'You saw him in',seenTitles:['Keepers','Low Water Mark']},{},{seenLead:'You saw him in',seenTitles:['The Unlikely Pilgrimage of the Last Lighthouse Keeper','Harbour Town: The Director\u2019s Memoir']}][i]}))};
-window.upd=()=>playerUpdate({duration:3060,position:T/1000,buffered:T/1000+60,paused:P,loading:false,subtitleTracks:[{index:0,label:'English',language:'eng',selected:true},{index:1,label:'English SDH',language:'eng'}],audioTracks:[{index:0,label:'English',language:'eng',selected:true},{index:1,label:'Director’s commentary',language:'eng'}]});
+window.upd=()=>playerUpdate({duration:3060,position:T/1000,buffered:T/1000+60,paused:P,loading:Boolean(S.isLoading),subtitleTracks:[{index:0,label:'English',language:'eng',selected:true},{index:1,label:'English SDH',language:'eng'}],audioTracks:[{index:0,label:'English',language:'eng',selected:true},{index:1,label:'Director’s commentary',language:'eng'}]});
 window.push=(o)=>{Object.assign(S,o||{});playerControls(S);upd()};
 push();
 }'''
@@ -81,6 +81,21 @@ async def main(out: pathlib.Path):
             await g.wait_for_timeout(700)
             await g.screenshot(path=out / f"{name}.jpg", type="jpeg", quality=88)
 
+        # fork:way-in - the title while the film loads, then the way through one of its letters
+        await g.evaluate("push({openingTitle:'The Crossing',showOpeningOverlay:true,isLoading:true,openingArtwork:'OPENING'})".replace("OPENING", pathlib.Path(art).resolve().as_uri() if art else ""))
+        await g.wait_for_timeout(900)
+        await shot("way-stands")
+        await g.evaluate("push({showOpeningOverlay:false,isLoading:false})")
+        for i in range(4):
+            await g.wait_for_timeout(120)
+            await g.screenshot(path=out / f"way-{i}.jpg", type="jpeg", quality=88)
+        await g.evaluate("push({showOpeningOverlay:true,isLoading:true});push({showOpeningOverlay:false,isLoading:false})")
+        await g.wait_for_timeout(2600)
+        print("the way in ends:", await g.evaluate("fanartHud.way()===''&&getComputedStyle(document.querySelector('.fan-way')).display==='none'"))
+        await g.evaluate("push({openingFlight:false,showOpeningOverlay:true,isLoading:true})")
+        await g.wait_for_timeout(300)
+        await g.evaluate("push({showOpeningOverlay:false,isLoading:false})")
+        print("no second way in after a premiere:", await g.evaluate("fanartHud.way()===''"))
         await shot("paused", "Enter")
         # What the film is rated for, under "Paused" and alone over the film; a list takes its place.
         await g.evaluate("push({showParentalGuide:true,parentalWarnings:[['Profanity','Severe'],['Violence','Moderate'],['Alcohol/Drugs','Moderate'],['Frightening','Moderate'],['Nudity','Mild']].map(([label,severity])=>({label,severity}))})")

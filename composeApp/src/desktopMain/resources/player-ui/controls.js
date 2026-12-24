@@ -548,6 +548,7 @@ let state = {
   showOpeningOverlay: false,
   openingArtwork: "",
   openingLogo: "",
+  openingFlight: true, // fork:way-in
   openingTitle: "",
   openingMessage: "",
   openingProgress: null,
@@ -6287,12 +6288,14 @@ const renderOpeningOverlay = suppress => {
 
   openingTitle.textContent = titleText;
   openingTitle.hidden = Boolean(logoUrl || !titleText);
-  openingSpinner.hidden = Boolean(logoUrl || titleText);
+  // fork:way-in - nor before the first word from Kotlin: which look this is, is not known yet.
+  openingSpinner.hidden = Boolean(openingBootstrap || logoUrl || titleText);
 
   openingMessage.textContent = messageText;
   openingStatus.hidden = !(messageText || showHorizontalProgress);
   openingProgressTrack.hidden = !showHorizontalProgress;
   openingProgressBar.style.width = `${(progress || 0) * 100}%`;
+  window.fanartHud?.opening(showOpening); // fork:way-in
 
   return showOpening;
 };

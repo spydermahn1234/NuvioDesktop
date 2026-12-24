@@ -3894,6 +3894,8 @@ internal fun PlayerControlsState.toControlsJson(
         append(',')
         appendJsonField("openingProgress", opening.openingProgress)
         append(',')
+        appendJsonField("openingFlight", opening.openingFlight) // fork:way-in
+        append(',')
         appendJsonField("skipPromptVisible", skipPrompt.skipPromptVisible)
         append(',')
         appendJsonField("skipPromptLabel", skipPrompt.skipPromptLabel)
