@@ -52,6 +52,8 @@ import nuvio.composeapp.generated.resources.settings_music_reduced_motion_descri
 import nuvio.composeapp.generated.resources.settings_music_section_general
 import nuvio.composeapp.generated.resources.settings_music_lyrics_amll
 import nuvio.composeapp.generated.resources.settings_music_lyrics_amll_description
+import nuvio.composeapp.generated.resources.settings_music_lyrics_here
+import nuvio.composeapp.generated.resources.settings_music_lyrics_here_description
 import nuvio.composeapp.generated.resources.settings_music_lyrics_lrcmux
 import nuvio.composeapp.generated.resources.settings_music_lyrics_lrcmux_description
 import nuvio.composeapp.generated.resources.settings_music_lyrics_lyricsplus
@@ -204,6 +206,7 @@ internal fun LazyListScope.musicSettingsContent(isTablet: Boolean) {
                     "music-lyrics-amll",
                     "music-lyrics-netease",
                     "music-lyrics-lrcmux",
+                    "music-lyrics-here",
                 ),
             ) {
                 SettingsSwitchRow(
@@ -244,6 +247,15 @@ internal fun LazyListScope.musicSettingsContent(isTablet: Boolean) {
                     checked = settings.lyricsPlusLyrics,
                     isTablet = isTablet,
                     onCheckedChange = { MusicLibraryRepository.updateSettings(settings.copy(lyricsPlusLyrics = it)) },
+                )
+                // fork:lyric-words
+                SettingsGroupDivider(isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_music_lyrics_here),
+                    description = stringResource(Res.string.settings_music_lyrics_here_description),
+                    checked = settings.lyricWordsHere,
+                    isTablet = isTablet,
+                    onCheckedChange = { MusicLibraryRepository.updateSettings(settings.copy(lyricWordsHere = it)) },
                 )
             }
         }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Music: The Words Timed On This PC** - Lyrics that no service has timed by the word can now be timed by Nuvio itself: Settings > Music > Word-by-word lyrics > Time the words on this PC (off at first). While the Stage shows the lyrics, Whisper listens to the song, held to the words it already knows, and says where each one is sung. The lines still to come are done first, and a song is done once and remembered. Measured on 20 English songs with hand-made times: half the words are within 0.07 s (the guess of before: 0.25 s), and 90 % within 0.3 s (57 %); Spanish, French and German songs did about as well. It needs the Standard speech model from Settings > Voice control; Accurate works a little less well, and Fast is not used. Needs a new build of the app, because the speech library changed. Not yet tried.
+
 - **The Old Look, Second Part Removed** - The old page of a title, Random play and the old YouTube tab with its mini player are out of Nuvio. Back from a YouTube video now closes the video and returns to the YouTube tab; a channel's name on the watch page closes the video and opens the channel. A film can still play on in the corner. Play in What to watch now starts from the new page of the title. Not yet tried.
 - **YouTube: Choose Your Channel** - Settings > YouTube account > Channel is there again for an account with more than one channel; only the old tab had it. Not yet tried.
 - **Voice: "Play" on a Title's Page** - It presses Play on the new page too; it did nothing there before. Not yet tried.

@@ -61,6 +61,8 @@
     <string name="settings_music_lyrics_lrcmux_description">The widest reach: a third-party service that relays other catalogues' lyrics and does not state its terms, so it is off until you turn it on. A lookup sends the song's title, artist and length to api.lrcmux.dev.</string>
     <string name="settings_music_lyrics_lyricsplus">LyricsPlus</string>
     <string name="settings_music_lyrics_lyricsplus_description">Syllable-timed lyrics from Apple Music, fetched through a third-party service that does not state its terms, so it is off until you turn it on. A lookup sends the song's title, artist and length to lyricsplus.binimum.org.</string>
+    <string name="settings_music_lyrics_here">Time the words on this PC</string>
+    <string name="settings_music_lyrics_here_description">When no service has a time for each word, Nuvio listens to the song and finds them itself, while the Stage shows the lyrics. Each song is done once and remembered. For English and other languages in Latin letters. The sound stays on this PC. Needs the Standard speech model: download it in Settings > Voice control (voice commands can stay off).</string>
     <!-- fork:facts-filler  Settings > Music > Music facts. The status lines under it are built in code. -->
     <string name="settings_music_facts_section">Music facts</string>
     <string name="settings_music_facts_switch">Fill album facts in the background</string>

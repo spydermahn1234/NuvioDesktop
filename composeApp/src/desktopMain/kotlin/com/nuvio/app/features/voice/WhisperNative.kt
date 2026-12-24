@@ -33,6 +33,15 @@ internal object WhisperNative {
      */
     external fun nativeTranscribeWords(handle: Long, samples: FloatArray, threads: Int, language: String?): String?
 
+    /** fork:lyric-words - a whisper_context for [nativeAlign]; [kind] is "base.en" or "small.en". 0 when it could not be loaded. */
+    external fun nativeInitAlign(modelPath: String, kind: String): Long
+
+    /**
+     * fork:lyric-words - where [words] (one per line, in the order they are sung) are in [samples] (2 to 30 s):
+     * "<word index>\t<start ms>\t<mean log-probability>" per word placed; null when decoding failed.
+     */
+    external fun nativeAlign(handle: Long, samples: FloatArray, words: String, threads: Int): String?
+
     external fun nativeFree(handle: Long)
 
     /**

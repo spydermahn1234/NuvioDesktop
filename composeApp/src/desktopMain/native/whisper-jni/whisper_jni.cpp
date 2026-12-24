@@ -9,9 +9,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <mutex>
 #include <cstdlib>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -166,6 +168,50 @@ bool decode(whisper_context *ctx, const std::vector<float> &pcm, const std::stri
     return true;
 }
 
+// fork:lyric-words - the words whisper is held to: their tokens, which word each belongs to, and the log-probability whisper
+// itself gave each one.
+struct HeldWords {
+    std::vector<whisper_token> tokens;
+    std::vector<int> owner;
+    std::vector<float> odds;
+};
+
+// Called with the odds of every token before one is picked: notes those of the token that has to come and leaves only that one.
+void holdToWords(whisper_context *ctx, whisper_state *, const whisper_token_data *, int written, float *logits, void *data) {
+    auto *held = static_cast<HeldWords *>(data);
+    const int vocabulary = whisper_n_vocab(ctx);
+    const size_t at = static_cast<size_t>(written);
+    const whisper_token next = at < held->tokens.size() ? held->tokens[at] : whisper_token_eot(ctx);
+    if (at < held->odds.size()) {
+        float top = -INFINITY;
+        for (int i = 0; i < vocabulary; ++i) top = std::max(top, logits[i]);
+        double sum = 0.0;
+        for (int i = 0; i < vocabulary; ++i) {
+            if (std::isfinite(logits[i])) sum += std::exp(static_cast<double>(logits[i] - top));
+        }
+        held->odds[at] = std::isfinite(logits[next]) ? static_cast<float>(logits[next] - top - std::log(sum)) : -30.0f;
+    }
+    for (int i = 0; i < vocabulary; ++i) logits[i] = -INFINITY;
+    logits[next] = 10.0f;
+}
+
+// Real UTF-8 of [value] (GetStringUTFChars gives Java's own kind, which writes some characters differently).
+std::string utf8Of(JNIEnv *env, jstring value) {
+    if (value == nullptr) return {};
+    jclass stringClass = env->FindClass("java/lang/String");
+    jstring charset = env->NewStringUTF("UTF-8");
+    auto bytes = static_cast<jbyteArray>(env->CallObjectMethod(value, env->GetMethodID(stringClass, "getBytes", "(Ljava/lang/String;)[B"), charset));
+    std::string out;
+    if (bytes != nullptr) {
+        out.resize(static_cast<size_t>(env->GetArrayLength(bytes)));
+        env->GetByteArrayRegion(bytes, 0, static_cast<jsize>(out.size()), reinterpret_cast<jbyte *>(&out[0]));
+        env->DeleteLocalRef(bytes);
+    }
+    env->DeleteLocalRef(charset);
+    env->DeleteLocalRef(stringClass);
+    return out;
+}
+
 }  // namespace
 
 extern "C" {
@@ -288,6 +334,111 @@ JNIEXPORT jstring JNICALL Java_com_nuvio_app_features_voice_WhisperNative_native
         for (const char *c = text; *c != '\0'; ++c) out += (*c == '\n' || *c == '\t') ? ' ' : *c;
         out += '\n';
     }
+    return fromUtf8(env, out);
+}
+
+// fork:lyric-words - a context that keeps the attention of the heads that follow the sound (dynamic time warping), which is
+// what says where a word is. [kind] picks the heads: they differ per model.
+JNIEXPORT jlong JNICALL Java_com_nuvio_app_features_voice_WhisperNative_nativeInitAlign(
+    JNIEnv *env, jobject, jstring modelPath, jstring kind) {
+    silenceLogs();
+    const std::string path = toUtf8(env, modelPath);
+    const std::string model = toUtf8(env, kind);
+    if (path.empty()) return 0;
+    whisper_context_params params = whisper_context_default_params();
+    params.use_gpu = false;
+    params.flash_attn = false;
+    params.dtw_token_timestamps = true;
+    if (model == "base.en") params.dtw_aheads_preset = WHISPER_AHEADS_BASE_EN;
+    else if (model == "small.en") params.dtw_aheads_preset = WHISPER_AHEADS_SMALL_EN;
+    else return 0;
+    // Taken for each call and given back after it. The most a call needs (small.en, 220 tokens, 30 s) is about 110 MB;
+    // ggml ends the process when it runs out.
+    params.dtw_mem_size = 256ull * 1024 * 1024;
+    return reinterpret_cast<jlong>(whisper_init_from_file_with_params(path.c_str(), params));
+}
+
+// fork:lyric-words - the known [words] (one per line) found in [samples] (2 to 30 s). Whisper normally picks each next token
+// itself; here the next token is always the next piece of the known words, so nothing can be misheard, and the time warping
+// then lines those tokens up with the sound. The odds whisper itself gave each piece tell sung words from wrong ones.
+// "<word index>\t<start ms>\t<mean log-probability>" per word placed.
+JNIEXPORT jstring JNICALL Java_com_nuvio_app_features_voice_WhisperNative_nativeAlign(
+    JNIEnv *env, jobject, jlong handle, jfloatArray samples, jstring words, jint threads) {
+    whisper_context *ctx = context(handle);
+    if (ctx == nullptr || samples == nullptr) return nullptr;
+    const jsize count = env->GetArrayLength(samples);
+    if (count < 2 * WHISPER_SAMPLE_RATE || count > 30 * WHISPER_SAMPLE_RATE) return nullptr;
+    std::vector<float> pcm(static_cast<size_t>(count));
+    env->GetFloatArrayRegion(samples, 0, count, pcm.data());
+
+    HeldWords held;
+    // Room for the start and end markers: whisper writes at most half its text window at once.
+    const size_t most = static_cast<size_t>(whisper_n_text_ctx(ctx) / 2 - 8);
+    std::istringstream lines(utf8Of(env, words));
+    std::string word;
+    for (int index = 0; std::getline(lines, word); ++index) {
+        const std::string spaced = " " + word;
+        std::vector<whisper_token> pieces(spaced.size() + 4);
+        const int n = whisper_tokenize(ctx, spaced.c_str(), pieces.data(), static_cast<int>(pieces.size()));
+        if (n <= 0) continue;
+        if (held.tokens.size() + n > most) break;
+        for (int i = 0; i < n; ++i) {
+            held.tokens.push_back(pieces[i]);
+            held.owner.push_back(index);
+        }
+    }
+    if (held.tokens.empty()) return nullptr;
+    held.odds.assign(held.tokens.size(), 0.0f);
+
+    whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+    params.n_threads = threads > 0 ? threads : 4;
+    params.language = "en";
+    params.no_context = true;
+    params.single_segment = true;
+    params.no_timestamps = true;
+    params.print_progress = false;
+    params.print_realtime = false;
+    params.print_special = false;
+    params.print_timestamps = false;
+    // Never decided to be silence, never tried again at another temperature.
+    params.no_speech_thold = 2.0f;
+    params.temperature_inc = 0.0f;
+    params.logits_filter_callback = holdToWords;
+    params.logits_filter_callback_user_data = &held;
+    if (whisper_full(ctx, params, pcm.data(), static_cast<int>(pcm.size())) != 0) return nullptr;
+
+    std::string out;
+    size_t at = 0;
+    int current = -1;
+    long long start = -1;
+    float sum = 0.0f;
+    int parts = 0;
+    char line[64];
+    const auto finish = [&]() {
+        if (current >= 0 && start >= 0 && parts > 0) {
+            std::snprintf(line, sizeof(line), "%d\t%lld\t%.3f\n", current, start, sum / static_cast<float>(parts));
+            out += line;
+        }
+    };
+    const whisper_token eot = whisper_token_eot(ctx);
+    for (int i = 0; i < whisper_full_n_segments(ctx); ++i) {
+        for (int j = 0; j < whisper_full_n_tokens(ctx, i) && at < held.tokens.size(); ++j) {
+            const whisper_token_data token = whisper_full_get_token_data(ctx, i, j);
+            if (token.id >= eot) continue;
+            if (held.owner[at] != current) {
+                finish();
+                current = held.owner[at];
+                // Hundredths of a second; below 0 when the warping gave it no place.
+                start = token.t_dtw < 0 ? -1 : static_cast<long long>(token.t_dtw) * 10;
+                sum = 0.0f;
+                parts = 0;
+            }
+            sum += held.odds[at];
+            parts++;
+            at++;
+        }
+    }
+    finish();
     return fromUtf8(env, out);
 }
 

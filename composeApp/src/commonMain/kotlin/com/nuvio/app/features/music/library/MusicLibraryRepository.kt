@@ -82,6 +82,8 @@ data class MusicLibrarySettings(
     val lrcMuxLyrics: Boolean = false,
     /** Word-by-word lyrics from LyricsPlus, a third-party service that relays Apple Music's lyrics. Off until chosen. */
     val lyricsPlusLyrics: Boolean = false,
+    /** fork:lyric-words - lyrics that no source timed by the word are timed here, with voice control's speech model (LyricWordSync.kt). Off until chosen. */
+    val lyricWordsHere: Boolean = false,
     /** fork:lenses - the redesigned album page (header cover, lens tabs, mirrored side panels). Off until chosen. (Upstream made it the only page on Nov 12 2026; this fork keeps its own pages and the switch.) */
     val albumLenses: Boolean = false,
     /** fork:artist-stage - the redesigned artist page (photo hero, then three panels with lens tabs). Off until chosen. (Still read here, as above.) */

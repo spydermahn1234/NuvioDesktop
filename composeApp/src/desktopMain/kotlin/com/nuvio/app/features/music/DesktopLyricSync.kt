@@ -44,6 +44,11 @@ internal object DesktopLyricSync {
     fun attach(loadId: Long, decode: (startMs: Long, lengthMs: Long) -> FloatArray?) {
         sampler = Sampler(loadId, decode)
         MusicLyricSync.audioEstimator = ::estimate
+        // fork:lyric-words - the same sound, for timing the words.
+        LyricWordSync.finder = finder@{ load, durationMs ->
+            val active = sampler?.takeIf { it.loadId == load } ?: return@finder null
+            DesktopLyricWordFinder.open(durationMs, { sampler === active }, active.decode)
+        }
     }
 
     fun detach(loadId: Long) {

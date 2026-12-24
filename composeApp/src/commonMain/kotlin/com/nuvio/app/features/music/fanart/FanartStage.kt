@@ -825,7 +825,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         player.setRepeat(MusicRepeat.entries[(state.repeat.ordinal + 1) % MusicRepeat.entries.size])
                     },
                 )
-                val timing = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.let { if (it.isWordTimed) ", timed by word" else ", timed by line" }.orEmpty()
+                val timing = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.let { if (lyrics.listening) ", timing the words…" else if (it.isWordTimed) ", timed by word" else ", timed by line" }.orEmpty()
                 val style = when { !settings.lyricsOn -> "off"; settings.lyricShow -> "the show$timing"; settings.lyricStyle == LyricStyle.Scroll -> "one large line"; else -> settings.lyricStyle.label }
                 add(
                     MusicMenuItem("Words", style, stays = true) {

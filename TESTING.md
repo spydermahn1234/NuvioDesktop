@@ -23,6 +23,17 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The words timed on this PC (Dec 24)
+
+- [ ] (must) Settings > Voice control: download Standard; Settings > Music > Time the words on this PC: on. Play a song whose Words row in the Stage's menu says "timed by line": it says "timing the words…" for a while, then "timed by word"
+- [ ] (must) That song: the words light up as they are sung, better than before
+- [ ] Play the same song again: it says "timed by word" at once
+- [ ] A song with loud guitars, and a fast rap song: the words are no worse than with the switch off
+- [ ] While the words are being timed, the music does not stop or crackle and the Stage stays smooth
+- [ ] Skip to another song while the words are being timed: the new song gets its own words
+- [ ] Words earlier or later, a few steps: the words move with it
+- [ ] The switch off: the song goes back to "timed by line"
+
 ## Old look removed, part 2 (Dec 24)
 
 - [ ] (must) What to watch: choose a film and press Play: it starts (or the source list opens), and Back does not start it again

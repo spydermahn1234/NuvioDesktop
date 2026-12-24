@@ -199,7 +199,17 @@ fun MusicNowPlayingHost(
 }
 
 /** What the Stage shows of the lyrics: [found] as the source timed them, [shown] shifted to what is playing. */
-internal class StageLyrics(val found: LyricsUi, val shown: LyricsUi, val syncKey: String?, val sync: LyricSyncState)
+internal class StageLyrics(
+    val found: LyricsUi,
+    val shown: LyricsUi,
+    val syncKey: String?,
+    val sync: LyricSyncState,
+    /** fork:lyric-words - the words are being timed on this PC now. */
+    val listening: Boolean = false,
+)
+
+/** fork:lyric-words - how long the lyrics must have stood still before their words are looked for. */
+private const val LYRIC_WORDS_SETTLE_MS = 1_000L
 
 /** The playing song's lyrics: looked up (and again while the services cannot be reached), the version timed to this stream when there is one, and in step with a video's own cut. */
 @Composable
@@ -255,10 +265,25 @@ internal fun rememberStageLyrics(state: MusicPlayerState, realVideo: Boolean): S
         }
     }
     val syncOffsetMs = syncState.offsetMs()
-    val shownLyrics = remember(lyrics, syncOffsetMs) {
-        (lyrics as? LyricsUi.Ready)?.let { LyricsUi.Ready(it.lyrics.shiftedBy(syncOffsetMs)) } ?: lyrics
+    // fork:lyric-words - no source timed the words: they are found in the sound itself, once it is known where the lines fall on
+    // this stream (not while that is still being worked out, and not when it could not be told).
+    val wordsHere = MusicLibraryRepository.state.collectAsStateWithLifecycle().value.settings.lyricWordsHere
+    val wordsFound by LyricWordSync.found.collectAsStateWithLifecycle()
+    val placed = streamKnown && streamLyrics.resolved && syncState is LyricSyncState.Offset
+    val lyricsSynced = (lyrics as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced
+    LaunchedEffect(wordsHere, syncKey, lyricsSynced, placed, syncOffsetMs, state.loadId) {
+        if (!wordsHere) { LyricWordSync.stop(); return@LaunchedEffect }
+        if (syncKey == null || lyricsSynced == null || !placed) return@LaunchedEffect
+        // The person may still be moving the lyrics.
+        delay(LYRIC_WORDS_SETTLE_MS)
+        LyricWordSync.ask(syncKey, lyricsSynced, syncOffsetMs, state.loadId, state.durationMs, state.positionMs)
     }
-    return StageLyrics(lyrics, shownLyrics, syncKey, syncState)
+    val shownLyrics = remember(lyrics, syncOffsetMs, wordsFound, wordsHere, syncKey) {
+        val ready = (lyrics as? LyricsUi.Ready)?.lyrics ?: return@remember lyrics
+        val timed = if (wordsHere && ready is Lyrics.Synced) LyricWordSync.wordsFor(wordsFound, syncKey, ready, syncOffsetMs) else ready
+        LyricsUi.Ready(timed.shiftedBy(syncOffsetMs))
+    }
+    return StageLyrics(lyrics, shownLyrics, syncKey, syncState, listening = wordsHere && LyricWordSync.isWorking(wordsFound, syncKey))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
