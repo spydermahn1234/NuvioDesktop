@@ -583,16 +583,38 @@ object ArtistFanartRepository {
     }
 
     /**
-     * fork:more-pictures - what there is of [artist] beside TheAudioDB: fanart.tv's (with a key), then the large picture of
-     * their page on YouTube Music, whose id is [browseId] when it is known. That one comes last: it is nearly always there and
-     * sharp, but for a few names it is of somebody else (The Blues Brothers' is of James Brown).
+     * fork:more-pictures - what there is of [artist] beside TheAudioDB's four: fanart.tv's (with a key), TMDB's from concert
+     * films and documentaries (with a key), Wallhaven's photographs, and the large picture of their page on YouTube Music,
+     * whose id is [browseId] when it is known. That one comes last: it is nearly always there and sharp, but for a few names it
+     * is of somebody else (The Blues Brothers' is of James Brown). Looked up once a session; it goes on when whoever asked has gone.
      */
     internal suspend fun more(artist: String, browseId: String? = null, catalog: MusicCatalog = defaultMusicCatalog()): List<String> {
         if (artist.isBlank()) return emptyList()
-        val id = browseId?.takeIf { it.startsWith("UC") }
-            ?: catalog.searchArtists(artist).mapNotNull { hit -> artistNameRank(hit.name, null, artist)?.let { it to hit.browseId } }.minByOrNull { it.first }?.second
-        return (MusicHeroInfo.fanartOf(artist) + listOfNotNull(id?.let { catalog.artist(it) }?.thumbnailUrl?.let(::widePicture))).distinct()
+        return others.of(artist.trim().lowercase()) { lookUpOthers(artist, browseId, catalog) }.orEmpty()
     }
+
+    private val others = com.nuvio.app.features.music.fanart.WarmStore<List<String>>(60, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default))
+
+    private suspend fun lookUpOthers(artist: String, browseId: String?, catalog: MusicCatalog): Pair<List<String>?, Boolean> = kotlinx.coroutines.coroutineScope {
+        /** One that fails takes nothing from the rest. */
+        fun part(what: suspend () -> List<String>) = async { runCatching { kotlinx.coroutines.withTimeoutOrNull(OTHERS_MS) { what() } }.getOrNull() }
+        val names = (listOf(artist) + MusicHeroInfo.artist(artist)?.alternates.orEmpty().split(',', ';', '/').map { it.trim() }.filter { it.length >= 3 }).distinct().take(4)
+        val parts = listOf(
+            part { MusicHeroInfo.fanartOf(artist) },
+            part { com.nuvio.app.features.music.fanart.MusicScreenArt.fromFilms(names) },
+            part { com.nuvio.app.features.music.fanart.MusicScreenArt.photos(names) },
+        )
+        val page = part {
+            val id = browseId?.takeIf { it.startsWith("UC") }
+                ?: catalog.searchArtists(artist).mapNotNull { hit -> artistNameRank(hit.name, null, artist)?.let { it to hit.browseId } }.minByOrNull { it.first }?.second
+            listOfNotNull(id?.let { catalog.artist(it) }?.thumbnailUrl?.let(::widePicture))
+        }
+        val found = parts.map { it.await() }
+        // One that did not answer is asked again the next time.
+        (com.nuvio.app.features.music.fanart.MusicScreenRules.mixed(found.map { it.orEmpty() }) + page.await().orEmpty()).distinct() to found.all { it != null }
+    }
+
+    private const val OTHERS_MS = 25_000L
 
     /** YouTube Music's picture [url] as large as the page; null for a square one, which is a small portrait or a cover. */
     internal fun widePicture(url: String): String? {

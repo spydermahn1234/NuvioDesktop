@@ -360,7 +360,7 @@ internal object FanartShowRules {
     /** 1 on a hit [sinceMs] ago, gone in about a third of a second. */
     fun pulse(sinceMs: Long?): Float = sinceMs?.let { exp(-it / 110f) } ?: 0f
 
-    /** How much taller letter [i] of a held word is: each follows its own band of the sound, and grows in and out with the note. */
+    /** How much taller a held word is: it follows a band of the sound, and grows in and out with the note. The whole word: tight letters lie over one another, and one that grew alone showed a step. */
     fun stretch(sung: Float, band: Float): Float = 1f + 0.24f * band.coerceIn(0f, 1f) * minOf(1f, sung * 6f, (1f - sung) * 6f).coerceAtLeast(0f)
 
     /** Rows drift past one another, a little. */
@@ -394,6 +394,9 @@ internal object CutoutRules {
         return map.count { it > 0.2f && it < 0.8f } < inside * UNSURE
     }
 
+    /** The faintest part of a matte is more wall than hair: it would be a pale rim on another colour. */
+    fun firm(a: Float): Float = ((a - 0.12f) / 0.78f).coerceIn(0f, 1f)
+
     private const val WHITE_FROM = 0.6f
     private const val WHITE_FULL = 0.85f
     /** What is taken off the light of a white shirt. */
@@ -423,28 +426,6 @@ internal object CutoutRules {
             val t = if (whole[i] <= 0.001f) 0f else (part[i] / whole[i]).coerceIn(0f, 1f)
             1f - most * t * t * (3f - 2f * t)
         }
-    }
-
-    /**
-     * The coarse [map] ([mw] x [mh]) brought to the edges of the picture whose brightness is [guide] ([w] x [h]): a guided
-     * filter (He, Sun, Tang), so that hair and fingers are where the picture has them.
-     */
-    fun refine(map: FloatArray, mw: Int, mh: Int, guide: FloatArray, w: Int, h: Int): FloatArray {
-        val p = resize(map, mw, mh, w, h)
-        val r = (w / 96).coerceAtLeast(2)
-        val mi = box(guide, w, h, r)
-        val mp = box(p, w, h, r)
-        val ip = box(FloatArray(w * h) { guide[it] * p[it] }, w, h, r)
-        val ii = box(FloatArray(w * h) { guide[it] * guide[it] }, w, h, r)
-        val a = FloatArray(w * h)
-        val b = FloatArray(w * h)
-        for (i in a.indices) {
-            a[i] = (ip[i] - mi[i] * mp[i]) / (ii[i] - mi[i] * mi[i] + 6e-4f)
-            b[i] = mp[i] - a[i] * mi[i]
-        }
-        val ma = box(a, w, h, r)
-        val mb = box(b, w, h, r)
-        return FloatArray(w * h) { ((ma[it] * guide[it] + mb[it] - 0.35f) / 0.35f).coerceIn(0f, 1f) }
     }
 
     fun resize(from: FloatArray, fw: Int, fh: Int, w: Int, h: Int): FloatArray {

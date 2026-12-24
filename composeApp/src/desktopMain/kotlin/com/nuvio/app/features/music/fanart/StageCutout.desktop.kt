@@ -8,7 +8,14 @@ import com.nuvio.app.features.home.components.HeroBackdropFramer
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.FilterMipmap
+import org.jetbrains.skia.FilterMode
+import org.jetbrains.skia.Image as SkImage
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.MipmapMode
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
+import kotlin.math.roundToInt
 
 private const val SMALL_COLS = 96
 private const val SMALL_ROWS = 54
@@ -17,9 +24,9 @@ internal actual fun cutOut(image: Image): StageCutout? {
     val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return null
     val sample = HeroBackdropFramer.readRgbaForFraming(bitmap) ?: return null
     val faces = HeroBackdropFramer.facesIn(sample, FACE_SCORE).map { FanartShowRules.Box(it.left, it.top, it.right, it.bottom) }.filter { it.bottom - it.top >= SMALLEST_FACE }.let(CutoutPeople::main).sortedByDescending { it.area }.take(MOST_FACES)
-    val people = if (faces.isEmpty()) null else HeroBackdropFramer.people(sample)
-    val somebody = HeroBackdropFramer.subject(sample)?.let { (map, side) -> CutoutPeople.together(map, side, people?.first, people?.second ?: 0, faces)?.takeIf(CutoutRules::clear)?.let { it to side } }
-        ?.let { (map, side) -> cutOut(bitmap, sample.rgba, sample.width, sample.height, map, side, faces) }
+    val somebody = matteOf(bitmap)?.let { m ->
+        CutoutPeople.withFaces(m.map, m.w, m.h, faces)?.takeIf(CutoutRules::clear)?.let { map -> cutOut(bitmap, m.rgba, m.w, m.h, FloatArray(map.size) { CutoutRules.firm(map[it]) }, faces) }
+    }
     return somebody ?: if (faces.isEmpty()) null else StageCutout(null, FloatArray(SMALL_COLS * SMALL_ROWS), SMALL_COLS, SMALL_ROWS, faces, bitmap.width, bitmap.height)
 }
 
@@ -29,10 +36,31 @@ private const val FACE_SCORE = 0.5f
 private const val SMALLEST_FACE = 0.07f
 private const val MOST_FACES = 6
 
-/** [bitmap] with the shape [map] ([side] squared) as its alpha, brought to the edges in its small copy [rgba]. */
-internal fun cutOut(bitmap: Bitmap, rgba: ByteArray, sw: Int, sh: Int, map: FloatArray, side: Int, faces: List<FanartShowRules.Box> = emptyList()): StageCutout? {
-    val guide = FloatArray(sw * sh) { i -> ((rgba[i * 4].toInt() and 0xFF) * 0.299f + (rgba[i * 4 + 1].toInt() and 0xFF) * 0.587f + (rgba[i * 4 + 2].toInt() and 0xFF) * 0.114f) / 255f }
-    val shape = CutoutShadow.remove(CutoutRules.refine(map, side, side, guide, sw, sh), guide, sw, sh, faces)
+private class Matte(val rgba: ByteArray, val w: Int, val h: Int, val map: FloatArray)
+
+/** The short side of the two looks: at the small one it sees who somebody is, at the large one their hair. */
+private const val SHAPE = 352
+private const val FINE = 512
+
+private fun matteOf(bitmap: Bitmap): Matte? {
+    val fine = look(bitmap, FINE) ?: return null
+    val shape = look(bitmap, SHAPE) ?: return null
+    return Matte(fine.rgba, fine.w, fine.h, CutoutPeople.join(CutoutRules.resize(shape.map, shape.w, shape.h, fine.w, fine.h), fine.map, fine.w, fine.h))
+}
+
+private fun look(bitmap: Bitmap, short: Int): Matte? {
+    val scale = short.toFloat() / minOf(bitmap.width, bitmap.height)
+    val w = ((bitmap.width * scale / 32f).roundToInt() * 32).coerceIn(32, 1536)
+    val h = ((bitmap.height * scale / 32f).roundToInt() * 32).coerceIn(32, 1536)
+    val small = Surface.makeRaster(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)).use { surface ->
+        SkImage.makeFromBitmap(bitmap).use { surface.canvas.drawImageRect(it, Rect.makeWH(bitmap.width.toFloat(), bitmap.height.toFloat()), Rect.makeWH(w.toFloat(), h.toFloat()), FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), null, true) }
+        Bitmap().use { copy -> if (copy.allocPixels(surface.imageInfo) && surface.readPixels(copy, 0, 0)) copy.readPixels(surface.imageInfo, w * 4, 0, 0) else null }
+    } ?: return null
+    return HeroBackdropFramer.matte(small, w, h)?.let { Matte(small, w, h, it) }
+}
+
+/** [bitmap] with [shape] ([sw] x [sh], as its small copy [rgba]) as its alpha. */
+internal fun cutOut(bitmap: Bitmap, rgba: ByteArray, sw: Int, sh: Int, shape: FloatArray, faces: List<FanartShowRules.Box> = emptyList()): StageCutout? {
     val w = bitmap.width
     val h = bitmap.height
     val info = ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)

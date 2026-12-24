@@ -40,7 +40,9 @@ internal fun StageWarm(player: MusicPlayer) {
         for (song in listOfNotNull(track, nextArtistsSong(track, player.upNext(AHEAD)))) {
             val name = song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() } ?: continue
             val known = playingArtist(song, null, MusicLibraryRepository.state.value)
-            val url = musicArtOf(name, known, settings.leftOutPictures)?.wide?.firstOrNull { it !in settings.leftOutPictures } ?: continue
+            val own = known?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(known?.art?.wideThumb) }
+            val arts = StageArts.load(name, song.artists.first().browseId, own) ?: continue
+            val url = StageArts.first(arts - settings.leftOutPictures, song.videoId) ?: continue
             StageCutouts.of(context, url)
         }
     }

@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -239,13 +238,7 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
             drawText(w.layout, ink, top, strength, shadow)
             return
         }
-        for (i in w.word.text.indices) {
-            val box = w.layout.getBoundingBox(i)
-            val tall = FanartShowRules.stretch(sung, map!!.heldBand(4 + i * 3 % 9, now))
-            scale(1f, tall, Offset.Zero) {
-                clipRect(box.left, -SET * 1.2f, box.right, SET * 0.4f) { drawText(w.layout, ink, top, strength) }
-            }
-        }
+        scale(1f, FanartShowRules.stretch(sung, map!!.heldBand(4 + w.cell.row * 3 % 9, now)), Offset.Zero) { drawText(w.layout, ink, top, strength, shadow) }
     }
     withTransform({
         translate(c.x + drift, c.base)

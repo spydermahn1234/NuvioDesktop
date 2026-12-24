@@ -123,11 +123,7 @@ class FanartShowRulesTest {
     }
 
     @Test
-    fun theShapeGoesToTheEdgeInThePicture() {
-        // The picture changes at 100 of 192; the coarse map only knows it is between 8 and 9 of 16.
-        val guide = FloatArray(192 * 108) { if (it % 192 < 100) 0.9f else 0.1f }
-        val shape = CutoutRules.refine(FloatArray(16 * 16) { if (it % 16 < 8) 1f else if (it % 16 == 8) 0.4f else 0f }, 16, 16, guide, 192, 108)
-        assertTrue(shape[54 * 192 + 94] > 0.8f && shape[54 * 192 + 106] < 0.2f, "${shape[54 * 192 + 94]} ${shape[54 * 192 + 106]}")
+    fun howMuchOfAPartIsCovered() {
         assertEquals(1f, CutoutRules.cover(CutoutRules.sums(FloatArray(100) { 1f }, 10, 10), 10, 10, 0f, 0f, 1f, 1f), 0.001f)
         assertEquals(0.5f, CutoutRules.cover(CutoutRules.sums(FloatArray(100) { if (it % 10 < 5) 1f else 0f }, 10, 10), 10, 10, 0f, 0.2f, 1f, 0.7f), 0.001f)
     }

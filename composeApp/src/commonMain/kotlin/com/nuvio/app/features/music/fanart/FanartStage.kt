@@ -164,6 +164,8 @@ internal object FanartStageMemory {
     var view by mutableStateOf(FanartMusicRules.View.Words)
     /** The artist's picture on the Stage now, for its menu; null while the cover stands in. */
     var art by mutableStateOf<String?>(null)
+    /** Set by the menu: the next picture now. */
+    var further by mutableIntStateOf(0)
 }
 
 private enum class StagePage { Stage, Menu, Queue }
@@ -340,16 +342,25 @@ internal fun FanartStage(
     }
 
     // ---- The picture. ----
-    var turn by remember(arts) { mutableIntStateOf(0) }
+    val song = state.track?.videoId
+    var pinned by remember { mutableStateOf<Pair<String?, String>?>(null) }
+    // More pictures may still come in; the one on the screen stays.
+    val now = pinned?.takeIf { it.first == song && it.second in arts }?.second ?: StageArts.first(arts, song)
+    SideEffect { if (now != null && pinned != song to now) pinned = song to now }
+    fun nextPicture() { StageArts.after(arts, now)?.let { pinned = song to it } }
     // It waits while the menu is open: "Not this picture" is about the one you see.
-    LaunchedEffect(arts, page) {
-        while (arts.size > 1 && page == StagePage.Stage) {
-            delay(FanartMotion.GALLERY_STEP_MS)
-            turn++
-        }
+    LaunchedEffect(now, arts.size > 1, page) {
+        if (arts.size < 2 || page != StagePage.Stage) return@LaunchedEffect
+        delay(FanartMotion.GALLERY_STEP_MS)
+        nextPicture()
+    }
+    LaunchedEffect(FanartStageMemory.further) {
+        if (FanartStageMemory.further == 0) return@LaunchedEffect
+        FanartStageMemory.further = 0
+        nextPicture()
     }
     val cover = state.coverUrl
-    val picture = arts.getOrNull(if (arts.isEmpty()) 0 else turn % arts.size)?.let { FanartPicture(it) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
+    val picture = now?.let { FanartPicture(it) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
     SideEffect { FanartStageMemory.art = picture?.takeIf { !it.blurred }?.url }
     val readable = rememberTonightBright(picture, StageAreas)
     // fork:lyric-show - the words as a show, where they have times.
@@ -359,10 +370,11 @@ internal fun FanartStage(
     val cutout = rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url)
     // The next picture of the gallery, while this one is looked at.
     val context = LocalPlatformContext.current
-    LaunchedEffect(arts, turn, showing) {
-        if (!showing || arts.size < 2) return@LaunchedEffect
+    val coming = StageArts.after(arts, now)?.takeIf { it != now }
+    LaunchedEffect(coming, showing) {
+        if (!showing || coming == null) return@LaunchedEffect
         delay(3_000)
-        StageCutouts.of(context, arts[(turn + 1) % arts.size])
+        StageCutouts.of(context, coming)
     }
     val bright by animateFloatAsState(
         when {
@@ -737,7 +749,8 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     // All there are, the ones left out too: the menu can bring those back.
     val allArts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name, ref?.browseId, leftOut) {
         val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
-        value = known
+        value = StageArts.known(ref?.name) ?: known
+        if (StageArts.known(ref?.name) != null) return@produceState
         val name = ref?.name?.takeIf { it.isNotBlank() } ?: return@produceState
         // What comes later goes behind what is there, so that the picture on the screen stays.
         var answered = (known - leftOut).isNotEmpty()
@@ -749,6 +762,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
             if (i == 0) value = (value + ArtistFanartRepository.more(name, ref.browseId)).distinct()
             if (answered) break
         }
+        if (answered) StageArts.keep(name, value)
     }
     val arts = remember(allArts, leftOut) { allArts - leftOut }
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
@@ -821,6 +835,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 )
                 FanartStageMemory.art?.let { art ->
                     val left = (arts - art).size
+                    if (left > 0) add(MusicMenuItem("Next picture", "${arts.indexOf(art) + 1} of ${arts.size}", stays = true) { FanartStageMemory.further++ })
                     add(
                         MusicMenuItem("Not this picture", if (left == 0) "the cover comes in its place" else "never shown again") {
                             change { it.copy(leftOutPictures = it.leftOutPictures + art) }

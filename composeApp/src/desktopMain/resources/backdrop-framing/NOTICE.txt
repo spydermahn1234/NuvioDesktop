@@ -9,7 +9,6 @@ yunet.onnx
   https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
   MIT License.
 
-pphumanseg.onnx (who is in an artist's picture, for the lyrics on the Music Stage)
-  PP-HumanSeg (human_segmentation_pphumanseg_2023mar), PaddlePaddle Authors,
-  https://github.com/opencv/opencv_zoo/tree/main/models/human_segmentation_pphumanseg
-  Apache License 2.0.
+modnet.onnx (cuts the artist out of the picture, for the lyrics on the Music Stage)
+  MODNet: Trimap-Free Portrait Matting in Real Time, Zhanghan Ke et al., https://github.com/ZHKKKe/MODNet
+  Apache License 2.0. ONNX export (fp16) as distributed at https://huggingface.co/Xenova/modnet

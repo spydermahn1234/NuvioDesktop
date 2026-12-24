@@ -132,6 +132,8 @@ title its own place, and the one in focus the middle of the screen.
 - In the show the singer is cut out of the picture and stands among the words: some words behind, some in front. A word is
   never on a face, and never loses its first letter: it is smaller or stands to the side instead. A line is read down, and
   does not jump from one side of the page to the other. Only the line being sung is there: the next one is not shown. With nobody clear in the picture, all words are in front of it.
+- A held note makes the whole word larger, never one letter. A stage full of dancers without a clear face is not cut out.
+- Each song starts with a different picture of the artist. The picture on the screen does not change because more came in.
 - White clothes on who is cut out are taken down to a light grey, so that the words stay the lightest thing. It is done softly over a whole
   area, never point by point, so that a hand or a nose has no patches. A word does not lose its whole last letter either, and the tail of a large letter stays off the row under it.
 - A pink slash goes through each word as it is sung. In the show a letter may stretch upwards on a held note, but only where

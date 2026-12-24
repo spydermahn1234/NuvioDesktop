@@ -73,11 +73,8 @@ internal actual object HeroBackdropFramer {
 
     internal fun areModelsLoaded(): Boolean = FramingModels.isLoaded()
 
-    /** fork:lyric-show - what [sample] is a picture of, 0..1 on a square of the returned side; null without the model. */
-    internal fun subject(sample: FramingSample): Pair<FloatArray, Int>? = FramingModels.subject(sample.rgba, sample.width, sample.height)?.let { it to SaliencySize }
-
-    /** fork:lyric-show - where there are people in [sample], 0..1 on a square of the returned side; null without the model. */
-    internal fun people(sample: FramingSample): Pair<FloatArray, Int>? = FramingModels.people(sample.rgba, sample.width, sample.height)?.let { it to PeopleSize }
+    /** fork:lyric-show - how much of each point of [rgba] is somebody in front, 0..1; both sides a multiple of 32. Null without the model. */
+    internal fun matte(rgba: ByteArray, width: Int, height: Int): FloatArray? = FramingModels.matte(rgba, width, height)
 
     /** fork:lyric-show - the faces in [sample] that the model is at least [score] sure of. */
     internal fun facesIn(sample: FramingSample, score: Float): List<HeroBackdropFace> = FramingModels.facesIn(sample.rgba, sample.width, sample.height, score)
@@ -439,27 +436,23 @@ private class FramingModels private constructor(
         }
     }
 
-    /** fork:lyric-show - PP-HumanSeg, loaded when the first artist's picture asks for it; Home's framing never does. */
-    private val people = lazy { runCatching { session(environment, "pphumanseg.onnx") }.onFailure { framingLog.w(it) { "No model for people" } }.getOrNull() }
+    /** fork:lyric-show - MODNet, loaded when the first artist's picture asks for it; Home's framing never does. */
+    private val matting = lazy { runCatching { session(environment, "modnet.onnx") }.onFailure { framingLog.w(it) { "No model for mattes" } }.getOrNull() }
 
-    /** Where there are people, 0..1 on a square of [PeopleSize]; null without the model. */
-    private fun runPeople(rgba: ByteArray, width: Int, height: Int): FloatArray? {
-        val model = people.value ?: return null
-        val size = PeopleSize
-        val rgb = areaResample(rgba, width, height, size, size)
-        val plane = size * size
-        val input = FloatArray(3 * plane) { i -> (rgb[(i % plane) * 3 + i / plane] / 255f - 0.5f) / 0.5f }
-        return OnnxTensor.createTensor(environment, FloatBuffer.wrap(input), longArrayOf(1, 3, size.toLong(), size.toLong())).use { tensor ->
+    private fun runMatte(rgba: ByteArray, width: Int, height: Int): FloatArray? {
+        val model = matting.value ?: return null
+        val plane = width * height
+        val input = FloatArray(3 * plane) { i -> ((rgba[(i % plane) * 4 + i / plane].toInt() and 0xFF) / 255f - 0.5f) / 0.5f }
+        return OnnxTensor.createTensor(environment, FloatBuffer.wrap(input), longArrayOf(1, 3, height.toLong(), width.toLong())).use { tensor ->
             model.run(mapOf(model.inputNames.first() to tensor)).use { result ->
                 val out = (result.get(0) as OnnxTensor).floatBuffer
-                // Two maps: everything else, and people.
-                FloatArray(plane) { out.get(plane + it).coerceIn(0f, 1f) }
+                FloatArray(plane) { out.get(it).coerceIn(0f, 1f) }
             }
         }
     }
 
     fun close() {
-        if (people.isInitialized()) people.value?.let { runCatching { it.close() } }
+        if (matting.isInitialized()) matting.value?.let { runCatching { it.close() } }
         runCatching { saliency.close() }
         runCatching { faces.close() }
     }
@@ -503,26 +496,12 @@ private class FramingModels private constructor(
             }
         }
 
-        fun subject(rgba: ByteArray, width: Int, height: Int): FloatArray? {
+        fun matte(rgba: ByteArray, width: Int, height: Int): FloatArray? {
             sessionLock.lock()
             try {
                 val models = getLocked() ?: return null
                 return try {
-                    models.runSaliency(rgba, width, height)
-                } finally {
-                    lastUsedAtMs = clockMs()
-                }
-            } finally {
-                sessionLock.unlock()
-            }
-        }
-
-        fun people(rgba: ByteArray, width: Int, height: Int): FloatArray? {
-            sessionLock.lock()
-            try {
-                val models = getLocked() ?: return null
-                return try {
-                    models.runPeople(rgba, width, height)
+                    models.runMatte(rgba, width, height)
                 } finally {
                     lastUsedAtMs = clockMs()
                 }
@@ -832,7 +811,6 @@ private object FramingDiskCache {
 }
 
 private const val SaliencySize = 320
-private const val PeopleSize = 192
 private const val ProfileRows = 160
 private const val FaceInputSize = 640
 private val FaceStrides = intArrayOf(8, 16, 32)

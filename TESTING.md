@@ -36,6 +36,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Music > an artist without a story (Jamiroquai): the slashes in the line under the name are pink
 - [ ] Stage, Words, before the singing starts: only the artist stands at the top; the song's name comes there with the first line
 
+## Many more pictures, and a better cut-out (Dec 24)
+
+- [ ] (must) Michael Jackson on the Stage, hold OK: Next picture says how many there are, and it is far more than 4
+- [ ] (must) Next picture shows the next one each time you press OK, and the menu stays open
+- [ ] (must) Go through 10 pictures of an artist: all are of that artist (Not this picture takes a wrong one away)
+- [ ] Two songs by the same artist start with different pictures
+- [ ] (must) Thriller (white suit, tiger), Words: his arm and his leg are there; the Dangerous-style painting has no square holes on the pink page
+- [ ] A long held word grows as a whole, without a step in a letter
+- [ ] An artist with few pictures (Ren) also has more than before
+
 ## The player outside Music (Dec 24)
 
 - [ ] (must) Play a song and go to Home: the old card is gone, a thin pink line at the bottom edge shows how far the song is, and the song's name is under the clock for 6 seconds when a new song starts

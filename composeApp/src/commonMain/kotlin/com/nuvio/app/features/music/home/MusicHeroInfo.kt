@@ -43,6 +43,8 @@ internal data class AudioDbArtist(
     val musicBrainzId: String? = null,
     /** Every fanart photo TheAudioDB has for the artist (up to four), so results can each show a different one. */
     val fanarts: List<String> = listOfNotNull(fanart),
+    /** fork:more-pictures - their other names as TheAudioDB writes them: "Tupac Shakur, Makaveli". */
+    val alternates: String? = null,
 )
 
 internal data class AudioDbRelease(
@@ -170,7 +172,7 @@ internal object MusicHeroInfo {
     suspend fun fanartOf(name: String): List<String> = artist(name)?.musicBrainzId?.let { fanartBackgrounds(it) }.orEmpty()
 
     /** fanart.tv's background photos of the artist, when a key is set (kept per session). */
-    private suspend fun fanartBackgrounds(mbid: String): List<String> = fanartArtist(mbid)?.backgrounds?.take(6).orEmpty()
+    private suspend fun fanartBackgrounds(mbid: String): List<String> = fanartArtist(mbid)?.backgrounds?.take(40).orEmpty()
 
     /** fanart.tv's answer for the artist [mbid] (photos, logos, the records' discs), when a key is set; kept per session. */
     private suspend fun fanartArtist(mbid: String): com.nuvio.app.features.music.library.FanartArtist? {
@@ -402,6 +404,7 @@ internal fun parseAudioDbArtist(body: String, name: String): AudioDbArtist? {
         style = match.text("strStyle"),
         musicBrainzId = match.text("strMusicBrainzID"),
         fanarts = listOf("strArtistFanart", "strArtistFanart2", "strArtistFanart3", "strArtistFanart4").mapNotNull { match.text(it) },
+        alternates = match.text("strArtistAlternate"),
     )
 }
 
