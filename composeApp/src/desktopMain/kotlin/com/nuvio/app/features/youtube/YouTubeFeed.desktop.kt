@@ -548,12 +548,6 @@ internal actual object YouTubeModeStorage {
 
     actual fun saveOpenWindowed(windowed: Boolean) = store.putBoolean(OPEN_WINDOWED_KEY, windowed)
 
-    private const val MINI_PLAYER_ON_BACK_KEY = "mini_player_on_back"
-
-    actual fun loadMiniPlayerOnBack(): Boolean = store.getBoolean(MINI_PLAYER_ON_BACK_KEY) ?: true
-
-    actual fun saveMiniPlayerOnBack(enabled: Boolean) = store.putBoolean(MINI_PLAYER_ON_BACK_KEY, enabled)
-
     private const val THEATER_MODE_KEY = "theater_mode"
 
     actual fun loadTheaterMode(): Boolean = store.getBoolean(THEATER_MODE_KEY) ?: false

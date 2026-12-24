@@ -13,7 +13,6 @@ import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
-import com.nuvio.app.features.home.RandomPlayCollectionPool
 import com.nuvio.app.core.ui.PosterCardStyleRepository
 import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
 import com.nuvio.app.features.library.LibraryRepository
@@ -331,8 +330,6 @@ object ProfileRepository {
         HomeCatalogSettingsRepository.onProfileChanged()
         com.nuvio.app.features.discover.DiscoverRecommendationsRepository.onProfileChanged(profileIndex)
         HomeRepository.clear()
-        RandomPlayCollectionPool.onProfileChanged()
-        com.nuvio.app.features.home.RandomPlayCandidatePool.onProfileChanged()
         MetaScreenSettingsRepository.onProfileChanged()
         ContinueWatchingPreferencesRepository.onProfileChanged()
         EpisodeReleaseNotificationsRepository.onProfileChanged()

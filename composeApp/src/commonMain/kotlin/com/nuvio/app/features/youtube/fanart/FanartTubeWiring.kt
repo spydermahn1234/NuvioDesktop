@@ -2,7 +2,6 @@
 package com.nuvio.app.features.youtube.fanart
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -18,10 +17,7 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.music.MusicRateLimit
 import com.nuvio.app.features.youtubemusic.YouTubeMusicAuth
 import com.nuvio.app.features.player.PlayerLaunch
-import com.nuvio.app.features.youtube.CHANNELS_VIEW
 import com.nuvio.app.features.youtube.CommentsDialog
-import com.nuvio.app.features.youtube.PLAYLISTS_VIEW
-import com.nuvio.app.features.youtube.QUEUE_VIEW
 import com.nuvio.app.features.youtube.SaveToPlaylistDialog
 import com.nuvio.app.features.youtube.WATCH_LATER_PLAYLIST_ID
 import com.nuvio.app.features.youtube.WATCH_QUEUE_NAME
@@ -30,14 +26,10 @@ import com.nuvio.app.features.youtube.YouTubeDeArrow
 import com.nuvio.app.features.youtube.YouTubeFeedKind
 import com.nuvio.app.features.youtube.YouTubeFeedRepository
 import com.nuvio.app.features.youtube.YouTubeFeedState
-import com.nuvio.app.features.youtube.YouTubeOpenChannel
 import com.nuvio.app.features.youtube.YouTubePlayQueue
 import com.nuvio.app.features.youtube.YouTubePlaylist
 import com.nuvio.app.features.youtube.YouTubeSearchHistory
 import com.nuvio.app.features.youtube.YouTubeStreamsAhead
-import com.nuvio.app.features.youtube.YouTubeTabCarryOver
-import com.nuvio.app.features.youtube.YouTubeTabLastPlace
-import com.nuvio.app.features.youtube.YouTubeTabPlace
 import com.nuvio.app.features.youtube.YouTubeTopBarSearch
 import com.nuvio.app.features.youtube.YouTubeUnplayable
 import com.nuvio.app.features.youtube.YouTubeVideo
@@ -103,39 +95,6 @@ internal object TubeWiringRules {
         TubePlace.Find -> listOf(YouTubeFeedKind.Search)
         TubePlace.Channels, TubePlace.Playlists, TubePlace.Queue, is TubePlace.Menu -> emptyList()
     }
-
-    /** [place] as the tab of before names its pages: the mini player's copy of the tab is still that one. */
-    fun oldName(place: TubePlace): String = when (place) {
-        TubePlace.New -> YouTubeFeedKind.Subscriptions.name
-        TubePlace.Later, is TubePlace.Playlist -> YouTubeFeedKind.Playlist.name
-        TubePlace.Channels -> CHANNELS_VIEW
-        is TubePlace.Channel -> YouTubeFeedKind.Channel.name
-        TubePlace.Playlists -> PLAYLISTS_VIEW
-        TubePlace.History -> YouTubeFeedKind.History.name
-        TubePlace.Queue -> QUEUE_VIEW
-        TubePlace.Find -> YouTubeFeedKind.Search.name
-        TubePlace.Front, TubePlace.ForYou, is TubePlace.Menu -> YouTubeFeedKind.Home.name
-    }
-
-    /** The place for a page of the tab of before; null when there is nothing to show there. */
-    fun placeOf(oldName: String, channel: YouTubeOpenChannel?, playlist: YouTubePlaylist?): TubePlace? = when (oldName) {
-        YouTubeFeedKind.Home.name -> TubePlace.ForYou
-        YouTubeFeedKind.Subscriptions.name -> TubePlace.New
-        YouTubeFeedKind.History.name -> TubePlace.History
-        YouTubeFeedKind.Search.name -> TubePlace.Find
-        YouTubeFeedKind.Channel.name -> channel?.let { TubePlace.Channel(it.channelId, it.name, it.avatarUrl) }
-        YouTubeFeedKind.Playlist.name -> playlist?.let { if (it.playlistId == WATCH_LATER_PLAYLIST_ID) TubePlace.Later else TubePlace.Playlist(it) }
-        CHANNELS_VIEW -> TubePlace.Channels
-        PLAYLISTS_VIEW -> TubePlace.Playlists
-        QUEUE_VIEW -> TubePlace.Queue
-        else -> null
-    }
-
-    /** The page the mini player's copy was left on, when that is not where the tab already is. */
-    fun carried(oldName: String, at: TubePlace, channel: YouTubeOpenChannel?, playlist: YouTubePlaylist?): TubePlace? {
-        val to = placeOf(oldName, channel, playlist) ?: return null
-        return to.takeIf { it.key != at.key && !(oldName == YouTubeFeedKind.Home.name && at == TubePlace.Front) }
-    }
 }
 
 /** What outlives the tab leaving the screen, beside the pages' own [FanartTubeMemory]. */
@@ -156,11 +115,9 @@ private const val TITLES_AT_ONCE = 8
 /** How many of each list the front has its community titles looked up for. */
 private const val FRONT_TITLES = 24
 
-/**
- * The YouTube tab in the fan-art look. [opensQueueNext]: it opens a playlist's next video once the player gave up on it.
- */
+/** The YouTube tab in the fan-art look. It opens a playlist's next video once the player gave up on it. */
 @Composable
-internal fun FanartTubeScreen(onPlay: (PlayerLaunch) -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier, opensQueueNext: Boolean = true) {
+internal fun FanartTubeScreen(onPlay: (PlayerLaunch) -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val state = FanartTubeMemory.tab
     val auth by remember {
         YouTubeMusicAuth.ensureLoaded()
@@ -183,25 +140,7 @@ internal fun FanartTubeScreen(onPlay: (PlayerLaunch) -> Unit, onOpenSettings: ()
     val queue by YouTubeWatchQueue.videos.collectAsStateWithLifecycle()
     val searches by YouTubeSearchHistory.recent.collectAsStateWithLifecycle()
 
-    // The mini player's copy of the tab is the one of before. It starts where these pages are (left for it below), and when it
-    // was left on another page, that page opens here.
-    val copy = remember {
-        val copy = YouTubeTabCarryOver.take()
-        copy?.let { TubeWiringRules.carried(it.selectedName, state.under, YouTubeFeedRepository.openChannel.value, YouTubeFeedRepository.openPlaylist.value) }
-            // Its words come along with a search.
-            ?.let { if (it == TubePlace.Find) state.search(YouTubeFeedRepository.searchQuery.value) else state.go(it) }
-        copy
-    }
     val at = state.under
-    val latestAt by rememberUpdatedState(at)
-    DisposableEffect(Unit) {
-        onDispose {
-            // Between two videos of the mini player this tab is up for a moment: how far down the copy was goes back to it.
-            YouTubeTabLastPlace.place = copy?.takeIf { it.selectedName == TubeWiringRules.oldName(latestAt) }
-                ?: YouTubeTabPlace(TubeWiringRules.oldName(latestAt), emptyList(), 0, 0)
-        }
-    }
-
     // Pages fetched under one session are not the other session's.
     var lastSignedIn by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(auth.signedIn) {
@@ -287,7 +226,7 @@ internal fun FanartTubeScreen(onPlay: (PlayerLaunch) -> Unit, onOpenSettings: ()
     // The playlist being played through: its last video ended, so the next one opens.
     val queueNext by YouTubePlayQueue.next.collectAsStateWithLifecycle()
     LaunchedEffect(queueNext) {
-        if (opensQueueNext && queueNext != null) YouTubePlayQueue.takeNext()?.let(actions::open)
+        if (queueNext != null) YouTubePlayQueue.takeNext()?.let(actions::open)
     }
 
     // A channel asked for from the watch page (its name).

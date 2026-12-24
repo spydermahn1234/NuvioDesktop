@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The Old Look, Second Part Removed** - The old page of a title, Random play and the old YouTube tab with its mini player are out of Nuvio. Back from a YouTube video now closes the video and returns to the YouTube tab; a channel's name on the watch page closes the video and opens the channel. A film can still play on in the corner. Play in What to watch now starts from the new page of the title. Not yet tried.
+- **YouTube: Choose Your Channel** - Settings > YouTube account > Channel is there again for an account with more than one channel; only the old tab had it. Not yet tried.
+- **Voice: "Play" on a Title's Page** - It presses Play on the new page too; it did nothing there before. Not yet tried.
+
 - **The Old Look, First Part Removed** - The old Home, Search and Library, and the old pages of a catalog, a folder, a person, a company and the calendar are out of Nuvio: about 21,000 lines. With them went work that nobody saw: the old Home still looked up pictures and facts for its big banner at each start, and an opened catalog loaded all its pages one after the other; it now loads more as you go along. Not yet tried.
 - **Library: Playlists, History and Media Servers** - The new Library now has the rows that only the old one had: your playlists (OK opens the playlist), what you watched, latest first, and the libraries of your media servers. Not yet tried.
 

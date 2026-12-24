@@ -151,7 +151,6 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.heroPeopleLabel
 import com.nuvio.app.features.home.isOffCatalogHeroItem
 import com.nuvio.app.features.playlist.isPlaylistPreview
-import com.nuvio.app.features.home.randomPlayCategoryOrNull
 import com.nuvio.app.features.home.HeroCastMember
 import com.nuvio.app.features.home.HeroBadgePlacement
 import com.nuvio.app.features.home.HeroDiscoveryFact
@@ -4206,7 +4205,7 @@ internal fun desktopHeroLogoSlotHeight(layout: HomeHeroLayout): Dp {
 
 private fun compactHeroMetaParts(item: MetaPreview): List<String> =
     buildList {
-        if (!item.isOffCatalogHeroItem() && !item.isPlaylistPreview() && item.randomPlayCategoryOrNull() == null) {
+        if (!item.isOffCatalogHeroItem() && !item.isPlaylistPreview()) {
             // metadataType, not type: a cloud-library row's own type is the addon's `library`, which
             // would otherwise read as the literal word "Library" where the genres belong.
             add(item.metadataType.replaceFirstChar(Char::uppercase))
@@ -4283,7 +4282,7 @@ private fun desktopHeroGenreParts(
             }
         }
     }
-    if (values.isEmpty() && (item.isOffCatalogHeroItem() || item.isPlaylistPreview() || item.randomPlayCategoryOrNull() != null)) return emptyList()
+    if (values.isEmpty() && (item.isOffCatalogHeroItem() || item.isPlaylistPreview())) return emptyList()
     // metadataType, not type: see [compactHeroMetaParts].
     return values.ifEmpty { listOf(HeroGenrePart(item.metadataType.replaceFirstChar(Char::uppercase))) }
 }

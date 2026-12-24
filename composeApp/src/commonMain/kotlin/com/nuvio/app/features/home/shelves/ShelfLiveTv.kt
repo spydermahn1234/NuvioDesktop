@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
@@ -163,27 +162,6 @@ internal object ShelfLiveRules {
 internal fun shelfLiveClock(epochMs: Long): String {
     val time = java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
     return clockLabel(time.hour * 60 + time.minute)
-}
-
-/** Layers 1 and 2: the time-of-day sky with a glow of the channel's [glow] colour from the right. */
-@Composable
-internal fun ShelfLiveSky(nowMinute: Int, glow: Color, modifier: Modifier = Modifier) {
-    val (top, bottom) = remember(nowMinute) { ShelfLiveRules.sky(nowMinute) }
-    Box(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, bottom)))) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val w = constraints.maxWidth.toFloat()
-            val h = constraints.maxHeight.toFloat()
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.radialGradient(
-                        colors = listOf(glow.copy(alpha = ShelfLiveRules.GLOW_ALPHA), glow.copy(alpha = 0f)),
-                        center = androidx.compose.ui.geometry.Offset(w * 0.72f, h * 0.42f),
-                        radius = (maxOf(w, h) * 0.55f).coerceAtLeast(1f),
-                    ),
-                ),
-            )
-        }
-    }
 }
 
 /**

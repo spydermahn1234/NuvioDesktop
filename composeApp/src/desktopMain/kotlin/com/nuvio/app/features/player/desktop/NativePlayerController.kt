@@ -1838,12 +1838,8 @@ internal class NativePlayerController(
             } else {
                 com.nuvio.app.features.youtube.YouTubeWatchLayout.requestBackToVideo()
             }
-            // fork:youtube-mini-player - the corner player's X, and PiP's move/resize gestures on its box.
-            "miniPlayerClose" -> if (browsePipActive()) {
-                com.nuvio.app.features.player.PlayerBrowsePip.requestClose()
-            } else {
-                com.nuvio.app.features.youtube.YouTubeWatchLayout.requestCloseFromCorner()
-            }
+            // The corner box's X, and PiP's move/resize gestures on it.
+            "miniPlayerClose" -> if (browsePipActive()) com.nuvio.app.features.player.PlayerBrowsePip.requestClose()
             // A second press on the box straight after the first: as its exit button.
             "beginMiniPlayerInteraction" -> if (value.toInt() == 1 && compactDoublePress()) {
                 handlePlayerEvent("miniPlayerClick", 0.0)

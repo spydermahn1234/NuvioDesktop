@@ -4,13 +4,10 @@ package com.nuvio.app.features.youtube.fanart
 import com.nuvio.app.features.youtube.YouTubeChannelTab
 import com.nuvio.app.features.youtube.YouTubeFeedKind
 import com.nuvio.app.features.youtube.YouTubeFeedState
-import com.nuvio.app.features.youtube.YouTubeOpenChannel
-import com.nuvio.app.features.youtube.YouTubePlaylist
 import com.nuvio.app.features.youtube.YouTubeVideo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class FanartTubeWiringTest {
@@ -54,20 +51,5 @@ class FanartTubeWiringTest {
         assertFalse(TubeWiringRules.wantsMore(state.copy(error = "No"), emptyList()))
         assertFalse(TubeWiringRules.wantsMore(state, state.videos))
         assertTrue(TubeWiringRules.feed(state.copy(continuation = null), emptyList()).loaded)
-    }
-
-    @Test
-    fun miniPlayersCopyComesBackOnlyFromAnotherPage() {
-        val channel = YouTubeOpenChannel("UC1", "One", null)
-        val list = YouTubePlaylist("PL1", "Mine", null, null)
-        val later = YouTubePlaylist("WL", "Watch later", null, null)
-        // Left where the tab was: every place finds its own way back.
-        for (place in listOf(TubePlace.Front, TubePlace.New, TubePlace.ForYou, TubePlace.Channels, TubePlace.Playlists, TubePlace.History, TubePlace.Queue, TubePlace.Find, TubePlace.Channel("UC1", "One", "pic"), TubePlace.Playlist(list))) {
-            assertNull(TubeWiringRules.carried(TubeWiringRules.oldName(place), place, channel, list), place.key)
-        }
-        assertNull(TubeWiringRules.carried(TubeWiringRules.oldName(TubePlace.Later), TubePlace.Later, channel, later))
-        assertEquals(TubePlace.Channel("UC1", "One"), TubeWiringRules.carried(YouTubeFeedKind.Channel.name, TubePlace.Front, channel, list))
-        assertEquals(TubePlace.Later, TubeWiringRules.carried(YouTubeFeedKind.Playlist.name, TubePlace.Front, channel, later))
-        assertNull(TubeWiringRules.carried(YouTubeFeedKind.Channel.name, TubePlace.Front, null, null))
     }
 }

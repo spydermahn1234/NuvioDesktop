@@ -82,14 +82,12 @@ import com.nuvio.app.core.i18n.localizedString
 internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
     val runtime = this
     // Compose's own back on desktop: Escape reaching the window (keyboard focus in Compose rather than
-    // the HUD - the YouTube watch page or mini player clicked, or the tab a video was just opened from)
-    // pops the route straight away, past the player's Back. Taken here so it is the player's Back:
-    // the mini player for a YouTube video (Nov 4: Escape sometimes closed one outright), and the
-    // progress flushed before leaving for anything else.
+    // the HUD - the YouTube watch page clicked, or the tab a video was just opened from)
+    // pops the route straight away, past the player's Back. Taken here so it is the player's Back, with the
+    // progress flushed before leaving.
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     @Suppress("DEPRECATION")
     androidx.compose.ui.backhandler.BackHandler(enabled = true) {
-        co.touchlab.kermit.Logger.withTag("YouTubeMiniPlayer").i { "window back in the player: taken as the player's Back" }
         handlePlayerControlsAction(PlayerControlsAction.Back)
     }
     // Tells the post-show what is playing and where its credits are: a film, or the finale of a
@@ -1332,8 +1330,6 @@ private fun PlayerScreenRuntime.handlePlayerControlsAction(action: PlayerControl
             }
             // fork:pip-browse - in the corner box Back belongs to the app around it; the box's X closes it.
             if (PlayerBrowsePip.active.value) return true
-            // fork:youtube-mini-player - a YouTube tab video goes to the corner, the tab around it.
-            if (handleYouTubeMiniPlayerBack()) return true
             // fork:intermission - the HUD's Back (and Escape) during the interval is Back now, never out of the player.
             if (com.nuvio.app.features.preroll.intermission.IntermissionController.covering) {
                 com.nuvio.app.features.preroll.intermission.IntermissionController.backNow()
@@ -1609,15 +1605,9 @@ private fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: D
             val target = value.toLong().coerceIn(0L, durationMs)
             seekBy(target - playbackSnapshot.positionMs.coerceAtLeast(0L))
         }
-        // "stop playback": the player goes. Back would send a YouTube video to the mini player, so a
-        // YouTube video is closed the way the corner box's X closes it.
+        // "stop playback": the player goes.
         "voiceClosePlayer" -> {
-            if (isYouTubeVideoPlayback) {
-                com.nuvio.app.features.youtube.YouTubeWatchLayout.closeFromCorner()
-                PlayerHandoff.coverClose()
-                flushWatchProgress()
-                args.onBack()
-            } else if (com.nuvio.app.features.preroll.intermission.IntermissionController.covering) {
+            if (com.nuvio.app.features.preroll.intermission.IntermissionController.covering) {
                 flushWatchProgress() // fork:intermission - "stop playback" still closes during the interval
                 args.onBack()
             } else {

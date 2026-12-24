@@ -46,7 +46,6 @@ internal object YouTubeWatchLayout {
         val handOver = com.nuvio.app.features.streams.epochMs() - endedAtMs < HAND_OVER_MS
         _available.value = true
         if (!handOver) {
-            _browsing.value = false
             _windowed.value = YouTubeFeedRepository.openWindowed.value
             fullFromPage = false
             madeWindowFullscreen = false
@@ -64,25 +63,7 @@ internal object YouTubeWatchLayout {
     fun end() {
         _available.value = false
         endedAtMs = com.nuvio.app.features.streams.epochMs()
-        if (closing) {
-            // Closed from the corner: the next video opened is no hand-over and opens as a fresh one does.
-            closing = false
-            _browsing.value = false
-            endedAtMs = 0L
-        }
         if (madeWindowFullscreen) onLeftInFullscreen?.invoke()
-    }
-
-    @kotlin.concurrent.Volatile
-    private var closing = false
-
-    /**
-     * fork:youtube-mini-player - the corner box is being closed (its X, or the tab's settings): the box
-     * stays where it is until the player goes, rather than first going back to the full video as
-     * [stopBrowsing] would have it, and [end] then leaves the mini player.
-     */
-    fun closeFromCorner() {
-        if (_browsing.value) closing = true
     }
 
     /** From the page to the video filling the screen; [madeFullscreen]: the window was made fullscreen for it. */
@@ -116,43 +97,18 @@ internal object YouTubeWatchLayout {
     val backToVideo: StateFlow<Int> = _backToVideo.asStateFlow()
 
     fun requestBackToVideo() {
-        if (_browsing.value) {
-            _browsing.value = false
-            return
-        }
         _backToVideo.value += 1
-    }
-
-    private val _browsing = MutableStateFlow(false)
-
-    /**
-     * The mini player: the YouTube tab fills the window around the video, which keeps playing in the
-     * corner box, so the person can search, browse, queue and pick playlists meanwhile. The player route
-     * stays where it is (leaving it would end playback); the tab is drawn inside it ([YouTubeMiniPlayerHost]).
-     * Kept through a hand-over, so the queue's next video carries on in the box.
-     */
-    val browsing: StateFlow<Boolean> = _browsing.asStateFlow()
-
-    /** Back from a YouTube tab video: to the tab, the video carrying on in the corner. */
-    fun startBrowsing() {
-        if (_available.value) _browsing.value = true
-    }
-
-    /** From the tab back to the video, laid out as it was (the page, or filling the window). */
-    fun stopBrowsing() {
-        _browsing.value = false
     }
 
     private val _channelRequest = MutableStateFlow<YouTubeChannelRequest?>(null)
 
-    /** fork:youtube-mini-player - a channel for the tab to open, set by the watch page; taken by the tab. */
+    /** A channel for the YouTube tab to open, set by the watch page; taken by the tab. */
     val channelRequest: StateFlow<YouTubeChannelRequest?> = _channelRequest.asStateFlow()
 
-    /** The watch page's channel name: the tab around the video in the corner, on that channel's page. */
+    /** The watch page's channel name was chosen: the tab opens it once the player has gone. */
     fun openChannel(channelId: String, name: String, avatarUrl: String?) {
         if (!_available.value) return
         _channelRequest.value = YouTubeChannelRequest(channelId, name, avatarUrl)
-        _browsing.value = true
     }
 
     fun consumeChannelRequest(request: YouTubeChannelRequest) {
@@ -182,7 +138,7 @@ internal object YouTubeWatchLayout {
     private var interactionOrigin = 0f to 0f
 
     /**
-     * fork:youtube-mini-player - a drag on the corner player's HUD began, the PiP window's gesture moving
+     * A drag on the corner player's HUD began, the PiP window's gesture moving
      * the box instead of the window: [mode] 1 moves it, 2..9 resize from an edge or corner (PiP's numbering:
      * n, ne, e, se, s, sw, w, nw). [x], [y] are the pointer on screen in dp.
      */
@@ -210,17 +166,8 @@ internal object YouTubeWatchLayout {
         interactionMode = 0
     }
 
-    private val _closeRequests = MutableStateFlow(0)
-
-    /** Bumped by the corner player's X (on the HUD): the layout closes the player, as the tab's X did. */
-    val closeRequests: StateFlow<Int> = _closeRequests.asStateFlow()
-
-    fun requestCloseFromCorner() {
-        if (_browsing.value) _closeRequests.value += 1
-    }
-
     /** The page is on screen around the video (not filling the window). */
-    val pageShown: Boolean get() = _available.value && (_windowed.value || _browsing.value)
+    val pageShown: Boolean get() = _available.value && _windowed.value
 
     /**
      * Shows the cursor the player hid. The player's controls hide it after a while without movement, but
@@ -238,18 +185,6 @@ internal data class YouTubeChannelRequest(val channelId: String, val name: Strin
 
 /** The page's fullscreen button: the video fills the screen until its button or Escape brings the page back. */
 internal expect fun requestYouTubeFullscreen()
-
-/*
- * fork:youtube-mini-player
- *
- * The YouTube tab as the mini player draws it around the video ([YouTubeWatchLayout.browsing]). The app
- * sets it from the player route, which owns what the tab's actions do there (a video picked hands the
- * player over to it; settings close the player first) and keeps the tab's place between videos.
- */
-internal object YouTubeMiniPlayerHost {
-    var page: (@androidx.compose.runtime.Composable (androidx.compose.ui.Modifier) -> Unit)? by
-        androidx.compose.runtime.mutableStateOf(null)
-}
 
 /** The corner player: its width and its distance from the window's right and bottom edges, in dp (16:9). */
 internal data class YouTubeMiniBox(val widthDp: Float = 420f, val rightDp: Float = 24f, val bottomDp: Float = 24f) {

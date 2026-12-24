@@ -78,12 +78,3 @@ internal fun formatYouTubeCount(count: Long): String {
         else -> scaled(1_000_000_000, "B")
     }
 }
-
-/** A card's details line ("1.2M views • 3 years ago") with the likes after the views, before the age. */
-internal fun youTubeDetailsWithLikes(details: String?, likes: Long?): String? {
-    if (likes == null) return details
-    val label = "${formatYouTubeCount(likes)} likes"
-    val parts = details?.split(" • ")?.filter { it.isNotBlank() }.orEmpty()
-    val views = parts.indexOfFirst { it.contains("view", ignoreCase = true) }
-    return (parts.take(views + 1) + label + parts.drop(views + 1)).joinToString(" • ")
-}

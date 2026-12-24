@@ -23,6 +23,17 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Old look removed, part 2 (Dec 24)
+
+- [ ] (must) What to watch: choose a film and press Play: it starts (or the source list opens), and Back does not start it again
+- [ ] (must) A YouTube video: Back closes it and you are in the YouTube tab where you were; no small player stays in the corner
+- [ ] What to watch: choose a series and press Play: the right episode starts
+- [ ] What to watch: a film with Premiere: the pre-show comes first
+- [ ] YouTube playlist: play a video to its end: the next one starts
+- [ ] YouTube watch page: OK on the channel's name opens that channel in the YouTube tab
+- [ ] A film in the corner (the picture in picture button, then Browse): it plays on while you use Nuvio, and its X closes it
+- [ ] Say "play" on a title's page: it plays
+
 ## Old look removed, part 1 (Dec 24)
 
 - [ ] (must) Start Nuvio: Home opens with Continue watching first, as before, and all your rows are there

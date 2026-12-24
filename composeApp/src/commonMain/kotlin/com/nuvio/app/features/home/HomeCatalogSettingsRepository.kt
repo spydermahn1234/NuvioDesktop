@@ -252,12 +252,6 @@ data class HomeCatalogSettingsUiState(
     val adaptiveDockedPickerEnabled: Boolean = true,
     val tvAmbientBackgroundEnabled: Boolean = false,
     val tvTwoRowsEnabled: Boolean = false,
-    val randomPlayEnabled: Boolean = false,
-    val randomPlayIncludeCollections: Boolean = false,
-    val randomPlayCategories: Set<RandomPlayCategory> = RandomPlayCategory.entries.toSet(),
-    val randomPlayGenres: Set<String> = RandomPlayGenres.toSet(),
-    val randomPlayMinimumImdbRating: Float = 0f,
-    val randomPlayAction: RandomPlayAction = RandomPlayAction.Details,
     val items: List<HomeCatalogSettingsItem> = emptyList(),
 ) {
     val signature: String
@@ -330,18 +324,6 @@ data class HomeCatalogSettingsUiState(
             append('|')
             append(tvTwoRowsEnabled)
             append('|')
-            append(randomPlayEnabled)
-            append('|')
-            append(randomPlayIncludeCollections)
-            append('|')
-            append(randomPlayCategories.joinToString())
-            append('|')
-            append(randomPlayGenres.joinToString())
-            append('|')
-            append(randomPlayMinimumImdbRating)
-            append('|')
-            append(randomPlayAction)
-            append('|')
             append(
                 items.joinToString(separator = "|") { item ->
                     "${item.key}:${item.order}:${item.enabled}:${item.heroSourceEnabled}:${item.customTitle}:${item.markerColor}"
@@ -390,12 +372,6 @@ internal data class HomeCatalogSettingsSnapshot(
     val adaptiveHeroHeightMultiplier: Float,
     val heroAmbientBackgroundEnabled: Boolean,
     val tvModeEnabled: Boolean,
-    val randomPlayEnabled: Boolean,
-    val randomPlayIncludeCollections: Boolean,
-    val randomPlayCategories: Set<RandomPlayCategory>,
-    val randomPlayGenres: Set<String>,
-    val randomPlayMinimumImdbRating: Float,
-    val randomPlayAction: RandomPlayAction,
     val preferences: Map<String, HomeCatalogPreference>,
 )
 
@@ -482,30 +458,6 @@ fun homeDisplayModeOf(flags: HomeDisplayModeFlags): HomeDisplayMode = homeDispla
     adaptiveHeroEnabled = flags.adaptiveHeroEnabled,
     tvModeEnabled = flags.tvModeEnabled,
 )
-
-/**
- * Whether the poster hover preview is on for [mode].
- *
- * TV Mode is not a stored preference and never will be: the shelf there is driven by focus
- * rather than the pointer, and a popup card over the backdrop is the wrong shape for it. The
- * other two modes each keep their own switch, which is why switching modes does not carry a
- * choice made for the other one across.
- */
-fun HomeCatalogSettingsUiState.hoverPreviewEnabledFor(
-    mode: HomeDisplayMode = homeShownDisplayModeOf(this),
-): Boolean = when (mode) {
-    HomeDisplayMode.Basic -> hoverPreviewBasicEnabled
-    HomeDisplayMode.Adaptive -> hoverPreviewAdaptiveEnabled
-    HomeDisplayMode.TvMode -> false
-}
-
-/**
- * Whether the hover preview plays the title's trailer in its picture. Basic only: Adaptive's hero already plays the
- * trailer of the row under the pointer, and two videos for one title would fight over the sound.
- */
-fun HomeCatalogSettingsUiState.hoverPreviewTrailerActive(
-    mode: HomeDisplayMode = homeShownDisplayModeOf(this),
-): Boolean = mode == HomeDisplayMode.Basic && hoverPreviewBasicEnabled && hoverPreviewTrailerEnabled
 
 fun homeDisplayModeOf(state: HomeCatalogSettingsUiState): HomeDisplayMode = homeDisplayModeOf(
     adaptiveHeroEnabled = state.adaptiveHeroEnabled,
@@ -610,15 +562,6 @@ private data class StoredHomeCatalogSettingsPayload(
     val adaptiveDockedPickerEnabled: Boolean = true,
     val tvAmbientBackgroundEnabled: Boolean = false,
     val tvTwoRowsEnabled: Boolean = false,
-    val randomPlayEnabled: Boolean = false,
-    val randomPlayIncludeCollections: Boolean = false,
-    val randomPlayCategories: Set<RandomPlayCategory> = RandomPlayCategory.entries.toSet(),
-    val randomPlayGenres: Set<String> = RandomPlayGenres.toSet(),
-    // False in every payload written before the anime genres joined the allow-list; see
-    // [expandLegacyRandomPlayGenres].
-    val randomPlayAnimeGenresMigrated: Boolean = false,
-    val randomPlayMinimumImdbRating: Float = 0f,
-    val randomPlayAction: RandomPlayAction = RandomPlayAction.Details,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
 )
 
@@ -698,12 +641,6 @@ object HomeCatalogSettingsRepository {
     private var adaptiveDockedPickerEnabled = true
     private var tvAmbientBackgroundEnabled = false
     private var tvTwoRowsEnabled = false
-    private var randomPlayEnabled = false
-    private var randomPlayIncludeCollections = false
-    private var randomPlayCategories = RandomPlayCategory.entries.toSet()
-    private var randomPlayGenres = RandomPlayGenres.toSet()
-    private var randomPlayMinimumImdbRating = 0f
-    private var randomPlayAction = RandomPlayAction.Details
 
     fun onProfileChanged() {
         // The outgoing profile's last change lands before anything reloads from the store.
@@ -762,7 +699,6 @@ object HomeCatalogSettingsRepository {
         adaptiveDockedPickerEnabled = true
         tvAmbientBackgroundEnabled = false
         tvTwoRowsEnabled = false
-        resetRandomPlaySettings()
         definitions = emptyList()
         collectionDefinitions = emptyList()
         lastSyncedCatalogKeys = null
@@ -831,7 +767,6 @@ object HomeCatalogSettingsRepository {
         adaptiveDockedPickerEnabled = true
         tvAmbientBackgroundEnabled = false
         tvTwoRowsEnabled = false
-        resetRandomPlaySettings()
         _uiState.value = HomeCatalogSettingsUiState()
     }
 
@@ -937,12 +872,6 @@ object HomeCatalogSettingsRepository {
             adaptiveHeroHeightMultiplier = adaptiveHeroHeightMultiplier,
             heroAmbientBackgroundEnabled = heroAmbientBackgroundEnabled,
             tvModeEnabled = tvModeEnabled,
-            randomPlayEnabled = randomPlayEnabled,
-            randomPlayIncludeCollections = randomPlayIncludeCollections,
-            randomPlayCategories = randomPlayCategories,
-            randomPlayGenres = randomPlayGenres,
-            randomPlayMinimumImdbRating = randomPlayMinimumImdbRating,
-            randomPlayAction = randomPlayAction,
             preferences = preferences.mapValues { (_, value) ->
                 HomeCatalogPreference(
                     customTitle = value.customTitle,
@@ -1621,64 +1550,6 @@ object HomeCatalogSettingsRepository {
         }
     }
 
-    fun setRandomPlayEnabled(enabled: Boolean) {
-        ensureLoaded()
-        if (randomPlayEnabled == enabled) return
-        randomPlayEnabled = enabled
-        publishAndPersistRandomPlay()
-        if (enabled && randomPlayIncludeCollections) RandomPlayCollectionPool.ensureLoaded()
-        if (!enabled) RandomPlayCandidatePool.clear()
-    }
-
-    /**
-     * Widens the Random Play pool from the loaded Home rows to every catalog configured in
-     * Collections. Collection catalogs are only fetched when a folder is opened, so this also
-     * arms [RandomPlayCollectionPool] to keep a first page of each collection source warm.
-     */
-    fun setRandomPlayIncludeCollections(enabled: Boolean) {
-        ensureLoaded()
-        if (randomPlayIncludeCollections == enabled) return
-        randomPlayIncludeCollections = enabled
-        publishAndPersistRandomPlay()
-        if (enabled) RandomPlayCollectionPool.ensureLoaded() else RandomPlayCollectionPool.clear()
-    }
-
-    fun setRandomPlayCategoryEnabled(category: RandomPlayCategory, enabled: Boolean) {
-        ensureLoaded()
-        val next = randomPlayCategories.toMutableSet().apply {
-            if (enabled) add(category) else remove(category)
-        }.toSet()
-        if (next == randomPlayCategories) return
-        randomPlayCategories = next
-        publishAndPersistRandomPlay()
-    }
-
-    fun setRandomPlayGenreEnabled(genre: String, enabled: Boolean) {
-        ensureLoaded()
-        val canonical = RandomPlayGenres.firstOrNull { it.equals(genre, ignoreCase = true) } ?: return
-        val next = randomPlayGenres.toMutableSet().apply {
-            if (enabled) add(canonical) else remove(canonical)
-        }.toSet()
-        if (next == randomPlayGenres) return
-        randomPlayGenres = next
-        publishAndPersistRandomPlay()
-    }
-
-    fun setRandomPlayMinimumImdbRating(rating: Float) {
-        ensureLoaded()
-        val normalized = if (rating.isNaN()) 0f else (rating * 2f).toInt().div(2f).coerceIn(0f, 10f)
-        if (randomPlayMinimumImdbRating == normalized) return
-        randomPlayMinimumImdbRating = normalized
-        publishAndPersistRandomPlay()
-    }
-
-    fun setRandomPlayAction(action: RandomPlayAction) {
-        ensureLoaded()
-        if (randomPlayAction == action) return
-        randomPlayAction = action
-        publishAndPersistRandomPlay()
-    }
-
     fun setMarkerColor(key: String, markerColor: HomeCatalogMarkerColor?) {
         updatePreference(key) { preference ->
             preference.copy(markerColor = markerColor)
@@ -1739,7 +1610,6 @@ object HomeCatalogSettingsRepository {
         adaptiveDockedPickerEnabled = true
         tvAmbientBackgroundEnabled = false
         tvTwoRowsEnabled = false
-        resetRandomPlaySettings()
         preferences.clear()
         normalizePreferences()
         publish()
@@ -1879,28 +1749,12 @@ object HomeCatalogSettingsRepository {
             adaptiveDockedPickerEnabled = parsedPayload.adaptiveDockedPickerEnabled
             tvAmbientBackgroundEnabled = parsedPayload.tvAmbientBackgroundEnabled
             tvTwoRowsEnabled = parsedPayload.tvTwoRowsEnabled
-            // Random Play gave way to What to watch (Nick, Dec 23): a stored "on" is not read, so its row and look-ups never start.
-            randomPlayEnabled = false
-            randomPlayIncludeCollections = parsedPayload.randomPlayIncludeCollections
-            randomPlayCategories = parsedPayload.randomPlayCategories
-            val storedGenres = parsedPayload.randomPlayGenres
-                .mapNotNullTo(linkedSetOf()) { stored ->
-                    RandomPlayGenres.firstOrNull { it.equals(stored, ignoreCase = true) }
-                }
-            randomPlayGenres = if (parsedPayload.randomPlayAnimeGenresMigrated) {
-                storedGenres
-            } else {
-                expandLegacyRandomPlayGenres(storedGenres)
-            }
-            val migratedAnimeGenres = !parsedPayload.randomPlayAnimeGenresMigrated
-            randomPlayMinimumImdbRating = parsedPayload.randomPlayMinimumImdbRating.coerceIn(0f, 10f)
-            randomPlayAction = parsedPayload.randomPlayAction
             heroInfoPrioritySlotMigrations = parsedPayload.heroInfoPrioritySlotMigrations
             val migratedPriority = applyHeroInfoPrioritySlotMigrations()
             normalizeHeroModes()
             preferences = parsedPayload.items.associateBy { it.key }.toMutableMap()
             publish()
-            if (migratedPriority || migratedAnimeGenres) persist()
+            if (migratedPriority) persist()
             return
         }
 
@@ -2077,12 +1931,6 @@ object HomeCatalogSettingsRepository {
             adaptiveDockedPickerEnabled = adaptiveDockedPickerEnabled,
             tvAmbientBackgroundEnabled = tvAmbientBackgroundEnabled,
             tvTwoRowsEnabled = tvTwoRowsEnabled,
-            randomPlayEnabled = randomPlayEnabled,
-            randomPlayIncludeCollections = randomPlayIncludeCollections,
-            randomPlayCategories = randomPlayCategories,
-            randomPlayGenres = randomPlayGenres,
-            randomPlayMinimumImdbRating = randomPlayMinimumImdbRating,
-            randomPlayAction = randomPlayAction,
             items = items,
         )
     }
@@ -2201,15 +2049,6 @@ object HomeCatalogSettingsRepository {
                     tvTwoRowsEnabled = tvTwoRowsEnabled,
                     tvRowDotsAnchor = tvRowDotsAnchor,
                     tvRowTransition = tvRowTransition,
-                    randomPlayEnabled = randomPlayEnabled,
-                    randomPlayIncludeCollections = randomPlayIncludeCollections,
-                    randomPlayCategories = randomPlayCategories,
-                    randomPlayGenres = randomPlayGenres,
-                    // Always true once written: the in-memory set has been through
-                    // [expandLegacyRandomPlayGenres] and must not be expanded a second time.
-                    randomPlayAnimeGenresMigrated = true,
-                    randomPlayMinimumImdbRating = randomPlayMinimumImdbRating,
-                    randomPlayAction = randomPlayAction,
                     items = preferences.values.sortedBy { it.order },
                 )
         // The profile is fixed now, not at write time: a write landing after a profile switch must
@@ -2245,21 +2084,6 @@ object HomeCatalogSettingsRepository {
         publish()
         persist()
         HomeRepository.applyCurrentSettings()
-    }
-
-    private fun publishAndPersistRandomPlay() {
-        publish()
-        persist()
-        HomeRepository.applyCurrentSettings()
-    }
-
-    private fun resetRandomPlaySettings() {
-        randomPlayEnabled = false
-        randomPlayIncludeCollections = false
-        randomPlayCategories = RandomPlayCategory.entries.toSet()
-        randomPlayGenres = RandomPlayGenres.toSet()
-        randomPlayMinimumImdbRating = 0f
-        randomPlayAction = RandomPlayAction.Details
     }
 
     private fun selectedHeroSourceCount(excludingKey: String? = null): Int {

@@ -31,7 +31,6 @@ import com.nuvio.app.features.home.components.continueWatchingDisplayArtworkChai
 import com.nuvio.app.features.home.components.effectiveContinueWatchingStyle
 import com.nuvio.app.features.home.components.landscapeCardTitleOverlay
 import com.nuvio.app.features.home.components.posterCardArtwork
-import com.nuvio.app.features.home.randomPlayCategoryOrNull
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.toMetaPreview
@@ -695,7 +694,6 @@ internal fun prewarmTargets(
  */
 internal fun cardArtwork(item: MetaPreview, display: PrewarmDisplay): List<PrewarmTarget> {
     // Random Play cards draw a collage of their own, not the item's art.
-    if (item.randomPlayCategoryOrNull() != null) return emptyList()
     val landscape = display.cardStyle.catalogLandscapeModeEnabled
     val artwork = posterCardArtwork(
         isLandscapeMode = landscape,

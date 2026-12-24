@@ -1,9 +1,6 @@
 // fork:shelf-home
 package com.nuvio.app.features.home.shelves
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -172,23 +169,6 @@ fun shelfPalette(
 // Not static: the art's colour eases over 600 ms, and only what reads the palette should recompose.
 val LocalShelfPalette = compositionLocalOf {
     shelfPalette(ShelfThemeMode.Dark, accent = Color(0xFFFFD700), onAccent = Color.Black)
-}
-
-@Composable
-fun ProvideShelfPalette(
-    mode: ShelfThemeMode,
-    /** fork:shelf-home v3 - the colour taken from the focused art (ShelfAccent.kt); Dark only, Paper keeps its own. */
-    artAccent: Color? = null,
-    content: @Composable () -> Unit,
-) {
-    val colors = MaterialTheme.nuvio.colors
-    val base = shelfPalette(mode, colors.accent, colors.onAccent, colors.textPrimary, colors.textMuted)
-    val palette = if (artAccent != null && mode == ShelfThemeMode.Dark) {
-        base.copy(accent = artAccent, accentInk = artAccent, ring = artAccent)
-    } else {
-        base
-    }
-    CompositionLocalProvider(LocalShelfPalette provides palette, content = content)
 }
 
 /** The shelf home's look, per profile, in the `nuvio_shelf_home` store under "theme". Dark by default. */

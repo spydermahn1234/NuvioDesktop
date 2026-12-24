@@ -38,21 +38,6 @@ internal fun parseIsoDate(iso: String): DateComponents? {
     return DateComponents(y, m, d).takeIf { m in 1..12 && d in 1..31 }
 }
 
-/** [iso] written in [format]; the ISO text itself when it is not a date. */
-internal fun formatYouTubeWatchDate(iso: String, format: YouTubeDateFormat): String {
-    val date = parseIsoDate(iso) ?: return iso
-    val dd = date.day.toString().padStart(2, '0')
-    val mm = date.month.toString().padStart(2, '0')
-    val month = MONTHS[date.month - 1]
-    return when (format) {
-        YouTubeDateFormat.DayMonthYear -> "${date.day} $month ${date.year}"
-        YouTubeDateFormat.MonthDayYear -> "$month ${date.day}, ${date.year}"
-        YouTubeDateFormat.Iso -> date.isoDate()
-        YouTubeDateFormat.DayMonthYearNumeric -> "$dd/$mm/${date.year}"
-        YouTubeDateFormat.MonthDayYearNumeric -> "$mm/$dd/${date.year}"
-    }
-}
-
 /**
  * The day a History page heading stands for, as an ISO date, or null when it is not one. YouTube (asked
  * in English) names the last two days, then the weekday for the rest of the week, then "Oct 12", with

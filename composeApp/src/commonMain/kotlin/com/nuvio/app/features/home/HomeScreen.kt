@@ -2590,7 +2590,6 @@ private fun MetaPreview.needsHomeHeroMetadataEnrichment(): Boolean =
  */
 private fun MetaPreview.needsHeroTextEnrichment(): Boolean =
     type != COLLECTION_HERO_TYPE &&
-        randomPlayCategoryOrNull() == null &&
         (genres.isEmpty() || description.isNullOrBlank())
 
 /**

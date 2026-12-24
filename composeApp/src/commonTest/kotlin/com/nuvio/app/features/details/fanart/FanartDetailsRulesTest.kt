@@ -84,4 +84,15 @@ class FanartDetailsRulesTest {
         assertEquals("none, OK takes it off Trakt", FanartDetailsRules.ratingFact(8, 0, false, "Trakt"))
         assertEquals("none", FanartDetailsRules.ratingFact(null, 0, false, "Trakt"))
     }
+
+    /** Opened to play by What to watch: a series' first record has no episodes yet, and must not be played as it is. */
+    @Test
+    fun aSeriesWaitsForItsEpisodeBeforeItIsPlayed() {
+        kotlin.test.assertTrue(FanartDetailsRules.canPlayNow("movie", hasEpisodes = false, hasNext = false))
+        for (type in listOf("series", "tv", "anime", "Series ")) kotlin.test.assertFalse(FanartDetailsRules.canPlayNow(type, hasEpisodes = false, hasNext = false), type)
+        // Nothing of it is out yet: its page is all there is.
+        kotlin.test.assertFalse(FanartDetailsRules.canPlayNow("series", hasEpisodes = true, hasNext = false))
+        kotlin.test.assertTrue(FanartDetailsRules.canPlayNow("series", hasEpisodes = true, hasNext = true))
+        kotlin.test.assertFalse(FanartDetailsRules.canPlayNow("movie", hasEpisodes = true, hasNext = false))
+    }
 }

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.fanart
 
+import com.nuvio.app.features.voice.VoiceScreenTargets
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -211,6 +213,8 @@ internal fun FanartDetailsScreen(
     modifier: Modifier = Modifier,
     onCompany: ((MetaCompany, String) -> Unit)? = null,
     onBadge: ((HeroDiscoveryFact) -> Unit)? = null,
+    playNow: Boolean = false,
+    onPlayedNow: () -> Unit = {},
 ) {
     val data = rememberShelfDetailsData(type, id)
     val shelf = rememberShelfDetailsActions(data, onPlay, onPlayRandomEpisode)
@@ -314,6 +318,25 @@ internal fun FanartDetailsScreen(
         error = data.error,
     )
     actions.now = DetailWiring.Now(type, id, data, shelf, collection, like, trailers.map { it.second }, facts, onOpenMeta, onCompany, onBadge, start, ai.isRecapReady, today, extras)
+
+    // Opened to play (What to watch, the phone): Play is pressed once the title is known. A series waits for its episode.
+    var playedNow by remember(type, id) { mutableStateOf(false) }
+    val canPlay = meta != null && FanartDetailsRules.canPlayNow(meta.type, data.hasEpisodes, data.seriesAction != null)
+    LaunchedEffect(playNow, canPlay) {
+        if (!playNow || playedNow || !canPlay) return@LaunchedEffect
+        playedNow = true
+        onPlayedNow()
+        // Not act(Play): that would forget a premiere just asked for in What to watch.
+        shelf.playPrimary()
+    }
+    // fork:voice-control - "play" on this page.
+    if (meta != null) {
+        DisposableEffect(type, id) {
+            val press: () -> Unit = { actions.act(FanartAction.Play) }
+            VoiceScreenTargets.detailsPlay = press
+            onDispose { if (VoiceScreenTargets.detailsPlay === press) VoiceScreenTargets.detailsPlay = null }
+        }
+    }
 
     val picker by StreamPickerController.request.collectAsStateWithLifecycle()
     val playlist by PlaylistAddController.target.collectAsStateWithLifecycle()

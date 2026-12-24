@@ -148,25 +148,6 @@ internal fun MetaDetails.resolveSeriesActionVideo(action: SeriesPrimaryAction?):
     )
 }
 
-/** Episode row to reveal on details: next/resumable primary action first, latest played second. */
-internal fun MetaDetails.preferredSeriesEpisode(
-    action: SeriesPrimaryAction?,
-    entries: List<WatchProgressEntry>,
-): MetaVideo? {
-    resolveSeriesActionVideo(action)?.let { return it }
-    return entries.asSequence()
-        .filter { entry -> entry.parentMetaId == id }
-        .sortedByDescending { entry -> entry.lastUpdatedEpochMs }
-        .mapNotNull { entry ->
-            resolveSeriesPositionVideo(
-                seasonNumber = entry.seasonNumber,
-                episodeNumber = entry.episodeNumber,
-                videoId = entry.videoId,
-            )
-        }
-        .firstOrNull()
-}
-
 private fun MetaDetails.resolveSeriesPositionVideo(
     seasonNumber: Int?,
     episodeNumber: Int?,

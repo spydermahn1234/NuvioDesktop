@@ -1643,29 +1643,6 @@ private fun MainAppContent(
             val entry = currentBackStackEntry ?: return@LaunchedEffect
             PerfTelemetry.markScreen(perfScreenName(entry, selectedTab, searchOverlayActive))
         }
-        // fork:youtube-mini-player - diagnostics: what took a YouTube video's player off screen. Nov 4 one
-        // closed on Escape with neither Back nor the route's own pop logged and mpv not at its end, so
-        // the listener (called inside whatever popped it) records the caller.
-        DisposableEffect(navController) {
-            var onYouTubePlayer = false
-            val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
-                val nowPlayer = destination.hasRoute<PlayerRoute>()
-                // available is still set here: the player's end() comes with its dispose, after this.
-                if (onYouTubePlayer && !nowPlayer && com.nuvio.app.features.youtube.YouTubeWatchLayout.available.value) {
-                    val caller = Throwable().stackTraceToString().lineSequence()
-                        .map { it.trim().removePrefix("at ") }
-                        .filter { it.startsWith("com.nuvio") && "OnDestinationChangedListener" !in it }
-                        .drop(1).take(10).joinToString(" < ")
-                    co.touchlab.kermit.Logger.withTag("YouTubeMiniPlayer").i {
-                        "player route left (browsing=${com.nuvio.app.features.youtube.YouTubeWatchLayout.browsing.value} " +
-                            "windowed=${com.nuvio.app.features.youtube.YouTubeWatchLayout.windowed.value}) from: $caller"
-                    }
-                }
-                onYouTubePlayer = nowPlayer
-            }
-            navController.addOnDestinationChangedListener(listener)
-            onDispose { navController.removeOnDestinationChangedListener(listener) }
-        }
         LaunchedEffect(navController, selectedTab, rootTabBackStack, searchOverlayActive) {
             DesktopNavigationGestureBridge.backRequests.collect { source ->
                 // fork:auditorium - Back during a film's closing hall finishes it (back to Details, as its end does).
@@ -1677,25 +1654,6 @@ private fun MainAppContent(
                 }
                 // A poster's long-press sheet closes first, rather than the page behind it going back.
                 if (PosterZoomOverlayCoordinator.requestClose()) return@collect
-                // fork:youtube-mini-player - over the tab the mini player draws, Back steps back inside the
-                // tab and never closes the video (the box's X does). From a YouTube tab video's page, Back
-                // goes to the mini player, as the player's own Back does (handleYouTubeMiniPlayerBack).
-                if (navController.currentDestination?.hasRoute<PlayerRoute>() == true) {
-                    val youTubeLayout = com.nuvio.app.features.youtube.YouTubeWatchLayout
-                    if (youTubeLayout.available.value && youTubeLayout.browsing.value) {
-                        com.nuvio.app.core.ui.TabBackInterceptor.handle()
-                        return@collect
-                    }
-                    if (
-                        source == DesktopBackRequestSource.Keyboard &&
-                        youTubeLayout.available.value &&
-                        com.nuvio.app.features.youtube.YouTubeFeedRepository.miniPlayerOnBack.value &&
-                        com.nuvio.app.features.youtube.YouTubeMiniPlayerHost.page != null
-                    ) {
-                        youTubeLayout.startBrowsing()
-                        return@collect
-                    }
-                }
                 if (
                     StreamPickerController.isOpen &&
                     navController.currentDestination?.hasRoute<PlayerRoute>() != true
@@ -2564,13 +2522,18 @@ private fun MainAppContent(
             }
         }
 
+        // A channel chosen on the YouTube watch page (its name): the player goes, and the YouTube tab opens it.
+        val youTubeChannelAsked by com.nuvio.app.features.youtube.YouTubeWatchLayout.channelRequest.collectAsStateWithLifecycle()
+        LaunchedEffect(youTubeChannelAsked) {
+            if (youTubeChannelAsked != null && selectedTab != AppScreenTab.YouTube) selectedTab = AppScreenTab.YouTube
+        }
+
         // fork:phone-remote - a YouTube video sent from the phone's share menu opens in the player, replacing one already open.
         LaunchedEffect(navController) {
             com.nuvio.app.features.remote.RemotePlayerHub.youTubeOpens.collectLatest { request ->
                 val launch = com.nuvio.app.features.youtube.youTubeRemoteLaunch(request) ?: return@collectLatest
                 if (navController.currentDestination?.hasRoute<PlayerRoute>() == true) {
                     PlayerHandoff.holdShield()
-                    com.nuvio.app.features.youtube.YouTubeWatchLayout.stopBrowsing()
                     ResumePromptRepository.markPlayerExitedNormally()
                     navController.popBackStack()
                     withTimeoutOrNull(PLAYLIST_HANDOFF_DISPOSE_TIMEOUT_MS) {
@@ -3662,9 +3625,6 @@ private fun MainAppContent(
                     com.nuvio.app.features.music.LocalMusicBarInset provides
                         (if (musicPageTakesInset) musicBarInset else 0.dp), // fork:music
                 ) {
-                // fork:youtube-mini-player - where the tab the mini player draws was left, kept from one
-                // video's player to the next (each player route has its own saved state, gone with it).
-                val youTubeMiniStateHolder = rememberSaveableStateHolder()
                 NavHost(
                     navController = navController,
                     startDestination = TabsRoute,
@@ -3731,11 +3691,8 @@ private fun MainAppContent(
                 )
                 composable<DetailRoute> { backStackEntry ->
                     val route = backStackEntry.toRoute<DetailRoute>()
-                    val randomPlayAutoPlayConsumed =
+                    val autoPlayConsumed =
                         backStackEntry.savedStateHandle.get<Boolean>(DETAIL_AUTO_PLAY_CONSUMED_KEY) == true
-                    val directorRole = stringResource(Res.string.person_role_director)
-                    val writerRole = stringResource(Res.string.person_role_writer)
-                    val creatorRole = stringResource(Res.string.person_role_creator)
                     val onBackFromDetail = rememberGuardedPopBackStack(
                         navController = navController,
                         backStackEntry = backStackEntry,
@@ -3749,7 +3706,7 @@ private fun MainAppContent(
                         MetaDetailsScreen(
                         type = route.type,
                         id = route.id,
-                        autoPlayOnLoad = route.autoPlay && !randomPlayAutoPlayConsumed,
+                        autoPlayOnLoad = route.autoPlay && !autoPlayConsumed,
                         onAutoPlayOnLoadConsumed = {
                             // The typed route remains autoPlay=true for the lifetime of this entry.
                             // Persist consumption on the entry before navigating so returning from
@@ -3758,15 +3715,7 @@ private fun MainAppContent(
                         },
                         onBack = onBackFromDetail,
                         onPlay = onPlay,
-                        onPlayAlternate = onPlayAlternate,
                         onPlayRandomEpisode = onPlayRandomEpisode,
-                        onPlayTrailer = { trailerLaunch ->
-                            if (playerSettingsUiState.externalPlayerEnabled) {
-                                coroutineScope.launch { openExternalPlayback(trailerLaunch) }
-                            } else {
-                                navController.navigateToPlayer(trailerLaunch)
-                            }
-                        },
                         onOpenMeta = { preview ->
                             coroutineScope.launch {
                                 val resolvedId = detailRouteIdFor(preview)
@@ -3777,42 +3726,6 @@ private fun MainAppContent(
                                         id = resolvedId,
                                     ),
                                 )
-                            }
-                        },
-                        onCastClick = { person, avatarTransitionKey ->
-                            val role = person.role
-                            val isDirector = role != null &&
-                                (role.equals("Director", ignoreCase = true) || role.equals(directorRole, ignoreCase = true))
-                            val isWriter = role != null &&
-                                (role.equals("Writer", ignoreCase = true) || role.equals(writerRole, ignoreCase = true))
-                            val isCreator = role != null &&
-                                (role.equals("Creator", ignoreCase = true) || role.equals(creatorRole, ignoreCase = true))
-                            val isProducer = role.equals("Producer", ignoreCase = true)
-                            fun open(tmdbId: Int) {
-                                navController.navigateIfResumed(
-                                    PersonDetailRoute(
-                                        personId = tmdbId,
-                                        personName = person.name,
-                                        personPhoto = person.photo,
-                                        castAvatarTransitionKey = avatarTransitionKey,
-                                        preferCrew = isDirector || isWriter || isCreator || isProducer,
-                                    ),
-                                )
-                            }
-                            val tmdbId = person.tmdbId
-                            if (tmdbId != null && tmdbId > 0) {
-                                open(tmdbId)
-                            } else {
-                                // Crew named by an addon without TMDB ids: find them by name.
-                                coroutineScope.launch {
-                                    val department = when {
-                                        isDirector -> "Directing"
-                                        isWriter || isCreator -> "Writing"
-                                        isProducer -> "Production"
-                                        else -> "Acting"
-                                    }
-                                    TmdbService.findPersonId(person.name, department)?.let(::open)
-                                }
                             }
                         },
                         onCompanyClick = { company, entityKind ->
@@ -3829,8 +3742,6 @@ private fun MainAppContent(
                             }
                         },
                         onBadgeClick = { fact -> onHeroBadgeClick(fact, route.type) },
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        animatedVisibilityScope = this,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -4023,14 +3934,6 @@ private fun MainAppContent(
                         navController = navController,
                         backStackEntry = backStackEntry,
                         beforePop = {
-                            // fork:youtube-mini-player - which path closed a YouTube video (Nov 4: Escape
-                            // sometimes closed it instead of going to the mini player).
-                            if (launch.parentMetaType == com.nuvio.app.features.youtube.YOUTUBE_META_TYPE) {
-                                val caller = Throwable().stackTraceToString().lineSequence()
-                                    .filter { "com.nuvio" in it && "rememberGuardedPopBackStack" !in it }
-                                    .drop(1).take(6).joinToString(" < ") { it.trim().removePrefix("at ") }
-                                co.touchlab.kermit.Logger.withTag("YouTubeMiniPlayer").i { "player closed from: $caller" }
-                            }
                             lastPlayerExitBackMark = TimeSource.Monotonic.markNow()
                             ResumePromptRepository.markPlayerExitedNormally()
                             PlayerLaunchStore.remove(route.launchId)
@@ -4039,55 +3942,6 @@ private fun MainAppContent(
                             }
                         },
                     )
-                    // fork:youtube-mini-player - the YouTube tab the player draws around the video while it
-                    // plays on in its corner box (YouTubeWatchLayout.browsing). A video picked there hands this
-                    // player over to it, behind the same shield as a playlist moving on, and opens it in full;
-                    // the tab's settings button closes the player first (a route pushed over it would end it).
-                    if (launch.parentMetaType == com.nuvio.app.features.youtube.YOUTUBE_META_TYPE) {
-                        val latestOnBackFromPlayer by rememberUpdatedState(onBackFromPlayer)
-                        val miniPlayerPage: @Composable (Modifier) -> Unit = remember(route.launchId) {
-                            { pageModifier ->
-                                youTubeMiniStateHolder.SaveableStateProvider("youtube-mini-player") {
-                                    com.nuvio.app.features.youtube.YouTubeTabScreen(
-                                        onPlay = { next ->
-                                            if (navController.currentBackStackEntry?.id == backStackEntry.id) {
-                                                // The shield first: from the corner box it covers only the video.
-                                                PlayerHandoff.holdShield()
-                                                com.nuvio.app.features.youtube.YouTubeWatchLayout.stopBrowsing()
-                                                lastPlayerExitBackMark = TimeSource.Monotonic.markNow()
-                                                ResumePromptRepository.markPlayerExitedNormally()
-                                                PlayerLaunchStore.remove(route.launchId)
-                                                navController.popBackStack()
-                                                coroutineScope.launch {
-                                                    withTimeoutOrNull(PLAYLIST_HANDOFF_DISPOSE_TIMEOUT_MS) {
-                                                        PlayerHandoff.activeRoutes.first { it == 0 }
-                                                    }
-                                                    navController.navigateToPlayer(next)
-                                                }
-                                            }
-                                        },
-                                        onOpenSettings = {
-                                            com.nuvio.app.features.youtube.YouTubeWatchLayout.closeFromCorner()
-                                            latestOnBackFromPlayer()
-                                            requestedSettingsPageName = "YouTubeAccount"
-                                            handleRootTabClick(AppScreenTab.Settings)
-                                        },
-                                        modifier = pageModifier,
-                                        // The tab back on screen once this player goes opens it, not this one.
-                                        opensQueueNext = false,
-                                    )
-                                }
-                            }
-                        }
-                        DisposableEffect(miniPlayerPage) {
-                            com.nuvio.app.features.youtube.YouTubeMiniPlayerHost.page = miniPlayerPage
-                            onDispose {
-                                if (com.nuvio.app.features.youtube.YouTubeMiniPlayerHost.page === miniPlayerPage) {
-                                    com.nuvio.app.features.youtube.YouTubeMiniPlayerHost.page = null
-                                }
-                            }
-                        }
-                    }
                     // fork:preroll - the pre-show owns the screen until it finishes (module hook, no re-indent).
                     // fork:pip-browse - not again for the player coming back from the corner box.
                     if (!reattachingHostedPlayer && !openInBox && !com.nuvio.app.features.preroll.prerollGateCleared(route.launchId.toString(), launch)) {
@@ -6990,7 +6844,6 @@ private fun AppTabHost(
                     onPlay = onPlayYouTube,
                     onOpenSettings = onYouTubeSettingsClick,
                     modifier = Modifier.fillMaxSize(),
-                    topChromePadding = topChromePadding,
                 )
             }
         }

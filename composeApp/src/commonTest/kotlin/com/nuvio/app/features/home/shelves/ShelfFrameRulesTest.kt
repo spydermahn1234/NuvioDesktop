@@ -113,25 +113,6 @@ class ShelfFrameRulesTest {
     }
 
     @Test
-    fun bandIsClearAtTheTopAndDarkFromTheRow() {
-        val stops = ShelfBand.stops(0.4f)
-        assertEquals(0f to 0f, stops.first())
-        assertEquals(ShelfBand.DARK, stops.first { it.first >= 0.4f - 0.001f }.second, 0.001f)
-        assertEquals(1f to ShelfBand.DARK, stops.last())
-        // Only ever gets darker going down.
-        assertTrue(stops.zipWithNext().all { (a, b) -> b.first >= a.first && b.second >= a.second })
-    }
-
-    @Test
-    fun easedRampHasNoJumps() {
-        val stops = ShelfBand.eased(from = 0.82f, to = 0f, end = 0.55f)
-        assertEquals(0f to 0.82f, stops.first())
-        assertEquals(1f to 0f, stops.last())
-        // Many small steps, never a big one.
-        assertTrue(stops.zipWithNext().all { (a, b) -> kotlin.math.abs(b.second - a.second) < 0.06f })
-    }
-
-    @Test
     fun theTitleBlockIsOneLineOfCapitals() {
         assertEquals(
             "S1 E2 · MOUNTAINS · 16M LEFT · FINISH BY 20:39",

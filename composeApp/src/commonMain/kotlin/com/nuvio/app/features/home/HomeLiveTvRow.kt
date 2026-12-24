@@ -270,3 +270,28 @@ object HomeLiveTvRow {
         return IptvPlaybackRequests.play(playlist, channel, zapList = zapList)
     }
 }
+
+/**
+ * Home's rows are ordered from [HomeCatalogSettingsItem]s; the Live TV favourites are no catalog, so their row gets an item
+ * here that is not kept with the add-ons' ones.
+ */
+internal fun buildEnabledHomeItems(
+    settingsItems: List<HomeCatalogSettingsItem>,
+    effectiveSections: List<HomeCatalogSection>,
+): List<HomeCatalogSettingsItem> = buildList {
+    // fork:home-live-tv - the Live TV favourites row leads, when there is one (HomeLiveTvRow).
+    effectiveSections.firstOrNull { it.key == LIVE_TV_HOME_SECTION_KEY }
+        ?.takeIf { it.items.isNotEmpty() }
+        ?.let { section ->
+            add(
+                HomeCatalogSettingsItem(
+                    key = section.key,
+                    defaultTitle = section.title,
+                    addonName = section.addonName,
+                    heroSourceEnabled = false,
+                    order = Int.MIN_VALUE,
+                ),
+            )
+        }
+    addAll(settingsItems.filter { it.enabled && it.key != LIVE_TV_HOME_SECTION_KEY })
+}

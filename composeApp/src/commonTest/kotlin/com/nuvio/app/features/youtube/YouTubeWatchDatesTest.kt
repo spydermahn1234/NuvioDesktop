@@ -24,15 +24,6 @@ class YouTubeWatchDatesTest {
     }
 
     @Test
-    fun formatsWriteTheDayAsChosen() {
-        assertEquals("3 Nov 2026", formatYouTubeWatchDate("2026-11-03", YouTubeDateFormat.DayMonthYear))
-        assertEquals("Nov 3, 2026", formatYouTubeWatchDate("2026-11-03", YouTubeDateFormat.MonthDayYear))
-        assertEquals("2026-11-03", formatYouTubeWatchDate("2026-11-03", YouTubeDateFormat.Iso))
-        assertEquals("03/11/2026", formatYouTubeWatchDate("2026-11-03", YouTubeDateFormat.DayMonthYearNumeric))
-        assertEquals("11/03/2026", formatYouTubeWatchDate("2026-11-03", YouTubeDateFormat.MonthDayYearNumeric))
-    }
-
-    @Test
     fun civilDaysRoundTrip() {
         for (date in listOf(DateComponents(1970, 1, 1), DateComponents(2024, 2, 29), DateComponents(2026, 11, 3))) {
             assertEquals(date, civilFromDays(daysFromCivil(date)))

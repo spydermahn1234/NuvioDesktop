@@ -56,6 +56,15 @@ internal data class DetailPersonPage(val key: String, val born: String? = null, 
 internal data class DetailScore(val value: String, val from: String)
 
 internal object FanartDetailsRules {
+    private val seriesTypes = setOf("series", "show", "tv", "tvshow", "anime")
+
+    /**
+     * Whether Play can be pressed for the user, on a page that was opened to play: a film as soon as it is known. A series
+     * is known before its episodes are, and then only its own id could be played: it waits for the episode to go on with.
+     */
+    fun canPlayNow(type: String, hasEpisodes: Boolean, hasNext: Boolean): Boolean =
+        hasNext || !hasEpisodes && type.trim().lowercase() !in seriesTypes
+
     /** Where the page can go for a title: a place with nothing in it is left out, and Seasons where there is only one. */
     fun places(seasons: Int, cast: Int, collection: Int, like: Int, trailers: Int, facts: Int, comments: Int = 0): List<DetailPlace> = buildList {
         if (seasons > 1) add(DetailPlace.Seasons)

@@ -1,20 +1,12 @@
 // fork:shelf-home text-tone
 package com.nuvio.app.features.home.shelves
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import coil3.Image
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import kotlinx.coroutines.CancellationException
@@ -185,38 +177,5 @@ internal object ShelfBackdropGrids {
         }
         if (grid != null) grids[url] = grid else failed += url
         return grid
-    }
-}
-
-/** The ink for type in [areas] (one each), eased; [light] when [enabled] is off or the picture is unknown. */
-@Composable
-internal fun rememberShelfTextInks(
-    imageUrl: String?,
-    enabled: Boolean,
-    light: Color,
-    viewWidth: Float,
-    viewHeight: Float,
-    areas: List<ShelfToneArea>,
-): List<State<Color>> {
-    val context = LocalPlatformContext.current
-    var tones by remember { mutableStateOf(List(areas.size) { ShelfTone.Light }) }
-    LaunchedEffect(imageUrl, enabled, viewWidth, viewHeight) {
-        if (!enabled || imageUrl.isNullOrBlank()) {
-            tones = List(areas.size) { ShelfTone.Light }
-            return@LaunchedEffect
-        }
-        // The previous tones stay until the new picture is read, so the type never flashes between pictures.
-        val grid = ShelfBackdropGrids.cached(imageUrl) ?: ShelfBackdropGrids.load(context, imageUrl)
-        val before = tones
-        tones = areas.mapIndexed { i, area ->
-            ShelfToneRules.tone(grid?.let { ShelfToneRules.level(it, area, viewWidth, viewHeight) }, before.getOrElse(i) { ShelfTone.Light })
-        }
-    }
-    return areas.indices.map { i ->
-        animateColorAsState(
-            targetValue = ShelfToneRules.ink(tones.getOrElse(i) { ShelfTone.Light }, light),
-            animationSpec = tween(ShelfToneRules.FADE_MS),
-            label = "shelfTextInk$i",
-        )
     }
 }

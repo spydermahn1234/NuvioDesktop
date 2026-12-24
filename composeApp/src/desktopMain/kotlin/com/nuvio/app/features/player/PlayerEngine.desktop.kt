@@ -236,7 +236,7 @@ private fun NativePlayerSurface(
         if (com.nuvio.app.features.youtube.YouTubeWatchLayout.pageShown ||
             com.nuvio.app.features.player.PlayerBrowsePip.active.value
         ) {
-            // fork:youtube-watch-page - the video sits in a box on the page (or the mini player's corner):
+            // fork:youtube-watch-page - the video sits in a box on the page:
             // the page stays in sight and only the box is dark, the surface being black until a frame
             // comes. A hand-over's shield goes once the page has had a frame to draw.
             DesktopPlayerLaunchShield.hideAfter()
@@ -307,9 +307,7 @@ private fun NativePlayerSurface(
             DesktopPlayerLaunchShield.hideAfter()
         }
         host.onResized = { controller.layoutToHost() }
-        DesktopPlayerLaunchShield.activeVideoHost = host
         onDispose {
-            if (DesktopPlayerLaunchShield.activeVideoHost === host) DesktopPlayerLaunchShield.activeVideoHost = null
             host.onResized = null
             host.onDisplayableChanged = null
             host.onFirstPaint = null
@@ -1328,20 +1326,17 @@ private fun NativePlayerSurface(
     val youTubePageWindowed by com.nuvio.app.features.youtube.YouTubeWatchLayout.windowed.collectAsState()
     val youTubePageAvailable by com.nuvio.app.features.youtube.YouTubeWatchLayout.available.collectAsState()
     val youTubeTheater by com.nuvio.app.features.youtube.YouTubeFeedRepository.theaterMode.collectAsState()
-    // fork:youtube-mini-player - the tab drawn around the video in its corner box: the HUD shows nothing there either.
-    val youTubeBrowsing by com.nuvio.app.features.youtube.YouTubeWatchLayout.browsing.collectAsState()
     // fork:pip-browse - the corner box over the app wears the same controls as YouTube's corner player.
     val browsePip by com.nuvio.app.features.player.PlayerBrowsePip.active.collectAsState()
     val browsePipAvailable by com.nuvio.app.features.player.PlayerBrowsePip.hostedPlayerAvailable.collectAsState()
-    LaunchedEffect(controller, playerControlsState, postShowBoxed, intermissionBoxed, youTubeMiniPlayer, youTubePageWindowed, youTubePageAvailable, youTubeTheater, youTubeBrowsing, browsePip, browsePipAvailable) {
+    LaunchedEffect(controller, playerControlsState, postShowBoxed, intermissionBoxed, youTubeMiniPlayer, youTubePageWindowed, youTubePageAvailable, youTubeTheater, browsePip, browsePipAvailable) {
         controller.pipBrowseAvailable = browsePipAvailable && !browsePip
         controller.pipBrowseBox = browsePip
-        val youTubeBrowse = youTubePageAvailable && youTubeBrowsing
-        val youTubePage = ((youTubePageAvailable && youTubePageWindowed) || youTubeBrowse) &&
+        val youTubePage = youTubePageAvailable && youTubePageWindowed &&
             !browsePip && !playerControlsState.pictureInPictureActive
         controller.watchPage = youTubePage
-        controller.miniPlayer = (youTubeMiniPlayer && youTubePage) || youTubeBrowse || browsePip
-        controller.miniPlayerClosable = youTubeBrowse || browsePip
+        controller.miniPlayer = (youTubeMiniPlayer && youTubePage) || browsePip
+        controller.miniPlayerClosable = browsePip
         controller.updateControls(
             if (youTubePage && !youTubeTheater && !postShowBoxed) {
                 // The watch page shows the comments and related videos beside the video, larger than

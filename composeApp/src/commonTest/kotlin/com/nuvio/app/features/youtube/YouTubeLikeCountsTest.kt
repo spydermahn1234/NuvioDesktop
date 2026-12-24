@@ -19,14 +19,6 @@ class YouTubeLikeCountsTest {
     }
 
     @Test
-    fun likesGoBetweenViewsAndAge() {
-        assertEquals("1.2M views • 13K likes • 3 years ago", youTubeDetailsWithLikes("1.2M views • 3 years ago", 13_000))
-        assertEquals("13K likes • 3 years ago", youTubeDetailsWithLikes("3 years ago", 13_000))
-        assertEquals("999 likes", youTubeDetailsWithLikes(null, 999))
-        assertEquals("1.2M views • 3 years ago", youTubeDetailsWithLikes("1.2M views • 3 years ago", null))
-    }
-
-    @Test
     fun likeCountIsReadFromTheAnswer() {
         assertEquals(1234L, parseYouTubeLikeCount("""{"id":"abc","likes":1234,"dislikes":5,"viewCount":9}"""))
         assertEquals(null, parseYouTubeLikeCount("""{"id":"abc"}"""))

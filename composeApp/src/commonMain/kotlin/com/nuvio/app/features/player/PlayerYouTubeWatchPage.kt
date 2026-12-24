@@ -4,7 +4,6 @@ import com.nuvio.app.core.ui.requestFocusLogged
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,8 +36,6 @@ import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.PlaylistAddCheck
@@ -71,7 +68,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
@@ -95,7 +91,6 @@ import com.nuvio.app.features.youtube.YouTubeFastStreamState
 import com.nuvio.app.core.ui.middleClickAutoscroll
 import com.nuvio.app.features.youtube.YouTubeFeedRepository
 import com.nuvio.app.features.youtube.YouTubeLikeCounts
-import com.nuvio.app.features.youtube.YouTubeMiniPlayerHost
 import com.nuvio.app.features.youtube.YouTubePlaylistOption
 import com.nuvio.app.features.youtube.YouTubeVideo
 import com.nuvio.app.features.youtube.YouTubeVideoDetails
@@ -136,7 +131,6 @@ import kotlin.math.roundToInt
 private val TWO_COLUMN_MIN_WIDTH = 1000.dp
 private val SIDE_COLUMN_WIDTH = 428.dp
 
-
 /** Theater: how much of the full-window video stays in view above the title once scrolled down to it. */
 private val THEATER_PEEK = 120.dp
 
@@ -151,16 +145,14 @@ private val DEFAULT_VIDEO_CLEARANCE = 150.dp
 @Composable
 internal fun PlayerScreenRuntime.YouTubeWatchFrame(player: @Composable (Modifier) -> Unit) {
     val windowed by YouTubeWatchLayout.windowed.collectAsState()
-    // fork:youtube-mini-player - the tab around the video in its corner (YouTubeWatchLayout.browsing).
-    val browsing by YouTubeWatchLayout.browsing.collectAsState()
     // fork:pip-browse - nor in the corner box over the app: the video just fills the box.
     val inBrowsePipBox by PlayerBrowsePip.active.collectAsState()
-    val pageShown = (windowed || browsing) && !pictureInPictureActive && !inBrowsePipBox
+    val pageShown = windowed && !pictureInPictureActive && !inBrowsePipBox
     var frameOrigin by remember { mutableStateOf(Offset.Zero) }
     var videoBox by remember { mutableStateOf<Rect?>(null) }
     val mini by YouTubeWatchLayout.mini.collectAsState()
-    val inCorner = pageShown && (mini || browsing)
-    // fork:youtube-mini-player - moved and resized from the HUD, with PiP's gestures (YouTubeWatchLayout.miniBox).
+    val inCorner = pageShown && mini
+    // Moved and resized from the HUD, with PiP's gestures (YouTubeWatchLayout.miniBox).
     val miniBoxState by YouTubeWatchLayout.miniBox.collectAsState()
     val density = LocalDensity.current
     BoxWithConstraints(
@@ -179,26 +171,10 @@ internal fun PlayerScreenRuntime.YouTubeWatchFrame(player: @Composable (Modifier
             },
     ) {
         // Always called, and first: the player below keeps its place whether or not the page shows.
-        YouTubeWatchPage(shown = pageShown && !browsing, onVideoBox = { videoBox = it })
-        YouTubeMiniPlayerBrowsePage(shown = pageShown && browsing)
+        YouTubeWatchPage(shown = pageShown, onVideoBox = { videoBox = it })
         YouTubeWatchLayout.miniFrameDp = maxWidth.value to maxHeight.value
         // A window made smaller since keeps the box inside it.
         val miniBox = com.nuvio.app.features.youtube.clampMiniBox(miniBoxState, maxWidth.value, maxHeight.value)
-        // The HUD's X over the box (the tab's corner player only): closing it stops the video, and the
-        // tab it was over stays. The box stays in its corner until then, not going back to the full
-        // video on its way out.
-        val closeRequests by YouTubeWatchLayout.closeRequests.collectAsState()
-        var handledClose by remember { mutableStateOf(closeRequests) }
-        LaunchedEffect(closeRequests) {
-            if (closeRequests == handledClose) return@LaunchedEffect
-            handledClose = closeRequests
-            if (!browsing) return@LaunchedEffect
-            YouTubeWatchLayout.closeFromCorner()
-            // A still over the swap: the player going and the tab under it coming on screen.
-            PlayerHandoff.coverClose()
-            flushWatchProgress()
-            args.onBack()
-        }
         val box = videoBox
         player(
             when {
@@ -360,20 +336,6 @@ private fun VideoBox(maxHeight: Dp, placeholder: String?, onVideoBox: (Rect) -> 
     }
 }
 
-/**
- * fork:youtube-mini-player - the YouTube tab filling the window while the video plays on in its corner
- * box: what the app put in [YouTubeMiniPlayerHost]. Called always, like the watch page, so the player
- * after it keeps its place in the composition.
- */
-@Composable
-private fun YouTubeMiniPlayerBrowsePage(shown: Boolean) {
-    if (!shown) return
-    val page = YouTubeMiniPlayerHost.page ?: return
-    // The bar's keys and the mouse's back button step back inside the tab (TabBackInterceptor); with
-    // nothing to step back to they leave the tab where it is, as the video is still playing.
-    page(Modifier.fillMaxSize())
-}
-
 /** Under the video: title, channel and actions, description, then the comments. */
 @Composable
 private fun PlayerScreenRuntime.WatchDetails(comments: YouTubeWatchComments, modifier: Modifier) {
@@ -405,7 +367,7 @@ private fun PlayerScreenRuntime.WatchDetails(comments: YouTubeWatchComments, mod
 
 /** The channel (with Subscribe) on the left; the actions as icons on the right, named on hover. */
 @Composable
-private fun WatchActions(current: YouTubeVideo, details: YouTubeVideoDetails?, signedIn: Boolean) {
+private fun PlayerScreenRuntime.WatchActions(current: YouTubeVideo, details: YouTubeVideoDetails?, signedIn: Boolean) {
     val scope = rememberCoroutineScope()
     // A line under the actions when YouTube refused one (toasts would be drawn under the video); what
     // went through shows in the button's own colour.
@@ -434,7 +396,7 @@ private fun WatchActions(current: YouTubeVideo, details: YouTubeVideoDetails?, s
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChannelBlock(current, details, signedIn, onFailed = ::failed, modifier = Modifier.weight(1f))
+            ChannelBlock(onLeave = { flushWatchProgress(); args.onBack() }, current, details, signedIn, onFailed = ::failed, modifier = Modifier.weight(1f))
             if (signedIn) {
                 WatchIconButton(Icons.Rounded.ThumbUp, if (liked) "Remove like" else "Like", on = liked, badge = likes?.let(::formatYouTubeCount)) {
                     scope.launch {
@@ -495,6 +457,7 @@ private fun WatchActions(current: YouTubeVideo, details: YouTubeVideoDetails?, s
 /** The uploader: picture, name and subscribers, and Subscribe. */
 @Composable
 private fun ChannelBlock(
+    onLeave: () -> Unit,
     current: YouTubeVideo,
     details: YouTubeVideoDetails?,
     signedIn: Boolean,
@@ -503,11 +466,13 @@ private fun ChannelBlock(
 ) {
     val scope = rememberCoroutineScope()
     var subscribed by remember(current.channelId, details?.subscribed) { mutableStateOf(details?.subscribed) }
-    // The picture and name open the channel's page: the tab around the video, which goes to its corner
-    // (fork:youtube-mini-player). Only where the mini player can show the tab.
+    // The picture and name open the channel's page in the YouTube tab; the video ends.
     val channelId = current.channelId
-    val openChannel: (() -> Unit)? = if (channelId != null && YouTubeMiniPlayerHost.page != null) {
-        { YouTubeWatchLayout.openChannel(channelId, current.channel.orEmpty(), details?.channelAvatarUrl) }
+    val openChannel: (() -> Unit)? = if (channelId != null) {
+        {
+            YouTubeWatchLayout.openChannel(channelId, current.channel.orEmpty(), details?.channelAvatarUrl)
+            onLeave()
+        }
     } else {
         null
     }

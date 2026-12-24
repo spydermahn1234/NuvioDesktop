@@ -71,9 +71,21 @@ version and drop upstream's change to them.** Upstream fixes under the hood (pla
   `CatalogScreen.kt`, `FolderDetailScreen.kt`, `PersonDetailScreen.kt`, `TmdbEntityBrowseScreen.kt` and `CalendarScreen.kt`; most
   of `DiscoverBrowserRow.kt`, `BrowseFilterBar.kt`, `LibraryScreen.kt`, `HomeContinueWatchingSection.kt`, `ShelfHome.kt` (its
   hand-off to a title's page stays); the Random play cards on Home.
-- Still there, in order of work: the title page (`MetaDetailsScreen.kt` and the Shelf one), the source pickers, Live TV's list and
-  stages, What to watch, Music, Settings, dialogs and menus, the top bar and sidebar. The old title page stays until local
-  library titles and random play have a new one; `YouTubeTabClassic` until the mini player has one.
+- Gone, Dec 24, second part (Nick: no local files, no random play, no YouTube mini player): the old title page and the Shelf one
+  (`MetaDetailsScreen.kt` only opens `FanartDetailsScreen`; `details/components/` but `DetailActionButtons.kt`, `DetailMetaInfo.kt` and the
+  rating dialog; `EpisodeSearch.kt`, `SeasonViewMode*.kt`, `CastViewStorage*.kt`, `CastSharedTransition.kt`, `MetaDetailsStatusLine*.kt`;
+  `home/shelves/` `ShelfDetailsScreen.kt`, `ShelfDetailsBand.kt`, `ShelfDetailsMotion.kt`, `ShelfDetailsRules.kt`, `ShelfStoryLegibility.kt`,
+  `ShelfLogoStripView.kt`, `ShelfPosterRow.kt`, `ShelfPaperLogos*.kt`; `ShelfDetailsData.kt` stays, the new page is built on it);
+  Random play (`home/RandomPlay*.kt`, `RandomPlayPosterCollage.kt`, its settings; the page `SettingsPage.RandomPlay` is What to watch's and stays);
+  the poster's hover card (`HomePosterHoverPreview.kt`, `HomePosterHoverTrailerSurface*.kt`); the YouTube tab with the grid
+  (`YouTubeTabClassic`, `YouTubeGridFocus.kt`) and YouTube's mini player (`YouTubeWatchLayout.browsing`, `YouTubeMiniPlayerHost`,
+  `miniPlayerOnBack`). **Kept on purpose:** the corner box of a playing film (`PlayerBrowsePip`), which has the same controls in
+  `controls.js`, and the watch page's own corner while it is scrolled (`YouTubeWatchLayout.mini`).
+- New with it: `playNow` on `FanartDetailsScreen` (What to watch's Play and the phone's open a title's page to play it;
+  `FanartDetailsRules.canPlayNow`), voice "play" on that page, the Channel row in `YouTubeAccountSettingsPage.kt` (`YouTubeChannelChoice`).
+- The local library's own code stays under the hood: downloads, media servers and the source pick are built on it.
+- Still there, in order of work: Live TV's list and stages, the source pickers, What to watch, Music, Settings, dialogs and
+  menus, the top bar and sidebar.
 - How it is done: take out the look's switch, then only what became unused by that. What was unused before stays.
 - New with it: `home/fanart/FanartLibraryMore.kt` (`rememberLibraryMore`: playlists, history and media servers as rows of the
   Library), `FanartPageRules.libraryWith`, `FanartRules.isPlaylist`.

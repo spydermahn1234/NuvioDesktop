@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -140,6 +141,7 @@ private fun YouTubeTabSwitch(isTablet: Boolean) {
         onCheckedChange = YouTubeFeedRepository::setTabEnabled,
     )
     if (enabled == true) {
+        YouTubeChannelChoice(isTablet)
         val openWindowed by remember { YouTubeFeedRepository.openWindowed }.collectAsState()
         SettingsDropdownChoiceRow(
             title = "Open videos",
@@ -150,17 +152,6 @@ private fun YouTubeTabSwitch(isTablet: Boolean) {
             isTablet = isTablet,
             modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("youtube-open-videos")),
             onSelected = YouTubeFeedRepository::setOpenWindowed,
-        )
-        // fork:youtube-mini-player
-        val miniPlayer by remember { YouTubeFeedRepository.miniPlayerOnBack }.collectAsState()
-        SettingsSwitchRow(
-            title = "Mini player",
-            description = "Back from a video returns to the tab with the video still playing in a small box in the corner, " +
-                "so you can search, browse and queue meanwhile. Click the box to go back to the video; its X stops it.",
-            checked = miniPlayer,
-            isTablet = isTablet,
-            modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("youtube-mini-player")),
-            onCheckedChange = YouTubeFeedRepository::setMiniPlayerOnBack,
         )
         // fork:youtube-languages
         val allLanguages by remember { YouTubeFeedRepository.allLanguages }.collectAsState()
@@ -242,3 +233,26 @@ private fun YouTubeHistoryRows(isTablet: Boolean) {
         )
     }
 }
+
+/** An account with more than one channel: whose feeds the YouTube tab shows. The page asks for this when none is chosen yet. */
+@Composable
+private fun YouTubeChannelChoice(isTablet: Boolean) {
+    val channel by YouTubeFeedRepository.channel.collectAsState()
+    val signedIn = YouTubeMusicAuth.isSignedIn
+    LaunchedEffect(signedIn, channel.resolved) {
+        if (signedIn && !channel.resolved) YouTubeFeedRepository.loadChannels()
+    }
+    if (!signedIn || channel.channels.size < 2) return
+    SettingsDropdownChoiceRow(
+        title = "Channel",
+        description = if (channel.needsChoice) "This account has more than one channel. Choose the one to watch as." else "The channel you watch as: its feeds, playlists and history.",
+        // An empty value is the account's own profile, which has no page id; nothing is marked until one is chosen.
+        options = channel.channels.map { SettingsChoiceOption(it.pageId.orEmpty(), it.name) },
+        selectedValue = if (channel.needsChoice) NO_CHANNEL else channel.pageId.orEmpty(),
+        isTablet = isTablet,
+        modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("youtube-channel")),
+        onSelected = { YouTubeFeedRepository.selectChannel(it.ifEmpty { null }) },
+    )
+}
+
+private const val NO_CHANNEL = "none"

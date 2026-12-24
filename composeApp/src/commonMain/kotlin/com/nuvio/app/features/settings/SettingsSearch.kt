@@ -2494,6 +2494,17 @@ private fun settingsSearchEntries(
         )
         addRow(
             page = SettingsPage.YouTubeAccount,
+            key = "youtube-channel",
+            title = "Channel",
+            description = "The channel you watch YouTube as, when the account has more than one",
+            pageLabel = youTubePage,
+            section = youTubePage,
+            category = generalCategory,
+            icon = Icons.Rounded.Link,
+            anchor = SettingsScrollAnchor.searchKey("youtube-channel"),
+        )
+        addRow(
+            page = SettingsPage.YouTubeAccount,
             key = "youtube-open-videos",
             title = "Open videos",
             description = "YouTube videos open windowed (a watch page with related videos and comments) or full screen",
@@ -2502,17 +2513,6 @@ private fun settingsSearchEntries(
             category = generalCategory,
             icon = Icons.Rounded.Link,
             anchor = SettingsScrollAnchor.searchKey("youtube-open-videos"),
-        )
-        addRow(
-            page = SettingsPage.YouTubeAccount,
-            key = "youtube-mini-player",
-            title = "Mini player",
-            description = "Back from a YouTube video keeps it playing in a corner box while you browse the YouTube tab",
-            pageLabel = youTubePage,
-            section = youTubePage,
-            category = generalCategory,
-            icon = Icons.Rounded.Link,
-            anchor = SettingsScrollAnchor.searchKey("youtube-mini-player"),
         )
         addRow(
             page = SettingsPage.YouTubeAccount,

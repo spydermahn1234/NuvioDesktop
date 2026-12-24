@@ -229,9 +229,6 @@ internal expect object YouTubeModeStorage {
     fun loadOpenWindowed(): Boolean
     fun saveOpenWindowed(windowed: Boolean)
 
-    /** fork:youtube-mini-player - Back from a video goes to the tab, the video playing on in the corner. */
-    fun loadMiniPlayerOnBack(): Boolean
-    fun saveMiniPlayerOnBack(enabled: Boolean)
 
     fun loadTheaterMode(): Boolean
     fun saveTheaterMode(theater: Boolean)
@@ -416,21 +413,6 @@ object YouTubeFeedRepository {
     fun setOpenWindowed(windowed: Boolean) {
         _openWindowed.value = windowed
         YouTubeModeStorage.saveOpenWindowed(windowed)
-    }
-
-    private val _miniPlayerOnBack by lazy { MutableStateFlow(YouTubeModeStorage.loadMiniPlayerOnBack()) }
-
-    /**
-     * fork:youtube-mini-player - Settings > YouTube account > Mini player: Back from a YouTube tab video
-     * returns to the tab with the video playing on in a corner box (YouTubeWatchLayout.browsing) rather
-     * than closing it.
-     */
-    val miniPlayerOnBack: StateFlow<Boolean>
-        get() = _miniPlayerOnBack.asStateFlow()
-
-    fun setMiniPlayerOnBack(enabled: Boolean) {
-        _miniPlayerOnBack.value = enabled
-        YouTubeModeStorage.saveMiniPlayerOnBack(enabled)
     }
 
     private val _allLanguages by lazy { MutableStateFlow(YouTubeModeStorage.loadAllLanguages()) }
@@ -975,7 +957,6 @@ object YouTubeFeedRepository {
     /** Forgets every feed, for a sign-in or sign-out: the old pages belong to the other session. */
     fun clear() {
         feedGeneration++
-        YouTubeTabLastPlace.place = null
         _feeds.value = YouTubeFeedKind.entries.associateWith { YouTubeFeedState() }
         _channel.value = YouTubeChannelState()
         _subscribedChannels.value = YouTubeChannelListState()
