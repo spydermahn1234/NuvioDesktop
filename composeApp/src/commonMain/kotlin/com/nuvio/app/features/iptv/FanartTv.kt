@@ -1,5 +1,10 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.remote.RemotePlace
+import com.nuvio.app.features.remote.RemotePadScreen
+import com.nuvio.app.features.remote.RemotePadRules
+import com.nuvio.app.features.remote.RemotePadMirror
+import com.nuvio.app.features.remote.RemotePadDo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -552,6 +557,46 @@ internal fun FanartTv(
         }
     })
     LaunchedEffect(phone) { if (phone != null) RemoteLiveTv.publish(remoteOwner, phone) { onPhone.value(it) } else RemoteLiveTv.clear(remoteOwner) }
+
+    // ---- The phone's pad (RemotePad). ----
+    fun onNow(ch: IptvMergedChannel?): String? = ch?.let { slotsOf(it).let { s -> s.getOrNull(FanartTvRules.slotAt(s, now)) }?.entry?.title }
+    val padScreen = if (covered || group == null) null else {
+        val groupNames = groups.map { it.name }
+        val names = inGroup.map(::nameOf)
+        when (place) {
+            FanartTvPlace.Groups -> RemotePadScreen(
+                place = RemotePlace.LiveTv.wire, heading = "Live TV", row = "Groups", title = group.name, facts = if (group.does == null) "${inGroup.size} channels" else "",
+                up = RemotePadRules.beside(groupNames, groupIndex, -1, wraps = true), down = RemotePadRules.beside(groupNames, groupIndex, 1, wraps = true),
+                right = "Channels".takeIf { group.does == null && inGroup.isNotEmpty() }, art = (art as? FanartTvArt.Picture)?.url, index = groupIndex, count = groups.size,
+            )
+            FanartTvPlace.Page -> RemotePadScreen(
+                place = RemotePlace.LiveTv.wire, heading = "Live TV", row = shownChannel?.let(::nameOf).orEmpty(), title = slot?.entry?.title.orEmpty(),
+                art = (art as? FanartTvArt.Picture)?.url, key = pageActions.getOrNull(actionIndex)?.label ?: "OK",
+            )
+            else -> RemotePadScreen(
+                place = RemotePlace.LiveTv.wire, heading = "Live TV", row = group.name,
+                // What is on is the title, and the channel is where: as the TV's own list says it.
+                title = (if (place == FanartTvPlace.Guide) slot?.entry?.title else onNow(channel)) ?: channel?.let(::nameOf).orEmpty(),
+                facts = channel?.let(::nameOf).orEmpty(),
+                up = RemotePadRules.beside(names, index, -1, wraps = true), down = RemotePadRules.beside(names, index, 1, wraps = true),
+                left = if (place == FanartTvPlace.Guide) "Earlier" else "Groups", right = if (place == FanartTvPlace.Guide) "Later" else "Guide",
+                art = (art as? FanartTvArt.Picture)?.url, index = index, count = inGroup.size,
+                key = if (place == FanartTvPlace.Guide && slot?.holds(now) == false) "Open" else "Watch",
+            )
+        }
+    }
+    RemotePadMirror(padScreen) { asked ->
+        wake()
+        when (asked) {
+            RemotePadDo.Up -> arrows(0, -1, false)
+            RemotePadDo.Down -> arrows(0, 1, false)
+            RemotePadDo.Left -> arrows(-1, 0, false)
+            RemotePadDo.Right -> arrows(1, 0, false)
+            RemotePadDo.Ok, RemotePadDo.Go -> enter()
+            RemotePadDo.Hold -> if (place == FanartTvPlace.Channels || place == FanartTvPlace.Guide) openPage()
+            RemotePadDo.Wake -> Unit
+        }
+    }
 
     // ---- Drawing. ----
     @Composable

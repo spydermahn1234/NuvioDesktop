@@ -1,5 +1,9 @@
 package com.nuvio.app.features.details.fanart
 
+import com.nuvio.app.features.remote.RemotePadScreen
+import com.nuvio.app.features.remote.RemotePadRules
+import com.nuvio.app.features.remote.RemotePadMirror
+import com.nuvio.app.features.remote.RemotePadDo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
@@ -412,6 +416,46 @@ internal fun FanartDetails(
                 val to = places.indexOf(under) + dx
                 if (to < 0) leave() else places.getOrNull(to)?.let(::goTo)
             }
+        }
+    }
+
+    // ---- The phone's pad (RemotePad). ----
+    val pad = if (covered || under == null) null else {
+        val base = RemotePadScreen(place = "title", heading = model.page?.title.orEmpty(), art = (picture ?: model.art)?.url)
+        val names = lines.map { it.title }
+        val beside = places.indexOf(under)
+        when {
+            menuOpen -> base.copy(
+                row = "Menu", title = menu.getOrNull(menuIndex)?.title.orEmpty(), facts = menu.getOrNull(menuIndex)?.fact.orEmpty(), key = "OK", left = "Close",
+                up = RemotePadRules.beside(menu.map { it.title }, menuIndex, -1, wraps = true), down = RemotePadRules.beside(menu.map { it.title }, menuIndex, 1, wraps = true),
+            )
+            under == DetailPlace.Page -> model.actions.map { it.second }.let { said ->
+                val at = FanartRules.wrap(state.action, said.size)
+                base.copy(
+                    title = model.page?.title.orEmpty(), heading = "", facts = RemotePadRules.facts(model.page?.facts.orEmpty()), down = home?.label,
+                    left = RemotePadRules.beside(said, at, -1, wraps = true), right = RemotePadRules.beside(said, at, 1, wraps = true), key = said.getOrNull(at) ?: "OK",
+                )
+            }
+            else -> base.copy(
+                row = if (under == DetailPlace.Episodes) open?.line?.title ?: under.label else if (under == DetailPlace.Person) state.person?.name.orEmpty() else under.label,
+                title = line?.let { l -> l.number?.let { "$it ${l.title}" } ?: l.title }.orEmpty(),
+                facts = RemotePadRules.facts(listOfNotNull(line?.fact) + line?.facts.orEmpty()), index = index, count = lines.size,
+                up = if (reading) null else RemotePadRules.beside(names, index, -1, wraps = true), down = if (reading) null else RemotePadRules.beside(names, index, 1, wraps = true),
+                left = places.getOrNull(beside - 1)?.label ?: "Back", right = if (beside < 0) null else places.getOrNull(beside + 1)?.label,
+                key = if (under == DetailPlace.Episodes || under == DetailPlace.Trailers) "Play" else "Open",
+            )
+        }
+    }
+    RemotePadMirror(pad) { asked ->
+        wake()
+        when (asked) {
+            RemotePadDo.Up -> arrows(0, -1, false)
+            RemotePadDo.Down -> arrows(0, 1, false)
+            RemotePadDo.Left -> arrows(-1, 0, false)
+            RemotePadDo.Right -> arrows(1, 0, false)
+            RemotePadDo.Ok, RemotePadDo.Go -> enter()
+            RemotePadDo.Hold -> hold()
+            RemotePadDo.Wake -> Unit
         }
     }
 

@@ -2,6 +2,7 @@ package com.nuvio.app.features.input
 
 import com.nuvio.app.features.player.AppShortcutAction
 import com.nuvio.app.features.player.AppShortcutsRepository
+import com.nuvio.app.features.player.NO_KEY
 import com.nuvio.app.features.player.PlayerShortcutsRepository
 import java.awt.Component
 import java.awt.KeyboardFocusManager
@@ -116,5 +117,5 @@ internal object GamepadKeyInjector {
             PlayerShortcutsRepository.keyCode(action)
         }
         GamepadTarget.Unbound -> null
-    }
+    }?.takeIf { it != NO_KEY }
 }

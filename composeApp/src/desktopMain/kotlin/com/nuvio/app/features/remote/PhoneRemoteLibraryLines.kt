@@ -571,6 +571,20 @@ internal object PhoneRemoteLibraryLines {
     /** A shelf key goes back to the PC as it was, so it is never shortened like a display text. */
     private fun key(value: String?): String = value?.takeIf { it.isNotEmpty() && it.length <= 400 }?.let(PhoneRemoteProtocol::encode) ?: "-"
 
+    /**
+     * fork:phone-remote pad: `PAD <0|1> <places>` and, with 1, `<place> <heading> <row> <title> <facts> <up> <down> <left> <right>
+     * <art> <index> <count> <key>`; `-` for a name that is not there. Mirrored by `PadLines` in Brain's remote.
+     */
+    fun padLine(screen: RemotePadScreen?, places: Collection<RemotePlace>): String {
+        val has = places.joinToString(",") { it.wire }.ifEmpty { "-" }
+        if (screen == null) return "PAD 0 $has"
+        return listOf(
+            "PAD", "1", has, text(screen.place), text(screen.heading), text(screen.row), text(screen.title), text(screen.facts),
+            text(screen.up), text(screen.down), text(screen.left), text(screen.right), url(screen.art),
+            screen.index.toString(), screen.count.toString(), text(screen.key),
+        ).joinToString(" ")
+    }
+
     // --- fork:phone-remote menus: the long-press sheet (see PhoneRemoteActions). ---
 
     /** What the phone should reload after a menu action changed something. */

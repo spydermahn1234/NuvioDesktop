@@ -50,6 +50,8 @@ internal object FanartRules {
     const val LIBRARY_KEY = "fanart:library"
     private val seriesTypes = setOf("series", "tv", "show")
     private val filmForms = setOf("movie", "film")
+    /** The rows of what was started and what is next: they stand before all others. */
+    val LEAD = setOf<ShelfSource>(ShelfSource.ContinueWatching, ShelfSource.UpNext, ShelfSource.Upcoming, ShelfSource.Evening)
 
     fun settings(theme: String?, view: String?, brightness: String?, accent: String? = null): FanartSettings = FanartSettings(
         light = theme == "light",
@@ -98,11 +100,10 @@ internal object FanartRules {
      */
     fun rows(model: ShelfHomeModel, kind: FanartKind, hasLibrary: Boolean, keep: String? = null, tab: String = ShelfHomeRules.HOME_TAB, cardsFor: (Shelf) -> List<ShelfCard>): List<Shelf> {
         val home = model.tab(tab)?.shelves.orEmpty()
-        val lead = setOf<ShelfSource>(ShelfSource.ContinueWatching, ShelfSource.UpNext, ShelfSource.Upcoming, ShelfSource.Evening)
         // Continue watching first (Nick, Dec 22), ahead of the evening's own row.
-        val first = home.filter { it.source in lead }.sortedBy { if (it.source == ShelfSource.Evening) 1 else 0 }
+        val first = home.filter { it.source in LEAD }.sortedBy { if (it.source == ShelfSource.Evening) 1 else 0 }
         val library = if (hasLibrary) listOf(Shelf(LIBRARY_KEY, "Library", ShelfSource.Catalog(LIBRARY_KEY))) else emptyList()
-        val rest = home.filterNot { it.source in lead }
+        val rest = home.filterNot { it.source in LEAD }
         val folders = model.tabs.filter { it.kind == ShelfTabKind.Collection }.flatMap { it.shelves }
         return (first + library + rest + folders).distinctBy { it.key }.filter { it.key == keep || cardsOf(kind, cardsFor(it)).isNotEmpty() }
     }

@@ -98,6 +98,8 @@ internal interface PhoneRemoteListener {
     fun onFlip() = Unit
     /** fork:phone-remote shelf-home: a tap on the phone's mirror of the shelf home. */
     fun onShelfHome(action: com.nuvio.app.features.remote.RemoteShelfHomeAction) = Unit
+    fun onPad(what: RemotePadDo) = Unit // fork:phone-remote pad
+    fun onGo(place: RemotePlace) = Unit
     /** A long press on the phone: answer with a MENU line (PhoneRemoteActions). */
     fun onMenu(target: RemoteMenuTarget, reply: (String) -> Unit) = Unit
     /** A row of that menu: answer with DONE, PLAYLISTS or RECAP lines. */
@@ -243,6 +245,15 @@ internal class PhoneRemoteServer(
     /** fork:your-year: the story's current slide, as the phone shows it (PhoneRemoteLibraryLines.yearLine). */
     fun publishYear(line: String) {
         lastYear = line
+        clients.forEach { session -> if (session.subscribed) session.trySend(line) }
+    }
+
+    @Volatile
+    private var lastPad: String? = null
+
+    /** fork:phone-remote pad: what the TV has in focus (PhoneRemoteLibraryLines.padLine). */
+    fun publishPad(line: String) {
+        lastPad = line
         clients.forEach { session -> if (session.subscribed) session.trySend(line) }
     }
 
@@ -407,7 +418,7 @@ internal class PhoneRemoteServer(
         is RemoteMessage.Key, is RemoteMessage.Text, is RemoteMessage.Seek, is RemoteMessage.Volume, is RemoteMessage.Control,
         is RemoteMessage.Open, is RemoteMessage.OpenTitle, is RemoteMessage.PlayTitle, is RemoteMessage.Resume,
         is RemoteMessage.PickSource, is RemoteMessage.PickAudio, is RemoteMessage.PickSubtitle,
-        is RemoteMessage.PlayEpisode, is RemoteMessage.Search, is RemoteMessage.Do, is RemoteMessage.QuickSet, RemoteMessage.BackNow,
+        is RemoteMessage.PlayEpisode, is RemoteMessage.Search, is RemoteMessage.Do, is RemoteMessage.QuickSet, RemoteMessage.BackNow, is RemoteMessage.PadDo, is RemoteMessage.Go,
         -> true
         else -> false
     }
@@ -456,6 +467,7 @@ internal class PhoneRemoteServer(
                                 lastLiveTv?.let(::send)
                                 lastShelves?.let(::send)
                                 lastHome?.let(::send)
+                                lastPad?.let(::send) // fork:phone-remote pad
                                 lastAlong?.let(::send) // fork:watch-along
                                 lastSeats?.let(::send) // fork:auditorium seat
                                 (intermissionNow?.invoke() ?: lastIntermission)?.let(::send) // fork:intermission
@@ -497,6 +509,8 @@ internal class PhoneRemoteServer(
                             is RemoteMessage.LiveTvDo -> listener.onLiveTv(message.action)
                             is RemoteMessage.HomeDo -> listener.onShelfHome(message.action)
                             is RemoteMessage.PickSeat -> listener.onPickSeat(message.pick) // fork:auditorium seat
+                            is RemoteMessage.PadDo -> listener.onPad(message.what) // fork:phone-remote pad
+                            is RemoteMessage.Go -> listener.onGo(message.place)
                             RemoteMessage.BackNow -> listener.onBackNow() // fork:intermission
                             RemoteMessage.Flip -> listener.onFlip() // fork:side-a-side-b
                             is RemoteMessage.Menu -> listener.onMenu(message.target, ::trySend)

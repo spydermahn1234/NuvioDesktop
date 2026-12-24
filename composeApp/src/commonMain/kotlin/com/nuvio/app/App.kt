@@ -2100,6 +2100,27 @@ private fun MainAppContent(
             }
         }
     }
+    // fork:phone-remote pad - one of the phone's six places. Unlike the shortcuts, pressing it again never leads away from it.
+    LaunchedEffect(navController) {
+        com.nuvio.app.features.remote.RemotePlaces.requests.collect { place ->
+            if (navController.currentDestination?.hasRoute<PlayerRoute>() == true) return@collect
+            if (place !in com.nuvio.app.features.remote.RemotePlaces.shown()) return@collect
+            com.nuvio.app.features.tonight.TonightController.close()
+            navController.navigate(TabsRoute) {
+                popUpTo<TabsRoute> { inclusive = false }
+                launchSingleTop = true
+            }
+            val tab = when (place) {
+                com.nuvio.app.features.remote.RemotePlace.LiveTv -> AppScreenTab.LiveTv
+                com.nuvio.app.features.remote.RemotePlace.Music -> AppScreenTab.Music
+                com.nuvio.app.features.remote.RemotePlace.YouTube -> AppScreenTab.YouTube
+                else -> AppScreenTab.Home
+            }
+            com.nuvio.app.features.remote.RemotePad.ask(place)
+            // A tab that is open already takes a click as "back to the top".
+            if (selectedTab != tab) latestRootTabClick.value(tab)
+        }
+    }
     LaunchedEffect(navController) {
         AppShortcutBridge.events.collect { action ->
             if (navController.currentDestination?.hasRoute<PlayerRoute>() == true) return@collect

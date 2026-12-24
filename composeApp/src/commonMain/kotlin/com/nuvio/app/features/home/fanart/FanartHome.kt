@@ -1,5 +1,11 @@
 package com.nuvio.app.features.home.fanart
 
+import com.nuvio.app.features.remote.RemotePlace
+import com.nuvio.app.features.remote.RemotePadScreen
+import com.nuvio.app.features.remote.RemotePadRules
+import com.nuvio.app.features.remote.RemotePadMirror
+import com.nuvio.app.features.remote.RemotePadDo
+import com.nuvio.app.features.remote.RemotePad
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -353,11 +359,13 @@ internal fun FanartHome(
         rowKey = key
         if (key != null) memory.rowByKind[kind] = key
     }
-    fun enterKind(k: FanartKind) {
+    /** [past]: on the first row of titles to choose from, past what was started and the Library (the phone has a key for those). */
+    fun enterKind(k: FanartKind, past: Boolean = false) {
         kind = k
         memory.kind = k
         // Always on Continue watching when it is there: it is what the sofa wants first.
-        rowKey = rowsOf[k].orEmpty().firstOrNull()?.key
+        val into = rowsOf[k].orEmpty()
+        rowKey = (into.takeIf { past }?.firstOrNull { it.key != FanartRules.LIBRARY_KEY && it.source !in FanartRules.LEAD } ?: into.firstOrNull())?.key
         rowKey?.let { memory.rowByKind[k] = it }
         cuts.plan(FanartCutKind.Dive)
         goPlace(FanartPlace.Browse)
@@ -634,6 +642,13 @@ internal fun FanartHome(
             is ShelfCard.Folder -> Unit
         }
     }
+    /** Plays [of] straight away; a series has its episodes on its page. */
+    fun playNow(of: ShelfCard) {
+        if (of is ShelfCard.Meta && FanartRules.kindOf(of) == FanartKind.Series) openDetails(of, pageSeen = true) else {
+            Premiere.forget()
+            actions.play?.invoke(of)
+        }
+    }
     fun act() {
         val of = card ?: return
         when (pageActions.getOrNull(actionIndex)) {
@@ -641,11 +656,7 @@ internal fun FanartHome(
                 if (of is ShelfCard.Meta) Premiere.ask(of.item.id, of.item.name)
                 actions.play?.invoke(of)
             }
-            FanartAction.Play ->
-                if (of is ShelfCard.Meta && FanartRules.kindOf(of) == FanartKind.Series) openDetails(of, pageSeen = true) else {
-                    Premiere.forget()
-                    actions.play?.invoke(of)
-                }
+            FanartAction.Play -> playNow(of)
             FanartAction.Trailer -> actions.trailer?.invoke(of)
             FanartAction.Details -> openDetails(of, pageSeen = true)
             FanartAction.Keep -> actions.addToList?.invoke(of)
@@ -877,6 +888,75 @@ internal fun FanartHome(
         }
     })
     LaunchedEffect(Unit) { if (single == null) RemoteShelfHome.actions.collect { onPhone(it) } }
+
+    // ---- The phone's pad (RemotePad): Up and Down are always the titles there, Left and Right the rows. ----
+    val onHome = single == null && setting === HomeSetting
+    val padScreen = if (covered || cards.isEmpty() && place != FanartPlace.Menu && about == null) null else {
+        val names = rows.map { it.title }
+        val heading = single?.title ?: if (onHome) kind.title else "Discover"
+        when (place) {
+            FanartPlace.Menu -> RemotePadScreen(
+                place = "", heading = "Nuvio", title = word.label, art = picture?.url,
+                left = RemotePadRules.beside(words.map { it.label }, wordIndex, -1, wraps = true),
+                right = RemotePadRules.beside(words.map { it.label }, wordIndex, 1, wraps = true),
+            )
+            else -> RemotePadScreen(
+                place = if (!onHome) "" else if (shelf?.source == ShelfSource.ContinueWatching) RemotePlace.Continue.wire
+                else if (kind == FanartKind.Films) RemotePlace.Films.wire else RemotePlace.Series.wire,
+                heading = heading, row = shelf?.title.orEmpty(),
+                title = about?.name ?: card?.title().orEmpty(), facts = RemotePadRules.facts(facts), art = picture?.url,
+                up = cards.getOrNull(index - 1)?.title(), down = cards.getOrNull(index + 1)?.title(),
+                left = if (place == FanartPlace.Page) null else RemotePadRules.beside(names, rowIndex, -1, wraps = single?.wraps != false),
+                right = if (place == FanartPlace.Page) null else RemotePadRules.beside(names, rowIndex, 1, wraps = single?.wraps != false),
+                index = index, count = cards.size,
+                key = when {
+                    place == FanartPlace.Page -> actionLabel(pageActions.getOrNull(actionIndex))
+                    about != null || card is ShelfCard.Folder || actions.play == null -> "Open"
+                    else -> actionLabel(FanartAction.Play)
+                },
+            )
+        }
+    }
+    RemotePadMirror(padScreen) { asked ->
+        wake()
+        when (asked) {
+            RemotePadDo.Up, RemotePadDo.Down -> (if (asked == RemotePadDo.Up) -1 else 1).let { dy ->
+                if (place == FanartPlace.Browse && about == null) moveCard(dy) else arrows(0, dy)
+            }
+            RemotePadDo.Left, RemotePadDo.Right -> (if (asked == RemotePadDo.Left) -1 else 1).let { dx ->
+                if (place == FanartPlace.Browse) changeRow(dx) else arrows(dx, 0)
+            }
+            RemotePadDo.Ok -> enter()
+            RemotePadDo.Hold -> if (place != FanartPlace.Menu) hold()
+            RemotePadDo.Go -> {
+                val of = card
+                if (place != FanartPlace.Browse || about != null || of == null || of is ShelfCard.Folder || actions.play == null) enter()
+                else playNow(of)
+            }
+            RemotePadDo.Wake -> Unit
+        }
+    }
+    // A place the phone asked for: it waits here until Home is up and its rows are in.
+    val askedPlace by RemotePad.asked.collectAsStateWithLifecycle()
+    LaunchedEffect(askedPlace, covered, rowsOf.values.any { it.isNotEmpty() }) {
+        val to = askedPlace ?: return@LaunchedEffect
+        if (!onHome || covered || rowsOf.values.all { it.isEmpty() }) return@LaunchedEffect
+        RemotePad.take()
+        wake()
+        when (to) {
+            RemotePlace.Films -> enterKind(FanartKind.Films, past = true)
+            RemotePlace.Series -> enterKind(FanartKind.Series, past = true)
+            RemotePlace.Continue -> {
+                val started = FanartKind.entries.map { k -> rowsOf[k].orEmpty().firstOrNull { it.source == ShelfSource.ContinueWatching } }
+                val newest = continueWatching.firstOrNull()?.let { FanartRules.kindOf(ShelfCard.Progress(it))?.ordinal }
+                val open = place != FanartPlace.Menu && shelf?.source == ShelfSource.ContinueWatching
+                val k = FanartKind.entries[RemotePadRules.continueKind(open, kind.ordinal, newest, started.map { it != null })]
+                enterKind(k)
+                started[k.ordinal]?.let { goRow(it.key) }
+            }
+            else -> Unit
+        }
+    }
 
     // ---- Drawing. ----
     // No words: the gallery, or a trailer.

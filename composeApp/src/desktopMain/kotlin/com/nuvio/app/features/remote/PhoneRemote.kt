@@ -87,6 +87,7 @@ internal object PhoneRemote {
     private var tonightWatch: Job? = null // fork:phone-remote tonight
     private var liveTvWatch: Job? = null // fork:phone-remote live-tv
     private var homeWatch: Job? = null // fork:phone-remote shelf-home
+    private var padWatch: Job? = null // fork:phone-remote pad
     private var scoreWatch: Job? = null // fork:live-scores
     private var alongWatch: Job? = null // fork:watch-along
     private var seatsWatch: Job? = null // fork:auditorium seat
@@ -171,6 +172,7 @@ internal object PhoneRemote {
         watchTonight(created)
         watchLiveTv(created)
         watchShelfHome(created)
+        watchPad(created)
         watchScores(created)
         watchAlong(created)
         watchSeats(created) // fork:auditorium seat
@@ -194,6 +196,8 @@ internal object PhoneRemote {
         liveTvWatch = null
         homeWatch?.cancel()
         homeWatch = null
+        padWatch?.cancel()
+        padWatch = null
         scoreWatch?.cancel()
         scoreWatch = null
         alongWatch?.cancel()
@@ -244,7 +248,23 @@ internal object PhoneRemote {
     }
 
     private val listener = object : PhoneRemoteListener {
-        override fun onKey(key: RemoteKey) = dispatch(key)
+        override fun onKey(key: RemoteKey) {
+            // fork:phone-remote pad - a Back in the gallery would only wake it; from the phone it goes back at once.
+            if (key == RemoteKey.Back && RemotePlayerHub.filmControls == null && RemotePad.current.value != null) {
+                mainScope.launch {
+                    RemotePad.act(RemotePadDo.Wake)
+                    dispatch(key)
+                }
+            } else {
+                dispatch(key)
+            }
+        }
+
+        override fun onPad(what: RemotePadDo) {
+            mainScope.launch { RemotePad.act(what) }
+        }
+
+        override fun onGo(place: RemotePlace) = RemotePlaces.go(place)
 
         override fun onPoint(dx: Int, dy: Int) = PhoneRemotePointer.move(dx, dy)
         override fun onPointCentre() = PhoneRemotePointer.centre()
@@ -643,6 +663,21 @@ internal object PhoneRemote {
             current.map(PhoneRemoteLibraryLines::homeLine)
                 .distinctUntilChanged()
                 .collect(target::publishHome)
+        }
+    }
+
+    /** fork:phone-remote pad: what the TV has in focus, whenever it changes, with the places this Nuvio shows. */
+    private fun watchPad(target: PhoneRemoteServer) {
+        padWatch?.cancel()
+        padWatch = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            combine(
+                RemotePad.current,
+                com.nuvio.app.features.iptv.IptvRepository.settings.map { it.tabShown }.distinctUntilChanged(),
+                com.nuvio.app.features.music.library.MusicLibraryRepository.state.map { it.settings.tabEnabled }.distinctUntilChanged(),
+                com.nuvio.app.features.youtube.YouTubeFeedRepository.tabEnabled,
+            ) { screen, _, _, _ -> PhoneRemoteLibraryLines.padLine(screen, RemotePlaces.shown()) }
+                .distinctUntilChanged()
+                .collect(target::publishPad)
         }
     }
 

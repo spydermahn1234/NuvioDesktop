@@ -1,6 +1,11 @@
 // FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.music.fanart
 
+import com.nuvio.app.features.remote.RemotePlace
+import com.nuvio.app.features.remote.RemotePadScreen
+import com.nuvio.app.features.remote.RemotePadRules
+import com.nuvio.app.features.remote.RemotePadMirror
+import com.nuvio.app.features.remote.RemotePadDo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
@@ -755,6 +760,52 @@ internal fun FanartMusic(
             else -> targetOf(row)
         }
         if (of != null) state.go(MusicPlace.Menu(of)) else if (under == MusicPlace.Front && playing.isActive) onStage()
+    }
+    // ---- The phone's pad (RemotePad). ----
+    val pad = if (covered || stageOpen) null else {
+        fun list(heading: String, names: List<String>, at: Int, facts: List<String>, sideways: Boolean, key: String, left: String? = null, right: String? = null): RemotePadScreen {
+            val before = RemotePadRules.beside(names, at, -1, wraps = true)
+            val after = RemotePadRules.beside(names, at, 1, wraps = true)
+            return RemotePadScreen(
+                place = RemotePlace.Music.wire, heading = "Music", row = heading, title = names.getOrNull(at).orEmpty(), facts = RemotePadRules.facts(facts),
+                up = before.takeUnless { sideways }, down = after.takeUnless { sideways }, left = if (sideways) before else left, right = if (sideways) after else right,
+                art = about.second ?: picture?.url, index = at, count = names.size, key = key,
+            )
+        }
+        when {
+            place is MusicPlace.Menu -> list("Menu", items.map { it.title }, item, listOfNotNull(items.getOrNull(item)?.fact), false, "OK", left = "Close")
+            under == MusicPlace.Front -> list("", words, index, emptyList(), true, "Open")
+            // The covers stand in rows: a swipe goes the way it does on the TV, and the names are those it lands on.
+            under == MusicPlace.Albums -> wall.orEmpty().let { w ->
+                fun name(dx: Int, dy: Int) = FanartMusicRules.wallMove(index, dx, dy, count)?.let { w.getOrNull(it)?.title }
+                list("Albums", w.map { it.title }, index, listOfNotNull(w.getOrNull(index)?.artist), true, "Open")
+                    .copy(up = name(0, -1), down = name(0, 1), left = name(-1, 0), right = name(1, 0), art = w.getOrNull(index)?.cover)
+            }
+            under is MusicPlace.Artist -> list(openArtist?.name ?: under.name.orEmpty(), shelf.map { it.title }, index, emptyList(), true, "Open").copy(art = shelf.getOrNull(index)?.cover)
+            under is MusicPlace.Album -> albumPage.lines.let { l ->
+                list(under.known?.title ?: "Album", l.map { it.title }, FanartRules.clamp(state.index(), l.size), emptyList(), false, "Play", left = "Back".takeIf { state.lens == 0 })
+                    .copy(art = under.known?.cover ?: albumCovers[under.id])
+            }
+            // Letters to pick, and pages to read: the phone says where it is, and the names of the ways are left out.
+            under is MusicPlace.Details || under is MusicPlace.Read || under == MusicPlace.Find && state.findOnLetters ->
+                RemotePadScreen(place = RemotePlace.Music.wire, heading = "Music", title = if (under == MusicPlace.Find) "Find" else "Details", key = "OK")
+            else -> list(if (under is MusicPlace.Songs) under.source.title else (under as? MusicPlace)?.let { p -> front.firstOrNull { it.name.lowercase() == p.key }?.label }.orEmpty(),
+                rows.map { it.title }, index, row?.facts.orEmpty(), false,
+                key = when (row?.does) { is MusicRow.Does.Play, is MusicRow.Does.Song, is MusicRow.Does.InList -> "Play"; else -> "Open" }, left = "Back")
+        }
+    }
+    RemotePadMirror(pad) { asked ->
+        wake()
+        acts++
+        when (asked) {
+            RemotePadDo.Up -> arrows(0, -1, false)
+            RemotePadDo.Down -> arrows(0, 1, false)
+            RemotePadDo.Left -> arrows(-1, 0, false)
+            RemotePadDo.Right -> arrows(1, 0, false)
+            RemotePadDo.Ok, RemotePadDo.Go -> enter()
+            RemotePadDo.Hold -> if (place !is MusicPlace.Menu) hold()
+            RemotePadDo.Wake -> Unit
+        }
     }
     fun back(): Boolean = (if (place is MusicPlace.Menu) state.back() else state.back().also { if (it) cuts.plan(FanartCutKind.Dive) }) || (onExit != null).also { if (it) onExit?.invoke() }
 

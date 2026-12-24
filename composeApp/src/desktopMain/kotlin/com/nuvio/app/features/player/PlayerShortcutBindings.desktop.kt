@@ -78,6 +78,7 @@ actual fun appShortcutMatches(action: AppShortcutAction, event: androidx.compose
  * arrows and brackets get glyphs, everything else falls back to [KeyEvent.getKeyText].
  */
 internal fun playerShortcutKeyCodeLabel(keyCode: Int): String = when (keyCode) {
+    NO_KEY -> "No key"
     KeyEvent.VK_SPACE -> "Space"
     KeyEvent.VK_LEFT -> "←"
     KeyEvent.VK_RIGHT -> "→"

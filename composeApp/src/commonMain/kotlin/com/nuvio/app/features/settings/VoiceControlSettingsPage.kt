@@ -74,7 +74,8 @@ internal fun LazyListScope.voiceControlSettingsContent(isTablet: Boolean) {
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsActionRow(
                     title = "Push to talk",
-                    description = "Press $voiceKey (change it under Controls), the mic in the sidebar, the " +
+                    // fork: the key starts without one ("No key").
+                    description = (if (voiceKey == "No key") "Press the key you give it under Controls" else "Press $voiceKey (change it under Controls)") + ", the mic in the sidebar, the " +
                         "mic button on a DualSense, or hold View on an Xbox controller, then speak. It stops when " +
                         "you pause; press again to finish sooner, or Escape to cancel. The mic in the search and " +
                         "YouTube boxes searches there: just say what to look for.",

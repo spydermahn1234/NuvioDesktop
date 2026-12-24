@@ -23,6 +23,22 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Phone remote: one page (Dec 24, needs the new Brain too)
+
+- [ ] (must) Brain > House > Remote, swipe up and down on the pad over Films: the TV's list moves with each swipe, and the phone shows the same title and picture
+- [ ] (must) Tap Continue, Films, Series, Live TV, Music and YouTube one after the other: the TV goes to each, and the key of the place it is on is filled
+- [ ] (must) Films, a title, then the red Play: the film starts (or the source list opens) without its page first
+- [ ] Leave Home alone until only the picture is left, then swipe once: the words are back and the title has moved
+- [ ] Open a title's page and swipe through its places, then Back on the phone: the pad follows, and Back goes one place up
+- [ ] Music and YouTube: swipe on an album wall and on a video wall: the pad's names are the ones the TV goes to
+- [ ] Continue pressed twice: from the series you go on with to the films, or back
+
+## Fewer keys (Dec 24)
+
+- [ ] (must) While a film plays: P, E, R, F8 and I do nothing; Space, J, L, S, A, C, O and Tab do what they did
+- [ ] On Home: L, D, C, P, T, R, I and N do nothing; H, S, V, U, Y and O still work
+- [ ] Settings > Keyboard shortcuts: a shortcut without a key says "No key", and one you give it works
+
 ## The words timed on this PC (Dec 24)
 
 - [ ] (must) Settings > Voice control: download Standard; Settings > Music > Time the words on this PC: on. Play a song whose Words row in the Stage's menu says "timed by line": it says "timing the words…" for a while, then "timed by word"

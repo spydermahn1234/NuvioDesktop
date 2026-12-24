@@ -9,6 +9,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.awt.event.KeyEvent
 
 /**
+ * An action without a key (Nick, Dec 24 2026: the phone remote has what he uses, so 21 shortcuts start with none; a key can
+ * still be given in Settings). No key event ever has this code: 0 would not do, because typed characters are sent with it.
+ */
+internal const val NO_KEY = -1
+
+/**
  * Desktop store for user-rebound player shortcuts. Only the rebindable actions in
  * [PlayerShortcutAction] are persisted; fixed keys (arrows, K, Tab, panel nav) live in the
  * dispatcher. Defaults reproduce the historical hardcoded bindings exactly, so an untouched
@@ -22,28 +28,27 @@ object PlayerShortcutsRepository {
     /** Default key code (java.awt VK_ constant) for each rebindable action. */
     private val defaults: Map<PlayerShortcutAction, Int> = mapOf(
         PlayerShortcutAction.PlayPause to KeyEvent.VK_SPACE,
-        PlayerShortcutAction.AlternatePlayPause to KeyEvent.VK_K,
+        PlayerShortcutAction.AlternatePlayPause to NO_KEY,
         PlayerShortcutAction.ToggleMute to KeyEvent.VK_M,
         PlayerShortcutAction.SeekBackward to KeyEvent.VK_J,
         PlayerShortcutAction.SeekForward to KeyEvent.VK_L,
-        PlayerShortcutAction.SpeedUp to KeyEvent.VK_CLOSE_BRACKET,
-        PlayerShortcutAction.SpeedDown to KeyEvent.VK_OPEN_BRACKET,
-        PlayerShortcutAction.ToggleSpeed to KeyEvent.VK_R,
+        PlayerShortcutAction.SpeedUp to NO_KEY,
+        PlayerShortcutAction.SpeedDown to NO_KEY,
+        PlayerShortcutAction.ToggleSpeed to NO_KEY,
         PlayerShortcutAction.ChannelUp to KeyEvent.VK_PAGE_UP,
         PlayerShortcutAction.ChannelDown to KeyEvent.VK_PAGE_DOWN,
         PlayerShortcutAction.NextSubtitle to KeyEvent.VK_S,
         PlayerShortcutAction.NextAudio to KeyEvent.VK_A,
         PlayerShortcutAction.OpenSources to KeyEvent.VK_O,
-        PlayerShortcutAction.OpenEpisodes to KeyEvent.VK_E,
-        PlayerShortcutAction.OpenPlayerMenu to KeyEvent.VK_P,
+        PlayerShortcutAction.OpenEpisodes to NO_KEY,
+        PlayerShortcutAction.OpenPlayerMenu to NO_KEY,
         PlayerShortcutAction.CycleZoom to KeyEvent.VK_C,
         PlayerShortcutAction.SkipInterval to KeyEvent.VK_TAB,
-        PlayerShortcutAction.CycleSvp to KeyEvent.VK_F7,
-        PlayerShortcutAction.CycleHdr to KeyEvent.VK_F8,
-        PlayerShortcutAction.CycleColorProfile to KeyEvent.VK_F9,
-        PlayerShortcutAction.CycleAnime to KeyEvent.VK_F10,
-        // "I" mirrors mpv's own stats-overlay convention (and Stremio Kai's binding).
-        PlayerShortcutAction.ToggleMpvDiagnostics to KeyEvent.VK_I,
+        PlayerShortcutAction.CycleSvp to NO_KEY,
+        PlayerShortcutAction.CycleHdr to NO_KEY,
+        PlayerShortcutAction.CycleColorProfile to NO_KEY,
+        PlayerShortcutAction.CycleAnime to NO_KEY,
+        PlayerShortcutAction.ToggleMpvDiagnostics to NO_KEY,
     )
 
     private val store = DesktopStorage.store("nuvio_player_shortcuts")
@@ -90,6 +95,11 @@ object PlayerShortcutsRepository {
 
     private fun loadFromDisk() {
         hasLoaded = true
+        // Once: a key given earlier to one of the actions that lost theirs goes too.
+        if (store.getBoolean(scoped(TRIMMED_KEY)) != true) {
+            defaults.filterValues { it == NO_KEY }.keys.forEach { store.remove(scoped(it.id)) }
+            store.putBoolean(scoped(TRIMMED_KEY), true)
+        }
         bindings = PlayerShortcutAction.entries.associateWith { action ->
             store.getInt(scoped(action.id)) ?: defaults.getValue(action)
         }
@@ -136,7 +146,7 @@ object PlayerShortcutsRepository {
     fun resetToDefaults(actions: Collection<PlayerShortcutAction>) {
         ensureLoaded()
         val toReset = actions.toMutableSet()
-        val reclaimedKeys = actions.map { defaults.getValue(it) }.toSet()
+        val reclaimedKeys = actions.map { defaults.getValue(it) }.toSet() - NO_KEY
         bindings.forEach { (action, keyCode) ->
             if (action !in toReset && keyCode in reclaimedKeys) toReset += action
         }
@@ -156,32 +166,32 @@ object PlayerShortcutsRepository {
     private const val ESC_WINDOWED_FIRST_KEY = "esc_windowed_first"
 }
 
+/** Set once the keys of Dec 24 2026 were taken away. */
+private const val TRIMMED_KEY = "keys_trimmed_1"
+
 object AppShortcutsRepository {
     private val defaults = mapOf(
         AppShortcutAction.GoHome to KeyEvent.VK_H,
         AppShortcutAction.OpenSearch to KeyEvent.VK_S,
-        AppShortcutAction.OpenLibrary to KeyEvent.VK_L,
-        AppShortcutAction.OpenDiscover to KeyEvent.VK_D,
-        AppShortcutAction.OpenCalendar to KeyEvent.VK_C,
+        AppShortcutAction.OpenLibrary to NO_KEY,
+        AppShortcutAction.OpenDiscover to NO_KEY,
+        AppShortcutAction.OpenCalendar to NO_KEY,
         AppShortcutAction.OpenLiveTv to KeyEvent.VK_V,
         AppShortcutAction.OpenMusic to KeyEvent.VK_U,
         AppShortcutAction.OpenYouTube to KeyEvent.VK_Y,
         // O for Options: S is Search. The player's O (Sources) is a separate set of keys.
         AppShortcutAction.OpenSettings to KeyEvent.VK_O,
-        AppShortcutAction.FocusMusicPlayer to KeyEvent.VK_B,
-        AppShortcutAction.ToggleTrailer to KeyEvent.VK_T,
-        AppShortcutAction.ToggleTrailerMute to KeyEvent.VK_M,
-        AppShortcutAction.TogglePeoplePanel to KeyEvent.VK_P,
+        AppShortcutAction.FocusMusicPlayer to NO_KEY,
+        AppShortcutAction.ToggleTrailer to NO_KEY,
+        AppShortcutAction.ToggleTrailerMute to NO_KEY,
+        AppShortcutAction.TogglePeoplePanel to NO_KEY,
         AppShortcutAction.ToggleFullscreen to KeyEvent.VK_F11,
         AppShortcutAction.SelectFocused to KeyEvent.VK_ENTER,
         AppShortcutAction.GoBack to KeyEvent.VK_BACK_SPACE,
         AppShortcutAction.DismissOverlay to KeyEvent.VK_ESCAPE,
-        // fork:voice-control - free in the app and in the player (K is the player's alternate play/pause).
-        AppShortcutAction.VoiceCommand to KeyEvent.VK_N,
-        // R for Ring: the panel ring (features/panelring). The player's R (speed toggle) is a separate set of keys.
-        AppShortcutAction.OpenPanelRing to KeyEvent.VK_R,
-        // I for Idle: Showcase. W would clash with WASD navigation; the player's I (diagnostics) is a separate set of keys.
-        AppShortcutAction.StartShowcase to KeyEvent.VK_I,
+        AppShortcutAction.VoiceCommand to NO_KEY,
+        AppShortcutAction.OpenPanelRing to NO_KEY,
+        AppShortcutAction.StartShowcase to NO_KEY,
     )
     private val store = DesktopStorage.store("nuvio_app_shortcuts")
     @Volatile private var bindings: Map<AppShortcutAction, Int> = defaults
@@ -194,6 +204,10 @@ object AppShortcutsRepository {
     fun onProfileChanged() = loadFromDisk()
     private fun loadFromDisk() {
         hasLoaded = true
+        if (store.getBoolean(ProfileScopedKey.of(TRIMMED_KEY)) != true) {
+            defaults.filterValues { it == NO_KEY }.keys.forEach { store.remove(ProfileScopedKey.of(it.id)) }
+            store.putBoolean(ProfileScopedKey.of(TRIMMED_KEY), true)
+        }
         val stored = AppShortcutAction.entries.associateWith { action ->
             store.getInt(ProfileScopedKey.of(action.id))
         }
@@ -202,13 +216,11 @@ object AppShortcutsRepository {
         publish()
     }
     /**
-     * With WASD navigation on, defaults that sit on a movement key move off it: S (Search) to Q and
-     * D (Discover) to E, for Explore. D for Discover made moving right open Discover instead.
+     * With WASD navigation on, a default that sits on a movement key moves off it: S (Search) to Q.
      * A binding the user chose themselves is left where they put it.
      */
     private val wasdDefaults = mapOf(
         AppShortcutAction.OpenSearch to KeyEvent.VK_Q,
-        AppShortcutAction.OpenDiscover to KeyEvent.VK_E,
     )
     fun keyCode(action: AppShortcutAction): Int {
         if (action !in overriddenActions && WasdNavigation.enabled) {

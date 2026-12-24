@@ -1,6 +1,11 @@
 // FORK (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.youtube.fanart
 
+import com.nuvio.app.features.remote.RemotePlace
+import com.nuvio.app.features.remote.RemotePadScreen
+import com.nuvio.app.features.remote.RemotePadRules
+import com.nuvio.app.features.remote.RemotePadMirror
+import com.nuvio.app.features.remote.RemotePadDo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector4D
 import androidx.compose.animation.core.RepeatMode
@@ -537,6 +542,46 @@ internal fun FanartTube(
         when {
             video != null -> state.go(TubePlace.Menu(video))
             under == TubePlace.Front || under is TubePlace.Channel || items.isEmpty() && under != TubePlace.Find -> state.openOptions()
+        }
+    }
+    // ---- The phone's pad (RemotePad). ----
+    val pad = if (covered) null else {
+        val names = items.map { it.title }
+        val base = RemotePadScreen(place = RemotePlace.YouTube.wire, heading = "YouTube", art = (picture ?: item?.pictures?.firstOrNull())?.url)
+        fun name(dx: Int, dy: Int) = FanartTubeRules.wallMove(index, dx, dy, count)?.let(names::getOrNull)
+        when {
+            menuOpen -> base.copy(
+                row = "Menu", title = menu.getOrNull(menuIndex)?.title.orEmpty(), facts = menu.getOrNull(menuIndex)?.fact.orEmpty(), key = "OK", left = "Close",
+                up = RemotePadRules.beside(menu.map { it.title }, menuIndex, -1, wraps = true), down = RemotePadRules.beside(menu.map { it.title }, menuIndex, 1, wraps = true),
+            )
+            under == TubePlace.Front -> base.copy(
+                title = words.getOrNull(index)?.title.orEmpty(),
+                left = RemotePadRules.beside(words.map { it.title }, index, -1, wraps = true), right = RemotePadRules.beside(words.map { it.title }, index, 1, wraps = true),
+            )
+            under == TubePlace.Find && state.findOnLetters -> base.copy(title = "Find", key = "OK")
+            else -> base.copy(
+                row = if (under == TubePlace.History) days[dayAt].first else titleOf(under),
+                title = item?.title ?: note?.text.orEmpty(), facts = RemotePadRules.facts(item?.facts.orEmpty()), index = index, count = count,
+                up = if (wall) name(0, -1) else if (under is TubePlace.Channel) null else RemotePadRules.beside(names, index, -1, wraps = under != TubePlace.Find),
+                down = if (wall) name(0, 1) else if (under is TubePlace.Channel) null else RemotePadRules.beside(names, index, 1, wraps = under != TubePlace.Find),
+                left = if (wall) name(-1, 0) else if (under is TubePlace.Channel) RemotePadRules.beside(names, index, -1, wraps = true)
+                else if (under == TubePlace.History) RemotePadRules.beside(days.map { it.first }, dayAt, -1, wraps = true) else "Back".takeIf { list },
+                right = if (wall) name(1, 0) else if (under is TubePlace.Channel) RemotePadRules.beside(names, index, 1, wraps = true)
+                else if (under == TubePlace.History) RemotePadRules.beside(days.map { it.first }, dayAt, 1, wraps = true) else null,
+                key = if (item?.does is TubeItem.Does.Play) "Play" else "Open",
+            )
+        }
+    }
+    RemotePadMirror(pad) { asked ->
+        wake()
+        when (asked) {
+            RemotePadDo.Up -> arrows(0, -1, false)
+            RemotePadDo.Down -> arrows(0, 1, false)
+            RemotePadDo.Left -> arrows(-1, 0, false)
+            RemotePadDo.Right -> arrows(1, 0, false)
+            RemotePadDo.Ok, RemotePadDo.Go -> enter()
+            RemotePadDo.Hold -> hold()
+            RemotePadDo.Wake -> Unit
         }
     }
     fun back() {

@@ -100,6 +100,16 @@ class FanartDetailsRenderTest {
         val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = thread) { FanartDetails(state, model, actions, covered = false, onExit = { asked += "exit" }) }
         try {
             scene.frames(20)
+            // fork:phone-remote pad - the phone is told the same, and its swipe moves the page without a key.
+            val pad = com.nuvio.app.features.remote.RemotePad
+            val said = pad.current.value?.key
+            assertEquals("title", pad.current.value?.place)
+            assertTrue(pad.act(com.nuvio.app.features.remote.RemotePadDo.Right))
+            scene.frames(5)
+            assertTrue(pad.current.value?.key != said, "the swipe did not move the action")
+            pad.act(com.nuvio.app.features.remote.RemotePadDo.Left)
+            scene.frames(5)
+            assertEquals(said, pad.current.value?.key)
             scene.press(Key.DirectionRight)
             scene.press(Key.Enter)
             assertEquals(DetailPlace.Episodes, state.place)

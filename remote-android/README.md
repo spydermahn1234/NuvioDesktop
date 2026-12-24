@@ -161,6 +161,7 @@ source lines are built in `PhoneRemoteLibraryLines.kt` and answered in `PhoneRem
 | Intermission | `BACK_NOW` (the card's Back now) | `INTERMISSION 0` or `INTERMISSION 1 <remainingMs> <totalMs> <title>` (after `SUBSCRIBE`, when a film's interval starts and ends; the phone counts down by itself) |
 | Side A, side B | `FLIP` (Turn it over) | `RECORD 0` or `RECORD 1 <side> <awaiting> <title>` (after `SUBSCRIBE`, whenever it changes: the side's letter, 1 while it waits to be turned over, the album) |
 | Your Year in Nuvio | (none; the pad's OK, Left and Right steer the story) | `YEAR 0` or `YEAR 1 <slide> <slides> <paused> <kicker> <big> <small>` (after `SUBSCRIBE`, whenever the story moves, pauses, opens or closes: the step from 1 of how many, 1 while paused, then the slide's heading, big words and the line under them; the phone shows them as a card) |
+| The pad (Brain's one-page remote only) | `PAD_DO <up/down/left/right/ok/hold/go/wake>`, `GO <continue/films/series/livetv/music/youtube>` | `PAD 0 <places>` or `PAD 1 <places> <place> <heading> <row> <title> <facts> <up> <down> <left> <right> <art> <index> <count> <key>` (after `SUBSCRIBE`, whenever it changes) |
 | Quick settings | `QUICK`, `QUICK_SET <key> <value>` (keys: binge, skip_intro, subs, trailers, auditorium, lights, lights_start, dim) | `QUICK <key=value;...> <subtitle choices>` (when asked, then whenever one changes while the sheet has been opened) |
 | Long-press menus | `MENU`, `DO` | `MENU`, `DONE`, `PLAYLISTS`, `RECAP` |
 | Links | `OPEN` | `OPENING`, `CANT_OPEN` |

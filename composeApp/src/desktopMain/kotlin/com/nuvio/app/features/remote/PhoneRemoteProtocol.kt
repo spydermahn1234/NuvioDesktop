@@ -83,6 +83,11 @@ import java.nio.charset.StandardCharsets
  * phone: PRESS <button> | RELEASE <button>   a button held for a drag; the PC lets go of it if the phone disconnects
  * phone: HSCROLL <notches, + is right>  sideways scrolling (Shift and the wheel, which Nuvio's rows and most apps take)
  * pc:    OPENING <what> | CANT_OPEN     (only for OPEN)
+ * pc:    PAD 0 <places> | PAD 1 <places> <place> <heading> <row> <title> <facts> <up> <down> <left> <right> <art> <index>
+ *              <count> <key>            what the TV has in focus, for the phone's one pad (fork:phone-remote pad;
+ *                                       PhoneRemoteLibraryLines.padLine), on change; places: which of the six this Nuvio has
+ * phone: PAD_DO <up|down|left|right|ok|hold|go|wake>   a swipe or a tap on it (RemotePadDo)
+ * phone: GO <continue|films|series|livetv|music|youtube>   one of the six places (RemotePlace)
  * phone: QUICK
  * pc:    QUICK <key=value;...> <subtitle choices>  quick settings, when asked and again on change
  * phone: QUICK_SET <key> <value>  one of the allow-list (PhoneRemoteQuick.QuickKey); anything else is ignored
@@ -280,6 +285,9 @@ internal object PhoneRemoteProtocol {
             "LIVETV_DO" -> com.nuvio.app.features.remote.RemoteLiveTvDo.parse(parts.drop(1).map { decode(it) })?.let { RemoteMessage.LiveTvDo(it) }
             // fork:auditorium seat: a seat tapped on the phone's seating plan.
             "PICK_SEAT" -> com.nuvio.app.features.remote.RemoteSeatPick.parse(parts.drop(1))?.let { RemoteMessage.PickSeat(it) }
+            // fork:phone-remote pad: a swipe on the phone's pad, and one of its six places.
+            "PAD_DO" -> parts.getOrNull(1)?.let(RemotePadDo::fromWire)?.let { RemoteMessage.PadDo(it) }
+            "GO" -> parts.getOrNull(1)?.let(RemotePlace::fromWire)?.let { RemoteMessage.Go(it) }
             "BACK_NOW" -> RemoteMessage.BackNow // fork:intermission
             "FLIP" -> RemoteMessage.Flip // fork:side-a-side-b
             // fork:phone-remote shelf-home: a tap on the phone's mirror of the shelf home.
@@ -372,6 +380,8 @@ internal sealed interface RemoteMessage {
     data class LiveTvDo(val action: com.nuvio.app.features.remote.RemoteLiveTvDo) : RemoteMessage
     data class HomeDo(val action: com.nuvio.app.features.remote.RemoteShelfHomeAction) : RemoteMessage
     data class PickSeat(val pick: com.nuvio.app.features.remote.RemoteSeatPick) : RemoteMessage // fork:auditorium seat
+    data class PadDo(val what: RemotePadDo) : RemoteMessage // fork:phone-remote pad
+    data class Go(val place: RemotePlace) : RemoteMessage
     data object BackNow : RemoteMessage // fork:intermission
     data object Flip : RemoteMessage // fork:side-a-side-b
     data class Menu(val target: RemoteMenuTarget) : RemoteMessage
