@@ -139,6 +139,15 @@ title its own place, and the one in focus the middle of the screen.
   slash. This is the only page in the accent colour. A song that is nearly all chorus has no pink page.
 - Times are written with a point: `3.07`.
 
+### Music: the player outside Music
+
+- At rest it is a pink line on the bottom edge (8 px, the rest of the song 3 px at 40%), at half strength while the music
+  does not play. No name, no buttons. A new song says its name under the clock (34) for 6 seconds: that is the one place
+  where no page has words.
+- Opened it is a page of its own over the artist's picture, never a panel: the song large at the left, what can be done as a line
+  of words, the next songs at the right, the progress at the foot. Nothing moves when the focus goes from the words to the queue.
+- In Music itself the pages' own foot says what plays, and the key opens the Stage.
+
 ### Music: all the details
 
 A flat page for what is mostly words. A line of words at the top, the name under it, a list at the left (eight rows) and

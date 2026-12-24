@@ -122,10 +122,10 @@ fun rememberMusicBarInset(playerHidden: Boolean): Dp {
     val reduced = rememberMusicReducedMotion()
     val style = rememberMusicBarStyle()
     val barPlacement by MusicPlayback.barPlacement.collectAsStateWithLifecycle()
-    val ownFoot = MusicPlayback.fanartPages.collectAsStateWithLifecycle().value > 0
+    val ownFoot = com.nuvio.app.features.home.fanart.fanartLookOn()
     val target = when {
         !state.isActive || playerHidden || collapsed -> 0.dp
-        ownFoot -> 0.dp // fork:fanart-look - the page has its own line for what is playing
+        ownFoot -> 0.dp // fork:fanart-mini - its player takes no room
         // Dragged up off the bottom edge, the bar floats over the page like the corner card.
         barPlacement.isFloating -> 0.dp
         // The corner card floats over the page and reserves nothing.
@@ -169,6 +169,7 @@ fun BoxScope.MusicRootHosts(
             .align(Alignment.BottomCenter)
             .zIndex(15f),
     )
+    com.nuvio.app.features.music.fanart.FanartMiniHost(hidden, MusicPlayback.player, Modifier.fillMaxSize().zIndex(13f)) // fork:fanart-mini
     // fork:music-playlists - the "Add to playlist" picker and its confirmation, over everything.
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().zIndex(16f)) { PlaylistPickerHost() }
     // fork:your-year - the year's story, over everything while it is open (opened from Settings > Music and the December cards).

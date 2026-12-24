@@ -82,6 +82,20 @@ internal object MusicKeyboard {
             MusicPlayback.nowPlayingOpen.value = !MusicPlayback.nowPlayingOpen.value
             return true
         }
+        // fork:fanart-mini - outside Music the key opens the player's own page, and closes it (or the Stage opened from it).
+        if (com.nuvio.app.features.home.fanart.isFanartLookOn()) {
+            if (!MusicPlayback.player.state.value.isActive) return false
+            when {
+                MusicPlayback.nowPlayingOpen.value -> MusicPlayback.nowPlayingOpen.value = false
+                MusicPlayback.miniOpen.value -> MusicPlayback.miniOpen.value = false
+                else -> {
+                    returnControl = focusManager?.focusedControl()
+                    com.nuvio.app.core.ui.KeyboardInputMode.active = true
+                    MusicPlayback.miniOpen.value = true
+                }
+            }
+            return true
+        }
         val player = roots.lastOrNull { it.isPlayer } ?: return false
         // A key moving focus is keyboard use. Only the navigation keys switch the app into keyboard mode, so after the
         // mouse the player's B (a hotkey) moved focus to the dock without opening it or showing a focus ring, and
@@ -108,6 +122,13 @@ internal object MusicKeyboard {
         returnTo = from
         returnControl = focusManager?.focusedControl()
         return player.requester.requestFocusLogged()
+    }
+
+    /** fork:fanart-mini - the keyboard back on the control it was on before the player's page opened, if that is still there. */
+    fun comeBack() {
+        val control = returnControl ?: return
+        returnControl = null
+        if (control.node.isAttached) runCatching { control.requestFocus() }
     }
 
     /**

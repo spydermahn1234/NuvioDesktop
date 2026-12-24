@@ -188,8 +188,8 @@ fun MusicPlayerHost(
     if (!hidden) com.nuvio.app.features.music.fanart.StageWarm(player) // fork:lyric-show
     val corner = musicBarCorner(state, slimRequested, nowPlayingOpen, barStyle)
     val docked = musicPlayerDocked(state, nowPlayingOpen, barStyle)
-    val ownFoot = MusicPlayback.fanartPages.collectAsStateWithLifecycle().value > 0 || // fork:fanart-look
-        (nowPlayingOpen && com.nuvio.app.features.home.fanart.fanartLookOn())
+    // fork:fanart-mini - the look has its own player: a foot in Music, a line and a page of words elsewhere.
+    val ownFoot = com.nuvio.app.features.home.fanart.fanartLookOn()
     val videoVisible = realVideo && !hidden
     // Docked, a video in the Bar view has no thumbnail to show in: the surface is parked out of sight until it is
     // expanded. It still plays the video stream (a surface told it is not visible opens the audio alone, and

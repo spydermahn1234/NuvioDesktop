@@ -23,6 +23,17 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The player outside Music (Dec 24)
+
+- [ ] (must) Play a song and go to Home: the old card is gone, a thin pink line at the bottom edge shows how far the song is, and the song's name is under the clock for 6 seconds when a new song starts
+- [ ] (must) The music key (Y on a pad) on Home opens the new page: Pause / Next / Previous / Like / Queue / Stage, and Left, Right and OK work
+- [ ] (must) Back closes it, and the arrows work on Home again at once, on the same title as before
+- [ ] Up, or OK on Queue, goes to the next songs; OK plays one, Left or Back goes to the words again
+- [ ] OK on Stage opens the Stage; Back from there goes to the page you came from, and the arrows work
+- [ ] With the mouse: a click on the bottom edge opens the page, a click on an empty place closes it
+- [ ] The pink line is not on the screen during a film, on the Stage or on the Music pages
+- [ ] Settings, Live TV and What to watch: the line and the song's name are not in the way of anything
+
 ## Hands, more pictures and the early cut-out (Dec 23)
 
 - [ ] (must) Money Game, Pt. 3 (Ren), Words, on the picture with his hand at his mouth: hand, nose and ear have their own colour, without grey patches, and the shirt is a light grey

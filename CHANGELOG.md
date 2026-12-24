@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Music: A New Player Outside Music** - the old card with its green buttons is gone. While music plays, Home and the other pages have only a thin pink line on the bottom edge, and a new song says its name under the clock for six seconds. The music key, or a click on the line, opens a page over the artist's picture: the song, Pause / Next / Previous / Like / Queue / Stage, and the next songs. Back closes it and you are where you were. The bar, the corner card and the dock are no longer used. Not yet tried.
+
 - **Fix: Grey Patches On A Hand** - in the Words show, white clothes are now darkened softly as a whole, and a bright hand, nose or ear next to them keeps its own colour. A word no longer loses its whole last letter behind the singer, and the tail of a large y stays off the row under it. Not yet tried.
 
 - **Music: More Pictures Of An Artist** - the Stage now also shows the large official picture from the artist's YouTube Music page, and fanart.tv's pictures when its key is set. The Music pages use them when TheAudioDB has none. For a few names YouTube Music shows somebody else (James Brown for The Blues Brothers): Not this picture takes that one away. Not yet tried.

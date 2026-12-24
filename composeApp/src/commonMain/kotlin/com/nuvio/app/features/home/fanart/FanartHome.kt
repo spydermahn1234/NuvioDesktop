@@ -1072,17 +1072,21 @@ internal fun FanartHome(
                 if (darkAlpha > 0f) Box(Modifier.fillMaxSize().alpha(darkAlpha).background(FanartInk.Dark))
             }
         }
+        // fork:fanart-mini - the trailer is a native window: it would stand over the music's own pages, and take the keys back.
+        val miniOpen by com.nuvio.app.features.music.MusicPlayback.miniOpen.collectAsStateWithLifecycle()
+        val stageOpen by com.nuvio.app.features.music.MusicPlayback.nowPlayingOpen.collectAsStateWithLifecycle()
+        val musicOver = miniOpen || stageOpen
         FanartTrailer(
             state = trailer,
             card = card,
             on = extras.trailers,
-            still = place == FanartPlace.Browse && !covered && !idle && !leaving,
+            still = place == FanartPlace.Browse && !covered && !idle && !leaving && !musicOver,
             sound = extras.trailerSound,
             input = input,
             // The gallery takes over: the words do not jump back in.
             onEnded = { idle = true },
             onPointer = { wake() },
-            onGone = { root.requestFocusLogged() },
+            onGone = { if (!musicOver) root.requestFocusLogged() },
         )
     }
 }

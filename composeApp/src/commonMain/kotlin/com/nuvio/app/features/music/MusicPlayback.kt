@@ -27,6 +27,9 @@ object MusicPlayback {
     /** Whether the full-window lyric view is open. [MusicNowPlayingHost] draws it. */
     val nowPlayingOpen = MutableStateFlow(false)
 
+    /** fork:fanart-mini - whether the player outside Music is open, as a page of words over the screen. */
+    val miniOpen = MutableStateFlow(false)
+
     /** True while the person has tucked the bar away. The music keeps playing; the dock notch brings the bar back. */
     val barCollapsed = MutableStateFlow(false)
 
