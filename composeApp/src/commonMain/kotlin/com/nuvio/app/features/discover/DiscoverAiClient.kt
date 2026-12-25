@@ -70,7 +70,9 @@ object DiscoverAiClient {
         }
     }
 
-    private fun gateKeyOf(settings: DiscoverAiSettings): String = "${settings.effectiveBaseUrl}|${settings.effectiveModel}"
+    private fun gateKeyOf(settings: DiscoverAiSettings): String =
+        // The plan is one allowance, whatever the model.
+        if (settings.provider == DiscoverAiProvider.ChatGpt) "chatgpt|${settings.chatGptAccount}" else "${settings.effectiveBaseUrl}|${settings.effectiveModel}"
 
     /**
      * The ceiling on one request.
@@ -103,17 +105,18 @@ object DiscoverAiClient {
 
     /**
      * fork:story - true when [settings] can search the web inside the request: Groq's gpt-oss models have a server-side
-     * `browser_search` tool (powered by Exa), which the answer then draws on. Nothing else here does.
+     * `browser_search` tool (powered by Exa), which the answer then draws on, and a ChatGPT plan has OpenAI's own.
      */
     fun canSearchWeb(settings: DiscoverAiSettings): Boolean =
-        settings.provider == DiscoverAiProvider.Groq && settings.effectiveModel.startsWith("openai/gpt-oss")
+        settings.provider == DiscoverAiProvider.ChatGpt ||
+            settings.provider == DiscoverAiProvider.Groq && settings.effectiveModel.startsWith("openai/gpt-oss")
 
     /** When each account's model may be asked again after a 429 (see the gate in [complete]); touched only under [inFlight]. */
     private val rateLimitedUntilMs = MutableStateFlow<Map<String, Long>>(emptyMap())
 
     /** Seconds until [settings]'s model may be asked again after a 429 (0 when it may be asked now); the background filler waits on this. */
     fun rateLimitedForSeconds(settings: DiscoverAiSettings): Int {
-        val until = rateLimitedUntilMs.value["${settings.effectiveBaseUrl}|${settings.effectiveModel}"] ?: return 0
+        val until = rateLimitedUntilMs.value[gateKeyOf(settings)] ?: return 0
         return ((until - System.currentTimeMillis() + 999) / 1000).toInt().coerceAtLeast(0)
     }
     private const val DEFAULT_RATE_LIMIT_WAIT_SECONDS = 60
@@ -139,6 +142,9 @@ object DiscoverAiClient {
             val gateKey = gateKeyOf(settings)
             rateLimitedUntilMs.value[gateKey]?.let { until ->
                 val left = ((until - System.currentTimeMillis() + 999) / 1000).toInt()
+                if (left > 0 && settings.provider == DiscoverAiProvider.ChatGpt) {
+                    return@withLock Result.failure(DiscoverAiException(DiscoverAiError.PlanLimit))
+                }
                 if (left > 0) {
                     return@withLock Result.failure(
                         DiscoverAiException(DiscoverAiError.RateLimited(left, "Rate limited a moment ago; not asking again for ${left}s.")),
@@ -153,6 +159,7 @@ object DiscoverAiClient {
                 runCatching {
                     when (settings.provider) {
                         DiscoverAiProvider.Anthropic -> callAnthropic(settings, prompt)
+                        DiscoverAiProvider.ChatGpt -> callChatGpt(settings, prompt, webSearch)
                         DiscoverAiProvider.OpenAiCompat,
                         DiscoverAiProvider.Groq -> callOpenAiCompat(settings, prompt, webSearch && canSearchWeb(settings))
                     }
@@ -166,6 +173,10 @@ object DiscoverAiClient {
             outcome
                 .onSuccess { log.i { "reply in ${System.currentTimeMillis() - startedAt}ms, ${it.length} chars" } }
                 .onFailure { error ->
+                    if ((error as? DiscoverAiException)?.error == DiscoverAiError.PlanLimit) {
+                        rateLimitedUntilMs.update { it + (gateKey to System.currentTimeMillis() + ChatGptRules.LIMIT_WAIT_SECONDS * 1000L) }
+                        log.w { "the ChatGPT plan's limit is reached; not asking for ${ChatGptRules.LIMIT_WAIT_SECONDS}s" }
+                    }
                     val limited = (error as? DiscoverAiException)?.error as? DiscoverAiError.RateLimited
                     if (limited != null) {
                         val wait = (limited.retryAfterSeconds ?: DEFAULT_RATE_LIMIT_WAIT_SECONDS).coerceIn(1, MAX_RATE_LIMIT_WAIT_SECONDS)
@@ -251,6 +262,34 @@ object DiscoverAiClient {
             throw DiscoverAiException(DiscoverAiError.Empty)
         }
         return text
+    }
+
+    /** fork:chatgpt-plan - OpenAI's Responses API with the sign-in in place of a key; the answer comes as a stream and is read when it is over. */
+    private suspend fun callChatGpt(settings: DiscoverAiSettings, prompt: DiscoverAiPromptText, webSearch: Boolean): String {
+        val model = ChatGptRules.pick(settings.effectiveModel, ChatGptPlan.loadModels())
+        suspend fun ask(token: String, lowEffort: Boolean) = httpRequestRaw(
+            method = "POST",
+            url = "${ChatGptRules.RESOURCE}/responses",
+            headers = mapOf("Content-Type" to "application/json", "Accept" to "text/event-stream", "Authorization" to "Bearer $token"),
+            body = ChatGptRules.request(model, prompt, webSearch, lowEffort),
+            allowLargeResponse = true,
+            callTimeoutMs = TIMEOUT_MS,
+        )
+        var token = ChatGptAccount.accessToken().getOrThrow()
+        var response = ask(token, lowEffort = true)
+        if (response.status == 401) {
+            token = ChatGptAccount.accessToken(refused = token).getOrThrow()
+            response = ask(token, lowEffort = true)
+        }
+        // A model that cannot be told how long to think says so.
+        if (response.status == 400 && "reasoning" in response.body) response = ask(token, lowEffort = false)
+        if (response.status !in 200..299) throw ChatGptRules.failure(response.status, response.body)
+        val answer = ChatGptRules.answer(response.body)
+        answer.tokens?.let { used ->
+            tokenCount.update { it + used }
+            recordSpend(settings, used)
+        }
+        return answer.text
     }
 
     private suspend fun callOpenAiCompat(
@@ -422,6 +461,15 @@ sealed interface DiscoverAiError {
      * is not advice.
      */
     data class RateLimited(val retryAfterSeconds: Int?, val detail: String) : DiscoverAiError
+
+    /** fork:chatgpt-plan - the plan's allowance, or the part of it that Nuvio may use, is gone for now. */
+    data object PlanLimit : DiscoverAiError
+
+    /** fork:chatgpt-plan - this account may not use its plan here. */
+    data class PlanNotAllowed(val detail: String) : DiscoverAiError
+
+    /** fork:chatgpt-plan - nobody is signed in, or the sign-in is over. */
+    data object SignInAgain : DiscoverAiError
 
     /** [DiscoverAiClient.TIMEOUT_MS] with no answer. */
     data object Timeout : DiscoverAiError

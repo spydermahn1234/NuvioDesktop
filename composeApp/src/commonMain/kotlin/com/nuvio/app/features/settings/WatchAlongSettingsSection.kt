@@ -39,7 +39,7 @@ internal fun WatchAlongSettingsGroup(isTablet: Boolean) {
                     "Gemini (the key in Settings > Music) writes each film's notes once, from its subtitles, before it " +
                         "starts; they are kept, so a film is never asked for twice. Your Discover AI provider is the " +
                         "fallback. Off uses the cast and the pre-show's facts only."
-                } else if (ai.apiKey.isBlank()) {
+                } else if (!ai.hasAccount) {
                     "No AI is set up (a Gemini key in Settings > Music, or Discover, then AI), so you get the cast as " +
                         "they turn up and the pre-show's facts. With one, each film's notes are written once from its " +
                         "subtitles before it starts and kept."
@@ -53,7 +53,7 @@ internal fun WatchAlongSettingsGroup(isTablet: Boolean) {
                     when {
                         !wanted -> WatchAlongSettingsRepository.setUseAi(false)
                         hasGemini -> WatchAlongSettingsRepository.setUseAi(true)
-                        ai.apiKey.isNotBlank() && !ai.consentGiven -> consentPromptFor = AiConsentTarget.WatchAlong
+                        ai.hasAccount && !ai.consentGiven -> consentPromptFor = AiConsentTarget.WatchAlong
                         else -> WatchAlongSettingsRepository.setUseAi(true)
                     }
                 },

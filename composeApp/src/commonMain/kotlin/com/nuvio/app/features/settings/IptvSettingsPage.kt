@@ -299,7 +299,7 @@ internal fun LazyListScope.iptvSettingsContent(
                         val ai = com.nuvio.app.features.discover.DiscoverAiSettingsRepository.snapshot()
                         when {
                             !on -> IptvRepository.setAskAi(false)
-                            ai.apiKey.isNotBlank() && !ai.consentGiven -> askConsentFor = AiConsentTarget.LiveTvAsk
+                            ai.hasAccount && !ai.consentGiven -> askConsentFor = AiConsentTarget.LiveTvAsk
                             else -> IptvRepository.setAskAi(true)
                         }
                     },

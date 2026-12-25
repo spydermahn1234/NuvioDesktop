@@ -19,6 +19,8 @@ internal expect object DiscoverAiSettingsStorage {
     fun saveBaseUrl(value: String)
     fun loadModel(): String?
     fun saveModel(value: String)
+    fun loadChatGptModel(): String?
+    fun saveChatGptModel(value: String)
     fun loadConsentGiven(): Boolean?
     fun saveConsentGiven(value: Boolean)
     fun loadEnabled(): Boolean?

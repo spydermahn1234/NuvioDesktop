@@ -492,7 +492,7 @@
     <string name="recap_error_nothing">There are no episode synopses before this point, so there is nothing to recap from. This usually means the metadata addon supplies episode titles but no descriptions.</string>
     <string name="recap_error_not_enabled">Season recaps are off. Turn them on under Settings - Discover - AI Rows, where the API key lives.</string>
     <string name="settings_discover_ai_consent_title">What gets sent</string>
-    <string name="settings_discover_ai_consent_body">Generating an AI row sends the titles of what you have watched - names only, no ids, no viewing times, no account details - to %1$s. Nothing is sent until you press Generate on a row. Your API key is stored on this PC and is not synced.</string>
+    <string name="settings_discover_ai_consent_body">Generating an AI row sends the titles of what you have watched - names only, no ids, no viewing times, no account details - to %1$s. Nothing is sent until you press Generate on a row. Your API key or sign-in is stored on this PC and is not synced.</string>
     <string name="settings_discover_ai_consent_accept">Send and enable</string>
     <string name="settings_discover_ai_add_row">Add An AI Row</string>
     <string name="settings_discover_ai_add_row_description">One saved prompt is one row. Nothing is sent until you generate it.</string>

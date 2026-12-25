@@ -19,12 +19,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.nuvio.app.core.ui.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioModalDialog
@@ -37,7 +39,11 @@ import com.nuvio.app.features.discover.AiDiscoverPreset
 import com.nuvio.app.features.discover.AiDiscoverRow
 import com.nuvio.app.features.discover.DISCOVER_AI_ANTHROPIC_BASE_URL
 import com.nuvio.app.features.discover.DISCOVER_AI_GROQ_BASE_URL
+import com.nuvio.app.features.discover.ChatGptPlan
+import com.nuvio.app.features.discover.ChatGptRules
+import com.nuvio.app.features.discover.ChatGptSignIn
 import com.nuvio.app.features.discover.DiscoverAiError
+import com.nuvio.app.features.discover.DiscoverAiSettings
 import com.nuvio.app.features.discover.DiscoverAiException
 import com.nuvio.app.features.discover.DiscoverAiGenerator
 import com.nuvio.app.features.discover.DiscoverAiProvider
@@ -528,6 +534,7 @@ internal fun DiscoverAiProviderSection(isTablet: Boolean) {
                 title = stringResource(Res.string.settings_discover_ai_provider),
                 description = null,
                 options = listOf(
+                    SettingsChoiceOption(DiscoverAiProvider.ChatGpt, "ChatGPT plan"),
                     SettingsChoiceOption(
                         DiscoverAiProvider.OpenAiCompat,
                         stringResource(Res.string.settings_discover_ai_provider_openai),
@@ -543,9 +550,14 @@ internal fun DiscoverAiProviderSection(isTablet: Boolean) {
                 ),
                 selectedValue = settings.provider,
                 isTablet = isTablet,
+                modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("discover-ai-provider")),
                 onSelected = DiscoverAiSettingsRepository::setProvider,
             )
             SettingsGroupDivider(isTablet = isTablet)
+            if (settings.provider == DiscoverAiProvider.ChatGpt) {
+                ChatGptRows(settings, isTablet)
+                return@SettingsGroup
+            }
             KeysLinkRow(SettingsKey.Ai, settings.apiKey.isNotBlank(), isTablet)
             if (settings.provider == DiscoverAiProvider.OpenAiCompat) {
                 SettingsGroupDivider(isTablet = isTablet)
@@ -582,6 +594,54 @@ internal fun DiscoverAiProviderSection(isTablet: Boolean) {
     }
 
     AiConsentDialog(target = consentPromptFor, onDismiss = { consentPromptFor = null })
+}
+
+/** fork:chatgpt-plan - the sign-in in place of a key, the model and the way to what was used. */
+@Composable
+private fun ChatGptRows(settings: DiscoverAiSettings, isTablet: Boolean) {
+    val signIn by ChatGptPlan.signIn.collectAsStateWithLifecycle()
+    val models by ChatGptPlan.models.collectAsStateWithLifecycle()
+    val links = LocalUriHandler.current
+    val account = settings.chatGptAccount
+    LaunchedEffect(account) { if (account != null) ChatGptPlan.loadModels() }
+    val waiting = signIn == ChatGptSignIn.Waiting
+    SettingsNavigationRow(
+        title = when {
+            waiting -> "Waiting for your browser"
+            account != null -> "Sign out of ChatGPT"
+            else -> "Sign in with ChatGPT"
+        },
+        description = (signIn as? ChatGptSignIn.Failed)?.why ?: when {
+            waiting -> "Finish the sign-in there, then come back. OK here stops it."
+            account != null -> "Signed in as $account. Nuvio uses your plan's own allowance, and no API key."
+            else -> "Uses your ChatGPT Plus or Pro plan in place of an API key. Your browser opens for it."
+        },
+        isTablet = isTablet,
+        onClick = {
+            when {
+                waiting -> ChatGptPlan.cancelSignIn()
+                account != null -> ChatGptPlan.signOut()
+                else -> ChatGptPlan.startSignIn()
+            }
+        },
+    )
+    if (account == null) return
+    SettingsGroupDivider(isTablet = isTablet)
+    SettingsDropdownChoiceRow(
+        title = stringResource(Res.string.settings_discover_ai_model),
+        description = "A small model uses less of the allowance, which ChatGPT and Codex share.",
+        options = listOf(SettingsChoiceOption("", "Small")) + models.map { SettingsChoiceOption(it.slug, it.name) },
+        selectedValue = settings.chatGptModel.takeIf { chosen -> models.any { it.slug == chosen } }.orEmpty(),
+        isTablet = isTablet,
+        onSelected = DiscoverAiSettingsRepository::setChatGptModel,
+    )
+    SettingsGroupDivider(isTablet = isTablet)
+    SettingsNavigationRow(
+        title = "What Nuvio used",
+        description = "ChatGPT's own page, in your browser. There you can also give Nuvio a limit, and keep it away from credits.",
+        isTablet = isTablet,
+        onClick = { links.openUri(ChatGptRules.USAGE_PAGE) },
+    )
 }
 
 /**
@@ -627,6 +687,7 @@ internal fun AiConsentDialog(target: AiConsentTarget?, onDismiss: () -> Unit) {
             text = stringResource(
                 Res.string.settings_discover_ai_consent_body,
                 when (DiscoverAiSettingsRepository.snapshot().provider) {
+                    DiscoverAiProvider.ChatGpt -> "OpenAI (your ChatGPT plan)"
                     DiscoverAiProvider.Anthropic -> DISCOVER_AI_ANTHROPIC_BASE_URL
                     DiscoverAiProvider.Groq -> DISCOVER_AI_GROQ_BASE_URL
                     DiscoverAiProvider.OpenAiCompat ->
@@ -670,6 +731,9 @@ internal suspend fun discoverAiErrorMessage(error: Throwable): String =
             )
         } ?: getString(Res.string.settings_discover_ai_error_rate_limited, reason.detail)
 
+        DiscoverAiError.PlanLimit -> "Your ChatGPT plan's limit is reached, or the limit you gave Nuvio. It works again when the limit resets."
+        is DiscoverAiError.PlanNotAllowed -> "This ChatGPT account may not use its plan in Nuvio. ${reason.detail}"
+        DiscoverAiError.SignInAgain -> "Sign in with ChatGPT again, above."
         DiscoverAiError.Timeout -> getString(Res.string.settings_discover_ai_error_timeout)
         is DiscoverAiError.Transport ->
             getString(Res.string.settings_discover_ai_error_transport, reason.kind, reason.detail)

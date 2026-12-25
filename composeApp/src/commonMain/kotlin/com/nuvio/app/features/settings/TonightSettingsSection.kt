@@ -101,7 +101,7 @@ internal fun LazyListScope.tonightSettingsContent(isTablet: Boolean) {
                     onCheckedChange = { on ->
                         when {
                             !on -> TonightSettingsRepository.setMapAiEnabled(false)
-                            ai.apiKey.isNotBlank() && !ai.consentGiven -> consentPromptFor = AiConsentTarget.TonightMap
+                            ai.hasAccount && !ai.consentGiven -> consentPromptFor = AiConsentTarget.TonightMap
                             else -> TonightSettingsRepository.setMapAiEnabled(true)
                         }
                     },

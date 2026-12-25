@@ -16,7 +16,18 @@ object DiscoverAiSettingsRepository {
         loadFromDisk()
     }
 
-    fun onProfileChanged() = loadFromDisk()
+    fun onProfileChanged() {
+        ChatGptPlan.onProfileChanged()
+        loadFromDisk()
+    }
+
+    /** fork:chatgpt-plan - somebody signed in or out. The switches stay as they are; without an account nothing is asked. */
+    fun onChatGptAccountChanged() = update { it.copy(chatGptAccount = ChatGptAccount.signedInAs()) }
+
+    fun setChatGptModel(value: String) = update {
+        DiscoverAiSettingsStorage.saveChatGptModel(value)
+        it.copy(chatGptModel = value)
+    }
 
     fun snapshot(): DiscoverAiSettings {
         ensureLoaded()
@@ -35,7 +46,7 @@ object DiscoverAiSettingsRepository {
         // leave rows that can never build sitting in the row list looking broken. The recap switch
         // goes with it for the same reason: left on, it would read as an enabled feature whose row
         // has silently stopped appearing.
-        if (trimmed.isBlank()) {
+        if (trimmed.isBlank() && it.provider != DiscoverAiProvider.ChatGpt) {
             DiscoverAiSettingsStorage.saveEnabled(false)
             DiscoverAiSettingsStorage.saveRecapEnabled(false)
             // Trivia is left as the user set it: with no key it falls back to Wikipedia, so it is
@@ -71,7 +82,7 @@ object DiscoverAiSettingsRepository {
     fun setEnabled(value: Boolean) = update {
         // Enabling without a key or without consent would produce rows that cannot build. The
         // caller is expected to collect both first; this is the backstop.
-        if (value && (it.apiKey.isBlank() || !it.consentGiven)) return@update it
+        if (value && (!it.hasAccount || !it.consentGiven)) return@update it
         DiscoverAiSettingsStorage.saveEnabled(value)
         it.copy(enabled = value)
     }
@@ -83,7 +94,7 @@ object DiscoverAiSettingsRepository {
 
     /** Same backstop as [setEnabled]: a switch that turns on a feature which cannot run is a bug. */
     fun setRecapEnabled(value: Boolean) = update {
-        if (value && (it.apiKey.isBlank() || !it.consentGiven)) return@update it
+        if (value && (!it.hasAccount || !it.consentGiven)) return@update it
         DiscoverAiSettingsStorage.saveRecapEnabled(value)
         it.copy(recapEnabled = value)
     }
@@ -120,6 +131,8 @@ object DiscoverAiSettingsRepository {
             baseUrl = DiscoverAiSettingsStorage.loadBaseUrl()
                 ?: DISCOVER_AI_DEFAULT_OPENAI_BASE_URL,
             model = DiscoverAiSettingsStorage.loadModel().orEmpty(),
+            chatGptAccount = ChatGptAccount.signedInAs(),
+            chatGptModel = DiscoverAiSettingsStorage.loadChatGptModel().orEmpty(),
             consentGiven = DiscoverAiSettingsStorage.loadConsentGiven() ?: false,
             enabled = DiscoverAiSettingsStorage.loadEnabled() ?: false,
             dailyRefresh = DiscoverAiSettingsStorage.loadDailyRefresh() ?: false,

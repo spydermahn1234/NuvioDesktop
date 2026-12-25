@@ -74,7 +74,7 @@ internal fun LazyListScope.musicFactsSettingsContent(isTablet: Boolean) {
                     onCheckedChange = { on ->
                         when {
                             !on -> FactsFiller.setEnabled(false)
-                            ai.apiKey.isNotBlank() && !ai.consentGiven -> consentPromptFor = AiConsentTarget.MusicFacts
+                            ai.hasAccount && !ai.consentGiven -> consentPromptFor = AiConsentTarget.MusicFacts
                             else -> FactsFiller.setEnabled(true)
                         }
                     },

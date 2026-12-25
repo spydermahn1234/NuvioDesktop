@@ -15,6 +15,7 @@ internal actual object DiscoverAiSettingsStorage {
     private const val apiKeyKey = "discover_ai_api_key"
     private const val baseUrlKey = "discover_ai_base_url"
     private const val modelKey = "discover_ai_model"
+    private const val chatGptModelKey = "discover_ai_chatgpt_model"
     private const val consentKey = "discover_ai_consent"
     private const val enabledKey = "discover_ai_enabled"
     private const val dailyRefreshKey = "discover_ai_daily_refresh"
@@ -31,6 +32,7 @@ internal actual object DiscoverAiSettingsStorage {
         providerKey,
         baseUrlKey,
         modelKey,
+        chatGptModelKey,
         consentKey,
         enabledKey,
         dailyRefreshKey,
@@ -48,6 +50,8 @@ internal actual object DiscoverAiSettingsStorage {
     actual fun saveBaseUrl(value: String) = saveString(baseUrlKey, value)
     actual fun loadModel(): String? = loadString(modelKey)
     actual fun saveModel(value: String) = saveString(modelKey, value)
+    actual fun loadChatGptModel(): String? = loadString(chatGptModelKey)
+    actual fun saveChatGptModel(value: String) = saveString(chatGptModelKey, value)
     actual fun loadConsentGiven(): Boolean? = loadBoolean(consentKey)
     actual fun saveConsentGiven(value: Boolean) = saveBoolean(consentKey, value)
     actual fun loadEnabled(): Boolean? = loadBoolean(enabledKey)
@@ -71,6 +75,7 @@ internal actual object DiscoverAiSettingsStorage {
         loadProvider()?.let { put(providerKey, encodeSyncString(it)) }
         loadBaseUrl()?.let { put(baseUrlKey, encodeSyncString(it)) }
         loadModel()?.let { put(modelKey, encodeSyncString(it)) }
+        loadChatGptModel()?.let { put(chatGptModelKey, encodeSyncString(it)) }
         loadConsentGiven()?.let { put(consentKey, encodeSyncBoolean(it)) }
         loadEnabled()?.let { put(enabledKey, encodeSyncBoolean(it)) }
         loadDailyRefresh()?.let { put(dailyRefreshKey, encodeSyncBoolean(it)) }
@@ -84,6 +89,7 @@ internal actual object DiscoverAiSettingsStorage {
         payload.decodeSyncString(providerKey)?.let(::saveProvider)
         payload.decodeSyncString(baseUrlKey)?.let(::saveBaseUrl)
         payload.decodeSyncString(modelKey)?.let(::saveModel)
+        payload.decodeSyncString(chatGptModelKey)?.let(::saveChatGptModel)
         payload.decodeSyncBoolean(consentKey)?.let(::saveConsentGiven)
         payload.decodeSyncBoolean(enabledKey)?.let(::saveEnabled)
         payload.decodeSyncBoolean(dailyRefreshKey)?.let(::saveDailyRefresh)

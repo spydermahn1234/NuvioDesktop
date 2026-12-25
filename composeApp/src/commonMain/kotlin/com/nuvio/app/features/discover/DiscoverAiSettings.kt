@@ -8,6 +8,9 @@ package com.nuvio.app.features.discover
  * through [OpenAiCompat] with their own base URL, which is why that option carries one.
  */
 enum class DiscoverAiProvider(val defaultModel: String) {
+    /** fork:chatgpt-plan - the user's own ChatGPT plan, by signing in: no key, nothing to pay (ChatGptPlan.kt). */
+    ChatGpt(defaultModel = ChatGptRules.DEFAULT_MODEL),
+
     /** OpenAI, OpenRouter, Groq, Ollama, LM Studio, Gemini's compat endpoint — base URL + key. */
     OpenAiCompat(defaultModel = "gpt-4o-mini"),
 
@@ -33,6 +36,9 @@ data class DiscoverAiSettings(
     val baseUrl: String = DISCOVER_AI_DEFAULT_OPENAI_BASE_URL,
     /** Blank means the provider's own default — see [effectiveModel]. */
     val model: String = "",
+    /** fork:chatgpt-plan - who is signed in, or null; and the model for it (blank: a small one), apart from the other services'. */
+    val chatGptAccount: String? = null,
+    val chatGptModel: String = "",
     /**
      * The privacy dialog was shown and accepted. Separate from [enabled] on purpose: turning the
      * feature off and on again must not re-ask, and must not silently re-consent either.
@@ -71,15 +77,19 @@ data class DiscoverAiSettings(
      */
     val triviaEnabled: Boolean = false,
 ) {
-    val effectiveModel: String get() = model.trim().ifBlank { provider.defaultModel }
+    val effectiveModel: String get() = (if (provider == DiscoverAiProvider.ChatGpt) chatGptModel else model).trim().ifBlank { provider.defaultModel }
 
     val effectiveBaseUrl: String
         get() = when (provider) {
+            DiscoverAiProvider.ChatGpt -> ChatGptRules.RESOURCE
             DiscoverAiProvider.Anthropic -> DISCOVER_AI_ANTHROPIC_BASE_URL
             DiscoverAiProvider.Groq -> DISCOVER_AI_GROQ_BASE_URL
             DiscoverAiProvider.OpenAiCompat ->
                 baseUrl.trim().trimEnd('/').ifBlank { DISCOVER_AI_DEFAULT_OPENAI_BASE_URL }
         }
+
+    /** There is something to ask with: the ChatGPT sign-in, or the key of any other service. */
+    val hasAccount: Boolean get() = if (provider == DiscoverAiProvider.ChatGpt) chatGptAccount != null else apiKey.isNotBlank()
 
     /**
      * A request could be made: credential, model and consent are all present.
@@ -89,7 +99,7 @@ data class DiscoverAiSettings(
      * another feature flag; each consumer gates on its own switch below.
      */
     val isConfigured: Boolean
-        get() = consentGiven && apiKey.isNotBlank() && effectiveModel.isNotBlank()
+        get() = consentGiven && hasAccount && effectiveModel.isNotBlank()
 
     /** Discover's AI rows may generate. */
     val isReady: Boolean

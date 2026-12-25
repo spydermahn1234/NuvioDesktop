@@ -130,7 +130,7 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
                                 !wanted -> DiscoverAiSettingsRepository.setTriviaEnabled(false)
                                 // Consent covers sending film details to the AI provider, so it is only asked when there
                                 // is a key to send. It is a dialog of its own, so this one closes for it.
-                                ai.apiKey.isNotBlank() && !ai.consentGiven -> {
+                                ai.hasAccount && !ai.consentGiven -> {
                                     editing = false
                                     consentPromptFor = AiConsentTarget.Trivia
                                 }
@@ -212,7 +212,7 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
                     onCheckedChange = { wanted ->
                         when {
                             !wanted -> PreshowSettings.setPreviouslyOnEnabled(false)
-                            ai.apiKey.isNotBlank() && !ai.consentGiven -> consentPromptFor = AiConsentTarget.PreviouslyOn
+                            ai.hasAccount && !ai.consentGiven -> consentPromptFor = AiConsentTarget.PreviouslyOn
                             else -> PreshowSettings.setPreviouslyOnEnabled(true)
                         }
                     },
@@ -262,7 +262,7 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
                         when {
                             !wanted -> PreshowSettings.setPostShowEnabled(false)
                             // Same rule as the trivia switch: consent is only asked when there is a key to send.
-                            ai.apiKey.isNotBlank() && !ai.consentGiven -> consentPromptFor = AiConsentTarget.PostShow
+                            ai.hasAccount && !ai.consentGiven -> consentPromptFor = AiConsentTarget.PostShow
                             else -> PreshowSettings.setPostShowEnabled(true)
                         }
                     },

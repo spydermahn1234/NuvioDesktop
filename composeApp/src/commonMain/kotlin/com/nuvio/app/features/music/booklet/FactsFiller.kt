@@ -258,6 +258,8 @@ internal object FactsFiller {
         val order = fillOrder(all.map { it.first }, plays)
         val ai0 = DiscoverAiSettingsRepository.snapshot()
         if (!ai0.isConfigured) { setActivity("Needs an AI key and consent (Settings > Discover > AI)"); return failStreak }
+        // fork:chatgpt-plan - thousands of lookups nobody asked for would use up the allowance that ChatGPT itself needs.
+        if (ai0.provider == DiscoverAiProvider.ChatGpt) { setActivity("Off while ChatGPT is the AI service, so that it does not use up your plan"); return failStreak }
         val model = ai0.effectiveModel
         var songs = 0
         // Tokens the provider has counted that no step has been charged for yet: stories, notes and recaps the person asked for share
@@ -279,7 +281,7 @@ internal object FactsFiller {
             if (FillStorage.get("done1|${c.albumId}") == model) continue
             waitForQuiet()
             val ai = DiscoverAiSettingsRepository.snapshot()
-            if (!ai.isConfigured || ai.effectiveModel != model) return failStreak
+            if (!ai.isConfigured || ai.effectiveModel != model || ai.provider != ai0.provider) return failStreak
             val album = runCatching { catalog.album(c.albumId) }.getOrNull()
             if (album == null || album.tracks.isEmpty()) { delay(FILL_GAP_MS); continue }
             val request = bookletRequestFor(album, byId[c.albumId]) ?: continue

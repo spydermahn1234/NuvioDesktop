@@ -35,7 +35,7 @@ internal enum class SettingsKey(val anchor: String, val title: String, val about
     MdbList("key-mdblist", "MDBList", "The scores: IMDb, Rotten Tomatoes, Letterboxd and the others."),
     Tvdb("key-tvdb", "TheTVDB", "Pictures and details for series and anime. Free at thetvdb.com."),
     FanartTv("key-fanart", "Fanart.tv", "Logos and backgrounds for films, series and artists. Free at fanart.tv."),
-    Ai("key-ai", "AI", "The rows made for you, The Map, Just ask and the facts in Music. From the AI service you chose on the Discover page."),
+    Ai("key-ai", "AI", "The rows made for you, The Map, Just ask and the facts in Music. From the AI service you chose on the Discover page; a ChatGPT plan needs none."),
     Gemini("key-gemini", "Gemini", "A song's story, and AI search in AIOMetadata. Free at aistudio.google.com."),
     LastFm("key-lastfm", "Last.fm", "Artist tags and similar artists. Free at last.fm/api."),
     AudioDb("key-audiodb", "TheAudioDB", "Artist life stories, logos and backgrounds."),

@@ -458,6 +458,12 @@ private fun settingsSearchEntries(
             resolve(Res.string.settings_discover_ai_section),
         ),
         PlaybackSearchRow(
+            "discover-ai-provider",
+            "Sign in with ChatGPT",
+            "Nuvio's AI on your ChatGPT Plus or Pro plan, with no API key.",
+            resolve(Res.string.settings_discover_ai_section),
+        ),
+        PlaybackSearchRow(
             "ai-recap-enabled",
             resolve(Res.string.settings_ai_recap_enabled),
             resolve(Res.string.settings_ai_recap_enabled_description),
