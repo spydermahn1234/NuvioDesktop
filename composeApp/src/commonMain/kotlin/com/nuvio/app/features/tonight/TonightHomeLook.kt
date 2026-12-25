@@ -1,48 +1,26 @@
 package com.nuvio.app.features.tonight
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.layout.ContentScale
-import com.nuvio.app.core.ui.NuvioAsyncImage
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import com.nuvio.app.core.ui.HomeStyle
 import com.nuvio.app.features.home.shelves.ShelfClock
 import kotlinx.coroutines.delay
 import com.nuvio.app.core.ui.smoothBorder as coreSmoothBorder
-import com.nuvio.app.core.ui.smoothRoundClip as coreSmoothRoundClip
 
 // fork:home-style tonight - the mode screens (Three Questions, Knockout, The Map, Ends By, Channel Flick, Coin Toss,
 // The Pile) in the home screen's look (mockup "Nuvio home-style screens", row "What to watch: the other modes",
@@ -53,11 +31,6 @@ import com.nuvio.app.core.ui.smoothRoundClip as coreSmoothRoundClip
 
 /** True while Tonight is drawn in the home look (the Shelf home is on). */
 internal val LocalTonightHome = staticCompositionLocalOf { false }
-
-/** The core rounded clip, or a plain square one in the home look. */
-internal fun Modifier.smoothRoundClip(cornerRadius: Dp): Modifier = composed {
-    if (LocalTonightHome.current) clipToBounds() else coreSmoothRoundClip(cornerRadius)
-}
 
 /** The core anti-aliased border; square in the home look. */
 internal fun Modifier.smoothBorder(width: Dp, color: Color, shape: Shape): Modifier = composed {
@@ -72,100 +45,5 @@ internal fun Modifier.smoothBorder(width: Dp, brush: Brush, shape: Shape): Modif
     coreSmoothBorder(width, brush, if (LocalTonightHome.current) RectangleShape else shape)
 }
 
-/** Capital words with the home screen's spacing (arrows sit on the line). */
-@Composable
-internal fun TonightHomeCaps(text: String, color: Color, size: TextUnit, modifier: Modifier = Modifier) {
-    com.nuvio.app.core.ui.HomeCaps(text, color, size, modifier)
-}
-
-/** A white line under a lit word. */
-internal fun Modifier.homeUnderline(on: Boolean): Modifier = drawBehind {
-    if (!on) return@drawBehind
-    val line = 2.dp.toPx()
-    drawRect(Color.White, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
-}
-
 /** Height of [HomeModeHeader]: the shared home frame's header. */
 internal val HomeModeHeaderHeight = com.nuvio.app.core.ui.HomeFrame.HeaderHeight
-
-/** The top of a mode screen in the home look: the shared header, HOME / WHAT TO WATCH / [mode]. */
-@Composable
-internal fun HomeModeHeader(mode: String, title: String, line: String, modifier: Modifier = Modifier) {
-    com.nuvio.app.core.ui.HomeFrameHeader(
-        crumbs = listOf("Home", "What to watch", mode),
-        title = title,
-        line = line,
-        modifier = modifier,
-    )
-}
-
-/** The background of every Tonight screen in the home look: plain black (no gradients, they band; Nick, Dec 17). */
-internal val TonightHomeBackground = androidx.compose.ui.graphics.SolidColor(Color.Black)
-
-/** A wide picture in the home look, with the white line under it while [lit] (transparent otherwise, so nothing moves). */
-@Composable
-internal fun HomeWidePicture(
-    url: String?,
-    height: Dp,
-    lit: Boolean,
-    modifier: Modifier = Modifier,
-    emptyText: String = "",
-) {
-    Column(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(height)
-                .background(Color.White.copy(alpha = 0.05f)),
-        ) {
-            if (url != null) {
-                NuvioAsyncImage(
-                    model = url,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (emptyText.isNotEmpty()) {
-                Text(
-                    emptyText,
-                    color = HomeStyle.Soft,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Light,
-                    modifier = Modifier.align(Alignment.CenterStart).padding(24.dp),
-                )
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(3.dp).background(if (lit) Color.White else Color.Transparent))
-    }
-}
-
-/** A thin white bar filled to [fraction], on a faint track. */
-@Composable
-internal fun HomeBar(fraction: Float, modifier: Modifier = Modifier, height: Dp = 3.dp) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .drawBehind {
-                drawRect(Color.White.copy(alpha = 0.2f))
-                drawRect(Color.White, size = Size(size.width * fraction.coerceIn(0f, 1f), size.height))
-            },
-    )
-}
-
-/**
- * The body of a mode screen in the home look: everything between the shared header and the buttons, as tall as the
- * frame leaves, so a screen is filled to its buttons and the hint line sits on the bottom edge.
- */
-@Composable
-internal fun androidx.compose.foundation.layout.ColumnScope.HomeModeBody(
-    content: @Composable androidx.compose.foundation.layout.BoxWithConstraintsScope.() -> Unit,
-) {
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .weight(1f)
-            .padding(top = com.nuvio.app.core.ui.HomeFrame.UnderHeader),
-        content = content,
-    )
-}

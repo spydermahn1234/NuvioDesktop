@@ -40,8 +40,6 @@ fun tonightMapSpots(pool: List<TonightTitle>, tones: Map<String, Float>): List<M
 /** Spots by distance from the lens at ([x], [y]), nearest first. */
 fun List<MapSpot>.nearest(x: Float, y: Float): List<MapSpot> = sortedBy { hypot(it.x - x, it.y - y) }
 
-fun MapSpot.distanceTo(x: Float, y: Float): Float = hypot(this.x - x, this.y - y)
-
 /** Where the lens starts: on the user's favourite corner (the middle of what they keep). */
 fun tonightLensStart(spots: List<MapSpot>): Pair<Float, Float> {
     val kept = spots.filter { it.title.started || it.title.watched || TonightOrigin.Library in it.title.origins }
