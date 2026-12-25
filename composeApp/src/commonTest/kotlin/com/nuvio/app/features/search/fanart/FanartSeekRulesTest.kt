@@ -128,4 +128,9 @@ class FanartSeekRulesTest {
         val cards = FanartSeekRules.once(listOf(film("a", "Romeo", "p1"), film("b", "Romeo no Aoi Sora", "p1"), film("c", "Other", "p2"), film("d", "None", null), film("e", "Nor here", null)))
         assertEquals(listOf("a", "c", "d", "e"), cards.map { it.item.id })
     }
+
+    @Test
+    fun aSearchThatWasOnlyTheStartOfAnotherIsLeftOut() {
+        assertEquals(listOf("holdovers", "room for romeo"), FanartSeekRules.past(listOf("holdovers", "room for romeo", "Room for rome")))
+    }
 }

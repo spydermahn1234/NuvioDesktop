@@ -350,7 +350,7 @@ fun TonightHost(
         FanartTonightFrame(clock, modifier) {
             when (view) {
                 TonightView.Launcher, TonightView.Cards -> FanartTonightHome(
-                    clock = clock, settings = settings, bedtimeFilters = bedtimeFilters, minutesUntilBed = minutesUntilBed, hand = hand,
+                    clock = clock, settings = settings, bedtimeFilters = bedtimeFilters, minutesUntilBed = minutesUntilBed, dealt = hand,
                     answers = if (view == TonightView.Cards) answers.toList() else emptyList(),
                     loading = poolState.loading && (poolState.titles.isEmpty() || hand.isEmpty()), reshuffleLeft = reshuffleLeft,
                     modes = Tiles.map { it.mode to it.title }, onOpenMode = { openMode(it) }, onReshuffle = { reshuffle() },

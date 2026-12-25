@@ -712,7 +712,7 @@
     <string name="compose_settings_page_keyboard_shortcuts">Controls</string>
     <string name="compose_settings_page_root">Settings</string>
     <string name="compose_settings_page_streams">Streams</string>
-    <string name="compose_settings_page_local_library">Local Library</string>
+    <string name="compose_settings_page_local_library">Local library</string>
     <string name="compose_settings_page_auto_downloads">Auto Downloads</string>
     <string name="settings_auto_downloads_description">Monitor library titles and automatically download new or missing content.</string>
     <string name="settings_local_library_description">Play movies and shows from folders on this PC.</string>

@@ -697,7 +697,7 @@ internal fun FanartTv(
                     val on = nowSlot?.entry
                     val next = slots.firstOrNull { it.entry != null && it.startMs > now }
                     FanartTvFoot(
-                        about = on?.desc ?: if (on == null && channel != null) "No guide for this channel" else "",
+                        about = on?.desc?.let(FanartTvRules::about) ?: if (on == null && channel != null) "No guide for this channel" else "",
                         next = next?.let { "${shelfLiveClock(it.startMs)}  ${it.entry?.title}" },
                         progress = on?.progress(now),
                         modifier = Modifier.fillMaxSize().alpha(channelsAlpha),
@@ -726,7 +726,7 @@ internal fun FanartTv(
                             modifier = Modifier.fillMaxSize(),
                         )
                         FanartText(
-                            slot?.entry?.desc.orEmpty(), 28, FontWeight.Light, palette.text,
+                            FanartTvRules.about(slot?.entry?.desc), 28, FontWeight.Light, palette.text,
                             Modifier.offset(900.dp, 52.dp).width(740.dp), maxLines = 2, lineHeight = 1.25f, align = TextAlign.End,
                         )
                     }
@@ -772,7 +772,7 @@ internal fun FanartTv(
                                 entry?.year?.toString(),
                             ),
                             stars = null,
-                            story = entry?.desc.orEmpty(),
+                            story = FanartTvRules.about(entry?.desc),
                             ends = if (entry == null) null else if (on) shelfLiveClock(slot.endMs) else FanartTvRules.startsIn(slot.startMs, now),
                             endsLead = if (on) "Ends at" else "Starts in",
                         ),

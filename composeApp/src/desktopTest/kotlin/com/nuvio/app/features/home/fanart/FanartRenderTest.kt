@@ -120,7 +120,7 @@ class FanartRenderTest {
         }
         val page = render("page") {
             Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
-                FanartTitlePage(FanartPageText("The Lighthouse Keeper's Daughter", listOf("2021", "DRAMA", "15", "118 MINS"), 3.5f, STORY, "22:51"), "Play", true, {}, {})
+                FanartTitlePage(FanartPageText("The Lighthouse Keeper's Daughter", listOf("2021", "DRAMA", "15", "1 h 58 mins"), 3.5f, STORY, "22:51"), "Play", true, {}, {})
                 Box(Modifier.offset(1640.dp, 50.dp)) { FanartClock(20 * 60 + 53, FanartInk.Light) }
             }
         }
@@ -128,7 +128,7 @@ class FanartRenderTest {
     }
 
     @Test
-    fun aStartedTitleIsBrightAsFarAsItWasSeenAndTheEdgesHaveNames() {
+    fun aStartedTitleIsBrightWithALineUnderItAndTheFootNamesTheRows() {
         val rows = cards.map { FanartRow(it.item.id, it.item.name, FanartRules.facts(it), share = 0.5f) }
         val list = render("edges_list") {
             Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
@@ -136,11 +136,12 @@ class FanartRenderTest {
                 FanartEdges(FanartEdgeNames("Your library", "New films"), on = true, upDown = false, height = 1080.dp, ink = FanartInk.Light, shadow = true, onStep = {})
             }
         }
-        // "North of Nowhere": its first letters are bright, its last ones are not.
-        assertTrue(lit(list, 140..400, 505..575) > 1_500, "the seen part is not bright")
-        assertTrue(lit(list, 640..740, 505..575) < 100, "the rest is as bright")
-        assertTrue(lit(list, 15..70, 380..700) > 200, "no name at the left edge")
-        assertTrue(lit(list, 1850..1905, 380..700) > 200, "no name at the right edge")
+        // "North of Nowhere": all of its letters are as bright, whatever was seen.
+        assertTrue(lit(list, 140..400, 505..575) > 1_500 && lit(list, 640..740, 505..575) > 600, "the title is dim")
+        // The line under it is bright in its first half only.
+        assertTrue(lit(list, 160..400, 575..592) > 250, "no line for what was seen")
+        assertTrue(lit(list, 560..740, 575..592) < 100, "the rest of the line is as bright")
+        assertTrue(lit(list, 60..700, 995..1050) > 400, "no names at the foot")
         render("edges_strip") {
             Box(Modifier.fillMaxSize().background(FanartPalette.Oled.page)) {
                 FanartStrip(cards, mutableFloatStateOf(1f), FanartPalette.Oled, {}, {}, Modifier.fillMaxSize())
@@ -149,7 +150,7 @@ class FanartRenderTest {
         }
         for ((name, title) in listOf("edges_page" to "North of Nowhere", "edges_page_long" to "The Lighthouse Keeper's Daughter and the Last Boat Home Again")) render(name) {
             Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
-                FanartTitlePage(FanartPageText(title, listOf("2021", "DRAMA", "52 MINS"), 3.5f, STORY, "22:51", share = 0.6f), "Resume", true, {}, {})
+                FanartTitlePage(FanartPageText(title, listOf("2021", "DRAMA", "52 mins"), 3.5f, STORY, "22:51", share = 0.6f), "Resume", true, {}, {})
                 FanartEdges(FanartEdgeNames("More", "Details"), on = true, upDown = false, height = 1080.dp, ink = FanartInk.Light, shadow = true, onStep = {})
             }
         }

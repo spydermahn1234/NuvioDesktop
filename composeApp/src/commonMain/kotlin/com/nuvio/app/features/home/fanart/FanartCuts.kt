@@ -192,11 +192,11 @@ internal object FanartCutRules {
     /** Half the opening of the doors. */
     fun doors(p: Float, width: Float, height: Float): Float = both(p) * (width / 2f + height * LEAN)
 
-    /** How much of what comes in shows. */
+    /** How much of what comes in shows. Two pictures through one another are soon a muddle: 400 and 300 ms (Nick, Dec 25). */
     fun shown(kind: FanartCutKind, p: Float): Float = when (kind) {
-        FanartCutKind.Settle -> unit(p)
+        FanartCutKind.Settle -> unit(p * 1.75f)
         FanartCutKind.Depth -> unit(p * 2.2f)
-        FanartCutKind.Dive -> unit(p * 1.9f - 0.35f)
+        FanartCutKind.Dive -> unit(p * 3.2f - 0.7f)
         else -> if (p <= 0f) 0f else 1f
     }
 

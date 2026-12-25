@@ -50,6 +50,42 @@ class FanartSourcesRulesTest {
         assertEquals(0, FanartSourcesRules.keep(emptyList(), "b", 3, touched = true))
     }
 
+    private fun sized(name: String, gb: Double, seconds: Long, key: String): SourceLine {
+        val stream = StreamItem(name = name, title = name, addonName = "Torrentio", addonId = "t")
+        return FanartSourcesRules.line(stream, StreamTraitDetector.detect(stream), HomePickerSection.Ready, (gb * (1L shl 30)).toLong(), seconds, null, key)
+    }
+
+    @Test
+    fun whatIsFarTooLargeForItsLengthIsAPack() {
+        // Nick's 26-minute film, Dec 25.
+        val pack = sized("The.Lantern.1080p.BluRay.x264-SALTY", 68.0, 1_540, "a")
+        assertTrue(pack.pack)
+        assertEquals("Pack", pack.size)
+        assertTrue("68.0 GB in all" in pack.facts && pack.facts.none { "Mbit" in it } && pack.note.isNotEmpty(), pack.toString())
+        // A whole 4K disc is large as well, and is one film.
+        assertFalse(sized("The.Lantern.2160p.BluRay.REMUX.DV.FLAC-HARBR", 16.3, 1_540, "b").pack)
+        assertFalse(sized("The.Lantern.2160p.BluRay.REMUX-HARBR", 90.0, 7_200, "c").pack)
+        // Without a length nobody can say.
+        assertFalse(FanartSourcesRules.isPack(StreamTraitDetector.detect(StreamItem(name = "x", addonName = "a", addonId = "a")), 68L shl 30, null))
+    }
+
+    @Test
+    fun linesThatSayTheSameAreOneAndKeepTheFocus() {
+        val a = sized("The.Lantern.1080p.BluRay.x264-SALTY", 1.5, 1_540, "a")
+        val b = sized("The.Lantern.2160p.BluRay.x265-HARBR", 4.3, 1_540, "b")
+        val c = sized("The.Lantern.1080p.BluRay.x264-OTHER", 1.5, 1_540, "c")
+        val one = FanartSourcesRules.together(listOf(b, a, c))
+        assertEquals(listOf("b", "a"), one.map { it.key })
+        assertEquals(listOf("c"), one[1].copies.map { it.key })
+        assertEquals("a", FanartSourcesRules.lineOf(one, "c"))
+        assertEquals("gone", FanartSourcesRules.lineOf(one, "gone"))
+        // Without sizes they stay apart.
+        assertEquals(2, FanartSourcesRules.together(listOf(line("One"), line("Two"))).size)
+        assertEquals("b", FanartSourcesRules.best(one, ranked = true))
+        assertNull(FanartSourcesRules.best(one, ranked = false))
+        assertNull(FanartSourcesRules.best(listOf(line("Later", HomePickerSection.Download)), ranked = true))
+    }
+
     @Test
     fun languagesAndAddonsAreSaidShortly() {
         assertEquals("English, French", FanartSourcesRules.language(listOf(DebridStreamLanguage.EN, DebridStreamLanguage.FR)))

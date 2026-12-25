@@ -84,6 +84,7 @@ async def main(out: pathlib.Path):
         # fork:way-in - the title while the film loads, then the way through one of its letters
         await g.evaluate("push({openingTitle:'The Crossing',showOpeningOverlay:true,isLoading:true,openingArtwork:'OPENING'})".replace("OPENING", pathlib.Path(art).resolve().as_uri() if art else ""))
         await g.wait_for_timeout(900)
+        await g.evaluate("nuvioSetAlongPoints([200000,500000,900000,1500000,1900000,2400000])")
         await shot("way-stands")
         await g.evaluate("push({showOpeningOverlay:false,isLoading:false})")
         for i in range(4):
@@ -96,6 +97,15 @@ async def main(out: pathlib.Path):
         await g.wait_for_timeout(300)
         await g.evaluate("push({showOpeningOverlay:false,isLoading:false})")
         print("no second way in after a premiere:", await g.evaluate("fanartHud.way()===''"))
+        # A channel has the same page, and no way through its name.
+        await g.evaluate("push({openingFlight:true,iptv:{channelLabel:'282 ITV1 London',channels:[],groups:[]},showOpeningOverlay:true,isLoading:true,openingArtwork:''})")
+        await shot("way-channel")
+        print("a channel's page:", await g.evaluate("getComputedStyle(document.querySelector('.fan-way')).display==='block'&&getComputedStyle(document.querySelector('.opening-content')).display==='none'"))
+        await g.evaluate("push({iptv:{channelLabel:'282 ITV1 London',channels:[],groups:[],recordingDurationMs:3600000},showOpeningOverlay:false,isLoading:false})")
+        await g.wait_for_timeout(300)
+        print("and it is gone at once:", await g.evaluate("fanartHud.way()===''"))
+        await g.evaluate("push({iptv:null})")
+        await g.wait_for_timeout(200)
         await shot("paused", "Enter")
         # What the film is rated for, under "Paused" and alone over the film; a list takes its place.
         await g.evaluate("push({showParentalGuide:true,parentalWarnings:[['Profanity','Severe'],['Violence','Moderate'],['Alcohol/Drugs','Moderate'],['Frightening','Moderate'],['Nudity','Mild']].map(([label,severity])=>({label,severity}))})")

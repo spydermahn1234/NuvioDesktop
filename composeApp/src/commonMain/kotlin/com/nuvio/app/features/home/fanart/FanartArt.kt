@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.UiMotion
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The look's timings: one curve (fast away, long settle) for everything that moves. */
 internal object FanartMotion {
@@ -35,6 +37,8 @@ internal object FanartMotion {
     /** A title's page is this much nearer than the list. */
     const val NEAR = 0.07f
     const val ART_SETTLE_MS = 1_800
+    /** Longer than any cut. */
+    const val CUT_OVER_MS = 1_300L
     /** Longer than a held key's repeat, so the picture waits for the last one. */
     const val ART_WAIT_MS = 70L
     const val IDLE_AFTER_MS = 14_000L
@@ -84,6 +88,8 @@ internal fun FanartArt(
     /** The camera's step forward, 0..1, read while drawing: a title's page is nearer. */
     near: () -> Float = { 0f },
     cuts: FanartCutter? = null,
+    /** Which part is kept where the place has another shape than the picture. */
+    alignment: Alignment = Alignment.Center,
     onFailed: ((String) -> Unit)? = null,
     onShown: ((String, Painter) -> Unit)? = null,
 ) {
@@ -107,6 +113,10 @@ internal fun FanartArt(
                         item.failed -> items.remove(item)
                         item.loaded -> {
                             val run = item.run ?: return@LaunchedEffect
+                            // One that comes by itself waits until the one before it stands: through a slash it would show on both sides.
+                            if (item.own && run.kind == FanartCutKind.Settle) items.getOrNull(items.indexOf(item) - 1)?.run?.let { before ->
+                                withTimeoutOrNull(FanartMotion.CUT_OVER_MS) { before.done() }
+                            }
                             // Nothing decodes or cleans up in the background while it moves.
                             UiMotion.markBusy(run.kind.ms + 200L)
                             if (run.kind == FanartCutKind.Settle) launch { item.settle.animateTo(1f, tween(FanartMotion.ART_SETTLE_MS, easing = FanartMotion.Ease)) }
@@ -120,6 +130,7 @@ internal fun FanartArt(
                     model = item.picture.url,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alignment = alignment,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = item.run?.takeIf { item.loaded }?.let { FanartCutRules.shown(it.kind, it.p) } ?: 0f }

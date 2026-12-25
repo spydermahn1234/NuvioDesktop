@@ -38,6 +38,8 @@ internal data class DetailLine(
     val share: Float? = null,
     /** Shown in columns beside every line, not only the one in focus (Sources). */
     val columns: List<String> = emptyList(),
+    /** A few small words over the title ("Best match"); only for the first line, which has nothing above it. */
+    val over: String? = null,
 )
 
 @Immutable

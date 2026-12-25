@@ -38,6 +38,10 @@ internal data class SeekSlice(val x: Float, val w: Float)
 internal object FanartSeekRules {
     // ---- Results. ----
 
+    /** The searches of before, without one that was only the start of another ("room for rome", "room for romeo"). */
+    fun past(searches: List<String>): List<String> =
+        searches.filter { one -> searches.none { it.length > one.length && it.startsWith(one, ignoreCase = true) } }
+
     /** Every row's titles as one list, each once, the names that fit [query] best first; the rows' own order within that. */
     fun hits(sections: List<HomeCatalogSection>, query: String): List<ShelfCard.Meta> {
         val rows = sections.map { it.items }

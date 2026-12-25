@@ -257,8 +257,7 @@ internal class CrowdBody {
             val sideF = s.toFloat()
             val shoulder = f.hips + f.spine * (SPINE - 0.12f) + f.right * (sideF * 0.315f * p.build) + f.fwd * (sideF * twist)
             val hand = handOf(p, f, shoulder, sideF, wave)
-            val pole = elbowPole(p, f, sideF)
-            val elbow = bend(shoulder, hand, UPPER_ARM, FOREARM, pole)
+            val elbow = elbowOf(p, f, shoulder, hand, sideF)
             val draw = {
                 val wide = if (p.outfit == Outfit.Dress) 0.86f else 1f
                 begin(BodyInk.Sleeve)
@@ -301,7 +300,7 @@ internal class CrowdBody {
 
     private fun lerp(a: V3, b: V3, t: Float): V3 = a + (b - a) * t
 
-    private fun handOf(p: BodyPose, f: Frame3, shoulder: V3, side: Float, wave: Float): V3 {
+    internal fun handOf(p: BodyPose, f: Frame3, shoulder: V3, side: Float, wave: Float): V3 {
         val out = f.right * side
         val holds = side == p.side && p.prop != PatronProp.None && p.prop != PatronProp.Phone
         val seated = 1f - p.rise.coerceIn(0f, 1f)
@@ -342,10 +341,19 @@ internal class CrowdBody {
 
     private fun ease(v: Float): Float { val u = v.coerceIn(0f, 1f); return u * u * (3f - 2f * u) }
 
+    internal fun elbowOf(p: BodyPose, f: Frame3, shoulder: V3, hand: V3, side: Float): V3 =
+        bend(shoulder, hand, UPPER_ARM, FOREARM, elbowPole(p, f, side))
+
     private fun elbowPole(p: BodyPose, f: Frame3, side: Float): V3 {
         val a = p.act
         val wide = max(max(a.clap * 0.25f, a.hands), max(a.stretch, a.trip))
-        return f.right * (side * (0.35f + 1.2f * wide + (if (a.bite > 0f) 0.8f * a.bite else 0f))) - f.fwd * (0.8f - 0.7f * wide) - UP * (0.5f - 0.4f * wide)
+        val rest = f.right * (side * (0.35f + 1.2f * wide)) - f.fwd * (0.8f - 0.7f * wide) - UP * (0.5f - 0.4f * wide)
+        // To the mouth or the hat (Nick, Dec 25): only the forearm comes up. The elbow stays low, in front of the ribs and a
+        // little out; it was turned out and back before, which put it beside the head.
+        val eats = when (p.prop) { PatronProp.Drink -> side == p.side; PatronProp.Popcorn -> side == -p.side; else -> false }
+        val brim = if (p.shape == PatronShape.Hat && side == -p.side && a.hatOff > 0f && a.hatOff < 1f) ease(min(a.hatOff / HAT_LIFTS, (1f - a.hatOff) / (1f - HAT_LIFTS)) * 2f) else 0f
+        val up = max(if (eats) ease(a.bite * 2f) else 0f, brim)
+        return lerp(rest, f.right * (side * 0.5f) + f.fwd * 0.05f - UP, up)
     }
 
     // ---- legs ----
@@ -441,17 +449,61 @@ internal class CrowdBody {
         limb(f.neck - f.spine * 0.02f, 0.085f, f.head - UP * 0.1f - f.headFwd * 0.02f, 0.078f)
     }
 
+    /**
+     * A knitted scarf (Nick, Dec 25: one round end down the back did not read as one): two folds round the neck, and two flat ends
+     * down the back, one longer than the other, square, striped and fringed.
+     */
     private fun scarf(p: BodyPose, f: Frame3, wave: Float) {
-        begin(BodyInk.Accent)
         val c = f.neck + f.spine * 0.02f
-        oval(sx(c), sy(c), 0.145f, 0.062f)
-        // One end down the back, flying out a little as they walk.
-        val knot = c - f.fwd * 0.13f + f.right * 0.06f
-        val drift = p.effort * (0.16f + 0.05f * sin(p.time * 5f))
-        val mid = knot - UP * 0.24f - f.fwd * (0.05f + drift * 0.5f) + f.right * (0.02f * wave)
-        val end = knot - UP * (0.5f - drift * 0.5f) - f.fwd * (0.06f + drift) + f.right * (0.05f * wave)
-        limb(knot, 0.05f, mid, 0.052f)
-        limb(mid, 0.052f, end, 0.045f)
+        val drift = p.effort * (0.1f + 0.04f * sin(p.time * 5f))
+        fun end(across: Float, long: Float, late: Float) {
+            val sway = 0.03f * wave * late
+            val root = c - f.fwd * 0.12f + f.right * across
+            val mid = root - UP * (long * 0.5f) - f.fwd * (0.07f + drift * 0.4f) + f.right * (across * 0.3f + sway * 0.5f)
+            val tip = root - UP * (long - drift * 0.3f) - f.fwd * (0.06f + drift) + f.right * (across * 0.6f + sway)
+            begin(BodyInk.Accent)
+            strip(root, 0.062f, mid, 0.074f)
+            strip(mid, 0.074f, tip, 0.086f)
+            // The fringe: threads with air between them.
+            val dx = sx(tip) - sx(mid)
+            val dy = sy(tip) - sy(mid)
+            val l = hypot(dx, dy).coerceAtLeast(1e-4f)
+            for (k in -2..2) {
+                val ox = -dy / l * 0.036f * k
+                val oy = dx / l * 0.036f * k
+                quad(sx(tip) + ox - dx / l * 0.01f, sy(tip) + oy - dy / l * 0.01f, 0.011f, sx(tip) + ox * 1.1f + dx / l * 0.06f, sy(tip) + oy * 1.1f + dy / l * 0.06f, 0.009f)
+            }
+            begin(BodyInk.Leg)
+            strip(lerp(mid, tip, 0.5f), 0.08f, lerp(mid, tip, 0.6f), 0.081f)
+            strip(lerp(mid, tip, 0.74f), 0.082f, lerp(mid, tip, 0.84f), 0.084f)
+        }
+        end(0.075f, 0.62f, 1f)
+        end(-0.065f, 0.46f, 0.6f)
+        // Round the neck, the upper fold a little askew over the lower one.
+        val wide = hypot(f.right.x * 0.185f, f.fwd.x * 0.165f)
+        begin(BodyInk.Accent)
+        oval(sx(c), sy(c) + 0.035f, wide, 0.066f, -0.06f)
+        begin(BodyInk.Leg)
+        oval(sx(c), sy(c) - 0.012f, wide * 0.93f, 0.05f, 0.07f)
+        begin(BodyInk.Accent)
+        oval(sx(c), sy(c) - 0.032f, wide * 0.92f, 0.054f, 0.07f)
+    }
+
+    /** A flat piece with square ends, [wa] and [wb] half as wide, on the screen's own plane. */
+    private fun strip(a: V3, wa: Float, b: V3, wb: Float) = quad(sx(a), sy(a), wa, sx(b), sy(b), wb)
+
+    private fun quad(ax: Float, ay: Float, wa: Float, bx: Float, by: Float, wb: Float) {
+        val l = hypot(bx - ax, by - ay)
+        if (l < 1e-4f) return
+        val nx = -(by - ay) / l
+        val ny = (bx - ax) / l
+        with(pen) {
+            moveTo(ax - nx * wa, ay - ny * wa)
+            lineTo(bx - nx * wb, by - ny * wb)
+            lineTo(bx + nx * wb, by + ny * wb)
+            lineTo(ax + nx * wa, ay + ny * wa)
+            close()
+        }
     }
 
     // ---- the head ----
@@ -593,20 +645,54 @@ internal class CrowdBody {
             hat(sx(c), sy(c), p.headScale, f.headRight.x)
         }
         when {
-            p.outfit == Outfit.Usher -> {
-                begin(BodyInk.Accent)
-                val lo = at(p, f, 0.02f, 0.14f, 0f)
-                val hi = at(p, f, 0.045f, 0.25f, 0f)
-                capsule(sx(lo) - 0.08f, sy(lo), 0.045f, sx(lo) + 0.08f, sy(lo), 0.045f)
-                capsule(sx(hi) - 0.085f, sy(hi), 0.03f, sx(hi) + 0.085f, sy(hi), 0.03f)
-                with(pen) { moveTo(sx(lo) - 0.12f, sy(lo)); lineTo(sx(hi) - 0.112f, sy(hi)); lineTo(sx(hi) + 0.112f, sy(hi)); lineTo(sx(lo) + 0.12f, sy(lo)); close() }
-            }
+            p.outfit == Outfit.Usher -> pillbox(p, f)
             shape == PatronShape.Cap || shape == PatronShape.Beanie -> {
                 begin(BodyInk.Cloth)
                 egg(p, f, 0f, 0.1f, -0.015f, 0.185f, 0.165f, 0.185f)
                 if (shape == PatronShape.Cap) limb(at(p, f, 0f, 0.07f, 0.1f), 0.03f, at(p, f, 0f, 0.055f, 0.29f), 0.024f)
             }
         }
+    }
+
+    /** The usher's pillbox hat: straight sides, a flat top seen a little from above, a dark band, a button and a chin strap. */
+    private fun pillbox(p: BodyPose, f: Frame3) {
+        val k = p.headScale
+        val lo = at(p, f, 0.015f, 0.105f, -0.01f)
+        val hi = at(p, f, 0.035f, 0.265f, -0.015f)
+        // The strap runs from under the hat, before the ear, round the chin: seen from the side and from the front.
+        if (f.headFwd.z > -0.5f) {
+            begin(BodyInk.Leg)
+            for (s in intArrayOf(-1, 1)) if (f.headRight.z * s > -0.35f) {
+                val ear = at(p, f, 0.15f * s, 0.08f, 0.05f)
+                val jaw = at(p, f, 0.125f * s, -0.12f, 0.08f)
+                limb(ear, 0.009f * k, jaw, 0.009f * k)
+                limb(jaw, 0.009f * k, at(p, f, 0.02f * s, -0.205f, 0.1f), 0.009f * k)
+            }
+        }
+        fun drum(ax: Float, ay: Float, aw: Float, bx: Float, by: Float, bw: Float, round: Float) {
+            with(pen) {
+                moveTo(ax + aw, ay)
+                cubicTo(ax + aw * 0.6f, ay + round, ax - aw * 0.6f, ay + round, ax - aw, ay)
+                lineTo(bx - bw, by)
+                lineTo(bx + bw, by)
+                close()
+            }
+        }
+        val wide = 0.17f * k
+        val top = 0.182f * k
+        val bx = sx(lo) + (sx(hi) - sx(lo)) * 0.3f
+        val by = sy(lo) + (sy(hi) - sy(lo)) * 0.3f
+        begin(BodyInk.Accent)
+        drum(sx(lo), sy(lo), wide, sx(hi), sy(hi), top, 0.045f * k)
+        oval(sx(hi), sy(hi), top, 0.036f * k)
+        begin(BodyInk.Leg)
+        drum(sx(lo), sy(lo), wide * 1.01f, bx, by, wide * 1.03f, 0.045f * k)
+        // The rim of the flat top, and its button.
+        begin(BodyInk.Leg)
+        oval(sx(hi), sy(hi), top * 0.93f, 0.025f * k)
+        begin(BodyInk.Accent)
+        oval(sx(hi), sy(hi) - 0.002f, top * 0.88f, 0.021f * k)
+        oval(sx(hi), sy(hi) - 0.024f * k, 0.022f * k, 0.018f * k)
     }
 
     private fun curls(p: BodyPose, f: Frame3) {

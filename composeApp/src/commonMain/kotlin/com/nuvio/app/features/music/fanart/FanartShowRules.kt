@@ -154,7 +154,7 @@ internal object FanartShowRules {
     private const val TAIL = 0.235f
 
     /** Whether [text] goes under its line. */
-    fun hasTail(text: String): Boolean = text.any { it in "gjpqyQ" }
+    fun hasTail(text: String): Boolean = text.any { it in "gjpqyQ,;" }
     private const val ROWS = 5
 
     /** Where a word stands: its left edge, its baseline and its size, and whether it is in [front] of the singer or behind. */

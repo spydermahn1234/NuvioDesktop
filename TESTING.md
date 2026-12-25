@@ -23,6 +23,24 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Repairs after the close look (Dec 25)
+
+- [ ] (must) Start Nuvio: the splash fills the whole screen from the first moment
+- [ ] (must) Home line: press Left and Right several times, also quickly: no picture looks double on either side of the slash
+- [ ] F11 out of full screen and back: the picture fills the window both times
+- [ ] (must) Films > Continue watching: the title in focus is fully white, with a thin line under it that is white as far as you saw it
+- [ ] (must) Pause a film: the line is white up to the accent mark and dim after it; press Down and "Subtitles" is large and heavy
+- [ ] (must) Open the sources of a film: "Best match" stands over the first line, and no two lines are the same
+- [ ] A source line whose foot says "2 copies": hold OK, choose Another copy, and it plays
+- [ ] A film with the watch-along on: small points stand over the line, and a note comes when the mark reaches one
+- [ ] Start a film: the title, its size and the clock stay where they are when the film begins; no X unless the mouse moves
+- [ ] Live TV: a channel loads with its name at the bottom left and three slashes, and changing channels stays quick
+- [ ] Live TV guide: the picture shows faces, and no channel is cut in two at the foot
+- [ ] Music and YouTube: the small line stands under the word in focus on each word, also on Source
+- [ ] What to watch: the narrow panels show faces, and each panel in focus says when it ends
+- [ ] What to watch in the evening: "Bed at" stands under "What to watch" and no slash goes through it; Up still changes it
+- [ ] The Auditorium: somebody drinks with the elbow low, and the usher's hat and the scarf look right
+
 ## Sung letters take the slash's colour (Dec 24)
 
 - [ ] (must) Play a song with Words: each letter turns the accent colour when the slash has gone past it, and the letters that are not sung yet stay dim
@@ -108,17 +126,6 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] First ten: OK on a channel gives it the next number, and after Save it is in Favourites
 - [ ] Done > Show every channel brings all channels back
 - [ ] With the light theme on, everything on the page can be read
-
-## The title fills up, and names at the edges (Dec 24)
-
-- [ ] (must) Films > Continue watching: the title in focus is bright as far as you saw it, dim after that, with the pink slash between
-- [ ] (must) Wait two seconds on a row: the names of the rows beside it come in at the left and right edge, and Left and Right go to those rows
-- [ ] Any key takes the names away at once, and they do not come back while you hold a key
-- [ ] The names can be read on a very bright picture
-- [ ] Open a started film's page (hold OK): the title is filled there too, and the edges name the actions beside Resume
-- [ ] Strip (V): the names are over and under the picture, and Up and Down go there
-- [ ] Series > Continue watching: a next episode that was not started has a title in full strength, without a slash
-- [ ] After a minute without a key the gallery shows only the picture, without the names
 
 ## Whole heads, or no cut-out (Dec 24)
 

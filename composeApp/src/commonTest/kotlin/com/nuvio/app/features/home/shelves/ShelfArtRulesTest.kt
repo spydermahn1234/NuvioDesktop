@@ -76,15 +76,13 @@ class ShelfArtRulesTest {
     }
 
     @Test
-    fun aQuickSetStartsOnTheFirstTextlessPicture() {
-        assertEquals(0, ShelfArtRules.indexAfterArrival("own", listOf("t1", "t2", "own"), 400))
-    }
-
-    @Test
-    fun aLateSetKeepsThePictureOnScreen() {
-        assertEquals(2, ShelfArtRules.indexAfterArrival("own", listOf("t1", "t2", "own"), 4_000))
-        assertEquals(0, ShelfArtRules.indexAfterArrival("gone", listOf("t1", "t2"), 4_000))
-        assertEquals(0, ShelfArtRules.indexAfterArrival(null, listOf("t1"), 4_000))
-        assertEquals(0, ShelfArtRules.indexAfterArrival("own", emptyList(), 4_000))
+    fun aSetThatArrivesKeepsThePictureOnScreen() {
+        assertEquals(listOf("t1", "t2", "own") to 2, ShelfArtRules.afterArrival("own", false, listOf("t1", "t2", "own")))
+        // The set is full without it: it stays all the same.
+        assertEquals(listOf("own", "t1", "t2") to 0, ShelfArtRules.afterArrival("own", false, listOf("t1", "t2")))
+        // A poster that only stood in gives way, and so does nothing at all.
+        assertEquals(listOf("t1") to 0, ShelfArtRules.afterArrival("poster", true, listOf("t1")))
+        assertEquals(listOf("t1") to 0, ShelfArtRules.afterArrival(null, false, listOf("t1")))
+        assertEquals(emptyList<String>() to 0, ShelfArtRules.afterArrival("own", false, emptyList()))
     }
 }

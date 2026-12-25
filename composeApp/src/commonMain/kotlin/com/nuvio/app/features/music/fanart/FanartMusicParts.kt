@@ -192,7 +192,7 @@ internal fun MusicFoot(title: String, artist: String, next: String?, progress: (
 internal fun MusicProgress(progress: () -> Float, ink: Color, modifier: Modifier = Modifier) {
     val at by rememberUpdatedState(progress)
     Box(modifier.size(1800.dp, 18.dp)) {
-        Box(Modifier.offset(y = 6.dp).size(1800.dp, 6.dp).background(ink))
+        Box(Modifier.offset(y = 6.dp).size(1800.dp, 6.dp).background(ink.copy(alpha = ink.alpha * FanartRules.LINE_REST)))
         Box(
             Modifier.size(1800.dp, 18.dp).graphicsLayer {
                 scaleX = at().coerceIn(0f, 1f)

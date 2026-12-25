@@ -153,4 +153,13 @@ class FanartTvRulesTest {
         assertEquals("48 minutes", FanartTvRules.startsIn(now + 48 * minute, now))
         assertEquals("2 h 5 mins", FanartTvRules.startsIn(now + 125 * minute, now))
     }
+
+    @Test
+    fun anEpisodeNumberIsSaidOnce() {
+        assertEquals("S13 E255: Britain's breakfast show", FanartTvRules.about("S13 E255 Episode 255 Britain's breakfast show"))
+        assertEquals("S1 E2: The Harbour. A boat is lost", FanartTvRules.about("S1 E2 The Harbour. A boat is lost"))
+        assertEquals("S1 E2", FanartTvRules.about("S1 E2"))
+        assertEquals("Episode 4 of a series", FanartTvRules.about("Episode 4 of a series"))
+        assertEquals("", FanartTvRules.about(null))
+    }
 }

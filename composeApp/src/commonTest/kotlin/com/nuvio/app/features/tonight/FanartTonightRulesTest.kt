@@ -19,10 +19,10 @@ class FanartTonightRulesTest {
 
     @Test
     fun factsSayOnlyWhatIsKnown() {
-        assertEquals(listOf("2016", "100 MINS"), FanartTonightRules.facts(film("a")))
-        assertEquals(listOf("2016", "38 MINS LEFT"), FanartTonightRules.facts(film("a", left = 38)))
+        assertEquals(listOf("2016", "1 h 40 mins"), FanartTonightRules.facts(film("a")))
+        assertEquals(listOf("2016", "38 mins left"), FanartTonightRules.facts(film("a", left = 38)))
         assertEquals(listOf("2016"), FanartTonightRules.facts(film("a", minutes = null)))
-        assertEquals(listOf("NEXT S2 E4", "45 MINS EACH"), FanartTonightRules.facts(show))
+        assertEquals(listOf("Next S2 E4", "45 mins each"), FanartTonightRules.facts(show))
         assertEquals("Next S2 E4, 45-minute episodes", FanartTonightRules.aside(show))
     }
 
@@ -33,6 +33,8 @@ class FanartTonightRulesTest {
         assertEquals("4 episodes end at" to "23:30", FanartTonightRules.ends(show, now, 180, clock))
         assertEquals("One episode ends at" to "21:15", FanartTonightRules.ends(show, now, 60, clock))
         assertEquals("One episode ends at" to "21:15", FanartTonightRules.ends(show, now, -10, clock))
+        // In the morning bed is a day away.
+        assertEquals("One episode ends at" to "21:15", FanartTonightRules.ends(show, now, 1_060, clock))
         assertNull(FanartTonightRules.ends(film("a", minutes = null), now, 180, clock))
         assertEquals("2 eps, 22:00", FanartTonightRules.rowEnd(EndsByRowPlan(show, listOf(45, 45, 45), 2, true), now, clock))
     }
@@ -56,6 +58,33 @@ class FanartTonightRulesTest {
                 assertTrue(end <= slash, "panel $i with $card in focus: words to $end, slash at $slash")
             }
         }
+    }
+
+    @Test
+    fun bedtimeIsSaidInTheEvening() {
+        assertTrue(!FanartTonightRules.saysBed(17 * 60 + 40, changed = false))
+        assertTrue(FanartTonightRules.saysBed(17 * 60 + 40, changed = true))
+        assertTrue(FanartTonightRules.saysBed(4 * 60, changed = false) && FanartTonightRules.saysBed(-10, changed = false))
+    }
+
+    @Test
+    fun aFaceIsSeenAndThePictureStillFillsItsPanel() {
+        for (step in 0..8) for (middle in listOf(0f, 0.3f, 0.5f, 0.76f, 1f)) {
+            val edges = FanartTonightRules.edges(3, step / 4f)
+            for (i in 0..2) {
+                val by = FanartTonightRules.moved(edges[i], edges[i + 1], middle)
+                val left = maxOf(0f, edges[i] - FanartTonightRules.LEAN / 2f)
+                val right = minOf(1920f, edges[i + 1] + FanartTonightRules.LEAN / 2f)
+                assertTrue(by <= left + 0.5f && by + 1920f >= right - 0.5f, "panel $i at $step with $middle: $by for $left..$right")
+            }
+        }
+        // Snowfall, standing back: he is at three quarters of the picture, and comes into the middle of the panel.
+        val back = FanartTonightRules.edges(3, 0f)
+        assertEquals((back[1] + back[2]) / 2f, 0.6f * 1920f + FanartTonightRules.moved(back[1], back[2], 0.6f), 0.5f)
+        assertEquals(0.5f, FanartTonightRules.middleOf(emptyList()))
+        assertEquals(0.7f, FanartTonightRules.middleOf(listOf(Triple(0.6f, 0.8f, 0.4f), Triple(0.1f, 0.15f, 0.1f))), 0.001f)
+        val three = listOf(Triple(0.1f, 0.2f, 0.3f), Triple(0.45f, 0.55f, 0.3f), Triple(0.8f, 0.9f, 0.3f))
+        assertEquals(0.5f, FanartTonightRules.middleOf(three), 0.001f)
     }
 
     @Test

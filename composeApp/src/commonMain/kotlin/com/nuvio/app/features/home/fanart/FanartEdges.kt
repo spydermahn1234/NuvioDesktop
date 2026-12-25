@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -21,11 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextLayoutResult
@@ -36,8 +33,9 @@ import com.nuvio.app.features.home.shelves.ShelfCard
 
 /*
  * fork:fanart-look edges (Nick, Dec 24 2026; canvas page "Title and edges") - two things that say where you are:
- *  - a started title is its own progress: bright as far as you saw it, dim after that, the pink slash where you stopped;
- *  - after a moment without keys the names of what the arrows go to stand at the edges of the screen.
+ *  - a started title has a thin line under it: white as far as you saw it (Nick, Dec 25: the title itself filled up before, and
+ *    one just begun looked switched off);
+ *  - after a moment without keys the names of what the arrows go to stand together at the foot.
  */
 
 /** The names on the two sides of where you are; null where an arrow goes nowhere. */
@@ -48,7 +46,7 @@ internal object FanartEdgeRules {
     /** Without a key this long, the names come. */
     const val AFTER_MS = 1_500L
 
-    /** The slash is always inside the word, so a title just begun or nearly over still shows it. */
+    /** A title just begun or nearly over still shows both parts of its line. */
     private const val LEAST = 0.03f
 
     /** How much of a started title was seen, 0..1; null for anything not started (the next episode of a series too). */
@@ -65,85 +63,38 @@ internal object FanartEdgeRules {
         fun at(i: Int) = if (wraps) names[FanartRules.wrap(i, names.size)] else names.getOrNull(i)
         return FanartEdgeNames(at(index - 1), at(index + 1))
     }
-
-    /** [share] of a title that stands on lines of these [widths]: how much of each line is bright. */
-    fun lines(widths: List<Float>, share: Float): List<Float> {
-        var left = widths.sum() * share
-        return widths.map { w ->
-            val part = if (w <= 0f) 0f else (left / w).coerceIn(0f, 1f)
-            left -= w
-            part
-        }
-    }
 }
 
-/** What was not seen yet stands back this far. */
-private const val UNSEEN = 0.4f
-/** The look's slash leans 113 over 1080. */
-private const val SLASH_LEAN = 113f / 1080f
+/** What was not seen yet stands back this far, in the line only: the title itself is always at full strength. */
+private const val UNSEEN = 0.38f
 
 /**
- * A title as its own progress ([share]; null: as it is). [tall] is the slash's height in lines. A title on more than one
- * line needs its [layout]: the lines fill one after the other.
+ * How much of a title was seen ([share]; null: nothing is drawn), as a line under it: the seen part white and thick, the rest
+ * thin and dim, the accent where you stopped. [under] is where its middle is, from the foot of the words' own box. The line is
+ * as long as the last line of the words; a title on more than one line needs its [layout] for that.
  */
-internal fun Modifier.seenPart(share: Float?, tall: Float = 0.9f, layout: () -> TextLayoutResult? = { null }): Modifier = if (share == null) this else drawWithContent {
+internal fun Modifier.seenLine(share: Float?, under: Dp, ink: Color = FanartInk.Light, layout: () -> TextLayoutResult? = { null }): Modifier = if (share == null) this else drawWithContent {
+    drawContent()
     val laid = layout()?.takeIf { it.lineCount > 1 }
-    val count = laid?.lineCount ?: 1
-    fun left(i: Int) = laid?.getLineLeft(i) ?: 0f
-    fun right(i: Int) = laid?.getLineRight(i) ?: size.width
-    fun top(i: Int) = laid?.getLineTop(i) ?: 0f
-    fun bottom(i: Int) = laid?.getLineBottom(i) ?: size.height
-    val parts = FanartEdgeRules.lines((0 until count).map { right(it) - left(it) }, share)
-    // Room for the letters' shadow outside the words' own box.
-    val room = size.height + size.width
-    val dim = Paint().apply { alpha = UNSEEN }
-    for (i in 0 until count) {
-        val from = if (i == 0) -size.height else top(i)
-        val to = if (i == count - 1) size.height * 2f else bottom(i)
-        val middle = (top(i) + bottom(i)) / 2f
-        val part = parts[i]
-        val cut = when {
-            part <= 0f -> -room
-            part >= 1f -> size.width + room
-            else -> left(i) + (right(i) - left(i)) * part
-        }
-        fun x(y: Float) = cut + (middle - y) * SLASH_LEAN
-        fun side(edge: Float) = Path().apply {
-            moveTo(edge, from)
-            lineTo(x(from), from)
-            lineTo(x(to), to)
-            lineTo(edge, to)
-            close()
-        }
-        clipPath(side(size.width + room * 2f)) {
-            drawContext.canvas.saveLayer(Rect(-room, from, size.width + room, to), dim)
-            this@drawWithContent.drawContent()
-            drawContext.canvas.restore()
-        }
-        clipPath(side(-room * 2f)) { this@drawWithContent.drawContent() }
-        if (part > 0f && part < 1f) {
-            val high = (bottom(i) - top(i)) * tall / 2f
-            val half = (bottom(i) - top(i)) * 0.03f
-            drawPath(
-                Path().apply {
-                    moveTo(x(middle - high) - half, middle - high)
-                    lineTo(x(middle - high) + half, middle - high)
-                    lineTo(x(middle + high) + half, middle + high)
-                    lineTo(x(middle + high) - half, middle + high)
-                    close()
-                },
-                FanartInk.Accent,
-            )
-        }
-    }
+    val left = laid?.getLineLeft(laid.lineCount - 1) ?: 0f
+    val wide = (laid?.getLineRight(laid.lineCount - 1) ?: size.width) - left
+    val y = size.height + under.toPx()
+    fun bar(from: Float, to: Float, high: Dp, color: Color) = drawRect(color, Offset(left + wide * from, y - high.toPx() / 2f), Size(wide * (to - from), high.toPx()))
+    // An even dark edge, as thin words have, so that it is seen on a white picture too.
+    if (ink == FanartInk.Light) drawRect(FanartInk.Dark.copy(alpha = 0.5f), Offset(left - 2.dp.toPx(), y - 5.dp.toPx()), Size(wide + 4.dp.toPx(), 10.dp.toPx()))
+    bar(share, 1f, 4.dp, ink.copy(alpha = UNSEEN))
+    bar(0f, share, 6.dp, ink)
+    val half = 4.dp.toPx() / wide.coerceAtLeast(1f)
+    bar(share - half, share + half, 14.dp, FanartInk.Accent)
 }
 
 /**
- * Where the arrows go, at the edges of the page: along the left and right side, or, where rows are changed with Up and Down
- * ([upDown], Strip), over and under the picture. They come in from outside while [on], and keep their words while they leave.
+ * Where the arrows go: side by side at the foot, or, where rows are changed with Up and Down ([upDown], Strip), over and under the
+ * picture. They come in from below while [on], and keep their words while they leave. (Nick, Dec 25: they stood along the sides,
+ * turned, and were read in two directions.)
  */
 @Composable
-internal fun BoxScope.FanartEdges(names: FanartEdgeNames, on: Boolean, upDown: Boolean, height: Dp, ink: Color, shadow: Boolean, onStep: (Int) -> Unit) {
+internal fun FanartEdges(names: FanartEdgeNames, on: Boolean, upDown: Boolean, height: Dp, ink: Color, shadow: Boolean, onStep: (Int) -> Unit) {
     val fade = fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(FanartMotion.FADE_MS, easing = LinearEasing), label = "fanartEdges"))
     var last by remember { mutableStateOf(names to upDown) }
     if (on && last != names to upDown) last = names to upDown
@@ -151,18 +102,27 @@ internal fun BoxScope.FanartEdges(names: FanartEdgeNames, on: Boolean, upDown: B
     val (shown, vertical) = last
     val step by rememberUpdatedState(onStep)
 
+    if (!vertical) {
+        Row(
+            Modifier.offset(60.dp, height - 82.dp).graphicsLayer {
+                alpha = fade.value
+                translationY = (1f - fade.value) * COMES_FROM.dp.toPx()
+            },
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            shown.before?.let { FanartText("‹  $it", 36, FontWeight.Light, ink, Modifier.widthIn(max = 560.dp).pointerInput(Unit) { detectTapGestures { step(-1) } }, shadow = shadow) }
+            if (shown.before != null && shown.after != null) FanartText("/", 34, FontWeight.SemiBold, FanartInk.Accent, shadow = shadow)
+            shown.after?.let { FanartText("$it  ›", 36, FontWeight.Light, ink, Modifier.widthIn(max = 560.dp).pointerInput(Unit) { detectTapGestures { step(1) } }, shadow = shadow) }
+        }
+        return
+    }
+
     @Composable
     fun name(text: String, by: Int) {
-        val x = if (vertical) 960 else if (by < 0) SIDE else 1920 - SIDE
-        val y = if (!vertical) height / 2 else if (by < 0) OVER.dp else UNDER.dp
         Box(
-            Modifier.offset(x.dp - (LONG / 2).dp, y - 30.dp).size(LONG.dp, 60.dp).graphicsLayer {
+            Modifier.offset((960 - LONG / 2).dp, (if (by < 0) OVER else UNDER).dp - 30.dp).size(LONG.dp, 60.dp).graphicsLayer {
                 alpha = fade.value
-                val away = (1f - fade.value) * COMES_FROM.dp.toPx() * by
-                if (vertical) translationY = away else {
-                    translationX = away
-                    rotationZ = 90f * by
-                }
+                translationY = (1f - fade.value) * COMES_FROM.dp.toPx() * by
             }.pointerInput(by) { detectTapGestures { step(by) } },
             contentAlignment = Alignment.Center,
         ) {
@@ -176,8 +136,7 @@ internal fun BoxScope.FanartEdges(names: FanartEdgeNames, on: Boolean, upDown: B
     shown.after?.let { name(it, 1) }
 }
 
-/** The middle of a name from its side of the page, and the most room it has along it. */
-private const val SIDE = 40
+/** The most room a name has over or under the picture. */
 private const val LONG = 640
 /** The middles over and under Strip's picture and its title. */
 private const val OVER = 188

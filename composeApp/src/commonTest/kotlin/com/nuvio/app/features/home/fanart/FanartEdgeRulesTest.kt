@@ -19,7 +19,7 @@ class FanartEdgeRulesTest {
     )
 
     @Test
-    fun onlyAStartedTitleIsItsOwnProgress() {
+    fun onlyAStartedTitleHasALineUnderIt() {
         assertEquals(0.55f, FanartEdgeRules.share(started(0.55f)))
         // A service that knows only the percentage.
         assertEquals(0.4f, FanartEdgeRules.share(started(0f, resume = 0.4f)))
@@ -30,16 +30,9 @@ class FanartEdgeRulesTest {
     }
 
     @Test
-    fun theSlashStaysInsideTheWord() {
+    fun theLineAlwaysShowsBothItsParts() {
         assertTrue(FanartEdgeRules.share(started(0.001f))!! > 0.02f)
         assertTrue(FanartEdgeRules.share(started(1f))!! < 0.98f)
-    }
-
-    @Test
-    fun theLinesOfALongTitleFillOneAfterTheOther() {
-        assertEquals(listOf(0.5f, 0f), FanartEdgeRules.lines(listOf(100f, 100f), 0.25f))
-        assertEquals(listOf(1f, 0.5f), FanartEdgeRules.lines(listOf(100f, 100f), 0.75f))
-        assertEquals(listOf(0.3f), FanartEdgeRules.lines(listOf(10f), 0.3f))
     }
 
     @Test

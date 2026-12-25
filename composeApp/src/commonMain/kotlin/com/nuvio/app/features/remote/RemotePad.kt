@@ -30,7 +30,7 @@ data class RemotePadScreen(
     val heading: String,
     val row: String = "",
     val title: String = "",
-    /** "2021 / 131 MINS". */
+    /** "2021 / 2 h 11 mins". */
     val facts: String = "",
     val up: String? = null,
     val down: String? = null,

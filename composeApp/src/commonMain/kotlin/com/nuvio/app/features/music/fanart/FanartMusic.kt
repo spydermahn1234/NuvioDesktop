@@ -91,6 +91,7 @@ import com.nuvio.app.features.home.fanart.FanartRow
 import com.nuvio.app.features.home.fanart.FanartRules
 import com.nuvio.app.features.home.fanart.FanartSettingsRepository
 import com.nuvio.app.features.home.fanart.FanartText
+import com.nuvio.app.features.home.fanart.FanartUnderWord
 import com.nuvio.app.features.home.fanart.FanartWordLine
 import com.nuvio.app.features.home.fanart.LocalFanartFont
 import com.nuvio.app.features.home.fanart.fanartFontFamily
@@ -1357,23 +1358,23 @@ internal fun MusicFrontLine(
     val many = words.size > 5
     val at = front.getOrNull(word)
     val onSourceWord = at == FanartMusicRules.Front.Source
+    val middle = remember { mutableFloatStateOf(0f) }
     Box(modifier.fillMaxSize()) {
         FanartWordLine(
             words, rememberFanartPosition(word, Unit), onWord = onWord,
             modifier = Modifier.offset(y = 460.dp).size(1920.dp, 160.dp), thinSize = if (many) 50 else 60, heavySize = if (many) 88 else 104,
-            heavyWords = remember(words, front) { words.mapIndexed { i, w -> if (front.getOrNull(i) == FanartMusicRules.Front.Source) FanartMusicRules.Front.Source.label else w } },
+            heavyWords = remember(words, front) { words.mapIndexed { i, w -> if (front.getOrNull(i) == FanartMusicRules.Front.Source) FanartMusicRules.Front.Source.label else w } }, middle = middle,
         )
-        if (onSourceWord) Box(Modifier.offset(y = 616.dp).width(1920.dp), contentAlignment = Alignment.Center) {
+        if (onSourceWord) FanartUnderWord(middle, Modifier.offset(y = 616.dp).width(1920.dp)) {
             MusicWords(MusicFrom.entries.map { it.label }, from.ordinal, FanartInk.Light, shadow = true, onWord = { onSource(MusicFrom.entries[it]) }, size = 52)
         }
-        FanartText(
+        FanartUnderWord(middle, Modifier.offset(y = if (onSourceWord) 708.dp else 626.dp).width(1920.dp)) { FanartText(
             when (at) {
                 FanartMusicRules.Front.Source -> FanartMusicRules.sourceNote(from)
                 FanartMusicRules.Front.Year -> "What you played and watched in $year"
                 else -> at?.note.orEmpty()
             },
-            38, FontWeight.Light, FanartInk.Light,
-            Modifier.offset(y = if (onSourceWord) 708.dp else 626.dp).width(1920.dp), shadow = true, align = TextAlign.Center,
-        )
+            38, FontWeight.Light, FanartInk.Light, shadow = true,
+        ) }
     }
 }

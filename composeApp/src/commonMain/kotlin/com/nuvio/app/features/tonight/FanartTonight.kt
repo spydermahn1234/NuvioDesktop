@@ -66,13 +66,18 @@ import kotlinx.coroutines.delay
 /** The line of the other ways, under the pictures. */
 private const val FOOT_H = 150
 private val FootArea = listOf(ShelfToneArea(0.02f, 0.5f, 0.7f, 0.95f, 0f), ShelfToneRules.CLOCK)
-/** Tonight's three, by panel: a panel's picture is moved so that its middle shows, so its words are always over the same part of it. */
-private val PanelWords = ShelfToneArea(0.24f, 0.55f, 0.76f, 0.93f, 0f)
-private val PanelAreas = listOf(
-    listOf(PanelWords, ShelfToneArea(0.24f, 0.05f, 0.56f, 0.14f, 0f)), // where we are, and bedtime
-    listOf(PanelWords),
-    listOf(PanelWords, ShelfToneArea(0.66f, 0.04f, 0.78f, 0.15f, 0f)), // the clock
-)
+/** Tonight's three: the words of a panel in focus, over the part of its picture that is under them, and what else stands on it. */
+private fun panelAreas(i: Int, count: Int, middle: Float): List<ShelfToneArea> {
+    val (from, to) = FanartTonightRules.under(i, count, middle)
+    return listOfNotNull(
+        // A title seldom goes as far as it may.
+        ShelfToneArea(from, 0.55f, from + (to - from) * 0.75f, 0.93f, 0f),
+        ShelfToneArea(from, 0.05f, from + 0.19f, 0.21f, 0f).takeIf { i == 0 }, // where we are, and bedtime
+        ShelfToneArea((to + 0.06f).coerceAtMost(0.88f), 0.04f, 1f, 0.15f, 0f).takeIf { i == count - 1 }, // the clock
+    )
+}
+/** A white patch as small as one letter counts: a title was lost in one (Nick, Dec 25). */
+private const val BRIGHT_PARTS = 0.95f
 private val ListArea = listOf(ShelfToneArea(0.06f, 0.12f, 0.97f, 0.97f, 0f), ShelfToneRules.CLOCK)
 private val LeftHalf = listOf(ShelfToneArea(0.2f, 0.35f, 0.8f, 0.85f, 0f))
 
@@ -89,7 +94,7 @@ internal fun FanartTonightHome(
     settings: TonightSettings,
     bedtimeFilters: Boolean,
     minutesUntilBed: Int,
-    hand: List<TonightCard>,
+    dealt: List<TonightCard>,
     answers: List<String>,
     loading: Boolean,
     reshuffleLeft: Boolean,
@@ -100,8 +105,11 @@ internal fun FanartTonightHome(
     onDetails: (TonightTitle) -> Unit,
     onClose: () -> Unit,
 ) {
+    val timed = rememberTonightLengths(dealt.map { it.title })
+    val hand = dealt.mapIndexed { i, c -> c.copy(title = timed[i]) }
+    val key = dealt.map { it.title.key }
     var row by remember { mutableStateOf(HomeRow.Cards) }
-    var card by remember(hand) { mutableIntStateOf(0) }
+    var card by remember(key) { mutableIntStateOf(0) }
     var way by remember { mutableIntStateOf(0) }
     val page = remember { TonightPageState() }
     val focus = rememberScreenFocus(Unit)
@@ -153,19 +161,21 @@ internal fun FanartTonightHome(
             true
         },
     ) {
-        val place = rememberFanartPosition(card, hand)
+        val place = rememberFanartPosition(card, key)
         val away by animateFloatAsState(if (row == HomeRow.Cards) 1f else 0.45f, tween(FanartMotion.FADE_MS), label = "tonightAway")
         if (hand.isEmpty()) {
             TonightNote(if (loading) TONIGHT_GATHERING else "Nothing fits tonight yet. Add a few films or series to your library, or move bedtime later.")
         } else {
+            val pictures = hand.map { it.title.fanartPicture() }
+            val middles = rememberTonightMiddles(pictures)
             val brights = hand.mapIndexed { i, c ->
-                val full = rememberTonightBright(c.title.fanartPicture(), PanelAreas.getOrElse(i) { FootArea })
+                val full = rememberTonightBright(pictures[i], remember(i, hand.size, middles[i]) { panelAreas(i, hand.size, middles[i]) }, BRIGHT_PARTS)
                 if (i == card) full * (if (row == HomeRow.Cards) 1f else 0.6f) else PANEL_BACK
             }
             TonightPanels(
-                hand.map { it.title.fanartPicture() }, brights, { FanartTonightRules.edges(hand.size, place.value) },
+                pictures, brights, { FanartTonightRules.edges(hand.size, place.value) },
                 onPanel = { i -> if (i == card && row == HomeRow.Cards) lit?.let { onPlay(it.title) } else { card = i.coerceIn(hand.indices); row = HomeRow.Cards } },
-                modifier = Modifier.height(LocalTonightStage.current.height - FOOT_H.dp),
+                modifier = Modifier.height(LocalTonightStage.current.height - FOOT_H.dp), middles = middles,
             )
             hand.forEachIndexed { i, c ->
                 Column(
@@ -210,11 +220,13 @@ internal fun FanartTonightHome(
             thinSize = 35, heavySize = 60,
         )
         val from = answers.filter { it.isNotBlank() && it != "Either" }.joinToString(", ")
-        TonightCrumbs(
-            listOfNotNull("What to watch", from.takeIf { it.isNotEmpty() }, FanartTonightRules.bedLine(clockLabel(settings.bedMinuteOfDay), bedtimeFilters)),
-            heavy = if (row == HomeRow.Bed) (if (from.isEmpty()) 1 else 2) else 0, steps = row == HomeRow.Bed,
-            onWord = { i -> if (i > 0) row = HomeRow.Bed },
+        val says = FanartTonightRules.saysBed(minutesUntilBed, changed = row == HomeRow.Bed)
+        val corner = listOfNotNull(
+            "What to watch", from.takeIf { it.isNotEmpty() },
+            "Bed at ${clockLabel(settings.bedMinuteOfDay)}".takeIf { says }, "Showing everything".takeIf { says && !bedtimeFilters },
         )
+        val bedAt = if (from.isEmpty()) 1 else 2
+        TonightCorner(corner, heavy = if (row == HomeRow.Bed) bedAt else 0, steps = row == HomeRow.Bed, onLine = { i -> if (i >= bedAt) row = HomeRow.Bed })
         TonightTitlePage(page, clock, minutesUntilBed, focus, onPlay, onDetails)
     }
 }
@@ -466,7 +478,7 @@ private fun TonightDrain(of: Any, secondsLeft: Int, total: Int, paused: Boolean)
     Box(
         Modifier.offset(60.dp, 1004.dp).size(1800.dp, 18.dp).drawBehind {
             val thin = 6.dp.toPx()
-            drawRect(FanartInk.Light, Offset(0f, (size.height - thin) / 2f), Size(size.width, thin))
+            drawRect(FanartInk.Light, Offset(0f, (size.height - thin) / 2f), Size(size.width, thin), alpha = FanartRules.LINE_REST)
             drawRect(FanartInk.Accent, size = Size(size.width * left.value, size.height))
         },
     )

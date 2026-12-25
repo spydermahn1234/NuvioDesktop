@@ -46,7 +46,7 @@ internal fun FanartStreams(
 ) {
     val highlight = LocalStreamHighlight.current
     val shared = LocalSharedStream.current
-    val lines = remember(groups, debridEnabled, highlight, shared, runtimeMinutes) {
+    val found = remember(groups, debridEnabled, highlight, shared, runtimeMinutes) {
         val seen = HashMap<String, Int>()
         fun line(stream: StreamItem, marked: String?): SourceLine {
             val base = "${stream.addonId}|${stream.url ?: stream.infoHash ?: stream.nzbUrl ?: stream.clientResolve?.infoHash ?: stream.name}|${stream.fileIdx}"
@@ -56,10 +56,12 @@ internal fun FanartStreams(
                 key = if (n == 1) base else "$base#$n",
             )
         }
-        val found = groups.flatMap { it.streams }.filter { it.isSelectableForPlayback(debridEnabled) }
-        listOfNotNull(shared?.let { line(it.stream, it.label) }) + FanartSourcesRules.readyFirst(found.map { line(it, highlight(it)) }) { it.ready }
+        val streams = groups.flatMap { it.streams }.filter { it.isSelectableForPlayback(debridEnabled) }
+        listOfNotNull(shared?.let { line(it.stream, it.label) }) + FanartSourcesRules.readyFirst(streams.map { line(it, highlight(it)) }) { it.ready }
     }
-    PublishSources(remember(lines) { lines.map { it.stream } }, debridEnabled, uiState.isAnyLoading, onStreamSelected, resumePositionMs, resumeProgressFraction)
+    val lines = remember(found) { FanartSourcesRules.together(found) }
+    // The phone still gets every one.
+    PublishSources(remember(found) { found.map { it.stream } }, debridEnabled, uiState.isAnyLoading, onStreamSelected, resumePositionMs, resumeProgressFraction)
 
     val settings by remember {
         StreamBadgeSettingsRepository.ensureLoaded()
@@ -79,6 +81,9 @@ internal fun FanartStreams(
             stream.canInspectSource && DebridSourceInspector.hasListingKey() -> actions.onInspectSource?.let { "See its files" to it }
             else -> null
         }
+        val copies = line.copies.take(MOST_COPIES).map { copy ->
+            MusicMenuItem("Another copy", copy.stream.sourceName?.takeIf { it.isNotBlank() } ?: copy.stream.addonName) { onStreamSelected(copy.stream, resumePositionMs, resumeProgressFraction) }
+        }
         return listOfNotNull(
             MusicMenuItem("Play", if (line.ready) null else "after a download") { onStreamSelected(stream, resumePositionMs, resumeProgressFraction) },
             actions.onDownload?.takeIf { !usenet || actions.canDownloadUsenet }?.let { MusicMenuItem("Download", line.size.ifEmpty { null }) { it(stream) } },
@@ -87,7 +92,7 @@ internal fun FanartStreams(
             actions.onCastToDevice?.takeIf { !usenet }?.let { MusicMenuItem("Play on another device") { it(stream) } },
             actions.onOpenInBrowser?.takeIf { !usenet }?.let { MusicMenuItem("Open in the browser") { it(stream) } },
             MusicMenuItem("Copy the link") { actions.onCopyUrl(stream) },
-        )
+        ).let { items -> items.take(1) + copies + items.drop(1) }
     }
     fun options(): List<MusicMenuItem> = buildList {
         if (addons.size > 1) {
@@ -124,8 +129,12 @@ internal fun FanartStreams(
         options = ::options,
         onBack = onBack,
         modifier = modifier,
+        ranked = settings.listSortOrder == StreamListSortOrder.DEFAULT,
     )
 }
+
+/** The same source from elsewhere, for when the first does not start: this many are offered. */
+private const val MOST_COPIES = 4
 
 /** The add-ons still at work; before the first is asked, the search itself. */
 private fun groupsLooking(uiState: StreamsUiState): List<String> {

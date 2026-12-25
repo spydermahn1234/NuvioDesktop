@@ -40,7 +40,10 @@ data class FanartRect(val x: Float, val y: Float, val w: Float, val h: Float)
 
 /** The pure part of the look; tested in FanartRulesTest. */
 internal object FanartRules {
-    /** A length in small type, the same on every page: "1 min", "45 mins", "2 h 5 mins". In facts it is "131 MINS". */
+    /** The part of a line that has not been played, on every page: dim, so that the played part is the one seen. */
+    const val LINE_REST = 0.4f
+
+    /** A length in small type, the same on every page: "1 min", "45 mins", "2 h 5 mins". */
     fun minutes(m: Int): String {
         val left = m % 60
         val rest = if (left == 1) "1 min" else "$left mins"
@@ -108,20 +111,20 @@ internal object FanartRules {
         return (first + library + rest + folders).distinctBy { it.key }.filter { it.key == keep || cardsOf(kind, cardsFor(it)).isNotEmpty() }
     }
 
-    /** "2021", "131 MINS" for a film; "S4 E1", "76 MINS LEFT" for something started. Missing facts are left out;
+    /** "2021", "2 h 11 mins" for a film; "S4 E1", "33 mins left" for something started. Missing facts are left out;
      * [released] and [runtime] (the title's full record) fill what the catalog did not say. */
     fun facts(card: ShelfCard?, released: String? = null, runtime: String? = null): List<String> = when (card) {
         null, is ShelfCard.Folder -> emptyList()
         is ShelfCard.Meta -> listOfNotNull(
             ShelfFrameRules.year(card) ?: ShelfFrameRules.year(released),
-            (ShelfTime.runtimeMinutes(card.item.runtime) ?: ShelfTime.runtimeMinutes(runtime))?.let { "$it MINS" },
+            (ShelfTime.runtimeMinutes(card.item.runtime) ?: ShelfTime.runtimeMinutes(runtime))?.let(::minutes),
         )
         is ShelfCard.Progress -> {
             val item = card.item
             val left = ShelfTime.minutesLeft(item.durationMs, item.resumePositionMs)
             listOfNotNull(
                 if (item.seasonNumber != null && item.episodeNumber != null) "S${item.seasonNumber} E${item.episodeNumber}" else ShelfFrameRules.year(card),
-                left?.let { if (item.resumePositionMs > 0L) "$it MINS LEFT" else "$it MINS" },
+                left?.let { if (item.resumePositionMs > 0L) "${minutes(it)} left" else minutes(it) },
             )
         }
     }
@@ -140,7 +143,7 @@ internal object FanartRules {
             year,
             genre?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(),
             ageRating?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(),
-            minutes?.let { "$it MINS" },
+            minutes?.let { minutes(it) },
         )
 
     /** IMDb's "8.1" as stars out of five, to the nearest half; null without a rating. */

@@ -22,11 +22,11 @@ class PhoneRemotePadTest {
     @Test
     fun whatIsInFocusTravelsAsOneLine() {
         val screen = RemotePadScreen(
-            place = "films", heading = "Films", row = "New films", title = "Harbour Lights", facts = "2026 / 131 MINS",
+            place = "films", heading = "Films", row = "New films", title = "Harbour Lights", facts = "2026 / 2 h 11 mins",
             up = "The Long Tide", down = "Night Ferry", left = "Continue watching", right = null, art = "https://a.b/c.jpg", index = 3, count = 40, key = "Play",
         )
         assertEquals(
-            "PAD 1 continue,films,series,livetv films Films New%20films Harbour%20Lights 2026%20%2F%20131%20MINS The%20Long%20Tide Night%20Ferry " +
+            "PAD 1 continue,films,series,livetv films Films New%20films Harbour%20Lights 2026%20%2F%202%20h%2011%20mins The%20Long%20Tide Night%20Ferry " +
                 "Continue%20watching - https%3A%2F%2Fa.b%2Fc.jpg 3 40 Play",
             PhoneRemoteLibraryLines.padLine(screen, listOf(RemotePlace.Continue, RemotePlace.Films, RemotePlace.Series, RemotePlace.LiveTv)),
         )

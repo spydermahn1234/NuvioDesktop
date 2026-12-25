@@ -58,6 +58,8 @@ object WatchAlongLive {
     private var lastPlaying = false
     private val shown = mutableSetOf<Long>()
     private var greeted = false
+    /** The notes stand as points on the player's line. */
+    private var pointed = false
     private var panelKey = ""
 
     fun begin(title: String) = synchronized(lock) {
@@ -68,6 +70,7 @@ object WatchAlongLive {
         lastMs = -1L
         shown.clear()
         greeted = false
+        pointed = false
         panelKey = ""
         sentLogged = 0
         publish(0L)
@@ -94,7 +97,7 @@ object WatchAlongLive {
                     card(
                         kind = "Watch-along",
                         title = "${current.moments.size} notes, spoiler-free",
-                        text = "Each one turns up at its scene. Pause for who's who, or follow along on your phone.",
+                        text = "Each one is a point on the line, and turns up at its scene. Pause for who's who, or follow along on your phone.",
                         holdMs = 7_000L,
                     )
                 }
@@ -111,12 +114,18 @@ object WatchAlongLive {
                 }
             }
             if (playing) panelKey = ""
+            val points = if (current != null && !pointed && settings.tvCards) {
+                pointed = true
+                points(tvMoments)
+            } else {
+                null
+            }
             lastMs = positionMs
             lastPlaying = playing
             publish(positionMs)
-            next
+            listOfNotNull(points, next)
         }
-        script?.let(::send)
+        script.forEach(::send)
     }
 
     /** Sends [script] to the TV; the first few cards of a film are logged with the route they took. */
@@ -133,7 +142,7 @@ object WatchAlongLive {
         track = null
         status = AlongStatus.None
         _remote.value = null
-        send("window.nuvioSetAlongPanel&&window.nuvioSetAlongPanel(null);window.nuvioShowAlongCard&&window.nuvioShowAlongCard(null)")
+        send("window.nuvioSetAlongPoints&&window.nuvioSetAlongPoints([]);window.nuvioSetAlongPanel&&window.nuvioSetAlongPanel(null);window.nuvioShowAlongCard&&window.nuvioShowAlongCard(null)")
     }
 
     private fun publish(positionMs: Long) {
@@ -191,6 +200,9 @@ object WatchAlongLive {
         )
         return "window.nuvioSetAlongPanel&&window.nuvioSetAlongPanel($panel)"
     }
+
+    private fun points(moments: List<AlongMoment>): String =
+        "window.nuvioSetAlongPoints&&window.nuvioSetAlongPoints(${JsonArray(moments.map { JsonPrimitive(it.atMs) })})"
 
     private fun card(kind: String, title: String, text: String, holdMs: Long): String {
         val card = JsonObject(

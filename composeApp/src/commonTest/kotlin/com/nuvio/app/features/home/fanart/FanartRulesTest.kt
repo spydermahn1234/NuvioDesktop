@@ -97,10 +97,10 @@ class FanartRulesTest {
 
     @Test
     fun factsSayWhatIsKnownAndTheRecordFillsTheRest() {
-        assertEquals(listOf("2021", "131 MINS"), FanartRules.facts(film("a", "131 min", "2021")))
-        assertEquals(listOf("2019", "96 MINS"), FanartRules.facts(film("a"), released = "2019-05-01", runtime = "1h 36m"))
+        assertEquals(listOf("2021", "2 h 11 mins"), FanartRules.facts(film("a", "131 min", "2021")))
+        assertEquals(listOf("2019", "1 h 36 mins"), FanartRules.facts(film("a"), released = "2019-05-01", runtime = "1h 36m"))
         assertEquals(emptyList(), FanartRules.facts(film("a")))
-        assertEquals(listOf("S4 E4", "76 MINS LEFT"), FanartRules.facts(progress("a", 4, at = 60_000, length = 77 * 60_000L)))
+        assertEquals(listOf("S4 E4", "1 h 16 mins left"), FanartRules.facts(progress("a", 4, at = 60_000, length = 77 * 60_000L)))
         assertEquals(76, FanartRules.minutesToEnd(progress("a", 4, at = 60_000, length = 77 * 60_000L)))
     }
 

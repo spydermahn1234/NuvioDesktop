@@ -82,6 +82,8 @@ internal data class DetailListSize(
     val columnThin: Int = 38,
     val columnHeavy: Int = 42,
     val numberX: Int = 60,
+    /** The last line in sight stands back while there are more under it. */
+    val fades: Boolean = false,
 )
 
 /** The lines around the one in focus, which keeps its place while the list moves through it. */
@@ -123,7 +125,8 @@ internal fun DetailList(
                             translationY = away * size.row.dp.toPx()
                             val edge = if (away < 0f) size.above + 1f + away else size.below + 1f - away
                             val f = FanartRules.focus(i, position.value)
-                            alpha = edge.coerceIn(0f, 1f) * if (line.faint) FAINT + (1f - FAINT) * f else 1f
+                            val more = if (size.fades && i < lines.lastIndex) 1f - 0.62f * (away - size.below + 1f).coerceIn(0f, 1f) else 1f
+                            alpha = edge.coerceIn(0f, 1f) * more * if (line.faint) FAINT + (1f - FAINT) * f else 1f
                         }
                         .secondaryClick { secondary(i) }
                         .tap { click(i) },
@@ -139,6 +142,7 @@ internal fun DetailList(
                     Swap(line.title, size.thin, heavy, i, position, ink, shadow, Modifier.offset(x = size.x.dp), room) {
                         line.fact?.let { FanartFacts(listOf(it), 36, FontWeight.Light, ink, Modifier.alignByBaseline().padding(start = 20.dp), lead = true, shadow = shadow) }
                     }
+                    line.over?.let { FanartFacts(listOf(it), 32, FontWeight.SemiBold, ink, Modifier.offset(size.x.dp, (-62).dp).wrapContentHeight(unbounded = true), lead = true, shadow = shadow) }
                     line.columns.forEachIndexed { c, text ->
                         val x = size.columns.getOrNull(c) ?: return@forEachIndexed
                         val end = size.columns.getOrNull(c + 1) ?: 1880
@@ -228,7 +232,7 @@ internal fun DetailFoot(story: String, facts: List<String>, share: Float?, ink: 
         Box(
             Modifier.offset(60.dp, height - 54.dp).size(1800.dp, 14.dp).graphicsLayer { alpha = line }.drawBehind {
                 val thin = 4.dp.toPx()
-                drawRect(FanartInk.Light, Offset(0f, (size.height - thin) / 2f), Size(size.width, thin))
+                drawRect(FanartInk.Light, Offset(0f, (size.height - thin) / 2f), Size(size.width, thin), alpha = FanartRules.LINE_REST)
                 drawRect(FanartInk.Accent, size = Size(size.width * far, size.height))
             },
         )

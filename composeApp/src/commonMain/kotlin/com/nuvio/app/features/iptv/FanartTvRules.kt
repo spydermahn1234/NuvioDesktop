@@ -227,14 +227,26 @@ internal object FanartTvRules {
     const val TALL = 240f
     /** The rows' area: under the time line, to the foot of a 1080 page. */
     const val ROWS_TOP = 262f
+    /** The tall row and six more: at rest no row is cut in two at the foot. */
+    const val ROWS_HIGH = TALL + ROW * 6
+
+    private val EPISODE_HEAD = Regex("""^(S\d+\s?E\d+)[\s.:,-]*(?:Episode\s+\d+(?=[\s.:,-]|$)[\s.:,-]*)?""", RegexOption.IGNORE_CASE)
+
+    /** What a programme is about. Many guides begin with "S13 E255 Episode 255": its number is said once. */
+    fun about(desc: String?): String {
+        val text = desc.orEmpty().trim()
+        val head = EPISODE_HEAD.find(text) ?: return text
+        val rest = text.substring(head.range.last + 1).trim()
+        return if (rest.isEmpty()) head.groupValues[1] else "${head.groupValues[1]}: $rest"
+    }
 
     fun rowTop(index: Int, position: Float): Float = index * ROW + (TALL - ROW) * (index - position).coerceIn(0f, 1f)
     fun rowHeight(index: Int, position: Float): Float = ROW + (TALL - ROW) * (1f - kotlin.math.abs(index - position)).coerceIn(0f, 1f)
 
     /** How far the rows have moved up: two stay above the one in focus, and the last row never leaves the foot. */
     fun scroll(position: Float, count: Int, height: Float = 1080f): Float {
-        val room = height - ROWS_TOP
-        val most = max(0f, count * ROW + (TALL - ROW) - room + 26f)
+        val room = min(height - ROWS_TOP, ROWS_HIGH)
+        val most = max(0f, count * ROW + (TALL - ROW) - room)
         return min((position - 2f).coerceAtLeast(0f) * ROW, most)
     }
 

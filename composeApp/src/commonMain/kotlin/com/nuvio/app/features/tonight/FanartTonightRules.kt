@@ -18,15 +18,15 @@ internal object FanartTonightRules {
         TonightSlot.Wildcard -> "Wildcard"
     }
 
-    /** "2016", "118 MINS"; "38 MINS LEFT"; "NEXT S2 E4", "45 MINS EACH". Nothing that is not known. */
+    /** "2016", "1 h 58 mins"; "38 mins left"; "Next S2 E4", "45 mins each". Nothing that is not known. */
     fun facts(t: TonightTitle): List<String> = when (t.kind) {
         TonightKind.Film -> listOfNotNull(
             t.year?.toString(),
-            t.resumeMinutesLeft?.let { "$it MINS LEFT" } ?: t.runtimeMinutes?.let { "$it MINS" },
+            t.resumeMinutesLeft?.let { "${FanartRules.minutes(it)} left" } ?: t.runtimeMinutes?.let(FanartRules::minutes),
         )
         TonightKind.Show -> listOfNotNull(
-            t.nextEpisodeLabel?.let { "NEXT $it" } ?: t.year?.toString(),
-            t.runtimeMinutes?.let { "$it MINS EACH" },
+            t.nextEpisodeLabel?.let { "Next $it" } ?: t.year?.toString(),
+            t.runtimeMinutes?.let { "${FanartRules.minutes(it)} each" },
         )
     }
 
@@ -45,9 +45,15 @@ internal object FanartTonightRules {
         val minutes = t.minutesTonight()?.takeIf { it > 0 } ?: return null
         if (t.kind == TonightKind.Film) return "Ends at" to clock(nowMinute + minutes)
         val fit = minutesUntilBed / minutes
-        if (fit <= 1) return "One episode ends at" to clock(nowMinute + minutes)
+        // A whole day of them is no plan.
+        if (fit <= 1 || fit > MOST_EPISODES) return "One episode ends at" to clock(nowMinute + minutes)
         return "$fit episodes end at" to clock(nowMinute + minutes * fit)
     }
+
+    private const val MOST_EPISODES = 6
+
+    /** Bedtime is said from eight hours before it, or while it is being [changed]: over breakfast it says nothing. */
+    fun saysBed(minutesUntilBed: Int, changed: Boolean): Boolean = changed || minutesUntilBed <= 8 * 60
 
     /** The end of a line in Ends By: "22:52", or "2 eps, 22:40". */
     fun rowEnd(row: EndsByRowPlan, nowMinute: Int, clock: (Int) -> String): String {
@@ -62,8 +68,6 @@ internal object FanartTonightRules {
         val file = own.substringAfterLast('/')
         return if (plain.any { it.substringAfterLast('/') == file }) null else plain.firstOrNull()
     }
-
-    fun bedLine(bed: String, filtering: Boolean): String = if (filtering) "Bed at $bed" else "Bed at $bed, showing everything"
 
     /** Heavy title size for a place [large] suits up to 16 letters. */
     fun titleSize(name: String, large: Int): Int = (large * when {
@@ -114,6 +118,35 @@ internal object FanartTonightRules {
         edges[0] = -LEAN
         edges[edges.lastIndex] = WIDTH + LEAN
         return edges
+    }
+
+    /**
+     * How far a panel's picture is moved so that [middle] of it (0..1 across: where the face is) comes to the middle of what is seen of
+     * the panel between [left] and [right], as far as the picture reaches: it fills the panel at the top and at the foot.
+     */
+    fun moved(left: Float, right: Float, middle: Float): Float {
+        val l = left.coerceAtLeast(0f)
+        val r = right.coerceAtMost(WIDTH)
+        val least = minOf(r + if (right >= WIDTH) 0f else LEAN / 2f, WIDTH) - WIDTH
+        val most = maxOf(l - if (left <= 0f) 0f else LEAN / 2f, 0f)
+        return ((l + r) / 2f - middle * WIDTH).coerceIn(least, most)
+    }
+
+    /** Which part of the picture the words of panel [i] of [count] stand over while it is in focus: left and right, 0..1. */
+    fun under(i: Int, count: Int, middle: Float): Pair<Float, Float> {
+        val e = edges(count, i.toFloat())
+        val by = moved(e[i], e[i + 1], middle)
+        val from = wordsAt(e[i], wide = true)
+        return ((from - by) / WIDTH).coerceIn(0f, 1f) to ((from + WORDS_WIDE - by) / WIDTH).coerceIn(0f, 1f)
+    }
+
+    /** What of a picture must be seen, 0..1 across: its largest face, or the middle of several of one size. [faces]: left, right, height. */
+    fun middleOf(faces: List<Triple<Float, Float, Float>>): Float {
+        val large = faces.maxOfOrNull { it.third } ?: return 0.5f
+        val main = faces.filter { it.third >= large * 0.8f }
+        // The one nearest to the middle of them all: between two faces there is none.
+        val mean = main.map { (it.first + it.second) / 2f }.average().toFloat()
+        return main.map { (it.first + it.second) / 2f }.minBy { abs(it - mean) }
     }
 
     /** Where an edge is at [y] of [height]: it leans to the right at the top. */

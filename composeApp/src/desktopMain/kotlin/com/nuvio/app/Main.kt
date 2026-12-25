@@ -1336,7 +1336,7 @@ fun main(args: Array<String>) {
                             // Wait for SWP_ASYNCWINDOWPOS + DesktopBorderlessRootPaneFix to settle at
                             // full-monitor bounds and Skiko to present 2 AppLaunchOverlay frames into
                             // the final fullscreen surface before uncloaking.
-                            val settleDeadlineNs = System.nanoTime() + 400_000_000L
+                            val settleDeadlineNs = System.nanoTime() + 900_000_000L
                             var settledFrames = 0
                             while (settledFrames < 2 && System.nanoTime() < settleDeadlineNs) {
                                 withFrameNanos { }
@@ -1354,6 +1354,7 @@ fun main(args: Array<String>) {
                                 }
                             }
                             if (settledFrames == 0) {
+                                System.out.println("Warn: (DesktopStartup) fullscreen never settled - window ${window.bounds}, rootPane ${window.rootPane.bounds}")
                                 withFrameNanos { }
                             }
                         }

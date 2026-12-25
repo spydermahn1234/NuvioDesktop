@@ -53,6 +53,23 @@ class FanartTonightRenderTest {
     }
 
     @Test
+    fun nothingCrossesTheCornerWhereverTheSlashIs() {
+        fun card(slot: TonightSlot, name: String, why: String) = TonightCard(slot, TonightTitle("series", name, name, TonightKind.Show, year = 2017, runtimeMinutes = 45), why)
+        val hand = listOf(card(TonightSlot.Safe, "Green Sky", "An old favourite"), card(TonightSlot.New, "Snowline", "Because you like drama"), card(TonightSlot.Wildcard, "Cabin Nine", "Off your usual path"))
+        for ((name, minute, bed) in listOf(Triple("home_morning", 7 * 60 + 20, 17 * 60 + 40), Triple("home_evening", 20 * 60, 300))) {
+            val clock = TonightClock(minute, "2026-12-25", "2026-12-25", "FRIDAY", 2026)
+            render(name) {
+                FanartTonightFrame(clock) {
+                    FanartTonightHome(clock, TonightSettings(), true, bed, hand, emptyList(), false, true, listOf(TonightMode.EndsBy to "Ends By", TonightMode.CoinToss to "Coin Toss"), {}, {}, {}, {}, {})
+                }
+            }
+        }
+        // "Bed at 01:00" with everything beside it, at its widest: left of the first slash, which stands at 485 at the top.
+        val shot = render("corner") { TonightCorner(listOf("What to watch", "Bed at 01:00", "Showing everything"), 1, true) {} }
+        assertTrue((60..260).all { y -> (440 until 900).none { x -> (shot.getColor(x, y) and 0xFF) > 60 } }, "the corner reaches the slash")
+    }
+
+    @Test
     fun theEveningIsPinkWhileTheFilmRuns() {
         val film = TonightTitle("movie", "a", "A", TonightKind.Film, runtimeMinutes = 90)
         val clock = TonightClock(20 * 60, "2026-12-22", "2026-12-21", "TUESDAY", 2026)

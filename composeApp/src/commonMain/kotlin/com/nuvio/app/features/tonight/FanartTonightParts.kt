@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -54,10 +55,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.home.components.HeroBackdropFramer
 import com.nuvio.app.features.home.fanart.FanartCutLines
 import com.nuvio.app.features.home.fanart.FanartCutKind
 import com.nuvio.app.features.home.fanart.FanartCutter
@@ -75,10 +80,13 @@ import com.nuvio.app.features.home.fanart.LocalFanartFont
 import com.nuvio.app.features.home.fanart.fanartFontFamily
 import com.nuvio.app.features.home.shelves.ShelfBackdropGrids
 import com.nuvio.app.features.home.shelves.ShelfToneArea
+import com.nuvio.app.features.home.shelves.ShelfTime
 import com.nuvio.app.features.home.shelves.ShelfToneRules
 import com.nuvio.app.features.premiere.Premiere
 import com.nuvio.app.features.tmdb.TmdbService
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /*
  * fork:fanart-look - the pieces of What to watch: one frame with one art layer that all its screens share (so going from one
@@ -139,6 +147,54 @@ internal fun TonightTitle.fanartPicture(): FanartPicture? =
     (plainArt[key] ?: backdrop)?.takeIf { it.isNotBlank() }?.let { FanartPicture(it.replace("/t/p/w780/", "/t/p/w1280/")) }
         ?: poster?.takeIf { it.isNotBlank() }?.let { FanartPicture(it, blurred = true) }
 
+/** Where the face is in a picture, 0..1 across, by its address; 0.5 until it is known and where there is none. Kept for the session. */
+private val middles = mutableStateMapOf<String, Float>()
+
+@Composable
+internal fun rememberTonightMiddles(pictures: List<FanartPicture?>): List<Float> {
+    val context = LocalPlatformContext.current
+    LaunchedEffect(pictures) {
+        for (url in pictures.mapNotNull { it?.url }) {
+            if (url in middles) continue
+            val profile = try {
+                HeroBackdropFramer.peek(url) ?: HeroBackdropFramer.profile(url, null) ?: withContext(Dispatchers.Default) {
+                    val loaded = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).build())
+                    (loaded as? SuccessResult)?.image?.let { HeroBackdropFramer.profile(url, it) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                null
+            } ?: continue
+            middles[url] = FanartTonightRules.middleOf(profile.faces.map { Triple(it.left, it.right, it.bottom - it.top) })
+        }
+    }
+    return pictures.map { it?.url?.let(middles::get) ?: 0.5f }
+}
+
+/** Lengths that the lists did not say (nearly every series), by title. Kept for the session; 0: nobody knows. */
+private val lengths = mutableStateMapOf<String, Int>()
+
+/** [titles] with their lengths looked up, so that a panel can say when it ends. */
+@Composable
+internal fun rememberTonightLengths(titles: List<TonightTitle>): List<TonightTitle> {
+    LaunchedEffect(titles.map { it.key }) {
+        for (t in titles) {
+            if (t.minutesTonight() != null || t.key in lengths) continue
+            val (type, id) = tonightOpenableId(t.type, t.id)
+            val record = try {
+                MetaDetailsRepository.fetchHeroSummary(type = type, id = id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                null
+            } ?: continue
+            lengths[t.key] = ShelfTime.runtimeMinutes(record.runtime) ?: 0
+        }
+    }
+    return titles.map { t -> if (t.runtimeMinutes != null) t else lengths[t.key]?.takeIf { it > 0 }?.let { t.copy(runtimeMinutes = it) } ?: t }
+}
+
 /** The 1920-wide page, its art and its clock. */
 @Composable
 internal fun FanartTonightFrame(clock: TonightClock, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -180,13 +236,13 @@ internal fun TonightArt(title: TonightTitle?, areas: List<ShelfToneArea>, bright
 }
 
 @Composable
-internal fun rememberTonightBright(picture: FanartPicture?, areas: List<ShelfToneArea>): Float {
+internal fun rememberTonightBright(picture: FanartPicture?, areas: List<ShelfToneArea>, /** Nearer to 1: a small bright part counts too. */ percentile: Float = ShelfToneRules.PERCENTILE): Float {
     val settings by FanartSettingsRepository.state.collectAsStateWithLifecycle()
     val context = LocalPlatformContext.current
     val level by produceState<Float?>(null, picture?.url, areas) {
         val url = picture?.url ?: return@produceState
         val grid = ShelfBackdropGrids.cached(url) ?: ShelfBackdropGrids.load(context, url)
-        value = grid?.let { g -> areas.mapNotNull { ShelfToneRules.level(g, it, 1920f, 1080f) }.maxOrNull() }
+        value = grid?.let { g -> areas.mapNotNull { ShelfToneRules.level(g, it, 1920f, 1080f, percentile) }.maxOrNull() }
     }
     return FanartRules.brightness(level, settings.brightness)
 }
@@ -225,6 +281,29 @@ internal fun TonightCrumbs(words: List<String>, heavy: Int = 0, steps: Boolean =
     }
 }
 
+/**
+ * The home's own corner: one line under the other, so that the first slash, which stands at 485 at the top of the page, never
+ * goes through the words (Nick, Dec 25).
+ */
+@Composable
+internal fun TonightCorner(lines: List<String>, heavy: Int, steps: Boolean, onLine: (Int) -> Unit) {
+    val click by rememberUpdatedState(onLine)
+    Column(Modifier.offset(60.dp, 58.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        lines.forEachIndexed { i, line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (i > 0) FanartText(if (steps && i == heavy) "‹" else "/", 36, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
+                FanartText(
+                    line, if (i == 0) 40 else 36, if (i == heavy) FontWeight.Black else FontWeight.Light, FanartInk.Light,
+                    Modifier.widthIn(max = CORNER.dp).pointerInput(i) { detectTapGestures { click(i) } }, shadow = true,
+                )
+                if (steps && i == heavy) FanartText("›", 36, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
+            }
+        }
+    }
+}
+
+private const val CORNER = 320
+
 /** What a screen says when it has nothing to show. */
 @Composable
 internal fun TonightNote(text: String) {
@@ -240,7 +319,7 @@ internal const val TONIGHT_GATHERING = "Gathering tonight’s titles"
  * drawing, so the panels move without anything being laid out again.
  */
 @Composable
-internal fun TonightPanels(pictures: List<FanartPicture?>, bright: List<Float>, edges: () -> FloatArray, onPanel: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun TonightPanels(pictures: List<FanartPicture?>, bright: List<Float>, edges: () -> FloatArray, onPanel: (Int) -> Unit, modifier: Modifier = Modifier, /** What of each picture must be seen, 0..1 across. */ middles: List<Float> = emptyList()) {
     val click by rememberUpdatedState(onPanel)
     val at by rememberUpdatedState(edges)
     Box(
@@ -252,6 +331,7 @@ internal fun TonightPanels(pictures: List<FanartPicture?>, bright: List<Float>, 
     ) {
         pictures.forEachIndexed { i, picture ->
             val light by animateFloatAsState(bright.getOrElse(i) { 1f }, tween(500), label = "tonightPanel")
+            val middle = animateFloatAsState(middles.getOrElse(i) { 0.5f }, tween(700, easing = FanartMotion.Ease), label = "tonightMiddle")
             Box(
                 Modifier.fillMaxSize().drawWithContent {
                     val e = at()
@@ -270,11 +350,8 @@ internal fun TonightPanels(pictures: List<FanartPicture?>, bright: List<Float>, 
             ) {
                 Box(
                     Modifier.fillMaxSize().background(FanartInk.Dark).graphicsLayer {
-                        // The middle of the picture is in the middle of what is seen of the panel.
                         val e = at()
-                        val l = e[i].coerceAtLeast(0f)
-                        val r = e[i + 1].coerceAtMost(FanartTonightRules.WIDTH)
-                        translationX = ((l + r) / 2f - 960f).dp.toPx()
+                        translationX = FanartTonightRules.moved(e[i], e[i + 1], middle.value).dp.toPx()
                     },
                 ) { FanartArt(picture, Modifier.fillMaxSize()) }
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - light }.background(FanartInk.Dark))

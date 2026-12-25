@@ -215,11 +215,8 @@ private data class BrowseFrame(
 /** The areas that carry words, for the dimming: the middle line, the list's column, the clock and the foot. */
 private val MenuAreas = listOf(ShelfToneArea(0f, 0.42f, 1f, 0.58f, 0f), ShelfToneRules.CLOCK)
 private val ListAreas = listOf(
-    ShelfToneArea(0.05f, 0.05f, 0.6f, 0.95f, 0f),
+    ShelfToneArea(0.03f, 0.05f, 0.6f, 0.96f, 0f),
     ShelfToneArea(0.6f, 0.86f, 0.98f, 0.97f, 0f),
-    // The names at the edges.
-    ShelfToneArea(0.01f, 0.35f, 0.035f, 0.65f, 0f),
-    ShelfToneArea(0.965f, 0.35f, 0.99f, 0.65f, 0f),
     ShelfToneRules.CLOCK,
 )
 
@@ -446,12 +443,13 @@ internal fun FanartHome(
             menuTurn++
         }
     }
-    val menuCard = remember(pool, word, menuTurn) {
+    fun menuCardOf(word: FanartWord, menuTurn: Int): ShelfCard? {
         val own = word.kind?.let { pool[it] }.orEmpty().ifEmpty { pool.values.flatten() }
         // Films and Series open on their newest; the rest take turns further along, so each word has its own picture.
-        if (word.kind != null) own.getOrNull(FanartRules.wrap(menuTurn, own.size))
+        return if (word.kind != null) own.getOrNull(FanartRules.wrap(menuTurn, own.size))
         else own.getOrNull(FanartRules.wrap(own.size / 2 + word.ordinal * 3 + menuTurn, own.size))
     }
+    val menuCard = remember(pool, word, menuTurn) { menuCardOf(word, menuTurn) }
     val wantedCard = if (place == FanartPlace.Menu) menuCard else card
     var artCard by remember { mutableStateOf<ShelfCard?>(null) }
     LaunchedEffect(wantedCard?.stableId()) {
@@ -464,10 +462,28 @@ internal fun FanartHome(
         ?: art.backdrop?.let { FanartPicture(it) } ?: artCard?.posterUrl()?.let { FanartPicture(it, blurred = true) }
     val context = LocalPlatformContext.current
     var artSize by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    LaunchedEffect(artCard?.stableId(), place, rowId) {
+    LaunchedEffect(artCard?.stableId(), place, rowId, artSize) {
         // The next title's pictures are looked up ahead, so moving on is quick.
         // The pictures themselves are decoded too, those of the rows beside this one as well: a cut does not wait then.
-        if (place == FanartPlace.Menu) return@LaunchedEffect
+        if (place == FanartPlace.Menu) {
+            // The Home line: the words on both sides, and this one's own next picture.
+            val near = listOfNotNull(
+                menuCardOf(words[FanartRules.wrap(wordIndex + 1, words.size)], menuTurn), menuCardOf(words[FanartRules.wrap(wordIndex - 1, words.size)], menuTurn), menuCardOf(word, menuTurn + 1),
+            ).distinctBy { it.stableId() }
+            for (of in near) {
+                if (extras.textlessArt) try {
+                    ShelfArtSets.load(of)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
+                    Unit
+                }
+            }
+            val (w, h) = artSize ?: return@LaunchedEffect
+            val urls = near.mapNotNull { of -> of.artSet(ShelfArtSets.cached(of).orEmpty().takeIf { extras.textlessArt }.orEmpty(), extras.textlessArt).takeUnless { it.fallback }?.urls?.firstOrNull() }
+            HeroBackdropPrefetcher.request(context, SingletonImageLoader.get(context), urls.distinct().minus(setOfNotNull(picture?.url)), w, h, artwork = true, settleMs = 0L)
+            return@LaunchedEffect
+        }
         val beside = listOf(index + 1, index - 1).mapNotNull(cards::getOrNull)
         delay(NEXT_WAIT_MS)
         if (extras.textlessArt) beside.forEach { near ->
@@ -1112,7 +1128,7 @@ internal fun FanartHome(
                                 FanartText(shown.shelf.orEmpty(), 36, FontWeight.Light, ink, Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 236.dp).widthIn(max = 520.dp))
                             }
                             if (shown.view == FanartView.List && shown.ends != null && !shown.about) {
-                                FanartEnds("Ends at", shown.ends, Modifier.align(Alignment.BottomEnd).padding(end = 60.dp, bottom = 56.dp))
+                                FanartEnds("Ends at", shown.ends, Modifier.align(Alignment.BottomEnd).padding(end = 60.dp, bottom = 38.dp))
                             }
                         }
                     }
@@ -1173,8 +1189,9 @@ internal fun FanartHome(
                     else -> FanartEdgeNames(null, null)
                 }
                 FanartEdges(
-                    edges, on = pointing && still, upDown = upDown, height = height,
-                    ink = if (flat) palette.text else FanartInk.Light, shadow = !flat,
+                    edges, on = pointing && still && !toastUp, upDown = upDown, height = height,
+                    // Billboard's foot is over its picture.
+                    ink = if (flat && settings.view != FanartView.Billboard) palette.text else FanartInk.Light, shadow = !flat || settings.view == FanartView.Billboard,
                     onStep = { by -> if (upDown) arrows(0, by) else arrows(by, 0) },
                 )
 

@@ -102,7 +102,7 @@ internal fun FanartSearchScreen(
         SeekModel(
             hits = kept, answered = found.query, loading = found.isLoading,
             note = FanartSeekRules.searchNote(state.typed, found.query == typed, found.isLoading, found.emptyStateReason),
-            recent = recent, facts = rememberSeekFacts(looking), quiet = picture, source = ready, textless = rememberTextless(),
+            recent = remember(recent) { FanartSeekRules.past(recent) }, facts = rememberSeekFacts(looking), quiet = picture, source = ready, textless = rememberTextless(),
         ),
         actions, modifier, leave,
     )

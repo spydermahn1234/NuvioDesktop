@@ -92,8 +92,8 @@ private fun safeWhy(t: TonightTitle): String = when {
 
 private fun newWhy(t: TonightTitle, taste: TonightTaste): String =
     t.recommendedBy
-        ?: taste.topGenre(t)?.let { "New to you, and you like ${it.lowercase()}" }
-        ?: "New to you"
+        ?: taste.topGenre(t)?.let { "Because you like ${it.lowercase()}" }
+        ?: "You have not seen it"
 
 private fun fillerWhy(slot: TonightSlot, t: TonightTitle, taste: TonightTaste): String = when (slot) {
     TonightSlot.Safe -> safeWhy(t)

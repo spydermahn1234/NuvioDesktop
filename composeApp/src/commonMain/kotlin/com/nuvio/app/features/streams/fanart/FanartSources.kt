@@ -89,7 +89,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 private val Areas = listOf(ShelfToneArea(0.03f, 0.14f, 0.97f, 0.72f, 0f), ShelfToneArea(0.03f, 0.77f, 0.97f, 0.95f, 0f), ShelfToneRules.CLOCK)
-private val Lines = DetailListSize(y = 316, above = 2, below = 5, thin = 50, heavy = 72, width = 316, columns = listOf(480, 862, 1200, 1570), columnThin = 42, columnHeavy = 46)
+private val Lines = DetailListSize(y = 316, above = 2, below = 5, thin = 50, heavy = 72, fades = true, width = 316, columns = listOf(480, 862, 1200, 1570), columnThin = 42, columnHeavy = 46)
 private const val FOCUS_TRIES = 50
 
 /** The list of one quality, kept as it was while the slash takes it away. */
@@ -115,6 +115,8 @@ internal fun FanartSources(
     options: () -> List<MusicMenuItem>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The list is in the app's own order, best first. */
+    ranked: Boolean = false,
 ) {
     var quality by remember { mutableStateOf(SourceQuality.All) }
     val tabs = remember(lines) { FanartSourcesRules.tabs(lines) }
@@ -123,17 +125,18 @@ internal fun FanartSources(
     var stored by remember { mutableIntStateOf(0) }
     var focused by remember { mutableStateOf<String?>(null) }
     var touched by remember { mutableStateOf(false) }
-    val index = FanartSourcesRules.keep(remember(shown) { shown.map { it.key } }, focused, stored, touched)
+    val index = FanartSourcesRules.keep(remember(shown) { shown.map { it.key } }, FanartSourcesRules.lineOf(shown, focused), stored, touched)
     val source = shown.getOrNull(index)
     SideEffect {
         stored = index
         focused = source?.key
     }
-    val rows = remember(shown) {
+    val best = remember(lines, ranked) { FanartSourcesRules.best(lines, ranked) }
+    val rows = remember(shown, best) {
         shown.map {
             // Without a size the quality has the first place, never an empty one.
             val sized = it.size.isNotEmpty()
-            DetailLine(it.key, if (sized) it.size else it.title, faint = !it.ready, story = it.note, facts = it.facts, columns = listOf(if (sized) it.title else "", it.release, it.sound, it.language))
+            DetailLine(it.key, if (sized) it.size else it.title, faint = !it.ready, story = it.note, facts = it.facts, over = if (it.key == best) "Best match" else null, columns = listOf(if (sized) it.title else "", it.release, it.sound, it.language))
         }
     }
 
@@ -311,7 +314,7 @@ internal fun FanartSources(
                     // What a source has to say comes first; the add-ons still at work are said when it has nothing.
                     DetailFoot(
                         story = if (page.source == null) "" else page.source.note.ifEmpty { waiting },
-                        facts = page.source?.facts.orEmpty(), share = null, ink = FanartInk.Light, shadow = true, height = height, aside = of,
+                        facts = page.source?.let { it.facts + listOfNotNull(it.copies.size.takeIf { n -> n > 0 }?.let { n -> "${n + 1} copies" }) }.orEmpty(), share = null, ink = FanartInk.Light, shadow = true, height = height, aside = of,
                     )
                     if (page.source == null) FanartText(
                         if (looking.isEmpty()) empty else waiting, 44, FontWeight.ExtraLight, FanartInk.Light,
@@ -348,7 +351,10 @@ internal fun FanartSources(
     }
 }
 
-/** A source is being found or opened without a choice: the picture and one line, no wheel turning. */
+/**
+ * A source is being found or opened without a choice: the picture and one line, no wheel turning. The title and the line under it
+ * stand where the player has its own (fanart.css, `.fan-title` and `.fan-foot`): change them together.
+ */
 @Composable
 internal fun FanartSourceWait(title: String, says: String, picture: FanartPicture?, modifier: Modifier = Modifier) {
     remember { FanartSettingsRepository.ensureLoaded() }
@@ -360,16 +366,20 @@ internal fun FanartSourceWait(title: String, says: String, picture: FanartPictur
             Box(Modifier.fillMaxSize().clipToBounds()) {
                 FanartArt(picture, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f }.background(FanartInk.Dark))
-                FanartText(title, FanartRules.titleSize(title, 150), FontWeight.Black, FanartInk.Light, Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 150.dp).width(1700.dp), shadow = true, maxLines = 2, lineHeight = 1f)
+                FanartText(title, FanartRules.titleSize(title, 150), FontWeight.Black, FanartInk.Light, Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 284.dp).width(1700.dp), shadow = true, maxLines = 2, lineHeight = 1f)
+                val clock by produceState(LocalTime.now()) { while (true) { delay(5_000); value = LocalTime.now() } }
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(220.dp), contentAlignment = Alignment.TopEnd) {
+                    FanartClock(clock.hour * 60 + clock.minute, FanartInk.Light, shadow = true)
+                }
                 // Three slashes that light up one after another: the look's own sign that something is on its way.
                 val step by produceState(0) { while (true) { delay(420); value = (value + 1) % 4 } }
                 androidx.compose.foundation.layout.Row(
-                    Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 78.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+                    Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 208.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
                 ) {
-                    FanartText(says, 42, FontWeight.Light, FanartInk.Light, shadow = true)
+                    FanartText(says, 38, FontWeight.Light, FanartInk.Light, shadow = true)
                     for (i in 0 until 3) {
                         val on by animateFloatAsState(if (i < step) 1f else 0.25f, tween(300), label = "waitSlash")
-                        FanartText("/", 42, FontWeight.SemiBold, FanartInk.Accent, Modifier.graphicsLayer { alpha = on }, shadow = true)
+                        FanartText("/", 38, FontWeight.SemiBold, FanartInk.Accent, Modifier.graphicsLayer { alpha = on }, shadow = true)
                     }
                 }
             }

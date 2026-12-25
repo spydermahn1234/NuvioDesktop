@@ -41,6 +41,10 @@ internal data class SourceLine(
     val note: String,
     /** Where it comes from: "Blu-ray", "WEB". */
     val release: String = "",
+    /** Far too large to be this title alone: several in one download. */
+    val pack: Boolean = false,
+    /** The same again, from elsewhere: under OK held, not on lines of their own. */
+    val copies: List<SourceLine> = emptyList(),
 )
 
 internal object FanartSourcesRules {
@@ -127,34 +131,60 @@ internal object FanartSourcesRules {
         return if (mbit < 1) null else "$mbit Mbit a second"
     }
 
-    fun facts(traits: StreamTraits, addon: String, size: Long?, seconds: Long?): List<String> = listOfNotNull(
+    /** More than this in a second and it is not one title: a 4K disc can ask for 128 Mbit, a 1080p one for 54. */
+    private fun most(resolution: DebridStreamResolution): Int = if (qualityOf(resolution).let { it == SourceQuality.Uhd || it == SourceQuality.All }) 160 else 80
+
+    fun isPack(traits: StreamTraits, bytes: Long?, seconds: Long?): Boolean {
+        val length = traits.durationSeconds?.takeIf { it > 0 } ?: seconds
+        if (bytes == null || length == null || length < 60) return false
+        return bytes * 8.0 / length / 1_000_000.0 > most(traits.resolution)
+    }
+
+    /**
+     * Lines that say exactly the same are one, where the first of them stands; the others are its [SourceLine.copies]. A line
+     * without a size says too little to know, and one with something of its own to say keeps its place.
+     */
+    fun together(lines: List<SourceLine>): List<SourceLine> = lines
+        .groupBy { if (it.size.isEmpty()) it.key else listOf(it.size, it.bytes?.let(HomePickerRules::sizeLabel), it.title, it.release, it.sound, it.language, it.ready, it.note) }
+        .values.map { same -> if (same.size == 1) same[0] else same[0].copy(copies = same.drop(1)) }
+
+    /** [key], or the line that [key] has gone into. */
+    fun lineOf(lines: List<SourceLine>, key: String?): String? =
+        if (key == null) null else lines.firstOrNull { it.key == key || it.copies.any { c -> c.key == key } }?.key ?: key
+
+    /** The first line is the best match while the list is in the app's own order: ready, and one title. */
+    fun best(lines: List<SourceLine>, ranked: Boolean): String? = lines.firstOrNull()?.takeIf { ranked && it.ready && !it.pack }?.key
+
+    fun facts(traits: StreamTraits, addon: String, size: Long?, seconds: Long?, pack: Boolean = false): List<String> = listOfNotNull(
         traits.releaseGroup.trim().takeIf { it.isNotEmpty() },
         "Season pack".takeIf { traits.isSeasonPack },
         addon.trim().takeIf { it.isNotEmpty() },
-        rate(size, traits.durationSeconds?.takeIf { it > 0 } ?: seconds),
+        if (pack) size?.let { "${HomePickerRules.sizeLabel(it)} in all" } else rate(size, traits.durationSeconds?.takeIf { it > 0 } ?: seconds),
     )
 
-    fun note(section: HomePickerSection, traits: StreamTraits, marked: String?): String = when {
+    fun note(section: HomePickerSection, traits: StreamTraits, marked: String?, pack: Boolean = false): String = when {
         marked != null -> marked
         section == HomePickerSection.Download -> "Not ready yet: it is downloaded first."
+        pack && !traits.isSeasonPack -> "Much too large for this title alone: it is probably a pack of several."
         traits.isLowQualityGroup -> "This group’s releases are often of low quality."
         traits.isAiEnhanced -> "The picture was made larger or brighter by a computer."
         else -> ""
     }
 
-    fun line(stream: StreamItem, traits: StreamTraits, section: HomePickerSection, size: Long?, seconds: Long?, marked: String?, key: String): SourceLine = SourceLine(
+    fun line(stream: StreamItem, traits: StreamTraits, section: HomePickerSection, size: Long?, seconds: Long?, marked: String?, key: String, pack: Boolean = isPack(traits, size, seconds)): SourceLine = SourceLine(
         stream = stream,
         key = key,
         title = title(traits, stream.name ?: stream.title),
-        size = size?.takeIf { it > 0 }?.let(HomePickerRules::sizeLabel).orEmpty(),
+        size = if (pack) "Pack" else size?.takeIf { it > 0 }?.let(HomePickerRules::sizeLabel).orEmpty(),
         sound = sound(traits),
         language = language(traits.languages),
         quality = qualityOf(traits.resolution),
         ready = section != HomePickerSection.Download,
         bytes = size?.takeIf { it > 0 },
-        facts = facts(traits, stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName, size, seconds),
-        note = note(section, traits, marked),
+        facts = facts(traits, stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName, size, seconds, pack),
+        note = note(section, traits, marked, pack),
         release = from(traits.quality).orEmpty(),
+        pack = pack,
     )
 
     /** The ones that can start now first; both halves keep their order. */

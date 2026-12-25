@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -198,7 +199,7 @@ internal fun FanartTvFoot(about: String, next: String?, progress: Float?, modifi
         if (progress != null) Box(
             Modifier.offset(140.dp, 1004.dp).size(1720.dp, 18.dp).drawBehind {
                 val thin = 6.dp.toPx()
-                drawRect(FanartInk.Light, Offset(0f, (size.height - thin) / 2f), Size(size.width, thin))
+                drawRect(FanartInk.Light, Offset(0f, (size.height - thin) / 2f), Size(size.width, thin), alpha = FanartRules.LINE_REST)
                 drawRect(FanartInk.Accent, size = Size(size.width * far, size.height))
             },
         )
@@ -255,7 +256,7 @@ internal fun FanartTvMark(url: String, modifier: Modifier = Modifier) {
 
 /** What fills a place: the programme's picture, else the logo over it. The picture stays until the next one can be drawn. */
 @Composable
-internal fun FanartTvBackdrop(art: FanartTvArt?, modifier: Modifier = Modifier, drift: () -> Float = { 0f }, logoStrength: () -> Float = { 1f }, logoInset: PaddingValues = PaddingValues(0.dp), nameSize: Int = 210, cuts: FanartCutter? = null) {
+internal fun FanartTvBackdrop(art: FanartTvArt?, modifier: Modifier = Modifier, drift: () -> Float = { 0f }, logoStrength: () -> Float = { 1f }, logoInset: PaddingValues = PaddingValues(0.dp), nameSize: Int = 210, cuts: FanartCutter? = null, alignment: Alignment = Alignment.Center) {
     var loaded by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
     // The last logo asked for stays the one drawn while it fades away.
@@ -272,7 +273,7 @@ internal fun FanartTvBackdrop(art: FanartTvArt?, modifier: Modifier = Modifier, 
     val up by animateFloatAsState(if (logoUp) 1f else 0f, tween(FanartMotion.ART_FADE_MS), label = "fanartTvLogo")
     Box(modifier) {
         FanartArt(
-            (art as? FanartTvArt.Picture)?.let { FanartPicture(it.url) }, Modifier.fillMaxSize(), drift, cuts = cuts,
+            (art as? FanartTvArt.Picture)?.let { FanartPicture(it.url) }, Modifier.fillMaxSize(), drift, cuts = cuts, alignment = alignment,
             onShown = { url, _ -> loaded = url },
             onFailed = { url -> if ((fallback as? FanartTvArt.Picture)?.url == url) failed = url },
         )
@@ -334,13 +335,13 @@ internal fun FanartTvGuide(
             }
             Box(
                 Modifier.fillMaxSize().drawBehind {
-                    drawRect(palette.text, Offset(0f, 66.dp.toPx()), Size(size.width, 4.dp.toPx()))
+                    drawRect(palette.text, Offset(0f, 66.dp.toPx()), Size(size.width, 4.dp.toPx()), alpha = FanartRules.LINE_REST)
                     val until = ((minutes(now) - window.value) * px).dp.toPx().coerceIn(0f, size.width)
                     if (until > 0f) drawRect(FanartInk.Accent, Offset(0f, 60.dp.toPx()), Size(until, 16.dp.toPx()))
                 },
             )
         }
-        Box(Modifier.offset(y = FanartTvRules.ROWS_TOP.dp).width(1920.dp).fillMaxSize().clipToBounds()) {
+        Box(Modifier.offset(y = FanartTvRules.ROWS_TOP.dp).size(1920.dp, FanartTvRules.ROWS_HIGH.dp).clipToBounds()) {
             fun top(i: Int): Float = FanartTvRules.rowTop(i, position.value) - FanartTvRules.scroll(position.value, count)
             for (i in shown) {
                 val r = row(i)
@@ -397,6 +398,8 @@ internal fun FanartTvGuide(
                     FanartTvBackdrop(
                         art, Modifier.fillMaxSize().graphicsLayer { alpha = if (art is FanartTvArt.Picture) 0.66f else 1f },
                         logoStrength = { if (roomy) 0.9f else 0f }, logoInset = PaddingValues(start = (wide * px * 0.56f).dp, top = 40.dp, end = 40.dp, bottom = 40.dp), nameSize = 0,
+                        // The box is wide and low: faces are in the upper part of a picture.
+                        alignment = BiasAlignment(0f, -0.72f),
                     )
                     Column(Modifier.align(Alignment.BottomStart).padding(start = 26.dp, end = 22.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val title = slot.entry?.title ?: "No guide"

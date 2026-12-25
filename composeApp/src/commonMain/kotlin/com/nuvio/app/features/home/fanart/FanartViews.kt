@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -75,15 +77,29 @@ private const val LINE_HEAVY = 86
 
 /**
  * Films / Series / Live TV … on one line. The word in focus is heavy, the rest thin. The line sits in the middle; one
- * wider than the screen slides so the word in focus is always in the middle.
+ * wider than the screen begins at the page's margin and slides so that the word in focus is in the middle, but never further
+ * than its own ends: with the first word in focus nothing stands empty before it (Nick, Dec 25).
  */
 @Composable
 internal fun FanartHomeLine(words: List<FanartWord>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier) =
     FanartWordLine(words.map { it.label }, position, onWord, modifier)
 
+/** What is said under a [FanartWordLine]: under its word in focus, and inside the margins. */
+@Composable
+internal fun FanartUnderWord(middle: FloatState, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val side = 60.dp.roundToPx()
+        val width = constraints.maxWidth
+        val placeables = measurables.map { it.measure(Constraints(maxWidth = width - side * 2)) }
+        layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
+            placeables.forEach { p -> p.place((middle.floatValue - p.width / 2f).roundToInt().coerceIn(side, width - side - p.width), 0) }
+        }
+    }
+}
+
 /** The line itself, for any [words]. A [position] well off its ends has no word in focus: all are thin. */
 @Composable
-internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier, thinSize: Int = LINE_THIN, heavySize: Int = LINE_HEAVY, /** What a word says in focus, where that is not the same. */ heavyWords: List<String> = words) {
+internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier, thinSize: Int = LINE_THIN, heavySize: Int = LINE_HEAVY, /** What a word says in focus, where that is not the same. */ heavyWords: List<String> = words, /** Told where the middle of the word in focus is, for what stands under it. */ middle: MutableFloatState? = null) {
     val click by rememberUpdatedState(onWord)
     Layout(
         modifier = modifier,
@@ -117,19 +133,17 @@ internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord:
             x += widths[i]
         }
         val total = x
-        val shift = if (total <= width - side * 2) {
-            (width - total) / 2f
-        } else {
-            // The middle of the word in focus, moving from word to word.
-            var middle = 0f
-            var weight = 0f
-            words.indices.forEach { i ->
-                val f = FanartRules.focus(i, at)
-                middle += (starts[i] + widths[i] / 2f) * f
-                weight += f
-            }
-            width / 2f - if (weight > 0f) middle / weight else total / 2f
+        // The middle of the word in focus, moving from word to word.
+        var sum = 0f
+        var weight = 0f
+        words.indices.forEach { i ->
+            val f = FanartRules.focus(i, at)
+            sum += (starts[i] + widths[i] / 2f) * f
+            weight += f
         }
+        val mid = if (weight > 0f) sum / weight else total / 2f
+        val shift = if (total <= width - side * 2) (width - total) / 2f else (width / 2f - mid).coerceIn(width - side - total, side)
+        middle?.floatValue = shift + mid
         layout(width, height) {
             words.indices.forEach { i ->
                 val focus = FanartRules.focus(i, at)
@@ -158,7 +172,7 @@ internal fun FanartWordLine(words: List<String>, position: State<Float>, onWord:
 }
 
 /** One line of a list. */
-internal data class FanartRow(val key: String, val title: String, val facts: List<String>, /** Dimmer while it is not in focus. */ val faint: Boolean = false, /** How much of it was seen, when it was started: the title in focus is its own progress. */ val share: Float? = null)
+internal data class FanartRow(val key: String, val title: String, val facts: List<String>, /** Dimmer while it is not in focus. */ val faint: Boolean = false, /** How much of it was seen, when it was started: the title in focus has a line under it. */ val share: Float? = null)
 
 /** What a list does besides moving; all of it is read while drawing. */
 @Stable
@@ -257,7 +271,7 @@ internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (I
                                 drawContent()
                                 val held = motion.held()
                                 if (held > 0f) drawRect(FanartInk.Accent, Offset(0f, size.height * 0.92f), Size(size.width * held, 7.dp.toPx()))
-                            }.seenPart(row.share),
+                            }.seenLine(row.share, under = (-5).dp),
                             shadow = true, lineHeight = 1.3f,
                         )
                         FanartFacts(
@@ -364,7 +378,7 @@ internal fun FanartStrip(cards: List<ShelfCard>, position: State<Float>, palette
         Column(Modifier.offset(y = 900.dp).width(1920.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(360.dp, 6.dp).background(palette.text))
             Spacer(Modifier.height(34.dp))
-            FanartText(cards.getOrNull(at)?.title().orEmpty(), 56, FontWeight.Black, palette.text, Modifier.widthIn(max = 1600.dp).seenPart(FanartEdgeRules.share(cards.getOrNull(at)), tall = 1f))
+            FanartText(cards.getOrNull(at)?.title().orEmpty(), 56, FontWeight.Black, palette.text, Modifier.widthIn(max = 1600.dp).seenLine(FanartEdgeRules.share(cards.getOrNull(at)), under = 4.dp, ink = palette.text))
         }
     }
 }

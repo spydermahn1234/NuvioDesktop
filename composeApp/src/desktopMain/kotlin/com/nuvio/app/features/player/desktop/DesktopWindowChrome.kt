@@ -89,6 +89,7 @@ internal fun applyNativeBorderlessFullscreen(window: Window, enabled: Boolean) {
     // desyncs AWT's show/bounds bookkeeping and breaks activation and keyboard focus.
     if (DesktopHostOs.current != DesktopHostOs.WINDOWS || !window.isShowing) return
 
+    if (enabled) DesktopBorderlessAwtBounds.remember(window)
     runCatching {
         val hwnd = AwtNativeViewResolver.resolveNativeViewPointer(window)
         NativePlayerBridge.setBorderlessFullscreen(hwnd, enabled)
@@ -96,6 +97,7 @@ internal fun applyNativeBorderlessFullscreen(window: Window, enabled: Boolean) {
     // The style change above is invisible to AWT, which keeps laying the content out inside the
     // decorated window's frame insets until something corrects it.
     DesktopBorderlessRootPaneFix.setActive(window, enabled)
+    if (enabled) DesktopBorderlessAwtBounds.fillMonitor(window) else DesktopBorderlessAwtBounds.restore(window)
 }
 
 internal fun applyNativeCompactPlayerWindow(window: Window, enabled: Boolean) {
@@ -115,6 +117,8 @@ internal fun suspendNativeBorderlessFullscreen(window: Window, suspended: Boolea
         NativePlayerBridge.setBorderlessFullscreenSuspended(hwnd, suspended)
     }
     DesktopBorderlessRootPaneFix.setActive(window, !suspended)
+    // Picture in picture gives the window a size of its own through AWT; back from it, or a correction, fills the screen.
+    if (!suspended) DesktopBorderlessAwtBounds.fillMonitor(window)
 }
 
 internal fun beginNativeCompactPlayerWindowMove(window: Window?) {

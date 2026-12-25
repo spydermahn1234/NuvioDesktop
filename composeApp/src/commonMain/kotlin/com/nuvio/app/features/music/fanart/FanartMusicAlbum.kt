@@ -98,7 +98,9 @@ internal fun FanartAlbumPane(
         )
         Box(Modifier.offset(1140.dp, 146.dp).size(740.dp, 246.dp), contentAlignment = Alignment.BottomStart) {
             val size = FanartRules.titleSize(title, 144).coerceAtMost(if (title.length > 8) 118 else 144)
-            FanartText(title, size, FontWeight.Black, palette.text, Modifier.width(740.dp), maxLines = if (size < 70) 3 else 2, lineHeight = 0.98f)
+            // Three lines hold a long title whole, where two cut its last word.
+            val three = title.length > 24
+            FanartText(title, if (three) size.coerceAtMost(82) else size, FontWeight.Black, palette.text, Modifier.width(740.dp), maxLines = if (three || size < 70) 3 else 2, lineHeight = 0.98f)
         }
         if (album != null || place.known != null) Row(Modifier.offset(1140.dp, 408.dp).width(740.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             FanartText(artistName, 36, FontWeight.SemiBold, palette.text, Modifier.weight(1f, fill = false))

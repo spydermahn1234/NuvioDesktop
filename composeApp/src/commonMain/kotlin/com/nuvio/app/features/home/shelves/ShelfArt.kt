@@ -13,7 +13,6 @@ import com.nuvio.app.features.preroll.tmdbExtraBackdrops
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlin.time.TimeSource
 
 /*
  * fork:shelf-home - v3 phase 1, the art set (mockups V3Art, V3ArtRules; plan in design-notes/home-shelves-v3.md).
@@ -30,12 +29,6 @@ internal data class ShelfArtSet(val urls: List<String>, val fallback: Boolean = 
 internal object ShelfArtRules {
     /** How long one backdrop is held before the next comes in, while the same card stays. */
     const val HOLD_MS = 8_000L
-
-    /**
-     * A set that arrives within this long of the card being shown starts on its first (textless) picture; one
-     * that arrives later keeps the picture already on screen, so the art never changes twice in a few seconds.
-     */
-    const val SWAP_WINDOW_MS = 1_500L
 
     /** At most this many pictures per title (the pre-show's own cap). */
     const val MAX = 10
@@ -69,11 +62,15 @@ internal object ShelfArtRules {
         return ShelfArtSet(listOfNotNull(last), fallback = last != null)
     }
 
-    /** Where to start in a set that has just arrived (see [SWAP_WINDOW_MS]). */
-    fun indexAfterArrival(shown: String?, urls: List<String>, elapsedMs: Long): Int {
-        if (urls.isEmpty()) return 0
-        if (elapsedMs <= SWAP_WINDOW_MS || shown == null) return 0
-        return urls.indexOf(shown).takeIf { it >= 0 } ?: 0
+    /**
+     * The set that has just arrived, and where to start in it: on the picture already on the screen, always (Nick, Dec 25). The textless
+     * version of the same photograph came in over it a moment later, larger, while the slash still moved: everything looked double.
+     * Only a [stood] in poster gives way at once.
+     */
+    fun afterArrival(shown: String?, stood: Boolean, urls: List<String>): Pair<List<String>, Int> {
+        if (shown == null || stood || urls.isEmpty()) return urls to 0
+        val at = urls.indexOf(shown)
+        return if (at >= 0) urls to at else listOf(shown) + urls to 0
     }
 
     /** The id and type TMDB is asked with, or null for a card that is not a title (a folder). */
@@ -174,8 +171,8 @@ internal class ShelfArtState(initial: ShelfArtSet) {
 
 /**
  * The art set for [card] (pass the debounced art card, so only a settled title is fetched). The card's own
- * backdrop shows at once (or the cached set); TMDB's textless extras are fetched without blocking and swapped
- * in when they come. With [enabled] off: the card's own backdrop only, nothing fetched, nothing stepping.
+ * backdrop shows at once (or the cached set); TMDB's textless extras are fetched without blocking and have
+ * their turn after it. With [enabled] off: the card's own backdrop only, nothing fetched, nothing stepping.
  */
 @Composable
 internal fun rememberShelfArt(card: ShelfCard?, enabled: Boolean): ShelfArtState {
@@ -186,11 +183,11 @@ internal fun rememberShelfArt(card: ShelfCard?, enabled: Boolean): ShelfArtState
     }
     LaunchedEffect(state) {
         if (!enabled || card == null || ShelfArtSets.cached(card) != null) return@LaunchedEffect
-        val shownAt = TimeSource.Monotonic.markNow()
         val extras = ShelfArtSets.load(card)
         if (extras.isEmpty()) return@LaunchedEffect
         val set = card.artSet(extras, textlessFirst = true)
-        state.arrive(set, ShelfArtRules.indexAfterArrival(state.current, set.urls, shownAt.elapsedNow().inWholeMilliseconds))
+        val (urls, start) = ShelfArtRules.afterArrival(state.current, state.fallback, set.urls)
+        state.arrive(set.copy(urls = urls), start)
     }
     // The hold: restarted when the set arrives and after a manual step.
     LaunchedEffect(state, state.urls, state.steps) {

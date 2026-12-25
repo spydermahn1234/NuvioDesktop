@@ -29,7 +29,7 @@ In code: `fork:fanart-look`, `features/home/fanart/`. A screen that is not porte
 |---|---|---|
 | Light | `#EBEDEE` | Words on art and on black; the light page |
 | Dark | `#000000` | The OLED page; words on the light page |
-| Accent | `#FF5174`, or the user's | Slashes, the caret, the focus frame in the grid, the played part of a line. Never for words, but for the sung letters in the show |
+| Accent | `#FF5174`, or the user's | Slashes, the caret, the focus frame in the grid, where you are on a line. Never for words, but for the sung letters in the show |
 | Star | `#FFED78` | Rating stars only |
 
 The accent is one colour at a time, chosen in Settings > Home screen > Look (`FanartAccent.kt`; Nick, 24 Dec): seven ready ones, or
@@ -45,6 +45,7 @@ The Billboard's title may take its colour from the art (OLED only). No other col
 `FanartRules.brightness` reads how bright the art is under the words and darkens the whole picture only as far as they
 need (5:1), never brighter than the user's Fan-art brightness. Give each new screen its own areas. Never fix a hard-to-read
 screen with a box, a gradient or a colour change.
+The thinnest weight (200) is 300 over a picture; `FanartText(shadow = true)` does it, for all but the very large.
 Thin words (400 and under) over a picture also get a dark edge that hugs the letters; `FanartText(shadow = true)` does it by
 itself. A line of words that would cross a slash goes on a flat page under the pictures instead (What to watch's foot).
 
@@ -63,12 +64,12 @@ Inter in four weights: 200 (words at rest), 300 (facts, stories), 600 (small fac
 | Facts | 36 to 38, weight 600, pink slashes between them | |
 | Story | 38 to 42, weight 300, four lines at most | |
 
-Sentence case. No spaced capitals; only units in facts are capitals (`131 MINS`).
+Sentence case. No spaced capitals; lengths are small everywhere (Nick, 25 Dec): `45 mins`, `2 h 11 mins`.
 
 ## 5. Words and formats
 
 A length in small type is `FanartRules.minutes`: `45 mins`, `2 h 5 mins`. The clock is always `00:19`, never `0:19`.
-Facts: `2021 / 131 MINS`, `S4 E1 / 76 MINS LEFT`. End time: `Ends at 22:51`, the time heavy. Plain and factual, like a TV
+Facts: `2021 / 2 h 11 mins`, `S4 E1 / 33 mins left`. End time: `Ends at 22:51`, the time heavy. Plain and factual, like a TV
 guide. Never show a missing value (`N/A`, `0`), a codec tag, a feed code or a tool's name.
 
 ## 6. Keys
@@ -87,12 +88,12 @@ place. Digits go to a channel.
 
 ### A started title, and the edges
 
-- A started title in focus is its own progress (`Modifier.seenPart`): the seen part at full strength, the rest at 40%, a pink
-  slash where you stopped. Only the one in focus, and only what was started: never the next episode of a series. A title on
-  two lines fills one line after the other.
-- After 1.5 seconds without a key, what the arrows go to stands at the edges (`FanartEdges`): 38 light behind a pink slash,
-  along the left and right side with its middle 40 from the edge, or over and under the picture where rows change with Up and Down. Any key takes
-  it away. Where an arrow goes nowhere there is no name.
+- A started title in focus is at full strength, like every other, with a thin line under it (`Modifier.seenLine`): the seen part white
+  and thick, the rest dim, the accent where you stopped (Nick, 25 Dec: the title itself filled up before, and one just begun looked
+  switched off). Only the one in focus, and only what was started: never the next episode of a series.
+- After 1.5 seconds without a key, what the arrows go to stands at the foot, left (`FanartEdges`): `‹ Apple TV+ / Library ›`, 36 light, or
+  over and under the picture where rows change with Up and Down. Never turned on its side. Any key takes it away. Where an arrow goes
+  nowhere there is no name.
 
 ### Live TV: Fewer channels
 
@@ -135,8 +136,9 @@ opens; OK on it opens the choices as a list, on the one made.
 Where there is something to choose between (tonight's three, Three Questions, Knockout), the screen itself is cut: pictures
 from edge to edge, with one pink slash from top to foot between them (`TonightPanels`). It is the same slash as between
 facts, so it is the one line that may cross a picture. The side in focus is wide; a choice swings the slash. Keep
-sentences on one side of it, clear of its lean at the foot. A panel's art is moved to show its middle: read its
-brightness there (`PanelAreas`), not under the words' place on the screen. A countdown is one very large heavy number and a pink line that runs out. A map gives every
+sentences on one side of it, clear of its lean at the foot. A panel's art is moved to show the face in it, or its middle
+(`FanartTonightRules.moved`): read its brightness under the words there (`panelAreas`), and count a small white patch too (`BRIGHT_PARTS`).
+Where you are stands as lines under one another there, clear of the first slash. Bedtime is said from eight hours before it. A countdown is one very large heavy number and a pink line that runs out. A map gives every
 title its own place, and the one in focus the middle of the screen.
 
 ### Music: covers and the Stage
@@ -192,6 +194,9 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - The number in focus stands at the right, as tall as the list, in weight 200: it is a picture, not a word in focus.
 - Faces are slices that lean like the slash (113 over 1080). The open one stands beside the pink slash; on a person's page
   it is alone at the left and the words are on the flat page.
+- Sources: lines that say the same are one, and the others are under OK held ("Another copy"). What is far too large for its length says
+  Pack in the place of its size. The first line says "Best match" over it while the list is in its own order. The last line in sight
+  is dim while there are more.
 - What is compared is in columns, on every line (Sources: size first and largest, because it differs most, then quality, where it comes from, sound, language). What is only about the one in
   focus is at the foot. A source that cannot start now is at half strength and comes last.
 
@@ -240,6 +245,9 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
   one strength per place: 0.55 paused, 0.64 under a list, 0.36 while the subtitles must stay in sight. While the title and the tools
   show, the subtitles are away.
 - One frame: where you are at the top left, the clock at the top right, the title above the line, the tools as words under it.
+- The line: played is white and thick, the rest thin at 40%, real gaps at chapters, the accent where you are, and a small accent point over
+  it for each note of the watch-along. One of the two always looks focused: the line (its mark is tall) or a word under it. Words that
+  are not in focus are at 80%.
 - A list puts the facts of every line beside it when two lines can have the same name (subtitles, sources).
 - What is only a number (volume, speed, timing, a channel) is one number, 560 high, weight 200.
 - An older panel keeps its contents and keys and is drawn by the last part of `fanart.css`: flat black from the left edge to a
@@ -249,7 +257,8 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 ### The way into a film
 
 - While a film loads, the page of Sources stays: its picture at 45 percent, the title at the bottom left, one word and three
-  slashes. No logo, no spinner. When the film is there the camera goes through a letter of the title (1.5 s), and what is
+  slashes, and the clock. The title is where the player has it (284 over the foot, `FanartRules.titleSize` at 150), so nothing
+  jumps. The X to close is there only while the mouse moves. No logo, no spinner. When the film is there the camera goes through a letter of the title (1.5 s), and what is
   inside the letters is the film itself, already playing. A Premiere goes through the title once, on its way to the hall.
 
 ### Premiere: the hall and its cards
@@ -274,7 +283,8 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
    its speed with it. Fades are 300 ms.
 2. **One number moves a list** (`rememberFanartPosition`). Weight, size and place all follow it, so a new key turns the
    movement round at once and nothing jumps.
-3. The new picture comes in only when it has loaded, over the old one. Never a black frame. What lies beside the title in
+3. The new picture comes in only when it has loaded, over the old one. Never a black frame, and never two versions of one photograph
+   through one another: a title keeps the picture it starts with, and what comes by itself waits until a cut is over. What lies beside the title in
    focus is decoded ahead.
 4. **A key has its own cut** (`FanartCuts.kt`; Nick, 23 Dec, after the motion lab): Up and Down are Depth, Left and Right
    the pink Slash, which takes the words with it. Into a word and back is Dive. The slideshow takes turns with Slices,

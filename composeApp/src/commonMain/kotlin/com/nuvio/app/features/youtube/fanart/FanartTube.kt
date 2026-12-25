@@ -111,6 +111,7 @@ import com.nuvio.app.features.home.fanart.FanartRow
 import com.nuvio.app.features.home.fanart.FanartRules
 import com.nuvio.app.features.home.fanart.FanartSettingsRepository
 import com.nuvio.app.features.home.fanart.FanartText
+import com.nuvio.app.features.home.fanart.FanartUnderWord
 import com.nuvio.app.features.home.fanart.FanartWordLine
 import com.nuvio.app.features.home.fanart.LocalFanartFont
 import com.nuvio.app.features.home.fanart.fanartFontFamily
@@ -824,16 +825,16 @@ internal fun FanartTube(
                 if (frontAlpha > 0f) {
                     // The word stays where it was while the line fades away.
                     val word = FanartRules.clamp(state.at[TubePlace.Front.key] ?: 0, words.size)
+                    val middle = remember { mutableFloatStateOf(0f) }
                     FanartWordLine(
                         remember(words) { words.map { it.title } }, rememberFanartPosition(word, words.size),
                         onWord = { i -> if (i == word) enter() else moveTo(i) },
                         modifier = Modifier.offset(y = 460.dp).size(1920.dp, 160.dp).alpha(frontAlpha),
-                        thinSize = if (words.size > 7) 50 else 58, heavySize = if (words.size > 7) 98 else 112,
+                        thinSize = if (words.size > 7) 50 else 58, heavySize = if (words.size > 7) 98 else 112, middle = middle,
                     )
-                    FanartText(
-                        words[word].line, 38, FontWeight.Light, FanartInk.Light,
-                        Modifier.offset(y = 626.dp).width(1920.dp).alpha(frontAlpha), shadow = true, align = TextAlign.Center,
-                    )
+                    FanartUnderWord(middle, Modifier.offset(y = 626.dp).width(1920.dp).alpha(frontAlpha)) {
+                        FanartText(words[word].line, 38, FontWeight.Light, FanartInk.Light, shadow = true)
+                    }
                 }
                 if (listAlpha > 0f) {
                     var last by remember { mutableStateOf(TubeShown(under, slot, items, index, note)) }

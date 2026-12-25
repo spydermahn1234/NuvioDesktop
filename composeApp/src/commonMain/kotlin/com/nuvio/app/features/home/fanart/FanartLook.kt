@@ -165,11 +165,14 @@ internal val FanartShadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset.Zero, 
 private val FanartEdge = Shadow(Color.Black, Offset.Zero, blurRadius = 7f)
 private const val FanartEdgePasses = 3
 
+/** Over a picture the thinnest weight is lost in it (Nick, Dec 25): words are one weight heavier there. A very large one is a picture itself. */
+private const val THIN_FROM = 100
+
 @Composable
 internal fun FanartText(
     text: String,
     size: Int,
-    weight: FontWeight,
+    wanted: FontWeight,
     color: Color,
     modifier: Modifier = Modifier,
     shadow: Boolean = false,
@@ -179,6 +182,7 @@ internal fun FanartText(
     /** Where the words came to stand. */
     onLaid: ((TextLayoutResult) -> Unit)? = null,
 ) {
+    val weight = if (shadow && size < THIN_FROM && wanted == FontWeight.ExtraLight) FontWeight.Light else wanted
     // Thin type casts next to no shadow of its own, so over a picture it gets a dark edge that hugs the letters as well.
     val edge = shadow && weight <= FontWeight.Normal
     var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -205,7 +209,7 @@ internal fun FanartText(
     )
 }
 
-/** Facts with the look's pink slashes: "/ 2021 / 131 MINS" ([lead]) or "2021 / 131 MINS". */
+/** Facts with the look's pink slashes: "/ 2021 / 2 h 11 mins" ([lead]) or "2021 / 2 h 11 mins". */
 @Composable
 internal fun FanartFacts(
     facts: List<String>,

@@ -180,7 +180,7 @@ class FanartShowRulesTest {
         val with = rows(listOf(true, false, false, false))
         assertTrue(with.size > 1)
         assertTrue(with[0].base + with[0].size * 0.2f < with[1].base - with[1].size * FanartShowRules.CAP)
-        assertTrue(FanartShowRules.hasTail("Money") && !FanartShowRules.hasTail("Game"))
+        assertTrue(FanartShowRules.hasTail("Money") && !FanartShowRules.hasTail("Game") && FanartShowRules.hasTail("bad,"))
     }
 
     @Test

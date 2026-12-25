@@ -77,12 +77,15 @@ window.fanartHud = (() => {
   const nextLine = make("div", "fan-nextline", views.next);
   const nextFill = make("div", "", nextLine);
 
-  // The line: thin, the played part thick and pink, black cuts where chapters and openings begin. Shared by two views.
+  // The line: the played part white and thick, the rest thin and dim, gaps where chapters and openings begin, the accent where
+  // you are, and a point over it for each note of the watch-along (Nick, Dec 25). Shared by two views.
   const line = make("button", "fan-line", page);
   line.setAttribute("aria-label", "Seek");
-  make("i", "fan-line-all", line);
-  const lineFill = make("i", "fan-line-fill", line);
-  const lineCuts = make("span", "", line);
+  const lineTrack = make("span", "fan-line-track", line);
+  make("i", "fan-line-all", lineTrack);
+  const lineFill = make("i", "fan-line-fill", lineTrack);
+  const lineNotes = make("span", "", line);
+  const lineMark = make("i", "fan-line-at", line);
 
   const clock = make("div", "fan-clock", page);
   const clockHour = make("b", "", clock);
@@ -567,19 +570,14 @@ window.fanartHud = (() => {
 
   // ---- Drawing -----------------------------------------------------------------------------------
   let titleKey = "";
+  /** The size and the place it has while the film loads (setWay), so that it does not jump when the film is there. */
   const fitTitle = text => {
-    const width = page.clientWidth;
-    const titleNow = `${text}|${width}`;
-    if (titleKey === titleNow) return;
-    titleKey = titleNow;
+    if (titleKey === text) return;
+    titleKey = text;
     hudTitle.textContent = text;
+    hudTitle.style.fontSize = `${waySize(text)}px`;
     on(hudTitle, "two", false);
-    for (const size of [168, 144, 120, 100]) {
-      hudTitle.style.fontSize = `${size}px`;
-      if (hudTitle.scrollWidth <= width - 118) return;
-    }
-    hudTitle.style.fontSize = "92px";
-    on(hudTitle, "two", true);
+    on(hudTitle, "two", hudTitle.scrollWidth > hudTitle.clientWidth);
   };
   const words = (box, list, current, onPick) => {
     const keyNow = JSON.stringify(list);
@@ -600,6 +598,8 @@ window.fanartHud = (() => {
     const [hour, minute] = clockParts(new Date());
     put(clockHour, hour);
     put(clockMinute, minute);
+    put(wayHour, hour);
+    put(wayMinute, minute);
   };
   const footWords = el => {
     const live = iptv();
@@ -622,16 +622,37 @@ window.fanartHud = (() => {
       const window_ = iptvLiveWindow();
       part = Number(live.nowProgress) >= 0 && live.nowTitle ? Number(live.nowProgress) : window_ ? (Number(state.positionMs) - window_.start) / (window_.end - window_.start) : 1;
     }
-    css(lineFill, "width", `${(clampTo(part, 0, 1) * 100).toFixed(3)}%`);
+    const played = `${(clampTo(part, 0, 1) * 100).toFixed(3)}%`;
+    css(lineFill, "width", played);
+    css(lineMark, "left", played);
+    drawNotes(live ? 0 : total);
     const starts = live || iptvRecording() || total <= 0 ? [] : [
       ...displayChapters().map(chapter => chapter.startTime * 1000),
       ...normalizeItems(state.seekSegments).flatMap(segment => [Number(segment.start) * 1000, Number(segment.end) * 1000]),
-    ].filter(at => at > 1000 && at < total - 1000).map(at => (at / total * 100).toFixed(2));
-    const keyNow = starts.join();
+    ].filter(at => at > 1000 && at < total - 1000).map(at => Number((at / total * 100).toFixed(2)));
+    const gaps = Array.from(new Set(starts)).sort((a, b) => a - b);
+    const keyNow = gaps.join();
     if (keyNow === cutsKey) return;
     cutsKey = keyNow;
-    lineCuts.replaceChildren(...Array.from(new Set(starts)).map(at => { const cut = make("i", "fan-line-cut"); cut.style.left = `${at}%`; return cut; }));
+    // Real gaps, so that they are seen on a black bar beside the film as well as over it. Every stop is hard: nothing is blended.
+    const mask = gaps.length ? `linear-gradient(90deg, #000 0, ${gaps.map(at => `#000 calc(${at}% - 3px), transparent calc(${at}% - 3px), transparent calc(${at}% + 3px), #000 calc(${at}% + 3px)`).join(", ")}, #000 100%)` : "none";
+    lineTrack.style.webkitMaskImage = mask;
+    lineTrack.style.maskImage = mask;
   };
+  // fork:watch-along - where its notes come, in ms.
+  let notes = [];
+  let notesKey = "";
+  const drawNotes = total => {
+    const keyNow = total > 0 ? `${total}|${notes.join()}` : "";
+    if (keyNow === notesKey) return;
+    notesKey = keyNow;
+    lineNotes.replaceChildren(...(total > 0 ? notes : []).filter(at => at > 0 && at < total).map(at => {
+      const point = make("i", "fan-line-note");
+      point.style.left = `${(at / total * 100).toFixed(3)}%`;
+      return point;
+    }));
+  };
+  window.nuvioSetAlongPoints = list => { notes = (Array.isArray(list) ? list : []).map(Number).filter(Number.isFinite); renderChrome(); };
   const chapterAt = ms => {
     let found = "";
     displayChapters().forEach(chapter => { if (chapter.startTime * 1000 <= ms) found = chapter.title; });
@@ -895,6 +916,10 @@ window.fanartHud = (() => {
   openingOverlay.before(way);
   const wayWait = make("div", "fan-waywait");
   openingOverlay.before(wayWait);
+  const wayClock = make("div", "fan-wayclock");
+  openingOverlay.before(wayClock);
+  const wayHour = make("b", "", wayClock);
+  const wayMinute = make("span", "", wayClock);
   const wayWords = make("span", "", wayWait);
   for (let i = 0; i < 3; i++) make("span", "fan-slash", wayWait).textContent = "/";
   const W = { s: "", title: "", since: 0, start: 0, frame: 0, timer: 0, set: null, key: "" };
@@ -985,7 +1010,7 @@ window.fanartHud = (() => {
     const s = Math.exp(Math.log(WAY_REACH / ink.reach) * Math.pow(q, 1.7));
     const e = q * q * (3 - 2 * q);
     const x = 60 + ink.x;
-    const y = pageHigh - 150 - high + ink.y;
+    const y = pageHigh - 284 - high + ink.y;
     ctx.setTransform(unit * s, 0, 0, unit * s, unit * (x + (960 - x) * e - ink.x * s), unit * (y + (pageHigh / 2 - y) * e - ink.y * s));
     wayType(ctx, size);
     const write = () => lines.forEach((text, i) => ctx.fillText(text, 0, base(i)));
@@ -1011,6 +1036,7 @@ window.fanartHud = (() => {
     W.s = "";
     on(way, "shown", false);
     on(wayWait, "shown", false);
+    on(wayClock, "shown", false);
     if (flew) render();
   };
   const flyStep = now => {
@@ -1025,14 +1051,17 @@ window.fanartHud = (() => {
     W.s = "fly";
     W.start = 0;
     on(wayWait, "shown", false);
+    on(wayClock, "shown", false);
     W.frame = window.requestAnimationFrame(flyStep);
     // No frames come while the page is not drawn: the film must never stay behind the title.
     W.timer = window.setTimeout(endWay, WAY_MS + 900);
   };
   /** From controls.js, each time it draws its opening cover: [shown] while the film loads. */
   const opening = shown => {
-    const mine = Boolean(state.fanartHudEnabled && hasReceivedPlayerControls && !state.iptv && !state.heroTrailerMode && !isCompactPlayerUi() && !state.watchPage);
-    const title = String(state.openingTitle || state.title || "").trim();
+    const mine = Boolean(state.fanartHudEnabled && hasReceivedPlayerControls && !state.heroTrailerMode && !isCompactPlayerUi() && !state.watchPage);
+    // A channel has the same page (Nick, Dec 25: it had the old one, with a green bar): its name without its number.
+    const channel = state.iptv ? String(state.iptv.channelLabel || "").replace(/^\d+\s+/, "") : "";
+    const title = String(channel || state.openingTitle || state.title || "").trim();
     on(root, "fanart-way", mine && Boolean(title));
     if (!mine || !title || playbackErrorText()) { if (W.s) endWay(); return; }
     if (shown) {
@@ -1048,6 +1077,8 @@ window.fanartHud = (() => {
         W.key = "";
         on(way, "shown", true);
         on(wayWait, "shown", true);
+        on(wayClock, "shown", true);
+        drawClock();
         // The face may still be on its way: set the title again when it is there.
         document.fonts?.load(wayFont(100), title).then(() => {
           if ((W.s === "stand" || W.s === "last") && W.title === title) { W.set = setWay(title); drawWay(0); }
@@ -1058,11 +1089,23 @@ window.fanartHud = (() => {
       if (key !== W.key) { W.key = key; drawWay(0); }
     } else if (W.s === "stand") {
       // After a premiere the hall has already been through the title: the page only goes.
-      if (state.openingFlight === false) { endWay(); return; }
+      // A channel is changed often: no way through its name either.
+      if (state.openingFlight === false || state.iptv) { endWay(); return; }
       W.s = "last";
       W.timer = window.setTimeout(fly, Math.max(0, WAY_STANDS_MS - (Date.now() - W.since)));
     }
   };
+  // The X that closes a loading film is for the mouse only: it comes when the mouse moves, and Back does the same.
+  let mouseAt = null;
+  let mouseTimer = 0;
+  window.addEventListener("mousemove", event => {
+    const before = mouseAt;
+    mouseAt = [event.screenX, event.screenY];
+    if (!W.s || !before || Math.abs(before[0] - mouseAt[0]) + Math.abs(before[1] - mouseAt[1]) < 3) return;
+    on(root, "fanart-mouse", true);
+    window.clearTimeout(mouseTimer);
+    mouseTimer = window.setTimeout(() => on(root, "fanart-mouse", false), 2500);
+  });
   openingArtwork.addEventListener("load", () => { if (W.s === "stand" || W.s === "last") drawWay(0); });
 
   let skipTimer = 0;
@@ -1095,6 +1138,8 @@ window.fanartHud = (() => {
     css(dim, "opacity", String(view === "none" ? 0 : view === "next" ? 0.2 : view === "seek" ? (strip ? 0.72 : 0.42) : view === "about" ? 0.7 : tuning ? 0.36 : view === "list" ? 0.64 : 0.55));
     css(dim, "pointerEvents", view === "list" || view === "about" ? "auto" : "none");
     on(line, "shown", view === "hud" || view === "seek");
+    // One of the two has the keys, and looks it: the line (Left and Right seek), or a word under it.
+    on(line, "focus", F.s === "play" || F.s === "seek");
     on(clock, "shown", view !== "none" || state.alwaysShowClock);
     drawClock();
     on(guide, "away", Boolean(W.s) || (view !== "none" && view !== "hud"));
@@ -1199,7 +1244,7 @@ window.fanartHud = (() => {
     else before(code);
   };
 
-  window.setInterval(() => { if (enabled && !document.hidden) drawClock(); }, 5000);
+  window.setInterval(() => { if ((enabled || W.s) && !document.hidden) drawClock(); }, 5000);
   window.addEventListener("resize", () => { layout(); if (W.s === "stand" || W.s === "last") drawWay(0); titleKey = ""; if (enabled) window.requestAnimationFrame(() => render()); });
 
   return {

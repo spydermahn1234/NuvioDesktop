@@ -148,7 +148,7 @@ internal fun FanartTitlePage(
                             translationY = 40.dp.toPx() * (1f - q)
                         }
                     }
-                    .seenPart(text.share, tall = 1.1f) { laid },
+                    .seenLine(text.share, under = 14.dp) { laid },
                 maxLines = 2, lineHeight = 1f, align = TextAlign.Center, onLaid = if (text.share == null) null else { it -> laid = it },
             )
         }
