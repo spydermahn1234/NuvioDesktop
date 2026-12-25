@@ -240,6 +240,7 @@ html.fanart { --ink: #EBEDEE; --fan-font: "Nuvio Inter", Inter, "Segoe UI", sans
 .fanart .score-card.flash { zoom: calc(var(--z) * 1.5); box-shadow: inset 9px 0 0 var(--kind) !important; }
 .fanart .score-card span { letter-spacing: 0 !important; }
 .fanart .along-card { zoom: calc(var(--z) * 1.5); top: 100px !important; right: 0 !important; width: 480px !important; padding: 20px 40px 22px 30px !important; box-shadow: inset 6px 0 0 var(--pink) !important; }
+.fan-list-open .along-card { visibility: hidden !important; }
 .fanart .along-card > div:first-child { font-size: 15px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--ink) !important; }
 .fanart .along-card > div:nth-child(2):not(:last-child) { font-size: 28px !important; font-weight: 900 !important; letter-spacing: -.03em; }
 .fanart .along-card > div:last-child { font-size: 18px !important; font-weight: 300; color: var(--ink) !important; }

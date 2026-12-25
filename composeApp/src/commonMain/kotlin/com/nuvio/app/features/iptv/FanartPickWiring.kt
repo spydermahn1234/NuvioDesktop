@@ -1,6 +1,7 @@
 // FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.home.fanart.FanartRules
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
@@ -220,7 +221,7 @@ internal fun FanartPickScreen(
     }
     fun option(name: String, aside: String? = null, isNow: Boolean = false, run: () -> Unit) = PickOptions.Item(name, aside, isNow) { close(); run() }
     fun choose(what: PickChoice): PickOptions = when (what) {
-        PickChoice.Window -> PickOptions("How soon", IptvStageRules.SOON_WINDOWS.map { w -> option("$w minutes", isNow = w == PickChoices.window) { PickChoices.window = w } })
+        PickChoice.Window -> PickOptions("How soon", IptvStageRules.SOON_WINDOWS.map { w -> option(FanartRules.minutes(w), isNow = w == PickChoices.window) { PickChoices.window = w } })
         PickChoice.Kind -> PickOptions(
             "What",
             listOf(option("Anything", isNow = PickChoices.kinds.size == IptvSoonKind.entries.size) { PickChoices.kinds = IptvSoonKind.entries.toSet() }) +
@@ -232,7 +233,7 @@ internal fun FanartPickScreen(
                 option("Every channel", isNow = !PickChoices.ownOnly) { PickChoices.ownOnly = false },
             ),
         )
-        PickChoice.Minutes -> PickOptions("How long", IptvDecide.MINUTE_CHOICES.map { n -> option("$n minutes", isNow = n == settings.minutes) { IptvRepository.setMinutes(n) } })
+        PickChoice.Minutes -> PickOptions("How long", IptvDecide.MINUTE_CHOICES.map { n -> option(FanartRules.minutes(n), isNow = n == settings.minutes) { IptvRepository.setMinutes(n) } })
         PickChoice.From -> PickOptions("Starts", FROM.filter { it == PickChoices.NOW || fromMs(now, it) > now }.map { f -> option(if (f == PickChoices.NOW) "Now" else clockOf(f), isNow = f == PickChoices.from) { PickChoices.from = f } })
         PickChoice.Bed -> PickOptions("Bed", BED.map { b -> option(clockOf(b), isNow = b == bed) { TonightSettingsRepository.setBedtime(b) } })
         PickChoice.Day -> PickOptions("Day", IptvStageRules.byDay(m.earlier, now).mapIndexed { i, (label, list) -> option(label, "${list.size} programmes", i == PickChoices.day) { PickChoices.day = i } })

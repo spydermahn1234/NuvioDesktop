@@ -141,7 +141,7 @@ internal object FanartRules {
         listOfNotNull(
             episode,
             year,
-            genre?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(),
+            genre?.trim()?.takeIf { it.isNotEmpty() },
             ageRating?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(),
             minutes?.let { minutes(it) },
         )

@@ -120,7 +120,7 @@ class FanartRenderTest {
         }
         val page = render("page") {
             Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
-                FanartTitlePage(FanartPageText("The Lighthouse Keeper's Daughter", listOf("2021", "DRAMA", "15", "1 h 58 mins"), 3.5f, STORY, "22:51"), "Play", true, {}, {})
+                FanartTitlePage(FanartPageText("The Lighthouse Keeper's Daughter", listOf("2021", "Drama", "15", "1 h 58 mins"), 3.5f, STORY, "22:51"), "Play", true, {}, {})
                 Box(Modifier.offset(1640.dp, 50.dp)) { FanartClock(20 * 60 + 53, FanartInk.Light) }
             }
         }
@@ -150,7 +150,7 @@ class FanartRenderTest {
         }
         for ((name, title) in listOf("edges_page" to "North of Nowhere", "edges_page_long" to "The Lighthouse Keeper's Daughter and the Last Boat Home Again")) render(name) {
             Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
-                FanartTitlePage(FanartPageText(title, listOf("2021", "DRAMA", "52 mins"), 3.5f, STORY, "22:51", share = 0.6f), "Resume", true, {}, {})
+                FanartTitlePage(FanartPageText(title, listOf("2021", "Drama", "52 mins"), 3.5f, STORY, "22:51", share = 0.6f), "Resume", true, {}, {})
                 FanartEdges(FanartEdgeNames("More", "Details"), on = true, upDown = false, height = 1080.dp, ink = FanartInk.Light, shadow = true, onStep = {})
             }
         }

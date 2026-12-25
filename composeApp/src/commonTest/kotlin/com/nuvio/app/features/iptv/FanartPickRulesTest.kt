@@ -49,14 +49,14 @@ class FanartPickRulesTest {
         assertEquals("Quiz", page.rows[page.start].name)
         assertEquals(listOf(false, true), page.rows.filter { it.programme != null }.map { it.faint })
         assertEquals("anything", page.rows.first { it.act == PickAct.Choose(PickChoice.Kind) }.aside)
-        assertEquals("Nothing in the next 30 minutes", rules.soon(emptyList(), emptyList(), 30, setOf(IptvSoonKind.Films), true).note)
+        assertEquals("Nothing in the next 30 mins", rules.soon(emptyList(), emptyList(), 30, setOf(IptvSoonKind.Films), true).note)
     }
 
     @Test
     fun `a time to fill names only what ends inside it`() {
         val board = IptvMinutesBoard(alreadyOn = listOf(IptvFit(p(1, "Long One", -20, 60), 15)), starting = listOf(IptvFit(p(2, "Short One", 5, 30), 0)), catchUp = listOf(IptvFit(p(3, "Old One", -120, -90), 0)))
         val page = rules.minutes(board, 45)
-        assertEquals("45 minutes: Short One and Old One", page.note)
+        assertEquals("45 mins: Short One and Old One", page.note)
         assertTrue(page.rows.first { it.name == "Long One" }.let { it.faint && it.aside!!.endsWith("15 mins too long") })
         assertEquals("30 mins", page.rows.first { it.name == "Old One" }.end)
         assertEquals("Play from the start", rules.takes(p(3, "Old One", -120, -90)))

@@ -479,7 +479,7 @@ internal fun TonightTitlePage(
         FanartTitlePage(
             text = FanartPageText(
                 title = title.name,
-                facts = FanartTonightRules.facts(title) + listOfNotNull(title.genres.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.uppercase()),
+                facts = FanartTonightRules.facts(title) + listOfNotNull(title.genres.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }),
                 stars = FanartRules.stars(title.rating?.toString()),
                 story = story.ifBlank { state.why },
                 ends = ends?.second,

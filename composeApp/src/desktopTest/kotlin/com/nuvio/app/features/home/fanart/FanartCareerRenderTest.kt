@@ -25,7 +25,7 @@ class FanartCareerRenderTest {
     private val story = "He went to sea at sixteen and came to acting by accident, when a film was shot on the boat he worked on. ".repeat(9)
 
     private fun shot(name: String, person: String, career: Career?): Bitmap {
-        val about = FanartAbout(person, listOf("ACTING", "1961", "OSLO, NORWAY"), story, null, null, career)
+        val about = FanartAbout(person, listOf("Acting", "1961", "Oslo, Norway"), story, null, null, career)
         val scene = ImageComposeScene(width = 1920, height = 1080, density = Density(1f)) {
             CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
                 Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartAboutPane(about, rememberScrollState(), 1080.dp) }

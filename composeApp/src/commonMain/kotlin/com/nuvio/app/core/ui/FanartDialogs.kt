@@ -308,6 +308,7 @@ internal fun FanartDialogSurface(modifier: Modifier, content: @Composable () -> 
             .pointerInput(Unit) { detectTapGestures { dismiss?.invoke() } },
     ) {
         val unit = constraints.maxWidth / 1920f
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(unit, 1f)) { FanartBarClock(Modifier.align(Alignment.TopEnd)) }
         FanartPlainContent {
             FanartSettingsPageLook(unit, dialog = true) {
                 CompositionLocalProvider(LocalFanartDialog provides true, LocalFanartStart provides start, LocalContentColor provides FanartInk.Light, LocalFanartFont provides fanartFontFamily()) {
@@ -449,6 +450,7 @@ internal fun FanartMenu(title: String?, actions: List<PosterZoomOverlayAction>, 
                     },
                 ) {
                     if (!title.isNullOrBlank()) FanartText(title, 39, FontWeight.Black, FanartInk.Light, Modifier.offset(60.dp, 54.dp).widthIn(max = 1500.dp))
+                    FanartBarClock(Modifier.align(Alignment.TopEnd))
                     FanartList(
                         remember(rows) { rows.mapIndexed { i, row -> FanartRow("$i", row.label, if (row.enabled) emptyList() else listOf("not now")) } },
                         rememberFanartPosition(at, rows),

@@ -114,14 +114,14 @@ class FanartPickScreenTest {
                 // How long: 45 minutes to 60, by keys. The page opens under its one choice.
                 open(PickWay.Minutes)
                 IptvRepository.setMinutes(45)
-                until("45 minutes") { screen().sub.startsWith("45 minutes") }
+                until("45 minutes") { screen().sub.startsWith("45 mins") }
                 frames(10)
                 while (FanartPickMemory.line[PickWay.Minutes]?.first != 0) key(Key.DirectionUp)
                 key(Key.Enter)
                 shot("options")
                 key(Key.DirectionDown)
                 key(Key.Enter)
-                until("60 minutes") { IptvRepository.settings.value.minutes == 60 && screen().sub.startsWith("60 minutes") }
+                until("60 minutes") { IptvRepository.settings.value.minutes == 60 && screen().sub.startsWith("1 h") }
                 open(PickWay.Tonight)
                 shot("tonight")
                 assertTrue(screen().items.isNotEmpty())

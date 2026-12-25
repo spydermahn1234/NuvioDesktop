@@ -594,7 +594,7 @@ internal fun FanartSeek(
                                     FanartText(name, size, FontWeight.ExtraLight, FanartInk.Light, Modifier.widthIn(max = 1420.dp).alpha(if (row) 0f else 1f), shadow = true)
                                 }
                                 val both = if (mix) parts.none { it.id == "type" || it.id == "media" && it.at != TmdbBrowseMedia.All.name } else kind == SeekKind.Everything
-                                val what = if (both) FanartRules.kindOf(on)?.let { if (it == FanartKind.Films) "FILM" else "SERIES" } else null
+                                val what = if (both) FanartRules.kindOf(on)?.let { if (it == FanartKind.Films) "Film" else "Series" } else null
                                 FanartFacts(listOfNotNull(what) + facts, 36, FontWeight.Light, FanartInk.Light, Modifier.alignByBaseline(), lead = true, shadow = true)
                             }
                         }

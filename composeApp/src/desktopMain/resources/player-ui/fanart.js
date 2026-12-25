@@ -1142,6 +1142,8 @@ window.fanartHud = (() => {
     on(line, "focus", F.s === "play" || F.s === "seek");
     on(clock, "shown", view !== "none" || state.alwaysShowClock);
     drawClock();
+    // A note of the watch-along would lie over the large number, or a face, of a list: it waits behind it.
+    on(document.body, "fan-list-open", view === "list" || view === "about");
     on(guide, "away", Boolean(W.s) || (view !== "none" && view !== "hud"));
     if (view === "hud") drawHud(isPaused);
     if (view === "hud" || view === "seek") drawLine();

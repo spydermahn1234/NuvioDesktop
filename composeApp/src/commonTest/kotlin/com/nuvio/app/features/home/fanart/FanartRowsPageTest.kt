@@ -38,7 +38,7 @@ class FanartRowsPageTest {
     @Test
     fun whoAPersonIs() {
         val about = FanartPageRules.about(person(emptyList(), emptyList()))
-        assertEquals(listOf("ACTING", "1964", "CROMER, ENGLAND"), about.facts)
+        assertEquals(listOf("Acting", "1964", "Cromer, England"), about.facts)
         assertEquals("Born by the sea.", about.story)
     }
 

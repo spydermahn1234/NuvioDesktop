@@ -33,7 +33,7 @@ class FanartCalendarRulesTest {
 
     @Test
     fun whatIsSaidOfIt() {
-        assertEquals(listOf("S2 E5", "21:00", "FINALE", "WATCHED"), FanartCalendarRules.facts(listOf(ep(today, "A", 5, "x", finale = true)), true) { "21:00" })
-        assertEquals(listOf("S2 E1 TO E8"), FanartCalendarRules.facts(listOf(ep(today, "A", 1), ep(today, "A", 8)), false) { null })
+        assertEquals(listOf("S2 E5", "21:00", "Finale", "Watched"), FanartCalendarRules.facts(listOf(ep(today, "A", 5, "x", finale = true)), true) { "21:00" })
+        assertEquals(listOf("S2 E1 to E8"), FanartCalendarRules.facts(listOf(ep(today, "A", 1), ep(today, "A", 8)), false) { null })
     }
 }

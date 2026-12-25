@@ -38,17 +38,17 @@ internal object FanartCalendarRules {
         .map { g -> g.sortedWith(compareBy({ it.seasonNumber ?: 0 }, { it.episodeNumber ?: 0 })) }
         .sortedWith(compareBy({ it.first().airAt ?: "~" }, { it.first().title }))
 
-    /** "S2 E5" or "S2 E1 TO E8", "21:00", "FINALE", "WATCHED". */
+    /** "S2 E5" or "S2 E1 to E8", "21:00", "Finale", "Watched". */
     fun facts(group: List<TraktCalendarEntry>, watched: Boolean, time: (String?) -> String?): List<String> {
         val first = group.first()
         val last = group.last()
         val which = when {
-            first.seasonNumber == null || first.episodeNumber == null -> if (first.type == "movie") "FILM" else null
+            first.seasonNumber == null || first.episodeNumber == null -> if (first.type == "movie") "Film" else null
             group.size == 1 -> "S${first.seasonNumber} E${first.episodeNumber}"
-            first.seasonNumber == last.seasonNumber -> "S${first.seasonNumber} E${first.episodeNumber} TO E${last.episodeNumber}"
-            else -> "${group.size} EPISODES"
+            first.seasonNumber == last.seasonNumber -> "S${first.seasonNumber} E${first.episodeNumber} to E${last.episodeNumber}"
+            else -> "${group.size} episodes"
         }
-        return listOfNotNull(which, time(first.airAt), "FINALE".takeIf { group.any { it.isFinale } }, "WATCHED".takeIf { watched })
+        return listOfNotNull(which, time(first.airAt), "Finale".takeIf { group.any { it.isFinale } }, "Watched".takeIf { watched })
     }
 
     fun rows(byDate: Map<String, List<TraktCalendarEntry>>, today: String): List<HomeCatalogSection> =

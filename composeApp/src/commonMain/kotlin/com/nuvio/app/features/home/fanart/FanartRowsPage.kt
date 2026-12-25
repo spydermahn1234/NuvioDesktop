@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.fanart
 
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -107,9 +109,9 @@ internal object FanartPageRules {
     fun about(person: PersonDetail): FanartAbout = FanartAbout(
         name = person.name,
         facts = listOfNotNull(
-            person.knownFor?.uppercase(),
-            listOfNotNull(person.birthday?.take(4), person.deathday?.take(4)).joinToString(" TO ").takeIf { it.isNotEmpty() },
-            person.placeOfBirth?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(),
+            person.knownFor,
+            listOfNotNull(person.birthday?.take(4), person.deathday?.take(4)).joinToString(" to ").takeIf { it.isNotEmpty() },
+            person.placeOfBirth?.trim()?.takeIf { it.isNotEmpty() },
         ),
         story = person.biography?.trim().orEmpty(),
         portrait = person.profilePhoto,
@@ -297,7 +299,18 @@ internal fun FanartAboutPane(about: FanartAbout, scroll: ScrollState, height: Dp
                 // Whole lines only: half a line at the foot looks like a fault.
                 val line = (36 * 1.42f).dp
                 val lines = (maxHeight / line).toInt().coerceAtLeast(1)
-                Box(Modifier.height(minOf(line * lines, maxHeight)).clipToBounds().verticalScroll(scroll, enabled = false)) {
+                // The last line in sight stands back while there is more to read under it, as in every list of the look.
+                val more = Modifier.drawWithContent {
+                    if (scroll.value >= scroll.maxValue) return@drawWithContent drawContent()
+                    val last = size.height - line.toPx()
+                    clipRect(bottom = last) { this@drawWithContent.drawContent() }
+                    clipRect(top = last) {
+                        drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, last, size.width, size.height), androidx.compose.ui.graphics.Paint().apply { alpha = 0.38f })
+                        this@drawWithContent.drawContent()
+                        drawContext.canvas.restore()
+                    }
+                }
+                Box(Modifier.height(minOf(line * lines, maxHeight)).clipToBounds().then(more).verticalScroll(scroll, enabled = false)) {
                     FanartText(
                         about.story.ifEmpty { "TMDB has no life story for ${about.name}." },
                         36, FontWeight.Light, FanartInk.Light, maxLines = Int.MAX_VALUE, lineHeight = 1.42f,

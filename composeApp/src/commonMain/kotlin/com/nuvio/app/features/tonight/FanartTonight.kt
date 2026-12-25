@@ -800,7 +800,7 @@ internal fun FanartPile(
             modifier = Modifier.fillMaxSize(),
         )
         if (current != null) Row(Modifier.offset(140.dp, 960.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-            FanartFacts(FanartTonightRules.facts(current.title) + current.title.genres.take(2).map { it.uppercase() }, 36, FontWeight.SemiBold, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
+            FanartFacts(FanartTonightRules.facts(current.title) + current.title.genres.take(2), 36, FontWeight.SemiBold, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
             FanartTonightRules.ends(current.title, clock.minuteOfDay, minutesUntilBed) { clockLabel(it) }?.let {
                 FanartText("/", 36, FontWeight.SemiBold, FanartInk.Accent, Modifier.alignByBaseline(), shadow = true)
                 FanartEnds(it.first, it.second, Modifier.alignByBaseline())

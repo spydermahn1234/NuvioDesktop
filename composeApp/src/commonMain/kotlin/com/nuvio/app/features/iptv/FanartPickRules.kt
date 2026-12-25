@@ -116,9 +116,9 @@ internal class FanartPickRules(private val now: Long, private val clock: (Long) 
     }
 
     fun soon(inside: List<IptvWallProgramme>, later: List<IptvWallProgramme>, window: Int, kinds: Set<IptvSoonKind>, ownOnly: Boolean): PickPage = PickPage(
-        PickWay.Soon, if (inside.isEmpty()) "Nothing in the next $window minutes" else few(inside.map { it.entry.title }),
+        PickWay.Soon, if (inside.isEmpty()) "Nothing in the next ${FanartRules.minutes(window)}" else few(inside.map { it.entry.title }),
         listOf(
-            choice(PickChoice.Window, "How soon", "in the next $window minutes"),
+            choice(PickChoice.Window, "How soon", "in the next ${FanartRules.minutes(window)}"),
             choice(PickChoice.Kind, "What", if (kinds.size == IptvSoonKind.entries.size) "anything" else kinds.joinToString(", ") { it.label.lowercase() }),
             choice(PickChoice.Whose, "Where", if (ownOnly) "Your 40" else "every channel"),
         ) + inside.map { row(it) } + later.map { row(it, faint = true) },
@@ -130,8 +130,8 @@ internal class FanartPickRules(private val now: Long, private val clock: (Long) 
         val rows = board.starting.map { of(it, "s", "from its start") } + board.alreadyOn.map { of(it, "o", "on already") } + board.catchUp.map { of(it, "c", "recorded") }
         val fit = (board.starting + board.alreadyOn + board.catchUp).filter { it.overMin <= 0 }
         return PickPage(
-            PickWay.Minutes, "$minutes minutes: " + if (fit.isEmpty()) "nothing ends inside it" else few(fit.map { it.programme.entry.title }.distinct()),
-            listOf(choice(PickChoice.Minutes, "How long", "$minutes minutes")) + rows, "",
+            PickWay.Minutes, "${FanartRules.minutes(minutes)}: " + if (fit.isEmpty()) "nothing ends inside it" else few(fit.map { it.programme.entry.title }.distinct()),
+            listOf(choice(PickChoice.Minutes, "How long", FanartRules.minutes(minutes))) + rows, "",
         )
     }
 
