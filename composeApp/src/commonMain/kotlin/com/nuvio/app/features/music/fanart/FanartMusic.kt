@@ -588,6 +588,10 @@ internal fun FanartMusic(
         target is MusicMenuTarget.Track -> target.track.artists.firstOrNull()?.name to target.track.coverUrl
         target is MusicMenuTarget.Lines -> target.artist to target.cover
         under is MusicPlace.Artist -> (openArtist?.name ?: under.name) to openArtist?.art?.thumb
+        // Each word has the art of what it opens: the newest album's artist, the artist heard most, a list's cover. Else what plays, or played last.
+        under == MusicPlace.Front && front.getOrNull(index) == FanartMusicRules.Front.Albums && !wall.isNullOrEmpty() -> wall?.first().let { it?.artist to it?.cover }
+        under == MusicPlace.Front && front.getOrNull(index) == FanartMusicRules.Front.Artists && !artists.isNullOrEmpty() -> artists?.maxByOrNull { it.plays }.let { it?.name to it?.cover }
+        under == MusicPlace.Front && front.getOrNull(index) == FanartMusicRules.Front.Playlists && lists.any { it.artist != null || it.cover != null } -> lists.first { it.artist != null || it.cover != null }.let { it.artist to it.cover }
         under == MusicPlace.Front -> if (playing.isActive) playingName to (playing.track?.coverUrl ?: playing.album?.thumbnailUrl) else again.firstOrNull()?.let { it.artist to it.cover } ?: (artistRows.firstOrNull()?.artist to null)
         row != null -> row.artist to row.cover
         else -> null to null

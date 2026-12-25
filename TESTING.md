@@ -23,6 +23,13 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Menu pictures of what the word opens (Dec 25)
+
+- [ ] (must) Home line, Music: only artists behind it, a new one every few seconds, never a film or a series
+- [ ] (must) Home line, YouTube: videos of your channels; Live TV: what is on now on your favourites
+- [ ] Music's own line: Albums, Artists and Playlists each have a picture that fits
+- [ ] Settings: Music, YouTube and Live TV show the same kind of picture as on the Home line
+
 ## Repairs after the close look (Dec 25)
 
 - [ ] (must) Start Nuvio: the splash fills the whole screen from the first moment

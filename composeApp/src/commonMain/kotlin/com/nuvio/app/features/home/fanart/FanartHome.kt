@@ -196,6 +196,9 @@ internal class FanartSetting(
 
 private val HomeSetting = FanartSetting()
 
+/** The art of a word that is not about films and series. */
+private data class OwnArt(val picture: FanartPicture?)
+
 private data class BrowseFrame(
     val rowId: String,
     val view: FanartView,
@@ -443,33 +446,49 @@ internal fun FanartHome(
             menuTurn++
         }
     }
+    // Music, YouTube and Live TV have pictures of what they open (FanartMenuArt.kt); the other words show films and series.
     fun menuCardOf(word: FanartWord, menuTurn: Int): ShelfCard? {
-        val own = word.kind?.let { pool[it] }.orEmpty().ifEmpty { pool.values.flatten() }
+        val own = FanartMenuRules.cards(word, pool)
         // Films and Series open on their newest; the rest take turns further along, so each word has its own picture.
         return if (word.kind != null) own.getOrNull(FanartRules.wrap(menuTurn, own.size))
         else own.getOrNull(FanartRules.wrap(own.size / 2 + word.ordinal * 3 + menuTurn, own.size))
     }
+    var missingArt by remember { mutableStateOf(emptySet<String>()) }
+    fun ownArtOf(word: FanartWord, menuTurn: Int): FanartPicture? =
+        FanartMenuArt.of(word).orEmpty().mapNotNull { choice -> choice.firstOrNull { it.url !in missingArt } }.let { it.getOrNull(FanartRules.wrap(menuTurn, it.size)) }
+    val hasOwn = place == FanartPlace.Menu && word in FanartMenuRules.OWN
+    val ownWanted = if (hasOwn) ownArtOf(word, menuTurn) else null
     val menuCard = remember(pool, word, menuTurn) { menuCardOf(word, menuTurn) }
     val wantedCard = if (place == FanartPlace.Menu) menuCard else card
     var artCard by remember { mutableStateOf<ShelfCard?>(null) }
-    LaunchedEffect(wantedCard?.stableId()) {
-        val next = wantedCard ?: return@LaunchedEffect
-        if (artCard != null && !cuts.hurried) delay(FanartMotion.ART_WAIT_MS)
-        artCard = next
+    // Not null: such a word's art is up in place of a title's; its picture is null while there is none.
+    var ownArt by remember { mutableStateOf<OwnArt?>(null) }
+    LaunchedEffect(wantedCard?.stableId(), hasOwn, ownWanted) {
+        val next = wantedCard
+        if (!hasOwn && next == null && ownArt == null) return@LaunchedEffect
+        if ((artCard != null || ownArt != null) && !cuts.hurried) delay(FanartMotion.ART_WAIT_MS)
+        when {
+            hasOwn -> ownArt = OwnArt(ownWanted)
+            // Nothing to show here: the art of the word before does not stay.
+            next == null -> ownArt = OwnArt(null)
+            else -> {
+                artCard = next
+                ownArt = null
+            }
+        }
     }
     val art = rememberShelfArt(artCard, enabled = extras.textlessArt)
     val picture = about?.let { a -> a.backdrop?.let { FanartPicture(it) } ?: a.portrait?.let { FanartPicture(it, blurred = true) } }
-        ?: art.backdrop?.let { FanartPicture(it) } ?: artCard?.posterUrl()?.let { FanartPicture(it, blurred = true) }
+        ?: if (ownArt != null) ownArt?.picture else art.backdrop?.let { FanartPicture(it) } ?: artCard?.posterUrl()?.let { FanartPicture(it, blurred = true) }
     val context = LocalPlatformContext.current
     var artSize by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    LaunchedEffect(artCard?.stableId(), place, rowId, artSize) {
+    LaunchedEffect(artCard?.stableId(), ownArt, place, rowId, artSize) {
         // The next title's pictures are looked up ahead, so moving on is quick.
         // The pictures themselves are decoded too, those of the rows beside this one as well: a cut does not wait then.
         if (place == FanartPlace.Menu) {
             // The Home line: the words on both sides, and this one's own next picture.
-            val near = listOfNotNull(
-                menuCardOf(words[FanartRules.wrap(wordIndex + 1, words.size)], menuTurn), menuCardOf(words[FanartRules.wrap(wordIndex - 1, words.size)], menuTurn), menuCardOf(word, menuTurn + 1),
-            ).distinctBy { it.stableId() }
+            val turns = listOf(words[FanartRules.wrap(wordIndex + 1, words.size)] to menuTurn, words[FanartRules.wrap(wordIndex - 1, words.size)] to menuTurn, word to menuTurn + 1)
+            val near = turns.mapNotNull { (w, turn) -> menuCardOf(w, turn) }.distinctBy { it.stableId() }
             for (of in near) {
                 if (extras.textlessArt) try {
                     ShelfArtSets.load(of)
@@ -480,7 +499,8 @@ internal fun FanartHome(
                 }
             }
             val (w, h) = artSize ?: return@LaunchedEffect
-            val urls = near.mapNotNull { of -> of.artSet(ShelfArtSets.cached(of).orEmpty().takeIf { extras.textlessArt }.orEmpty(), extras.textlessArt).takeUnless { it.fallback }?.urls?.firstOrNull() }
+            val urls = near.mapNotNull { of -> of.artSet(ShelfArtSets.cached(of).orEmpty().takeIf { extras.textlessArt }.orEmpty(), extras.textlessArt).takeUnless { it.fallback }?.urls?.firstOrNull() } +
+                turns.mapNotNull { (w, turn) -> ownArtOf(w, turn)?.takeUnless { it.blurred }?.url }
             HeroBackdropPrefetcher.request(context, SingletonImageLoader.get(context), urls.distinct().minus(setOfNotNull(picture?.url)), w, h, artwork = true, settleMs = 0L)
             return@LaunchedEffect
         }
@@ -550,14 +570,16 @@ internal fun FanartHome(
         val grid = ShelfBackdropGrids.cached(url) ?: ShelfBackdropGrids.load(context, url)
         level = grid?.let { g -> areas.mapNotNull { ShelfToneRules.level(g, it, 1920f, 1080f) }.maxOrNull() }
     }
+    val bare = ownArt != null && picture == null
     val bright = when {
+        bare -> 0f
         idle -> 1f
         place == FanartPlace.Page || about != null -> PAGE_BRIGHTNESS
         else -> FanartRules.brightness(level, settings.brightness)
     }
     val brightness by animateFloatAsState(bright, tween(if (idle) FanartMotion.IDLE_FADE_MS else 600), label = "fanartBrightness")
 
-    val accent by rememberShelfAccent(art.current, enabled = true, fallback = FanartInk.Accent)
+    val accent by rememberShelfAccent(if (ownArt != null) ownArt?.picture?.url else art.current, enabled = true, fallback = FanartInk.Accent)
     LaunchedEffect(extras.artLights && !covered, accent) {
         if (extras.artLights && !covered) ShelfArtLights.show(accent) else ShelfArtLights.release()
     }
@@ -1060,7 +1082,8 @@ internal fun FanartHome(
                 ) {
                     FanartArt(
                         picture, Modifier.fillMaxSize().onSizeChanged { artSize = it.width to it.height },
-                        drift = { drift.value }, near = { openAlpha.value }, cuts = cuts,
+                        drift = { drift.value }, near = { openAlpha.value }, cuts = cuts, bare = bare,
+                        onFailed = { url -> if (ownArt?.picture?.url == url) missingArt = missingArt + url },
                     ) { url, painter -> ShelfHomeMemory.shownArtPainter = url to painter }
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - brightness }.background(FanartInk.Dark))
                 }

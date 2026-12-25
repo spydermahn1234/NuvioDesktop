@@ -112,6 +112,8 @@ import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartList
+import com.nuvio.app.features.home.fanart.FanartMenuArt
+import com.nuvio.app.features.home.fanart.FanartMenuRules
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.FanartPicture
 import com.nuvio.app.features.home.fanart.FanartRow
@@ -568,11 +570,16 @@ internal fun FanartSettingsArt(page: SettingsPage, front: Boolean, modifier: Mod
         if (card != null && !FanartSettingsMemory.cuts.hurried) delay(FanartMotion.ART_WAIT_MS)
         if (wanted != null) card = wanted
     }
-    val picture = rememberShelfArt(card, enabled = extras.textlessArt).backdrop?.let { FanartPicture(it) }
+    // The pages of Music, YouTube and Live TV show what those show (FanartMenuArt.kt).
+    var missing by remember { mutableStateOf(emptySet<String>()) }
+    val word = FanartMenuRules.wordOf(page)
+    val own = FanartMenuArt.of(word)?.firstNotNullOfOrNull { choice -> choice.firstOrNull { it.url !in missing } }
+    val picture = if (word != null) own else rememberShelfArt(card, enabled = extras.textlessArt).backdrop?.let { FanartPicture(it) }
+    val bare = word != null && own == null
     val readable = rememberTonightBright(picture, PageAreas)
-    val bright by animateFloatAsState(minOf(readable, if (front) 0.5f else 0.28f), tween(500), label = "settingsBright")
+    val bright by animateFloatAsState(if (bare) 0f else minOf(readable, if (front) 0.5f else 0.28f), tween(500), label = "settingsBright")
     Box(modifier.background(FanartInk.Dark)) {
-        FanartArt(picture, Modifier.fillMaxSize(), cuts = FanartSettingsMemory.cuts)
+        FanartArt(picture, Modifier.fillMaxSize(), cuts = FanartSettingsMemory.cuts, bare = bare, onFailed = { missing = missing + it })
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
     }
 }

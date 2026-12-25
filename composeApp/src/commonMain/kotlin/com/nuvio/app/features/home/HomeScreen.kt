@@ -291,6 +291,9 @@ fun HomeScreen(
     val discoverAllFiltersLabel = stringResource(Res.string.discover_all_filters)
     // fork:home-live-tv - Live TV favourites as a row on Home.
     LaunchedEffect(Unit) { HomeLiveTvRow.start() }
+    // fork:fanart-look menu-art - what stands behind Music, YouTube and Live TV on the Home line.
+    val fanartEntries = com.nuvio.app.features.navbar.rememberNavBarEntries()
+    LaunchedEffect(fanartEntries) { com.nuvio.app.features.home.fanart.FanartMenuArt.follow(com.nuvio.app.features.home.fanart.FanartRules.words(fanartEntries)) }
     val liveTvCards by HomeLiveTvRow.cards.collectAsStateWithLifecycle()
 
     // The rows of Home and of Discover. Search and the Library have pages of their own, which read their own stores.

@@ -283,7 +283,8 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
    its speed with it. Fades are 300 ms.
 2. **One number moves a list** (`rememberFanartPosition`). Weight, size and place all follow it, so a new key turns the
    movement round at once and nothing jumps.
-3. The new picture comes in only when it has loaded, over the old one. Never a black frame, and never two versions of one photograph
+3. Art is of what the word or page is about: artists for Music, videos for YouTube, programmes for Live TV. No film stands in for them; with no picture
+   the page is dark. The new picture comes in only when it has loaded, over the old one. Never a black frame, and never two versions of one photograph
    through one another: a title keeps the picture it starts with, and what comes by itself waits until a cut is over. What lies beside the title in
    focus is decoded ahead.
 4. **A key has its own cut** (`FanartCuts.kt`; Nick, 23 Dec, after the motion lab): Up and Down are Depth, Left and Right

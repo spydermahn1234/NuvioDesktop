@@ -279,7 +279,12 @@ internal object FanartTvRules {
         if (entry.kind == IptvProgrammeKind.NEWS || entry.kind == IptvProgrammeKind.SPORT) return emptyList()
         if (IptvGuideText.isShopping(entry.title) || IptvProgrammeKind.of(entry.title) == IptvProgrammeKind.NEWS) return emptyList()
         val film = IptvOnNow.isFilm(entry, on)
-        if (!film && IptvOnNow.isSport(entry, on)) return emptyList()
+        return if (!film && IptvOnNow.isSport(entry, on)) emptyList() else looks(entry, film)
+    }
+
+    /** The same, where it is known already whether it is a [film]. */
+    fun looks(entry: IptvEpgEntry, film: Boolean): List<Look> {
+        if (IptvGuideText.isShopping(entry.title) || IptvProgrammeKind.of(entry.title) == IptvProgrammeKind.NEWS) return emptyList()
         val (title, titleYear) = IptvOnNow.filmQuery(entry.title)
         val year = entry.year ?: titleYear
         if (key(title).length < 2) return emptyList()

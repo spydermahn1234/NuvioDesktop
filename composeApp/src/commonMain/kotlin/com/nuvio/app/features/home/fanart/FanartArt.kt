@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.UiMotion
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -38,6 +39,8 @@ internal object FanartMotion {
     const val NEAR = 0.07f
     const val ART_SETTLE_MS = 1_800
     /** Longer than any cut. */
+    /** As long as the page takes to go dark. */
+    const val BARE_MS = 650L
     const val CUT_OVER_MS = 1_300L
     /** Longer than a held key's repeat, so the picture waits for the last one. */
     const val ART_WAIT_MS = 70L
@@ -90,6 +93,8 @@ internal fun FanartArt(
     cuts: FanartCutter? = null,
     /** Which part is kept where the place has another shape than the picture. */
     alignment: Alignment = Alignment.Center,
+    /** Nothing belongs here now: the picture that is there goes, once the page is dark. */
+    bare: Boolean = false,
     onFailed: ((String) -> Unit)? = null,
     onShown: ((String, Painter) -> Unit)? = null,
 ) {
@@ -102,6 +107,11 @@ internal fun FanartArt(
             items += FanartArtItem(picture)
             cuts?.asked()
         }
+    }
+    LaunchedEffect(bare) {
+        if (!bare) return@LaunchedEffect
+        delay(FanartMotion.BARE_MS)
+        items.clear()
     }
     Box(modifier.clipToBounds()) {
         items.forEachIndexed { i, item ->
