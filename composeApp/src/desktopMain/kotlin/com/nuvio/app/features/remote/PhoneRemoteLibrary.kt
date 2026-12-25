@@ -233,7 +233,14 @@ internal object PhoneRemoteLibrary {
             val night = LocalDate.parse(clock.night).dayOfWeek
             var picks: List<TonightPick>
             while (true) {
+                val byte = com.nuvio.app.features.tonight.ByteNuvio.state.value
+                val reasons = if (byte.profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId)
+                    byte.pages.filter { it.section == com.nuvio.app.features.tonight.ByteSection.discovery }
+                        .mapNotNull { page -> pool.titles.firstOrNull { page.matches(it) }?.let { it.key to page.text.take(110) } }
+                        .toMap()
+                else emptyMap()
                 picks = tonightPicks(
+                    byteReasons = reasons,
                     pool = pool.titles,
                     seenIds = seenIds,
                     taste = TonightTaste.fromFinished(pool.finished, pool.titles, now),

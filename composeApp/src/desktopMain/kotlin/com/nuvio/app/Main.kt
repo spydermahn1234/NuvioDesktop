@@ -1147,6 +1147,7 @@ fun main(args: Array<String>) {
                 // fork:phone-remote - the phone sends the same keystrokes a pad does, so it shares
                 // the pad's lifetime. Off the UI thread: listing network adapters can be slow on Windows.
                 kotlin.concurrent.thread(isDaemon = true, name = "phone-remote-start") { PhoneRemote.start() }
+                com.nuvio.app.features.tonight.ByteDesktop.start() // fork:byte - idle until paired
                 // fork:live-scores - polls only while Settings > Live TV > Live scores is on.
                 com.nuvio.app.features.livescores.LiveScoreEngine.start()
                 // fork:beat-lights - flashes a WiZ bulb on the music's kicks; idle unless Settings > Lights out > Beat lights is on.

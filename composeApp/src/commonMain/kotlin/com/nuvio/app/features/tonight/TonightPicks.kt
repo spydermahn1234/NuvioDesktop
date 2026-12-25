@@ -20,6 +20,7 @@ private const val PICKS = 3
  * titles offered in the last 12 hours come first, so the three hold still through an evening. The rest are drawn
  * with [nightSeed] from the best [pickFrom] by taste, rating and closeness to [mood].
  */
+@JvmOverloads
 fun tonightPicks(
     pool: List<TonightTitle>,
     seenIds: Set<String>,
@@ -30,6 +31,7 @@ fun tonightPicks(
     nightSeed: Long,
     pickFrom: Int,
     nowEpochMs: Long,
+    byteReasons: Map<String, String> = emptyMap(),
 ): List<TonightPick> {
     // Pruned, so a skip that has run out no longer counts.
     val entries = tonightShown(ledger, emptyList(), nowEpochMs)
@@ -56,6 +58,12 @@ fun tonightPicks(
             if (chosen.size + 1 + missing <= PICKS) chosen += title
         }
 
+    // Byte can fill free seats only after the usual history, bedtime, skip and stability rules.
+    for (key in byteReasons.keys) {
+        val title = open.firstOrNull { it.key == key } ?: continue
+        val missing = kinds.count { kind -> kind != title.kind && chosen.none { it.kind == kind } }
+        if (chosen.size + 1 + missing <= PICKS && title !in chosen) chosen += title
+    }
     val random = Random(nightSeed)
     fun add(candidates: List<TonightTitle>) {
         val free = candidates.filter { candidate -> chosen.none { it.key == candidate.key } }
@@ -72,7 +80,7 @@ fun tonightPicks(
     while (chosen.size < PICKS && chosen.size < open.size) add(open)
 
     return chosen.sortedWith(compareByDescending<TonightTitle> { score(it) }.thenBy { it.key })
-        .map { TonightPick(it, pickWhy(it, taste, mood)) }
+        .map { TonightPick(it, byteReasons[it.key] ?: pickWhy(it, taste, mood)) }
 }
 
 private fun pickWhy(title: TonightTitle, taste: TonightTaste, mood: Float): String {

@@ -245,7 +245,8 @@ fun TonightHost(
     // The other modes publish their own screens (MirrorOnPhone), so the host publishes nothing while one is open.
     val remoteOwner = remember { Any() }
     val loadingTitles = poolState.loading && poolState.titles.isEmpty()
-    val remoteScreen = when (view) {
+    var byteOpen by remember { mutableStateOf(false) }
+    val remoteScreen = if (byteOpen) null else when (view) {
         TonightView.Launcher -> RemoteTonightScreen(
             RemoteTonightScreen.LAUNCHER,
             mode = settings.lastMode.name,
@@ -348,13 +349,15 @@ fun TonightHost(
         val openTitle: (TonightTitle) -> Unit = { openDetails(it.type, it.id) }
         val leave: () -> Unit = { view = TonightView.Launcher }
         FanartTonightFrame(clock, modifier) {
-            when (view) {
+            if (byteOpen) {
+                ByteNuvioScreen(clock, poolState.titles, playTitle, openTitle, onClose) { byteOpen = false }
+            } else when (view) {
                 TonightView.Launcher, TonightView.Cards -> FanartTonightHome(
                     clock = clock, settings = settings, bedtimeFilters = bedtimeFilters, minutesUntilBed = minutesUntilBed, dealt = hand,
                     answers = if (view == TonightView.Cards) answers.toList() else emptyList(),
                     loading = poolState.loading && (poolState.titles.isEmpty() || hand.isEmpty()), reshuffleLeft = reshuffleLeft,
                     modes = Tiles.map { it.mode to it.title }, onOpenMode = { openMode(it) }, onReshuffle = { reshuffle() },
-                    onPlay = playTitle, onDetails = openTitle, onClose = onClose,
+                    onPlay = playTitle, onDetails = openTitle, onClose = onClose, onByte = { byteOpen = true },
                 )
                 TonightView.Questions -> {
                     val sides = remember(current, question) {

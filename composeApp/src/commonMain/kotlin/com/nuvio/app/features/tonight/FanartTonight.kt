@@ -104,6 +104,7 @@ internal fun FanartTonightHome(
     onPlay: (TonightTitle) -> Unit,
     onDetails: (TonightTitle) -> Unit,
     onClose: () -> Unit,
+    onByte: (() -> Unit)? = null,
 ) {
     val timed = rememberTonightLengths(dealt.map { it.title })
     val hand = dealt.mapIndexed { i, c -> c.copy(title = timed[i]) }
@@ -115,10 +116,11 @@ internal fun FanartTonightHome(
     val focus = rememberScreenFocus(Unit)
     val lit = hand.getOrNull(card)
     // The ways to choose. The cards themselves are Three Cards, so dealing again stands in its place.
-    val ways: List<Pair<TonightMode?, String>> = (if (reshuffleLeft) listOf(null to "Deal again") else emptyList()) + modes.filter { it.first in FanartTonightRules.FOOT_WAYS }
+    val ways: List<Pair<TonightMode?, String>> = (if (reshuffleLeft) listOf(null to "Deal again") else emptyList()) + modes.filter { it.first in FanartTonightRules.FOOT_WAYS } + listOfNotNull(onByte?.let { null to "Byte" })
     if (way > ways.lastIndex) way = ways.lastIndex
 
     fun openWay(i: Int) {
+        if (onByte != null && i == ways.lastIndex) return onByte()
         val (mode, _) = ways.getOrNull(i) ?: return
         if (mode == null) {
             row = HomeRow.Cards

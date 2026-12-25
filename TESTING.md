@@ -1111,6 +1111,14 @@ Settings > Live TV > On Now (off by default). Best tried in the evening with a m
 
 ## Settings search
 
+## Byte in What to watch (Dec 25)
+
+- [ ] (must) On first open, Byte shows Connect Byte off and sends nothing. Pair following Docs/Byte.md. Only the random target is announced until sharing is enabled.
+- [ ] (must) Send a guide pack, select Sync now, then restart offline. Picks remain readable, credits stay hidden until OK and Back hides them.
+- [ ] Changing profile hides the guide. The other profile cannot share or control playback.
+- [ ] A skipped film from Byte stays out of Tonight on Brain. A favourite live programme tunes only while on air.
+- [ ] Disconnect clears the local pages. A fresh connection has a different target.
+
 ## Tonight picker (phases 0 and 1, Nov 10)
 
 Turn it on in Settings > Random Play > Tonight picker > "Open on Tonight".

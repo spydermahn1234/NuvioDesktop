@@ -1,0 +1,198 @@
+package com.nuvio.app.features.tonight
+
+import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.features.profiles.ProfileRepository
+import kotlinx.coroutines.*
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption.*
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+
+@Serializable
+internal data class ByteDisk(
+    val profile: Int, val identity: String, val target: String = UUID.randomUUID().toString(),
+    val since: String = Instant.now().toString(), val options: Set<ByteOption> = emptySet(),
+    val pages: List<BytePage> = emptyList(), val seen: Map<String, Long> = emptyMap(),
+    val pending: Map<String,String> = emptyMap(), val announced: Boolean = false, val sent: String = ""
+)
+
+internal class ByteQueue(
+    initial: ByteDisk, private val save: (ByteDisk) -> Unit, private val active: () -> Boolean,
+    private val context: (Set<ByteOption>, String) -> JsonObject = ByteMedia::snapshot,
+    private val control: suspend (JsonObject) -> String
+) {
+    var disk = initial
+        private set
+    private fun commit(next: ByteDisk) {
+        save(next)
+        disk = next
+    }
+
+    suspend fun sync(api: ByteInbox, owner: Long, share: Boolean, now: Instant = Instant.now()): Int {
+        require(ByteOption.enabled in disk.options && active())
+        val today = LocalDate.ofInstant(now, ZoneId.systemDefault())
+        val since = maxOf(Instant.parse(disk.since), now.minusSeconds(172800))
+        val daily = ByteOption.daily in disk.options && disk.sent != today.toString()
+        if (share || daily || !disk.announced) {
+            val data = if (share || daily) context(disk.options, "context") else JsonObject(emptyMap())
+            check(active())
+            api.post(ByteWire.SNAPSHOT, buildJsonObject {
+                put("target", disk.target)
+                put("at", now.toString())
+                put("daily", ByteOption.daily in disk.options)
+                put("context", data)
+            })
+            commit(disk.copy(announced = true, sent = if (daily || share) today.toString() else disk.sent))
+        }
+        fun receipt(id: String, status: String, data: JsonObject? = null) {
+            check(active())
+            api.post(ByteWire.RECEIPT, buildJsonObject {
+                put("target", disk.target)
+                put("id", id)
+                put("status", status)
+                if (data != null) put("context", data)
+            })
+            commit(disk.copy(pending = disk.pending - id))
+        }
+        // Never persist outgoing personal data. A failed read needs a fresh request.
+        disk.pending.forEach { (id,status) -> receipt(id, status) }
+        var count = 0
+        for (comment in api.comments(since)) {
+            check(active())
+            val cmd = ByteWire.parse(comment, owner, disk.target, now, since) ?: continue
+            val id = cmd.str("id")
+            if (id in disk.seen) continue
+            val seen = disk.seen.filterValues { it >= since.epochSecond } + (id to now.epochSecond)
+            val type = cmd.str("type")
+            var pages = disk.pages
+            var data: JsonObject? = null
+            val status = when {
+                type.endsWith(".set") -> runCatching {
+                    pages = ByteWire.merge(pages, ByteWire.pages(cmd, today), today)
+                    "applied"
+                }.getOrDefault("invalid")
+                type.endsWith(".read") -> {
+                    data = context(disk.options, type.split('.')[1]).takeIf { it.isNotEmpty() }
+                    if (data == null) "disabled" else "applied"
+                }
+                ByteOption.playback !in disk.options -> "disabled"
+                else -> {
+                    // A crash after a skip must not skip a second time on restart.
+                    commit(disk.copy(seen = seen, pending = disk.pending + (id to "uncertain")))
+                    control(cmd)
+                }
+            }
+            val retry = if (data != null) "read_again" else status
+            commit(disk.copy(seen = seen, pages = pages, pending = disk.pending + (id to retry)))
+            receipt(id, status, data)
+            count++
+        }
+        return count
+    }
+}
+
+internal object ByteDesktop {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val locked = AtomicBoolean()
+    private val state = ByteNuvio.state
+    private val file by lazy { DesktopStorage.accountDir.resolve("byte-v1.json") }
+    private var disk: ByteDisk? = null
+    private var github: ByteGithub? = null
+    private var next = 0L
+    private var loaded = false
+
+    private fun save(value: ByteDisk) {
+        Files.createDirectories(file.parent)
+        val tmp = Files.createTempFile(file.parent, "byte", ".tmp")
+        try {
+            Files.writeString(tmp, Json.encodeToString(ByteDisk.serializer(), value))
+            Files.move(tmp, file, ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally { Files.deleteIfExists(tmp) }
+        disk = value
+    }
+
+    private fun ready(d: ByteDisk): Boolean {
+        val p = ProfileRepository.state.value.activeProfile ?: return false
+        return p.profileIndex == d.profile && ProfileRepository.activeProfileId == d.profile && p.id == d.identity
+    }
+
+    fun start() {
+        ByteNuvio.toggle = { run(option = it) }
+        ByteNuvio.sync = { run(manual = true, share = it) }
+        ByteNuvio.tune = ByteMedia::tune
+        scope.launch {
+            while (isActive) {
+                run()
+                delay(5000)
+            }
+        }
+    }
+
+    private fun run(option: ByteOption? = null, manual: Boolean = false, share: Boolean = false) {
+        if (!locked.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                if (!loaded) {
+                    if (Files.exists(file)) disk = Json.decodeFromString(ByteDisk.serializer(), Files.readString(file))
+                    loaded = true
+                }
+                val p = ProfileRepository.state.value.activeProfile
+                val old = disk
+                if (p == null || (old != null && !ready(old))) {
+                    state.value = ByteView(status = "Open the paired profile to use Byte")
+                    return@launch
+                }
+                if (option != null) {
+                    val requested = state.value.profile
+                    if (requested != p.profileIndex) return@launch
+                    if (option == ByteOption.enabled && old != null) {
+                        Files.deleteIfExists(file)
+                        github = null
+                        disk = null
+                        state.value = ByteView(profile = requested)
+                        return@launch
+                    }
+                    if (old == null && option != ByteOption.enabled) return@launch
+                    val d = old ?: ByteDisk(requested, p.id)
+                    val flags = if (option in d.options) d.options - option else d.options + option
+                    save(d.copy(options = flags, announced = d.announced && option != ByteOption.daily, sent = ""))
+                    next = 0
+                }
+                val d = disk
+                if (d == null) {
+                    state.value = ByteView(profile = p.profileIndex)
+                    return@launch
+                }
+                val previous = state.value
+                state.value = ByteView(d.profile, d.options, d.pages, if (previous.options.isEmpty()) "Waiting for sync" else previous.status)
+                if (!manual && System.currentTimeMillis() < next) return@launch
+                state.value = state.value.copy(busy = true)
+                next = System.currentTimeMillis() + 300000
+                val path = Path.of(System.getProperty("user.home"), ".nuvio-byte")
+                if (!Files.exists(path)) github = null
+                val api = github ?: ByteGithub.connect().also { github = it }
+                val queue = ByteQueue(d, ::save, { ready(d) }) { command ->
+                    withContext(Dispatchers.Main) {
+                        if (ready(d) && Instant.now() < Instant.parse(command.str("expires"))) ByteMedia.control(command)
+                        else "expired"
+                    }
+                }
+                val count = queue.sync(api, api.verify(), share)
+                val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+                next = System.currentTimeMillis() + if (ByteOption.playback in d.options) 45000 else 300000
+                state.value = if (ready(d)) state.value.copy(status = "Synced $time · $count new", pages = queue.disk.pages) else ByteView()
+            } catch (e: Exception) {
+                github = null
+                state.value = state.value.copy(status = (e as? ByteProblem)?.reason ?: "Sync failed · check connection or local storage")
+            } finally {
+                state.value = state.value.copy(busy = false)
+                locked.set(false)
+            }
+        }
+    }
+}
