@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Music No Longer Ducks (Dec 25)** - Music sank for a moment under every heavy drum. All music went through a compressor, and on a song with drums it turned everything down by 2.5 to 5 dB, again and again. It is gone: a song now gets one fixed gain and a limiter just under full scale, as in BitChord. The volume also never moves in the middle of a song any more, not even when YouTube's figure proves wrong; the measured level is used from the next play. A quiet song is turned up by 3 dB at most (it was 9), so some old or quiet uploads play quieter than before. Trailers are as they were. Not yet tried.
+
 - **AI On Your ChatGPT Plan (Dec 25)** - Nuvio's AI can use your own ChatGPT Plus or Pro plan in place of an API key: Settings > Discover > AI > Provider > ChatGPT plan, then Sign in with ChatGPT. Your browser opens for the sign-in, and Windows encrypts what Nuvio keeps of it. All that used the AI key works with it: recaps, Previously on, trivia, the AI rows, The Map, Just ask, the watch-along and the facts of an album you open; a song's story can search the web. It uses a small model and the allowance that ChatGPT and Codex share, and stops asking for 10 minutes when that is used up. The background filler of Music facts stays off with it, because it would use up the plan. Not yet tried.
 
 - **Byte in What to watch** — Optional private Brain sync for evening plans, picks, watchlists, recaps, Movie DNA, trivia, characters and after-credits notes. All sharing and transport controls start off. See [setup](Docs/Byte.md). Windows pairing and TV playback await device testing.

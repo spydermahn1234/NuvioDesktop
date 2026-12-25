@@ -35,7 +35,6 @@ import com.nuvio.app.features.player.desktop.NativePlayerHost
 import com.nuvio.app.features.preroll.LoudnessClass
 import com.nuvio.app.features.preroll.StreamLoudnessBook
 import com.nuvio.app.features.preroll.formatDb
-import com.nuvio.app.features.preroll.gainCorrectionDb
 import com.nuvio.app.features.preroll.loudnessAfValue
 import com.nuvio.app.features.preroll.planGainDb
 import com.nuvio.app.features.music.visualiser.LiveTrackMap
@@ -58,11 +57,11 @@ private const val POLL_MS = 250L
 
 /**
  * fork:loudness - all music (album audio, alternate uploads, the music addon's lossless files) is brought to one level, the
- * film's (LoudnessTarget.kt), by a fixed gain chosen before the first sample, then a gentle compressor and a limiter (see
+ * one other music apps play at, by a fixed gain chosen before the first sample, then a limiter for the odd peak (see
  * LoudnessPlan.kt). The gain comes from the track's own measurement when one was kept, else from YouTube's loudness figure
  * for the stream, else from what album masters usually are. A track that has not been measured is measured in the
- * background while it plays (a second, headless decode of the same stream); when the answer differs the gain is eased to
- * it over a few seconds, and the measurement is kept for next time.
+ * background while it plays (a second, headless decode of the same stream), and the measurement is kept for next time. **The
+ * gain never moves while a song plays**, however far out it was: a correction was heard as the music ducking.
  */
 private class MusicGainPlan(
     /** Stable identity for the loudness cache; null for a source that has none. */
@@ -88,7 +87,7 @@ private fun musicGainPlan(source: TrailerPlaybackSource): MusicGainPlan {
  * fork:loudness - the gain plan for a track about to open. With nothing known about it (no kept measurement, no figure from
  * YouTube) it is measured first, as the next track in the queue already is while the one before plays ([LoudnessAhead]):
  * a guess was up to 12 dB out (a quiet upload at -24 LUFS started near-silent and was turned up 11 s in), and correcting
- * it while the song plays is the jump this is here to stop. After [MEASURE_FIRST_LIMIT_MS] it starts from the guess.
+ * it while the song plays is a jump of its own. After [MEASURE_FIRST_LIMIT_MS] it starts from the guess.
  */
 private suspend fun musicGainPlanBeforeStart(source: TrailerPlaybackSource, onWait: () -> Unit): MusicGainPlan {
     val plan = musicGainPlan(source)
@@ -105,12 +104,6 @@ private suspend fun musicGainPlanBeforeStart(source: TrailerPlaybackSource, onWa
 
 /** The longest a track with nothing known about its loudness is held back while it is measured. */
 private const val MEASURE_FIRST_LIMIT_MS = 30_000L
-
-/**
- * A measurement this far from a YouTube figure the track started from is still corrected while it plays: the figure was
- * wrong, and a song 3 dB off for its whole length is worse than one move. Smaller differences are kept for the next play.
- */
-private const val CORRECT_YOUTUBE_FIGURE_DB = 3.0
 
 /**
  * The decode the measurement reads: stereo at 48 kHz (the rate most streams are already at, so mpv does not resample, and the
@@ -211,17 +204,8 @@ private suspend fun decodeTrack(
     return true
 }
 
-/** Eases mpv's `volume-gain` from [fromDb] by [deltaDb] over about three seconds, so a correction is not a step. */
-private suspend fun easeVolumeGain(controller: NativePlayerController, fromDb: Double, deltaDb: Double) {
-    val steps = 20
-    for (step in 1..steps) {
-        controller.setMpvProperty("volume-gain", formatDb(fromDb + deltaDb * step / steps))
-        delay(150L)
-    }
-}
-
-/** fork:gapless - a track queued behind the playing one: its stream, the gain plan it was queued with, and the volume-gain then. */
-private data class QueuedTrack(val source: TrailerPlaybackSource, val plan: MusicGainPlan, val atVolumeGainDb: Double)
+/** fork:gapless - a track queued behind the playing one: its stream and the gain plan it was queued with. */
+private data class QueuedTrack(val source: TrailerPlaybackSource, val plan: MusicGainPlan)
 
 /** How long a load stays quiet after its queued track started, waiting for the player to move on to it. */
 private const val MOVE_ON_GRACE_MS = 3_000L
@@ -282,9 +266,6 @@ actual fun MusicPlayerSurface(
     var queued by remember { mutableStateOf<QueuedTrack?>(null) }
     // fork:gapless - the queued track once it has started, for the load that carries on with it.
     var startedQueued by remember { mutableStateOf<QueuedTrack?>(null) }
-    // fork:loudness - mpv's volume-gain (a correction eased in while a song played). It stays with the player, and so with a
-    // queued track that follows: that track's own gain is queued net of it. A new player starts at 0.
-    var appliedVolumeGainDb by remember { mutableStateOf(0.0) }
 
     DisposableEffect(host) {
         host.onFirstPaint = { }
@@ -345,7 +326,6 @@ actual fun MusicPlayerSurface(
         }
         revealed = false
         queued = null
-        appliedVolumeGainDb = 0.0
         controller.updateControls(
             PlayerControlsState(
                 isLoading = true,
@@ -483,7 +463,7 @@ actual fun MusicPlayerSurface(
     // next one's level is known (measured ahead if YouTube gave no figure), with its own gain as its own audio filter. mpv
     // opens it near the end of this one and starts it the moment this one ends. Audio only: a video, an HLS stream or a
     // separate audio stream opens as before.
-    LaunchedEffect(controller, loadId, forbiddenRetries, nextSource, appliedVolumeGainDb) {
+    LaunchedEffect(controller, loadId, forbiddenRetries, nextSource) {
         val next = nextSource
         val canQueue = controller.supportsQueueing && !videoVisible && sourceAudioUrl == null && "/manifest/" !in sourceUrl
         if (next == null || !canQueue) {
@@ -493,31 +473,30 @@ actual fun MusicPlayerSurface(
             }
             return@LaunchedEffect
         }
-        if (queued?.source == next && queued?.atVolumeGainDb == appliedVolumeGainDb) return@LaunchedEffect
+        if (queued?.source == next) return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { revealed }.first { it }
         var plan = musicGainPlan(next)
         if (plan.lufs == null && plan.key != null) {
             LoudnessAhead.measureNow(next, QUEUE_MEASURE_LIMIT_MS)
             plan = musicGainPlan(next)
         }
-        val afGainDb = plan.gainDb - appliedVolumeGainDb
         controller.queueNext(
             next.videoUrl,
             next.headers,
             listOf(
-                "af=${loudnessAfValue(LoudnessClass.Music, afGainDb)}",
+                "af=${loudnessAfValue(LoudnessClass.Music, plan.gainDb)}",
                 // A start option this load was opened with is a player-wide option: the next track starts at its start.
                 "start=0",
             ),
         )
-        queued = QueuedTrack(next, plan, appliedVolumeGainDb)
+        queued = QueuedTrack(next, plan)
         log.i {
             "load $loadId: next track queued gaplessly (${next.loudnessKey ?: "no key"}, gain ${formatDb(plan.gainDb)} dB from " +
                 "${plan.lufs?.let { "${formatDb(it)} LUFS" } ?: "the class assumption"})"
         }
     }
 
-    // fork:loudness - measure a track that has no kept measurement while it plays, keep the answer, and ease the gain to it.
+    // fork:loudness - measure a track that has no kept measurement while it plays, and keep the answer for its next play.
     // fork:visualiser - the same decode builds the track's visualiser map when none is kept.
     LaunchedEffect(controller, loadId, forbiddenRetries) {
         val startPlan = androidx.compose.runtime.snapshotFlow { gainPlan }.filterNotNull().first()
@@ -659,20 +638,8 @@ actual fun MusicPlayerSurface(
         TrackMapLive.state.value?.takeIf { it.loadId == loadId }?.let { TrackMapLive.publish(it.copy(lufs = lufs)) }
         log.i {
             "loudness $key: measured ${formatDb(lufs)} LUFS; started from " +
-                "${startPlan.lufs?.let(::formatDb) ?: "the class assumption"} (YouTube said ${startPlan.youTubeLufs?.let(::formatDb) ?: "nothing"})"
-        }
-        val wanted = planGainDb(lufs, LoudnessClass.Music)
-        gainCorrectionDb(startPlan.gainDb, wanted)?.let { delta ->
-            // fork:loudness - the volume does not move while a song plays unless it started from a guess, or from a YouTube
-            // figure that was well out. Otherwise the measurement is only kept, for the next play.
-            if (startPlan.lufs != null && kotlin.math.abs(delta) < CORRECT_YOUTUBE_FIGURE_DB) {
-                log.i { "loudness $key: ${formatDb(delta)} dB from YouTube's figure; kept for next time, not changed mid-song" }
-                return@LaunchedEffect
-            }
-            log.i { "loudness $key: easing the gain by ${formatDb(delta)} dB" }
-            val from = appliedVolumeGainDb
-            easeVolumeGain(controller, from, delta)
-            appliedVolumeGainDb = from + delta
+                "${startPlan.lufs?.let(::formatDb) ?: "the class assumption"} (YouTube said ${startPlan.youTubeLufs?.let(::formatDb) ?: "nothing"}); " +
+                "kept for its next play, the gain does not move now"
         }
     }
 

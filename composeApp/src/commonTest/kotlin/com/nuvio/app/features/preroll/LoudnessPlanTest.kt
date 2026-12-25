@@ -24,9 +24,9 @@ class LoudnessPlanTest {
 
     @Test
     fun gainBringsTheStreamToTheTarget() {
-        // Music's target -14: a -9 LUFS master is turned down 5 dB, a -20 LUFS recording is turned up 6 dB.
+        // Music's target -14: a -9 LUFS master is turned down 5 dB, a -16 LUFS recording is turned up 2 dB.
         assertEquals(-5.0, planGainDb(-9.0, LoudnessClass.Music))
-        assertEquals(6.0, planGainDb(-20.0, LoudnessClass.Music))
+        assertEquals(2.0, planGainDb(-16.0, LoudnessClass.Music))
         // Trailers' target -24 (the film's): a -9 LUFS trailer is turned down 15 dB.
         assertEquals(-15.0, planGainDb(-9.0, LoudnessClass.Trailer))
     }
@@ -39,22 +39,10 @@ class LoudnessPlanTest {
 
     @Test
     fun gainIsBounded() {
-        assertEquals(MAX_GAIN_DB, planGainDb(-80.0, LoudnessClass.Music))
+        // Music is hardly turned up: the limiter would hold the peaks of a quiet song down, over and over.
+        assertEquals(3.0, planGainDb(-24.0, LoudnessClass.Music))
+        assertEquals(9.0, planGainDb(-80.0, LoudnessClass.Trailer))
         assertEquals(MIN_GAIN_DB, planGainDb(20.0, LoudnessClass.Music))
-    }
-
-    @Test
-    fun smallDifferencesAreNotWorthACorrection() {
-        assertNull(gainCorrectionDb(-13.0, -13.6))
-        assertNull(gainCorrectionDb(-13.0, -12.2))
-        assertEquals(-3.0, gainCorrectionDb(-13.0, -16.0))
-        assertEquals(2.5, gainCorrectionDb(-13.0, -10.5))
-    }
-
-    @Test
-    fun aCorrectionIsNeverLargerThanTheCap() {
-        assertEquals(12.0, gainCorrectionDb(-30.0, 9.0))
-        assertEquals(-12.0, gainCorrectionDb(9.0, -30.0))
     }
 
     @Test
@@ -68,24 +56,22 @@ class LoudnessPlanTest {
     }
 
     @Test
-    fun chainIsGainThenCompressorThenLimiter() {
-        val chain = staticLoudnessChain(LoudnessClass.Music, -13.0)
-        assertEquals(3, chain.size)
-        assertEquals("volume=-13.0dB", chain[0])
-        assertTrue(chain[1].startsWith("acompressor=threshold=-10dB:ratio=2.0"))
-        assertTrue(chain[2].startsWith("alimiter="))
-        // Left on, the limiter would normalise the output back up to full scale.
-        assertTrue(chain[2].contains("level=disabled"))
+    fun musicIsAGainAndALimiterAndNeverCompressed() {
+        // The compressor turned the whole song down on every kick drum: heard as ducking.
+        assertEquals(
+            listOf("volume=-13.0dB", "alimiter=limit=0.985:attack=5:release=60:level=disabled"),
+            staticLoudnessChain(LoudnessClass.Music, -13.0),
+        )
     }
 
     @Test
-    fun trailersAreHeldHarderThanMusic() {
-        assertTrue(LoudnessClass.Trailer.compressorRatio > LoudnessClass.Music.compressorRatio)
-        // Relative to each class's target, so the two thresholds compare.
-        assertTrue(
-            LoudnessClass.Trailer.compressorThresholdDb - LoudnessClass.Trailer.targetLufs <
-                LoudnessClass.Music.compressorThresholdDb - LoudnessClass.Music.targetLufs,
-        )
+    fun aTrailerIsGainThenCompressorThenLimiter() {
+        val chain = staticLoudnessChain(LoudnessClass.Trailer, -13.0)
+        assertEquals(3, chain.size)
+        assertEquals("volume=-13.0dB", chain[0])
+        assertEquals("acompressor=threshold=-22dB:ratio=4.0:attack=30:release=400:makeup=1", chain[1])
+        // Left on, the limiter would normalise the output back up to full scale.
+        assertEquals("alimiter=limit=0.8:attack=5:release=60:level=disabled", chain[2])
     }
 
     @Test

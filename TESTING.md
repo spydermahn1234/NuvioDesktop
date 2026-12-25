@@ -23,6 +23,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Music no longer ducks (Dec 25)
+
+- [ ] (must) Music from YouTube Music, a song with heavy drums or bass: the voice and the other instruments stay at one level under each beat
+- [ ] A song you have never played: the volume does not move from its start to its end
+- [ ] An album, then a playlist of old and new songs: they are near enough the same volume, and a quiet one is not too quiet
+
 ## AI on your ChatGPT plan (Dec 25)
 
 - [ ] (must) Settings > Discover > AI > Provider > ChatGPT plan > Sign in with ChatGPT: the browser opens, and after the sign-in the row names your account

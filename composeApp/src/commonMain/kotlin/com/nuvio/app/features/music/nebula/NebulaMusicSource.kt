@@ -529,8 +529,8 @@ internal object NebulaMusicSource {
     )
 
     /**
-     * fork:loudness - the addon says nothing about how loud a file is, so a track never played here started from a guess and was
-     * eased to its measured level some seconds in (an audible dip on a loud master). YouTube publishes a loudness figure for
+     * fork:loudness - the addon says nothing about how loud a file is, so a track never played here would start from a guess
+     * and keep it to its end. YouTube publishes a loudness figure for
      * the same song: looked up here as the stream is fetched (for the next track, while the one before plays), it is noted for
      * [streamUrl] so the gain is right from the first second. Skipped when the track has already been measured, when the
      * addon track stands in for no YouTube Music song, and after [YOUTUBE_LOUDNESS_TIMEOUT_MS] (the guess then stands).
