@@ -41,7 +41,11 @@ data class CrowdFacts(
 data class CrowdRowLayout(val cols: List<Int>, val leftAisle: Float, val rightAisle: Float)
 
 /** The hall's seats. Row 0 is the front row (by the screen, smallest); the last row is the one nearest the camera. */
-data class CrowdLayout(val rows: List<CrowdRowLayout>)
+data class CrowdLayout(
+    val rows: List<CrowdRowLayout>,
+    /** fork:auditorium walk - the doors in the side walls by the screen: this many of row 0's seats out from its aisles. */
+    val doorOut: Float = 1.9f,
+)
 
 /** A silhouette's head and hair. Palace halls lean to [Hat] and [Bun]; Modern to everything but [Hat]. */
 enum class PatronShape { Short, Long, Ponytail, Bun, Curly, Bald, Beanie, Cap, Hood, Hat, Kid }
@@ -61,7 +65,7 @@ data class Patron(
     /** 0..1 how light their clothes are (only seen while the house lights are up; silhouettes after). */
     val tone: Float,
     val prop: PatronProp,
-    /** Comes in by the side door by the screen (true) or from behind the camera (false). */
+    /** Comes in by the door in the side wall by the screen (true) or down the stairs from behind the camera (false). */
     val fromFront: Boolean,
     /** Uses the right aisle (true) or the left one. */
     val aisleRight: Boolean,
@@ -83,9 +87,16 @@ data class Patron(
     val fidget: Float,
     /** The [id] of the person beside them they lean in and whisper to, or null. */
     val partner: Int?,
+    /** fork:auditorium walk - on the stairs they walk this far out from the aisle's line: beside whoever they came with. */
+    val lane: Float = 0f,
+    /** fork:auditorium walk - misses a stair on the way in, and the popcorn goes everywhere. At most one per plan. */
+    val spills: Boolean = false,
 )
 
 data class CrowdPlan(val size: CrowdSize, val patrons: List<Patron>) {
+    /** fork:auditorium walk - everyone's ways in and out once worked out, so that a frame only looks them up. */
+    internal val ways = CrowdWays()
+
     companion object {
         val Empty = CrowdPlan(CrowdSize.Handful, emptyList())
     }
@@ -141,10 +152,27 @@ data class PatronPose(
     val visible: Float,
     /** 0..1 how far the tall person has sunk down (1 = their head is clear of the screen). 0 for everyone else. */
     val slouch: Float,
+    /** fork:auditorium walk - which way their body points, in degrees: 0 the screen, 90 right, 180 toward you. */
+    val heading: Float = 0f,
+    /** fork:auditorium walk - both feet, while they are on them; null sitting down. */
+    val stride: PatronStride? = null,
+    val act: PatronAct = PatronAct.None,
 )
 
-/** The crowd at one moment: [poses] lines up with [CrowdPlan.patrons], index for index. */
-data class CrowdFrame(val poses: List<PatronPose>)
+/** fork:auditorium walk - the popcorn that went everywhere: where, and how long ago ([ageSec]). */
+data class CrowdSpill(val row: Float, val col: Float, val ageSec: Float)
+
+/**
+ * The crowd at one moment: [poses] lines up with [CrowdPlan.patrons], index for index. fork:auditorium walk - [doorLeft]
+ * and [doorRight] are 0..1 how far the doors by the screen stand open; [usher] stands by the right one.
+ */
+data class CrowdFrame(
+    val poses: List<PatronPose>,
+    val doorLeft: Float = 0f,
+    val doorRight: Float = 0f,
+    val usher: PatronPose? = null,
+    val spill: CrowdSpill? = null,
+)
 
 /** What the hall needs to draw the crowd for one frame. Null on [AuditoriumHall] = no crowd. */
 data class CrowdScene(

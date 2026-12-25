@@ -3,6 +3,8 @@ package com.nuvio.app.features.auditorium
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
@@ -24,9 +26,10 @@ import kotlin.random.Random
  * the other ~40% are latecomers who creep in through the pre-show in groups of 1-3, spread over [PRESHOW_SPREAD_MS],
  * front-loaded (most in its first three minutes, a few stragglers to the end).
  *
- * People move at a human pace: about 0.45 rows a second down the aisle, 0.9 seats a second along a row (quicker when the
- * doors would close before they sit), a pause of
- * 0.6-1.4 s at the end of their row looking for the seat, 900 ms to sit down and settle, 800 ms to stand up.
+ * fork:auditorium walk - people walk in steps ([WalkRoute]), three to a row on the stairs: about two a second (quicker when
+ * the doors would close before they sit), a pause of 0.6-1.4 s at the end of their row looking for the seat, 900 ms to
+ * sit down and settle, 800 ms to stand up. They come down the stairs from behind you or in by the doors beside the
+ * screen, and whoever came together walks side by side. No way in or out goes in front of the screen.
  *
  * [murmur] and [activity] cannot see the plan (the sound only knows the crowd's size), so they follow the same
  * schedule in outline: arrivals through the doors, a quiet floor through the pre-show with small swells at an
@@ -94,26 +97,34 @@ object CrowdRules {
 
     // ---- the plan ----
 
-    /** How fast people move, in rows or columns per second. */
-    private const val ROWS_PER_SEC = 0.45f
-    private const val COLS_PER_SEC = 0.9f
+    /** How fast people walk, in steps a second; along a row the steps are short ([ROW_STEP]). */
+    private const val STEPS_PER_SEC = 1.95f
+    private const val ROW_STEPS_PER_SEC = 1.7f
     /** Latecomers crouch in the dark, a little slower. */
-    private const val LATE_ROWS_PER_SEC = 0.4f
-    private const val LATE_COLS_PER_SEC = 0.8f
+    private const val LATE_STEPS_PER_SEC = 1.55f
+    private const val LATE_ROW_STEPS_PER_SEC = 1.45f
     /** On the way out, a touch quicker (the film is over and the lights are up). */
-    private const val LEAVE_ROWS_PER_SEC = 0.55f
-    private const val LEAVE_COLS_PER_SEC = 1.1f
-    private const val FRONT_ENTRY_ROW = -0.8f
-    private const val BACK_ENTRY_ROWS = 1.6f
-    private const val BACK_EXIT_ROWS = 2.4f
-    private const val FADE_IN_MS = 400f
+    private const val LEAVE_STEPS_PER_SEC = 2.2f
+    private const val LEAVE_ROW_STEPS_PER_SEC = 2f
+    /** A step over the level floor and one along a row, in seats' widths. */
+    private const val FLOOR_STEP = 0.65f
+    private const val ROW_STEP = 0.55f
+    /** How high a foot comes up: on the stairs, and edging along a row. */
+    private const val STEP_UP = 0.17f
+    private const val ROW_STEP_UP = 0.08f
+    /** The doors by the screen: this far in front of the front row, and how far out into the passage people start. */
+    internal const val DOOR_ROW = -0.75f
+    private const val FRONT_FLOOR_ROW = -0.5f
+    private const val PASSAGE = 1.3f
+    private const val BACK_ENTRY_ROWS = 1.2f
+    private const val BACK_EXIT_ROWS = 2f
     private const val SIT_MS = 900f
     private const val STAND_MS = 800f
     /** Stopped at the end of their row, looking for the seat. */
     private const val PAUSE_MIN_MS = 600f
     private const val PAUSE_MAX_MS = 1_400f
-    /** Gait: steps a second (one bob a step). */
-    private const val STEPS_PER_SEC = 1.4f
+    /** The last foot comes down beside the other in this long. */
+    private const val SETTLE_MS = 260f
     /** The first doors arrival (0 means already seated when the doors open). */
     private const val DOORS_FIRST_MS = 300L
     /** Doors arrivals are spread over this share of the doors. */
@@ -146,6 +157,7 @@ object CrowdRules {
         var arriveMs: Long = 0L
         var partner: Int = -1
         var stays: Boolean = false
+        var lane: Float = 0f
     }
 
     /** Who sits where and when they come in. [AuditoriumTheme.DriveIn] (no seats) gives [CrowdPlan.Empty]. */
@@ -300,11 +312,9 @@ object CrowdRules {
             if (d.tall) d.shape = if (palace) PatronShape.Hat else if (rng.nextBoolean()) PatronShape.Curly else PatronShape.Bun
             sizes[d] = if (d.tall) 1.1f + 0.1f * rng.nextFloat() else 0.85f + 0.35f * rng.nextFloat()
         }
-        if (!palace) {
-            for (members in groups) {
-                if (members.size < 2) continue
-                for (k in 1 until members.size) if (rng.nextFloat() < 0.3f) members[k].shape = PatronShape.Kid
-            }
+        for (members in groups) {
+            if (members.size < 2) continue
+            for (k in 1 until members.size) if (rng.nextFloat() < (if (palace) 0.2f else 0.3f)) members[k].shape = PatronShape.Kid
         }
 
         // Partners: neighbours within a group, in pairs from one end.
@@ -328,13 +338,16 @@ object CrowdRules {
             val right = nearerRight(rows[members[0].seat.row], meanCol)
             val front = when (members[0].role) {
                 Role.Seated -> false
-                Role.Doors -> rng.nextFloat() < 0.35f
+                Role.Doors -> rng.nextFloat() < 0.45f
                 // Latecomers mostly slip in from behind you; a few by the side door by the screen.
                 Role.Late -> rng.nextFloat() < 0.15f
             }
-            for (d in members) {
+            val aisle = aisleOf(rows[members[0].seat.row], right)
+            members.sortedByDescending { abs(it.seat.col - aisle) }.forEachIndexed { k, d ->
                 d.aisleRight = right
                 d.fromFront = front
+                // Two by two: every second one walks beside the one before.
+                d.lane = if (k % 2 == 1) HallPlan.LANE else 0f
             }
         }
 
@@ -356,7 +369,8 @@ object CrowdRules {
             var at = start
             for (d in inOrder) {
                 d.arriveMs = at.toLong()
-                at += 400f + 600f * rng.nextFloat()
+                // Beside each other: nearly together. The next pair a few stairs behind.
+                at += if (d.lane == 0f) 120f + 180f * rng.nextFloat() else 700f + 500f * rng.nextFloat()
             }
         }
         for (d in drafts) {
@@ -366,11 +380,11 @@ object CrowdRules {
         }
 
         // Latecomers: through the pre-show, front-loaded ([lateCurve]: most in the first three minutes, a few
-        // stragglers to the end), each group together, staggered 0.4-1 s, deepest seat first.
+        // stragglers to the end), each group together, two by two, deepest seat first.
         val lateGroups = groups.filter { it[0].role == Role.Late }.shuffled(rng)
         lateGroups.forEachIndexed { k, members ->
             val u = (k + 0.2f + 0.6f * rng.nextFloat()) / lateGroups.size
-            val gaps = LongArray(members.size) { if (it == 0) 0L else 400L + rng.nextInt(0, 601) }
+            val gaps = LongArray(members.size) { if (it == 0) 0L else if (it % 2 == 1) 150L + rng.nextInt(0, 251) else 800L + rng.nextInt(0, 401) }
             val lastStart = PRESHOW_SPREAD_MS - gaps.sum()
             var at = (LATE_FIRST_MS + (PRESHOW_SPREAD_MS - LATE_FIRST_MS) * lateCurve(u)).toLong().coerceIn(LATE_FIRST_MS, lastStart)
             val row = rows[members[0].seat.row]
@@ -406,9 +420,9 @@ object CrowdRules {
             val d = drafts[old]
             val roll = rng.nextFloat()
             val prop = when {
-                roll < 0.15f -> PatronProp.Popcorn
-                roll < 0.30f -> PatronProp.Drink
-                !palace && roll < 0.50f -> PatronProp.Phone
+                roll < 0.24f -> PatronProp.Popcorn
+                roll < 0.42f -> PatronProp.Drink
+                !palace && roll < 0.60f -> PatronProp.Phone
                 else -> PatronProp.None
             }
             draftPatron(
@@ -416,7 +430,12 @@ object CrowdRules {
                 if (d.partner >= 0) newId[d.partner] else null,
             )
         }
-        return CrowdPlan(size, patrons)
+        // One of those who carry popcorn down the stairs far enough misses one.
+        val clumsy = patrons.filter {
+            it.prop == PatronProp.Popcorn && !it.latecomer && it.arriveMs > 0L && it.shape != PatronShape.Kid &&
+                spillStep(it, walkTimes(it, layout).route) != null
+        }.minByOrNull { hash01(it.id, 97) }
+        return CrowdPlan(size, if (clumsy == null) patrons else patrons.map { if (it.id == clumsy.id) it.copy(spills = true) else it })
     }
 
     private fun draftPatron(
@@ -443,6 +462,7 @@ object CrowdRules {
         stays = d.stays,
         fidget = fidget,
         partner = partner,
+        lane = d.lane,
     )
 
     /** The free seats next to each other (no aisle between) around [anchor] in its row, ascending. */
@@ -504,14 +524,59 @@ object CrowdRules {
 
     // ---- the walk in ----
 
-    private class WalkTimes(
-        val startRow: Float,
+    internal class WalkTimes(
+        /** From where they come into view to the end of their row, and from there to the seat. */
+        val route: WalkRoute,
+        val along: WalkRoute,
         val aisleMs: Float,
         val pauseMs: Float,
         val stepMs: Float,
         val seatAisleCol: Float,
     ) {
         val totalMs: Float get() = aisleMs + pauseMs + stepMs + SIT_MS
+    }
+
+    /** +1 for the right aisle (its outer side is to the right), -1 for the left one. */
+    private fun outward(right: Boolean): Float = if (right) 1f else -1f
+
+    /** A place on the stairs, [lane] out from the aisle's line. */
+    private fun onStairs(layout: CrowdLayout, row: Float, right: Boolean, lane: Float): WalkPoint =
+        WalkPoint(row, aisleColAt(layout, row, right) + outward(right) * lane, outward(right) * lane)
+
+    /** In the passage behind the door by the screen, out of sight. */
+    private fun inPassage(layout: CrowdLayout, right: Boolean): WalkPoint {
+        val out = outward(right) * (layout.doorOut + PASSAGE)
+        return WalkPoint(DOOR_ROW, aisleColAt(layout, 0f, right) + out, out)
+    }
+
+    /**
+     * The corners of the way between the hall's edge and the end of row [row], and the steps over each stretch: by the
+     * door in the side wall ([front]) or the stairs behind you. Always beside the seats: it never comes in front of the
+     * screen. Listed from the edge in.
+     */
+    private fun wayTo(layout: CrowdLayout, row: Int, right: Boolean, front: Boolean, lane: Float, behind: Float): Pair<List<WalkPoint>, List<Float>> {
+        val points = ArrayList<WalkPoint>()
+        if (front) {
+            points.add(inPassage(layout, right))
+            points.add(onStairs(layout, FRONT_FLOOR_ROW, right, lane))
+            for (r in 0..row) points.add(onStairs(layout, r.toFloat(), right, lane))
+        } else {
+            val last = lastRowOf(layout)
+            points.add(onStairs(layout, last + behind, right, lane))
+            for (r in max(last, row) downTo row) points.add(onStairs(layout, r.toFloat(), right, lane))
+        }
+        val steps = (0 until points.size - 1).map { i ->
+            if (front && i == 0) WalkRoute.stepsBetween(points[0], points[1], FLOOR_STEP)
+            else abs(points[i + 1].row - points[i].row) * WalkRoute.STEPS_PER_ROW
+        }
+        return points to steps
+    }
+
+    /** Along row [row] between two of its columns (the aisle end's is [aisle]). */
+    private fun alongRow(row: Int, from: Float, to: Float, aisle: Float): Pair<List<WalkPoint>, List<Float>> {
+        val a = WalkPoint(row.toFloat(), from, from - aisle)
+        val b = WalkPoint(row.toFloat(), to, to - aisle)
+        return listOf(a, b) to listOf(WalkRoute.stepsBetween(a, b, ROW_STEP))
     }
 
     /** 0..1 of the way through the latecomers' spread for a group at [u] 0..1 of them: front-loaded (u^2.5). */
@@ -522,13 +587,13 @@ object CrowdRules {
 
     /** [pauseMs]: the plan passes the longest pause (it does not know the final ids yet), so its timings are safe. */
     private fun walkTimes(p: Patron, layout: CrowdLayout, pauseMs: Float = pauseOf(p)): WalkTimes {
-        val lastRow = lastRowOf(layout)
-        val startRow = if (p.fromFront) FRONT_ENTRY_ROW else lastRow + BACK_ENTRY_ROWS
-        val rowSpeed = if (p.latecomer) LATE_ROWS_PER_SEC else ROWS_PER_SEC
-        val colSpeed = if (p.latecomer) LATE_COLS_PER_SEC else COLS_PER_SEC
         val seatAisle = aisleColAt(layout, p.row.toFloat(), p.aisleRight)
-        var aisleMs = abs(startRow - p.row) / rowSpeed * 1000f
-        var stepMs = abs(p.col - seatAisle) / colSpeed * 1000f
+        val (points, steps) = wayTo(layout, p.row, p.aisleRight, p.fromFront, p.lane, BACK_ENTRY_ROWS)
+        val route = WalkRoute.of(points, steps, fromEnd = true)
+        val (rowPoints, rowSteps) = alongRow(p.row, points.last().col, p.col.toFloat(), seatAisle)
+        val along = WalkRoute.of(rowPoints, rowSteps, fromEnd = false)
+        var aisleMs = (route.end - route.start) / (if (p.latecomer) LATE_STEPS_PER_SEC else STEPS_PER_SEC) * 1000f
+        var stepMs = (along.end - along.start) / (if (p.latecomer) LATE_ROW_STEPS_PER_SEC else ROW_STEPS_PER_SEC) * 1000f
         if (!p.latecomer) {
             // A huge hall: hurry, so the doors walk still finishes in time (always against the longest pause).
             val room = DOORS_DONE_MS - DOORS_FIRST_MS - SIT_MS - PAUSE_MAX_MS - 1f
@@ -539,7 +604,7 @@ object CrowdRules {
                 stepMs *= k
             }
         }
-        return WalkTimes(startRow, aisleMs, pauseMs, stepMs, seatAisle)
+        return WalkTimes(route, along, aisleMs, pauseMs, stepMs, seatAisle)
     }
 
     /** Working pose for one person before the neighbours and idle motion are added. */
@@ -557,76 +622,166 @@ object CrowdRules {
         var stepRow: Int = -1,
         var stepAisle: Float = 0f,
         var stepSeat: Float = 0f,
+        var heading: Float = 0f,
+        var stride: PatronStride? = null,
+        var act: PatronAct = PatronAct.None,
     )
 
     private fun seated(p: Patron): Work = Work(p.row.toFloat(), p.col.toFloat())
 
     private fun hidden(p: Patron): Work = Work(p.row.toFloat(), p.col.toFloat(), visible = 0f, seated = false)
 
-    /** A small bob per step, [STEPS_PER_SEC] steps a second. */
-    private fun gait(ms: Float): Float = 0.03f * abs(sin(PI.toFloat() * STEPS_PER_SEC * ms / 1000f))
+    /** 0..1 of the way for 0..1 of the time, easing in over the first [rise] and out over the last [fall] of it. */
+    private fun paced(u: Float, rise: Float, fall: Float): Float {
+        val x = clamp01(u)
+        val a = rise.coerceIn(0f, 0.45f)
+        val b = fall.coerceIn(0f, 0.45f)
+        val top = 1f / (1f - 0.5f * a - 0.5f * b)
+        return when {
+            a > 0f && x < a -> top * x * x / (2f * a)
+            b > 0f && x > 1f - b -> 1f - top * (1f - x) * (1f - x) / (2f * b)
+            else -> top * (x - 0.5f * a)
+        }
+    }
+
+    /** Standing with both feet on the floor, pointing at [heading]; [shuffle] 0..1: small steps on the spot. */
+    private fun standing(row: Float, col: Float, heading: Float, shuffle: Float = 0f, u: Float = 0f): PatronStride {
+        val h = heading * PI.toFloat() / 180f
+        fun foot(side: Float, up: Float) = PatronFoot(
+            row + sin(h) * side * WalkRoute.FOOT_APART / WalkRoute.ROW_SEATS, col + cos(h) * side * WalkRoute.FOOT_APART, up * 0.07f * shuffle, heading,
+        )
+        val wave = sin(2f * PI.toFloat() * 1.5f * u)
+        return PatronStride(foot(-1f, max(0f, wave)), foot(1f, max(0f, -wave)), 0.5f, 0f)
+    }
 
     /** How high a crouching latecomer walks, 0.65..0.75. */
     private fun crouchOf(p: Patron): Float = CROUCH_MIN + CROUCH_SPAN * hash01(p.id, 61)
 
     /**
-     * The walk in, [sinceArrive] ms after they came into view: down the aisle, a pause at the end of the row (looking
-     * along it for the seat, then turning in), side-stepping along the row, then sitting down with a settle.
-     * [crouch]: walk crouched (a latecomer in the dark); [torch]: with a phone torch pointed at the floor.
+     * The walk in, [sinceArrive] ms after they came into view: over the floor and the stairs to the end of their row, a
+     * pause there (looking along it for the seat, then turning in), edging along the row, then sitting down with a
+     * settle. [crouch]: bent low (a latecomer in the dark); [torch]: with a torch pointed at the floor.
      */
-    private fun walkIn(p: Patron, layout: CrowdLayout, sinceArrive: Float, crouch: Boolean, torch: Boolean = false): Work {
+    private fun walkIn(plan: CrowdPlan, p: Patron, layout: CrowdLayout, sinceArrive: Float, crouch: Boolean, torch: Boolean = false): Work {
         if (!(sinceArrive >= 0f)) return hidden(p)
-        val w = walkTimes(p, layout)
+        val w = plan.ways.into(layout, p) { walkTimes(p, layout) }
+        if (sinceArrive >= w.totalMs) return seated(p)
         val up = if (crouch) crouchOf(p) else 1f
-        val visible = if (p.fromFront) clamp01(sinceArrive / FADE_IN_MS) else 1f
         val t = sinceArrive
         val light = if (torch) 1f else 0f
+        val row = p.row.toFloat()
+        val aisleCol = w.along.at(w.along.start).col
         val dir = if (p.col >= w.seatAisleCol) 1f else -1f
+        val edging = dir * EDGING
         if (t < w.aisleMs) {
-            val u = t / max(1f, w.aisleMs)
-            val row = lerp(w.startRow, p.row.toFloat(), u)
+            val s = w.route.start + (w.route.end - w.route.start) * paced(t / max(1f, w.aisleMs), 0f, 450f / max(1f, w.aisleMs))
+            val at = w.route.at(s)
+            val trip = if (p.spills) trip(t - spillMs(p, w)) else 0f
+            // Eyes on the hall as they come in by the door, on the stairs after that, with a glance along the rows.
+            val glance = 0.35f * sin(t / 1000f * 1.3f + p.id * 2.1f)
             return Work(
-                row = row, col = aisleColAt(layout, row, p.aisleRight), rise = up, bob = gait(t),
-                torch = light, visible = visible, seated = false,
+                row = at.row, col = at.col, rise = up, turn = glance * (1f - trip), torch = light, seated = false,
+                heading = at.heading, stride = w.route.stride(s, 0f, 1f, STEP_UP),
+                act = if (trip > 0f) PatronAct(trip = trip) else PatronAct.None,
             )
         }
+        val from = w.route.at(w.route.end).heading
         val t1 = t - w.aisleMs
         if (t1 < w.pauseMs) {
-            // Stopped in the aisle: look along the row for the seat, back, then turn in.
+            // Stopped at the row's end: look along it for the seat, back, then turn in.
             val u = t1 / max(1f, w.pauseMs)
-            val look = dir * 0.75f * hold(clamp01(u / 0.6f))
-            val turnIn = dir * 0.9f * smoothstep(0.75f, 1f, u)
+            val look = dir * 0.75f * hold(clamp01(u / 0.6f)) * (if (abs(from) > 90f) -1f else 1f)
+            val round = smoothstep(0.55f, 1f, u)
+            val heading = from + WalkRoute.turnTo(from, edging) * round
             return Work(
-                row = p.row.toFloat(), col = w.seatAisleCol, rise = up, turn = if (u < 0.6f) look else turnIn,
-                torch = light, visible = visible, seated = false,
+                row = row, col = aisleCol, rise = up, turn = if (u < 0.6f) look else 0f, torch = light, seated = false,
+                heading = heading,
+                stride = if (t1 < SETTLE_MS) w.route.stride(w.route.end, t1 / SETTLE_MS, 1f - t1 / SETTLE_MS, STEP_UP)
+                else standing(row, aisleCol, heading, shuffle = hold(clamp01((u - 0.55f) / 0.45f)), u = u),
             )
         }
         val t2 = t1 - w.pauseMs
         if (t2 < w.stepMs) {
             val u = t2 / max(1f, w.stepMs)
+            val s = w.along.start + (w.along.end - w.along.start) * paced(u, 200f / max(1f, w.stepMs), 200f / max(1f, w.stepMs))
             return Work(
-                row = p.row.toFloat(), col = lerp(w.seatAisleCol, p.col.toFloat(), u), rise = up, turn = 0.9f * dir,
-                bob = gait(t2), torch = light, visible = visible, seated = false,
-                stepRow = p.row, stepAisle = w.seatAisleCol, stepSeat = p.col.toFloat(),
+                row = row, col = w.along.at(s).col, rise = up, turn = 0.35f * dir, torch = light, seated = false,
+                stepRow = p.row, stepAisle = aisleCol, stepSeat = p.col.toFloat(),
+                heading = edging, stride = w.along.stride(s, 0f, 0.4f, ROW_STEP_UP),
             )
         }
         val t3 = t2 - w.stepMs
         if (t3 < SIT_MS) {
-            // Down over the first 80%, then a small settle into the seat; the turn eases back to the screen.
+            // Round to the screen, down over the first 80% leaning forward, then a small settle into the seat.
             val u = t3 / SIT_MS
             val down = smoothstep(0f, 0.8f, u)
             val settle = if (u > 0.7f) -0.02f * sin(PI.toFloat() * (u - 0.7f) / 0.3f) else 0f
+            val heading = edging * (1f - smoothstep(0f, 0.5f, u))
             return Work(
-                row = p.row.toFloat(), col = p.col.toFloat(), rise = up * (1f - down), turn = 0.9f * dir * (1f - down),
-                bob = settle, torch = light * (1f - smoothstep(0f, 0.6f, u)), visible = visible, seated = false,
+                row = row, col = p.col.toFloat(), rise = up * (1f - down), turn = 0.3f * dir * (1f - down), bob = settle,
+                torch = light * (1f - smoothstep(0f, 0.6f, u)), seated = false, heading = heading,
+                stride = standing(row, p.col.toFloat(), heading),
+                act = PatronAct(bow = sin(PI.toFloat() * smoothstep(0.05f, 0.95f, u)), hatOff = if (crouch && doffs(p)) smoothstep(0.1f, 0.9f, u) else 0f),
             )
         }
         return seated(p)
     }
 
+    /** Edging along a row: half turned from the screen, in degrees. */
+    private const val EDGING = 58f
+
+    // ---- the one who misses a stair ----
+
+    /** Where on the stairs it happens, in rows: clear of the seats and of whoever is nearer you. */
+    private const val SPILL_ROW = 1.5f
+
+    /** The step of [p]'s way in at which it happens, or null: they do not come by there, or have nearly arrived. */
+    private fun spillStep(p: Patron, route: WalkRoute): Float? {
+        // The last point of the way is the end of their row; the stairs before it count [WalkRoute.STEPS_PER_ROW].
+        val step = route.end - abs(p.row - SPILL_ROW) * WalkRoute.STEPS_PER_ROW
+        val comesBy = if (p.fromFront) p.row > SPILL_ROW else p.row < SPILL_ROW
+        return step.takeIf { comesBy && route.end - step >= 2f && step - route.start >= 2f }
+    }
+
+    /** When it happens, ms into their walk in. */
+    private fun spillMs(p: Patron, w: WalkTimes): Float {
+        val steps = w.route.end - w.route.start
+        val at = (spillStep(p, w.route) ?: return 0f) - w.route.start
+        // The even stretch of [paced] (the slowing comes after it).
+        val fall = (450f / max(1f, w.aisleMs)).coerceIn(0f, 0.45f)
+        return clamp01(at / max(0.01f, steps) * (1f - 0.5f * fall)) * w.aisleMs
+    }
+
+    /** 0..1 pitched forward, [ms] after the missed stair: at once, then slowly up again. */
+    private fun trip(ms: Float): Float = smoothstep(0f, 170f, ms) * (1f - smoothstep(330f, 1_250f, ms))
+
+    /** The popcorn on the stairs, from the moment it leaves the tub; it stays there. */
+    private fun spill(plan: CrowdPlan, layout: CrowdLayout, phase: CrowdPhase, t: Float): CrowdSpill? {
+        val p = plan.patrons.firstOrNull { it.spills } ?: return null
+        val w = plan.ways.into(layout, p) { walkTimes(p, layout) }
+        val age = if (phase == CrowdPhase.Doors) t - p.arriveMs - spillMs(p, w) - 90f else SPILLED_LONG_AGO_MS
+        if (age < 0f) return null
+        val at = w.route.at((spillStep(p, w.route) ?: return null) + 0.7f)
+        return CrowdSpill(at.row, at.col, age / 1000f)
+    }
+
+    private const val SPILLED_LONG_AGO_MS = 60_000f
+
+    // ---- hats ----
+
+    /** Most take their hat off for the film; never the one in front of you. */
+    private fun doffs(p: Patron): Boolean = p.shape == PatronShape.Hat && !p.tall && hash01(p.id, 83) < 0.7f
+
+    /** 0 on the head .. 1 on the knee: off one by one as the lights go down, back on as they come up. */
+    private fun hatOff(p: Patron, lights: Float): Float {
+        if (!doffs(p)) return 0f
+        val at = 0.35f + 0.5f * hash01(p.id, 85)
+        return 1f - smoothstep(at - 0.3f, at, lights)
+    }
+
     // ---- the walk out ----
 
-    private class Leave(
+    internal class Leave(
         val stand: Float,
         val side: Float,
         val stepMs: Float,
@@ -634,16 +789,20 @@ object CrowdRules {
         val front: Boolean,
         val right: Boolean,
         val aisleCol: Float,
-        val exitRow: Float,
+        /** Along the row to the stairs ([corner] steps in) and out. */
+        val route: WalkRoute,
+        val corner: Float,
     )
 
     /**
      * Everyone's way out in the closing (stayers have none), keyed by index in the plan. They stand once the lights
      * start coming up; along a row they queue behind whoever is nearer the aisle (0.3 s apart). Front rows mostly
-     * leave by the side door by the screen, and anyone whose door would not get them out by the linger's end takes the
+     * leave by the door in the side wall by the screen, and anyone whose door would not get them out by the linger's end takes the
      * other one. A walk that would still not be out in time is quickened just enough (at most 2x).
      */
-    private fun closingSchedule(plan: CrowdPlan, layout: CrowdLayout): Map<Int, Leave> {
+    private fun closingSchedule(plan: CrowdPlan, layout: CrowdLayout): Map<Int, Leave> = plan.ways.out(layout) { planClosing(plan, layout) }
+
+    private fun planClosing(plan: CrowdPlan, layout: CrowdLayout): Map<Int, Leave> {
         val lastRow = lastRowOf(layout)
         val deadline = (AuditoriumRules.CLOSE_FADE_START + CLOSING_LINGER_MS - 200L).toFloat()
         val lightsStart = AuditoriumRules.CLOSE_LIGHTS_START.toFloat()
@@ -663,19 +822,33 @@ object CrowdRules {
         for (queue in queues.values) {
             queue.sortBy { it.dist }
             var prevSide = -1f
-            for (q in queue) {
+            for ((k, q) in queue.withIndex()) {
                 val p = plan.patrons[q.index]
+                val lane = if (k % 2 == 1) HallPlan.LANE else 0f
                 var side = max(q.own + STAND_MS, if (prevSide < 0f) 0f else prevSide + 300f)
                 prevSide = side
                 val frontChance = 0.15f + 0.6f * (1f - p.row / max(1f, lastRow.toFloat()))
                 var front = hash01(p.id, 11) < frontChance
-                val stepAt = q.dist / LEAVE_COLS_PER_SEC * 1000f
-                fun aisleTo(f: Boolean) = abs((if (f) FRONT_ENTRY_ROW else lastRow + BACK_EXIT_ROWS) - p.row) / LEAVE_ROWS_PER_SEC * 1000f
+                fun routeOf(f: Boolean): Pair<WalkRoute, Float> {
+                    val (way, waySteps) = wayTo(layout, p.row, q.right, f, lane, BACK_EXIT_ROWS)
+                    val corner = way.last()
+                    val (row, rowSteps) = alongRow(p.row, p.col.toFloat(), corner.col, q.aisle)
+                    val route = WalkRoute.of(row + way.asReversed().drop(1), rowSteps + waySteps.asReversed(), fromEnd = false)
+                    return route to max(1f, ceil(rowSteps[0] - 0.35f))
+                }
+                var (route, turnAt) = routeOf(front)
+                val stepAt = turnAt / LEAVE_ROW_STEPS_PER_SEC * 1000f
+                fun aisleTo(r: WalkRoute) = (r.end - turnAt) / LEAVE_STEPS_PER_SEC * 1000f
                 // Their door would not get them out in time but the other one would: they take the other one.
-                if (side + stepAt + aisleTo(front) > deadline && side + stepAt + aisleTo(!front) <= deadline) front = !front
-                val exitRow = if (front) FRONT_ENTRY_ROW else lastRow + BACK_EXIT_ROWS
+                if (side + stepAt + aisleTo(route) > deadline) {
+                    val other = routeOf(!front).first
+                    if (side + stepAt + aisleTo(other) <= deadline) {
+                        front = !front
+                        route = other
+                    }
+                }
                 var stepMs = stepAt
-                var aisleMs = aisleTo(front)
+                var aisleMs = aisleTo(route)
                 val need = stepMs + aisleMs
                 if (side + need > deadline) {
                     if (deadline - side < need * 0.5f) side = max(lightsStart + STAND_MS, deadline - need * 0.5f)
@@ -684,7 +857,7 @@ object CrowdRules {
                     aisleMs *= k
                 }
                 val stand = min(q.own, side - STAND_MS)
-                out[q.index] = Leave(stand, side, stepMs, aisleMs, front, q.right, q.aisle, exitRow)
+                out[q.index] = Leave(stand, side, stepMs, aisleMs, front, q.right, q.aisle, route, turnAt)
             }
         }
         return out
@@ -692,28 +865,140 @@ object CrowdRules {
 
     private fun walkOut(p: Patron, layout: CrowdLayout, leave: Leave, t: Float): Work {
         if (t < leave.stand) return seated(p)
+        val row = p.row.toFloat()
+        val col = p.col.toFloat()
         val dir = if (leave.aisleCol >= p.col) 1f else -1f
+        val edging = dir * EDGING
+        // Round to the aisle as their turn comes, on their feet or still getting up.
+        val round = smoothstep(leave.side - 480f, leave.side, t)
         if (t < leave.stand + STAND_MS) {
             val u = (t - leave.stand) / STAND_MS
-            return Work(p.row.toFloat(), p.col.toFloat(), rise = easeOut(u), bob = 0.035f * sin(PI.toFloat() * u), seated = false)
-        }
-        if (t < leave.side) return Work(p.row.toFloat(), p.col.toFloat(), rise = 1f, turn = 0.3f * dir, seated = false)
-        val t2 = t - leave.side
-        if (t2 < leave.stepMs) {
-            val u = t2 / max(1f, leave.stepMs)
             return Work(
-                row = p.row.toFloat(), col = lerp(p.col.toFloat(), leave.aisleCol, u), rise = 1f, turn = 0.9f * dir,
-                bob = gait(t2), seated = false, stepRow = p.row, stepAisle = leave.aisleCol, stepSeat = p.col.toFloat(),
+                row, col, rise = easeOut(u), seated = false, heading = edging * round, stride = standing(row, col, edging * round),
+                act = PatronAct(bow = sin(PI.toFloat() * clamp01(u * 1.15f))),
+            )
+        }
+        if (t < leave.side) {
+            // Up and waiting for the row to clear: a good stretch first, for some of them.
+            val waited = t - leave.stand - STAND_MS
+            val wait = leave.side - leave.stand - STAND_MS
+            val stretch = if (wait > 1_300f && hash01(p.id, 89) < 0.45f) hold(clamp01(waited / (wait - 350f))) else 0f
+            return Work(
+                row, col, rise = 1f, turn = 0.5f * dir * (1f - round) * (1f - stretch), seated = false, heading = edging * round,
+                stride = standing(row, col, edging * round), act = PatronAct(stretch = stretch),
+            )
+        }
+        val t2 = t - leave.side
+        val route = leave.route
+        if (t2 < leave.stepMs) {
+            val s = leave.corner * paced(t2 / max(1f, leave.stepMs), 250f / max(1f, leave.stepMs), 0f)
+            val at = route.at(s)
+            // Half turned from the screen along the row, then round onto the stairs with the way they go.
+            val own = smoothstep(leave.corner - 1.4f, leave.corner - 0.2f, s)
+            return Work(
+                row = at.row, col = at.col, rise = 1f, turn = 0.35f * dir * (1f - own), seated = false,
+                stepRow = p.row, stepAisle = leave.aisleCol, stepSeat = col,
+                heading = edging + WalkRoute.turnTo(edging, at.heading) * own, stride = route.stride(s, 0f, 0.4f + 0.6f * own, ROW_STEP_UP),
             )
         }
         val t3 = t2 - leave.stepMs
         if (t3 < leave.aisleMs) {
-            val u = t3 / max(1f, leave.aisleMs)
-            val row = lerp(p.row.toFloat(), leave.exitRow, u)
-            val visible = if (leave.front) clamp01((leave.aisleMs - t3) / FADE_IN_MS) else 1f
-            return Work(row, aisleColAt(layout, row, leave.right), rise = 1f, bob = gait(t2), visible = visible, seated = false)
+            val s = leave.corner + (route.end - leave.corner) * clamp01(t3 / max(1f, leave.aisleMs))
+            val at = route.at(s)
+            val glance = 0.3f * sin(t / 1000f * 1.1f + p.id * 1.7f)
+            return Work(at.row, at.col, rise = 1f, turn = glance, seated = false, heading = at.heading, stride = route.stride(s, 0f, 1f, STEP_UP))
         }
-        return Work(leave.exitRow, aisleColAt(layout, leave.exitRow, leave.right), rise = 1f, visible = 0f, seated = false)
+        val gone = route.at(route.end)
+        return Work(gone.row, gone.col, rise = 1f, visible = 0f, seated = false)
+    }
+
+    // ---- the doors by the screen, and the usher ----
+
+    /** 0..1 how far a door stands open: through the doors, for a latecomer in the dark, and again at the end. */
+    private fun doorAt(plan: CrowdPlan, right: Boolean, phase: CrowdPhase, t: Float): Float = when (phase) {
+        CrowdPhase.Doors -> 1f
+        // The usher goes out by the right one and closes it behind them.
+        CrowdPhase.Opening -> if (right) 1f - smoothstep(2_500f, 3_100f, t) else 1f - smoothstep(700f, 1_350f, t)
+        CrowdPhase.Preshow -> {
+            var open = 0f
+            for (p in plan.patrons) {
+                if (!p.latecomer || !p.fromFront || p.aisleRight != right) continue
+                val since = t - p.arriveMs
+                if (since < -700f || since > 4_200f) continue
+                open = max(open, 0.8f * smoothstep(-650f, 0f, since) * (1f - smoothstep(2_700f, 3_900f, since)))
+            }
+            open
+        }
+        CrowdPhase.Glide -> 0f
+        CrowdPhase.Closing -> {
+            val at = AuditoriumRules.CLOSE_LIGHTS_START.toFloat() + if (right) 0f else 250f
+            smoothstep(at, at + 650f, t)
+        }
+    }
+
+    private const val USHER_ROW = -1.12f
+    private const val USHER_HEADING = 212f
+
+    /**
+     * The usher: by the right door while the hall fills, showing the way to whoever comes in there; out by it as the
+     * lights go down; back at their post when they come up. Null while they are not in the hall.
+     */
+    private fun usher(layout: CrowdLayout, phase: CrowdPhase, t: Float, time: Float, poses: List<PatronPose>, patrons: List<Patron>): PatronPose? {
+        if (layout.rows.isEmpty()) return null
+        val aisle = aisleColAt(layout, 0f, true)
+        val post = WalkPoint(USHER_ROW, aisle - 0.05f, -0.05f)
+        val way = listOf(post, WalkPoint(DOOR_ROW, aisle + 0.9f, 0.9f), inPassage(layout, true))
+        val counts = listOf(3f, WalkRoute.stepsBetween(way[1], way[2], FLOOR_STEP))
+        fun pose(row: Float, col: Float, heading: Float, stride: PatronStride, turn: Float = 0f, act: PatronAct = PatronAct.None, bob: Float = 0f) =
+            PatronPose(row, col, 1f, turn, 0f, bob, 0f, 0f, 1f, 0f, heading, stride, act)
+        fun atPost(): PatronPose {
+            var point = 0f
+            var near = 0f
+            patrons.forEachIndexed { i, p ->
+                val q = poses[i]
+                if (!p.aisleRight || q.visible <= 0f || q.rise < 0.5f || q.row > 1f) return@forEachIndexed
+                val d = 1f - smoothstep(0.5f, 1.3f, abs(q.row + 0.1f))
+                near = max(near, d)
+                if (p.fromFront && phase == CrowdPhase.Doors) point = max(point, d)
+            }
+            return pose(
+                post.row, post.col, USHER_HEADING, standing(post.row, post.col, USHER_HEADING),
+                turn = 0.3f * sin(time * 0.5f) * (1f - near) - 0.45f * near, act = PatronAct(point = point),
+                // A nod to whoever goes by.
+                bob = -0.05f * near * (0.5f + 0.5f * sin(time * 3f)),
+            )
+        }
+        return when (phase) {
+            CrowdPhase.Doors -> atPost()
+            CrowdPhase.Opening -> {
+                val route = WalkRoute.of(way, counts, fromEnd = false)
+                val u = (t - 600f) / 2_000f
+                if (u >= 1f) return null
+                if (u <= 0f) return atPost()
+                val s = route.end * paced(u, 0.15f, 0f)
+                val at = route.at(s)
+                val round = smoothstep(0f, 1.2f, s)
+                val heading = USHER_HEADING + WalkRoute.turnTo(USHER_HEADING, at.heading) * round
+                pose(at.row, at.col, heading, route.stride(s, 0f, 1f, 0.12f))
+            }
+            CrowdPhase.Closing -> {
+                val route = WalkRoute.of(way.asReversed(), counts.asReversed(), fromEnd = true)
+                val start = AuditoriumRules.CLOSE_LIGHTS_START + 350f
+                val u = (t - start) / 2_000f
+                if (u <= 0f) return null
+                if (u >= 1.2f) return atPost()
+                if (u >= 1f) {
+                    val k = (u - 1f) / 0.2f
+                    val from = route.at(route.end).heading
+                    val heading = from + WalkRoute.turnTo(from, USHER_HEADING) * k
+                    return pose(post.row, post.col, heading, standing(post.row, post.col, heading))
+                }
+                val s = route.start + (route.end - route.start) * paced(u, 0f, 0.2f)
+                val at = route.at(s)
+                pose(at.row, at.col, at.heading, route.stride(s, 0f, 1f, 0.12f))
+            }
+            CrowdPhase.Preshow, CrowdPhase.Glide -> null
+        }
     }
 
     // ---- frames ----
@@ -736,11 +1021,11 @@ object CrowdRules {
                 CrowdPhase.Doors -> when {
                     p.latecomer -> hidden(p)
                     p.arriveMs <= 0L -> seated(p)
-                    else -> walkIn(p, layout, (t - p.arriveMs).toFloat(), crouch = false)
+                    else -> walkIn(plan, p, layout, (t - p.arriveMs).toFloat(), crouch = false)
                 }
                 CrowdPhase.Opening -> if (p.latecomer) hidden(p) else seated(p)
                 CrowdPhase.Preshow ->
-                    if (p.latecomer) walkIn(p, layout, (t - p.arriveMs).toFloat(), crouch = true, torch = i in torches) else seated(p)
+                    if (p.latecomer) walkIn(plan, p, layout, (t - p.arriveMs).toFloat(), crouch = true, torch = i in torches) else seated(p)
                 // A latecomer is in their seat for the glide if they came in before the pre-show ended (one still
                 // walking then is sat down too: it is dark and the camera is gliding).
                 CrowdPhase.Glide -> if (!p.latecomer || moment.preshowPlayedMs.coerceAtLeast(0L) >= p.arriveMs) seated(p) else hidden(p)
@@ -782,8 +1067,10 @@ object CrowdRules {
         val straggler = patrons.firstOrNull { it.prop == PatronProp.Phone && !it.latecomer }?.id
         val closingT = t.toFloat()
 
+        val spilled = spill(plan, layout, phase, t.toFloat())
         val poses = patrons.mapIndexed { i, p ->
             val w = work[i]
+            var act = w.act
             var turn = w.turn
             var lean = w.lean
             var bob = w.bob
@@ -804,10 +1091,26 @@ object CrowdRules {
                     if (abs(l) > abs(lean)) lean = l
                     turn += toward * 0.3f * env
                 }
-                if (p.prop == PatronProp.Popcorn) bob += popcorn(p.id, time)
+                if (p.prop == PatronProp.Popcorn || p.prop == PatronProp.Drink) {
+                    val bite = popcorn(p.id, time, if (p.prop == PatronProp.Drink) 1.6f else 1f)
+                    bob += 0.02f * bite
+                    act = act.copy(bite = bite)
+                }
+                // Heads turn when the popcorn goes.
+                if (spilled != null && spilled.ageSec < 3f && abs(p.row - spilled.row) <= 1.6f) {
+                    val toward = if (spilled.col >= p.col) 1f else -1f
+                    val late = 0.1f + 0.35f * hash01(p.id, 91)
+                    val look = smoothstep(late, late + 0.4f, spilled.ageSec) * (1f - smoothstep(1.7f + late, 2.5f + late, spilled.ageSec))
+                    turn += (toward * 0.85f - turn) * look
+                }
+                val doffed = if (p.latecomer && phase == CrowdPhase.Preshow && doffs(p)) 1f else hatOff(p, lights)
+                if (doffed > 0f) act = act.copy(hatOff = doffed)
                 if (p.prop == PatronProp.Phone && phase != CrowdPhase.Preshow && phase != CrowdPhase.Glide) {
                     phone = phoneLevel(p.id, lights, p.id == straggler)
                 }
+            } else if (phase == CrowdPhase.Closing) {
+                val doffed = hatOff(p, lights)
+                if (doffed > 0f) act = act.copy(hatOff = doffed)
             }
             val slouch = if (!p.tall) 0f else if (moment.videoOnScreen) 1f else when (phase) {
                 CrowdPhase.Doors -> 0f
@@ -832,18 +1135,27 @@ object CrowdRules {
                 torch = clamp01(w.torch),
                 visible = clamp01(w.visible),
                 slouch = clamp01(slouch),
+                heading = w.heading,
+                stride = w.stride,
+                act = act,
             ).let { pose -> // fork:auditorium reactions
                 val partnerCol = p.partner?.let { indexOfId[it] }?.let { patrons[it] }?.takeIf { it.row == p.row }?.col
                 CrowdReactions.alter(p, pose, moment.reaction, w.seated && w.visible > 0f, partnerCol, time)
             }
         }
-        return CrowdFrame(poses)
+        return CrowdFrame(
+            poses = poses,
+            doorLeft = clamp01(doorAt(plan, false, phase, t.toFloat())),
+            doorRight = clamp01(doorAt(plan, true, phase, t.toFloat())),
+            usher = usher(layout, phase, t.toFloat(), time, poses, patrons),
+            spill = spilled,
+        )
     }
 
     /**
      * The plan indices of latecomers whose group uses a phone torch (about half of the groups). The plan keeps no
      * group id, so a group is found again as the latecomers in the same row, by the same aisle and door, arriving
-     * within 2.5 s of each other (a group's members come in 0.4-1 s apart); the group's first arrival decides.
+     * within 2.5 s of each other (a group's members come in under a second or so apart); the group's first arrival decides.
      */
     private fun torchGroups(patrons: List<Patron>): Set<Int> {
         val late = patrons.indices.filter { patrons[it].latecomer }
@@ -898,18 +1210,17 @@ object CrowdRules {
         return hold(u)
     }
 
-    /** A popcorn eater's small bob now and then. */
-    private fun popcorn(id: Int, timeSec: Float): Float {
+    /** 0..1 a hand to the mouth now and then, for popcorn or ([slow]) a drink. */
+    private fun popcorn(id: Int, timeSec: Float, slow: Float): Float {
         val period = 4f + 2f * hash01(id, 51)
         val x = timeSec + hash01(id, 52) * period
         val cycle = floor(x / period)
         val c = cycle.toInt()
         if (hash01(id * 3 + 2, c) > 0.5f) return 0f
-        val start = (period - 1f) * hash01(id + 17, c)
-        val u = (x - cycle * period - start) / 1f
+        val start = (period - 1.1f * slow) * hash01(id + 17, c)
+        val u = (x - cycle * period - start) / (1.1f * slow)
         if (u <= 0f || u >= 1f) return 0f
-        val s = sin(PI.toFloat() * u)
-        return 0.02f * s * s
+        return smoothstep(0f, 0.4f, u) * (1f - smoothstep(0.6f, 1f, u))
     }
 
     /** Phones go dark one by one as the lights dim (thresholds 0.56..0.9); one straggler holds on to 0.12. */
@@ -1057,5 +1368,29 @@ object CrowdRules {
         h *= 0x297a2d39
         h = h xor (h ushr 15)
         return (h ushr 8).toFloat() / 16_777_216f
+    }
+}
+
+/** fork:auditorium walk - see [CrowdPlan.ways]. For one layout at a time (a new one starts over). */
+internal class CrowdWays {
+    private var layout: CrowdLayout? = null
+    private val into = HashMap<Int, CrowdRules.WalkTimes>()
+    private var out: Map<Int, CrowdRules.Leave>? = null
+
+    private fun on(now: CrowdLayout) {
+        if (layout === now) return
+        layout = now
+        into.clear()
+        out = null
+    }
+
+    fun into(layout: CrowdLayout, p: Patron, work: () -> CrowdRules.WalkTimes): CrowdRules.WalkTimes {
+        on(layout)
+        return into.getOrPut(p.id, work)
+    }
+
+    fun out(layout: CrowdLayout, work: () -> Map<Int, CrowdRules.Leave>): Map<Int, CrowdRules.Leave> {
+        on(layout)
+        return out ?: work().also { out = it }
     }
 }

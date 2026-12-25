@@ -106,6 +106,7 @@ object CrowdReactions {
                     lean = (pose.lean + side * 0.18f * amp * e).coerceIn(-1f, 1f),
                     rise = if (riser) max(pose.rise, 0.14f * amp * e) else pose.rise,
                     turn = pose.turn * (1f - 0.6f * e),
+                    act = if (hash01(p.id, salt + 8) < 0.4f) pose.act.copy(hands = e * amp) else pose.act,
                 )
             }
             CrowdReactionKind.Gasp -> {
@@ -154,6 +155,7 @@ object CrowdReactions {
                     bob = pose.bob + 0.014f * amp * e * clap,
                     rise = max(pose.rise, 0.95f * up),
                     turn = pose.turn * (1f - 0.7f * e),
+                    act = pose.act.copy(clap = e, clapOpen = clap, bite = pose.act.bite * (1f - e)),
                 )
             }
         }

@@ -267,27 +267,28 @@ internal object AuditoriumCrowdSpace {
 /**
  * fork:auditorium surround - the hall's seats as the crowd rules see them and where those seats are around you.
  *
- * [layoutFor] repeats AuditoriumHall's seat rows (`HallGeometry.buildSeats`: a row's seat width, stagger and aisles are
- * fractions of the hall's width, so the layout does not depend on the window's size). Keep the two in step: a mismatch
- * only moves the footsteps a little.
+ * The hall's own rows are [HallPlan]'s, as AuditoriumHall draws them. The Modern hall is no longer drawn; its rows stay
+ * for the rules' tests.
  */
 internal object CrowdSpaceRules {
     private const val W = 1920f
 
     private fun rowsFor(theme: AuditoriumTheme): Int = when (theme) {
-        AuditoriumTheme.Palace -> 5
+        AuditoriumTheme.Palace -> HallPlan.ROWS
         AuditoriumTheme.Modern -> 4
         AuditoriumTheme.DriveIn -> 0
     }
 
     /** Seat width of row [r] (of [rows]) as a fraction of the hall's width. */
     private fun seatWidth(theme: AuditoriumTheme, r: Int, rows: Int): Float {
+        if (theme == AuditoriumTheme.Palace) return HallPlan.seatW(r)
         val f = if (rows <= 1) 0f else r / (rows - 1f)
-        return (0.036f + 0.085f * f.pow(1.5f)) * (if (theme == AuditoriumTheme.Palace) 1f else 1.18f)
+        return (0.036f + 0.085f * f.pow(1.5f)) * 1.18f
     }
 
     /** The same rows as AuditoriumHall lays out for [theme] (empty at the drive-in). */
     fun layoutFor(theme: AuditoriumTheme): CrowdLayout {
+        if (theme == AuditoriumTheme.Palace) return HallPlan.layout()
         val rows = rowsFor(theme)
         val cx = W / 2f
         return CrowdLayout(

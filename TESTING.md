@@ -1370,6 +1370,17 @@ Settings > Pre-show > The Auditorium on, hall Modern big screen. New switches: A
 - [x] People walk in at a believable pace, and latecomers keep coming in (crouched, some with torches) through the trivia and trailers, not all at the start (2026-12-06)
 - [x] The tall person in front covers the bottom of the picture as the curtains open, then sinks out of the way before the trailers; latecomers with torches come in during the trailers; at a film's natural end everyone files out (a few stay for an after-credits film like a Marvel one) (2026-12-06)
 
+## The Auditorium: people with legs (Dec 25)
+
+Premiere on a popular film's page, with the audience on.
+
+- [ ] (must) As the hall fills, people walk down the stairs beside the seats and in by the two doors next to the screen; their feet do not slide, and nobody passes in front of the screen
+- [ ] (must) At the film's end everyone gets up, files along the rows and leaves by the stairs and the doors, and nobody passes in front of the screen
+- [ ] (must) It runs smoothly at 4K with a full hall, as they come in and as they leave
+- [ ] As the lights go down the usher in the pink hat goes out by the right door and closes it, and hats come off in the rows
+- [ ] During the trailers a latecomer opens a door by the screen, light falls on the floor, and it closes behind them
+- [ ] Choosing a seat still works from the front row to the back, and the hall looks right from each
+
 ## The Auditorium: the extras (Nov 29)
 
 Settings > Pre-show > The Auditorium: the new switches are all on by default.

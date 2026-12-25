@@ -3,19 +3,20 @@ package com.nuvio.app.features.auditorium
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import com.nuvio.app.features.home.fanart.FanartInk
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
@@ -24,17 +25,20 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /*
  * fork:auditorium crowd - the people, drawn flat (fork:premiere, the fan-art look).
  *
- * Every silhouette is a few procedural paths built once per shape (in units of one seat width) and drawn per person
- * with a translate, a scale and a rotation, so a full hall is a few hundred path draws a frame and no allocation
- * beyond small objects. A person is drawn twice: in the light of the screen, and once more in black a hair lower, which
- * leaves a thin lit edge along the top of their head and shoulders. No gradients and no glows.
+ * Everyone is a jointed figure ([CrowdBody], fork:auditorium walk) whose outlines are worked out for the moment and drawn
+ * twice: once in the light of the screen, and once more in their own dark tones a hair lower, which leaves a thin lit edge
+ * along the top of their head and shoulders. No gradients and no glows.
  *
  * Row by row from the screen to the camera with the seat backs, so each person is hidden by their own seat back and hides
- * the rows in front of them.
+ * the rows in front of them. On the stairs beside the seats nothing hides them, and they are seen down to their shoes.
+ *
+ * Nobody but the tall one in front of you ever comes in front of the screen: whoever stands up or passes where they would
+ * bends down until they do not ([CrowdDraw.ducked]).
  */
 
 /** One seat row in the hall's pixels: a seat's centre is at `cx + stagger + col * seatW`, the seat backs' top at [top]. */
@@ -47,22 +51,14 @@ internal class CrowdSpot {
     var seatW = 1f
 }
 
-// Figure-local units: one unit is the person's scale (about a seat width), y grows downward, and the origin is the
-// middle of their seat on the seat backs' top line.
-private const val K_SCALE = 0.95f
-private const val SHOULDER_Y = -0.22f
-private const val HIP_DROP = 0.78f
-private const val HEAD_ABOVE = -0.33f
-private const val HEAD_H = 0.42f
-private const val STAND_LIFT = 0.68f
-private const val FLOOR_Y = 1.2f
-private const val LEAN_DEG = 10f
+/** A figure's scale for a seat's width, and how far the floor is below the seat backs' tops in figure units. */
+internal const val K_SCALE = 0.95f
+internal const val FLOOR_UNITS = 1.45f
 private const val ROW_EPS = 0.02f
 private const val RIM_T = 0.034f
 
 /**
- * The hall's seat rows in pixels, the shape cache and the brushes, for one hall size and theme. Built once with the
- * hall's geometry.
+ * The hall's seat rows in pixels, for one hall size. Built once with the hall's geometry.
  */
 internal class CrowdGeometry(
     val rows: List<CrowdRowPx>,
@@ -76,7 +72,7 @@ internal class CrowdGeometry(
     val cx = w / 2f
     val last = rows.size - 1
     val maxSlot = 2 * max(last, 0) + 1
-    val shapes = CrowdShapes()
+    val body = CrowdBody()
     val layerPaint = Paint()
 
     /** The seats' slight curve (the sides of a row sit a little higher), exactly as the hall builds them. */
@@ -94,7 +90,8 @@ internal class CrowdGeometry(
 
     /**
      * Puts (row, col) of the seat grid into [out]. A fractional row blends the two rows' own grids; below row 0 the
-     * grid shrinks on toward the stage, past the last row it grows on behind the camera (and drops below the frame).
+     * people get smaller toward the stage but the columns run straight on (fork:auditorium walk: the stairs' line down to the
+     * floor stays clear of the screen), past the last row it grows on behind the camera (and drops below the frame).
      */
     fun place(row: Float, col: Float, out: CrowdSpot) {
         if (rows.isEmpty()) {
@@ -118,7 +115,7 @@ internal class CrowdGeometry(
                 val t = max(row, -3f)
                 seatW = a.seatW * (b.seatW / a.seatW).pow(t)
                 top = a.top + (b.top - a.top) * t * 0.85f
-                x = cx + a.stagger * (seatW / a.seatW) + col * seatW
+                x = cx + a.stagger + col * a.seatW
             }
             row >= last.toFloat() -> {
                 val a = rows[last]
@@ -144,302 +141,13 @@ internal class CrowdGeometry(
         out.y = top + curve(x, row)
         out.seatW = seatW
     }
-}
 
-// ---------------------------------------------------------------------------------------------------------------
-// Shapes: unit paths, built once per hall.
-// ---------------------------------------------------------------------------------------------------------------
-
-internal enum class HeadInk { Skin, Hair, Cloth, Accent }
-
-internal class HeadPart(val path: Path, val ink: HeadInk)
-
-/** A head and its hair or hat, centred on the skull. [outline] is every part joined (for the rim); [top] its top. */
-internal class HeadArt(val parts: List<HeadPart>, val outline: Path, val top: Float)
-
-private fun oval(cx: Float, cy: Float, rx: Float, ry: Float): Path =
-    Path().apply { addOval(Rect(cx - rx, cy - ry, cx + rx, cy + ry)) }
-
-private fun joined(paths: List<Path>): Path {
-    var acc = Path().apply { addPath(paths[0]) }
-    for (i in 1 until paths.size) {
-        val next = Path()
-        next.op(acc, paths[i], PathOperation.Union)
-        acc = next
-    }
-    return acc
-}
-
-/** The shared silhouettes. Heads are cached per [PatronShape]. */
-internal class CrowdShapes {
-    private val heads = HashMap<PatronShape, HeadArt>()
-
-    fun head(shape: PatronShape): HeadArt = heads.getOrPut(shape) { buildHead(shape) }
-
-    /** Shoulders and torso, origin on the shoulder line, 0.92 wide, down to the hips. */
-    val body: Path = Path().apply {
-        moveTo(-0.07f, -0.05f)
-        cubicTo(-0.14f, -0.045f, -0.28f, -0.035f, -0.36f, 0.015f)
-        cubicTo(-0.43f, 0.05f, -0.46f, 0.12f, -0.46f, 0.22f)
-        cubicTo(-0.46f, 0.45f, -0.42f, 0.65f, -0.40f, 0.80f)
-        lineTo(0.40f, 0.80f)
-        cubicTo(0.42f, 0.65f, 0.46f, 0.45f, 0.46f, 0.22f)
-        cubicTo(0.46f, 0.12f, 0.43f, 0.05f, 0.36f, 0.015f)
-        cubicTo(0.28f, -0.035f, 0.14f, -0.045f, 0.07f, -0.05f)
-        close()
-    }
-
-    /** The neck, on the shoulder line, up into the head. */
-    val neck: Path = Path().apply {
-        moveTo(-0.07f, 0.02f)
-        lineTo(-0.062f, -0.25f)
-        lineTo(0.062f, -0.25f)
-        lineTo(0.07f, 0.02f)
-        close()
-    }
-
-    /** One leg from the hip (0) to the floor (1), tapering, with a foot. */
-    val leg: Path = Path().apply {
-        moveTo(-0.095f, 0f)
-        lineTo(0.095f, 0f)
-        cubicTo(0.09f, 0.35f, 0.07f, 0.6f, 0.05f, 0.95f)
-        lineTo(-0.05f, 0.95f)
-        cubicTo(-0.07f, 0.6f, -0.09f, 0.35f, -0.095f, 0f)
-        close()
-        addOval(Rect(-0.06f, 0.915f, 0.075f, 1.0f))
-    }
-
-    /** A nose in profile at the head's right edge, for a head turned well to the right. */
-    val nose: Path = Path().apply {
-        moveTo(0.135f, -0.04f)
-        cubicTo(0.17f, -0.01f, 0.205f, 0.03f, 0.2f, 0.045f)
-        lineTo(0.145f, 0.07f)
-        close()
-    }
-
-    // Props, held on the right (mirrored for the left), on the shoulder line's coordinates.
-    val tub: Path = Path().apply {
-        moveTo(0.36f, -0.13f)
-        lineTo(0.60f, -0.13f)
-        lineTo(0.575f, 0.09f)
-        lineTo(0.385f, 0.09f)
-        close()
-    }
-    val corn: Path = joined(
-        listOf(
-            oval(0.38f, -0.15f, 0.042f, 0.036f), oval(0.43f, -0.175f, 0.044f, 0.04f), oval(0.48f, -0.185f, 0.045f, 0.04f),
-            oval(0.53f, -0.17f, 0.044f, 0.038f), oval(0.58f, -0.148f, 0.04f, 0.034f), oval(0.455f, -0.205f, 0.03f, 0.028f),
-        ),
-    )
-    val cup: Path = Path().apply {
-        moveTo(0.40f, -0.12f)
-        lineTo(0.53f, -0.12f)
-        lineTo(0.515f, 0.10f)
-        lineTo(0.415f, 0.10f)
-        close()
-    }
-    val lid: Path = joined(
-        listOf(
-            oval(0.465f, -0.122f, 0.072f, 0.02f),
-            Path().apply {
-                moveTo(0.462f, -0.125f)
-                lineTo(0.492f, -0.285f)
-                lineTo(0.51f, -0.282f)
-                lineTo(0.48f, -0.122f)
-                close()
-            },
-        ),
-    )
-
-    private fun shortHair(): Path = Path().apply {
-        moveTo(-0.166f, 0.10f)
-        cubicTo(-0.188f, -0.08f, -0.125f, -0.236f, 0f, -0.236f)
-        cubicTo(0.125f, -0.236f, 0.188f, -0.08f, 0.166f, 0.10f)
-        cubicTo(0.11f, 0.135f, 0.05f, 0.118f, 0f, 0.13f)
-        cubicTo(-0.05f, 0.118f, -0.11f, 0.135f, -0.166f, 0.10f)
-        close()
-    }
-
-    private fun sleekHair(): Path = Path().apply {
-        moveTo(-0.163f, 0.06f)
-        cubicTo(-0.18f, -0.09f, -0.12f, -0.228f, 0f, -0.228f)
-        cubicTo(0.12f, -0.228f, 0.18f, -0.09f, 0.163f, 0.06f)
-        cubicTo(0.10f, 0.12f, 0.04f, 0.12f, 0f, 0.12f)
-        cubicTo(-0.04f, 0.12f, -0.10f, 0.12f, -0.163f, 0.06f)
-        close()
-    }
-
-    private fun bumpy(cy: Float, r: Float, bumps: Int, depth: Float, sx: Float): Path = Path().apply {
-        val n = 96
-        for (j in 0 until n) {
-            val t = j / n.toFloat() * 2f * PI.toFloat()
-            val rr = r + depth * sin(bumps * t) + depth * 0.45f * sin((bumps * 2 - 1) * t + 1.3f)
-            val x = sin(t) * rr * sx
-            val y = cy - kotlin.math.cos(t) * rr
-            if (j == 0) moveTo(x, y) else lineTo(x, y)
-        }
-        close()
-    }
-
-    private fun buildHead(shape: PatronShape): HeadArt {
-        val skull = oval(0f, 0f, 0.16f, 0.21f)
-        val ears = joined(listOf(oval(-0.163f, 0.035f, 0.03f, 0.055f), oval(0.163f, 0.035f, 0.03f, 0.055f)))
-        val parts: List<HeadPart> = when (shape) {
-            PatronShape.Short -> listOf(
-                HeadPart(skull, HeadInk.Skin), HeadPart(ears, HeadInk.Skin), HeadPart(shortHair(), HeadInk.Hair),
-            )
-            PatronShape.Long -> listOf(
-                HeadPart(skull, HeadInk.Skin),
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.17f, 0.05f)
-                        cubicTo(-0.19f, -0.12f, -0.11f, -0.236f, 0f, -0.236f)
-                        cubicTo(0.11f, -0.236f, 0.19f, -0.12f, 0.17f, 0.05f)
-                        cubicTo(0.18f, 0.20f, 0.225f, 0.32f, 0.205f, 0.45f)
-                        cubicTo(0.12f, 0.49f, -0.12f, 0.49f, -0.205f, 0.45f)
-                        cubicTo(-0.225f, 0.32f, -0.18f, 0.20f, -0.17f, 0.05f)
-                        close()
-                    },
-                    HeadInk.Hair,
-                ),
-            )
-            PatronShape.Ponytail -> listOf(
-                HeadPart(skull, HeadInk.Skin), HeadPart(ears, HeadInk.Skin), HeadPart(sleekHair(), HeadInk.Hair),
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.032f, 0.02f)
-                        cubicTo(-0.075f, 0.12f, -0.065f, 0.28f, -0.012f, 0.41f)
-                        cubicTo(0.035f, 0.30f, 0.072f, 0.14f, 0.032f, 0.02f)
-                        close()
-                    },
-                    HeadInk.Hair,
-                ),
-                HeadPart(oval(0f, 0.035f, 0.034f, 0.019f), HeadInk.Accent),
-            )
-            PatronShape.Bun -> listOf(
-                HeadPart(skull, HeadInk.Skin), HeadPart(ears, HeadInk.Skin), HeadPart(sleekHair(), HeadInk.Hair),
-                HeadPart(oval(0f, -0.228f, 0.088f, 0.08f), HeadInk.Hair),
-                HeadPart(oval(0f, -0.162f, 0.05f, 0.015f), HeadInk.Accent),
-            )
-            PatronShape.Curly -> listOf(
-                HeadPart(skull, HeadInk.Skin), HeadPart(ears, HeadInk.Skin),
-                HeadPart(bumpy(cy = -0.03f, r = 0.21f, bumps = 9, depth = 0.017f, sx = 1.07f), HeadInk.Hair),
-            )
-            PatronShape.Bald -> listOf(
-                HeadPart(skull, HeadInk.Skin), HeadPart(ears, HeadInk.Skin),
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.162f, 0.0f)
-                        cubicTo(-0.10f, 0.05f, 0.10f, 0.05f, 0.162f, 0.0f)
-                        lineTo(0.15f, 0.10f)
-                        cubicTo(0.08f, 0.15f, -0.08f, 0.15f, -0.15f, 0.10f)
-                        close()
-                    },
-                    HeadInk.Hair,
-                ),
-            )
-            PatronShape.Beanie -> listOf(
-                HeadPart(skull, HeadInk.Skin), HeadPart(ears, HeadInk.Skin), HeadPart(shortHair(), HeadInk.Hair),
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.182f, 0.03f)
-                        cubicTo(-0.20f, -0.16f, -0.10f, -0.272f, 0f, -0.272f)
-                        cubicTo(0.10f, -0.272f, 0.20f, -0.16f, 0.182f, 0.03f)
-                        close()
-                    },
-                    HeadInk.Cloth,
-                ),
-                HeadPart(
-                    Path().apply { addRoundRect(RoundRect(-0.188f, -0.035f, 0.188f, 0.045f, 0.03f, 0.03f)) },
-                    HeadInk.Accent,
-                ),
-            )
-            PatronShape.Cap -> listOf(
-                HeadPart(skull, HeadInk.Skin), HeadPart(ears, HeadInk.Skin), HeadPart(shortHair(), HeadInk.Hair),
-                HeadPart(oval(0f, -0.012f, 0.205f, 0.026f), HeadInk.Accent),
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.176f, 0.0f)
-                        cubicTo(-0.19f, -0.17f, -0.10f, -0.246f, 0f, -0.246f)
-                        cubicTo(0.10f, -0.246f, 0.19f, -0.17f, 0.176f, 0.0f)
-                        cubicTo(0.10f, -0.02f, -0.10f, -0.02f, -0.176f, 0.0f)
-                        close()
-                    },
-                    HeadInk.Cloth,
-                ),
-                HeadPart(oval(0f, -0.244f, 0.022f, 0.014f), HeadInk.Accent),
-            )
-            PatronShape.Hood -> listOf(
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.24f, 0.36f)
-                        cubicTo(-0.275f, 0.10f, -0.25f, -0.285f, 0f, -0.292f)
-                        cubicTo(0.25f, -0.285f, 0.275f, 0.10f, 0.24f, 0.36f)
-                        cubicTo(0.12f, 0.40f, -0.12f, 0.40f, -0.24f, 0.36f)
-                        close()
-                    },
-                    HeadInk.Cloth,
-                ),
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.006f, -0.29f)
-                        lineTo(0.006f, -0.29f)
-                        lineTo(0.007f, 0.37f)
-                        lineTo(-0.007f, 0.37f)
-                        close()
-                    },
-                    HeadInk.Accent,
-                ),
-            )
-            PatronShape.Hat -> listOf(
-                HeadPart(skull, HeadInk.Skin), HeadPart(ears, HeadInk.Skin), HeadPart(shortHair(), HeadInk.Hair),
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.315f, -0.105f)
-                        cubicTo(-0.25f, -0.055f, 0.25f, -0.055f, 0.315f, -0.105f)
-                        cubicTo(0.30f, -0.02f, 0.15f, 0.0f, 0f, 0.0f)
-                        cubicTo(-0.15f, 0.0f, -0.30f, -0.02f, -0.315f, -0.105f)
-                        close()
-                    },
-                    HeadInk.Cloth,
-                ),
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.172f, -0.065f)
-                        cubicTo(-0.185f, -0.20f, -0.16f, -0.34f, -0.10f, -0.36f)
-                        cubicTo(-0.05f, -0.372f, -0.03f, -0.332f, 0f, -0.336f)
-                        cubicTo(0.03f, -0.332f, 0.05f, -0.372f, 0.10f, -0.36f)
-                        cubicTo(0.16f, -0.34f, 0.185f, -0.20f, 0.172f, -0.065f)
-                        cubicTo(0.10f, -0.05f, -0.10f, -0.05f, -0.172f, -0.065f)
-                        close()
-                    },
-                    HeadInk.Cloth,
-                ),
-                HeadPart(
-                    Path().apply {
-                        moveTo(-0.176f, -0.125f)
-                        cubicTo(-0.10f, -0.11f, 0.10f, -0.11f, 0.176f, -0.125f)
-                        lineTo(0.174f, -0.072f)
-                        cubicTo(0.10f, -0.058f, -0.10f, -0.058f, -0.174f, -0.072f)
-                        close()
-                    },
-                    HeadInk.Accent,
-                ),
-            )
-            PatronShape.Kid -> listOf(
-                HeadPart(oval(0f, 0f, 0.165f, 0.2f), HeadInk.Skin), HeadPart(ears, HeadInk.Skin),
-                HeadPart(
-                    joined(listOf(shortHair(), oval(-0.04f, -0.232f, 0.04f, 0.028f), oval(0.035f, -0.238f, 0.032f, 0.03f))),
-                    HeadInk.Hair,
-                ),
-            )
-        }
-        val outline = joined(parts.map { it.path })
-        return HeadArt(parts, outline, outline.getBounds().top)
-    }
+    /** How far below the seat backs' top line the floor is, where a seat is [seatW] wide. */
+    fun floorDrop(seatW: Float): Float = FLOOR_UNITS * K_SCALE * seatW
 }
 
 private val PhoneScreen = Color(0.84f, 0.91f, 1f)
+private val Corn = Color(0xFFFFE9B8)
 
 private fun pick(id: Int, salt: Int, n: Int): Int {
     var x = id * 0x2C1B3C6D + salt * 0x297A2D39
@@ -453,26 +161,38 @@ private fun pick(id: Int, salt: Int, n: Int): Int {
  * The hall's light for one frame, flat: what falls on people and seats, row by row darker toward you, in the colour of
  * the side of the picture that they sit at. `side` is -1 at the left wall, 0 in the middle, 1 at the right wall.
  */
-internal class CrowdLight(private val left: Color, private val all: Color, private val right: Color, val torch: Color) {
+internal class CrowdLight(
+    private val left: Color,
+    private val all: Color,
+    private val right: Color,
+    val torch: Color,
+    /** 0..1 the house lights: they fall on everything, not only the edges. */
+    house: Float = 0f,
+) {
+    private val falls = 0.13f - 0.045f * house
+    private val onFloor = 1f + 0.55f * house
+    /** On people's clothes. */
+    val onCloth: Float = 1f + 0.3f * house
+
     /** The thin lit top edge. */
     fun edge(row: Float, side: Float): Color = tone(0.62f, row, side)
     /** The seat backs. */
-    fun back(row: Float, side: Float): Color = tone(BACK, row, side)
-    /** A person's shoulders: a step over the seats, so that they stand off them. */
-    fun shoulders(row: Float, side: Float): Color = tone(SHOULDERS, row, side)
+    fun back(row: Float, side: Float): Color = tone(BACK * (0.6f + 0.4f * onCloth), row, side)
 
-    private fun tone(k: Float, row: Float, side: Float): Color {
+    /** The stairs and the floor by the screen: every second stair a step darker. */
+    fun floor(row: Float, side: Float, dark: Boolean): Color = tone((if (dark) 0.115f else 0.16f) * onFloor, row, side)
+
+    fun tone(k: Float, row: Float, side: Float): Color {
         val s = side.coerceIn(-1f, 1f)
         val to = if (s < 0f) left else right
         val t = abs(s)
-        val b = k * (1f - 0.13f * row.coerceIn(-1f, 5f))
+        val b = k * (1f - falls * row.coerceIn(-1f, 5f))
         fun mix(a: Float, c: Float) = ((a + (c - a) * t) * b).coerceIn(0f, 1f)
         return Color(mix(all.red, to.red), mix(all.green, to.green), mix(all.blue, to.blue))
     }
 
     private companion object {
         const val BACK = 0.19f
-        const val SHOULDERS = 0.31f
     }
 }
 
@@ -484,38 +204,24 @@ internal fun rowDepth(row: Float, camera: Float): Float = camera.pow(0.55f * row
 // ---------------------------------------------------------------------------------------------------------------
 
 /** One person placed for this frame, in the hall's pixels. */
-private class CrowdFig(
+internal class CrowdFig(
     val patron: Patron,
     val pose: PatronPose,
-    /** Painter's slot: -1 by the screen, 2r seated in row r (drawn before seat row r), 2r+1 walking behind it. */
+    /** Painter's slot: -1 by the screen, 2r seated in row r (drawn before seat row r), 2r+1 on the stairs behind it. */
     val slot: Int,
     val x: Float,
-    val y: Float,
+    /** The floor under them. */
+    val floor: Float,
     val k: Float,
-    val seatW: Float,
-    /** Upper body raised, in figure units (standing, and the tall one sitting up). */
-    val lift: Float,
-    /** Bob upward, in figure units. */
-    val bobUp: Float,
-    val legs: Boolean,
-    val headScale: Float,
     val alpha: Float,
-    /** Below this y the person is hidden by the seat backs in front of them (the after-light pass stops there). */
-    val clipY: Float,
-    val art: HeadArt,
-    /** 1 holds things on the right, -1 on the left. */
-    val side: Float,
-) {
-    val shoulderY: Float get() = SHOULDER_Y - lift - bobUp
-    val hipsY: Float get() = shoulderY + HIP_DROP
-    /** The head's centre, in world pixels (near enough: leaning ignored). */
-    val headX: Float get() = x + k * pose.turn.coerceIn(-1f, 1f) * 0.035f
-    val headY: Float get() = y + k * (shoulderY + HEAD_ABOVE)
-}
+    val body: BodyPose,
+    /** Coming or going through a door in a side wall: only what is in the doorway or already in the hall shows. */
+    val door: Path?,
+)
 
 /**
- * The crowd for one frame of the hall: the plan, the poses and where everyone lands. Cheap to build every frame (one
- * small object per person); the hall builds it inside its draw.
+ * The crowd for one frame of the hall: the plan, the poses and where everyone lands. Cheap to build every frame (a few
+ * small objects per person); the hall builds it inside its draw.
  */
 internal class CrowdDraw(
     val geometry: CrowdGeometry,
@@ -526,106 +232,203 @@ internal class CrowdDraw(
     val camera: Float = 1f,
     /** fork:auditorium seat - bands from this slot back are behind you, so not drawn (2 x your row). */
     val hideFromSlot: Int = Int.MAX_VALUE,
+    /** fork:auditorium walk - the stairs and the doors, or null (then nobody is cut off by a doorway). */
+    val aisles: AisleArt? = null,
 ) {
-    private val figs: List<CrowdFig> = buildFigs()
+    /** Everyone shown, by slot and then by row: from the screen to you. */
+    val figs: List<CrowdFig> = buildFigs()
 
     private fun buildFigs(): List<CrowdFig> {
         val g = geometry
-        val out = ArrayList<CrowdFig>(plan.patrons.size)
+        val out = ArrayList<CrowdFig>(plan.patrons.size + 1)
         if (g.rows.isEmpty()) return out
-        val spot = CrowdSpot()
-        val n = min(plan.patrons.size, frame.poses.size)
-        for (i in 0 until n) {
-            val patron = plan.patrons[i]
-            val pose = frame.poses[i]
-            val alpha = pose.visible.coerceIn(0f, 1f)
-            if (alpha <= 0.003f) continue
-            g.place(pose.row, pose.col, spot)
-            val kid = patron.shape == PatronShape.Kid
-            val rise = pose.rise.coerceIn(0f, 1f)
-            val k = spot.seatW * patron.size.coerceIn(0.6f, 1.5f) * K_SCALE * (if (kid) 0.74f else 1f)
-            var y = spot.y + if (kid) spot.seatW * 0.10f * (1f - rise) else 0f
-            val art = g.shapes.head(patron.shape)
-            val headScale = if (patron.tall) 1.15f else 1f
-            val bobUp = pose.bob * HEAD_H
-            var lift = rise * STAND_LIFT
-            fun headTop(liftNow: Float): Float = SHOULDER_Y - liftNow - bobUp + HEAD_ABOVE + art.top * headScale
-            if (patron.tall) {
-                // Sits up so their head covers the bottom of the screen; sinks below its edge as they slouch.
-                val s = g.screen
-                val want = s.bottom + (-0.075f + 0.11f * pose.slouch.coerceIn(0f, 1f)) * s.height
-                val natural = y + k * headTop(lift)
-                lift += ((natural - want) / k).coerceIn(-0.35f, 0.75f)
-            }
-            if (moment.videoOnScreen) {
-                // Nothing may be drawn over the video surface: anyone whose head would reach the screen sinks below it.
-                val s = g.screen
-                val top = y + k * headTop(lift)
-                val half = 0.5f * k * max(headScale, 1f)
-                val limit = s.bottom + 2f * g.px
-                if (spot.x + half > s.left && spot.x - half < s.right && top < limit) y += limit - top
-            }
-            val row = pose.row
-            val r = round(row)
-            val slot = when {
-                row < -ROW_EPS -> -1
-                row > g.last + ROW_EPS -> g.maxSlot
-                abs(row - r) <= ROW_EPS -> 2 * r.toInt().coerceIn(0, g.last)
-                else -> 2 * floor(row).toInt() + 1
-            }
-            if (slot >= hideFromSlot) continue // fork:auditorium seat
-            val clipY = when {
-                slot >= g.maxSlot -> g.h * 3f
-                slot % 2 == 0 -> g.topLine(slot / 2, spot.x)
-                else -> g.topLine((slot + 1) / 2, spot.x)
-            }
-            out += CrowdFig(
-                patron = patron,
-                pose = pose,
-                slot = slot,
-                x = spot.x,
-                y = y,
-                k = k,
-                seatW = spot.seatW,
-                lift = lift,
-                bobUp = bobUp,
-                legs = rise > 0.3f && slot % 2 != 0,
-                headScale = headScale,
-                alpha = alpha,
-                clipY = clipY,
-                art = art,
-                side = if (pick(patron.id, 7, 2) == 0) 1f else -1f,
-            )
+        // One of them, always the same one for a film, wears the one pink thing in the hall.
+        val scarf = plan.patrons.filter { it.shape in SCARVES && !it.tall && !it.latecomer && it.arriveMs > 0L }.minByOrNull { pick(it.id, 41, 10_000) }?.id
+        for (i in 0 until min(plan.patrons.size, frame.poses.size)) {
+            figure(plan.patrons[i], frame.poses[i], scarf)?.let(out::add)
         }
+        frame.usher?.let { figure(Usher, it, null)?.let(out::add) }
+        out.sortWith(compareBy({ it.slot }, { it.pose.row }))
         return out
+    }
+
+    private fun figure(patron: Patron, pose: PatronPose, scarf: Int?): CrowdFig? {
+        val g = geometry
+        val alpha = pose.visible.coerceIn(0f, 1f)
+        if (alpha <= 0.003f) return null
+        val row = pose.row
+        val r = round(row)
+        val slot = when {
+            row < -ROW_EPS -> -1
+            row > g.last + ROW_EPS -> g.maxSlot
+            abs(row - r) <= ROW_EPS -> 2 * r.toInt().coerceIn(0, g.last)
+            else -> 2 * floor(row).toInt() + 1
+        }
+        if (slot >= hideFromSlot) return null // fork:auditorium seat
+        val spot = CrowdSpot()
+        g.place(row, pose.col, spot)
+        val x = spot.x
+        val kid = patron.shape == PatronShape.Kid
+        // Heads differ more than heights do.
+        val k = spot.seatW * K_SCALE * (1f + (patron.size.coerceIn(0.6f, 1.5f) - 1f) * 0.45f) * (if (kid) 0.72f else 1f)
+        val floorY = spot.y + g.floorDrop(spot.seatW)
+        val baseSeat = spot.seatW * K_SCALE
+        // Sitting, the shoulders are 0.22 over the seat back (a child's a little under it).
+        val seatHip = (FLOOR_UNITS * baseSeat + (if (kid) 0.12f else 0.22f) * k) / k - 0.93f
+
+        // Off to the side of the hall they are seen at an angle: walking straight at the screen goes in toward its middle.
+        val seenAt = -SIDE_VIEW * ((x - g.cx) / (g.w * 0.42f)).coerceIn(-1.3f, 1.3f) * smooth((row + 0.7f) / 1.2f) * pose.rise.coerceIn(0f, 1f)
+
+        fun foot(f: PatronFoot): FootAt {
+            g.place(f.row, f.col, spot)
+            val z = (f.row - row) * WalkRoute.ROW_SEATS
+            val down = (spot.y + g.floorDrop(spot.seatW) - floorY) / k
+            return FootAt(x = (spot.x - x) / k, ground = z * TILT - down, z = z, lift = f.lift, heading = f.heading + seenAt)
+        }
+        val stride = pose.stride
+        var lift = 0f
+        var y = floorY
+        fun posed(duck: Float) = BodyPose(
+            shape = patron.shape,
+            outfit = outfitOf(patron),
+            build = 0.93f + 0.16f * patron.tone,
+            headScale = if (patron.tall) 1.15f else if (kid) 1.16f else 1f,
+            prop = patron.prop,
+            spilt = patron.spills && frame.spill != null,
+            scarf = patron.id == scarf,
+            side = if (pick(patron.id, 7, 2) == 0) 1f else -1f,
+            rise = pose.rise,
+            heading = pose.heading + seenAt,
+            turn = pose.turn,
+            lean = pose.lean,
+            bob = pose.bob,
+            torch = pose.torch,
+            lift = lift,
+            act = pose.act,
+            step = stride?.step ?: 0.5f,
+            effort = stride?.effort ?: 0f,
+            seatHip = seatHip,
+            left = stride?.let { foot(it.left) },
+            right = stride?.let { foot(it.right) },
+            duck = duck,
+            time = moment.timeSec,
+        )
+        var body = posed(0f)
+        fun headTopOf(duck: Float): Float {
+            val f = frameOf(body, duck)
+            return y - k * (f.head.y - f.head.z * TILT + headTop(patron.shape, pose.act.hatOff) * body.headScale)
+        }
+        if (patron.tall && pose.rise < 0.05f) {
+            // Sits up so their head covers the bottom of the screen; sinks below its edge as they slouch.
+            val s = g.screen
+            val want = s.bottom + (-0.075f + 0.11f * pose.slouch.coerceIn(0f, 1f)) * s.height
+            lift = ((headTopOf(0f) - want) / k).coerceIn(-0.35f, 0.75f)
+            body = posed(0f)
+            if (moment.videoOnScreen) y += max(0f, s.bottom + 2f * g.px - headTopOf(0f))
+        } else {
+            body = posed(ducked(x, k, ::headTopOf))
+        }
+        // Whoever is by the wall only shows through the doorway.
+        val door = aisles?.doorway(row, x)
+        return CrowdFig(patron, pose, slot, x, y, k, alpha, body, door)
+    }
+
+    /**
+     * 0..1 how far someone at [x] has to bend so that their head stays below the picture. They start before they get
+     * there: the edge they must keep under slopes up to either side of the screen.
+     */
+    private fun ducked(x: Float, k: Float, top: (Float) -> Float): Float {
+        val s = geometry.screen
+        val half = 0.55f * k
+        val off = max(0f, abs(x - s.center.x) - s.width / 2f - half)
+        val limit = s.bottom + 5f * geometry.px - 1.5f * off
+        if (top(0f) >= limit) return 0f
+        if (top(1f) <= limit) return 1f
+        var lo = 0f
+        var hi = 1f
+        repeat(7) {
+            val mid = (lo + hi) / 2f
+            if (top(mid) >= limit) hi = mid else lo = mid
+        }
+        return hi
     }
 
     /** Everyone and the seat backs, from the screen to the camera. [drawSeatRow] draws seat row r on top of its people. */
     fun draw(scope: DrawScope, light: CrowdLight, drawSeatRow: DrawScope.(Int) -> Unit) = with(scope) {
         val g = geometry
+        val spill = frame.spill
+        val spillSlot = if (spill == null) Int.MIN_VALUE else 2 * floor(spill.row).toInt() + 1
         guarded {
+            var next = 0
             for (s in -1..g.maxSlot) {
-                for (f in figs) {
-                    if (f.slot != s) continue
-                    val depth = rowDepth(f.pose.row, camera)
-                    scale(depth, depth, g.eye) {
-                        clipRect(left = -g.w, top = -g.h, right = 2f * g.w, bottom = f.clipY) {
-                            faded(f) {
-                                val side = (f.x - g.cx) / (g.w / 2f)
-                                val edge = light.edge(f.pose.row, side)
-                                val shoulders = light.shoulders(f.pose.row, side)
-                                val rim = max(1.2f, RIM_T * f.k)
-                                drawFigure(f, edge, edge, edge, lit = true)
-                                // The dark goes away from the screen as well as down: they are lit on the side it is at.
-                                translate(left = rim * 0.8f * (side * 3f).coerceIn(-1f, 1f), top = rim) { drawFigure(f, Color.Black, shoulders, edge, lit = false) }
-                            }
-                            drawPhone(f)
-                        }
-                        drawTorch(f, light.torch)
-                    }
-                }
+                if (s == spillSlot && spill != null && s < hideFromSlot) drawSpill(spill, light)
+                while (next < figs.size && figs[next].slot == s) drawFig(figs[next++], light)
                 if (s >= 0 && s % 2 == 0) drawSeatRow(this, s / 2)
             }
+        }
+    }
+
+    private fun DrawScope.drawFig(f: CrowdFig, light: CrowdLight) {
+        val g = geometry
+        val body = g.body
+        body.build(f.body)
+        val depth = rowDepth(f.pose.row, camera)
+        val floor = f.floor + clear(f, body)
+        scale(depth, depth, g.eye) {
+            val figure: DrawScope.() -> Unit = {
+                faded(f) {
+                    val side = (f.x - g.cx) / (g.w / 2f)
+                    val inks = FigInks(light, f, side)
+                    val rim = max(1.2f, RIM_T * f.k)
+                    withTransform({ translate(f.x, floor); scale(f.k, f.k, Offset.Zero) }) { drawPath(body.outline, inks.edge) }
+                    // The dark goes away from the screen as well as down: they are lit on the side it is at.
+                    withTransform({
+                        translate(f.x + rim * 0.8f * (side * 3f).coerceIn(-1f, 1f), floor + rim)
+                        scale(f.k, f.k, Offset.Zero)
+                    }) {
+                        for (i in 0 until body.count) body.part(i).let { drawPath(it.path, inks.of(it.ink)) }
+                    }
+                }
+                drawPhone(f)
+            }
+            if (f.door != null) {
+                clipPath(f.door) {
+                    figure()
+                    drawTorch(f, body, light.torch)
+                }
+            } else {
+                drawShadow(f, body)
+                figure()
+                drawTorch(f, body, light.torch)
+            }
+        }
+    }
+
+    /** The last word on the screen: a hand or a hat that would still come over its edge moves the whole figure down. */
+    private fun clear(f: CrowdFig, body: CrowdBody): Float {
+        if (f.patron.tall && !moment.videoOnScreen) return 0f
+        if (f.pose.rise < 0.02f && f.pose.act == PatronAct.None) return 0f
+        val s = geometry.screen
+        val b = body.bounds()
+        if (f.x + b.right * f.k < s.left || f.x + b.left * f.k > s.right) return 0f
+        return max(0f, s.bottom + 2f * geometry.px - (f.floor + b.top * f.k))
+    }
+
+    /** Their shadow on the stairs, thrown toward you by the screen (or the lit curtain) behind them. */
+    private fun DrawScope.drawShadow(f: CrowdFig, body: CrowdBody) {
+        val stairs = aisles ?: return
+        if (f.pose.stride == null || f.pose.rise < 0.5f) return
+        val g = geometry
+        val shear = (f.x - g.cx) / (g.w / 2f) * 0.5f
+        val m = Matrix()
+        // Figure units: up the body becomes down the stairs, leaning away from the screen's middle.
+        m.values[Matrix.ScaleX] = f.k
+        m.values[Matrix.SkewX] = -shear * f.k
+        m.values[Matrix.ScaleY] = -0.34f * f.k
+        m.values[Matrix.TranslateX] = f.x
+        m.values[Matrix.TranslateY] = f.floor
+        clipPath(stairs.floor) {
+            withTransform({ transform(m) }) { drawPath(body.outline, Color.Black, alpha = 0.55f * f.alpha) }
         }
     }
 
@@ -645,76 +448,40 @@ internal class CrowdDraw(
             block()
             return
         }
-        val k = f.k * max(f.headScale, 1f)
-        val bounds = Rect(f.x - 1.2f * k, f.y + k * (f.shoulderY - 0.8f), f.x + 1.2f * k, f.y + k * (FLOOR_Y + 0.2f))
+        val k = f.k * 1.2f
         val paint = geometry.layerPaint
         paint.alpha = f.alpha
-        drawIntoCanvas { it.saveLayer(bounds, paint) }
+        drawIntoCanvas { it.saveLayer(Rect(f.x - 1.3f * k, f.floor - 3.2f * k, f.x + 1.3f * k, f.floor + 0.4f * k), paint) }
         block()
         drawIntoCanvas { it.restore() }
     }
 
-    /** The whole person, head and legs in [ink] and the shoulders in [body]; the popcorn and the cup keep a little of the [edge]'s light when not [lit]. */
-    private fun DrawScope.drawFigure(f: CrowdFig, ink: Color, body: Color, edge: Color, lit: Boolean) {
-        val sh = geometry.shapes
-        val p = f.pose
-        val turn = p.turn.coerceIn(-1f, 1f)
-        val shoulderY = f.shoulderY
-        val hipsY = f.hipsY
-        val held = if (lit) ink else Color(edge.red * 0.35f, edge.green * 0.35f, edge.blue * 0.35f, 1f)
-        withTransform({
-            translate(f.x, f.y)
-            scale(f.k, f.k, Offset.Zero)
-        }) {
-            if (f.legs) drawLegs(f, hipsY, ink)
-            withTransform({ rotate(p.lean.coerceIn(-1f, 1f) * LEAN_DEG, Offset(0f, hipsY)) }) {
-                withTransform({ translate(0f, shoulderY) }) {
-                    // Held in front of them: hidden by their body where it overlaps, showing beside their shoulder.
-                    when (f.patron.prop) {
-                        PatronProp.Popcorn -> withTransform({ scale(f.side, 1f, Offset.Zero) }) {
-                            drawPath(sh.tub, ink)
-                            drawPath(sh.corn, held)
-                        }
-                        PatronProp.Drink -> withTransform({ scale(f.side, 1f, Offset.Zero) }) {
-                            drawPath(sh.cup, held)
-                            drawPath(sh.lid, ink)
-                        }
-                        else -> Unit
-                    }
-                    withTransform({ translate(turn * 0.02f, 0f) }) { drawPath(sh.neck, ink) }
-                    withTransform({ scale(1f - 0.16f * abs(turn), 1f, Offset.Zero) }) { drawPath(sh.body, body) }
-                    withTransform({
-                        translate(turn * 0.035f, HEAD_ABOVE)
-                        rotate(turn * 7f, Offset(0f, 0.2f))
-                        scale(f.headScale, f.headScale, Offset.Zero)
-                    }) {
-                        drawPath(f.art.outline, ink)
-                        val profile = ((abs(turn) - 0.35f) / 0.3f).coerceIn(0f, 1f)
-                        if (profile > 0f && f.patron.shape != PatronShape.Hood) {
-                            withTransform({ scale(if (turn < 0f) -1f else 1f, 1f, Offset.Zero) }) { drawPath(sh.nose, ink, alpha = profile) }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    /** One person's flat colours: their clothes a few steps apart, all in the light of the screen. */
+    private class FigInks(light: CrowdLight, f: CrowdFig, side: Float) {
+        private val row = f.pose.row
+        val edge = light.edge(row, side)
+        private val cloth = (0.20f + 0.18f * f.patron.tone) * light.onCloth
+        // Face on, the light is behind them.
+        private val front = if (f.pose.heading.let { abs(WalkRoute.turnTo(180f, it)) } < 100f) 0.78f else 1f
+        private val coat = light.tone(cloth * front, row, side)
+        private val sleeve = light.tone(cloth * 0.84f * front, row, side)
+        private val skirt = light.tone((cloth * 0.9f + 0.03f) * front, row, side)
+        private val leg = light.tone(0.055f + 0.05f * f.patron.tone, row, side)
+        private val skin = light.tone(0.27f * light.onCloth * front, row, side)
+        private val corn = Color(edge.red * 0.85f, edge.green * 0.85f, edge.blue * 0.85f)
+        private val prop = Color(edge.red * 0.5f, edge.green * 0.5f, edge.blue * 0.5f)
+        private val accent = FanartInk.Accent.let { a -> max(max(edge.red, edge.green), edge.blue).let { (0.25f + 0.9f * it).coerceAtMost(1f) }.let { Color(a.red * it, a.green * it, a.blue * it) } }
 
-    /** Walking legs (only where no seat back hides them): a gentle stride, one heel lifting as the other plants. */
-    private fun DrawScope.drawLegs(f: CrowdFig, hipsY: Float, color: Color) {
-        val len = FLOOR_Y - hipsY
-        if (len <= 0.05f) return
-        val stride = f.pose.rise.coerceIn(0f, 1f)
-        val phase = sin(moment.timeSec * 2f * PI.toFloat() * 0.9f + f.patron.id * 1.7f) * stride
-        for (leg in intArrayOf(-1, 1)) {
-            val s = leg.toFloat()
-            val heel = max(0f, s * phase) * 0.07f
-            withTransform({
-                translate(s * 0.13f, hipsY)
-                rotate(s * phase * 5f, Offset.Zero)
-                scale(1f, len - heel, Offset.Zero)
-            }) {
-                drawPath(geometry.shapes.leg, color)
-            }
+        fun of(ink: BodyInk): Color = when (ink) {
+            BodyInk.Hair, BodyInk.Shoe -> Color.Black
+            BodyInk.Skin -> skin
+            BodyInk.Cloth -> coat
+            BodyInk.Sleeve -> sleeve
+            BodyInk.Skirt -> skirt
+            BodyInk.Leg -> leg
+            BodyInk.Prop -> prop
+            BodyInk.Corn -> corn
+            BodyInk.Accent -> accent
         }
     }
 
@@ -723,33 +490,29 @@ internal class CrowdDraw(
         val a = f.pose.phone.coerceIn(0f, 1f) * f.alpha
         if (a <= 0.02f) return
         val k = f.k
+        val shoulders = f.floor - k * (f.body.seatHip + 0.93f)
         drawRect(
             PhoneScreen,
-            topLeft = Offset(f.x + k * (f.side * 0.24f - 0.045f), f.y + k * (f.shoulderY - 0.40f)),
+            topLeft = Offset(f.x + k * (f.body.side * 0.24f - 0.045f), shoulders - k * 0.40f),
             size = Size(k * 0.09f, k * 0.15f), alpha = 0.85f * a,
         )
     }
 
     /** A latecomer's torch: a flat cone and the flat pool it makes on the floor ahead. */
-    private fun DrawScope.drawTorch(f: CrowdFig, color: Color) {
+    private fun DrawScope.drawTorch(f: CrowdFig, body: CrowdBody, color: Color) {
         val p = f.pose
         if (p.torch <= 0.01f) return
         val g = geometry
         val t = p.torch.coerceIn(0f, 1f) * f.alpha
-        val hx = f.x + f.k * f.side * 0.30f
-        val hy = f.y + f.k * f.shoulderY + f.k * 0.32f
+        val hx = f.x + f.k * body.torchHand.x
+        val hy = f.floor + f.k * body.torchHand.y
         val spot = CrowdSpot()
-        val inAisle = f.slot % 2 != 0
-        if (inAisle) {
-            g.place(p.row + (if (f.patron.fromFront) 0.7f else -0.7f), p.col, spot)
-        } else {
-            val dir = if (p.turn > 0.1f) 1f else if (p.turn < -0.1f) -1f else 0f
-            g.place(p.row, p.col + dir * 1.2f, spot)
-        }
+        val along = f.body.heading * (PI / 180.0).toFloat()
+        g.place(p.row - kotlin.math.cos(along) * 0.75f, p.col + sin(along) * 1.3f, spot)
         val sw = spot.seatW
-        val poolY = if (inAisle) spot.y + FLOOR_Y * sw * K_SCALE else spot.y + 0.5f * sw
-        val rx = sw * (if (inAisle) 0.8f else 0.9f)
-        val ry = sw * (if (inAisle) 0.24f else 0.34f)
+        val poolY = spot.y + g.floorDrop(sw)
+        val rx = sw * 0.75f
+        val ry = sw * 0.2f
         val cone = Path().apply {
             moveTo(hx, hy)
             lineTo(spot.x - rx * 0.8f, poolY)
@@ -759,5 +522,62 @@ internal class CrowdDraw(
         drawPath(cone, color, alpha = 0.10f * t)
         drawOval(color, topLeft = Offset(spot.x - rx, poolY - ry), size = Size(rx * 2f, ry * 2f), alpha = 0.22f * t)
         drawCircle(color, radius = max(1.5f, f.k * 0.022f), center = Offset(hx, hy), alpha = t)
+    }
+
+    /** The popcorn: up out of the tub, down onto the stairs, one small bounce, and there it lies. */
+    private fun DrawScope.drawSpill(spill: CrowdSpill, light: CrowdLight) {
+        val g = geometry
+        val depth = rowDepth(spill.row, camera)
+        val spot = CrowdSpot()
+        val side = g.place(spill.row, spill.col, spot).let { (spot.x - g.cx) / (g.w / 2f) }
+        val lit = light.edge(spill.row, side)
+        val bright = max(max(lit.red, lit.green), lit.blue)
+        val lift = (0.3f + bright).coerceAtMost(1f)
+        val corn = Color(Corn.red * lift, Corn.green * lift, Corn.blue * lift)
+        scale(depth, depth, g.eye) {
+            for (i in 0 until 40) {
+                val up = 2.2f + 2.6f * pick(i, 3, 100) / 100f
+                val fall = (up + sqrt(up * up + 2f * GRAVITY * 1.75f)) / GRAVITY
+                val dx = (pick(i, 5, 200) / 100f - 1f) * 1.25f
+                val dz = (pick(i, 9, 200) / 100f - 1.35f) * 1.5f
+                val t = spill.ageSec
+                val go = min(1f, t / fall)
+                val after = ((t - fall) / 0.22f).coerceIn(0f, 1f)
+                val height = if (t < fall) 1.75f + up * t - GRAVITY * t * t / 2f else 0.16f * sin(PI.toFloat() * after)
+                val on = go * 0.88f + 0.12f * after
+                g.place(spill.row + dz * on / WalkRoute.ROW_SEATS, spill.col + dx * on, spot)
+                val u = spot.seatW * K_SCALE
+                drawCircle(corn, radius = u * (0.026f + 0.009f * pick(i, 11, 3)), center = Offset(spot.x, spot.y + g.floorDrop(spot.seatW) - u * height))
+            }
+        }
+    }
+
+    internal companion object {
+        /** In seats' widths a second a second. */
+        private const val GRAVITY = 17.5f
+        /** In degrees, at the stairs by the last row. */
+        private const val SIDE_VIEW = 21f
+
+        private fun smooth(v: Float): Float { val u = v.coerceIn(0f, 1f); return u * u * (3f - 2f * u) }
+        private val SCARVES = setOf(PatronShape.Long, PatronShape.Bun, PatronShape.Curly, PatronShape.Ponytail)
+
+        /** Not one of the crowd: stands by the door, never sits. */
+        private val Usher = Patron(
+            id = -7, row = 0, col = 0, shape = PatronShape.Short, size = 1f, tone = 0.75f, prop = PatronProp.None, fromFront = true,
+            aisleRight = true, arriveMs = 0L, latecomer = false, tall = false, stays = false, fidget = 0f, partner = null,
+        )
+
+        /** What someone came in: always the same for the same person. */
+        fun outfitOf(p: Patron): Outfit {
+            if (p === Usher) return Outfit.Usher
+            val roll = pick(p.id, 23, 100)
+            return when (p.shape) {
+                PatronShape.Long, PatronShape.Bun, PatronShape.Ponytail -> if (roll < 60) Outfit.Dress else if (roll < 82) Outfit.Coat else Outfit.Slacks
+                PatronShape.Hat -> if (roll < 65) Outfit.Coat else Outfit.Suit
+                PatronShape.Curly -> if (roll < 35) Outfit.Dress else if (roll < 60) Outfit.Coat else Outfit.Slacks
+                PatronShape.Kid -> if (roll < 35) Outfit.Dress else Outfit.Slacks
+                else -> if (roll < 30) Outfit.Coat else if (roll < 75) Outfit.Suit else Outfit.Slacks
+            }
+        }
     }
 }

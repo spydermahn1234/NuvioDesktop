@@ -114,7 +114,7 @@ class AuditoriumCrowdRulesTest {
     @Test
     fun palaceAndModernDressDifferently() {
         val palace = planOf(size = CrowdSize.SoldOut, theme = AuditoriumTheme.Palace).patrons
-        val banned = setOf(PatronShape.Hood, PatronShape.Cap, PatronShape.Beanie, PatronShape.Kid)
+        val banned = setOf(PatronShape.Hood, PatronShape.Cap, PatronShape.Beanie)
         assertTrue(palace.none { it.shape in banned || it.prop == PatronProp.Phone })
         val modern = planOf(size = CrowdSize.SoldOut, theme = AuditoriumTheme.Modern).patrons
         assertTrue(modern.none { it.shape == PatronShape.Hat })
@@ -203,7 +203,8 @@ class AuditoriumCrowdRulesTest {
             var sat = -1L
             val aisleCol = run {
                 val row = layout.rows[p.row]
-                if (p.aisleRight) row.rightAisle else row.leftAisle
+                // fork:auditorium walk - on their own side of the stairs.
+                if (p.aisleRight) row.rightAisle + p.lane else row.leftAisle - p.lane
             }
             var ms = p.arriveMs
             while (ms < p.arriveMs + 40_000L) {

@@ -38,8 +38,6 @@ import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.premiere.PremiereCanvas
-import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -111,18 +109,22 @@ fun AuditoriumHall(
                 val glow = HallGlow.of(screenLight, follower, clock.value)
                 drawCurtain(geo, look)
                 drawBeam(geo, look, glow)
-                val light = glow.crowd(look.lead(glow))
+                val light = glow.crowd(look.lead(glow), look.house)
                 val rows = seatPose.seat?.row ?: Int.MAX_VALUE // fork:auditorium seat - yours and those behind you
-                if (crowd == null || crowdPlan.patrons.isEmpty()) {
+                val people = if (crowd == null || crowdPlan.patrons.isEmpty()) null else CrowdRules.frame(crowdPlan, geo.crowdLayout, crowd.moment, crowd.length)
+                // fork:auditorium walk - the stairs and the doors people come and go by.
+                with(geo.aisles) { draw(light, look.house, people?.doorLeft ?: 0f, people?.doorRight ?: 0f, cam.scale) }
+                if (crowd == null || people == null) {
                     for (r in geo.seatRows.indices) if (r < rows) drawSeatRow(geo, r, cam.scale, light)
                 } else {
                     CrowdDraw(
                         geometry = geo.crowd,
                         plan = crowdPlan,
-                        frame = CrowdRules.frame(crowdPlan, geo.crowdLayout, crowd.moment, crowd.length),
+                        frame = people,
                         moment = crowd.moment,
                         camera = cam.scale,
                         hideFromSlot = SeatRules.hiddenFromSlot(seatPose.seat),
+                        aisles = geo.aisles,
                     ).draw(this, light) { r -> if (r < rows) drawSeatRow(geo, r, cam.scale, light) }
                 }
             }
@@ -179,7 +181,7 @@ private class HallGlow(private val all: Rgb, private val left: Rgb, private val 
     fun right(k: Float): Color = right.times(k * PEAK)
 
     /** What falls on the seats and the people. */
-    fun crowd(lead: Float) = CrowdLight(left = left(lead), all = tone(lead), right = right(lead), torch = WARM)
+    fun crowd(lead: Float, house: Float) = CrowdLight(left = left(lead), all = tone(lead), right = right(lead), torch = WARM, house = house)
 
     private fun Rgb.times(k: Float) = Color((r * k).coerceIn(0f, 1f), (g * k).coerceIn(0f, 1f), (b * k).coerceIn(0f, 1f))
 
@@ -196,6 +198,9 @@ private class HallGlow(private val all: Rgb, private val left: Rgb, private val 
     }
 }
 
+/** How bright the house lights are, beside the picture's light. */
+private const val HOUSE = 0.9f
+
 private class HallLook(frame: AuditoriumFrame) {
     val house = AuditoriumRules.clamp01(frame.houseLights)
     val curtain = AuditoriumRules.clamp01(frame.curtain).let { it * it * (3f - 2f * it) }
@@ -204,7 +209,7 @@ private class HallLook(frame: AuditoriumFrame) {
     val picture = AuditoriumRules.clamp01(frame.picture)
 
     /** How much light there is: the house lights, or the picture as far as the curtain lets it out. */
-    fun lead(glow: HallGlow): Float = max(0.62f * house, curtain * picture.coerceAtLeast(0.15f) * glow.gain)
+    fun lead(glow: HallGlow): Float = max(HOUSE * house, curtain * picture.coerceAtLeast(0.15f) * glow.gain)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -282,22 +287,27 @@ private class HallGeometry(val w: Float, val h: Float) {
         eye = screen.center,
     )
 
+    /** fork:auditorium walk - how far from the middle the side walls stand where the floor is at [y]. */
+    private fun wallAt(y: Float): Float {
+        var i = 0
+        while (i < RINGS - 1 && ring(i + 1).bottom < y) i++
+        val a = ring(i)
+        val b = ring(i + 1)
+        return (a.width + (b.width - a.width) * (y - a.bottom) / (b.bottom - a.bottom)) / 2f
+    }
+
+    val aisles = AisleArt(crowd, ::wallAt)
+
     private fun buildSeats(): List<SeatRow> {
-        val rows = 5
+        val rows = HallPlan.ROWS
         val cx = w / 2f
         return (0 until rows).map { r ->
             val f = r / (rows - 1f)
-            val top = h * (0.755f + 0.185f * f.pow(1.25f))
-            val seatW = w * (0.036f + 0.085f * f.pow(1.5f))
-            val aisleHalf = seatW * 0.55f
-            val aisleL = w * (0.17f - 0.15f * f)
-            val aisleR = w - aisleL
-            val stagger = if (r % 2 == 1) seatW * 0.5f else 0f
-            val n = ceil(w / 2f / seatW).toInt() + 2
-            val cols = (-n..n).filter { i ->
-                val x = cx + stagger + i * seatW
-                !(abs(x - aisleL) < aisleHalf || abs(x - aisleR) < aisleHalf)
-            }
+            val top = h * HallPlan.top(r)
+            val seatW = w * HallPlan.seatW(r)
+            val stagger = seatW * HallPlan.stagger(r)
+            val plan = HallPlan.row(r)
+            val cols = plan.cols
             // The seats' slight curve (the sides of a row sit a little higher), as CrowdGeometry has it.
             fun y(x: Float): Float {
                 val dx = (x - cx) / (w / 2f)
@@ -324,7 +334,7 @@ private class HallGeometry(val w: Float, val h: Float) {
                 }
                 from = to + 1
             }
-            SeatRow(top, seatW, stagger, cols, (aisleL - cx - stagger) / seatW, (aisleR - cx - stagger) / seatW, seats, gaps)
+            SeatRow(top, seatW, stagger, cols, plan.leftAisle, plan.rightAisle, seats, gaps)
         }
     }
 

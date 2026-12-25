@@ -1,6 +1,9 @@
 package com.nuvio.app.features.auditorium
 // FORK (Spyder): Nick's Auditorium, not in UmbraProjects. See CLAUDE.md.
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
@@ -169,6 +172,50 @@ class AuditoriumHallRenderTest {
             if (empty.getColor(x, y) != people.getColor(x, y)) differ++
         }
         assertTrue(differ == 0, "$differ samples inside the screen changed with the crowd while the video plays")
+    }
+
+    // fork:auditorium walk - whatever they do, coming, going, clapping or letting someone by, nobody comes in front of the
+    // screen (without the tall one, whose job that is).
+    @Test
+    fun nobodyComesInFrontOfTheScreen() {
+        val w = 1280
+        val h = 720
+        val screen = AuditoriumRules.seatScreen(w.toFloat(), h.toFloat())
+        var crowd by mutableStateOf<CrowdScene?>(null)
+        val scene = ImageComposeScene(width = w, height = h, density = Density(1f)) {
+            AuditoriumHall(frame = doorsFrame, title = "", artUrl = null, crowd = crowd)
+        }
+        var clock = 0L
+        fun inside(): IntArray {
+            clock += 16_000_000L
+            scene.render(clock).close()
+            val image = scene.render(clock + 1L)
+            val bitmap = Bitmap().apply { allocN32Pixels(w, h); image.readPixels(this) }
+            val x0 = screen.x.toInt() + 2
+            val y0 = screen.y.toInt() + 2
+            val across = screen.width.toInt() - 4
+            return IntArray(across * (screen.height.toInt() - 4)) { bitmap.getColor(x0 + it % across, y0 + it / across) }.also { image.close(); bitmap.close() }
+        }
+        try {
+            val empty = inside()
+            val loved = facts.copy(voteAverage = 9.0)
+            for (seed in 1..2) {
+                val moments = (500L..12_000L step 600L).map { CrowdPhase.Doors to it } + (3_000L..11_400L step 600L).map { CrowdPhase.Closing to it } +
+                    (5_000L..40_000L step 3_500L).map { CrowdPhase.Preshow to it }
+                for ((phase, ms) in moments) {
+                    val clapping = if (phase == CrowdPhase.Closing) CrowdReactions.applauseAt(loved, ms, AuditoriumLength.Normal) else null
+                    crowd = CrowdScene(
+                        CrowdSize.SoldOut, seed, loved, obstruct = false, length = AuditoriumLength.Normal,
+                        moment = CrowdMoment(phase, ms, ms / 1000f, 1f, videoOnScreen = false, reaction = clapping),
+                    )
+                    val now = inside()
+                    val over = now.indices.count { now[it] != empty[it] }
+                    assertTrue(over == 0, "seed $seed $phase $ms: $over pixels of the screen are covered")
+                }
+            }
+        } finally {
+            scene.close()
+        }
     }
 
     // fork:auditorium seat - the hall from three seats, with a crowd and the lights up: the front row (the screen
