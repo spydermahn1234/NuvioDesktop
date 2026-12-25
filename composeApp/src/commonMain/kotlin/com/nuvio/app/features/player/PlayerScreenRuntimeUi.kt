@@ -50,7 +50,6 @@ import com.nuvio.app.features.p2p.formatP2pMegabytes
 import com.nuvio.app.features.p2p.formatP2pSpeed
 import com.nuvio.app.features.player.skip.SKIP_SEGMENT_TYPES
 import com.nuvio.app.features.player.skip.SkipKeyActions
-import com.nuvio.app.features.player.skip.SkipIntroRepository
 import com.nuvio.app.features.playlist.displayTitle
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamItem

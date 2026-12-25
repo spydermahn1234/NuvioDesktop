@@ -1,41 +1,17 @@
 // fork:shelf-home live-tv
 package com.nuvio.app.features.home.shelves
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.features.home.HomeLiveTvRow
 import com.nuvio.app.features.home.isLiveTvHomeCard
 import com.nuvio.app.features.iptv.IptvEpgEntry
 import com.nuvio.app.features.iptv.IptvGuideText
-import com.nuvio.app.features.iptv.IptvLivePreview
-import com.nuvio.app.features.iptv.IptvPlaybackSession
-import com.nuvio.app.features.iptv.IptvPreviewCover
 import com.nuvio.app.features.iptv.IptvProgrammeKind
 import com.nuvio.app.features.iptv.IptvChannelKind
 import com.nuvio.app.features.iptv.IptvTriageRules
 import com.nuvio.app.features.tonight.clockLabel
-import kotlinx.coroutines.delay
 
 /*
  * fork:shelf-home live-tv - the hero behind a Live TV favourite on the shelf home (Nick, Nov 28: "what can live tv have
@@ -162,61 +138,4 @@ internal object ShelfLiveRules {
 internal fun shelfLiveClock(epochMs: Long): String {
     val time = java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
     return clockLabel(time.hour * 60 + time.minute)
-}
-
-/**
- * Layer 4: the focused channel playing, muted, in the open part of the art (the trailers' window). Place it full size
- * inside ShelfHome's frame, beside the trailer layer. Returns true while the picture is up ("LIVE · MUTED").
- */
-@Composable
-internal fun ShelfLivePreviewLayer(
-    card: ShelfCard?,
-    active: Boolean,
-    modifier: Modifier = Modifier,
-    topInset: Dp = 0.dp,
-): Boolean {
-    val ref = ShelfLiveRules.ref(card)
-    val playing by IptvPlaybackSession.active.collectAsStateWithLifecycle()
-    val menuCover by IptvPreviewCover.covered.collectAsStateWithLifecycle()
-    val wanted = active && ref != null && playing == null && !menuCover
-    var armedRef by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(ref, wanted) {
-        armedRef = null
-        if (!wanted) return@LaunchedEffect
-        delay(ShelfLiveRules.PREVIEW_WAIT_MS)
-        armedRef = ref
-    }
-    val source = remember(armedRef) { armedRef?.let(HomeLiveTvRow::previewSource) }
-    var showing by remember(source?.first) { mutableStateOf(false) }
-    val ink = LocalShelfPalette.current.ink
-
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val window = ShelfTrailerRules.window(maxWidth.value, maxHeight.value, topInset.value) ?: return@BoxWithConstraints
-        val mounted = wanted && source != null && armedRef == ref
-        val shade by animateFloatAsState(
-            targetValue = if (mounted && showing) 1f else 0f,
-            animationSpec = tween(if (mounted) ShelfTrailerRules.FADE_MS else 0),
-            label = "shelfLiveShade",
-        )
-        if (shade > 0f) {
-            Box(
-                Modifier
-                    .offset((window.left - 1f).dp, (window.top - 1f).dp)
-                    .size((window.width + 2f).dp, (window.height + 2f).dp)
-                    .alpha(shade)
-                    .border(1.dp, ink.copy(alpha = 0.16f)),
-            ) {
-                Box(Modifier.padding(1.dp).fillMaxSize().background(Color(0xFF06090A)))
-            }
-        }
-        if (mounted && source != null) {
-            IptvLivePreview(
-                url = source.first,
-                headers = source.second,
-                modifier = Modifier.offset(window.left.dp, window.top.dp).size(window.width.dp, window.height.dp),
-                onShowing = { showing = it },
-            )
-        }
-    }
-    return showing && wanted
 }

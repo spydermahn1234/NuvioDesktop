@@ -83,10 +83,4 @@ class LyricFitTest {
         assertEquals(300f - LOUD_NEXT_LINE_DP, loudStackHeightDp(300f, hasNext = true, stripBandDp = 0f))
     }
 
-    @Test
-    fun threePanelsNeedWidthOnly() {
-        assertTrue(stageUsesThreePanels(1920f))
-        assertTrue(stageUsesThreePanels(1400f))
-        assertFalse(stageUsesThreePanels(1399f))
-    }
 }

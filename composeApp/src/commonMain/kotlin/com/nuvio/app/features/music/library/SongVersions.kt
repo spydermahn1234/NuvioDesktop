@@ -184,13 +184,3 @@ internal fun songVersions(
     }
     return out.take(limit)
 }
-
-/** The four counts the panel shows over its list. */
-internal data class VersionCounts(val found: Int, val onThisAlbum: Int, val elsewhere: Int, val reworks: Int)
-
-internal fun versionCounts(versions: List<SongVersion>): VersionCounts = VersionCounts(
-    found = versions.size,
-    onThisAlbum = versions.count { it.onThisAlbum },
-    elsewhere = versions.count { !it.onThisAlbum },
-    reworks = versions.count { it.isRework },
-)

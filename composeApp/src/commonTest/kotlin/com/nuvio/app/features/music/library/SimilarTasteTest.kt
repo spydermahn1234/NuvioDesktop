@@ -15,15 +15,6 @@ class SimilarTasteTest {
         assertEquals(emptyList(), parseLastFmSimilar("""{"error":6,"message":"The artist you supplied could not be found"}"""))
     }
 
-    @Test
-    fun genreChipsAreTheArtistsOwnGenresTheSimilarArtistsShare() {
-        val similar = listOf(
-            SimilarArtist("A", 1.0, setOf("pop", "indie pop")),
-            SimilarArtist("B", 0.9, setOf("pop")),
-            SimilarArtist("C", 0.8, setOf("folk")),
-        )
-        assertEquals(listOf("pop", "folk"), similarTasteGenres(listOf("folk", "pop", "jazz"), similar))
-    }
 }
 
 class RefreshedReleasesTest {

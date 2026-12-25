@@ -65,8 +65,6 @@ import com.nuvio.app.core.ui.NuvioTextField
 import com.nuvio.app.core.ui.systemFontFamilies
 import com.nuvio.app.core.ui.systemFontFamilyOrNull
 import com.nuvio.app.core.ui.NuvioActionLabel
-import com.nuvio.app.core.ui.PosterCardStyleRepository
-import com.nuvio.app.core.ui.PosterCardStyleUiState
 import com.nuvio.app.core.ui.ThemeColorPalette
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.labelRes
@@ -158,7 +156,6 @@ internal fun LazyListScope.appearanceSettingsContent(
     onDesktopAppUiScaleAppliesToDetailsChange: (Boolean) -> Unit = {},
     selectedAppLanguage: AppLanguage,
     onAppLanguageSelected: (AppLanguage) -> Unit,
-    posterCardStyleUiState: PosterCardStyleUiState,
 ) {
     item {
         SettingsSection(
@@ -408,57 +405,6 @@ internal fun LazyListScope.appearanceSettingsContent(
     if (isDesktop && NavigationSoundRepository.supported) {
         item {
             NavigationSoundsSettingsSection(isTablet = isTablet)
-        }
-    }
-
-    item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_poster_card_style),
-            isTablet = isTablet,
-            actions = {
-                NuvioActionLabel(
-                    text = stringResource(Res.string.action_reset),
-                    onClick = PosterCardStyleRepository::resetToDefaults,
-                )
-            },
-        ) {
-            SettingsGroup(isTablet = isTablet) {
-                PosterCardStyleControls(
-                    isTablet = isTablet,
-                    widthDp = posterCardStyleUiState.widthDp,
-                    cornerRadiusDp = posterCardStyleUiState.cornerRadiusDp,
-                    catalogLandscapeModeEnabled = posterCardStyleUiState.catalogLandscapeModeEnabled,
-                    collectionsPortraitPostersEnabled = posterCardStyleUiState.collectionsPortraitPostersEnabled,
-                    landscapeTextTitlesEnabled = posterCardStyleUiState.landscapeTextTitlesEnabled,
-                    landscapeRatingBadgeScale = posterCardStyleUiState.landscapeRatingBadgeScale,
-                    portraitRatingBadgeScale = posterCardStyleUiState.portraitRatingBadgeScale,
-                    posterHighlightMode = posterCardStyleUiState.posterHighlightMode,
-                    hideLabelsEnabled = posterCardStyleUiState.hideLabelsEnabled,
-                    zoomActionPreviewEnabled = posterCardStyleUiState.zoomActionPreviewEnabled,
-                    watchlistBadgeEnabled = posterCardStyleUiState.watchlistBadgeEnabled,
-                    onWidthSelected = PosterCardStyleRepository::setWidthDp,
-                    onCornerRadiusSelected = PosterCardStyleRepository::setCornerRadiusDp,
-                    onCatalogLandscapeModeChange = PosterCardStyleRepository::setCatalogLandscapeModeEnabled,
-                    onCollectionsPortraitPostersChange = PosterCardStyleRepository::setCollectionsPortraitPostersEnabled,
-                    onLandscapeTextTitlesChange = PosterCardStyleRepository::setLandscapeTextTitlesEnabled,
-                    onLandscapeRatingBadgeScaleChange = PosterCardStyleRepository::setLandscapeRatingBadgeScale,
-                    onPortraitRatingBadgeScaleChange = PosterCardStyleRepository::setPortraitRatingBadgeScale,
-                    onHideLabelsChange = PosterCardStyleRepository::setHideLabelsEnabled,
-                )
-            }
-        }
-    }
-    item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_appearance_card_depth),
-            isTablet = isTablet,
-        ) {
-            SettingsGroup(isTablet = isTablet) {
-                CardDepthControls(
-                    isTablet = isTablet,
-                    uiState = posterCardStyleUiState,
-                )
-            }
         }
     }
 }

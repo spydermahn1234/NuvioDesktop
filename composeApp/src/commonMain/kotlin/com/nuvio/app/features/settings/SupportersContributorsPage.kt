@@ -53,8 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioDialogSurface
-import com.nuvio.app.core.ui.NuvioScreen
-import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.features.addons.httpRequestRaw
 import kotlinx.coroutines.launch
@@ -209,23 +207,6 @@ private object SupportersContributorsRepository {
         val month = parts[1].toLongOrNull() ?: return Long.MIN_VALUE
         val day = parts[2].toLongOrNull() ?: return Long.MIN_VALUE
         return year * 10_000L + month * 100L + day
-    }
-}
-
-@Composable
-fun SupportersContributorsSettingsScreen(
-    onBack: () -> Unit,
-) {
-    NuvioScreen(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        stickyHeader {
-            NuvioScreenHeader(
-                title = stringResource(Res.string.compose_settings_page_supporters_contributors),
-                onBack = onBack,
-            )
-        }
-        supportersContributorsContent(isTablet = false)
     }
 }
 

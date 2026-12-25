@@ -7,8 +7,6 @@ import com.nuvio.app.core.ui.ditheredBackground
 import com.nuvio.app.features.settings.SettingsSectionGlassEdge
 import com.nuvio.app.features.settings.SettingsSectionGlassEdgeColor
 import com.nuvio.app.features.settings.SettingsSectionGlassFill
-import com.nuvio.app.features.settings.SettingsSectionGlassShape
-import com.nuvio.app.features.settings.LocalSettingsHomeStyle
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.alpha
@@ -89,7 +87,6 @@ import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.accentFill
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.nuvioPanelBackdrop
 import com.nuvio.app.isDesktop
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
@@ -498,14 +495,6 @@ private fun DesktopAddonsManager(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (LocalSettingsHomeStyle.current) {
-                    // fork:home-style frame - a section heading in caps, like the other home-look headings.
-                    com.nuvio.app.core.ui.HomeCaps(
-                        stringResource(Res.string.addons_section_installed),
-                        com.nuvio.app.core.ui.HomeStyle.Soft,
-                        15.sp,
-                    )
-                } else {
                 Text(
                     text = stringResource(Res.string.addons_section_installed),
                     style = MaterialTheme.typography.headlineSmall,
@@ -513,7 +502,6 @@ private fun DesktopAddonsManager(
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     maxLines = 1,
                 )
-                }
                 Text(
                     text = stringResource(Res.string.addons_installed_count, addons.size),
                     style = MaterialTheme.typography.bodyMedium,
@@ -582,7 +570,7 @@ private fun DesktopSegmentedFilters(
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = Modifier.height(40.dp).addonGlass(),
-        shape = addonGlassShape(),
+        shape = androidx.compose.ui.graphics.RectangleShape,
         color = Color.Transparent,
     ) {
         Row(
@@ -606,7 +594,7 @@ private fun DesktopSegmentedFilterSegment(
     val tokens = MaterialTheme.nuvio
     Box(
         modifier = Modifier
-            .clip(addonShape(7.dp))
+            .clip(androidx.compose.ui.graphics.RectangleShape)
             .background(
                 if (selected) tokens.colors.accentFill(0.16f) else SolidColor(Color.Transparent),
             )
@@ -646,11 +634,11 @@ private fun DesktopAddonSearchField(
     Box(
         modifier = modifier
             .height(40.dp)
-            .ditheredBackground(SettingsSectionGlassFill, addonGlassShape())
+            .ditheredBackground(SettingsSectionGlassFill, androidx.compose.ui.graphics.RectangleShape)
             .border(
                 width = 1.dp,
                 brush = if (focused) SolidColor(tokens.colors.borderFocus) else SettingsSectionGlassEdge,
-                shape = addonGlassShape(),
+                shape = androidx.compose.ui.graphics.RectangleShape,
             )
             // Focus the text input when anywhere in the field is clicked. Without this the
             // BasicTextField only claims its own inner bounds, so clicks on the icon/placeholder
@@ -729,7 +717,7 @@ private fun DesktopAddonSortMenu(
                 .fillMaxWidth()
                 .height(40.dp)
                 .clickable { expanded = true },
-            shape = addonGlassShape(),
+            shape = androidx.compose.ui.graphics.RectangleShape,
             color = Color.Transparent,
         ) {
             Row(
@@ -755,7 +743,7 @@ private fun DesktopAddonSortMenu(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            shape = addonGlassShape(),
+            shape = androidx.compose.ui.graphics.RectangleShape,
             containerColor = tokens.colors.background,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
@@ -796,7 +784,7 @@ private fun DesktopAddAddonPopover(
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = Modifier.fillMaxWidth().addonGlass(),
-        shape = addonGlassShape(),
+        shape = androidx.compose.ui.graphics.RectangleShape,
         color = Color.Transparent,
     ) {
         Column(
@@ -842,7 +830,7 @@ private fun DesktopAddonsTable(
     openConfigureUrl: (String) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val shape = addonShape(10.dp)
+    val shape = androidx.compose.ui.graphics.RectangleShape
     Surface(
         modifier = Modifier.fillMaxWidth().addonGlass(),
         shape = shape,
@@ -1021,8 +1009,8 @@ private fun DesktopAddonTableRow(
             DesktopAddonActionButton(
                 icon = Icons.Rounded.Delete,
                 contentDescription = stringResource(Res.string.addons_delete),
-                // fork:home-style frame - no pink bins in the home look: the same quiet grey as the other actions.
-                tint = if (LocalSettingsHomeStyle.current) tokens.colors.textMuted else MaterialTheme.colorScheme.error,
+                // fork:home-style frame - no pink bins: the same quiet grey as the other actions.
+                tint = tokens.colors.textMuted,
                 onClick = { AddonRepository.removeAddon(addon.manifestUrl) },
             )
         }
@@ -1054,7 +1042,7 @@ private fun DesktopAddonStatusIndicator(
     ) {
         Row(
             modifier = Modifier
-                .clip(addonShape(8.dp))
+                .clip(androidx.compose.ui.graphics.RectangleShape)
                 .clickable { AddonRepository.setAddonEnabled(addon.manifestUrl, !addon.enabled) }
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1063,7 +1051,7 @@ private fun DesktopAddonStatusIndicator(
             Box(
                 modifier = Modifier
                     .size(8.dp)
-                    .clip(addonShape(4.dp))
+                    .clip(androidx.compose.ui.graphics.RectangleShape)
                     .background(dotColor),
             )
             Text(
@@ -1090,7 +1078,7 @@ private fun DesktopAddonActionCluster(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
-            shape = addonGlassShape(),
+            shape = androidx.compose.ui.graphics.RectangleShape,
             color = Color.Transparent,
             border = androidx.compose.foundation.BorderStroke(1.dp, SettingsSectionGlassEdge),
         ) {
@@ -1147,7 +1135,7 @@ private fun AddonMonogramBadge(
     Box(
         modifier = Modifier
             .size(46.dp)
-            .clip(addonShape(12.dp))
+            .clip(androidx.compose.ui.graphics.RectangleShape)
             .background(badgeColor),
         contentAlignment = Alignment.Center,
     ) {
@@ -1476,24 +1464,7 @@ private fun String.toConfigureUrl(): String {
     }
 }
 
-/** The settings glass (fill and one-pixel edge), so this page sits with the rest of Settings. */
-@Composable
-private fun Modifier.addonGlass(): Modifier = if (LocalSettingsHomeStyle.current) {
-    // fork:home-style frame - square black panels with a hairline, as the rest of the home-look settings.
-    this
-        .background(com.nuvio.app.core.ui.HomeStyle.Panel)
-        .border(1.dp, com.nuvio.app.core.ui.HomeStyle.Rule)
-} else {
-    this
-        .ditheredBackground(SettingsSectionGlassFill, SettingsSectionGlassShape)
-        .border(1.dp, SettingsSectionGlassEdge, SettingsSectionGlassShape)
-}
-
-/** fork:home-style frame - square in the home look, rounded otherwise. */
-@Composable
-private fun addonShape(radius: androidx.compose.ui.unit.Dp): androidx.compose.ui.graphics.Shape =
-    if (LocalSettingsHomeStyle.current) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(radius)
-
-@Composable
-private fun addonGlassShape(): androidx.compose.ui.graphics.Shape =
-    if (LocalSettingsHomeStyle.current) androidx.compose.ui.graphics.RectangleShape else SettingsSectionGlassShape
+/** Square black panels with a hairline, as the rest of Settings. */
+private fun Modifier.addonGlass(): Modifier = this
+    .background(com.nuvio.app.core.ui.HomeStyle.Panel)
+    .border(1.dp, com.nuvio.app.core.ui.HomeStyle.Rule)

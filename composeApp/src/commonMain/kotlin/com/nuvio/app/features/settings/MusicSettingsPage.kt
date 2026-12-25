@@ -179,14 +179,6 @@ internal fun LazyListScope.musicSettingsContent(isTablet: Boolean) {
                     )
                 }
                 SettingsGroupDivider(isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_music_where_next),
-                    description = stringResource(Res.string.settings_music_where_next_description),
-                    checked = settings.autoWhereNext,
-                    isTablet = isTablet,
-                    onCheckedChange = { MusicLibraryRepository.updateSettings(settings.copy(autoWhereNext = it)) },
-                )
-                SettingsGroupDivider(isTablet)
                 MusicBrainzOfflineRow(isTablet)
             }
         }

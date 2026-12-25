@@ -28,40 +28,6 @@ class MusicBarResizeTest {
         MusicPlayback.barPlacement.value = MusicPlayerPlacement.Default
     }
 
-    private fun bar(state: MusicPlayerState) = @androidx.compose.runtime.Composable {
-        val player = MusicPlayer(CoroutineScope(Dispatchers.Unconfined), resolver = { track, _, _ -> MusicResolution.Failed(track, "test") })
-        Box(Modifier.size(1000.dp, 700.dp)) {
-            MusicMiniPlayerBar(
-                state = state,
-                visible = true,
-                player = player,
-                initiallyShown = true,
-                areaHeight = 700.dp,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-        }
-    }
-
-    @Test
-    fun draggingTheRightGripInwardNarrowsTheBar() = runComposeUiTest {
-        setContent { bar(MusicPlayerState(durationMs = 200_000L, positionMs = 18_000L))() }
-        waitForIdle()
-        val before = onNodeWithTag("musicResizeGrip-Right").fetchSemanticsNode().boundsInRoot.left
-        onNodeWithTag("musicResizeGrip-Right").performMouseInput {
-            moveTo(center)
-            press()
-            moveBy(androidx.compose.ui.geometry.Offset(-40f, 0f))
-            moveBy(androidx.compose.ui.geometry.Offset(-160f, 0f))
-            release()
-        }
-        waitForIdle()
-        val width = MusicPlayback.barPlacement.value.width
-        assertNotNull(width, "the right grip should set a width")
-        assertTrue(width < (1000.dp - 1000.dp * 0.05f * 2), "the bar should be narrower than its usual width, was $width")
-        val after = onNodeWithTag("musicResizeGrip-Right").fetchSemanticsNode().boundsInRoot.left
-        assertTrue(after < before - 100f, "the right edge should be drawn further left: before=$before after=$after")
-    }
-
     @Test
     fun controlAPlainDragHandlerSeesTheTestDrag() = runComposeUiTest {
         var moved = 0f
@@ -84,44 +50,4 @@ class MusicBarResizeTest {
         assertTrue(moved < 0f, "a bare drag handler should see the drag, moved=$moved")
     }
 
-    @Test
-    fun theGripAloneResizes() = runComposeUiTest {
-        setContent {
-            Box(Modifier.size(600.dp, 120.dp)) {
-                MusicResizeGrip(
-                    placement = MusicPlayback.barPlacement,
-                    currentWidth = 500.dp,
-                    minWidth = 100.dp,
-                    maxWidth = 560.dp,
-                    centred = true,
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                )
-            }
-        }
-        waitForIdle()
-        onNodeWithTag("musicResizeGrip-Right").performMouseInput {
-            moveTo(center)
-            press()
-            moveBy(androidx.compose.ui.geometry.Offset(-40f, 0f))
-            moveBy(androidx.compose.ui.geometry.Offset(-160f, 0f))
-            release()
-        }
-        waitForIdle()
-        assertNotNull(MusicPlayback.barPlacement.value.width, "the grip on its own should set a width")
-    }
-
-    @Test
-    fun draggingTheLeftGripInwardNarrowsTheBar() = runComposeUiTest {
-        setContent { bar(MusicPlayerState(durationMs = 200_000L, positionMs = 18_000L))() }
-        waitForIdle()
-        onNodeWithTag("musicResizeGrip-Left").performMouseInput {
-            moveTo(center)
-            press()
-            moveBy(androidx.compose.ui.geometry.Offset(40f, 0f))
-            moveBy(androidx.compose.ui.geometry.Offset(160f, 0f))
-            release()
-        }
-        waitForIdle()
-        assertNotNull(MusicPlayback.barPlacement.value.width, "the left grip should set a width")
-    }
 }

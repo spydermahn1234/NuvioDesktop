@@ -151,23 +151,6 @@ internal fun detectGenreQuery(raw: String, offlineKnown: (String) -> Boolean = {
     return null
 }
 
-/**
- * Whether the offline copy's answer for a tag is a real genre rather than a one-off: a handful of artists, and the
- * tag is the top vote for enough of them. Pure on the candidates so it can be tested.
- */
-internal fun looksLikeRealTag(tag: String, candidates: List<LadderCandidate>): Boolean {
-    val key = genreKey(tag)
-    if (key.isEmpty() || candidates.size < MIN_GENRE_ARTISTS) return false
-    val strong = candidates.count { c ->
-        val own = c.votes.entries.firstOrNull { genreKey(it.key) == key }?.value ?: 0
-        own >= MIN_GENRE_VOTES
-    }
-    return strong >= MIN_GENRE_ARTISTS
-}
-
-private const val MIN_GENRE_ARTISTS = 8
-private const val MIN_GENRE_VOTES = 2
-
 /** The playlist to play for a genre card: its own radio first, then a playlist named for it, then any radio. Null when none. */
 internal fun pickGenreStation(playlists: List<com.nuvio.app.features.music.MusicPlaylistSummary>, genre: GenreQuery): com.nuvio.app.features.music.MusicPlaylistSummary? {
     val words = genreKey(genre.label).let { listOf(it) } + contentWords(genre.phrase).map(::genreKey)

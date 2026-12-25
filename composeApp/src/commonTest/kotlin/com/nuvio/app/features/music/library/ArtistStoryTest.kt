@@ -127,15 +127,6 @@ class ArtistStoryTest {
     )
 
     @Test
-    fun reissuesBestOfsAndLiveAlbumsAreNotStudioAlbums() {
-        val a = artist(jamiroquai, begin = "1992")
-        assertEquals(8, studioAlbumCount(a))
-        assertEquals("8 studio albums · 1992–2025", artistStorySummary(a))
-        // A remaster folds into the album's first year.
-        assertEquals(1993, storyRecords(a).first { it.release.key.startsWith("emerg") }.year)
-    }
-
-    @Test
     fun theComebackNamesWhatItCameBackFrom() {
         val comeback = artistStoryPoints(artist(jamiroquai, top = listOf("twm"), begin = "1992")).first { it.kind == StoryKind.Comeback }
         assertEquals(2017, comeback.year)

@@ -23,7 +23,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.library.LibraryRepository
@@ -42,8 +41,6 @@ import androidx.compose.runtime.rememberCoroutineScope
  */
 
 internal val GlassFill = Color.White.copy(alpha = 0.06f)
-internal val Side = 56.dp
-
 private enum class TonightView { Launcher, Questions, Cards, CoinToss, Knockout, Flick, EndsBy, Pile, Map }
 
 /** The wall clock, re-read every 20 s so "ends 23:06" and the bedtime filter stay true. */
@@ -304,9 +301,9 @@ fun TonightHost(
     // An empty hand is dealt again whenever there is something to deal: a hand dealt before the pool arrived, or one
     // that came out empty any other way. Keyed on the view and the pool too, not only on the pool landing: Three Cards
     // showed "Nothing fits tonight yet" with a 246-title pool loaded (user, Nov 23).
-    LaunchedEffect(view, hand.isEmpty(), pool.size, poolState.loadedAtEpochMs, homeStyle) {
-        // fork:home-style tonight: the home look opens on the cards, so it deals as soon as there is a pool.
-        val showsHand = view == TonightView.Cards || (homeStyle && view == TonightView.Launcher)
+    LaunchedEffect(view, hand.isEmpty(), pool.size, poolState.loadedAtEpochMs) {
+        // It opens on the cards, so it deals as soon as there is a pool.
+        val showsHand = view == TonightView.Cards || view == TonightView.Launcher
         if (showsHand && hand.isEmpty() && pool.isNotEmpty()) {
             if (view == TonightView.Launcher) answers.clear()
             deal(pool, reshuffle = false)

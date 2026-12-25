@@ -13,8 +13,3 @@ fun rememberMusicReducedMotion(): Boolean {
     val state by MusicLibraryRepository.state.collectAsStateWithLifecycle()
     return state.settings.reducedMotion
 }
-
-fun setMusicReducedMotion(reduced: Boolean) {
-    val settings = MusicLibraryRepository.state.value.settings
-    if (settings.reducedMotion != reduced) MusicLibraryRepository.updateSettings(settings.copy(reducedMotion = reduced))
-}

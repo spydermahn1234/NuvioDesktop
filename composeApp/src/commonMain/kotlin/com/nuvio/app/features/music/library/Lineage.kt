@@ -31,16 +31,6 @@ internal data class Lineage(
     val sources: String? = null,
 )
 
-/** "−18 yrs" for a record before the album, "+7 yrs" after it, "Same year" for neither. */
-internal fun lineageGap(albumYear: Int, recordYear: Int): String {
-    val d = recordYear - albumYear
-    return when {
-        d == 0 -> "Same year"
-        d < 0 -> "−${-d} yr${if (d == -1) "" else "s"}"
-        else -> "+$d yr${if (d == 1) "" else "s"}"
-    }
-}
-
 /** A record found in the library: its artist and release (with the id that opens it). */
 internal data class LineageMatch(val artist: LibraryArtist, val release: LibraryRelease)
 

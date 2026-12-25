@@ -2,8 +2,6 @@ package com.nuvio.app.features.watched
 
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.trakt.TraktPlatformClock
-import com.nuvio.app.features.watching.domain.WatchingContentRef
-import com.nuvio.app.features.watching.domain.watchedKey
 import kotlinx.serialization.Serializable
 
 @Serializable

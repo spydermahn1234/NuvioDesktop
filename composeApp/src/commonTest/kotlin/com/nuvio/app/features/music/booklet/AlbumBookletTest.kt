@@ -168,14 +168,6 @@ class AlbumBookletTest {
     }
 
     @Test
-    fun findsThePlayingTrackInTheAlbum() {
-        val ids = listOf("a", "b", "c")
-        assertEquals(2, bookletTrackNumber(ids, "b"))
-        assertNull(bookletTrackNumber(ids, "zzz"))
-        assertNull(bookletTrackNumber(ids, null))
-    }
-
-    @Test
     fun onlyRealAlbumsGetABooklet() {
         assertTrue(isBookletAlbum("MPREb_abc"))
         assertFalse(isBookletAlbum("OLAK5uy_abc"))

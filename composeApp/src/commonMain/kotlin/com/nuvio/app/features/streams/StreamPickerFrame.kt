@@ -47,48 +47,18 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.nuvio
 import kotlin.math.roundToInt
 
-sealed interface StreamPickerPlacement {
-    /** Over the screen that opened it, behind a scrim — every entry point but the details page. */
-    data object Modal : StreamPickerPlacement
-
-    /** In the details hero's trailer area, leaving the rest of the page usable. */
-    data class Docked(val bounds: Rect) : StreamPickerPlacement
-
-    /**
-     * fork:picker home-style - opened from the TV home with no dock: the whole window, over the
-     * home backdrop darkened from the left, in the home screen's look (StreamPickerHomeStyle.kt).
-     */
-    data object Home : StreamPickerPlacement
-}
-
-private val PanelShape = RoundedCornerShape(20.dp)
-
-/** The last request the docked panel animated in for; see StreamPickerFrame's animateInKey. */
+/** The last request the picker faded in for; see StreamPickerFrame's animateInKey. */
 private var lastRevealedKey: Any? = null
 
 /**
- * Positions the source picker panel. The frame fills the window but takes no input itself, so in
- * the docked case the details page around the panel keeps working; the modal case adds a scrim
- * that closes the picker when clicked.
+ * The source picker over the whole window, on solid black: any see-through let the page under it show (Nick, Dec 17). Back or
+ * the close button leaves it. [animateInKey] is the request on screen: it fades in once, and not again when the same request
+ * redraws (its waiting page handing over to the list).
  */
 @Composable
-fun StreamPickerFrame(
-    placement: StreamPickerPlacement,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** Source for the docked panel's glass: the page content behind it. Null draws it solid. */
-    hazeState: HazeState? = null,
-    /**
-     * Identifies the request on screen. The docked panel fades and slides in once per key, in step
-     * with the backdrop frosting behind it, and not again when the same request redraws (its
-     * loading frame handing over to the list).
-     */
-    animateInKey: Any? = null,
-    content: @Composable () -> Unit,
-) {
+fun StreamPickerFrame(animateInKey: Any?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val reveal = remember(animateInKey) {
         Animatable(if (animateInKey != null && animateInKey == lastRevealedKey) 1f else 0f)
     }
@@ -96,230 +66,17 @@ fun StreamPickerFrame(
         lastRevealedKey = animateInKey
         reveal.animateTo(1f, tween(durationMillis = 260, easing = FastOutSlowInEasing))
     }
-    // The dock arrives in window coordinates; this frame need not start at the window origin.
-    var origin by remember { mutableStateOf(Offset.Zero) }
     Box(
-        modifier = modifier
+        modifier
             .fillMaxSize()
-            .onGloballyPositioned { origin = it.positionInWindow() },
-    ) {
-        when (placement) {
-            is StreamPickerPlacement.Docked -> {
-                val bounds = placement.bounds
-                val density = LocalDensity.current
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                (bounds.left - origin.x).roundToInt(),
-                                (bounds.top - origin.y).roundToInt(),
-                            )
-                        }
-                        .size(
-                            width = with(density) { bounds.width.toDp() },
-                            height = with(density) { bounds.height.toDp() },
-                        )
-                        .streamPickerGlassSurface(hazeState),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                alpha = reveal.value
-                                translationX = (1f - reveal.value) * 24.dp.toPx()
-                            },
-                    ) {
-                        content()
-                    }
-                }
-            }
-            StreamPickerPlacement.Home -> {
-                // No card and no tap-to-close: the picker is the screen. Back or the close button
-                // leaves it. The home backdrop shows through on the right, as on the home screen.
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = reveal.value }
-                        .drawBehind {
-                            // Solid black (Nick, Dec 17): any see-through let the page under it show (a second
-                            // crumb, clock and title). A list you choose from sits on a clean page.
-                            drawRect(Color.Black)
-                        }
-                        .swallowPointerInput(),
-                ) {
-                    content()
-                }
-            }
-            StreamPickerPlacement.Modal -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = MaterialTheme.nuvio.opacity.overlayMedium))
-                        .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ResizableModalCard(content = content)
-                }
-            }
-        }
-    }
+            .graphicsLayer { alpha = reveal.value }
+            .drawBehind { drawRect(Color.Black) }
+            .swallowPointerInput(),
+    ) { content() }
 }
-
-/**
- * The modal card, resizable from any edge or corner. It stays centred, so a drag grows it on both
- * sides. The size is kept as a fraction of the window (per account, like the other picker
- * preferences) so it carries over to other window sizes; double-clicking an edge restores the
- * default.
- */
-@Composable
-private fun ResizableModalCard(content: @Composable () -> Unit) {
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        val frameWidth = maxWidth
-        val frameHeight = maxHeight
-        val maxCardWidth = (frameWidth - ModalMargin * 2).coerceAtLeast(ModalMinWidth)
-        val maxCardHeight = (frameHeight - ModalMargin * 2).coerceAtLeast(ModalMinHeight)
-        var savedFractions by remember { mutableStateOf(loadModalSizeFractions()) }
-        val cardWidth = (savedFractions?.let { frameWidth * it.first } ?: (frameWidth * 0.6f).coerceIn(520.dp, 860.dp))
-            .coerceIn(ModalMinWidth.coerceAtMost(maxCardWidth), maxCardWidth)
-        val cardHeight = (savedFractions?.let { frameHeight * it.second } ?: (frameHeight * 0.86f))
-            .coerceIn(ModalMinHeight.coerceAtMost(maxCardHeight), maxCardHeight)
-        val density = LocalDensity.current
-        val currentSize by rememberUpdatedState(Pair(cardWidth, cardHeight))
-        val onResize: (StreamPickerResizeEdge, Offset) -> Unit = { edge, drag ->
-            val (width, height) = currentSize
-            // Centred: each side moves by the drag, so the card changes by twice it.
-            val nextWidth = (width + with(density) { drag.x.toDp() } * 2f * edge.dx)
-                .coerceIn(ModalMinWidth.coerceAtMost(maxCardWidth), maxCardWidth)
-            val nextHeight = (height + with(density) { drag.y.toDp() } * 2f * edge.dy)
-                .coerceIn(ModalMinHeight.coerceAtMost(maxCardHeight), maxCardHeight)
-            savedFractions = (nextWidth / frameWidth) to (nextHeight / frameHeight)
-        }
-        Box(
-            modifier = Modifier
-                .size(width = cardWidth, height = cardHeight)
-                .streamPickerPanelSurface(),
-        ) {
-            content()
-            StreamPickerResizeEdge.entries.forEach { edge ->
-                ModalResizeHandle(
-                    edge = edge,
-                    onResize = onResize,
-                    onResizeEnd = {
-                        savedFractions?.let { (w, h) ->
-                            StreamBadgeSettingsStorage.saveStreamPickerModalSize("$w,$h")
-                        }
-                    },
-                    onReset = {
-                        savedFractions = null
-                        StreamBadgeSettingsStorage.saveStreamPickerModalSize(null)
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BoxScope.ModalResizeHandle(
-    edge: StreamPickerResizeEdge,
-    onResize: (StreamPickerResizeEdge, Offset) -> Unit,
-    onResizeEnd: () -> Unit,
-    onReset: () -> Unit,
-) {
-    val currentOnResize by rememberUpdatedState(onResize)
-    val currentOnResizeEnd by rememberUpdatedState(onResizeEnd)
-    val currentOnReset by rememberUpdatedState(onReset)
-    val placement = when (edge) {
-        StreamPickerResizeEdge.Left -> Modifier.align(Alignment.CenterStart).fillMaxHeight().width(ResizeGrip)
-        StreamPickerResizeEdge.Right -> Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(ResizeGrip)
-        StreamPickerResizeEdge.Top -> Modifier.align(Alignment.TopCenter).fillMaxWidth().height(ResizeGrip)
-        StreamPickerResizeEdge.Bottom -> Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ResizeGrip)
-        StreamPickerResizeEdge.TopLeft -> Modifier.align(Alignment.TopStart).size(ResizeCorner)
-        StreamPickerResizeEdge.TopRight -> Modifier.align(Alignment.TopEnd).size(ResizeCorner)
-        StreamPickerResizeEdge.BottomLeft -> Modifier.align(Alignment.BottomStart).size(ResizeCorner)
-        StreamPickerResizeEdge.BottomRight -> Modifier.align(Alignment.BottomEnd).size(ResizeCorner)
-    }
-    Box(
-        modifier = placement
-            .pointerHoverIcon(streamPickerResizeCursor(edge))
-            .pointerInput(edge) {
-                detectDragGestures(
-                    onDragEnd = { currentOnResizeEnd() },
-                    onDragCancel = { currentOnResizeEnd() },
-                ) { change, drag ->
-                    change.consume()
-                    currentOnResize(edge, drag)
-                }
-            }
-            .pointerInput(edge) {
-                detectTapGestures(onDoubleTap = { currentOnReset() })
-            },
-    )
-}
-
-private fun loadModalSizeFractions(): Pair<Float, Float>? {
-    val parts = StreamBadgeSettingsStorage.loadStreamPickerModalSize()?.split(',') ?: return null
-    val width = parts.getOrNull(0)?.toFloatOrNull() ?: return null
-    val height = parts.getOrNull(1)?.toFloatOrNull() ?: return null
-    if (width !in 0.05f..1f || height !in 0.05f..1f) return null
-    return width to height
-}
-
-private val ModalMargin = 16.dp
-private val ModalMinWidth = 420.dp
-private val ModalMinHeight = 320.dp
-private val ResizeGrip = 8.dp
-private val ResizeCorner = 20.dp
-
-/**
- * The modal card is opaque true black, not the theme's near-black: on the HTPC's VRR OLED, large
- * near-black greys visibly flicker whenever hover redraws make the frame rate uneven (the same
- * cause as the TV shelf flicker fixed 2026-10-13), while true black is a switched-off pixel and
- * cannot.
- */
-@Composable
-private fun Modifier.streamPickerPanelSurface(): Modifier = this
-    .shadow(elevation = 24.dp, shape = PanelShape)
-    .clip(PanelShape)
-    .background(Color.Black)
-    .border(1.dp, MaterialTheme.nuvio.colors.borderDefault, PanelShape)
-    .swallowPointerInput()
-
-/**
- * Docked in the details hero the panel is simply part of the page: no edge, corner or shadow to
- * mark it as something on top. With [hazeState] it blurs what is behind it; without, the details
- * hero frosts its whole backdrop itself (DetailHero backdropFrosted) and the panel only adds a
- * light tint for the list, faded in from its left edge so it has no visible boundary.
- */
-@Composable
-private fun Modifier.streamPickerGlassSurface(hazeState: HazeState?): Modifier = this
-    .then(
-        if (hazeState != null) {
-            Modifier.hazeEffect(state = hazeState) {
-                blurRadius = 32.dp
-                noiseFactor = 0f
-                tints = listOf(HazeTint(Color.Black.copy(alpha = 0.42f)))
-            }
-        } else {
-            Modifier.drawBehind {
-                drawRect(
-                    Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.3f)),
-                        endX = 160.dp.toPx(),
-                    ),
-                )
-            }
-        },
-    )
-    .swallowPointerInput()
 
 private fun Modifier.swallowPointerInput(): Modifier = this
-    // Swallow what the panel's own rows leave unconsumed: in the docked case it would otherwise
-    // click through to the details page underneath, and in the modal case reach the scrim and close
-    // the picker. Presses, releases and wheel only, never moves: a parent consuming a move cancels
+    // Swallow what the picker's own rows leave unconsumed, which would click the page underneath. Presses, releases and wheel only, never moves: a parent consuming a move cancels
     // the click of whatever is pressed below it, so any jitter during a click on a chip or a stream
     // card did nothing (2026-10-19 (ChipClick) trace: every failed click moved 2-18 px, every still
     // one worked). Nothing outside can click or scroll without a press or a wheel event anyway.

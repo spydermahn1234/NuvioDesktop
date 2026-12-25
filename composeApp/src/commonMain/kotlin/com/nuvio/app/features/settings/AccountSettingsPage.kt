@@ -31,7 +31,6 @@ import com.nuvio.app.core.auth.ReauthenticationTrigger
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.SynchronizationPreferencesRepository
 import com.nuvio.app.core.ui.NuvioActionLabel
-import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.features.setup.FirstRunWizardController
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController

@@ -92,7 +92,6 @@ import nuvio.composeapp.generated.resources.trakt_watch_progress_subtitle
 import nuvio.composeapp.generated.resources.trakt_watch_progress_title
 import nuvio.composeapp.generated.resources.trakt_watch_progress_trakt_selected
 import org.jetbrains.compose.resources.stringResource
-import com.nuvio.app.core.ui.NuvioTextField
 import com.nuvio.app.core.ui.accentBrush
 import nuvio.composeapp.generated.resources.*
 

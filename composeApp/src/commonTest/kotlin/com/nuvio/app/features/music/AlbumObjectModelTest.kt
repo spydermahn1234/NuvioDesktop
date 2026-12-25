@@ -27,67 +27,6 @@ class AlbumObjectModelTest {
     )
 
     @Test
-    fun releaseDatesReadAsPeopleWriteThem() {
-        assertEquals("20 May 2014", formatReleaseDate("2014-05-20"))
-        assertEquals("May 2014", formatReleaseDate("2014-05"))
-        assertEquals("2014", formatReleaseDate("2014"))
-        assertEquals("2014", formatReleaseDate("2014-13-40"))
-        assertEquals("sometime", formatReleaseDate(" sometime "))
-        assertNull(formatReleaseDate(null))
-        assertNull(formatReleaseDate("  "))
-    }
-
-    @Test
-    fun backCoverListsTracksAndCapsLongOnes() {
-        val back = buildBackCover(album(23), release(label = "Island", date = "2014-05-20"))
-        assertEquals(BACK_COVER_MAX_LINES, back.lines.size)
-        assertEquals(23 - BACK_COVER_MAX_LINES, back.hiddenCount)
-        assertEquals("3:20", back.lines.first().duration)
-        assertEquals("Island · 20 May 2014", back.credit)
-        assertEquals("Band", back.artist)
-    }
-
-    @Test
-    fun backCoverWithoutLibraryDetailsFallsBackToTheAlbumYear() {
-        val back = buildBackCover(album(3), null)
-        assertEquals(0, back.hiddenCount)
-        assertEquals("2014", back.credit)
-    }
-
-    @Test
-    fun barcodeIsStableAndFramedByThinBars() {
-        val a = barcodeBars("602537", seed = "x")
-        assertEquals(a, barcodeBars("602537", seed = "y"))
-        assertEquals(barcodeBars(null, seed = "x"), barcodeBars("", seed = "x"))
-        assertTrue(a.all { it in 1..3 })
-        assertEquals(listOf(1, 1, 1), a.take(3))
-        assertEquals(listOf(1, 1, 1), a.takeLast(3))
-        assertFalse(barcodeBars(null, seed = "x") == barcodeBars(null, seed = "z"))
-    }
-
-    @Test
-    fun linerNotesKeepMoodApartFromGenresAndDropDuplicates() {
-        val notes = buildLinerNotes(
-            release(label = "Island", date = "2014-05-20", genres = listOf("Rock", "rock", "Soul"), style = "Blues", mood = "soul", explicit = true),
-            fallbackYear = "2014",
-        )
-        assertEquals(listOf("Rock", "Blues"), notes.genres)
-        assertEquals("soul", notes.mood)
-        assertEquals("20 May 2014", notes.date)
-        assertTrue(notes.explicit)
-        assertFalse(notes.isEmpty)
-    }
-
-    @Test
-    fun linerNotesForAnUnknownReleaseAreJustTheYear() {
-        val notes = buildLinerNotes(null, fallbackYear = "2014")
-        assertEquals("2014", notes.date)
-        assertNull(notes.label)
-        assertFalse(notes.isEmpty)
-        assertTrue(buildLinerNotes(null, null).isEmpty)
-    }
-
-    @Test
     fun compilationsDoNotPreviewTheirBroadChannel() {
         assertEquals("UC1", albumArtistToPreview(album(1)))
         val various = album(1).copy(artists = listOf(MusicArtistRef("Various Artists", "UCvarious")))

@@ -177,10 +177,6 @@ internal object RadioKeepGoing {
 @Composable
 internal fun RadioKeepGoingDialog() {
     val offer by RadioKeepGoing.offer.collectAsStateWithLifecycle()
-    // fork:music - the dock asks inside its own panel (and flags the notch), so the pop-up is for the other player styles.
-    // fork:fanart-look - it has no dock anywhere, so there the pop-up asks.
-    val noDock = com.nuvio.app.features.home.fanart.fanartLookOn()
-    if (rememberMusicBarStyle() == MusicBarStyle.Dock && !noDock) return
     val o = offer ?: return
     NuvioModalDialog(
         onDismissRequest = RadioKeepGoing::no,

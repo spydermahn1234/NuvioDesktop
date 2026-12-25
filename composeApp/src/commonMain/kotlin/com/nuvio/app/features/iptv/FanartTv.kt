@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.remote.RemotePlace
 import com.nuvio.app.features.remote.RemotePadScreen
 import com.nuvio.app.features.remote.RemotePadRules
@@ -84,7 +85,6 @@ import com.nuvio.app.features.home.fanart.FanartCutLines
 import com.nuvio.app.features.home.fanart.FanartCutKind
 import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartClock
-import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
 import com.nuvio.app.features.home.fanart.fanartAlpha
 import com.nuvio.app.features.home.fanart.FanartAlpha

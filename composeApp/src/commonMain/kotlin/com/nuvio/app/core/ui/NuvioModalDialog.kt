@@ -35,73 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 
-/**
- * The house dialog panel: rounded, softly lit from above, with a hairline edge and a real shadow.
- *
- * This is the drop-in replacement for the flat `Surface(shape = RoundedCornerShape(20.dp), color =
- * surface)` that every `BasicAlertDialog` in the app used to wrap its content in. It keeps Material
- * `Surface` underneath — rather than a bare `Box` — so `LocalContentColor` still resolves the way
- * callers expect and unstyled `Text` inside a dialog does not silently change colour.
- */
+/** Every dialog of the app: no panel, the whole window, its content at the left (FanartDialogs.kt). */
 @Composable
 fun NuvioDialogSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(DIALOG_CORNER),
     content: @Composable () -> Unit,
 ) {
-    // fork:fanart-look - no panel: the whole window (FanartDialogs.kt).
-    if (fanartMenusOn()) {
-        FanartDialogSurface(modifier, content)
-        return
-    }
-    val entrance = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        UiMotion.markBusy(150L)
-        entrance.animateTo(1f, tween(durationMillis = 150, easing = FastOutSlowInEasing))
-    }
-    // fork:home-style menus - with Home look everywhere on, every dialog is a square true-black panel with a
-    // white line on top, as on the home screen ([shape] is then unused); off, the classic settings glass.
-    if (!homeLookOn()) {
-        val colors = MaterialTheme.nuvio.colors
-        Surface(
-            modifier = modifier
-                .graphicsLayer {
-                    val p = entrance.value
-                    alpha = p
-                    val s = 0.96f + 0.04f * p
-                    scaleX = s
-                    scaleY = s
-                }
-                .shadow(elevation = 32.dp, shape = shape, clip = false)
-                .background(nuvioBackdropBrush(NuvioGlass.night(colors.background, colors.accent), NuvioBackdropDirection.Vertical), shape)
-                .ditheredBackground(NuvioGlass.Fill, shape)
-                .border(width = 1.dp, brush = NuvioGlass.Edge, shape = shape),
-            shape = shape,
-            color = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ) { FanartPlainContent(content) }
-        return
-    }
-    val square = androidx.compose.ui.graphics.RectangleShape
-    Surface(
-        modifier = modifier
-            .graphicsLayer {
-                val p = entrance.value
-                alpha = p
-                val s = 0.96f + 0.04f * p
-                scaleX = s
-                scaleY = s
-            }
-            .shadow(elevation = 32.dp, shape = square, clip = false)
-            .background(HomeStyle.Panel, square)
-            .homeTopLine(),
-        shape = square,
-        color = Color.Transparent,
-        contentColor = Color.White,
-    ) {
-        // fork:fanart-look - a dialog over a Settings page in the look keeps the rows of before (phase 9 does the dialogs).
-        FanartPlainContent { HomeDialogTheme(content = content) }
-    }
+    FanartDialogSurface(modifier, content)
 }
 
 /**
@@ -123,8 +63,6 @@ fun NuvioModalDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.nuvio.colors
-    val fanart = fanartMenusOn()
-    val shape = RoundedCornerShape(DIALOG_CORNER)
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -136,27 +74,15 @@ fun NuvioModalDialog(
         // A screen of its own for the focus router (KeyLayers): focus lost inside it comes back to its last control.
         NuvioDialogSurface(
             modifier = modifier
-                .then(if (fanart) Modifier.widthIn(max = maxOf(maxWidth, 860.dp)) else Modifier.padding(horizontal = 24.dp, vertical = 20.dp).widthIn(max = maxWidth))
+                .widthIn(max = maxOf(maxWidth, 860.dp))
                 .keyLayer("Dialog"),
-            shape = shape,
         ) {
           Column {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                // fork:home-style menus - the home's light title (the classic bold one with Home look everywhere off).
-                val homeTitle = homeLookOn()
-                if (LocalFanartDialog.current) Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.nuvio.colors.textPrimary)
-                else
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontSize = if (homeTitle) 28.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
-                    lineHeight = if (homeTitle) 34.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
-                    fontWeight = if (homeTitle) FontWeight.Light else FontWeight.Bold,
-                    color = if (homeTitle) HomeStyle.Ink else MaterialTheme.nuvio.colors.textPrimary,
-                )
+                Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.nuvio.colors.textPrimary)
                 subtitle?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         text = it,
@@ -165,8 +91,6 @@ fun NuvioModalDialog(
                     )
                 }
             }
-
-            DialogHairline()
 
             Column(
                 modifier = Modifier
@@ -178,18 +102,12 @@ fun NuvioModalDialog(
                 content = content,
             )
 
-            DialogHairline()
-
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (LocalFanartDialog.current) FanartAnswers(Modifier.weight(1f).padding(horizontal = 6.dp), startAtLast = true) { actions() }
-                else {
-                    Spacer(Modifier.weight(1f))
-                    actions()
-                }
+                FanartAnswers(Modifier.weight(1f).padding(horizontal = 6.dp), startAtLast = true) { actions() }
             }
           }
         }
@@ -212,8 +130,6 @@ fun NuvioAlertDialog(
     text: (@Composable () -> Unit)? = null,
     maxWidth: androidx.compose.ui.unit.Dp = 560.dp,
 ) {
-    val shape = RoundedCornerShape(DIALOG_CORNER)
-    val fanart = fanartMenusOn()
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -222,9 +138,8 @@ fun NuvioAlertDialog(
         // A screen of its own for the focus router (KeyLayers): focus lost inside it comes back to its last control.
         NuvioDialogSurface(
             modifier = modifier
-                .then(if (fanart) Modifier.widthIn(max = maxOf(maxWidth, 860.dp)) else Modifier.padding(horizontal = 24.dp, vertical = 20.dp).widthIn(max = maxWidth))
+                .widthIn(max = maxOf(maxWidth, 860.dp))
                 .keyLayer("Dialog"),
-            shape = shape,
         ) {
             // A dialog is its own window: the arrows (and a pad's D-pad) move between its controls and buttons, which
             // desktop Compose leaves to Tab otherwise.
@@ -237,7 +152,6 @@ fun NuvioAlertDialog(
                     ) {
                         ProvideDialogTitleStyle(it)
                     }
-                    DialogHairline()
                 }
                 text?.let {
                     Column(
@@ -249,19 +163,13 @@ fun NuvioAlertDialog(
                     ) {
                         it()
                     }
-                    DialogHairline()
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (LocalFanartDialog.current) FanartAnswers(Modifier.weight(1f).padding(horizontal = 6.dp)) { dismissButton?.invoke(); confirmButton() }
-                    else {
-                        Spacer(Modifier.weight(1f))
-                        dismissButton?.invoke()
-                        confirmButton()
-                    }
+                    FanartAnswers(Modifier.weight(1f).padding(horizontal = 6.dp)) { dismissButton?.invoke(); confirmButton() }
                 }
             }
         }
@@ -275,36 +183,7 @@ fun NuvioAlertDialog(
 @Composable
 private fun ProvideDialogTitleStyle(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(
-        // fork:home-style menus - the home's light title (the classic bold one with Home look everywhere off).
-        androidx.compose.material3.LocalTextStyle provides if (LocalFanartDialog.current) {
-            MaterialTheme.typography.titleLarge
-        } else if (homeLookOn()) {
-            MaterialTheme.typography.titleLarge.copy(
-                fontSize = 28.sp,
-                lineHeight = 34.sp,
-                fontWeight = FontWeight.Light,
-                color = HomeStyle.Ink,
-            )
-        } else {
-            MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.nuvio.colors.textPrimary,
-            )
-        },
+        androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.titleLarge,
         content = content,
     )
 }
-
-@Composable
-private fun DialogHairline() {
-    if (LocalFanartDialog.current) return // fork:fanart-look - no lines
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(if (homeLookOn()) HomeStyle.Rule else NuvioGlass.EdgeColor),
-    )
-}
-
-// The classic dialog's corner; the home look draws square whatever the shape (fork:home-style menus).
-private val DIALOG_CORNER = 20.dp

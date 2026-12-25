@@ -136,7 +136,7 @@ fun NuvioContextMenu(
 ) {
     // fork:fanart-look - from the keyboard, a pad or the remote the menu is the look's list (FanartDialogs.kt).
     val byKeys = remember { ContextMenuInvocation.lastConsumedFromKeyboard || KeyboardInputMode.active }
-    if (byKeys && fanartMenusOn()) {
+    if (byKeys) {
         FanartMenu(title, actions, onDismiss)
         return
     }
@@ -323,35 +323,11 @@ private fun ContextMenuRow(
     val focused by interactionSource.collectIsFocusedAsState()
     LaunchedEffect(focused) { if (focused) onFocused() }
     val enabled = action.enabled
-    val home = homeLookOn() // fork:home-style menus
     val highlighted = enabled && (focused || (hovered && pointerEngaged()))
-    val fanart = fanartMenusOn() // fork:fanart-look - words on flat black, the one in focus heavy behind the pink slash
-    val labelColor = when {
-        !enabled -> Color.White.copy(alpha = 0.34f)
-        action.isDestructive -> MaterialTheme.nuvio.colors.danger
-        else -> Color.White
-    }
-    val iconTint by androidx.compose.animation.animateColorAsState(
-        targetValue = when {
-            !enabled -> Color.White.copy(alpha = 0.26f)
-            action.isDestructive -> MaterialTheme.nuvio.colors.danger
-            highlighted -> if (home) Color.White else MaterialTheme.colorScheme.primary // fork:home-style menus - white, not the accent
-            else -> Color.White.copy(alpha = 0.76f)
-        },
-        animationSpec = tween(100),
-        label = "context_menu_icon_tint",
-    )
-    val rowBackground by androidx.compose.animation.animateColorAsState(
-        targetValue = if (highlighted && !fanart) Color.White.copy(alpha = if (tv) 0.14f else 0.10f) else Color.Transparent,
-        animationSpec = tween(100),
-        label = "context_menu_row_bg",
-    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (tv) (if (home) TvMenuRowHeight else 52.dp) else ContextMenuRowHeight)
-            // fork:home-style menus - a square highlight across the whole row (rounded in the classic look).
-            .background(color = rowBackground, shape = if (home) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(if (tv) 14.dp else 7.dp))
+            .height(if (tv) TvMenuRowHeight else ContextMenuRowHeight)
             // Hovering moves keyboard focus too, so arrow keys continue from under the pointer
             // and only one row is ever lit.
             .pointerInput(enabled) {
@@ -379,40 +355,10 @@ private fun ContextMenuRow(
             .secondaryClick(onSecondaryClick?.takeIf { enabled })
             .padding(horizontal = if (tv) 18.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        // fork:home-style menus - TV-style menus (keyboard or pad) are the home's list: large light words
-        // from the left, no icon. The mouse menu keeps its icons, small.
-        horizontalArrangement = if (tv && !home) Arrangement.Center else Arrangement.Start,
     ) {
-        if (fanart) {
-            Box(Modifier.width(22.dp)) { if (highlighted) FanartMenuWord("/", heavy = true, FanartMenuAccent) }
-            FanartMenuWord(action.label, highlighted, Color.White.copy(alpha = if (enabled) 1f else 0.4f))
-            return@Row
-        }
-        if (!tv || !home) {
-            Icon(
-                imageVector = action.icon,
-                contentDescription = null,
-                modifier = Modifier.size(if (tv) 22.dp else 18.dp),
-                tint = iconTint,
-            )
-        }
-        Text(
-            text = action.label,
-            modifier = Modifier.padding(start = if (tv) (if (home) 4.dp else 14.dp) else 11.dp, end = 6.dp),
-            color = if (home && tv && enabled && !action.isDestructive && !highlighted) Color.White.copy(alpha = 0.72f) else labelColor,
-            style = if (tv && !home) {
-                MaterialTheme.typography.titleMedium
-            } else if (tv) {
-                MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Light,
-                )
-            } else {
-                MaterialTheme.typography.bodyMedium
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // Words on flat black, the one in focus heavy behind the pink slash.
+        Box(Modifier.width(22.dp)) { if (highlighted) FanartMenuWord("/", heavy = true, FanartMenuAccent) }
+        FanartMenuWord(action.label, highlighted, Color.White.copy(alpha = if (enabled) 1f else 0.4f))
     }
 }
 
@@ -461,119 +407,20 @@ internal class CursorMenuPositionProvider(
     }
 }
 
-/**
- * The panel every right-click menu is drawn in: the settings glass on its night-blue base, as the
- * modals are ([NuvioDialogSurface]), with a lighter shadow for something this small. Menus float
- * over busy content, so the base is opaque; the glass fill and one-pixel edge go over it.
- */
+/** The panel every right-click menu is drawn in: flat black, with no edge. */
 @Composable
 internal fun NuvioGlassMenuSurface(
     modifier: Modifier = Modifier,
     shape: Shape = ContextMenuShape,
     content: @Composable () -> Unit,
 ) {
-    // fork:home-style menus - a square true-black panel with a hairline edge and a white line on top,
-    // as on the home screen, from the mouse and from the keyboard; [shape] stays for upstream's callers.
-    // fork:fanart-look - flat black, with no edge.
-    if (fanartMenusOn()) {
-        Surface(modifier = modifier.background(Color.Black).padding(vertical = 6.dp), color = Color.Black, contentColor = Color.White, content = content)
-        return
-    }
-    // With Home look everywhere off, the classic glass panel (rounder when the keyboard opened it).
-    if (!homeLookOn()) {
-        val keyboardOpened = remember { KeyboardInputMode.active }
-        val classic = if (keyboardOpened) TvMenuShape else shape
-        val colors = MaterialTheme.nuvio.colors
-        Surface(
-            modifier = modifier
-                .shadow(elevation = 16.dp, shape = classic, clip = false)
-                .background(nuvioBackdropBrush(NuvioGlass.night(colors.background, colors.accent), NuvioBackdropDirection.Vertical), classic)
-                .ditheredBackground(NuvioGlass.Fill, classic)
-                .border(width = 1.dp, brush = NuvioGlass.Edge, shape = classic),
-            shape = classic,
-            color = Color.Transparent,
-            contentColor = Color.White,
-            content = content,
-        )
-        return
-    }
-    val square = androidx.compose.ui.graphics.RectangleShape
-    Surface(
-        modifier = modifier
-            .shadow(elevation = 16.dp, shape = square, clip = false)
-            .background(HomeStyle.Panel, square)
-            .border(width = 1.dp, color = HomeStyle.Rule, shape = square)
-            .homeTopLine(),
-        shape = square,
-        color = Color.Transparent,
-        contentColor = Color.White,
-        content = content,
-    )
+    Surface(modifier = modifier.background(Color.Black).padding(vertical = 6.dp), color = Color.Black, contentColor = Color.White, content = content)
 }
 
 internal val ContextMenuShape = RoundedCornerShape(12.dp)
-/** A menu opened from the keyboard or a pad (the TV sheet) takes this rounder panel. */
-internal val TvMenuShape = RoundedCornerShape(24.dp)
 private val TvMenuMinWidth = 420.dp // fork:home-style menus (340 in the classic look; the home rows are wider)
 private val TvMenuMaxWidth = 480.dp
 private val TvMenuRowHeight = 60.dp // fork:home-style menus - the home list's taller rows
 private val ContextMenuMinWidth = 220.dp
 private val ContextMenuMaxWidth = 380.dp
 internal val ContextMenuRowHeight = 38.dp
-
-/**
- * The bottom-sheet presentation of the same action list: [header] above, one row per action, and
- * the sheet slides away after a row runs. Used when the menu was opened without a cursor to anchor
- * to and the zoom preview is off.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun NuvioActionBottomSheet(
-    actions: List<PosterZoomOverlayAction>,
-    onDismiss: () -> Unit,
-    bottomPadding: Dp = 16.dp,
-    title: String? = null,
-    header: @Composable () -> Unit,
-) {
-    if (fanartMenusOn()) { // fork:fanart-look
-        FanartMenu(title, actions, onDismiss)
-        return
-    }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
-
-    fun dismissAfter(action: () -> Unit) {
-        action()
-        coroutineScope.launch {
-            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-        }
-    }
-
-    NuvioModalBottomSheet(
-        onDismissRequest = {
-            coroutineScope.launch {
-                dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-            }
-        },
-        sheetState = sheetState,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = nuvioSafeBottomPadding(bottomPadding)),
-        ) {
-            header()
-            actions.forEach { action ->
-                NuvioBottomSheetDivider()
-                NuvioBottomSheetActionRow(
-                    icon = action.icon,
-                    title = action.label,
-                    onClick = { dismissAfter(action.onSelected) },
-                    onSecondaryClick = action.onSecondarySelected?.let { secondary ->
-                        { dismissAfter(secondary) }
-                    },
-                )
-            }
-        }
-    }
-}

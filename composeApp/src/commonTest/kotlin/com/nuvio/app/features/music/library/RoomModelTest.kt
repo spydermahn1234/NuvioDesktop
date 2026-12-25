@@ -15,27 +15,11 @@ class RoomModelTest {
     )
 
     @Test
-    fun passportLineReadsLikeTheMock() {
-        assertEquals("Solo artist · Ireland · born 1990", passportLine(a("Person", "Ireland", "1990")))
-        assertEquals("Group · United States · formed 1981", passportLine(a("Group", "United States", "1981")))
-        assertEquals("Group · UK · 1990–2004", passportLine(a("Group", "UK", "1990", "2004", ended = true)))
-        assertEquals("", passportLine(a()))
-        assertEquals("Ireland", passportLine(a(area = "Ireland")))
-    }
-
-    @Test
     fun taglinePrefersDisambiguationThenFirstSentence() {
         assertEquals("Irish singer/songwriter", artistTagline(a(disambiguation = "Irish singer/songwriter", bio = "Other.")))
         assertEquals("He writes songs.", artistTagline(a(bio = "He writes songs. And more songs.")))
         assertNull(artistTagline(a(bio = "   ")))
         assertTrue(firstSentence("x".repeat(200), 90)!!.endsWith("…"))
-    }
-
-    @Test
-    fun chipsDropAGenreThatRepeatsTheMood() {
-        val (mood, genres) = passportChips(a(mood = "Soul", genres = listOf("soul", "blues", "Blues", "rock", "a", "b", "c")))
-        assertEquals("Soul", mood)
-        assertEquals(listOf("blues", "rock", "a", "b", "c"), genres)
     }
 
     private fun era(i: Int, from: Int, to: Int): TimelineEra {
@@ -68,21 +52,6 @@ class RoomModelTest {
         assertEquals(416f, rulerX(2020.0, 2014, 12, 832f), 0.01f)
         assertEquals(listOf(2014, 2015, 2016, 2017), rulerTicks(2014, 2016))
         assertEquals(listOf(2013, 2015, 2017, 2019, 2021, 2023, 2025, 2027), rulerTicks(2013, 2026))
-    }
-
-    @Test
-    fun civilDateMatchesKnownTimestamps() {
-        assertEquals(Triple(1970, 1, 1), civilDate(0L))
-        assertEquals(Triple(2000, 2, 29), civilDate(951_782_400_000L))
-        assertEquals(Triple(2026, 10, 25), civilDate(1_792_929_600_000L))
-        assertEquals(Triple(1969, 12, 31), civilDate(-1L))
-    }
-
-    @Test
-    fun releaseDaysFormat() {
-        assertEquals("24 Oct 2025", formatReleaseDay("2025-10-24"))
-        assertEquals("Oct 2025", formatReleaseDay("2025-10"))
-        assertEquals("2025", formatReleaseDay("2025"))
     }
 
     @Test

@@ -103,10 +103,6 @@ internal fun storyRecords(artist: LibraryArtist, addonKeys: Set<String> = emptyS
         }
         .sortedWith(OLDEST_RECORD_FIRST)
 
-/** The artist's studio albums, each once: the one count the Story heading and the right panel's Albums tile share. */
-internal fun studioAlbumCount(artist: LibraryArtist): Int =
-    storyRecords(artist).count { it.release.kind == ReleaseKind.Album }
-
 /** A band, orchestra or choir has a formation year; a person's begin year is a birth year and says nothing about a debut. */
 private fun isGroupType(type: String?): Boolean = type?.lowercase() in setOf("group", "orchestra", "choir")
 

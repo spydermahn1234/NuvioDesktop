@@ -1,10 +1,8 @@
 package com.nuvio.app.features.music
 
 import com.nuvio.app.features.music.library.musicKeyFocusRing
-import com.nuvio.app.features.music.library.musicGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,13 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.nuvio
@@ -84,75 +78,6 @@ internal fun MusicCover(
             )
         } else {
             Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = colors.textMuted)
-        }
-    }
-}
-
-/** A pill-shaped either/or switch: the search kind, audio or video. */
-@Composable
-internal fun <T> MusicSegmented(
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    /** A fixed height (to sit level with buttons beside it); unset, the pills are as tall as their text. */
-    height: Dp = Dp.Unspecified,
-) {
-    val colors = MaterialTheme.nuvio.colors
-    val pill = RoundedCornerShape(percent = 50)
-    val sized = height != Dp.Unspecified
-    Row(modifier = modifier.then(if (sized) Modifier.height(height) else Modifier).musicGlass(pill)) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Box(
-                modifier = Modifier
-                    .then(if (sized) Modifier.fillMaxHeight() else Modifier)
-                    .clip(pill)
-                    .background(if (on) colors.accent else Color.Transparent)
-                    .musicKeyFocusRing(pill).clickable { onSelect(value) }
-                    .padding(horizontal = if (sized) 20.dp else 16.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = if (sized) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                    color = if (on) colors.onAccent else colors.textSecondary,
-                )
-            }
-        }
-    }
-}
-
-/** A centred line of text, with an optional action under it (retry). */
-@Composable
-internal fun MusicMessage(
-    text: String,
-    modifier: Modifier = Modifier,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-) {
-    val colors = MaterialTheme.nuvio.colors
-    Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.textSecondary,
-            textAlign = TextAlign.Center,
-        )
-        if (actionLabel != null && onAction != null) {
-            Text(
-                text = actionLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.accent,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .musicKeyFocusRing(RoundedCornerShape(8.dp)).clickable(onClick = onAction)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
         }
     }
 }

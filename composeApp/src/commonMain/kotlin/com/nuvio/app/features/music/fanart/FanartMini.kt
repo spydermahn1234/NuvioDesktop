@@ -71,7 +71,6 @@ import com.nuvio.app.features.home.fanart.FanartRules
 import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.home.fanart.LocalFanartFont
 import com.nuvio.app.features.home.fanart.fanartFontFamily
-import com.nuvio.app.features.home.fanart.fanartLookOn
 import com.nuvio.app.features.home.shelves.ShelfToneArea
 import com.nuvio.app.features.music.ArtistPictures
 import com.nuvio.app.features.music.MusicKeyboard
@@ -124,7 +123,6 @@ internal object FanartMiniRules {
 /** The player outside Music, over the app's screens. [hidden]: a film is on. */
 @Composable
 internal fun FanartMiniHost(hidden: Boolean, player: MusicPlayer, modifier: Modifier = Modifier) {
-    if (!fanartLookOn()) return
     val state by player.state.collectAsStateWithLifecycle()
     val pages by MusicPlayback.fanartPages.collectAsStateWithLifecycle()
     val stage by MusicPlayback.nowPlayingOpen.collectAsStateWithLifecycle()

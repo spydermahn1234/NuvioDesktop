@@ -7,10 +7,7 @@ import coil3.request.ImageRequest
 import coil3.size.Precision
 import coil3.size.Scale
 import com.nuvio.app.core.ui.ImageCacheSettingsRepository
-import com.nuvio.app.core.ui.MemoryUse
 import com.nuvio.app.core.ui.nuvioArtworkRequestSize
-import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.tmdb.fullSizeTmdbBackdrop
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,11 +18,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** What the hero draws for [item]: its backdrop at full TMDB size, else its poster. */
-internal fun heroBackdropModel(item: MetaPreview): String? =
-    fullSizeTmdbBackdrop(item.banner?.takeIf(String::isNotBlank))
-        ?: item.poster?.takeIf(String::isNotBlank)
 
 /**
  * Decodes the backdrops of the cards either side of the focused one, so the hero finds them in the

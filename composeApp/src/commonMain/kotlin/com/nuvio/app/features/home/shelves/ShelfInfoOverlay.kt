@@ -2,36 +2,14 @@
 package com.nuvio.app.features.home.shelves
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.details.MetaDetails
@@ -279,36 +257,6 @@ internal object ShelfInfoRules {
 
     fun castLine(names: List<String>): String =
         names.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(CAST_NAMES).joinToString(" · ")
-}
-
-/** The mockup's pill: 64 high; the selected one filled with the ink, the others a 2 dp outline at 55%. */
-@Composable
-internal fun InfoPill(label: String, play: Boolean, focused: Boolean, ink: Color, onFilled: Color, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(32.dp)
-    val click by rememberUpdatedState(onClick)
-    Row(
-        Modifier
-            .height(64.dp)
-            .clip(shape)
-            .background(if (focused) ink else Color.Transparent, shape)
-            .border(2.dp, if (focused) ink else ink.copy(alpha = 0.55f), shape)
-            .pointerInput(Unit) { detectTapGestures { click() } }
-            .padding(horizontal = if (play) 34.dp else 30.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val color = if (focused) onFilled else ink
-        if (play) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(
-            label,
-            fontSize = 21.sp,
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
-            color = color,
-            maxLines = 1,
-        )
-    }
 }
 
 /**

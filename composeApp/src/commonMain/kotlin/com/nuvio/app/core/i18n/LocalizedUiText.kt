@@ -10,18 +10,6 @@ import nuvio.composeapp.generated.resources.compose_player_episode_code_episode_
 import nuvio.composeapp.generated.resources.compose_player_episode_code_full
 import nuvio.composeapp.generated.resources.continue_watching_up_next
 import nuvio.composeapp.generated.resources.continue_watching_up_next_episode
-import nuvio.composeapp.generated.resources.date_month_april
-import nuvio.composeapp.generated.resources.date_month_august
-import nuvio.composeapp.generated.resources.date_month_december
-import nuvio.composeapp.generated.resources.date_month_february
-import nuvio.composeapp.generated.resources.date_month_january
-import nuvio.composeapp.generated.resources.date_month_july
-import nuvio.composeapp.generated.resources.date_month_june
-import nuvio.composeapp.generated.resources.date_month_march
-import nuvio.composeapp.generated.resources.date_month_may
-import nuvio.composeapp.generated.resources.date_month_november
-import nuvio.composeapp.generated.resources.date_month_october
-import nuvio.composeapp.generated.resources.date_month_september
 import nuvio.composeapp.generated.resources.media_anime
 import nuvio.composeapp.generated.resources.media_channels
 import nuvio.composeapp.generated.resources.media_movie
@@ -87,23 +75,6 @@ fun localizedUpNextLabel(seasonNumber: Int?, episodeNumber: Int?): String =
         }
     } else {
         resourceString("Up Next") { getString(Res.string.continue_watching_up_next) }
-    }
-
-fun localizedMonthName(month: Int): String =
-    when (month) {
-        1 -> resourceString("January") { getString(Res.string.date_month_january) }
-        2 -> resourceString("February") { getString(Res.string.date_month_february) }
-        3 -> resourceString("March") { getString(Res.string.date_month_march) }
-        4 -> resourceString("April") { getString(Res.string.date_month_april) }
-        5 -> resourceString("May") { getString(Res.string.date_month_may) }
-        6 -> resourceString("June") { getString(Res.string.date_month_june) }
-        7 -> resourceString("July") { getString(Res.string.date_month_july) }
-        8 -> resourceString("August") { getString(Res.string.date_month_august) }
-        9 -> resourceString("September") { getString(Res.string.date_month_september) }
-        10 -> resourceString("October") { getString(Res.string.date_month_october) }
-        11 -> resourceString("November") { getString(Res.string.date_month_november) }
-        12 -> resourceString("December") { getString(Res.string.date_month_december) }
-        else -> month.toString()
     }
 
 fun localizedByteUnit(unit: String): String =

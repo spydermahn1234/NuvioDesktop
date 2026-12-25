@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.features.home.components.HomeHeroTrailerSurface
 import com.nuvio.app.features.home.isOffCatalogHeroItem
-import com.nuvio.app.features.trailer.HeroTrailerMetadataService
 
 /*
  * fork:shelf-home v3 - phase 5, the trailer behind the art (board V3Art; plan in design-notes/home-shelves-v3.md).

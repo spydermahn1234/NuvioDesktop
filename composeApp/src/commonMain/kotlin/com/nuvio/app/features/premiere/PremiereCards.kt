@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.features.auditorium.HallScreenArtLight
 import com.nuvio.app.features.home.fanart.FanartCutRules
-import com.nuvio.app.features.home.fanart.FanartFacts
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.home.fanart.LocalFanartFont

@@ -16,7 +16,6 @@ import androidx.compose.ui.input.key.key
 import com.nuvio.app.features.livescores.LiveMatch
 import com.nuvio.app.features.livescores.MatchPhase
 import com.nuvio.app.features.livescores.LiveTeam
-import com.nuvio.app.core.ui.selectionTextColor
 import com.nuvio.app.features.tonight.TonightSettingsRepository
 import java.text.NumberFormat
 import java.util.Locale

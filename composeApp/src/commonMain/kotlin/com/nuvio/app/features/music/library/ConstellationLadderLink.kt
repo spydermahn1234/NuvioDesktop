@@ -15,23 +15,6 @@ package com.nuvio.app.features.music.library
 /** A line on the map from an artist found through a ladder to the Library artist the ladder led out from (helpers in FoundVia.kt). */
 internal data class FoundViaLink(val foundId: String, val sourceId: String)
 
-/**
- * The found-via lines: one for every ladder-found artist whose source artist is also in [artists]. An "Out from" label
- * can name a record rather than an artist; it only links when an artist of that name is saved, so a record title that
- * is not an artist's name draws nothing. An artist is never linked to itself.
- */
-internal fun foundViaLinks(artists: List<LibraryArtist>): List<FoundViaLink> =
-    artists.mapNotNull { found ->
-        if (!foundViaLadder(found.foundVia)) return@mapNotNull null
-        val source = foundViaSource(found.foundVia) ?: return@mapNotNull null
-        val from = artists.firstOrNull { it.id != found.id && sameArtistName(it.name, source) } ?: return@mapNotNull null
-        FoundViaLink(found.id, from.id)
-    }
-
-/** The stars that get the found-via ring. */
-internal fun ladderFoundIds(artists: List<LibraryArtist>): Set<String> =
-    artists.filter { foundViaLadder(it.foundVia) }.map { it.id }.toSet()
-
 /** A cluster can lead a ladder when its label is a genre (a group named after a mood cannot). */
 internal fun canLadderInto(label: String?): Boolean = label != null && canonicalGenre(label) != null
 
@@ -39,33 +22,3 @@ internal fun canLadderInto(label: String?): Boolean = label != null && canonical
 internal fun clusterLadderRequest(label: String): LadderRequest = LadderRequest.Genre(label)
 
 internal enum class StarAction { Play, PlayCluster, LadderFrom, ClimbInto, LadderIntoCluster, OpenRoom }
-
-/**
- * The star menu's actions, in order. Play cluster needs a group ([clusterLabel] not null); "Ladder into the genre" is
- * left out when the group is not a genre.
- */
-internal fun starActions(clusterLabel: String?): List<StarAction> = buildList {
-    add(StarAction.Play)
-    if (clusterLabel != null) add(StarAction.PlayCluster)
-    add(StarAction.LadderFrom)
-    add(StarAction.ClimbInto)
-    if (canLadderInto(clusterLabel)) add(StarAction.LadderIntoCluster)
-    add(StarAction.OpenRoom)
-}
-
-internal fun starActionLabel(action: StarAction, artist: String, clusterLabel: String?): String = when (action) {
-    StarAction.Play -> "Play"
-    StarAction.PlayCluster -> "Play all ${clusterLabel.orEmpty()}"
-    StarAction.LadderFrom -> "Ladder from here"
-    StarAction.ClimbInto -> "Climb into $artist"
-    StarAction.LadderIntoCluster -> "Ladder into ${clusterLabel.orEmpty()}"
-    StarAction.OpenRoom -> "Open artist room"
-}
-
-/** The ladder an action opens, or null for the ones that are not a ladder (the play actions, Open artist room, or a cluster that is not a genre). */
-internal fun starActionRequest(action: StarAction, artist: String, clusterLabel: String?): LadderRequest? = when (action) {
-    StarAction.LadderFrom -> LadderRequest.Artist(artist, LadderMode.OutFrom)
-    StarAction.ClimbInto -> LadderRequest.Artist(artist, LadderMode.Into)
-    StarAction.LadderIntoCluster -> clusterLabel?.takeIf { canLadderInto(it) }?.let(::clusterLadderRequest)
-    StarAction.Play, StarAction.PlayCluster, StarAction.OpenRoom -> null
-}

@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
-import com.nuvio.app.features.home.shelves.ShelfClock
 import kotlinx.coroutines.delay
 import com.nuvio.app.core.ui.smoothBorder as coreSmoothBorder
 
@@ -44,6 +43,3 @@ internal fun Modifier.smoothBorder(border: BorderStroke, shape: Shape): Modifier
 internal fun Modifier.smoothBorder(width: Dp, brush: Brush, shape: Shape): Modifier = composed {
     coreSmoothBorder(width, brush, if (LocalTonightHome.current) RectangleShape else shape)
 }
-
-/** Height of [HomeModeHeader]: the shared home frame's header. */
-internal val HomeModeHeaderHeight = com.nuvio.app.core.ui.HomeFrame.HeaderHeight

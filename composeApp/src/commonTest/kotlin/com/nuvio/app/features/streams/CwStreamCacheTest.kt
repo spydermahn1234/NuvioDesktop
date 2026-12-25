@@ -172,18 +172,4 @@ class CwStreamCacheTest {
         assertEquals(listOf(live, cachedDebrid), listOf(live, cachedPlain, cachedDebrid).autoPlayEligible())
     }
 
-    @Test
-    fun `section header carries the oldest cache time`() {
-        val group = AddonStreamGroup(
-            addonName = "A",
-            addonId = "addon:a:u",
-            streams = listOf(row("1"), row("2").copy(cachedAtMs = 50L), row("3").copy(cachedAtMs = 20L)),
-        )
-        val header = buildStreamListEntries(listOf(group), showGroupHeaders = true)
-            .filterIsInstance<StreamListEntry.SectionHeader>().single()
-        assertEquals(20L, header.cachedAtMs)
-        val liveHeader = buildStreamListEntries(listOf(group.copy(streams = listOf(row("1")))), showGroupHeaders = true)
-            .filterIsInstance<StreamListEntry.SectionHeader>().single()
-        assertNull(liveHeader.cachedAtMs)
-    }
 }

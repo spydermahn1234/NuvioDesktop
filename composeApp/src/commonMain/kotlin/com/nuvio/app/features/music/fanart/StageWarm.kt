@@ -6,7 +6,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.LocalPlatformContext
-import com.nuvio.app.features.home.fanart.isFanartLookOn
 import com.nuvio.app.features.music.MusicPlayer
 import com.nuvio.app.features.music.MusicTrack
 import com.nuvio.app.features.music.identity.playingArtist
@@ -34,7 +33,7 @@ internal fun StageWarm(player: MusicPlayer) {
     val context = LocalPlatformContext.current
     val track = state.track ?: return
     LaunchedEffect(track.videoId, state.shuffled, settings.lyricShow, settings.lyricsOn, settings.leftOutPictures) {
-        if (!settings.lyricShow || !settings.lyricsOn || !isFanartLookOn()) return@LaunchedEffect
+        if (!settings.lyricShow || !settings.lyricsOn) return@LaunchedEffect
         // The song itself comes first.
         delay(AFTER_MS)
         for (song in listOfNotNull(track, nextArtistsSong(track, player.upNext(AHEAD)))) {

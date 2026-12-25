@@ -49,7 +49,6 @@ import nuvio.composeapp.generated.resources.settings_qualicache_show_badges
 import nuvio.composeapp.generated.resources.settings_qualicache_show_badges_description
 import nuvio.composeapp.generated.resources.settings_qualicache_title
 import org.jetbrains.compose.resources.stringResource
-import com.nuvio.app.core.ui.NuvioTextField
 import androidx.compose.ui.text.input.KeyboardType
 
 internal fun LazyListScope.qualiCacheSettingsContent(

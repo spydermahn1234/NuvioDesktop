@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.type
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.mdblist.MdbListCalendarRepository
 import com.nuvio.app.features.simkl.SimklCalendarRepository
 import com.nuvio.app.features.tracking.CalendarSource

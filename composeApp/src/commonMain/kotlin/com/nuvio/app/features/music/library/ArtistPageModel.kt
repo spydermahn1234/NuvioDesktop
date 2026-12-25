@@ -22,12 +22,6 @@ internal data class ReleaseGroup(
  */
 internal fun ReleaseGroup.onAddon(addonKeys: Set<String>): Boolean = !isPlayable && versions.any { it.key in addonKeys }
 
-/**
- * fork:nebula - true when the music addon has this card's release, whether or not YouTube Music lists it too: the card
- * shows the Lossless pill. ([addonKeys] holds every release the addon had, so a YouTube-listed album can be in it.)
- */
-internal fun ReleaseGroup.hasLossless(addonKeys: Set<String>): Boolean = versions.any { it.key in addonKeys }
-
 /** Playable on YouTube Music or from the music addon. The Playable-only filter and the playable counts use this. */
 internal fun ReleaseGroup.isPlayableWith(addonKeys: Set<String>): Boolean = isPlayable || onAddon(addonKeys)
 
@@ -70,13 +64,6 @@ private val editionNoise = Regex(
 
 internal fun LibraryRelease.isDemo(): Boolean =
     secondaryTypes.any { it.equals("Demo", ignoreCase = true) } || demoWord.containsMatchIn(title)
-
-/**
- * Secondary types worth printing beside the kind. MusicBrainz tags a live album as kind Live *and*
- * secondary type "Live"; printing both gave "Live · Live".
- */
-internal fun LibraryRelease.extraTypes(): List<String> =
-    secondaryTypes.filterNot { it.equals(kind.label, ignoreCase = true) }
 
 /** Two releases with the same key are the same record listed twice by different sources. */
 internal fun LibraryRelease.dedupeKey(): String {

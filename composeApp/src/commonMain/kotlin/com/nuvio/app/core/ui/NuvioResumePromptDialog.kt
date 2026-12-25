@@ -49,7 +49,7 @@ fun NuvioResumePromptDialog(
     val tokens = MaterialTheme.nuvio
 
     BasicAlertDialog(onDismissRequest = onDismiss) {
-        NuvioDialogSurface(modifier = Modifier.widthIn(min = 560.dp, max = 760.dp), shape = tokens.shapes.dialog) {
+        NuvioDialogSurface(modifier = Modifier.widthIn(min = 560.dp, max = 760.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

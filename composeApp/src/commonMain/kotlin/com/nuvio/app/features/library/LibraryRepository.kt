@@ -11,7 +11,6 @@ import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.PosterShape
-import com.nuvio.app.features.locallibrary.LocalFolderType
 import com.nuvio.app.features.locallibrary.LocalLibraryRepository
 import com.nuvio.app.features.locallibrary.LocalMediaItem
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -33,7 +32,6 @@ import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.tracking.TrackingLibraryTabKind
 import com.nuvio.app.features.tracking.trackingProvider
 import com.nuvio.app.features.tracking.resolveLibrarySource
-import com.nuvio.app.features.trakt.shouldUseTraktLibrary
 import com.nuvio.app.features.yamtrack.YamtrackLibraryAdapter
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc

@@ -1,20 +1,7 @@
 package com.nuvio.app.features.music.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
@@ -22,32 +9,6 @@ import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
-import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
 import com.nuvio.app.core.ui.nuvio
@@ -55,7 +16,6 @@ import com.nuvio.app.features.music.MusicAlbum
 import com.nuvio.app.features.music.MusicAlbumSummary
 import com.nuvio.app.features.music.MusicArtistSummary
 import com.nuvio.app.features.music.MusicCatalog
-import com.nuvio.app.features.music.MusicItemMenu
 import com.nuvio.app.features.music.MusicPlaylistSummary
 import com.nuvio.app.features.music.record.RecordPlay // fork:side-a-side-b
 import com.nuvio.app.features.music.record.RecordSettingsRepository // fork:side-a-side-b
@@ -66,8 +26,6 @@ import com.nuvio.app.features.music.MusicPlayback
 import com.nuvio.app.features.music.MusicTopResult
 import com.nuvio.app.features.music.MusicPlayMode
 import com.nuvio.app.features.music.MusicTrack
-import com.nuvio.app.features.music.library.musicKeyFocusRing
-import com.nuvio.app.features.music.rememberMusicMenu
 import com.nuvio.app.features.music.youTubeSingleAlbum
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -316,100 +274,3 @@ internal fun topTrack(top: MusicTopResult, videoId: String) =
         videoId = videoId, title = top.title, artists = top.artists, durationSeconds = 0, trackNumber = 1, isAvailable = true,
         coverUrl = top.thumbnailUrl, isVideo = top.kind.equals("Video", ignoreCase = true),
     )
-
-private fun HomeAction.icon(): ImageVector = when (this) {
-    HomeAction.PlayEssentials, HomeAction.PlayAlbum, HomeAction.PlayTrack, HomeAction.PlayAll, HomeAction.PlayList -> Icons.Rounded.PlayArrow
-    HomeAction.ShuffleEssentials, HomeAction.ShuffleAlbum, HomeAction.ShuffleAll, HomeAction.ShuffleList -> Icons.Rounded.Shuffle
-    HomeAction.StartRadio, HomeAction.ArtistRadio -> Icons.Rounded.Radio
-    HomeAction.PlayTopAlbums -> Icons.Rounded.LocalFireDepartment
-    HomeAction.OpenArtist -> Icons.Rounded.Person
-    HomeAction.QueueAlbum, HomeAction.QueueTrack, HomeAction.QueueList -> Icons.Rounded.PlaylistAdd
-    HomeAction.OpenAlbum -> Icons.Rounded.Album
-    HomeAction.More -> Icons.Rounded.MoreHoriz
-}
-
-/**
- * The action row, in the letter strip's slot and at its height. The first button is the main action and takes the
- * focus ([primaryFocus]). Up goes back to the letter strip ([onUp]); Down goes on to the panels.
- */
-@Composable
-internal fun HomeActionRow(
-    top: MusicTopResult,
-    kind: QueryKind?,
-    tracks: List<MusicTrack>,
-    primaryFocus: FocusRequester,
-    runner: HomeRunner,
-    onUp: () -> Unit,
-) {
-    val actions = remember(top, kind) { homeActions(top, kind) }
-    val menu = rememberMusicMenu()
-    MusicItemMenu(menu) { runner.moreFor(top) }
-    Row(
-        Modifier.onPreviewKeyEvent { event ->
-            if (event.key == Key.DirectionUp && event.type == KeyEventType.KeyDown) {
-                onUp()
-                true
-            } else {
-                false
-            }
-        },
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        actions.forEachIndexed { index, action ->
-            val more = action == HomeAction.More
-            HomeActionButton(
-                action = action,
-                label = action.labelFor(kind),
-                primary = index == 0,
-                modifier = Modifier
-                    .then(if (index == 0) Modifier.focusRequester(primaryFocus) else Modifier)
-                    .then(if (more) Modifier.onGloballyPositioned { menu.bounds = it.boundsInWindow() } else Modifier),
-                onClick = { if (more) menu.openFromKeys() else runner.run(action, top, kind, tracks) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeActionButton(action: HomeAction, label: String, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val colors = MaterialTheme.nuvio.colors
-    val shape = RoundedCornerShape(24.dp)
-    val content = if (primary) colors.onAccent else colors.textPrimary
-    Row(
-        modifier
-            .height(48.dp)
-            .musicKeyFocusRing(shape)
-            .clip(shape)
-            .background(if (primary) colors.accent else Color.Black.copy(alpha = 0.35f), shape)
-            .border(1.dp, if (primary) Color.Transparent else Color.White.copy(alpha = 0.14f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(action.icon(), contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, color = content, maxLines = 1)
-    }
-}
-
-/**
- * The top match's picture behind the whole screen (an artist's fanart, else the match's own cover), crossfading as the
- * match changes and gone when the line is cleared. A wash of the page colour over it keeps the text readable.
- */
-@Composable
-internal fun HomeBackdrop(url: String?, reducedMotion: Boolean) {
-    val ground = MaterialTheme.nuvio.colors.background
-    Crossfade(targetState = url, animationSpec = tween(if (reducedMotion) 0 else 600), label = "homeBackdrop") { shown ->
-        if (shown != null) {
-            Box(Modifier.fillMaxSize()) {
-                NuvioAsyncImage(model = shown, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(ground.copy(alpha = 0.55f), ground.copy(alpha = 0.78f), ground.copy(alpha = 0.94f))),
-                    ),
-                )
-            }
-        }
-    }
-}

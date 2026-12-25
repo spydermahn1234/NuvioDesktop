@@ -54,7 +54,6 @@ import nuvio.composeapp.generated.resources.settings_simkl_daily_visit_desc
 import nuvio.composeapp.generated.resources.settings_simkl_section_daily_visit
 import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.delay
-import com.nuvio.app.core.ui.NuvioTextField
 import com.nuvio.app.core.ui.accentBrush
 
 internal fun LazyListScope.simklSettingsContent(

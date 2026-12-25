@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository
 import com.nuvio.app.features.home.shelves.ShelfHomeStorage
 import com.nuvio.app.features.tonight.clockLabel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,8 +73,6 @@ enum class FanartView(val label: String) {
 }
 
 data class FanartSettings(
-    /** On by default, but it only shows where the Shelf home is on: that switch is the fork's own. */
-    val enabled: Boolean = true,
     val light: Boolean = false,
     val view: FanartView = FanartView.List,
     /** Brightness of the art behind words, in percent. */
@@ -133,26 +130,6 @@ object FanartSettingsRepository {
         _state.value = next
         ShelfHomeStorage.putString(key, value)
     }
-}
-
-/** True where screens are drawn in this look: the Shelf home, Home look everywhere and the look itself are on. */
-@Composable
-fun fanartLookOn(): Boolean {
-    remember {
-        ShelfHomeSettingsRepository.ensureLoaded()
-        FanartSettingsRepository.ensureLoaded()
-    }
-    val shelf by ShelfHomeSettingsRepository.state.collectAsStateWithLifecycle()
-    val look by FanartSettingsRepository.state.collectAsStateWithLifecycle()
-    return shelf.enabled && shelf.homeLook && look.enabled
-}
-
-/** [fanartLookOn] outside a composition, as the settings stand now. */
-fun isFanartLookOn(): Boolean {
-    ShelfHomeSettingsRepository.ensureLoaded()
-    FanartSettingsRepository.ensureLoaded()
-    val shelf = ShelfHomeSettingsRepository.state.value
-    return shelf.enabled && shelf.homeLook && FanartSettingsRepository.state.value.enabled
 }
 
 internal val LocalFanartFont = staticCompositionLocalOf<FontFamily> { FontFamily.Default }

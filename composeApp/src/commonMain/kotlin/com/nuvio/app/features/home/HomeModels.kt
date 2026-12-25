@@ -150,13 +150,6 @@ internal fun MetaPreview.isOffCatalogHeroItem(): Boolean =
     type == COLLECTION_HERO_TYPE || type.startsWith(MUSIC_HERO_TYPE_PREFIX) ||
         type == LIVE_TV_HOME_ITEM_TYPE // fork:home-live-tv
 
-/** The people panel's heading for a music result ("Starring" is the film word); null keeps the default. */
-internal fun MetaPreview.heroPeopleLabel(): String? = when {
-    type == MUSIC_HERO_TYPE_PREFIX + "artist" -> "Fans also like"
-    type.startsWith(MUSIC_HERO_TYPE_PREFIX) -> "Artists"
-    else -> null
-}
-
 enum class PosterShape {
     Poster,
     Square,

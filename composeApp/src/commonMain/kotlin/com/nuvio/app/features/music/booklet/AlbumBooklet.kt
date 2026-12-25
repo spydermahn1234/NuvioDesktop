@@ -76,8 +76,6 @@ private const val MAX_NOTE_CHARS = 260
 private const val MAX_CREDITS = 8
 private const val MAX_FACTS = 5
 private const val MAX_PLAIN_FACTS = 3
-/** Trivia cards per page of the deck. */
-internal const val FACTS_PER_PAGE = 3
 private const val MAX_GUESTS = 8
 private const val MAX_QUESTION_CHARS = 140
 private const val MAX_ANSWER_CHARS = 320
@@ -223,47 +221,6 @@ internal fun timelineFor(info: BookletArtist?, albumTitle: String, albumYear: St
     val shown = sorted.drop(from).take(window)
     return BookletTimeline(shown, at - from)
 }
-
-/** What the cover page's stat strip says: label and value pairs, only for what is known (at most four). */
-internal fun coverStats(request: BookletRequest, released: String?): List<Pair<String, String>> {
-    val out = ArrayList<Pair<String, String>>()
-    released?.takeIf { it.isNotBlank() }?.let { out += "Released" to it }
-    if (request.tracks.isNotEmpty()) out += "Tracks" to request.tracks.size.toString()
-    timelineFor(request.artistInfo, request.album, request.year)?.let { t ->
-        t.entries.getOrNull(t.currentIndex - 1)?.let { out += "Before it" to "${it.title}, ${it.year}" }
-    }
-    request.artistInfo?.genres?.firstOrNull { it.isNotBlank() }?.let { out += "Sound" to it }
-    return out.take(4)
-}
-
-/** One page of the deck. */
-internal sealed interface LinerPage {
-    data object Cover : LinerPage
-    /** [facts] are cards [startIndex] onward of the booklet's list; this is page [number] of [total] of trivia. */
-    data class Facts(val number: Int, val total: Int, val startIndex: Int, val facts: List<BookletFact>) : LinerPage
-    data class Guests(val guests: List<BookletGuest>) : LinerPage
-    data class Timeline(val timeline: BookletTimeline) : LinerPage
-    /** [note] is the one line the booklet has; [story] (fork) the song's own story, which comes later than the booklet. */
-    data class Track(val number: Int, val title: String, val note: String, val story: SongStory? = null) : LinerPage
-}
-
-/** The deck for [booklet], in order; a page with nothing to show is left out. [playing] is the track number playing, if any. */
-internal fun linerPages(booklet: AlbumBooklet, request: BookletRequest, playing: Int?, story: SongStory? = null): List<LinerPage> {
-    val pages = ArrayList<LinerPage>()
-    pages += LinerPage.Cover
-    val groups = booklet.facts.chunked(FACTS_PER_PAGE)
-    groups.forEachIndexed { g, group -> pages += LinerPage.Facts(g + 1, groups.size, g * FACTS_PER_PAGE, group) }
-    if (booklet.guests.isNotEmpty()) pages += LinerPage.Guests(booklet.guests)
-    timelineFor(request.artistInfo, request.album, request.year)?.let { pages += LinerPage.Timeline(it) }
-    val note = playing?.let { booklet.trackNotes[it] }
-    if (playing != null && (note != null || story != null)) {
-        pages += LinerPage.Track(playing, request.tracks.getOrNull(playing - 1)?.title.orEmpty(), note.orEmpty(), story)
-    }
-    return pages
-}
-
-/** The track a guest chip jumps to, matched by name in the guest list order; null when the text did not say. */
-internal fun guestTrack(guest: BookletGuest, trackCount: Int): Int? = guest.trackNumber?.takeIf { it in 1..trackCount }
 
 // region AI
 
@@ -440,37 +397,8 @@ internal fun bookletKeysToEvict(ages: Map<String, Long>, capacity: Int, kept: Se
 
 // endregion
 
-/**
- * Which note the panel is on: the place (1 for the first) of the track playing in the album's [videoIds], or null when it
- * is not among them (a track from another album in a mixed queue).
- */
-internal fun bookletTrackNumber(videoIds: List<String>, playingVideoId: String?): Int? {
-    if (playingVideoId == null) return null
-    val at = videoIds.indexOf(playingVideoId)
-    return if (at < 0) null else at + 1
-}
-
 /** An album a booklet can be written for: a real album, EP or single (`MPRE...` on YouTube Music), not a mix or playlist. */
 internal fun isBookletAlbum(browseId: String?): Boolean = browseId?.startsWith("MPRE") == true
-
-/** Where the deck is: the page and, on a page that walks a list (guests, the timeline), the entry under the cursor. */
-internal data class DeckPosition(val page: Int, val cursor: Int)
-
-/** Left or Right ([direction] -1 or 1): the next or previous page. Unchanged at the first or last page. */
-internal fun deckTurn(position: DeckPosition, pageCount: Int, direction: Int): DeckPosition {
-    val page = (position.page + direction).coerceIn(0, (pageCount - 1).coerceAtLeast(0))
-    return if (page == position.page) position else DeckPosition(page, 0)
-}
-
-/** Up or Down on a page with [cursorCount] entries (guests, the timeline): the next entry. Unchanged at either end. */
-internal fun cursorStep(position: DeckPosition, cursorCount: Int, direction: Int): DeckPosition {
-    val cursor = position.cursor + direction
-    return if (cursorCount > 1 && cursor in 0 until cursorCount) position.copy(cursor = cursor) else position
-}
-
-/** The first card on a page of [count] cards starting at [startIndex] that is not in [revealed], or null when all are. */
-internal fun nextHiddenFact(startIndex: Int, count: Int, revealed: Set<Int>): Int? =
-    (startIndex until startIndex + count).firstOrNull { it !in revealed }
 
 private fun words(text: String): Set<String> = bookletNorm(text).split(' ').filter { it.length > 3 }.toSet()
 

@@ -76,23 +76,6 @@ internal fun tagProfile(
 }
 
 /**
- * A profile from tag votes, like a MusicBrainz search hit: [votes] (spelling variants merged, junk dropped)
- * scaled so the top tag is 1.0, so a long tail of one-vote tags stays quiet. [style] and [mood] add a little.
- */
-internal fun tagProfileFromVotes(
-    votes: Map<String, Int>,
-    mood: String? = null,
-    style: String? = null,
-): TagProfile {
-    val merged = normalizeWeightedGenres(votes).filterValues { it > 0 }
-    val top = merged.values.maxOrNull()?.toDouble() ?: 0.0
-    val raw = HashMap<String, Double>()
-    if (top > 0.0) for ((name, count) in merged) raw.addWeight(genreKey(name), count / top)
-    raw.addDescriptors(mood, style)
-    return unitProfile(raw)
-}
-
-/**
  * The profile of one saved artist, from the genres, tags, mood and style the library stores for it. Genres the person
  * chose ([LibraryArtist.manualGenres]) lead, so an artist no source knows still gets a place.
  */

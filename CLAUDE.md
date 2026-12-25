@@ -84,8 +84,22 @@ version and drop upstream's change to them.** Upstream fixes under the hood (pla
 - New with it: `playNow` on `FanartDetailsScreen` (What to watch's Play and the phone's open a title's page to play it;
   `FanartDetailsRules.canPlayNow`), voice "play" on that page, the Channel row in `YouTubeAccountSettingsPage.kt` (`YouTubeChannelChoice`).
 - The local library's own code stays under the hood: downloads, media servers and the source pick are built on it.
-- Still there, in order of work: Live TV's list and stages, the source pickers, What to watch, Music, Settings, dialogs and
-  menus, the top bar and sidebar.
+- Gone, Dec 25, third part (Nick: "Finish the new look"): **every other old screen, and the look's switches.** Live TV's list, stages,
+  wall, triage and lineup pages (`IptvStageScreen.kt`, `IptvStageViews.kt`, `IptvOnNowScreen.kt`, `IptvTriageScreen.kt`, `IptvLineupMenu.kt`);
+  What to watch's and Music's old pages (launcher, cards, modes; the album, artist, library, ladder, constellation, eras, shelf and
+  music-home pages, the old Stage, the bar, corner card and dock); the source pickers (`PanelStreamsLayout`, `TabletStreamsLayout`,
+  `StreamList`, the docked and modal placements); the app's sidebar, bottom bar, search box and its predictions; Settings' sidebar,
+  top bar, context panel, menu screen, phone layout and full-screen routes; the old dialogs, menus, toast, action sheets and zoom
+  preview; `HomeHeroSection.kt`, `NuvioShelfComponents.kt` and what only they used. The rules under them that the look uses stay.
+  **Where the fork list below names one of these files, that line is history.** `git log --diff-filter=D --name-only` has them all.
+- Gone with it: `fanartLookOn`, `isFanartLookOn`, `fanartMenusOn`, `homeLookOn`, `LocalSettingsHomeStyle`, `LocalTonightHome`, `ShelfHomeSettings`
+  (there is one look, so nothing asks), and the settings that only old pages read: poster cards, card depth, Where next, Front door
+  picture, hiding a category. An upstream merge that calls one of them: take the look's branch.
+- New with it: `core/ui/FanartBarSearch.kt` (Search on Live TV), `settings/FanartEditorPage.kt` (the page for changing a collection or a
+  playlist), `FanartTvSays`, `FanartTvDoor.Vod`/`Refresh`, `FanartBarClock` on every menu and dialog.
+- Still there on purpose: the first-run wizard, the old control layouts inside `controls.js` (nothing can choose them), and
+  `AuditoriumTheme` (old tickets name it).
+- A file with `operator` imports (`home.fanart.minus`): a tool that prunes imports by name takes them out; put them back.
 - How it is done: take out the look's switch, then only what became unused by that. What was unused before stays.
 - New with it: `home/fanart/FanartLibraryMore.kt` (`rememberLibraryMore`: playlists, history and media servers as rows of the
   Library), `FanartPageRules.libraryWith`, `FanartRules.isPlaylist`.

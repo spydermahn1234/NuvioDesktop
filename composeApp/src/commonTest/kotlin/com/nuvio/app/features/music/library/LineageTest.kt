@@ -32,13 +32,6 @@ class LineageTest {
     }
 
     @Test
-    fun gapsReadBothWays() {
-        assertEquals("−18 yrs", lineageGap(1994, 1976))
-        assertEquals("+1 yr", lineageGap(1994, 1995))
-        assertEquals("Same year", lineageGap(1994, 1994))
-    }
-
-    @Test
     fun aRecordIsFoundInTheLibraryByArtistAndTitle() {
         val daft = LibraryArtist(
             id = "UCdp", name = "Daft Punk",

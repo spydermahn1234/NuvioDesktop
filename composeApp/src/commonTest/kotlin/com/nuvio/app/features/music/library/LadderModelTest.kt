@@ -70,21 +70,6 @@ class LadderModelTest {
         assertEquals(8, p.size)
     }
 
-    @Test
-    fun voteProfileScalesToTheTopTagAndMergesVariants() {
-        val p = tagProfileFromVotes(mapOf("shoegaze" to 10, "post punk" to 3, "post-punk" to 2, "seen live" to 99))
-        assertEquals(setOf("shoegaze", "postpunk"), p.keys)
-        near(length(p), 1.0)
-        // 5 votes against 10: the ratio survives scaling.
-        near(0.5, p.getValue("postpunk") / p.getValue("shoegaze"))
-    }
-
-    @Test
-    fun voteProfileIgnoresZeroVotesAndEmptyInput() {
-        assertEquals(emptyMap(), tagProfileFromVotes(emptyMap()))
-        assertEquals(emptyMap(), tagProfileFromVotes(mapOf("shoegaze" to 0)))
-    }
-
     // endregion
 
     // region footprint
@@ -194,28 +179,6 @@ class LadderModelTest {
         assertNull(targetGenreKey("seen live"))
         // "dnb" votes and a "drum and bass" target meet on one key.
         near(1.0, purity(mapOf("dnb" to 4), targetGenreKey("drum and bass")!!))
-    }
-
-    // endregion
-
-    // region the ladder's two axes together
-
-    @Test
-    fun aDreamPopListenerIsCloserToSlowdiveThanToMyBloodyValentine() {
-        val me = footprint(
-            listOf(
-                artist(genres = listOf("dream pop", "ambient"), mood = "dreamy"),
-                artist(genres = listOf("dream pop", "slowcore")),
-            ),
-        )
-        val target = targetGenreKey("shoegaze")!!
-        val slowdiveVotes = mapOf("shoegaze" to 6, "dream pop" to 8, "ambient" to 4)
-        val mbvVotes = mapOf("shoegaze" to 12, "noise rock" to 7, "indie rock" to 3)
-        val slowdive = proximity(tagProfileFromVotes(slowdiveVotes, mood = "dreamy"), me, setOf(target))
-        val mbv = proximity(tagProfileFromVotes(mbvVotes), me, setOf(target))
-        assertTrue(slowdive > mbv, "slowdive=$slowdive mbv=$mbv")
-        // And the other way round on purity: that is the ladder's whole shape.
-        assertTrue(purity(mbvVotes, target) > purity(slowdiveVotes, target))
     }
 
     // endregion

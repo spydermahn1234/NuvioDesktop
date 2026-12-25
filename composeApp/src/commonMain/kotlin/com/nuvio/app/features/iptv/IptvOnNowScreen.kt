@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.selectionTextColor
 import com.nuvio.app.features.livescores.LiveMatch
 import com.nuvio.app.features.livescores.LiveScoreEngine
 import com.nuvio.app.features.tmdb.TmdbService

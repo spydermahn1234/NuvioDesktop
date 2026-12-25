@@ -22,7 +22,6 @@ import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.plugins.PluginsUiState
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.InstalledStreamAddonTarget
-import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamBadgePresentation
 import com.nuvio.app.features.streams.StreamPresentationTiming
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
@@ -32,7 +31,6 @@ import com.nuvio.app.features.streams.animeFranchiseFallbackStreams
 import com.nuvio.app.features.streams.filterForRequestedEpisode
 import com.nuvio.app.features.streams.hasPlayableStream
 import com.nuvio.app.features.streams.pluginEpisodeTarget
-import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamLoadCompletion
 import com.nuvio.app.features.streams.StreamParser
 import com.nuvio.app.features.streams.StreamPrefetchCache

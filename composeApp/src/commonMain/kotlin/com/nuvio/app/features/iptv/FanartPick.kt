@@ -1,6 +1,7 @@
 // FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.home.fanart.minus
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -72,11 +73,9 @@ import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.home.fanart.withCut
-import com.nuvio.app.features.home.fanart.FanartCutLines
 import com.nuvio.app.features.home.fanart.FanartCutKind
 import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartClock
-import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
 import com.nuvio.app.features.home.fanart.fanartAlpha
 import com.nuvio.app.features.home.fanart.FanartAlpha

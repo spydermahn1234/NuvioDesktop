@@ -61,12 +61,6 @@ class GenreQueryTest {
         assertNull(detectGenreQuery("a b c d e") { true })
     }
 
-    @Test fun realTagNeedsManyVotes() {
-        fun c(i: Int, votes: Int) = LadderCandidate("id$i", "a$i", mapOf("vaportrap" to votes))
-        assertTrue(looksLikeRealTag("vaportrap", (1..10).map { c(it, 3) }))
-        assertFalse(looksLikeRealTag("vaportrap", (1..10).map { c(it, 1) }))
-        assertFalse(looksLikeRealTag("vaportrap", (1..3).map { c(it, 9) }))
-    }
 }
 
 class GenreStationTest {

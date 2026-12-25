@@ -24,10 +24,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioProgressBar
-import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
-import com.nuvio.app.core.ui.PosterLandscapeWidthScale
-import com.nuvio.app.core.ui.landscapePosterHeightForWidth
-import com.nuvio.app.core.ui.landscapePosterWidth
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
@@ -36,15 +32,8 @@ import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.releaseCountdown
 import com.nuvio.app.features.watchprogress.resolveReleaseInstant
 import nuvio.composeapp.generated.resources.*
-import com.nuvio.app.core.ui.nuvio
 
 private const val ContinueWatchingLandscapeCardScale = 1.2f
-
-internal fun continueWatchingLandscapeCardWidth(basePosterWidthDp: Int): Dp =
-    (landscapePosterWidth(basePosterWidthDp).value * ContinueWatchingLandscapeCardScale).dp
-
-internal fun continueWatchingLandscapeCardHeight(basePosterWidthDp: Int): Dp =
-    landscapePosterHeightForWidth(continueWatchingLandscapeCardWidth(basePosterWidthDp))
 
 private fun ContinueWatchingItem.isCloudLibraryItem(): Boolean =
     parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)
@@ -229,34 +218,6 @@ internal fun continueWatchingSourceShortcutKind(
     reuseLastLinkEnabled -> ContinueWatchingSourceShortcutKind.OpenSourcePicker
     item.progressFraction > 0f -> ContinueWatchingSourceShortcutKind.ReuseLastLink
     else -> null
-}
-
-/**
- * The poster base width whose Card-style card (as [ContinueWatchingCard] sizes an override —
- * [landscapePosterWidth], without the 1.2x the un-overridden TV card gets) is no taller than
- * [maxHeight]. Null when the natural card already fits, so nothing changes for it.
- */
-internal fun continueWatchingCardBaseWidthDpFittingHeight(naturalBaseWidthDp: Int, maxHeight: Dp): Int? {
-    if (continueWatchingLandscapeCardHeight(naturalBaseWidthDp) <= maxHeight) return null
-    return continueWatchingCardBaseWidthDpFillingHeight(maxHeight)
-}
-
-/** The poster base width whose Card-style card is [height] tall, larger or smaller than the natural card. */
-internal fun continueWatchingCardBaseWidthDpFillingHeight(height: Dp): Int =
-    (height.value * PosterLandscapeAspectRatio / PosterLandscapeWidthScale).toInt()
-
-/** The Poster style shrunk (keeping its aspect) until poster plus title block fit [maxHeight]. */
-internal fun ContinueWatchingLayout.fittingPosterCardHeight(maxHeight: Dp): ContinueWatchingLayout {
-    val natural = posterCardHeight + posterTitleBlockHeight
-    if (natural <= maxHeight) return this
-    return fillingPosterCardHeight(maxHeight)
-}
-
-/** The Poster style scaled (keeping its aspect, up or down) so poster plus title block is [height]. */
-internal fun ContinueWatchingLayout.fillingPosterCardHeight(height: Dp): ContinueWatchingLayout {
-    val posterHeight = (height - posterTitleBlockHeight).coerceAtLeast(posterCardHeight / 2)
-    val scale = posterHeight / posterCardHeight
-    return copy(posterCardWidth = posterCardWidth * scale, posterCardHeight = posterHeight)
 }
 
 private val TvModeContinueWatchingStyles = setOf(
@@ -480,23 +441,3 @@ private fun PosterCardPreview() {
         }
     }
 }
-
-internal data class ContinueWatchingLayout(
-    val itemGap: Dp,
-    val wideCardWidth: Dp,
-    val wideCardHeight: Dp,
-    val widePosterStripWidth: Dp,
-    val wideContentPadding: Dp,
-    val posterCardWidth: Dp,
-    val posterCardHeight: Dp,
-    val cardRadius: Dp,
-    val progressHeight: Dp,
-    val wideTitleSize: androidx.compose.ui.unit.TextUnit,
-    val wideMetaSize: androidx.compose.ui.unit.TextUnit,
-    val posterTitleSize: androidx.compose.ui.unit.TextUnit,
-    val posterTitleBlockHeight: Dp,
-    val posterMetaSize: androidx.compose.ui.unit.TextUnit,
-    val progressLabelSize: androidx.compose.ui.unit.TextUnit,
-    val wideBadgeTextSize: androidx.compose.ui.unit.TextUnit,
-    val posterBadgeTextSize: androidx.compose.ui.unit.TextUnit,
-)

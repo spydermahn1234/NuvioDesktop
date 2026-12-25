@@ -45,13 +45,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioPrimaryButton
-import com.nuvio.app.core.ui.NuvioScreen
-import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.accentFill
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.home.PosterShape
-import com.nuvio.app.features.settings.LocalSettingsSectionCards
+import com.nuvio.app.core.ui.FanartWordButton
+import com.nuvio.app.features.settings.FanartEditorPage
 import com.nuvio.app.features.settings.SettingsChoiceOption
 import com.nuvio.app.features.settings.SettingsChoiceRow
 import com.nuvio.app.features.settings.SettingsGroup
@@ -236,39 +235,21 @@ fun CollectionEditorScreen(
 // Scaffold and shared pieces
 // ---------------------------------------------------------------------------------------------
 
-/** Same column width as the desktop settings page, so the editor reads as one of its pages. */
-private val EditorColumnMaxWidth = 930.dp
-private val EditorPrimaryActionWidth = 200.dp
-
 @Composable
 private fun EditorScaffold(
     title: String,
     onBack: () -> Unit,
-    actions: @Composable RowScope.() -> Unit = {},
+    actions: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
-) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val tokens = MaterialTheme.nuvio
-        // Centred: whatever is left over past the settings column width becomes the side gutter.
-        val sidePadding = ((maxWidth - EditorColumnMaxWidth) / 2)
-            .coerceAtLeast(tokens.spacing.screenHorizontal)
-        CompositionLocalProvider(LocalSettingsSectionCards provides true) {
-            NuvioScreen(
-                modifier = Modifier.fillMaxSize(),
-                horizontalPadding = sidePadding,
-            ) {
-                stickyHeader {
-                    NuvioScreenHeader(
-                        title = title,
-                        onBack = onBack,
-                        actions = actions,
-                    )
-                }
-                content()
-            }
-        }
-    }
-}
+) = FanartEditorPage(
+    crumbs = listOf(stringResource(Res.string.collections_header), title),
+    onBack = onBack,
+    answers = {
+        actions?.invoke()
+        FanartWordButton(onBack) { Text("Back") }
+    },
+    content = content,
+)
 
 @Composable
 private fun EditorPrimaryAction(
@@ -278,7 +259,6 @@ private fun EditorPrimaryAction(
 ) {
     NuvioPrimaryButton(
         text = text,
-        modifier = Modifier.width(EditorPrimaryActionWidth),
         enabled = enabled,
         onClick = onClick,
     )

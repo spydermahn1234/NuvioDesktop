@@ -20,8 +20,6 @@ class LadderScreenModelTest {
     )
     private val mbv = cand("a1", "My Bloody Valentine", mapOf("shoegaze" to 14, "dream pop" to 5))
     private val me = listOf(LibraryArtist(id = "l1", name = "Cocteau Twins", genres = listOf("dream pop")))
-    private fun resolver(vararg hits: LadderCandidate) = ArtistTargetResolver(now = { 0L }) { hits.toList() }
-
     @Test
     fun aKnownGenreGivesOneGenreOffer() {
         val offers = ladderOffers("shoegaze", "Whoever")
@@ -51,68 +49,4 @@ class LadderScreenModelTest {
         assertTrue(ladderOffers("some album", "  ").isEmpty())
     }
 
-    @Test
-    fun genreLadderIsReady() = runBlocking<Unit> {
-        val state = loadLadder(LadderRequest.Genre("shoegaze"), me, resolver(), { pool })
-        val view = assertIs<LadderState.Ready>(state).view
-        assertEquals("Into Shoegaze", view.title)
-        assertTrue(view.ladder.rungs.size in 1..5)
-    }
-
-    @Test
-    fun genreWithNoArtistsOrNoConnectionIsAMessage() = runBlocking<Unit> {
-        val none = assertIs<LadderState.Failed>(loadLadder(LadderRequest.Genre("shoegaze"), me, resolver(), { emptyList() }))
-        assertTrue(!none.retry && "No artists" in none.message)
-        val down = assertIs<LadderState.Failed>(loadLadder(LadderRequest.Genre("shoegaze"), me, resolver(), { null }))
-        assertTrue(down.retry)
-    }
-
-    @Test
-    fun intoArtistNamesTheGenre() = runBlocking<Unit> {
-        val view = assertIs<LadderState.Ready>(
-            loadLadder(LadderRequest.Artist("My Bloody Valentine", LadderMode.Into), me, resolver(mbv), { pool }),
-        ).view
-        assertEquals("Into My Bloody Valentine", view.title)
-        assertTrue("shoegaze" in view.subtitle.orEmpty())
-        assertTrue(view.alternatives.isEmpty())
-    }
-
-    @Test
-    fun outFromArtistNamesTheDestinationAndOffersAlternatives() = runBlocking<Unit> {
-        val wide = mbv.copy(votes = mapOf("shoegaze" to 14, "dream pop" to 8, "noise pop" to 5))
-        val view = assertIs<LadderState.Ready>(
-            loadLadder(LadderRequest.Artist("My Bloody Valentine", LadderMode.OutFrom), me, resolver(wide), { pool }),
-        ).view
-        assertEquals("Out from My Bloody Valentine", view.title)
-        assertTrue("dream pop" in view.subtitle.orEmpty())
-        assertEquals(listOf("noise pop"), view.alternatives)
-    }
-
-    @Test
-    fun aBorrowedTargetSaysWhoLentTheGenres() = runBlocking<Unit> {
-        val thin = cand("t", "Tiny Band", emptyMap())
-        val lenders = listOf(pool[0], pool[1])
-        val r = ArtistTargetResolver(now = { 0L }, relatedTags = { lenders }) { listOf(thin) }
-        val view = assertIs<LadderState.Ready>(
-            loadLadder(LadderRequest.Artist("Tiny Band", LadderMode.Into), emptyList(), r, { pool }),
-        ).view
-        val note = assertNotNull(view.note)
-        assertTrue("Slowdive, Ride" in note)
-    }
-
-    @Test
-    fun anEmptyLibraryAddsTheColdStartNote() = runBlocking<Unit> {
-        val view = assertIs<LadderState.Ready>(loadLadder(LadderRequest.Genre("shoegaze"), emptyList(), resolver(), { pool })).view
-        assertTrue("Library" in view.note.orEmpty())
-        val withLibrary = assertIs<LadderState.Ready>(loadLadder(LadderRequest.Genre("shoegaze"), me, resolver(), { pool })).view
-        assertNull(withLibrary.note)
-    }
-
-    @Test
-    fun everyFailureReasonHasItsOwnMessage() {
-        val messages = ArtistLadderFailure.entries.map { failureMessage(it, "X").message }
-        assertEquals(messages.size, messages.toSet().size)
-        assertTrue(failureMessage(ArtistLadderFailure.Unreachable, "X").retry)
-        assertTrue(ArtistLadderFailure.entries.filter { it != ArtistLadderFailure.Unreachable }.none { failureMessage(it, "X").retry })
-    }
 }

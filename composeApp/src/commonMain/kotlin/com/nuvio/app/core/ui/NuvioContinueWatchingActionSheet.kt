@@ -1,13 +1,5 @@
 package com.nuvio.app.core.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -17,19 +9,8 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import com.nuvio.app.features.cloud.CloudLibraryContentType
-import com.nuvio.app.features.cloud.cloudLibraryDisplayArtworkUrl
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import dev.chrisbanes.haze.HazeState
 import nuvio.composeapp.generated.resources.Res
@@ -167,95 +148,5 @@ fun NuvioContinueWatchingActionSheet(
         NuvioContextMenu(windowPosition = contextMenuPosition, actions = actions, onDismiss = onDismiss, title = item.title)
         return
     }
-    val posterCardStyle = rememberPosterCardStyleUiState()
-    if (posterCardStyle.zoomActionPreviewEnabled && zoomHazeState != null && !fanartMenusOn()) {
-        // Long-press zoom preview, the same as catalog posters, so the setting applies to every
-        // shelf rather than just catalog posters.
-        NuvioPosterZoomActionOverlay(
-            imageUrl = zoomAnchor?.imageUrl
-                ?: (item.poster ?: item.imageUrl)?.let(::cloudLibraryDisplayArtworkUrl),
-            title = item.title,
-            subtitle = localizedContinueWatchingSubtitle(item),
-            anchor = zoomAnchor,
-            actions = actions,
-            hazeState = zoomHazeState,
-            onDismissed = onDismiss,
-        )
-        return
-    }
-    NuvioActionBottomSheet(
-        actions = actions,
-        title = item.title,
-        onDismiss = onDismiss,
-        bottomPadding = MaterialTheme.nuvio.spacing.screenHorizontal,
-    ) {
-        ContinueWatchingSheetHeader(item = item)
-    }
+    FanartMenu(item.title, actions, onDismiss)
 }
-
-@Composable
-private fun ContinueWatchingSheetHeader(
-    item: ContinueWatchingItem,
-) {
-    val posterCardStyle = rememberPosterCardStyleUiState()
-    val tokens = MaterialTheme.nuvio
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = tokens.spacing.screenHorizontal, vertical = NuvioTokens.Space.s14),
-        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s14),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = NuvioTokens.Space.s64, height = NuvioTokens.Space.s80 + NuvioTokens.Space.s12)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(posterCardStyle.cornerRadiusDp.dp))
-                .background(tokens.colors.surfaceCard),
-            contentAlignment = Alignment.Center,
-        ) {
-            val artwork = item.poster ?: item.imageUrl
-            if (artwork != null) {
-                NuvioAsyncImage(
-                    model = cloudLibraryDisplayArtworkUrl(artwork),
-                    contentDescription = item.title,
-                    modifier = Modifier.matchParentSize(),
-                    contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
-                )
-            } else {
-                Text(
-                    text = item.title,
-                    modifier = Modifier.padding(tokens.spacing.listGap),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.colors.textMuted,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
-        ) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = localizedContinueWatchingSubtitle(item),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.colors.textMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-private fun ContinueWatchingItem.isCloudLibraryItem(): Boolean =
-    parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)

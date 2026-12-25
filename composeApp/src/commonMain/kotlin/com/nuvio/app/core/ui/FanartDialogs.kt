@@ -91,16 +91,13 @@ import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartList
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.FanartRow
-import com.nuvio.app.features.home.fanart.FanartRules
 import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.home.fanart.LocalFanartFont
 import com.nuvio.app.features.home.fanart.fanartFontFamily
-import com.nuvio.app.features.home.fanart.fanartLookOn
 import com.nuvio.app.features.home.fanart.rememberFanartPosition
 import com.nuvio.app.features.settings.FanartSettingsFocus
 import com.nuvio.app.features.settings.FanartSettingsPageLook
 import com.nuvio.app.features.settings.FanartSettingsRules
-import com.nuvio.app.isDesktop
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -113,12 +110,8 @@ import kotlinx.coroutines.launch
  *  - A menu from the keyboard, a pad or the remote: [FanartMenu], the look's list. From the mouse: a flat black list at the
  *    pointer (NuvioContextMenu.kt).
  * The functions here named as Material's ([BasicAlertDialog], [Dialog], [TextButton], [Button], [OutlinedButton]) are
- * Material's own with the look off. A file with a dialog imports these in place of Material's, and is otherwise unchanged.
+ * the look's in a dialog and Material's own elsewhere. A file with a dialog imports these in place of Material's.
  */
-
-/** Dialogs, menus and messages are drawn in the fan-art look. */
-@Composable
-internal fun fanartMenusOn(): Boolean = isDesktop && fanartLookOn()
 
 /** True inside a dialog drawn in the look: its buttons are words. */
 internal val LocalFanartDialog = staticCompositionLocalOf { false }
@@ -135,19 +128,11 @@ private val LocalFanartAnswer = staticCompositionLocalOf { false }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BasicAlertDialog(onDismissRequest: () -> Unit, modifier: Modifier = Modifier, properties: DialogProperties = DialogProperties(), content: @Composable () -> Unit) {
-    if (!fanartMenusOn()) {
-        androidx.compose.material3.BasicAlertDialog(onDismissRequest, modifier, properties, content)
-        return
-    }
     Dialog(onDismissRequest, properties) { Box(modifier, contentAlignment = Alignment.Center) { content() } }
 }
 
 @Composable
 fun Dialog(onDismissRequest: () -> Unit, properties: DialogProperties = DialogProperties(), content: @Composable () -> Unit) {
-    if (!fanartMenusOn()) {
-        androidx.compose.ui.window.Dialog(onDismissRequest, properties, content)
-        return
-    }
     androidx.compose.ui.window.Dialog(
         onDismissRequest,
         DialogProperties(dismissOnBackPress = properties.dismissOnBackPress, dismissOnClickOutside = properties.dismissOnClickOutside, usePlatformDefaultWidth = false),
@@ -477,11 +462,11 @@ internal fun fanartMenuStep(at: Int, by: Int, enabled: List<Boolean>): Int {
 
 internal val FanartMenuAccent get() = FanartInk.Accent
 
-/** [content] on the look's own scale wherever it is drawn: [by] times the page 1920 wide. As it was with the look off. */
+/** [content] on the look's own scale wherever it is drawn: [by] times the page 1920 wide. */
 @Composable
 internal fun FanartScale(by: Float = 1f, content: @Composable () -> Unit) {
     val wide = LocalWindowInfo.current.containerSize.width
-    if (!fanartMenusOn() || wide <= 0) content()
+    if (wide <= 0) content()
     else CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(wide / 1920f * by, 1f), content = content)
 }
 
@@ -592,7 +577,7 @@ internal fun FanartTopBar(words: List<FanartBarWord>, entry: FocusRequester, row
 internal fun fanartBarSize(labels: List<String>): Int = (1520f / (0.52f * labels.sumOf { it.length + 3 }.coerceAtLeast(1))).toInt().coerceIn(20, 37)
 
 @Composable
-private fun FanartBarClock(modifier: Modifier) {
+internal fun FanartBarClock(modifier: Modifier) {
     var minute by remember { mutableIntStateOf(java.time.LocalTime.now().let { it.hour * 60 + it.minute }) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -608,7 +593,7 @@ private fun FanartBarClock(modifier: Modifier) {
 /** Inside a [DropdownMenu] drawn in the look. */
 private val LocalFanartDrop = staticCompositionLocalOf { false }
 
-/** Material's drop-down with the look off. In the look: flat black, square, a word per line, heavy behind the pink slash. */
+/** A drop-down in the look: flat black, square, a word per line, heavy behind the pink slash. */
 @Composable
 fun DropdownMenu(
     expanded: Boolean,
@@ -622,13 +607,6 @@ fun DropdownMenu(
     border: BorderStroke? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    if (!fanartMenusOn()) {
-        androidx.compose.material3.DropdownMenu(
-            expanded, onDismissRequest, modifier, properties = properties, shape = shape, containerColor = containerColor,
-            tonalElevation = tonalElevation, shadowElevation = shadowElevation, border = border, content = content,
-        )
-        return
-    }
     androidx.compose.material3.DropdownMenu(
         expanded, onDismissRequest, modifier, properties = properties, shape = androidx.compose.ui.graphics.RectangleShape,
         containerColor = androidx.compose.ui.graphics.Color.Black, tonalElevation = 0.dp, shadowElevation = 0.dp, border = null,

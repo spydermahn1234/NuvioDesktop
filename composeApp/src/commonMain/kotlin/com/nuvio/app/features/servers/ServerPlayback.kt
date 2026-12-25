@@ -1,7 +1,6 @@
 package com.nuvio.app.features.servers
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamProxyHeaders
 import kotlinx.coroutines.CancellationException

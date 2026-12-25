@@ -1,7 +1,6 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.features.usenet.UsenetEngine
-import com.nuvio.app.features.usenet.UsenetFailedReleases
 import com.nuvio.app.features.usenet.usenetCompressedSkip
 import com.nuvio.app.features.usenet.usenetUnavailable
 import com.nuvio.app.core.ui.NuvioToastController

@@ -59,33 +59,6 @@ class MusicIdentityTest {
     }
 
     @Test
-    fun paletteIsDerivedOnceThenOnlyWhenTheArtChanges() {
-        val art = ArtistArtwork(backgrounds = listOf("bg1"), thumb = "t")
-        val fresh = artist(art).identity()
-        assertEquals(listOf("bg1", "t"), fresh.paletteSources)
-        assertTrue(fresh.needsPalette)
-
-        val cached = ArtworkPaletteMath.derive(0xE8913A, forUrl = "bg1")
-        assertFalse(artist(art, palette = cached).identity().needsPalette)
-
-        // New background: the cached palette is for other art, so it is derived again (and still usable meanwhile).
-        val changed = artist(art.copy(backgrounds = listOf("bg9")), palette = cached).identity()
-        assertTrue(changed.needsPalette)
-        assertEquals(cached, changed.palette)
-    }
-
-    @Test
-    fun aReleaseBorrowsTheArtistsPaletteAndMotionUntilItHasItsOwn() {
-        val p = ArtworkPaletteMath.derive(0xE8913A)
-        val a = artist(palette = p, mood = "Angry")
-        val r = release("r", "c").identity(a)
-        assertEquals(p, r.palette)
-        assertEquals(MotionProfile.Driven, r.motion)
-        assertEquals("c", r.coverUrl)
-        assertNull(release("r", null).identity().palette)
-    }
-
-    @Test
     fun motionComesFromMoodThenStyleAndGenre() {
         assertEquals(MotionProfile.Calm, motionProfile("Melancholy", null))
         assertEquals(MotionProfile.Driven, motionProfile("Aggressive", "Rock/Pop"))
@@ -114,24 +87,4 @@ class MusicIdentityTest {
         assertNull(playingArtist(null, null, library))
     }
 
-    @Test
-    fun theViewedArtistIsTheLibraryArtistOrTheOwnerOfTheAlbum() {
-        val owner = artist(id = "UC1", releases = listOf(release("r", null, yt = "MPREb_1")))
-        val library = MusicLibraryState(artists = listOf(owner))
-        assertEquals("UC1", viewedArtist(library, "UC1", null)?.id)
-        assertEquals("UC1", viewedArtist(library, null, "MPREb_1")?.id)
-        assertNull(viewedArtist(library, "UC404", null))
-        assertNull(viewedArtist(library, null, null))
-    }
-
-    @Test
-    fun aPageWearsTheViewedArtistAndEverywhereElseThePlayingOne() {
-        val viewed = LibraryArtist(id = "UCv", name = "Viewed")
-        val playing = LibraryArtist(id = "UCp", name = "Playing")
-        assertEquals("UCv", accentArtist(playing, viewed, viewedFirst = true)?.id)
-        assertEquals("UCp", accentArtist(playing, viewed, viewedFirst = false)?.id)
-        assertEquals("UCp", accentArtist(playing, null, viewedFirst = true)?.id)
-        assertEquals("UCv", accentArtist(null, viewed, viewedFirst = false)?.id)
-        assertNull(accentArtist(null, null, viewedFirst = true))
-    }
 }

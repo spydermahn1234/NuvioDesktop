@@ -27,14 +27,6 @@ class MusicHeroInfoTest {
     }
 
     @Test
-    fun onlyMarkedLogosAreNameLogos() {
-        assertFalse(MusicHeroLogos.isNameLogo("https://x/cover.jpg"))
-        MusicHeroLogos.mark("https://x/name-logo.png")
-        assertTrue(MusicHeroLogos.isNameLogo("https://x/name-logo.png"))
-        assertFalse(MusicHeroLogos.isNameLogo(null))
-    }
-
-    @Test
     fun picksTheDeezerTrackWhoseTitleMatches() {
         val body = """{"data":[{"id":1,"title":"Gun (Live)","explicit_lyrics":false,"artist":{"id":9}},{"id":2,"title":"Gun","explicit_lyrics":true,"artist":{"id":9}}]}"""
         val hit = parseDeezerTrackHit(body, "Gun (Remastered 2023)")!!
@@ -49,20 +41,6 @@ class MusicHeroInfoTest {
         assertEquals(128, d.bpm)
         assertEquals("2013-09-20", d.releaseDate)
         assertNull(parseDeezerTrackDetail("""{"error":{"code":800}}"""))
-    }
-
-    @Test
-    fun factsLinesSayOnlyWhatIsKnown() {
-        assertEquals(
-            "2013 · 128 BPM · No. 3 of CHVRCHES's most played · Explicit",
-            songFactsLine(HeroSongFacts(year = "2013", bpm = 128, rank = 3, explicit = true), "CHVRCHES"),
-        )
-        assertNull(songFactsLine(HeroSongFacts(null, null, null, false), "X"))
-        assertEquals(
-            "20 Sep 2013 · Virgin · 12 tracks · 49 min · ★ 8.4",
-            albumFactsLine(HeroAlbumFacts(date = "2013-09-20", label = "Virgin", tracks = 12, minutes = 49), "8.4"),
-        )
-        assertEquals("2013", heroReleaseDate("2013"))
     }
 
     @Test

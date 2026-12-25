@@ -3,7 +3,6 @@ package com.nuvio.app.features.home.shelves
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.PersonDetail
 import com.nuvio.app.features.home.HeroCastMember
@@ -263,6 +262,3 @@ internal object ShelfInfoPeopleRules {
         ShelfInfoZone.Cast -> "LEFT / RIGHT: THE CAST · DOWN RETURNS"
     }
 }
-
-/** Height of the cast row: ring, gap, name, gap, role. */
-internal val ShelfCastRowHeight = 180.dp

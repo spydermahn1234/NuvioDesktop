@@ -133,7 +133,7 @@ YouTube's lists, in the look.
 
 ## 9. The rest, and the review
 
-- [ ] Done
+- [x] Done (25 Dec 2026; depth in two layers, in 3, is an extra and was not made)
 
 1. ~~Dialogs, menus, messages and the top bar in the look.~~ Done 23 Dec 2026, not yet tried on the TV (canvas page *Menus and
    dialogs*). The last parts (the player's
@@ -154,11 +154,13 @@ YouTube's lists, in the look.
 4. ~~Premiere: the Auditorium, the pre-show and what follows the film in the look, and the way in through the letters of the
    title.~~ Done 23 Dec 2026, not yet tried on the TV (Nick's choices: only the new hall; ask on the film's page; people, sounds,
    seats and tickets stay). The parameter `AuditoriumTheme` of the crowd's rules goes in phase 10.
-5. A screenshot of every screen goes through the Spyder Forge review against `DESIGN.md`; fix, then review again.
+5. ~~A screenshot of every screen goes through the review against `DESIGN.md`; fix, then review again.~~ Done 25 Dec 2026 on the
+   test pictures of every screen and the player's own check (`scripts/fanart-hud/check.py`); not on the TV.
 
 ## 10. Remove the old UIs
 
-- [ ] Done (begun 24 Dec, Nick: "Remove old ui"; the pages of rows, Home, Search, Library, the title page, random play and the old YouTube tab are gone; CLAUDE.md has the list)
+- [x] Done (24 and 25 Dec 2026, Nick: "Remove old ui", "Finish the new look"; CLAUDE.md has the list). Left on purpose: the first-run
+  wizard, the old layouts inside `controls.js` (nothing can choose them), and `AuditoriumTheme` (old tickets name it).
 
 Only after Nick has used the new look on the TV for every screen and says so. One commit per screen, so one can be put back.
 

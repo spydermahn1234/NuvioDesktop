@@ -1,6 +1,5 @@
 package com.nuvio.app.features.discover
 
-import com.nuvio.app.core.ui.nuvio
 import nuvio.composeapp.generated.resources.*
 
 /*

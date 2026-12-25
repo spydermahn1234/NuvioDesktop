@@ -4,69 +4,48 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.runtime.withFrameMillis
 import com.nuvio.app.core.ui.keyLayer
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.runtime.key
 import com.nuvio.app.core.ui.LocalOpenMetaDetails
-import nuvio.composeapp.generated.resources.settings_desktop_recent_searches
-import androidx.compose.material.icons.rounded.History
 import com.nuvio.app.core.perf.PerfTelemetry
 import com.nuvio.app.features.library.LibraryQuickAccess
 import com.nuvio.app.core.build.AppFeaturePolicy
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import com.nuvio.app.core.ui.UiMotion
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.ui.graphics.Brush
-import com.nuvio.app.DesktopFullscreenHoverButtonState
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.CollectionsBookmark
-import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Mic
@@ -75,8 +54,6 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Theaters
 import androidx.compose.material.icons.rounded.Tune
@@ -84,13 +61,7 @@ import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.ViewColumn
-import androidx.compose.material.icons.rounded.WidthFull
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -99,7 +70,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -114,15 +84,12 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import com.nuvio.app.core.ui.KeyboardInputMode
 import com.nuvio.app.core.ui.focusedControl
 import com.nuvio.app.core.ui.requestFocusLogged
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -132,40 +99,25 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.accentGradientMask
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.TextInputFocusTracker
 import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
-import com.nuvio.app.core.ui.NuvioScreen
-import com.nuvio.app.core.ui.NuvioScreenHeader
-import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.isLiquidGlassNativeTabBarSupported
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.platformExitApp
-import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.core.ui.PosterCardStyleRepository
-import com.nuvio.app.core.ui.PosterCardStyleUiState
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.debrid.DebridSettings
@@ -191,10 +143,8 @@ import com.nuvio.app.features.posterservice.CustomPosterSettingsRepository
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsUiState
 import com.nuvio.app.features.player.PlayerSettingsRepository
-import com.nuvio.app.features.profiles.ActiveProfileMiniAvatar
 import com.nuvio.app.features.profiles.AvatarCatalogItem
 import com.nuvio.app.features.profiles.AvatarRepository
-import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.simkl.SimklAuthRepository
 import com.nuvio.app.features.simkl.SimklAuthUiState
@@ -221,11 +171,7 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Newspaper
 import nuvio.composeapp.generated.resources.*
 import nuvio.composeapp.generated.resources.collections_header
-import nuvio.composeapp.generated.resources.compose_nav_home
-import nuvio.composeapp.generated.resources.calendar_title
 import nuvio.composeapp.generated.resources.iptv_settings_page
-import nuvio.composeapp.generated.resources.compose_nav_library
-import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.compose_settings_page_account
 import nuvio.composeapp.generated.resources.compose_settings_page_addons
 import nuvio.composeapp.generated.resources.compose_settings_page_advanced
@@ -237,8 +183,6 @@ import nuvio.composeapp.generated.resources.compose_settings_page_licenses_attri
 import nuvio.composeapp.generated.resources.compose_settings_page_meta_screen
 import nuvio.composeapp.generated.resources.compose_settings_page_streams
 import nuvio.composeapp.generated.resources.compose_settings_page_local_library
-import nuvio.composeapp.generated.resources.sidebar_library
-import nuvio.composeapp.generated.resources.sidebar_search
 import nuvio.composeapp.generated.resources.compose_settings_page_video_audio
 import nuvio.composeapp.generated.resources.compose_settings_page_player
 import kotlinx.coroutines.delay
@@ -246,10 +190,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * The settings page last shown, so `(PerfScreen)` can name it when the Settings tab is re-entered
@@ -336,16 +277,7 @@ private fun easeFocusRect(shown: Rect, target: Rect): Rect {
         kotlin.math.abs(eased.right - target.right) < 0.5f
     return if (close) target else eased
 }
-private val SettingsSearchRevealThreshold = 28.dp
-private const val SettingsSearchRevealAnimationMillis = 240L
-private const val SettingsSearchRevealHapticDelayMillis = 90L
 // Placeholder GitHub target for the sidebar footer link — no dedicated Nuvio HTPC repo exists yet.
-
-private val DesktopSettingsSidebarWidth = 244.dp
-// Widened 20% from 775.dp: the denser pages (stream scoring's label + stepper rows in particular)
-// were running out of horizontal room for their captions.
-private val DesktopSettingsMainColumnWidth = 930.dp
-private val DesktopSettingsContextPanelWidth = 300.dp
 
 @Composable
 fun SettingsScreen(
@@ -355,30 +287,13 @@ fun SettingsScreen(
     onRequestedPageConsumed: () -> Unit = {},
     rootActionsEnabled: Boolean = true,
     onSwitchProfile: (() -> Unit)? = null,
-    onHomescreenClick: () -> Unit = {},
-    onMetaScreenClick: () -> Unit = {},
-    onContinueWatchingClick: () -> Unit = {},
-    onAddonsClick: () -> Unit = {},
-    onPluginsClick: () -> Unit = {},
     onOpenDownload: (DownloadItem) -> Unit = {},
     onOpenPartyMedia: (com.nuvio.app.features.party.PartyMedia) -> Unit = {},
-    onAccountClick: () -> Unit = {},
-    onSupportersContributorsClick: () -> Unit = {},
-    onLicensesAttributionsClick: () -> Unit = {},
     onCheckForUpdatesClick: (() -> Unit)? = null,
-    onShowLatestChangelogClick: (() -> Unit)? = null,
     onOpenCollectionEditor: (String?) -> Unit = {},
-    onNavigateToHome: (() -> Unit)? = null,
-    onNavigateToSearch: (() -> Unit)? = null,
-    onNavigateToLibrary: (() -> Unit)? = null,
-    onNavigateToDiscover: (() -> Unit)? = null,
-    onNavigateToCalendar: (() -> Unit)? = null,
-    onNavigateToLiveTv: (() -> Unit)? = null,
-    onNavigateToMusic: (() -> Unit)? = null,
 ) {
     val homeKeyFocusRequester = remember { FocusRequester() }
-    // fork:fanart-look - Settings in the look: FanartSettings.kt has the front, the rows and the frame.
-    val fanart = rememberUpdatedState(isDesktop && com.nuvio.app.features.home.fanart.fanartLookOn())
+    // FanartSettings.kt has the front, the rows and the frame.
     var settingsSearchHasFocus by remember { mutableStateOf(false) }
     val settingsFocusManager = LocalFocusManager.current
     // Any editable field on the page (e.g. a Local Library catalog name) suppresses the shortcut so
@@ -394,8 +309,6 @@ fun SettingsScreen(
         SettingsKeyboard.root = settingsKeyboardRoot
         onDispose { if (SettingsKeyboard.root === settingsKeyboardRoot) SettingsKeyboard.root = null }
     }
-    // H returns to the home tab. onKeyEvent (bubble phase) so settings text fields,
-    // which consume their own keystrokes, are never disrupted.
     val homeKeyModifier = if (isDesktop) {
         Modifier
             // Focus router fallback (KeyLayers): an arrow or OK that went to no one puts focus back on the selected
@@ -405,26 +318,16 @@ fun SettingsScreen(
             .focusRequester(homeKeyFocusRequester)
             .focusGroup()
             .onKeyEvent { event ->
-                // fork:fanart-look - a letter starts a search for a setting, as on the look's other pages.
-                if (fanart.value) {
-                    val letter = if (
-                        event.type == KeyEventType.KeyDown && !settingsSearchHasFocus && !textInputActive &&
-                        !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
-                    ) com.nuvio.app.features.music.fanart.FanartMusicRules.typed(event.utf16CodePoint) else null
-                    if (letter != null) {
-                        FanartSettingsMemory.find(letter.toString())
-                        FanartSettingsMemory.byKeys = true
-                    }
-                    return@onKeyEvent letter != null
+                // A letter starts a search for a setting, as on the look's other pages.
+                val letter = if (
+                    event.type == KeyEventType.KeyDown && !settingsSearchHasFocus && !textInputActive &&
+                    !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
+                ) com.nuvio.app.features.music.fanart.FanartMusicRules.typed(event.utf16CodePoint) else null
+                if (letter != null) {
+                    FanartSettingsMemory.find(letter.toString())
+                    FanartSettingsMemory.byKeys = true
                 }
-                if (
-                    onNavigateToHome != null && event.type == KeyEventType.KeyDown && event.key == Key.H &&
-                    !settingsSearchHasFocus && !textInputActive
-                ) {
-                    onNavigateToHome(); true
-                } else {
-                    false
-                }
+                letter != null
             }
     } else {
         Modifier
@@ -440,7 +343,7 @@ fun SettingsScreen(
             }
             val forward = direction == FocusDirection.Down || direction == FocusDirection.Right
             // fork:fanart-look - the last setting is the end: "the next in order" would be one far back up the page.
-            val end = fanart.value && FanartSettingsFocus.row != null
+            val end = FanartSettingsFocus.row != null
             settingsFocusManager.moveFocus(direction) || end ||
                 settingsFocusManager.moveFocus(if (forward) FocusDirection.Next else FocusDirection.Previous)
         }
@@ -467,7 +370,6 @@ fun SettingsScreen(
     // holds focus, and is drawn by the row's own column inside the card (SettingsFocusRows); anywhere else (a sidebar
     // category, a page's own button) the page draws it over the control. Read every frame and eased between positions,
     // so it stays on the row while the list scrolls and glides from row to row.
-    val focusRingColor = MaterialTheme.nuvio.colors.focusRing
     val focusPadding = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
     val minEdgeMarginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     val settingsRootCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -477,7 +379,7 @@ fun SettingsScreen(
             var lastFocusedControl: Any? = null
             while (true) {
                 // fork:fanart-look - its front and its lists mark their own place.
-                val ownMark = fanart.value && (FanartSettingsMemory.front || FanartSettingsMemory.choosing)
+                val ownMark = FanartSettingsMemory.front || FanartSettingsMemory.choosing
                 if (!KeyboardInputMode.active || !settingsKeyboardRoot.hasFocus || ownMark) {
                     lastFocusedControl = null
                     if (focusHighlight != null) focusHighlight = null
@@ -527,7 +429,7 @@ fun SettingsScreen(
                 // bring-into-view leaves it, half under the edge at times (2026-11-24).
                 if (control !== lastFocusedControl) {
                     lastFocusedControl = control
-                    focusedItem?.let { item -> keepSettingsItemInView(item, minEdgeMarginPx, fanart.value)?.let { launch { it() } } }
+                    focusedItem?.let { item -> keepSettingsItemInView(item, minEdgeMarginPx, middle = true)?.let { launch { it() } } }
                 }
                 val shownControl = focusHighlight
                 val nextControl = controlTarget?.let { target ->
@@ -544,8 +446,7 @@ fun SettingsScreen(
             .drawWithContent {
                 drawContent()
                 val rect = focusHighlight ?: return@drawWithContent
-                if (fanart.value) drawFanartSettingsMark(rect, size.width / 1920f)
-                else drawSettingsFocusHighlight(rect, focusRingColor, cornerRadius = 10.dp.toPx())
+                drawFanartSettingsMark(rect, size.width / 1920f)
             }
     } else {
         Modifier
@@ -649,7 +550,6 @@ fun SettingsScreen(
         val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
         val metaScreenSettingsUiState by MetaScreenSettingsRepository.uiState.collectAsStateWithLifecycle()
         val continueWatchingPreferencesUiState by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
-        val posterCardStyleUiState by PosterCardStyleRepository.uiState.collectAsStateWithLifecycle()
         val episodeReleaseNotificationsUiState by EpisodeReleaseNotificationsRepository.uiState.collectAsStateWithLifecycle()
         val profileSettingsState by remember {
             ProfileRepository.state
@@ -672,15 +572,8 @@ fun SettingsScreen(
             HomeCatalogSettingsRepository.syncCollections(collections)
         }
 
-        // fork:home-style settings: in the home look Settings opens on its menu screen (Root), not on Addons.
-        val homeLookStart = remember {
-            com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.ensureLoaded()
-            com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state.value
-                .let { it.enabled && it.homeLook }
-        }
-        var currentPage by rememberSaveable {
-            mutableStateOf(if (homeLookStart) SettingsPage.Root.name else SettingsPage.Addons.name)
-        }
+        // Settings opens on its front (Root).
+        var currentPage by rememberSaveable { mutableStateOf(SettingsPage.Root.name) }
         LaunchedEffect(currentPage) {
             perfSettingsPage = currentPage
             PerfTelemetry.markScreen("Settings/$currentPage")
@@ -719,11 +612,8 @@ fun SettingsScreen(
         LaunchedEffect(rootActionRequests, rootActionsEnabled, page) {
             rootActionRequests.collect {
                 if (!rootActionsEnabled) return@collect
-                val homeLookNow = com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state.value
-                    .let { it.enabled && it.homeLook }
-                // fork:home-style settings: Settings pressed again goes back to the menu screen.
-                val pageToOpen = page.desktopBackPage()
-                    ?: SettingsPage.Root.takeIf { homeLookNow && page != SettingsPage.Root }
+                // Settings pressed again goes back to the front.
+                val pageToOpen = page.desktopBackPage() ?: SettingsPage.Root.takeIf { page != SettingsPage.Root }
                 if (pageToOpen != null) {
                     currentPage = pageToOpen.name
                 } else {
@@ -743,12 +633,8 @@ fun SettingsScreen(
             onRequestedPageConsumed()
         }
 
-        // fork:home-style settings: with the Shelf home on, Settings opens on a menu screen and every page goes
-        // back to it, since there is no sidebar to get there.
-        LaunchedEffect(Unit) { com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.ensureLoaded() }
-        val shelfHomeForBack by com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
-            .collectAsStateWithLifecycle()
-        val homeStyleBack = shelfHomeForBack.enabled && shelfHomeForBack.homeLook && page != SettingsPage.Root
+        // Every page goes back to the front: there is no list of pages beside it.
+        val homeStyleBack = page != SettingsPage.Root
         PlatformBackHandler(
             enabled = rootActionsEnabled && (previousPage != null || homeStyleBack),
             onBack = {
@@ -770,175 +656,84 @@ fun SettingsScreen(
                 currentPage = SettingsPage.Keys.name
             },
         ) {
-            if (maxWidth >= 768.dp) {
-                // A page merged into another (Plugins, Continue Watching, Downloads) opens its host.
-                // Rewritten in state as well, so back, the sidebar highlight and the saved page agree;
-                // the host is passed straight away so the old page never draws for a frame first.
-                val mergedInto = page.desktopMergedInto()
-                if (mergedInto != null) {
-                    LaunchedEffect(page) { currentPage = mergedInto.name }
-                }
-                TabletSettingsScreen(
-                    page = mergedInto ?: page,
-                    scrollToTopRequests = scrollToTopRequests,
-                    onPageChange = { currentPage = it.name },
-                    showContextPanel = maxWidth >= 1180.dp,
-                    showLoadingOverlay = playerSettingsUiState.showLoadingOverlay,
-                    defaultPlaybackSpeed = playerSettingsUiState.defaultPlaybackSpeed,
-                    preferredAudioLanguage = playerSettingsUiState.preferredAudioLanguage,
-                    secondaryPreferredAudioLanguage = playerSettingsUiState.secondaryPreferredAudioLanguage,
-                    preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
-                    secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
-                    streamReuseLastLinkEnabled = playerSettingsUiState.streamReuseLastLinkEnabled,
-                    streamReuseLastLinkCacheHours = playerSettingsUiState.streamReuseLastLinkCacheHours,
-                    decoderPriority = playerSettingsUiState.decoderPriority,
-                    mapDV7ToHevc = playerSettingsUiState.mapDV7ToHevc,
-                    tunnelingEnabled = playerSettingsUiState.tunnelingEnabled,
-                    useLibass = playerSettingsUiState.useLibass,
-                    libassRenderType = playerSettingsUiState.libassRenderType,
-                    rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
-                    selectedTheme = selectedTheme,
-                    onThemeSelected = ThemeSettingsRepository::setTheme,
-                    customTheme = customTheme,
-                    amoledEnabled = amoledEnabled,
-                    onAmoledToggle = ThemeSettingsRepository::setAmoled,
-                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                    liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
-                    onLiquidGlassNativeTabBarToggle = ThemeSettingsRepository::setLiquidGlassNativeTabBar,
-                    desktopNavigationLayout = desktopNavigationLayout,
-                    onDesktopNavigationLayoutSelected = ThemeSettingsRepository::setDesktopNavigationLayout,
-                    desktopAppUiScalePercent = desktopAppUiScalePercent,
-                    onDesktopAppUiScalePercentChange = ThemeSettingsRepository::setDesktopAppUiScalePercent,
-                    desktopAppUiScaleAppliesToDetails = desktopAppUiScaleAppliesToDetails,
-                    onDesktopAppUiScaleAppliesToDetailsChange = ThemeSettingsRepository::setDesktopAppUiScaleAppliesToDetails,
-                    desktopColumnGuidesVisible = desktopColumnGuidesVisible,
-                    onDesktopColumnGuidesVisibleChange = ThemeSettingsRepository::setDesktopColumnGuidesVisible,
-                    desktopSettingsFullWidth = desktopSettingsFullWidth,
-                    onDesktopSettingsFullWidthChange = ThemeSettingsRepository::setDesktopSettingsFullWidth,
-                    selectedAppLanguage = selectedAppLanguage,
-                    onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
-                    episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
-                    tmdbSettings = tmdbSettings,
-                    mdbListSettings = mdbListSettings,
-                    qualiCacheSettings = qualiCacheSettings,
-                    customPosterSettings = customPosterSettings,
-                    screensaverSettings = screensaverSettings,
-                    debridSettings = debridSettings,
-                    discordPresenceSettings = discordPresenceSettings,
-                    traktAuthUiState = traktAuthUiState,
-                    traktCommentsEnabled = traktCommentsEnabled,
-                    traktSettingsUiState = traktSettingsUiState,
-                    simklAuthUiState = simklAuthUiState,
-                    simklSettingsUiState = simklSettingsUiState,
-                    yamtrackSettingsUiState = yamtrackSettingsUiState,
-                    lightsSettingsUiState = lightsSettingsUiState,
-                    homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
-                    homescreenHideWatchedContent = homescreenSettingsUiState.hideWatchedContent,
-                    homescreenItems = homescreenSettingsUiState.items,
-                    randomPlaySettingsUiState = homescreenSettingsUiState,
-                    metaScreenSettingsUiState = metaScreenSettingsUiState,
-                    continueWatchingPreferencesUiState = continueWatchingPreferencesUiState,
-                    posterCardStyleUiState = posterCardStyleUiState,
-                    profileAvatars = profileAvatars,
-                    onSwitchProfile = onSwitchProfile,
-                    downloadsUiState = downloadsUiState,
-                    selectedDownloadsShowId = selectedDownloadsShowId,
-                    onSelectedDownloadsShowChange = { selectedDownloadsShowId = it },
-                    onOpenDownload = onOpenDownload,
-                    onOpenPartyMedia = onOpenPartyMedia,
-                    onDownloadsDeleteTarget = { pendingDownloadsDelete = it },
-                    onSupportersContributorsClick = onSupportersContributorsClick,
-                    onLicensesAttributionsClick = onLicensesAttributionsClick,
-                    onCheckForUpdatesClick = onCheckForUpdatesClick,
-                    onShowLatestChangelogClick = onShowLatestChangelogClick,
-                    onOpenCollectionEditor = onOpenCollectionEditor,
-                    onNavigateToHome = onNavigateToHome,
-                    onNavigateToSearch = onNavigateToSearch,
-                    onNavigateToLibrary = onNavigateToLibrary,
-                    onNavigateToDiscover = onNavigateToDiscover,
-                    onNavigateToCalendar = onNavigateToCalendar,
-                    onNavigateToLiveTv = onNavigateToLiveTv,
-                    onNavigateToMusic = onNavigateToMusic,
-                    onSettingsSearchFocusChange = { settingsSearchHasFocus = it },
-                )
-            } else {
-                MobileSettingsScreen(
-                    page = page,
-                    scrollToTopRequests = scrollToTopRequests,
-                    onPageChange = { currentPage = it.name },
-                    showLoadingOverlay = playerSettingsUiState.showLoadingOverlay,
-                    defaultPlaybackSpeed = playerSettingsUiState.defaultPlaybackSpeed,
-                    preferredAudioLanguage = playerSettingsUiState.preferredAudioLanguage,
-                    secondaryPreferredAudioLanguage = playerSettingsUiState.secondaryPreferredAudioLanguage,
-                    preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
-                    secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
-                    streamReuseLastLinkEnabled = playerSettingsUiState.streamReuseLastLinkEnabled,
-                    streamReuseLastLinkCacheHours = playerSettingsUiState.streamReuseLastLinkCacheHours,
-                    decoderPriority = playerSettingsUiState.decoderPriority,
-                    mapDV7ToHevc = playerSettingsUiState.mapDV7ToHevc,
-                    tunnelingEnabled = playerSettingsUiState.tunnelingEnabled,
-                    useLibass = playerSettingsUiState.useLibass,
-                    libassRenderType = playerSettingsUiState.libassRenderType,
-                    rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
-                    selectedTheme = selectedTheme,
-                    onThemeSelected = ThemeSettingsRepository::setTheme,
-                    customTheme = customTheme,
-                    amoledEnabled = amoledEnabled,
-                    onAmoledToggle = ThemeSettingsRepository::setAmoled,
-                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                    liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
-                    onLiquidGlassNativeTabBarToggle = ThemeSettingsRepository::setLiquidGlassNativeTabBar,
-                    desktopNavigationLayout = desktopNavigationLayout,
-                    onDesktopNavigationLayoutSelected = ThemeSettingsRepository::setDesktopNavigationLayout,
-                    desktopAppUiScalePercent = desktopAppUiScalePercent,
-                    onDesktopAppUiScalePercentChange = ThemeSettingsRepository::setDesktopAppUiScalePercent,
-                    desktopAppUiScaleAppliesToDetails = desktopAppUiScaleAppliesToDetails,
-                    onDesktopAppUiScaleAppliesToDetailsChange = ThemeSettingsRepository::setDesktopAppUiScaleAppliesToDetails,
-                    selectedAppLanguage = selectedAppLanguage,
-                    onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
-                    episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
-                    tmdbSettings = tmdbSettings,
-                    mdbListSettings = mdbListSettings,
-                    qualiCacheSettings = qualiCacheSettings,
-                    customPosterSettings = customPosterSettings,
-                    screensaverSettings = screensaverSettings,
-                    debridSettings = debridSettings,
-                    discordPresenceSettings = discordPresenceSettings,
-                    traktAuthUiState = traktAuthUiState,
-                    traktCommentsEnabled = traktCommentsEnabled,
-                    traktSettingsUiState = traktSettingsUiState,
-                    simklAuthUiState = simklAuthUiState,
-                    simklSettingsUiState = simklSettingsUiState,
-                    yamtrackSettingsUiState = yamtrackSettingsUiState,
-                    lightsSettingsUiState = lightsSettingsUiState,
-                    homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
-                    homescreenHideWatchedContent = homescreenSettingsUiState.hideWatchedContent,
-                    homescreenItems = homescreenSettingsUiState.items,
-                    randomPlaySettingsUiState = homescreenSettingsUiState,
-                    metaScreenSettingsUiState = metaScreenSettingsUiState,
-                    continueWatchingPreferencesUiState = continueWatchingPreferencesUiState,
-                    posterCardStyleUiState = posterCardStyleUiState,
-                    onSwitchProfile = onSwitchProfile,
-                    onHomescreenClick = onHomescreenClick,
-                    onMetaScreenClick = onMetaScreenClick,
-                    onContinueWatchingClick = onContinueWatchingClick,
-                    onAddonsClick = onAddonsClick,
-                    onPluginsClick = onPluginsClick,
-                    downloadsUiState = downloadsUiState,
-                    selectedDownloadsShowId = selectedDownloadsShowId,
-                    onSelectedDownloadsShowChange = { selectedDownloadsShowId = it },
-                    onOpenDownload = onOpenDownload,
-                    onOpenPartyMedia = onOpenPartyMedia,
-                    onDownloadsDeleteTarget = { pendingDownloadsDelete = it },
-                    onAccountClick = onAccountClick,
-                    onSupportersContributorsClick = onSupportersContributorsClick,
-                    onLicensesAttributionsClick = onLicensesAttributionsClick,
-                    onCheckForUpdatesClick = onCheckForUpdatesClick,
-                    onShowLatestChangelogClick = onShowLatestChangelogClick,
-                    onOpenCollectionEditor = onOpenCollectionEditor,
-                    onSettingsSearchFocusChange = { settingsSearchHasFocus = it },
-                )
+            // A page merged into another (Plugins, Continue Watching, Downloads) opens its host.
+            // Rewritten in state as well, so back, the sidebar highlight and the saved page agree;
+            // the host is passed straight away so the old page never draws for a frame first.
+            val mergedInto = page.desktopMergedInto()
+            if (mergedInto != null) {
+                LaunchedEffect(page) { currentPage = mergedInto.name }
             }
+            TabletSettingsScreen(
+                page = mergedInto ?: page,
+                scrollToTopRequests = scrollToTopRequests,
+                onPageChange = { currentPage = it.name },
+                showLoadingOverlay = playerSettingsUiState.showLoadingOverlay,
+                defaultPlaybackSpeed = playerSettingsUiState.defaultPlaybackSpeed,
+                preferredAudioLanguage = playerSettingsUiState.preferredAudioLanguage,
+                secondaryPreferredAudioLanguage = playerSettingsUiState.secondaryPreferredAudioLanguage,
+                preferredSubtitleLanguage = playerSettingsUiState.preferredSubtitleLanguage,
+                secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
+                streamReuseLastLinkEnabled = playerSettingsUiState.streamReuseLastLinkEnabled,
+                streamReuseLastLinkCacheHours = playerSettingsUiState.streamReuseLastLinkCacheHours,
+                decoderPriority = playerSettingsUiState.decoderPriority,
+                mapDV7ToHevc = playerSettingsUiState.mapDV7ToHevc,
+                tunnelingEnabled = playerSettingsUiState.tunnelingEnabled,
+                useLibass = playerSettingsUiState.useLibass,
+                libassRenderType = playerSettingsUiState.libassRenderType,
+                rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
+                selectedTheme = selectedTheme,
+                onThemeSelected = ThemeSettingsRepository::setTheme,
+                customTheme = customTheme,
+                amoledEnabled = amoledEnabled,
+                onAmoledToggle = ThemeSettingsRepository::setAmoled,
+                liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
+                onLiquidGlassNativeTabBarToggle = ThemeSettingsRepository::setLiquidGlassNativeTabBar,
+                desktopNavigationLayout = desktopNavigationLayout,
+                onDesktopNavigationLayoutSelected = ThemeSettingsRepository::setDesktopNavigationLayout,
+                desktopAppUiScalePercent = desktopAppUiScalePercent,
+                onDesktopAppUiScalePercentChange = ThemeSettingsRepository::setDesktopAppUiScalePercent,
+                desktopAppUiScaleAppliesToDetails = desktopAppUiScaleAppliesToDetails,
+                onDesktopAppUiScaleAppliesToDetailsChange = ThemeSettingsRepository::setDesktopAppUiScaleAppliesToDetails,
+                desktopColumnGuidesVisible = desktopColumnGuidesVisible,
+                onDesktopColumnGuidesVisibleChange = ThemeSettingsRepository::setDesktopColumnGuidesVisible,
+                desktopSettingsFullWidth = desktopSettingsFullWidth,
+                onDesktopSettingsFullWidthChange = ThemeSettingsRepository::setDesktopSettingsFullWidth,
+                selectedAppLanguage = selectedAppLanguage,
+                onAppLanguageSelected = ThemeSettingsRepository::setAppLanguage,
+                episodeReleaseNotificationsUiState = episodeReleaseNotificationsUiState,
+                tmdbSettings = tmdbSettings,
+                mdbListSettings = mdbListSettings,
+                qualiCacheSettings = qualiCacheSettings,
+                customPosterSettings = customPosterSettings,
+                screensaverSettings = screensaverSettings,
+                debridSettings = debridSettings,
+                discordPresenceSettings = discordPresenceSettings,
+                traktAuthUiState = traktAuthUiState,
+                traktCommentsEnabled = traktCommentsEnabled,
+                traktSettingsUiState = traktSettingsUiState,
+                simklAuthUiState = simklAuthUiState,
+                simklSettingsUiState = simklSettingsUiState,
+                yamtrackSettingsUiState = yamtrackSettingsUiState,
+                lightsSettingsUiState = lightsSettingsUiState,
+                homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
+                homescreenHideWatchedContent = homescreenSettingsUiState.hideWatchedContent,
+                homescreenItems = homescreenSettingsUiState.items,
+                randomPlaySettingsUiState = homescreenSettingsUiState,
+                metaScreenSettingsUiState = metaScreenSettingsUiState,
+                continueWatchingPreferencesUiState = continueWatchingPreferencesUiState,
+                profileAvatars = profileAvatars,
+                onSwitchProfile = onSwitchProfile,
+                downloadsUiState = downloadsUiState,
+                selectedDownloadsShowId = selectedDownloadsShowId,
+                onSelectedDownloadsShowChange = { selectedDownloadsShowId = it },
+                onOpenDownload = onOpenDownload,
+                onOpenPartyMedia = onOpenPartyMedia,
+                onDownloadsDeleteTarget = { pendingDownloadsDelete = it },
+                onCheckForUpdatesClick = onCheckForUpdatesClick,
+                onOpenCollectionEditor = onOpenCollectionEditor,
+                onSettingsSearchFocusChange = { settingsSearchHasFocus = it },
+            )
         }
         DownloadsSettingsDeleteDialog(
             target = pendingDownloadsDelete,
@@ -947,499 +742,6 @@ fun SettingsScreen(
     }
 }
 
-@Composable
-private fun MobileSettingsScreen(
-    page: SettingsPage,
-    scrollToTopRequests: Flow<Unit>,
-    onPageChange: (SettingsPage) -> Unit,
-    showLoadingOverlay: Boolean,
-    defaultPlaybackSpeed: Float,
-    preferredAudioLanguage: String,
-    secondaryPreferredAudioLanguage: String?,
-    preferredSubtitleLanguage: String,
-    secondaryPreferredSubtitleLanguage: String?,
-    streamReuseLastLinkEnabled: Boolean,
-    streamReuseLastLinkCacheHours: Int,
-    decoderPriority: Int,
-    mapDV7ToHevc: Boolean,
-    tunnelingEnabled: Boolean,
-    useLibass: Boolean,
-    libassRenderType: String,
-    rememberLastProfileEnabled: Boolean,
-    selectedTheme: AppTheme,
-    onThemeSelected: (AppTheme) -> Unit,
-    customTheme: CustomThemeSettings,
-    amoledEnabled: Boolean,
-    onAmoledToggle: (Boolean) -> Unit,
-    liquidGlassNativeTabBarSupported: Boolean,
-    liquidGlassNativeTabBarEnabled: Boolean,
-    onLiquidGlassNativeTabBarToggle: (Boolean) -> Unit,
-    desktopNavigationLayout: DesktopNavigationLayout,
-    onDesktopNavigationLayoutSelected: (DesktopNavigationLayout) -> Unit,
-    desktopAppUiScalePercent: Int,
-    onDesktopAppUiScalePercentChange: (Int) -> Unit,
-    desktopAppUiScaleAppliesToDetails: Boolean,
-    onDesktopAppUiScaleAppliesToDetailsChange: (Boolean) -> Unit,
-    selectedAppLanguage: AppLanguage,
-    onAppLanguageSelected: (AppLanguage) -> Unit,
-    episodeReleaseNotificationsUiState: EpisodeReleaseNotificationsUiState,
-    tmdbSettings: TmdbSettings,
-    mdbListSettings: MdbListSettings,
-    qualiCacheSettings: QualiCacheSettings,
-    customPosterSettings: CustomPosterSettings,
-    screensaverSettings: ScreensaverSettings,
-    debridSettings: DebridSettings,
-    discordPresenceSettings: DiscordPresenceSettings,
-    traktAuthUiState: TraktAuthUiState,
-    traktCommentsEnabled: Boolean,
-    traktSettingsUiState: TraktSettingsUiState,
-    simklAuthUiState: SimklAuthUiState,
-    simklSettingsUiState: SimklSettingsUiState,
-    yamtrackSettingsUiState: YamtrackSettings,
-    lightsSettingsUiState: LightsSettings,
-    homescreenHideUnreleasedContent: Boolean,
-    homescreenHideWatchedContent: Boolean,
-    homescreenItems: List<HomeCatalogSettingsItem>,
-    randomPlaySettingsUiState: HomeCatalogSettingsUiState,
-    metaScreenSettingsUiState: MetaScreenSettingsUiState,
-    continueWatchingPreferencesUiState: ContinueWatchingPreferencesUiState,
-    posterCardStyleUiState: PosterCardStyleUiState,
-    downloadsUiState: DownloadsUiState,
-    selectedDownloadsShowId: String?,
-    onSelectedDownloadsShowChange: (String?) -> Unit,
-    onOpenDownload: (DownloadItem) -> Unit,
-    onOpenPartyMedia: (com.nuvio.app.features.party.PartyMedia) -> Unit,
-    onDownloadsDeleteTarget: (DownloadsSettingsDeleteTarget) -> Unit,
-    onSwitchProfile: (() -> Unit)? = null,
-    onHomescreenClick: () -> Unit = {},
-    onMetaScreenClick: () -> Unit = {},
-    onContinueWatchingClick: () -> Unit = {},
-    onAddonsClick: () -> Unit = {},
-    onPluginsClick: () -> Unit = {},
-    onAccountClick: () -> Unit = {},
-    onSupportersContributorsClick: () -> Unit = {},
-    onLicensesAttributionsClick: () -> Unit = {},
-    onCheckForUpdatesClick: (() -> Unit)? = null,
-    onShowLatestChangelogClick: (() -> Unit)? = null,
-    onOpenCollectionEditor: (String?) -> Unit = {},
-    onNavigateToHome: (() -> Unit)? = null,
-    onNavigateToSearch: (() -> Unit)? = null,
-    onNavigateToLibrary: (() -> Unit)? = null,
-    onNavigateToDiscover: (() -> Unit)? = null,
-    onNavigateToCalendar: (() -> Unit)? = null,
-    onNavigateToLiveTv: (() -> Unit)? = null,
-    onNavigateToMusic: (() -> Unit)? = null,
-    onSettingsSearchFocusChange: (Boolean) -> Unit = {},
-) {
-    val saveableStateHolder = rememberSaveableStateHolder()
-    // Search belongs to the settings screen, not to an individual destination. Keeping this
-    // outside the per-page SaveableStateProvider makes the top-bar search one global index.
-    var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
-    saveableStateHolder.SaveableStateProvider(page.name) {
-        val localLibraryUiState by LocalLibraryRepository.uiState.collectAsStateWithLifecycle()
-        val localLibraryTitlesState = rememberLocalLibraryTitlesState()
-
-        // Hosted outside the settings list: the browser is a full-screen modal over the page, not
-        // a row inside it. The open flag lives in the per-profile session store, so it has to be
-        // cleared on the way out or the browser reappears over an unrelated settings page.
-        LaunchedEffect(page) {
-            if (page != SettingsPage.LocalLibrary) localLibraryTitlesState.browserOpen = false
-        }
-        ApplyLibraryQuickAccessBrowser(page, localLibraryTitlesState)
-        if (page == SettingsPage.LocalLibrary && localLibraryTitlesState.browserOpen) {
-            // Opening a title closes the browser first: it is a window-level dialog, so left open
-            // it sat over the details page it had just opened.
-            val openMetaDetails = LocalOpenMetaDetails.current
-            CompositionLocalProvider(
-                LocalOpenMetaDetails provides openMetaDetails?.let { open ->
-                    { type: String, id: String ->
-                        localLibraryTitlesState.browserOpen = false
-                        open(type, id)
-                    }
-                },
-            ) {
-                LocalLibraryBrowserDialog(
-                    state = localLibraryUiState,
-                    titlesState = localLibraryTitlesState,
-                    onDismiss = { localLibraryTitlesState.browserOpen = false },
-                )
-            }
-        }
-        var rootSearchVisible by rememberSaveable { mutableStateOf(isDesktop) }
-        var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
-        val listState = rememberLazyListState()
-        val hapticFeedback = LocalHapticFeedback.current
-        val hapticScope = rememberCoroutineScope()
-        val rootSearchRevealConnection = rememberSettingsRootSearchRevealConnection(
-            page = page,
-            listState = listState,
-            query = settingsSearchQuery,
-            searchVisible = rootSearchVisible,
-        ) {
-            rootSearchVisible = true
-            rootSearchRevealAnimating = true
-            hapticScope.launch {
-                delay(SettingsSearchRevealHapticDelayMillis)
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            }
-        }
-        val searchEntries = rememberSettingsSearchEntries(
-            pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
-            downloadsEnabled = AppFeaturePolicy.downloadsEnabled,
-            notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
-            liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-            switchProfileAvailable = onSwitchProfile != null,
-            checkForUpdatesAvailable = onCheckForUpdatesClick != null,
-            languageCode = selectedAppLanguage.code,
-        )
-
-        fun openSearchTarget(target: SettingsSearchTarget) {
-            SettingsSearchHistoryRepository.record(
-                settingsSearchQuery,
-                (target as? SettingsSearchTarget.Page)?.page,
-            )
-            // Remove the results layer before mounting the destination. Otherwise it can keep
-            // covering the page whose row is waiting to consume the requested scroll anchor.
-            settingsSearchQuery = ""
-            when (target) {
-                is SettingsSearchTarget.Page -> {
-                    target.anchor?.let { anchor ->
-                        SettingsScrollAnchor.request(
-                            anchor = anchor,
-                            fallbackAnchor = target.fallbackAnchor,
-                            fallbackTitle = target.fallbackTitle,
-                        )
-                    }
-                    when (target.page) {
-                        SettingsPage.Account -> onAccountClick()
-                        SettingsPage.SupportersContributors -> onSupportersContributorsClick()
-                        SettingsPage.LicensesAttributions -> onLicensesAttributionsClick()
-                        SettingsPage.ContinueWatching -> onContinueWatchingClick()
-                        SettingsPage.Addons -> onAddonsClick()
-                        SettingsPage.Plugins -> {
-                            if (AppFeaturePolicy.pluginsEnabled) {
-                                onPluginsClick()
-                            }
-                        }
-                        SettingsPage.Homescreen -> onHomescreenClick()
-                        SettingsPage.MetaScreen -> onMetaScreenClick()
-                        else -> onPageChange(target.page)
-                    }
-                }
-                SettingsSearchTarget.SwitchProfile -> onSwitchProfile?.invoke()
-                SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
-            }
-        }
-
-        LaunchedEffect(rootSearchRevealAnimating) {
-            if (rootSearchRevealAnimating) {
-                delay(SettingsSearchRevealAnimationMillis)
-                rootSearchRevealAnimating = false
-            }
-        }
-
-        LaunchedEffect(scrollToTopRequests) {
-            scrollToTopRequests.collect {
-                listState.animateScrollToItem(0)
-            }
-        }
-
-        NuvioScreen(
-            modifier = Modifier.nestedScroll(rootSearchRevealConnection),
-            listState = listState,
-        ) {
-            stickyHeader {
-                val previousPage = page.desktopBackPage()
-                NuvioScreenHeader(
-                    title = stringResource(page.titleRes),
-                    onBack = previousPage?.let { default ->
-                        {
-                            val dest = SettingsScrollAnchor.consumeBackTo() ?: default
-                            onPageChange(dest)
-                        }
-                    },
-                )
-            }
-
-            when (page) {
-                SettingsPage.Root -> {
-                    settingsSearchRootContent(
-                        query = settingsSearchQuery,
-                        entries = searchEntries,
-                        isTablet = false,
-                        showSearchField = rootSearchVisible,
-                        animateSearchField = rootSearchRevealAnimating,
-                        onQueryChange = { settingsSearchQuery = it },
-                        onSearchFocusChange = onSettingsSearchFocusChange,
-                        onTargetClick = { openSearchTarget(it) },
-                    )
-                    if (settingsSearchQuery.isBlank()) {
-                        settingsRootContent(
-                            isTablet = false,
-                            onPlaybackClick = { onPageChange(SettingsPage.Playback) },
-                            onPlayerClick = { onPageChange(SettingsPage.Player) },
-                            onRandomPlayClick = { onPageChange(SettingsPage.RandomPlay) },
-                            onDiscoverClick = { onPageChange(SettingsPage.Discover) },
-                            onStreamsClick = { onPageChange(SettingsPage.Streams) },
-                            onLocalLibraryClick = { onPageChange(SettingsPage.LocalLibrary) },
-                            onIptvClick = { onPageChange(SettingsPage.Iptv) },
-                            onAutoDownloadsClick = { onPageChange(SettingsPage.AutoDownloads) },
-                            onAppearanceClick = { onPageChange(SettingsPage.Appearance) },
-                            onAdvancedClick = { onPageChange(SettingsPage.Advanced) },
-                            onNotificationsClick = { onPageChange(SettingsPage.Notifications) },
-                            onContinueWatchingClick = { onPageChange(SettingsPage.ContinueWatching) },
-                            onAddonsClick = { onPageChange(SettingsPage.Addons) },
-                            onPluginsClick = { onPageChange(SettingsPage.Plugins) },
-                            onHomescreenClick = { onPageChange(SettingsPage.Homescreen) },
-                            onMetaScreenClick = { onPageChange(SettingsPage.MetaScreen) },
-                            onCollectionsClick = { onPageChange(SettingsPage.Collections) },
-                            onIntegrationsClick = { onPageChange(SettingsPage.Integrations) },
-                            onTraktClick = { onPageChange(SettingsPage.TraktAuthentication) },
-                            onSimklClick = { onPageChange(SettingsPage.SimklAuthentication) },
-                            onYamtrackClick = { onPageChange(SettingsPage.YamtrackAuthentication) },
-                            onSupportersContributorsClick = onSupportersContributorsClick,
-                            onLicensesAttributionsClick = onLicensesAttributionsClick,
-                            onCheckForUpdatesClick = onCheckForUpdatesClick,
-                            onDownloadsClick = { onPageChange(SettingsPage.Downloads) },
-                            onAccountClick = onAccountClick,
-                            onSwitchProfileClick = onSwitchProfile,
-                            showDownloadsEntry = AppFeaturePolicy.downloadsEnabled,
-                            showNotificationsEntry = AppFeaturePolicy.notificationsEnabled,
-                            showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
-                        )
-                    }
-                }
-                SettingsPage.Account -> accountSettingsContent(
-                    isTablet = false,
-                    rememberLastProfileEnabled = rememberLastProfileEnabled,
-                )
-                SettingsPage.SupportersContributors -> supportersContributorsContent(
-                    isTablet = false,
-                )
-                SettingsPage.LicensesAttributions -> licensesAttributionsContent(
-                    isTablet = false,
-                )
-                SettingsPage.Playback -> playbackSettingsContent(
-                    isTablet = false,
-                    showLoadingOverlay = showLoadingOverlay,
-                    defaultPlaybackSpeed = defaultPlaybackSpeed,
-                    preferredAudioLanguage = preferredAudioLanguage,
-                    secondaryPreferredAudioLanguage = secondaryPreferredAudioLanguage,
-                    preferredSubtitleLanguage = preferredSubtitleLanguage,
-                    secondaryPreferredSubtitleLanguage = secondaryPreferredSubtitleLanguage,
-                    streamReuseLastLinkEnabled = streamReuseLastLinkEnabled,
-                    streamReuseLastLinkCacheHours = streamReuseLastLinkCacheHours,
-                    decoderPriority = decoderPriority,
-                    mapDV7ToHevc = mapDV7ToHevc,
-                    tunnelingEnabled = tunnelingEnabled,
-                    useLibass = useLibass,
-                    libassRenderType = libassRenderType,
-                    group = PlaybackSettingsGroup.VideoAudio,
-                )
-                SettingsPage.Player -> playbackSettingsContent(
-                    isTablet = false,
-                    showLoadingOverlay = showLoadingOverlay,
-                    defaultPlaybackSpeed = defaultPlaybackSpeed,
-                    preferredAudioLanguage = preferredAudioLanguage,
-                    secondaryPreferredAudioLanguage = secondaryPreferredAudioLanguage,
-                    preferredSubtitleLanguage = preferredSubtitleLanguage,
-                    secondaryPreferredSubtitleLanguage = secondaryPreferredSubtitleLanguage,
-                    streamReuseLastLinkEnabled = streamReuseLastLinkEnabled,
-                    streamReuseLastLinkCacheHours = streamReuseLastLinkCacheHours,
-                    decoderPriority = decoderPriority,
-                    mapDV7ToHevc = mapDV7ToHevc,
-                    tunnelingEnabled = tunnelingEnabled,
-                    useLibass = useLibass,
-                    libassRenderType = libassRenderType,
-                    group = PlaybackSettingsGroup.Player,
-                )
-                SettingsPage.Discover -> discoverSettingsContent(
-                    isTablet = false,
-                    settings = randomPlaySettingsUiState,
-                )
-                SettingsPage.RandomPlay -> randomPlaySettingsContent(
-                    isTablet = false,
-                )
-                SettingsPage.Streams -> streamsSettingsContent(
-                    isTablet = false,
-                    onOpenStreamScoring = { onPageChange(SettingsPage.StreamScoring) },
-                )
-                SettingsPage.LocalLibrary -> localLibraryContent(
-                    isTablet = false,
-                    state = localLibraryUiState,
-                    titlesState = localLibraryTitlesState,
-                )
-                SettingsPage.MediaServers -> mediaServersSettingsContent(
-                    isTablet = false,
-                    onServerClick = { onPageChange(SettingsPage.MediaServer) },
-                )
-                SettingsPage.MediaServer -> mediaServerSettingsContent(
-                    isTablet = false,
-                    onBack = { onPageChange(SettingsPage.MediaServers) },
-                )
-                SettingsPage.Usenet -> usenetSettingsContent(isTablet = false)
-                SettingsPage.AutoDownloads -> libraryDownloadsSection(
-                    isTablet = false,
-                    onDownloadsClick = { onPageChange(SettingsPage.Downloads) },
-                )
-                SettingsPage.Downloads -> downloadsSettingsContent(
-                    isTablet = false,
-                    uiState = downloadsUiState,
-                    selectedShowId = selectedDownloadsShowId,
-                    onSelectedShowChange = onSelectedDownloadsShowChange,
-                    onOpenDownload = onOpenDownload,
-                    onDeleteTarget = onDownloadsDeleteTarget,
-                )
-                SettingsPage.WatchParty -> watchPartySettingsContent(onOpenPartyMedia)
-                SettingsPage.StreamScoring -> streamScoringSection(isTablet = false)
-                SettingsPage.KeyboardShortcuts -> keyboardShortcutsContent(
-                    isTablet = false,
-                )
-                SettingsPage.Appearance -> appearanceSettingsContent(
-                    isTablet = false,
-                    selectedTheme = selectedTheme,
-                    onThemeSelected = onThemeSelected,
-                    customTheme = customTheme,
-                    amoledEnabled = amoledEnabled,
-                    onAmoledToggle = onAmoledToggle,
-                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                    liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
-                    onLiquidGlassNativeTabBarToggle = onLiquidGlassNativeTabBarToggle,
-                    desktopNavigationLayout = desktopNavigationLayout,
-                    onDesktopNavigationLayoutSelected = onDesktopNavigationLayoutSelected,
-                    desktopAppUiScalePercent = desktopAppUiScalePercent,
-                    onDesktopAppUiScalePercentChange = onDesktopAppUiScalePercentChange,
-                    desktopAppUiScaleAppliesToDetails = desktopAppUiScaleAppliesToDetails,
-                    onDesktopAppUiScaleAppliesToDetailsChange = onDesktopAppUiScaleAppliesToDetailsChange,
-                    selectedAppLanguage = selectedAppLanguage,
-                    onAppLanguageSelected = onAppLanguageSelected,
-                    posterCardStyleUiState = posterCardStyleUiState,
-                )
-                SettingsPage.Advanced -> advancedSettingsContent(
-                    isTablet = false,
-                    rememberLastProfileEnabled = rememberLastProfileEnabled,
-                )
-                SettingsPage.Notifications -> if (AppFeaturePolicy.notificationsEnabled) {
-                    notificationsSettingsContent(
-                        isTablet = false,
-                        uiState = episodeReleaseNotificationsUiState,
-                    )
-                }
-                SettingsPage.ContinueWatching -> continueWatchingSettingsContent(
-                    isTablet = false,
-                    isVisible = continueWatchingPreferencesUiState.isVisible,
-                    style = continueWatchingPreferencesUiState.style,
-                    clickAction = continueWatchingPreferencesUiState.clickAction,
-                    upNextFromFurthestEpisode = continueWatchingPreferencesUiState.upNextFromFurthestEpisode,
-                    useEpisodeThumbnails = continueWatchingPreferencesUiState.useEpisodeThumbnails,
-                    showUnairedNextUp = continueWatchingPreferencesUiState.showUnairedNextUp,
-                    separateNextUpRow = continueWatchingPreferencesUiState.separateNextUpRow,
-                    separateUpcomingRow = continueWatchingPreferencesUiState.separateUpcomingRow,
-                    blurNextUp = continueWatchingPreferencesUiState.blurNextUp,
-                    showResumePromptOnLaunch = continueWatchingPreferencesUiState.showResumePromptOnLaunch,
-                    sortMode = continueWatchingPreferencesUiState.sortMode,
-                    relativeAirCountdown = continueWatchingPreferencesUiState.relativeAirCountdown,
-                )
-                SettingsPage.ContentDiscovery -> contentDiscoveryContent(
-                    isTablet = false,
-                    showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
-                    showDownloadsEntry = AppFeaturePolicy.downloadsEnabled,
-                    onAddonsClick = onAddonsClick,
-                    onPluginsClick = onPluginsClick,
-                    onHomescreenClick = onHomescreenClick,
-                    onMetaScreenClick = onMetaScreenClick,
-                    onCollectionsClick = { onPageChange(SettingsPage.Collections) },
-                    onDownloadsClick = { onPageChange(SettingsPage.Downloads) },
-                )
-                SettingsPage.Collections -> collectionsSettingsContent(
-                    isTablet = false,
-                    onNavigateToEditor = onOpenCollectionEditor,
-                )
-                SettingsPage.Addons -> addonsSettingsContent(isTablet = false)
-                SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(isTablet = false)
-                SettingsPage.Homescreen -> homescreenSettingsContent(
-                    isTablet = false,
-                    hideUnreleasedContent = homescreenHideUnreleasedContent,
-                    hideWatchedContent = homescreenHideWatchedContent,
-                    items = homescreenItems,
-                )
-                SettingsPage.MetaScreen -> metaScreenSettingsContent(
-                    isTablet = false,
-                    uiState = metaScreenSettingsUiState,
-                )
-                SettingsPage.Integrations -> integrationsContent(
-                    isTablet = false,
-                    onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
-                    onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
-                    onQualiCacheClick = { onPageChange(SettingsPage.QualiCache) },
-                    onPosterServiceClick = { onPageChange(SettingsPage.PosterService) },
-                    onDebridClick = { onPageChange(SettingsPage.Debrid) },
-                    onTraktClick = { onPageChange(SettingsPage.TraktAuthentication) },
-                    onSimklClick = { onPageChange(SettingsPage.SimklAuthentication) },
-                    onYamtrackClick = { onPageChange(SettingsPage.YamtrackAuthentication) },
-                    onYouTubeAccountClick = { onPageChange(SettingsPage.YouTubeAccount) },
-                    onKeysClick = { onPageChange(SettingsPage.Keys) },
-                    onLightsClick = { onPageChange(SettingsPage.Lights) },
-                    onDiscordClick = { onPageChange(SettingsPage.DiscordPresence) },
-                )
-                SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
-                    isTablet = false,
-                    settings = tmdbSettings,
-                )
-                SettingsPage.MdbListRatings -> mdbListSettingsContent(
-                    isTablet = false,
-                    settings = mdbListSettings,
-                )
-                SettingsPage.QualiCache -> qualiCacheSettingsContent(
-                    isTablet = false,
-                    settings = qualiCacheSettings,
-                )
-                SettingsPage.PosterService -> customPosterSettingsContent(
-                    isTablet = false,
-                    settings = customPosterSettings,
-                )
-                SettingsPage.Iptv -> iptvSettingsContent(isTablet = false)
-                SettingsPage.Screensaver -> screensaverSettingsContent(
-                    isTablet = false,
-                    settings = screensaverSettings,
-                )
-                SettingsPage.VoiceControl -> voiceControlSettingsContent(isTablet = false) // fork:voice-control
-                SettingsPage.Preshow -> preshowSettingsContent(isTablet = false)
-                SettingsPage.Music -> musicSettingsContent(isTablet = false) // fork:music
-                SettingsPage.Debrid -> debridSettingsContent(
-                    isTablet = false,
-                    settings = debridSettings,
-                )
-                SettingsPage.TraktAuthentication -> traktSettingsContent(
-                    isTablet = false,
-                    uiState = traktAuthUiState,
-                    settingsUiState = traktSettingsUiState,
-                    commentsEnabled = traktCommentsEnabled,
-                    onCommentsEnabledChange = TraktCommentsSettings::setEnabled,
-                )
-                SettingsPage.SimklAuthentication -> simklSettingsContent(isTablet = false, uiState = simklAuthUiState, settingsUiState = simklSettingsUiState)
-                SettingsPage.YamtrackAuthentication -> yamtrackSettingsContent(isTablet = false, settings = yamtrackSettingsUiState)
-                SettingsPage.YouTubeAccount -> youTubeAccountSettingsContent(isTablet = false)
-                SettingsPage.Keys -> keysSettingsContent(isTablet = false)
-                SettingsPage.Lights -> lightsSettingsContent(isTablet = false, settings = lightsSettingsUiState)
-                SettingsPage.DiscordPresence -> discordPresenceSettingsContent(
-                    isTablet = false,
-                    settings = discordPresenceSettings,
-                    onModeChange = DiscordPresenceSettingsRepository::setMode,
-                    onEpisodeArtworkChange = DiscordPresenceSettingsRepository::setEpisodeArtwork,
-                    onActivityStyleChange = DiscordPresenceSettingsRepository::setActivityStyle,
-                    onActivityNameChange = DiscordPresenceSettingsRepository::setActivityName,
-                )
-            }
-        }
-    }
-}
-
-/**
- * The Library nav item's right-click shortcuts: once the LocalLibrary page is up (App has already
- * requested it), open the titles browser or make sure it isn't covering the settings. Both the
- * mobile and tablet/desktop layouts host the browser, so both call this.
- */
 @Composable
 private fun ApplyLibraryQuickAccessBrowser(page: SettingsPage, titlesState: LocalLibraryTitlesState) {
     LaunchedEffect(page, LibraryQuickAccess.browserPending) {
@@ -1464,53 +766,10 @@ private fun SettingsPage.isEnabledByFeaturePolicy(): Boolean =
     }
 
 @Composable
-private fun rememberSettingsRootSearchRevealConnection(
-    page: SettingsPage,
-    listState: LazyListState,
-    query: String,
-    searchVisible: Boolean,
-    onReveal: () -> Unit,
-): NestedScrollConnection {
-    val revealThresholdPx = with(LocalDensity.current) { SettingsSearchRevealThreshold.toPx() }
-    val currentOnReveal by rememberUpdatedState(onReveal)
-    var pullDistancePx by remember(page) { mutableStateOf(0f) }
-    var revealTriggered by remember(page) { mutableStateOf(false) }
-
-    return remember(page, listState, query, searchVisible, revealThresholdPx) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                val isRootAtTop = page == SettingsPage.Root &&
-                    listState.firstVisibleItemIndex == 0 &&
-                    listState.firstVisibleItemScrollOffset == 0
-                val canRevealSearch = isRootAtTop && !searchVisible && !revealTriggered && query.isBlank()
-
-                if (canRevealSearch && available.y > 0f) {
-                    pullDistancePx += available.y
-                    if (pullDistancePx >= revealThresholdPx) {
-                        pullDistancePx = 0f
-                        revealTriggered = true
-                        currentOnReveal()
-                    }
-                } else if (!isRootAtTop || available.y < 0f) {
-                    pullDistancePx = 0f
-                }
-
-                return Offset.Zero
-            }
-        }
-    }
-}
-
-@Composable
 private fun TabletSettingsScreen(
     page: SettingsPage,
     scrollToTopRequests: Flow<Unit>,
     onPageChange: (SettingsPage) -> Unit,
-    showContextPanel: Boolean,
     showLoadingOverlay: Boolean,
     defaultPlaybackSpeed: Float,
     preferredAudioLanguage: String,
@@ -1566,7 +825,6 @@ private fun TabletSettingsScreen(
     randomPlaySettingsUiState: HomeCatalogSettingsUiState,
     metaScreenSettingsUiState: MetaScreenSettingsUiState,
     continueWatchingPreferencesUiState: ContinueWatchingPreferencesUiState,
-    posterCardStyleUiState: PosterCardStyleUiState,
     downloadsUiState: DownloadsUiState,
     selectedDownloadsShowId: String?,
     onSelectedDownloadsShowChange: (String?) -> Unit,
@@ -1575,105 +833,58 @@ private fun TabletSettingsScreen(
     onDownloadsDeleteTarget: (DownloadsSettingsDeleteTarget) -> Unit,
     profileAvatars: List<AvatarCatalogItem>,
     onSwitchProfile: (() -> Unit)? = null,
-    onSupportersContributorsClick: () -> Unit = {},
-    onLicensesAttributionsClick: () -> Unit = {},
     onCheckForUpdatesClick: (() -> Unit)? = null,
-    onShowLatestChangelogClick: (() -> Unit)? = null,
     onOpenCollectionEditor: (String?) -> Unit = {},
-    onNavigateToHome: (() -> Unit)? = null,
-    onNavigateToSearch: (() -> Unit)? = null,
-    onNavigateToLibrary: (() -> Unit)? = null,
-    onNavigateToDiscover: (() -> Unit)? = null,
-    onNavigateToCalendar: (() -> Unit)? = null,
-    onNavigateToLiveTv: (() -> Unit)? = null,
-    onNavigateToMusic: (() -> Unit)? = null,
     onSettingsSearchFocusChange: (Boolean) -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topOffset = max(statusBarPadding + 18.dp, 36.dp)
 
-    // A single desktop top bar must also have a single query when the selected settings page
-    // changes. Per-page query state caused result clicks to reopen stale result lists.
-    var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
-    val focusManager = LocalFocusManager.current
-
-    // Any page change closes the search: results replace the page in the list, so picking a
-    // category with a query still typed would otherwise leave the results showing over it.
-    fun closeSettingsSearch() {
-        if (settingsSearchQuery.isEmpty()) return
-        settingsSearchQuery = ""
-        focusManager.clearFocus()
-    }
-
-    fun openInlinePage(page: SettingsPage) {
-        closeSettingsSearch()
-        onPageChange(page)
-    }
+    fun openInlinePage(page: SettingsPage) = onPageChange(page)
 
     val saveableStateHolder = rememberSaveableStateHolder()
     val activeSidebarPage = remember(page) { page.desktopSidebarPage() }
     val profileState by remember { ProfileRepository.state }.collectAsStateWithLifecycle()
-    // fork:home-style settings: the Shelf home's switch also turns on Settings in the home look.
-    val shelfHomeSettings by com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
-        .collectAsStateWithLifecycle()
-    val homeStyle = shelfHomeSettings.enabled && shelfHomeSettings.homeLook
-    val contextPanelOn = showContextPanel && !homeStyle
-    // The category last opened, so the menu screen starts its highlight there on the way back.
-    var homeLastCategory by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(page) {
-        if (page != SettingsPage.Root) homeLastCategory = page.desktopSidebarPage().name
-    }
-
     // fork:fanart-look - Settings in the look (FanartSettings.kt): the front for the menu and for a search, the pages
     // of before over the picture, on the look's own scale.
-    val fanart = com.nuvio.app.features.home.fanart.fanartLookOn()
-    val fanartFront = fanart && (page == SettingsPage.Root || FanartSettingsMemory.finding)
-    val fanartItems = if (!fanart) emptyList() else {
+    val fanartFront = page == SettingsPage.Root || FanartSettingsMemory.finding
+    val fanartItems = run {
         LaunchedEffect(Unit) {
             SettingsCategoryOrderRepository.ensureLoaded()
-            SettingsHiddenCategoriesRepository.ensureLoaded()
         }
         val order by SettingsCategoryOrderRepository.order.collectAsStateWithLifecycle()
-        val hidden by SettingsHiddenCategoriesRepository.hiddenPages.collectAsStateWithLifecycle()
         val items = desktopSettingsSidebarItems()
-        remember(items, order, hidden) { orderDesktopSettingsSidebarItems(items, order).filterNot { it.page.name in hidden } }
+        remember(items, order) { orderDesktopSettingsSidebarItems(items, order) }
     }
-    if (fanart) {
-        LaunchedEffect(page) {
-            // Coming back from a page opened by a search or from elsewhere: the front is on that page.
-            val at = generateSequence(page) { it.desktopBackPage() }.firstNotNullOfOrNull { p -> fanartItems.firstOrNull { it.page == p } }
-                ?: fanartItems.firstOrNull { it.page == page.desktopSidebarPage() } ?: return@LaunchedEffect
-            FanartSettingsMemory.group = at.group
-            FanartSettingsMemory.pages[at.group] = at.page
-        }
-        LaunchedEffect(page, fanartFront) {
-            if (fanartFront) return@LaunchedEffect
-            // The rows come in over a few frames; a search result takes the keys to its own row.
-            repeat(SETTINGS_FOCUS_TRIES) {
-                delay(60)
-                if (SettingsKeyboard.root?.hasFocus == true) return@LaunchedEffect
-                SettingsKeyboard.focusPage()
-            }
+    LaunchedEffect(page) {
+        // Coming back from a page opened by a search or from elsewhere: the front is on that page.
+        val at = generateSequence(page) { it.desktopBackPage() }.firstNotNullOfOrNull { p -> fanartItems.firstOrNull { it.page == p } }
+            ?: fanartItems.firstOrNull { it.page == page.desktopSidebarPage() } ?: return@LaunchedEffect
+        FanartSettingsMemory.group = at.group
+        FanartSettingsMemory.pages[at.group] = at.page
+    }
+    LaunchedEffect(page, fanartFront) {
+        if (fanartFront) return@LaunchedEffect
+        // The rows come in over a few frames; a search result takes the keys to its own row.
+        repeat(SETTINGS_FOCUS_TRIES) {
+            delay(60)
+            if (SettingsKeyboard.root?.hasFocus == true) return@LaunchedEffect
+            SettingsKeyboard.focusPage()
         }
     }
 
-    HomeSettingsLook(enabled = homeStyle) {
+    com.nuvio.app.core.ui.HomeDialogTheme {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (homeStyle) Modifier.background(HomeSettingsBackground) else Modifier.panelBackground()),
+            .background(HomeSettingsBackground),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val fanartUnit = if (fanart) constraints.maxWidth / 1920f else 0f
-        if (fanart) FanartSettingsArt(if (fanartFront) fanartSettingsPage(fanartItems) else page.desktopSidebarPage(), fanartFront, Modifier.fillMaxSize())
+        val fanartUnit = constraints.maxWidth / 1920f
+        FanartSettingsArt(if (fanartFront) fanartSettingsPage(fanartItems) else page.desktopSidebarPage(), fanartFront, Modifier.fillMaxSize())
         FanartSettingsPageLook(fanartUnit) {
-        val contextPanelWidth = if (contextPanelOn) DesktopSettingsContextPanelWidth else 0.dp
-        val desiredShellWidth = DesktopSettingsSidebarWidth + DesktopSettingsMainColumnWidth + contextPanelWidth
-        // Full width: the shell takes the whole window and the main column absorbs the slack;
-        // otherwise the fixed column set sits centred with the window's spare width as gutters.
-        val shellWidth = if (fanart) (1920f / FanartSettingsRules.PAGE_SCALE).dp else if (homeStyle || desktopSettingsFullWidth || maxWidth < desiredShellWidth) maxWidth else desiredShellWidth
-        val contentWidth = if (homeStyle) shellWidth else shellWidth - DesktopSettingsSidebarWidth
+        val shellWidth = (1920f / FanartSettingsRules.PAGE_SCALE).dp
 
         saveableStateHolder.SaveableStateProvider(page.name) {
             val localLibraryUiState by LocalLibraryRepository.uiState.collectAsStateWithLifecycle()
@@ -1705,10 +916,6 @@ private fun TabletSettingsScreen(
                     )
                 }
             }
-            var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
-            var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
-            val hapticFeedback = LocalHapticFeedback.current
-            val hapticScope = rememberCoroutineScope()
             val searchEntries = rememberSettingsSearchEntries(
                 pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
                 downloadsEnabled = AppFeaturePolicy.downloadsEnabled,
@@ -1720,11 +927,6 @@ private fun TabletSettingsScreen(
             )
 
             fun openSearchTarget(target: SettingsSearchTarget) {
-                SettingsSearchHistoryRepository.record(
-                    settingsSearchQuery,
-                    (target as? SettingsSearchTarget.Page)?.page,
-                )
-                settingsSearchQuery = ""
                 when (target) {
                     is SettingsSearchTarget.Page -> {
                         if (target.page.isEnabledByFeaturePolicy()) {
@@ -1745,25 +947,6 @@ private fun TabletSettingsScreen(
 
             val listState = rememberLazyListState()
             val bottomOverlayPadding = LocalNuvioBottomNavigationOverlayPadding.current
-            val rootSearchRevealConnection = rememberSettingsRootSearchRevealConnection(
-                page = page,
-                listState = listState,
-                query = settingsSearchQuery,
-                searchVisible = rootSearchVisible,
-            ) {
-                rootSearchVisible = true
-                rootSearchRevealAnimating = true
-                hapticScope.launch {
-                    delay(SettingsSearchRevealAnimationMillis)
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-            }
-            LaunchedEffect(rootSearchRevealAnimating) {
-                if (rootSearchRevealAnimating) {
-                    delay(SettingsSearchRevealAnimationMillis)
-                    rootSearchRevealAnimating = false
-                }
-            }
             LaunchedEffect(scrollToTopRequests) {
                 scrollToTopRequests.collect {
                     listState.animateScrollToItem(0)
@@ -1771,222 +954,14 @@ private fun TabletSettingsScreen(
             }
             SeekSettingsAnchorIntoView(listState)
 
-        val columnGuideBrush = settingsColumnGuideBrush()
-        val columnGuideModifier = if (desktopColumnGuidesVisible && !fanart) {
-            Modifier.drawBehind {
-                    val strokeWidth = SettingsColumnGuideWidth.toPx()
-                    drawLine(
-                        brush = columnGuideBrush,
-                        start = Offset(strokeWidth / 2f, 0f),
-                        end = Offset(strokeWidth / 2f, size.height),
-                        strokeWidth = strokeWidth,
-                    )
-                    drawLine(
-                        brush = columnGuideBrush,
-                        start = Offset(size.width - strokeWidth / 2f, 0f),
-                        end = Offset(size.width - strokeWidth / 2f, size.height),
-                        strokeWidth = strokeWidth,
-                    )
-                }
-        } else {
-            Modifier
-        }
-
         if (!fanartFront) Column(
             modifier = Modifier
                 .width(shellWidth)
-                .fillMaxHeight()
-                .then(columnGuideModifier),
+                .fillMaxHeight(),
         ) {
-            if (fanart) {
-                // fork:fanart-look - FanartSettingsFrame, over the page.
-            } else if (homeStyle) {
-                // fork:home-style settings - the line under a page's title: its group, and for a page inside
-                // another its parent ("SOURCES · INTEGRATIONS"), so the header never shows an empty gap.
-                val sidebarItems = desktopSettingsSidebarItems()
-                val pageLine = if (page == SettingsPage.Root) {
-                    null
-                } else {
-                    val chain = generateSequence(page) { it.desktopBackPage() }.toList()
-                    val owner = chain.firstNotNullOfOrNull { p -> sidebarItems.firstOrNull { it.page == p } }
-                    listOfNotNull(
-                        owner?.let { stringResource(it.group.labelRes) },
-                        owner?.label?.takeIf { owner.page != page },
-                    ).joinToString(" · ").ifBlank { null }
-                }
-                HomeSettingsHeader(
-                    pageLine = pageLine,
-                    pageTitle = if (page == SettingsPage.Root) null else stringResource(page.titleRes),
-                    // Clicking SETTINGS in the crumbs goes back to the menu screen.
-                    onMenu = { if (page != SettingsPage.Root) onPageChange(SettingsPage.Root) },
-                    search = {
-                        SettingsSearchField(
-                            query = settingsSearchQuery,
-                            onQueryChange = { settingsSearchQuery = it },
-                            onFocusChange = onSettingsSearchFocusChange,
-                            modifier = Modifier.fillMaxWidth().height(44.dp),
-                        )
-                    },
-                    modifier = Modifier.padding(
-                        start = HomeSettingsSideMargin,
-                        end = HomeSettingsSideMargin,
-                        top = 52.dp,
-                    ),
-                )
-            } else
-            DesktopSettingsTopBar(
-                query = settingsSearchQuery,
-                activeProfile = profileState.activeProfile,
-                profileAvatars = profileAvatars,
-                onQueryChange = { settingsSearchQuery = it },
-                onSearchFocusChange = onSettingsSearchFocusChange,
-                // Account, not the profile selector: it is the one way into Account from the top bar,
-                // and the selector is the first row there.
-                onProfileClick = { openInlinePage(SettingsPage.Account) },
-                onShowLatestChangelogClick = onShowLatestChangelogClick ?: onCheckForUpdatesClick,
-                columnGuidesVisible = desktopColumnGuidesVisible,
-                onColumnGuidesVisibleChange = onDesktopColumnGuidesVisibleChange,
-                fullWidth = desktopSettingsFullWidth,
-                onFullWidthChange = onDesktopSettingsFullWidthChange,
-                onQuitClick = { platformExitApp() },
-                onNavigateToHome = onNavigateToHome,
-                onNavigateToSearch = onNavigateToSearch,
-                onNavigateToLibrary = onNavigateToLibrary,
-                onNavigateToDiscover = onNavigateToDiscover,
-                onNavigateToCalendar = onNavigateToCalendar,
-                onNavigateToLiveTv = onNavigateToLiveTv,
-                onNavigateToMusic = onNavigateToMusic,
-                contextPanelWidth = contextPanelWidth,
-            )
-            if (desktopColumnGuidesVisible && !fanart) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(SettingsColumnGuideWidth)
-                        .background(settingsColumnGuideBrush(horizontal = true)),
-                )
-            }
-            Row(modifier = if (homeStyle) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxSize()) {
-            if (!homeStyle) Box(
-                modifier = Modifier
-                    .width(DesktopSettingsSidebarWidth)
-                    .fillMaxSize(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 22.dp, vertical = 24.dp),
-                ) {
-                    LaunchedEffect(Unit) {
-                        SettingsCategoryOrderRepository.ensureLoaded()
-                        SettingsHiddenCategoriesRepository.ensureLoaded()
-                    }
-                    val categoryOrder by SettingsCategoryOrderRepository.order.collectAsStateWithLifecycle()
-                    val hiddenCategories by SettingsHiddenCategoriesRepository.hiddenPages
-                        .collectAsStateWithLifecycle()
-                    val sidebarItems = desktopSettingsSidebarItems()
-                    val orderedSidebarItems = remember(sidebarItems, categoryOrder) {
-                        orderDesktopSettingsSidebarItems(sidebarItems, categoryOrder)
-                    }
-                    // Hidden categories drop out of the list but stay in `orderedSidebarItems`, so
-                    // the visibility dialog can still offer them and a reorder can keep their slot.
-                    val visibleSidebarItems = remember(orderedSidebarItems, hiddenCategories) {
-                        orderedSidebarItems.filterNot { it.page.name in hiddenCategories }
-                    }
-                    val categoriesConfigureIconVisible by SettingsHiddenCategoriesRepository
-                        .configureIconVisible
-                        .collectAsStateWithLifecycle()
-                    var categoryVisibilityDialogVisible by remember { mutableStateOf(false) }
-                    Box(modifier = Modifier.weight(1f)) {
-                        DesktopPanelSection(
-                            title = stringResource(Res.string.settings_desktop_categories),
-                            // Hidden on request once the user has been in the dialog; the heading
-                            // row keeps its onTitleClick either way, so the panel is still
-                            // reachable with no mark on it.
-                            titleAction = Icons.Rounded.Tune.takeIf { categoriesConfigureIconVisible },
-                            titleActionContentDescription = stringResource(
-                                Res.string.settings_desktop_categories_customize,
-                            ),
-                            onTitleClick = { categoryVisibilityDialogVisible = true },
-                        ) {
-                            if (visibleSidebarItems.isEmpty()) {
-                                Text(
-                                    text = stringResource(Res.string.settings_desktop_categories_empty),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = tokens.colors.textMuted,
-                                )
-                            } else {
-                                DesktopSettingsSidebarList(
-                                    items = visibleSidebarItems,
-                                    allItems = orderedSidebarItems,
-                                    activeSidebarPage = activeSidebarPage,
-                                    currentPage = page,
-                                    subItems = desktopSettingsSidebarSubItems(
-                                        sidebarPage = activeSidebarPage,
-                                        homescreenItems = homescreenItems,
-                                    ),
-                                    onPageChange = ::openInlinePage,
-                                    onSubItemClick = { subItem ->
-                                        if (subItem.page != page) openInlinePage(subItem.page) else closeSettingsSearch()
-                                        subItem.anchor?.let { SettingsScrollAnchor.request(it) }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    if (categoryVisibilityDialogVisible) {
-                        SettingsCategoryVisibilityDialog(
-                            items = orderedSidebarItems,
-                            onDismiss = {
-                                categoryVisibilityDialogVisible = false
-                                // Hiding the page that is open would strand the user on a category
-                                // with no sidebar row to click away from. Redirected on close
-                                // rather than on the toggle: changing page swaps the saveable state
-                                // key underneath this dialog, which would shut it after one switch.
-                                if (activeSidebarPage.name in hiddenCategories) {
-                                    openInlinePage(SettingsPage.Root)
-                                }
-                            },
-                        )
-                    }
-                }
-                if (desktopColumnGuidesVisible) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .width(SettingsColumnGuideWidth)
-                            .fillMaxHeight()
-                            .background(settingsColumnGuideBrush()),
-                    )
-                }
-            }
-
-            BoxWithConstraints(modifier = Modifier.width(contentWidth).fillMaxHeight()) {
-                    val contextPanelWidth = if (contextPanelOn) DesktopSettingsContextPanelWidth else 0.dp
-                    val remainingForMain = maxWidth - contextPanelWidth
-                    // fork:home-style settings: the categories for the menu screen, in the sidebar's order.
-                    LaunchedEffect(homeStyle) {
-                        if (homeStyle) {
-                            SettingsCategoryOrderRepository.ensureLoaded()
-                            SettingsHiddenCategoriesRepository.ensureLoaded()
-                        }
-                    }
-                    val homeMenuItems = if (homeStyle) {
-                        val order by SettingsCategoryOrderRepository.order.collectAsStateWithLifecycle()
-                        val hidden by SettingsHiddenCategoriesRepository.hiddenPages.collectAsStateWithLifecycle()
-                        val items = desktopSettingsSidebarItems()
-                        remember(items, order, hidden) {
-                            orderDesktopSettingsSidebarItems(items, order).filterNot { it.page.name in hidden }
-                        }
-                    } else {
-                        emptyList()
-                    }
-                    val homeMenuCurrent = homeLastCategory?.let { name -> runCatching { SettingsPage.valueOf(name) }.getOrNull() }
-                    val mainColumnWidth = if (homeStyle || desktopSettingsFullWidth || remainingForMain < DesktopSettingsMainColumnWidth) {
-                        remainingForMain
-                    } else {
-                        DesktopSettingsMainColumnWidth
-                    }
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+            BoxWithConstraints(modifier = Modifier.width(shellWidth).fillMaxHeight()) {
+                    val mainColumnWidth = maxWidth
                     Row(modifier = Modifier.fillMaxSize()) {
                         // The list's size, for headings that scroll themselves to the top of it.
                         val listViewportSize = remember { mutableStateOf(IntSize.Zero) }
@@ -2006,7 +981,6 @@ private fun TabletSettingsScreen(
                         // stable favorite/scroll-anchor id and be pinned via right-click.
                         CompositionLocalProvider(
                             LocalSettingsPage provides page,
-                            LocalSettingsSectionCards provides !homeStyle,
                             LocalSettingsAnchorViewport provides anchorViewport,
                         ) {
                         // A gentle settle rather than a fade up from nothing: starting at 0, the content area blinked
@@ -2018,7 +992,8 @@ private fun TabletSettingsScreen(
                         }
                         LazyColumn(
                             state = listState,
-                            modifier = (if (fanart) Modifier.fanartSettingsWindow() else Modifier)
+                            modifier = Modifier
+                                .fanartSettingsWindow()
                                 .width(mainColumnWidth)
                                 .fillMaxHeight()
                                 // Hidden for the few frames a jump walks the list; see
@@ -2026,121 +1001,19 @@ private fun TabletSettingsScreen(
                                 .graphicsLayer {
                                     val p = pageReveal.value
                                     // fork:fanart-look - an open list of choices takes the page's place.
-                                    alpha = if (SettingsScrollAnchor.seeking || fanart && FanartSettingsMemory.choosing) 0f else p
+                                    alpha = if (SettingsScrollAnchor.seeking || FanartSettingsMemory.choosing) 0f else p
                                 }
                                 .onSizeChanged { listViewportSize.value = it }
                                 .onPlaced {
                                     anchorViewport.coordinates = it
                                     SettingsKeyboardScroll.viewport = it
                                     SettingsKeyboardScroll.listState = listState
-                                }
-                                .nestedScroll(rootSearchRevealConnection),
-                            contentPadding = if (fanart) {
-                                FanartSettingsPadding
-                            } else if (homeStyle) {
-                                // The menu screen uses the full width; a page's rows stop at a readable width.
-                                // fork:home-style frame - rows run margin to margin, so a page is balanced, not
-                                // stopped two thirds across.
-                                PaddingValues(
-                                    start = HomeSettingsSideMargin,
-                                    top = com.nuvio.app.core.ui.HomeFrame.UnderHeader,
-                                    end = HomeSettingsSideMargin,
-                                    bottom = 24.dp + bottomOverlayPadding,
-                                )
-                            } else {
-                                PaddingValues(
-                                    start = 32.dp,
-                                    top = DesktopSettingsPageTopInset,
-                                    end = 32.dp,
-                                    bottom = 40.dp + bottomOverlayPadding,
-                                )
-                            },
+                                },
+                            contentPadding = FanartSettingsPadding,
                             verticalArrangement = Arrangement.spacedBy(SettingsSectionGap),
                         ) {
-                // Sub-pages keep their title but no back control: the sidebar already shows the
-                // parent category unfolded with this page marked current, and is the way back.
-                // fork:home-style frame - in the home look the page's title is in the fixed header above.
-                if (homeStyle) {
-                    // no title row
-                } else if (page.desktopBackPage() != null) {
-                    item {
-                        TabletPageHeader(
-                            title = stringResource(page.titleRes),
-                            showBack = false,
-                            onBack = {},
-                        )
-                    }
-                }
-                if (settingsSearchQuery.isNotBlank()) {
-                    // The top-bar search field is shown on every page in the wide layout, so a
-                    // non-blank query must render results here regardless of which page is open —
-                    // otherwise typing on a non-Root page (e.g. Addons) draws nothing.
-                    settingsSearchResultsContent(
-                        query = settingsSearchQuery,
-                        entries = searchEntries,
-                        isTablet = true,
-                        onTargetClick = { openSearchTarget(it) },
-                    )
-                } else if (homeStyle && page == SettingsPage.Root) {
-                    item(key = "home-style-settings-menu") {
-                        HomeSettingsMenu(
-                            items = homeMenuItems,
-                            current = homeMenuCurrent,
-                            onOpen = ::openInlinePage,
-                        )
-                    }
-                } else when (page) {
-                    SettingsPage.Root -> {
-                        settingsSearchRootContent(
-                            query = settingsSearchQuery,
-                            entries = searchEntries,
-                            isTablet = true,
-                            showSearchField = rootSearchVisible,
-                            animateSearchField = rootSearchRevealAnimating,
-                            onQueryChange = { settingsSearchQuery = it },
-                            onSearchFocusChange = onSettingsSearchFocusChange,
-                            onTargetClick = { openSearchTarget(it) },
-                        )
-                        if (settingsSearchQuery.isBlank()) {
-                            settingsRootContent(
-                                isTablet = true,
-                                onPlaybackClick = { openInlinePage(SettingsPage.Playback) },
-                                onPlayerClick = { openInlinePage(SettingsPage.Player) },
-                                onRandomPlayClick = { openInlinePage(SettingsPage.RandomPlay) },
-                                onDiscoverClick = { openInlinePage(SettingsPage.Discover) },
-                                onStreamsClick = { openInlinePage(SettingsPage.Streams) },
-                                onLocalLibraryClick = { openInlinePage(SettingsPage.LocalLibrary) },
-                                onIptvClick = { openInlinePage(SettingsPage.Iptv) },
-                                onAutoDownloadsClick = { openInlinePage(SettingsPage.AutoDownloads) },
-                                onAppearanceClick = { openInlinePage(SettingsPage.Appearance) },
-                                onAdvancedClick = { openInlinePage(SettingsPage.Advanced) },
-                                onNotificationsClick = { openInlinePage(SettingsPage.Notifications) },
-                                onContinueWatchingClick = { openInlinePage(SettingsPage.ContinueWatching) },
-                                onAddonsClick = { openInlinePage(SettingsPage.Addons) },
-                                onPluginsClick = { openInlinePage(SettingsPage.Plugins) },
-                                onHomescreenClick = { openInlinePage(SettingsPage.Homescreen) },
-                                onMetaScreenClick = { openInlinePage(SettingsPage.MetaScreen) },
-                                onCollectionsClick = { openInlinePage(SettingsPage.Collections) },
-                                onIntegrationsClick = { openInlinePage(SettingsPage.Integrations) },
-                                onTraktClick = { openInlinePage(SettingsPage.TraktAuthentication) },
-                                onSimklClick = { openInlinePage(SettingsPage.SimklAuthentication) },
-                                onYamtrackClick = { openInlinePage(SettingsPage.YamtrackAuthentication) },
-                                onSupportersContributorsClick = { openInlinePage(SettingsPage.SupportersContributors) },
-                                onLicensesAttributionsClick = { openInlinePage(SettingsPage.LicensesAttributions) },
-                                onCheckForUpdatesClick = onCheckForUpdatesClick,
-                                onDownloadsClick = { openInlinePage(SettingsPage.Downloads) },
-                                onAccountClick = { openInlinePage(SettingsPage.Account) },
-                                onSwitchProfileClick = onSwitchProfile,
-                                showDownloadsEntry = AppFeaturePolicy.downloadsEnabled,
-                                showNotificationsEntry = AppFeaturePolicy.notificationsEnabled,
-                                showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
-                                showAccountSection = false,
-                                showGeneralSection = true,
-                                showAboutSection = false,
-                                showAdvancedSection = false,
-                            )
-                        }
-                    }
+                when (page) {
+                    SettingsPage.Root -> Unit // the front
                     SettingsPage.Account -> accountSettingsContent(
                         isTablet = true,
                         rememberLastProfileEnabled = rememberLastProfileEnabled,
@@ -2277,7 +1150,6 @@ private fun TabletSettingsScreen(
                             onDesktopAppUiScaleAppliesToDetailsChange = onDesktopAppUiScaleAppliesToDetailsChange,
                             selectedAppLanguage = selectedAppLanguage,
                             onAppLanguageSelected = onAppLanguageSelected,
-                            posterCardStyleUiState = posterCardStyleUiState,
                         )
                         withSettingsPage(SettingsPage.MetaScreen) {
                             metaScreenSettingsContent(
@@ -2438,41 +1310,10 @@ private fun TabletSettingsScreen(
                 }
                     }
                     }
-                    if (contextPanelOn) {
-                        DesktopSettingsContextPanel(
-                            page = page,
-                            selectedTheme = selectedTheme,
-                            amoledEnabled = amoledEnabled,
-                            liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
-                            discordPresenceSettings = discordPresenceSettings,
-                            tmdbSettings = tmdbSettings,
-                            mdbListSettings = mdbListSettings,
-                            debridSettings = debridSettings,
-                            traktAuthUiState = traktAuthUiState,
-                            simklAuthUiState = simklAuthUiState,
-                            showLoadingOverlay = showLoadingOverlay,
-                            defaultPlaybackSpeed = defaultPlaybackSpeed,
-                            onPageChange = ::openInlinePage,
-                            onCheckForUpdatesClick = onCheckForUpdatesClick,
-                            columnGuidesVisible = desktopColumnGuidesVisible,
-                            onRecentSearchClick = { settingsSearchQuery = it },
-                        )
-                    }
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
-            // fork:home-style frame - the hint line, pinned at the foot like on every home-look screen.
-            if (homeStyle && !fanart) {
-                HomeSettingsHintLine(
-                    onMenu = page == SettingsPage.Root && settingsSearchQuery.isBlank(),
-                    modifier = Modifier.padding(
-                        start = HomeSettingsSideMargin,
-                        end = HomeSettingsSideMargin,
-                        bottom = com.nuvio.app.core.ui.HomeFrame.Bottom,
-                    ),
-                )
-            }
     }
             if (fanartFront) {
                 FanartSettingsFront(
@@ -2486,7 +1327,7 @@ private fun TabletSettingsScreen(
                         openSearchTarget(entry.target)
                     },
                 )
-            } else if (fanart) {
+            } else {
                 val chain = generateSequence(page) { it.desktopBackPage() }.toList().reversed()
                 val owner = chain.firstNotNullOfOrNull { p -> fanartItems.firstOrNull { it.page == p } }
                 FanartSettingsFrame(
@@ -2500,18 +1341,6 @@ private fun TabletSettingsScreen(
         }
 }
 }
-}
-
-/** fork:home-style settings - the home look's tokens (white accent, black panels) and the flag the shared rows read. */
-@Composable
-private fun HomeSettingsLook(enabled: Boolean, content: @Composable () -> Unit) {
-    if (!enabled) {
-        content()
-        return
-    }
-    CompositionLocalProvider(LocalSettingsHomeStyle provides true) {
-        com.nuvio.app.core.ui.HomeDialogTheme(content = content)
-    }
 }
 
 internal data class DesktopSettingsSidebarItem(
@@ -2779,210 +1608,6 @@ private fun orderDesktopSettingsSidebarItems(
     return ordered
 }
 
-@Composable
-private fun DesktopSettingsSidebarList(
-    items: List<DesktopSettingsSidebarItem>,
-    allItems: List<DesktopSettingsSidebarItem>,
-    activeSidebarPage: SettingsPage,
-    currentPage: SettingsPage,
-    subItems: List<DesktopSettingsSidebarSubItem>,
-    onPageChange: (SettingsPage) -> Unit,
-    onSubItemClick: (DesktopSettingsSidebarSubItem) -> Unit,
-) {
-    val hapticFeedback = LocalHapticFeedback.current
-    val listState = rememberLazyListState()
-    val reorderableLazyListState = rememberReorderableLazyListState(listState) { from, to ->
-        SettingsCategoryOrderRepository.moveByIndex(
-            fromIndex = from.index,
-            toIndex = to.index,
-            visiblePages = items.map { it.page.name },
-            allPages = allItems.map { it.page.name },
-        )
-        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-    }
-
-    // fork:settings-groups - headings sit inside the first entry of each group rather than as list
-    // items of their own, so the drag indices still match `items` one to one.
-    val groupHeadings = remember(items) { desktopSettingsGroupHeadings(items) { it.group } }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
-        state = listState,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(items, key = { _, item -> item.page.name }) { index, item ->
-            ReorderableItem(reorderableLazyListState, key = item.page.name) {
-                val selected = item.page == activeSidebarPage
-                Column {
-                    if (index in groupHeadings) {
-                        DesktopSettingsSidebarGroupHeading(
-                            label = stringResource(item.group.labelRes),
-                            first = index == 0,
-                        )
-                    }
-                    DesktopSettingsSidebarRow(
-                        label = item.label,
-                        icon = item.icon,
-                        selected = selected,
-                        // fork:settings-arrows - focus lands on the open category when Settings opens.
-                        modifier = (if (selected) Modifier.focusRequester(SettingsKeyboard.entry) else Modifier).then(with(this@ReorderableItem) {
-                            // The whole row is both clickable (select category) and the drag handle, so
-                            // draggableHandle's immediate slop-based drag turned a click with the
-                            // slightest movement into a reorder. Require a deliberate long-press before a
-                            // drag begins so a normal click just selects the category.
-                            Modifier.longPressDraggableHandle(
-                                onDragStarted = {
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                },
-                            )
-                        }),
-                        onClick = { onPageChange(item.page) },
-                    )
-                    // The selected category unfolds its sections underneath, so a page's headings
-                    // are one click away from the sidebar. Only one row is ever open; a single
-                    // entry is not worth a tree.
-                    AnimatedVisibility(
-                        visible = selected && subItems.size > 1,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut(),
-                    ) {
-                        DesktopSettingsSidebarSubList(
-                            items = subItems,
-                            currentPage = currentPage,
-                            onClick = onSubItemClick,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** fork:settings-groups - a small muted heading over a group of sidebar entries. */
-@Composable
-private fun DesktopSettingsSidebarGroupHeading(label: String, first: Boolean) {
-    val tokens = MaterialTheme.nuvio
-    Text(
-        text = label.uppercase(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = if (first) 0.dp else 10.dp, bottom = 4.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = tokens.colors.textMuted.copy(alpha = 0.7f),
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 1.sp,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-@Composable
-private fun DesktopSettingsSidebarRow(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val contentColor = if (selected) tokens.colors.accent else tokens.colors.textMuted
-    // Masked across the whole row rather than per element, so a selected category reads as one
-    // sweep running from its icon through its label instead of two small independent ramps. Only
-    // while selected: an unselected row is muted grey and has no accent to gradient.
-    val accentMask = if (selected) Modifier.accentGradientMask() else Modifier
-    val iconPiece = rememberSettingsFocusContentPiece()
-    val textPiece = rememberSettingsFocusContentPiece()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp)
-            .then(accentMask),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(22.dp).settingsFocusContent(iconPiece),
-        )
-        Text(
-            text = label,
-            modifier = Modifier.weight(1f).settingsFocusContent(textPiece),
-            onTextLayout = textPiece::recordText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = contentColor,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/**
- * The section list under the selected sidebar category. A hairline guide runs down the left under
- * the category icon, tree-style, so the entries read as children of the row above rather than as
- * more categories.
- */
-@Composable
-private fun DesktopSettingsSidebarSubList(
-    items: List<DesktopSettingsSidebarSubItem>,
-    currentPage: SettingsPage,
-    onClick: (DesktopSettingsSidebarSubItem) -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val guideColor = tokens.colors.borderDefault
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = DesktopSidebarSubListGuideInset, top = 2.dp, bottom = 6.dp)
-            .drawBehind {
-                val x = tokens.borders.hairline.toPx() / 2f
-                drawLine(
-                    color = guideColor,
-                    start = Offset(x, 0f),
-                    end = Offset(x, size.height),
-                    strokeWidth = tokens.borders.hairline.toPx(),
-                )
-            }
-            .padding(start = DesktopSidebarSubListTextInset),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        items.forEach { item ->
-            // A sub-page entry (TMDB under Integrations) is "current" while that page is open; a
-            // section entry never is, since the page does not report which heading is in view.
-            val current = item.anchor == null && item.page == currentPage
-            val color = if (current) tokens.colors.accent else tokens.colors.textMuted
-            val accentMask = if (current) Modifier.accentGradientMask() else Modifier
-            val textPiece = rememberSettingsFocusContentPiece()
-            Text(
-                text = item.label,
-                onTextLayout = textPiece::recordText,
-                style = MaterialTheme.typography.bodySmall,
-                color = color,
-                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(NuvioTokens.Radius.sm))
-                    .clickable { onClick(item) }
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
-                    .then(accentMask)
-                    .settingsFocusContent(textPiece),
-            )
-        }
-    }
-}
-
-/** Centre of the 22.dp category icon, where the sub-list's guide line hangs from. */
-private val DesktopSidebarSubListGuideInset = 11.dp
-
-/** From the guide line to the sub-list text, landing the text on the category label's column
- * (icon 22.dp + 12.dp gap) minus the 8.dp of click padding the entries carry. */
-private val DesktopSidebarSubListTextInset = 15.dp
-
 /**
  * How the settings list lands on a search, favourite or sidebar target: a quick ease, in step with
  * the rest of the app's motion. It replaces bring-into-view's own animation, a soft spring that
@@ -3056,537 +1681,6 @@ internal fun SeekSettingsAnchorIntoView(listState: LazyListState) {
         } finally {
             SettingsScrollAnchor.seeking = false
         }
-    }
-}
-
-@Composable
-private fun DesktopSettingsTopBar(
-    query: String,
-    activeProfile: NuvioProfile?,
-    profileAvatars: List<AvatarCatalogItem>,
-    onQueryChange: (String) -> Unit,
-    onSearchFocusChange: (Boolean) -> Unit,
-    onProfileClick: (() -> Unit)?,
-    onShowLatestChangelogClick: (() -> Unit)?,
-    columnGuidesVisible: Boolean,
-    onColumnGuidesVisibleChange: (Boolean) -> Unit,
-    fullWidth: Boolean,
-    onFullWidthChange: (Boolean) -> Unit,
-    onQuitClick: () -> Unit,
-    onNavigateToHome: (() -> Unit)?,
-    onNavigateToSearch: (() -> Unit)?,
-    onNavigateToLibrary: (() -> Unit)?,
-    onNavigateToDiscover: (() -> Unit)?,
-    onNavigateToCalendar: (() -> Unit)?,
-    onNavigateToLiveTv: (() -> Unit)?,
-    onNavigateToMusic: (() -> Unit)?,
-    contextPanelWidth: Dp,
-) {
-    val tokens = MaterialTheme.nuvio
-    // The search field's clear X sits in the window's top-right corner, under the fullscreen
-    // button's hover zone; while there is text to clear, that button stays out of the way.
-    val hasQuery = query.isNotEmpty()
-    DisposableEffect(hasQuery) {
-        DesktopFullscreenHoverButtonState.suppressed = hasQuery
-        onDispose { DesktopFullscreenHoverButtonState.suppressed = false }
-    }
-    // The shell is centred in the window, so centring the nav icons on the whole bar puts them
-    // under the floating nav bar's own slots (it is the same width, centred in the window).
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(82.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(start = 32.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clickable(enabled = onProfileClick != null) { onProfileClick?.invoke() }
-                        .padding(2.dp),
-                ) {
-                    ActiveProfileMiniAvatar(
-                        profile = activeProfile,
-                        avatars = profileAvatars,
-                        selected = false,
-                        size = 34,
-                    )
-                }
-                // Each icon drawn in the settings glass (see settingsGlassGlyph) so the bar reads as part
-                // of the page. The two toggles are clear glass when off and take the accent when on.
-                IconButton(
-                    onClick = { onShowLatestChangelogClick?.invoke() },
-                    enabled = onShowLatestChangelogClick != null,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Notifications,
-                        contentDescription = null,
-                        modifier = Modifier.settingsGlassGlyph(lit = onShowLatestChangelogClick != null),
-                    )
-                }
-                IconButton(
-                    onClick = { onColumnGuidesVisibleChange(!columnGuidesVisible) },
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ViewColumn,
-                        contentDescription = stringResource(Res.string.settings_desktop_toggle_column_guides),
-                        modifier = Modifier.settingsGlassGlyph(lit = columnGuidesVisible),
-                    )
-                }
-                // Centred column set vs. the whole window; lit like the guides toggle when it is on.
-                IconButton(onClick = { onFullWidthChange(!fullWidth) }) {
-                    Icon(
-                        imageVector = Icons.Rounded.WidthFull,
-                        contentDescription = stringResource(Res.string.settings_desktop_toggle_full_width),
-                        modifier = Modifier.settingsGlassGlyph(lit = fullWidth),
-                    )
-                }
-                IconButton(onClick = onQuitClick) {
-                    Icon(
-                        imageVector = Icons.Rounded.PowerSettingsNew,
-                        contentDescription = null,
-                        modifier = Modifier.settingsGlassGlyph(),
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                if (contextPanelWidth == 0.dp) {
-                    SettingsSearchField(
-                        query = query,
-                        onQueryChange = onQueryChange,
-                        onFocusChange = onSearchFocusChange,
-                        modifier = Modifier
-                            .padding(end = 18.dp)
-                            .height(44.dp)
-                            .widthIn(min = 240.dp, max = 320.dp),
-                    )
-                }
-            }
-            if (contextPanelWidth > 0.dp) {
-                Box(
-                    modifier = Modifier
-                        .width(contextPanelWidth)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SettingsSearchField(
-                        query = query,
-                        onQueryChange = onQueryChange,
-                        onFocusChange = onSearchFocusChange,
-                        modifier = Modifier
-                            .padding(horizontal = 18.dp)
-                            .height(44.dp)
-                            .widthIn(min = 240.dp, max = 268.dp),
-                    )
-                }
-            }
-        }
-        DesktopSettingsRootNavigation(
-            onNavigateToHome = onNavigateToHome,
-            onNavigateToSearch = onNavigateToSearch,
-            onNavigateToLibrary = onNavigateToLibrary,
-            onNavigateToDiscover = onNavigateToDiscover,
-            onNavigateToCalendar = onNavigateToCalendar,
-            onNavigateToLiveTv = onNavigateToLiveTv,
-            onNavigateToMusic = onNavigateToMusic,
-        )
-    }
-}
-
-@Composable
-private fun DesktopSettingsRootNavigation(
-    onNavigateToHome: (() -> Unit)?,
-    onNavigateToSearch: (() -> Unit)?,
-    onNavigateToLibrary: (() -> Unit)?,
-    onNavigateToDiscover: (() -> Unit)?,
-    onNavigateToCalendar: (() -> Unit)?,
-    onNavigateToLiveTv: (() -> Unit)?,
-    onNavigateToMusic: (() -> Unit)?,
-) {
-    // Settings hides the top bar entirely, so this row is the way to the tabs from here. It holds the
-    // same entries in the same order (NavBarLayout.kt), each shown only while its tab is (a button for
-    // a hidden tab would do nothing, since navigation to it is refused), and is laid out like the
-    // floating bar's quadrants (navBarSlotWidth a slot, 6dp inset, 2dp gaps) with Calendar in the
-    // profile/Settings slot, so each icon sits where its tab does.
-    val entries = com.nuvio.app.features.navbar.rememberNavBarEntries()
-    val slotCount = entries.size + 1
-    Row(
-        modifier = Modifier
-            .width(com.nuvio.app.features.navbar.navBarSlotWidth(slotCount) * slotCount)
-            .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        // Entries this screen has no callback for go through the app's navigation requests.
-        fun request(entry: com.nuvio.app.features.navbar.NavBarEntry): () -> Unit =
-            { com.nuvio.app.features.navbar.NavBarNavigation.request(entry) }
-        entries.forEach { entry ->
-            key(entry) {
-                when (entry) {
-                    com.nuvio.app.features.navbar.NavBarEntry.Home -> DesktopSettingsNavIcon(
-                        onClick = onNavigateToHome,
-                        contentDescription = stringResource(Res.string.compose_nav_home),
-                        imageVector = Icons.Filled.Home,
-                    )
-                    com.nuvio.app.features.navbar.NavBarEntry.Search -> DesktopSettingsNavIcon(
-                        onClick = onNavigateToSearch,
-                        contentDescription = stringResource(Res.string.compose_nav_search),
-                        painter = painterResource(Res.drawable.sidebar_search),
-                    )
-                    com.nuvio.app.features.navbar.NavBarEntry.Discover -> DesktopSettingsNavIcon(
-                        onClick = onNavigateToDiscover,
-                        contentDescription = stringResource(Res.string.compose_nav_discover),
-                        imageVector = Icons.Rounded.Explore,
-                    )
-                    com.nuvio.app.features.navbar.NavBarEntry.LiveTv -> DesktopSettingsNavIcon(
-                        onClick = onNavigateToLiveTv,
-                        contentDescription = stringResource(Res.string.iptv_settings_page),
-                        imageVector = Icons.Rounded.LiveTv,
-                    )
-                    com.nuvio.app.features.navbar.NavBarEntry.Library -> DesktopSettingsNavIcon(
-                        onClick = onNavigateToLibrary,
-                        contentDescription = stringResource(Res.string.compose_nav_library),
-                        painter = painterResource(Res.drawable.sidebar_library),
-                    )
-                    com.nuvio.app.features.navbar.NavBarEntry.YouTube -> DesktopSettingsNavIcon( // fork:youtube-mode
-                        onClick = request(entry),
-                        contentDescription = "YouTube",
-                        imageVector = Icons.Rounded.SmartDisplay,
-                    )
-                    com.nuvio.app.features.navbar.NavBarEntry.Music -> DesktopSettingsNavIcon( // fork:music
-                        onClick = onNavigateToMusic ?: request(entry),
-                        contentDescription = "Music",
-                        imageVector = Icons.Rounded.MusicNote,
-                    )
-                    com.nuvio.app.features.navbar.NavBarEntry.Tonight -> DesktopSettingsNavIcon( // fork:tonight
-                        onClick = request(entry),
-                        contentDescription = "What to watch",
-                        imageVector = Icons.Rounded.AutoAwesome,
-                    )
-                }
-            }
-        }
-        // Calendar is a pushed route rather than a tab, so it has no sidebar entry to fall back
-        // on; from Settings the only other ways in are the hotkey or the Library header icon.
-        DesktopSettingsNavIcon(
-            onClick = onNavigateToCalendar,
-            contentDescription = stringResource(Res.string.calendar_title),
-            imageVector = Icons.Rounded.DateRange,
-        )
-    }
-}
-
-/**
- * The column guides as slivers of the settings glass rather than flat accent paint: the accent seen
- * through the cards' white edge, catching the light where each line starts and thinning out along
- * it, the same falloff the glass glyphs' sheen has. The horizontal guide catches it at both ends,
- * where it meets the shell's two vertical lines.
- */
-@Composable
-private fun settingsColumnGuideBrush(horizontal: Boolean = false): Brush {
-    val accent = MaterialTheme.nuvio.colors.accent
-    val catchLight = lerp(accent, Color.White, 0.5f).copy(alpha = 0.62f)
-    val sheen = lerp(accent, Color.White, 0.2f).copy(alpha = 0.40f)
-    val body = lerp(accent, Color.White, 0.1f).copy(alpha = 0.22f)
-    return if (horizontal) {
-        Brush.horizontalGradient(
-            0f to catchLight,
-            0.08f to sheen,
-            0.5f to body,
-            0.92f to sheen,
-            1f to catchLight,
-        )
-    } else {
-        Brush.verticalGradient(
-            0f to catchLight,
-            0.12f to sheen,
-            1f to body,
-        )
-    }
-}
-
-/** A full pixel, as the glass edges are: a half-pixel line goes soft and patchy at 100% scale. */
-private val SettingsColumnGuideWidth = 1.dp
-
-@Composable
-private fun RowScope.DesktopSettingsNavIcon(
-    onClick: (() -> Unit)?,
-    contentDescription: String,
-    imageVector: ImageVector? = null,
-    painter: Painter? = null,
-) {
-    val enabled = onClick != null
-    val iconModifier = Modifier
-        .size(22.dp)
-        .settingsGlassGlyph(lit = enabled)
-    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-        IconButton(onClick = { onClick?.invoke() }, enabled = enabled) {
-            if (imageVector != null) {
-                Icon(imageVector, contentDescription, iconModifier)
-            } else if (painter != null) {
-                Icon(painter, contentDescription, iconModifier)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DesktopSettingsContextPanel(
-    page: SettingsPage,
-    selectedTheme: AppTheme,
-    amoledEnabled: Boolean,
-    liquidGlassNativeTabBarEnabled: Boolean,
-    discordPresenceSettings: DiscordPresenceSettings,
-    tmdbSettings: TmdbSettings,
-    mdbListSettings: MdbListSettings,
-    debridSettings: DebridSettings,
-    traktAuthUiState: TraktAuthUiState,
-    simklAuthUiState: SimklAuthUiState,
-    showLoadingOverlay: Boolean,
-    defaultPlaybackSpeed: Float,
-    onPageChange: (SettingsPage) -> Unit,
-    onCheckForUpdatesClick: (() -> Unit)?,
-    columnGuidesVisible: Boolean,
-    onRecentSearchClick: (String) -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val playerSettings by PlayerSettingsRepository.uiState.collectAsStateWithLifecycle()
-    Surface(
-        modifier = Modifier
-            .width(DesktopSettingsContextPanelWidth)
-            .fillMaxHeight(),
-        // Transparent so the shell's sky runs under the panel too.
-        color = Color.Transparent,
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (columnGuidesVisible) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .width(SettingsColumnGuideWidth)
-                        .fillMaxHeight()
-                        .background(settingsColumnGuideBrush()),
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .width(SettingsColumnGuideWidth)
-                        .fillMaxHeight()
-                        .background(settingsColumnGuideBrush()),
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 22.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
-            ) {
-                LaunchedEffect(Unit) { SettingsFavoritesRepository.ensureLoaded() }
-                val favorites by SettingsFavoritesRepository.favorites.collectAsStateWithLifecycle()
-                DesktopPanelSection(title = stringResource(Res.string.settings_desktop_favorites)) {
-                    if (favorites.isEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.settings_desktop_favorites_empty),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = tokens.colors.textMuted,
-                        )
-                    } else {
-                        DesktopFavoritesList(
-                            favorites = favorites,
-                            onPageChange = onPageChange,
-                        )
-                    }
-                }
-                LaunchedEffect(Unit) { SettingsSearchHistoryRepository.ensureLoaded() }
-                val recentSearches by SettingsSearchHistoryRepository.recent.collectAsStateWithLifecycle()
-                // Only once there is something to show: an empty "no searches yet" block under the
-                // favourites would be clutter on every page.
-                if (recentSearches.isNotEmpty()) {
-                    DesktopPanelSection(title = stringResource(Res.string.settings_desktop_recent_searches)) {
-                        Column {
-                            recentSearches.forEach { recent ->
-                                val target = recent.page?.let { runCatching { SettingsPage.valueOf(it) }.getOrNull() }
-                                DesktopActionRow(
-                                    icon = Icons.Rounded.History,
-                                    title = recent.query,
-                                    subtitle = target?.let { stringResource(it.titleRes) }.orEmpty(),
-                                    // Right-click forgets it, as it unpins a favourite.
-                                    onSecondaryClick = { SettingsSearchHistoryRepository.remove(recent.query) },
-                                ) {
-                                    onRecentSearchClick(recent.query)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DesktopFavoritesList(
-    favorites: List<SettingsFavorite>,
-    onPageChange: (SettingsPage) -> Unit,
-) {
-    val hapticFeedback = LocalHapticFeedback.current
-    val listState = rememberLazyListState()
-    val reorderableLazyListState = rememberReorderableLazyListState(listState) { from, to ->
-        SettingsFavoritesRepository.moveByIndex(from.index, to.index)
-        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-    }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 360.dp),
-        state = listState,
-    ) {
-        itemsIndexed(favorites, key = { _, favorite -> favorite.anchor }) { _, favorite ->
-            ReorderableItem(reorderableLazyListState, key = favorite.anchor) {
-                val target = runCatching { SettingsPage.valueOf(favorite.page) }.getOrNull()
-                val subtitle = target?.let { stringResource(it.titleRes) }.orEmpty()
-                DesktopActionRow(
-                    icon = Icons.Rounded.Star,
-                    title = favorite.title,
-                    subtitle = subtitle,
-                    modifier = with(this@ReorderableItem) {
-                        Modifier.draggableHandle(
-                            onDragStarted = {
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                            },
-                        )
-                    },
-                    onSecondaryClick = {
-                        SettingsFavoritesRepository.remove(favorite.anchor)
-                    },
-                ) {
-                    if (target != null) {
-                        onPageChange(target)
-                        SettingsScrollAnchor.request(favorite.anchor)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DesktopPanelSection(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    DesktopPanelSection(
-        title = title,
-        titleAction = null,
-        titleActionContentDescription = null,
-        onTitleClick = null,
-        content = content,
-    )
-}
-
-@Composable
-private fun DesktopPanelSection(
-    title: String,
-    titleAction: ImageVector?,
-    titleActionContentDescription: String?,
-    onTitleClick: (() -> Unit)?,
-    content: @Composable () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-            )
-            if (titleAction != null) {
-                // The heading is the control, so it needs a mark that says so - a bare title that
-                // happens to be clickable is not discoverable. Muted rather than accent: this is an
-                // affordance on a heading, not an action the sidebar should lead with.
-                Icon(
-                    imageVector = titleAction,
-                    contentDescription = titleActionContentDescription,
-                    tint = tokens.colors.textMuted,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            content()
-        }
-    }
-}
-
-@Composable
-private fun DesktopActionRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-    onSecondaryClick: (() -> Unit)? = null,
-    trailingContent: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val iconPiece = rememberSettingsFocusContentPiece()
-    val titlePiece = rememberSettingsFocusContentPiece()
-    val subtitlePiece = rememberSettingsFocusContentPiece()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .secondaryClick(onSecondaryClick)
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tokens.colors.textMuted,
-            modifier = Modifier.size(22.dp).settingsFocusContent(iconPiece),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                modifier = settingsRowTitleAccentMask(title).settingsFocusContent(titlePiece),
-                onTextLayout = titlePiece::recordText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = settingsRowTitleColor(title),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.settingsFocusContent(subtitlePiece),
-                onTextLayout = subtitlePiece::recordText,
-            )
-        }
-        trailingContent?.invoke()
     }
 }
 

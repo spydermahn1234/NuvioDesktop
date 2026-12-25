@@ -112,8 +112,3 @@ internal fun freshPlaylistName(existing: List<MusicPlaylist>, base: String = "Ne
     while ("$base $n".lowercase() in taken) n++
     return "$base $n"
 }
-
-/** [toPlaylistTrack] for callers outside this package (the player's menu and the dock). */
-object MusicPlaylistTracks {
-    fun MusicTrack.forPlaylist(album: MusicAlbum?): PlaylistTrack = toPlaylistTrack(album)
-}

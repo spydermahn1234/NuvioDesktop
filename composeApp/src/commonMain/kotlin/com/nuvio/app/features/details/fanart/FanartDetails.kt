@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.fanart
 
+import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.remote.RemotePadScreen
 import com.nuvio.app.features.remote.RemotePadRules
 import com.nuvio.app.features.remote.RemotePadMirror
@@ -83,7 +84,6 @@ import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.features.home.fanart.FanartAction
 import com.nuvio.app.features.home.fanart.FanartArt
-import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.home.fanart.alpha
 import com.nuvio.app.features.home.fanart.fanartAlpha
 import com.nuvio.app.features.home.fanart.FanartAlpha

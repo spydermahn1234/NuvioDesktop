@@ -27,7 +27,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.nuvio.app.core.ui.NuvioGlass
-import com.nuvio.app.core.ui.nuvioGlassHoverSheen
 import com.nuvio.app.core.ui.ditheredBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -129,15 +128,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.accentGradientMask
 import com.nuvio.app.core.ui.NuvioTokens
-import com.nuvio.app.core.ui.NuvioActionLabel
-import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioPosterHoverTooltip
-import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.accentFill
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.selectionTextColor
 import com.nuvio.app.core.ui.selectionTextBrush
-import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
@@ -488,7 +483,6 @@ internal fun SettingsModernSlider(
         ((coercedValue - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
     }
     val activeBrush = tokens.colors.accentFill
-    val homeSliders = LocalSettingsHomeStyle.current // fork:home-style settings
     val playedColor = if (fanartSettingsOn()) com.nuvio.app.features.home.fanart.FanartInk.Accent else Color.White // fork:fanart-look
     val focusedNow = focused
     val inactiveColor = tokens.colors.borderDefault.copy(alpha = 0.72f)
@@ -540,7 +534,7 @@ internal fun SettingsModernSlider(
             val trackStart = thumbRadius
             val trackEnd = (size.width.toFloat() - thumbRadius).coerceAtLeast(trackStart)
             val thumbX = trackStart + (trackEnd - trackStart) * progress
-            if (homeSliders) {
+            run {
                 // fork:home-style settings - a thin white line up to the value on a dim one, with a short white
                 // tick for a handle, like the player's seek bar; the tick grows while the keys are on it.
                 val line = 2.dp.toPx()
@@ -560,10 +554,6 @@ internal fun SettingsModernSlider(
                     topLeft = Offset(thumbX - 1.dp.toPx(), centerY - tickH / 2f),
                     size = androidx.compose.ui.geometry.Size(2.dp.toPx(), tickH),
                 )
-            } else {
-                drawGlassSliderTrack(trackStart, trackEnd, centerY)
-                drawGlassSliderFill(activeBrush, trackStart, thumbX, centerY)
-                drawGlassSliderThumb(activeBrush, Offset(thumbX, centerY), thumbRadius)
             }
         }
         if (valueLabel != null && (drag.active || drag.pressed || hovered || focused)) {
@@ -863,7 +853,6 @@ internal class SettingsRowHighlight(val container: LayoutCoordinates, val rect: 
 internal fun Modifier.settingsRowContainer(): Modifier = composed {
     val self = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val color = MaterialTheme.nuvio.colors.focusRing
-    val homeStyle = LocalSettingsHomeStyle.current // fork:home-style settings
     val fanartUnit = com.nuvio.app.core.ui.LocalFanartUnit.current // fork:fanart-look
     onGloballyPositioned {
         self[0] = it
@@ -873,7 +862,7 @@ internal fun Modifier.settingsRowContainer(): Modifier = composed {
         if (highlight.container !== self[0]) return@drawBehind
         // Square: the card's clip rounds the first and last rows, and the middle ones are square cards.
         if (fanartUnit > 0f) drawFanartSettingsMark(highlight.rect, fanartUnit)
-        else if (homeStyle) drawHomeSettingsRowHighlight(highlight.rect) else drawSettingsFocusHighlight(highlight.rect, color, cornerRadius = 0f)
+        else drawSettingsFocusHighlight(highlight.rect, color, cornerRadius = 0f)
     }
 }
 
@@ -930,108 +919,15 @@ internal object SettingsFocusContent {
     }
 }
 
-/** A piece of a sidebar entry for [SettingsFocusContent], kept registered while it is on screen. */
-@Composable
-internal fun rememberSettingsFocusContentPiece(): SettingsFocusContentPiece {
-    val piece = remember { SettingsFocusContentPiece() }
-    androidx.compose.runtime.DisposableEffect(piece) {
-        SettingsFocusContent.add(piece)
-        onDispose { SettingsFocusContent.remove(piece) }
-    }
-    return piece
-}
-
-internal fun Modifier.settingsFocusContent(piece: SettingsFocusContentPiece): Modifier =
-    onGloballyPositioned { piece.coordinates = it }
-
-/** For a Text's onTextLayout: records how far its text runs. */
-internal fun SettingsFocusContentPiece.recordText(layout: androidx.compose.ui.text.TextLayoutResult) {
-    width = (0 until layout.lineCount).maxOfOrNull { layout.getLineRight(it) }
-}
-
 @Composable
 internal fun SettingsGroupDivider(isTablet: Boolean) {
     if (fanartSettingsOn()) return // fork:fanart-look - the space between the lines is enough
     val tokens = MaterialTheme.nuvio
-    val cards = isTablet && LocalSettingsSectionCards.current
-    if (cards) {
-        // Splits the section card into one card per row; see SettingsSectionCardSurface. Inside
-        // the card's offscreen layer the gap is cut out of the card so the starfield shows through;
-        // anywhere else it falls back to painting the page colour.
-        val clears = LocalSettingsCardGapClears.current
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(SettingsRowCardGap)
-                .then(
-                    if (clears) {
-                        val edge = tokens.borders.thin
-                        Modifier.drawBehind {
-                            drawRect(Color.Black, blendMode = BlendMode.Clear)
-                            // Close the glass edge across the cut: the bottom of the card above
-                            // and the top of the card below.
-                            val stroke = edge.toPx()
-                            drawRect(SettingsSectionGlassEdge, size = size.copy(height = stroke))
-                            drawRect(
-                                SettingsSectionGlassEdge,
-                                topLeft = Offset(0f, size.height - stroke),
-                                size = size.copy(height = stroke),
-                            )
-                        }
-                    } else {
-                        Modifier.background(tokens.colors.background)
-                    },
-                ),
-        )
-        return
-    }
     HorizontalDivider(
         modifier = Modifier.padding(start = if (isTablet) 0.dp else NuvioTokens.Space.s64 + NuvioTokens.Space.s2),
         thickness = tokens.borders.hairline,
-        color = if (cards) tokens.colors.borderDefault else tokens.colors.borderSubtle,
+        color = tokens.colors.borderSubtle,
     )
-}
-
-@Composable
-internal fun TabletPageHeader(
-    title: String,
-    showBack: Boolean,
-    onBack: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    Box(
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .nuvioConsumePointerEvents(),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
-        ) {
-            if (showBack) {
-                NuvioBackButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .size(36.dp),
-                    shape = tokens.shapes.compactCard,
-                    containerColor = tokens.colors.surface,
-                    contentColor = tokens.colors.textPrimary,
-                    buttonSize = NuvioTokens.Space.s36,
-                    iconSize = tokens.icons.md,
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.nuvioTypeScale.displaySm,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
 }
 
 @Composable
@@ -1125,20 +1021,6 @@ internal fun SettingsSidebarItem(
 internal val LocalSettingsPage = staticCompositionLocalOf<SettingsPage?> { null }
 
 /**
- * Whether the desktop page being rendered draws each [SettingsSection] as its own card - one
- * bordered surface with the heading as a band across the top and the section's rows flush beneath
- * it - instead of the edge-to-edge heading-over-rows layout. Provided by the desktop settings
- * screen for every page; the components read it so no page has to change.
- */
-internal val LocalSettingsSectionCards = staticCompositionLocalOf { false }
-
-/** The heading band's inset. Horizontal matches the 16.dp every row carries so the title sits on
- * the same column as the row titles under it. */
-private val SettingsSectionCardHeaderPaddingHorizontal = 16.dp
-private val SettingsSectionCardHeaderPaddingVertical = 12.dp
-private val SettingsHeadingExtraGap = 4.dp
-
-/**
  * A muted paragraph inside a [SettingsSection] - a summary line above the rows, or a footnote after
  * them. In the card layout it carries the same inset as a row so it lands on the row title column
  * with room to breathe under the heading band; edge-to-edge it sits bare, as it always did.
@@ -1150,33 +1032,15 @@ internal fun SettingsSectionNote(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodySmall,
 ) {
-    val cards = isTablet && LocalSettingsSectionCards.current
     Text(
         text = text,
         modifier = modifier
-            .then(
-                if (cards) {
-                    Modifier.padding(
-                        horizontal = SettingsSectionCardHeaderPaddingHorizontal,
-                        vertical = SettingsSectionNotePaddingVertical,
-                    )
-                } else {
-                    Modifier
-                },
-            )
             .widthIn(max = LocalSettingsTextMaxWidth.current)
             .fillMaxWidth(),
         style = style,
         color = MaterialTheme.nuvio.colors.textMuted,
     )
 }
-
-// A row's own vertical padding, so a note inside a card reads as one more row rather than a line
-// squeezed in above or below the rows.
-private val SettingsSectionNotePaddingVertical = DesktopRowVerticalPadding
-
-/** Space between a heading's subtitle and the card under it. */
-private val SettingsSectionSubtitleGap = 8.dp
 
 /**
  * Gap the settings list puts between sections. Exposed because a page that has to place two
@@ -1233,7 +1097,6 @@ internal fun SettingsSection(
         } else {
             Modifier
         }
-        val cards = LocalSettingsSectionCards.current
         // Click the heading to collapse the section down to its heading; persisted per profile
         // under the same anchor id favourites use. Needs a page context for a stable id.
         val collapsible = page != null
@@ -1254,21 +1117,6 @@ internal fun SettingsSection(
             animationSpec = tween(durationMillis = 160),
         )
         Column {
-            // Card layout, after Windows Settings: a plain heading on the page, the rows in cards
-            // under it.
-            val headerModifier = if (cards) {
-                // No band of its own: a centred title over the glass cards, with the section's
-                // actions and chevron still at the right.
-                Modifier.padding(
-                    start = SettingsSectionCardHeaderPaddingHorizontal,
-                    end = SettingsSectionCardHeaderPaddingHorizontal,
-                    top = SettingsSectionCardHeaderPaddingVertical * 3 / 4,
-                    // A touch more below than above, so the heading has room before its card.
-                    bottom = SettingsSectionCardHeaderPaddingVertical * 3 / 4 + SettingsHeadingExtraGap,
-                )
-            } else {
-                Modifier.padding(top = 6.dp, bottom = 10.dp)
-            }
             val fanart = fanartSettingsOn() // fork:fanart-look
             var headingFocused by remember { mutableStateOf(false) }
             Row(
@@ -1297,23 +1145,18 @@ internal fun SettingsSection(
                             Modifier
                         },
                     )
-                    .then(if (fanart) Modifier else headerModifier),
+                    .then(if (fanart) Modifier else Modifier.padding(top = 6.dp, bottom = 10.dp)),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Card layout centres the title: equal-weight slots either side of it, the right
-                // one holding the actions.
-                if (cards) Spacer(modifier = Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                 if (fanart) FanartSettingsHeading(displayTitle, headingFocused || titleHighlighted, if (expanded) subtitle else "closed", sectionHighlight.modifier.then(highlight.modifier))
                 else Box {
-                    // fork:home-style settings: small spaced capitals, dimmed, as the home screen's labels.
-                    val homeHeading = LocalSettingsHomeStyle.current
                     Text(
-                        text = if (homeHeading) displayTitle.uppercase() else displayTitle,
-                        style = if (homeHeading) homeSettingsHeadingStyle() else MaterialTheme.nuvioTypeScale.titleSm,
-                        color = if (homeHeading && !titleHighlighted) com.nuvio.app.core.ui.HomeStyle.Dim else titleColor,
-                        fontWeight = if (homeHeading) FontWeight.Medium else FontWeight.SemiBold,
+                        text = displayTitle,
+                        style = MaterialTheme.nuvioTypeScale.titleSm,
+                        color = titleColor,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = sectionHighlight.modifier
@@ -1340,7 +1183,6 @@ internal fun SettingsSection(
                     titleTrailing()
                 }
                 Row(
-                    modifier = if (cards) Modifier.weight(1f) else Modifier,
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1358,20 +1200,9 @@ internal fun SettingsSection(
                     }
                 }
             }
-            if (cards && subtitle != null) {
-                Text(
-                    text = subtitle,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = SettingsSectionSubtitleGap),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textMuted,
-                    textAlign = TextAlign.Center,
-                )
-            }
             AnimatedVisibility(visible = expanded) {
-                SettingsSectionCardSurface(cards = cards) {
-                    if (!cards && subtitle != null && !fanart) SettingsSectionNote(text = subtitle, isTablet = true)
+                Column(Modifier.settingsRowContainer()) {
+                    if (subtitle != null && !fanart) SettingsSectionNote(text = subtitle, isTablet = true)
                     content()
                 }
             }
@@ -1421,57 +1252,6 @@ internal fun SettingsSection(
     }
 }
 
-/**
- * The card layout's rows, on the card surface; the edge-to-edge layout is a bare column.
- *
- * Every row reads as its own card, as in Windows Settings: [SettingsGroupDivider] draws the gap
- * between two rows in the page colour rather than a hairline. Doing it here, once, rather than
- * giving each row its own surface, is what keeps the dozens of page-specific rows (which draw no
- * background of their own) looking the same as the shared ones.
- *
- * No border: the step from the page background carries the outline on its own.
- */
-@Composable
-private fun SettingsSectionCardSurface(
-    cards: Boolean,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    if (!cards) {
-        Column(modifier = Modifier.settingsRowContainer(), content = content)
-        return
-    }
-    val tokens = MaterialTheme.nuvio
-    Surface(
-        // Offscreen so SettingsGroupDivider can clear the gaps between rows out of this layer.
-        // A translucent glass fill and a one-pixel light edge over the settings sky.
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .ditheredBackground(SettingsSectionGlassFill, SettingsSectionGlassShape)
-            .border(tokens.borders.thin, SettingsSectionGlassEdge, SettingsSectionGlassShape)
-            .nuvioGlassHoverSheen(cornerRadius = SettingsGlassRadius),
-        color = Color.Transparent,
-        contentColor = contentColorFor(tokens.colors.surface),
-        shape = SettingsSectionGlassShape,
-    ) {
-        BoxWithConstraints {
-            // Where a row with a control wraps its text: the card less the row's side padding,
-            // the control column and the gap before it.
-            val textMaxWidth = maxWidth - SettingsSectionCardHeaderPaddingHorizontal * 2 -
-                DesktopControlWidth - SettingsRowTextGap
-            CompositionLocalProvider(
-                LocalSettingsCardGapClears provides true,
-                LocalSettingsTextMaxWidth provides textMaxWidth.coerceAtLeast(0.dp),
-            ) {
-                Column(modifier = Modifier.settingsRowContainer(), content = content)
-            }
-        }
-    }
-}
-
-/** True inside a section card's offscreen layer, where a row gap may clear pixels safely. */
-private val LocalSettingsCardGapClears = staticCompositionLocalOf { false }
-
 /** The shared wrap width for settings help text; unbounded outside a section card. */
 private val LocalSettingsTextMaxWidth = staticCompositionLocalOf { Dp.Infinity }
 
@@ -1481,9 +1261,6 @@ internal val SettingsSectionGlassShape = NuvioGlass.Shape
 internal val SettingsSectionGlassFill = NuvioGlass.Fill
 internal val SettingsSectionGlassEdgeColor = NuvioGlass.EdgeColor
 internal val SettingsSectionGlassEdge = NuvioGlass.Edge
-
-/** The page-coloured gap between two row cards. */
-private val SettingsRowCardGap = 3.dp
 
 /**
  * A labelled text setting: title, muted description, then the field.
@@ -1678,7 +1455,7 @@ internal fun SettingsGlassButton(
         return
     }
     val tokens = MaterialTheme.nuvio
-    val shape = settingsControlShape() // fork:home-style settings: square in the home look
+    val shape = settingsControlShape()
     Box(
         modifier = modifier
             .then(if (fillControlWidth) Modifier.width(DesktopControlWidth) else Modifier)
@@ -1830,10 +1607,8 @@ internal fun SettingsSquareSwitch(
     val trackHeight = 22.dp
     val thumbSize = 16.dp
     val thumbInset = 3.dp
-    // Pill track and round thumb, to sit with the rounded glass cards; square in the home look (fork:home-style settings).
-    val homeStyle = LocalSettingsHomeStyle.current
-    val trackShape = if (homeStyle) RectangleShape else RoundedCornerShape(percent = 50)
-    val thumbShape = if (homeStyle) RectangleShape else CircleShape
+    val trackShape = RectangleShape
+    val thumbShape = RectangleShape
     val trackColor by animateColorAsState(
         targetValue = if (checked) tokens.colors.accent else tokens.colors.borderDefault,
         label = "settingsSquareSwitchTrack",
@@ -2113,12 +1888,9 @@ internal fun <T> SettingsSegmentedControl(
     onSelected: (T) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    // The settings glass, like the dropdowns beside it; the selected half is tinted glass in the
-    // accent, inset by the track padding so its corners follow the track's.
-    // fork:home-style settings: square, and the selected half a white wash with a white line under it.
-    val homeStyle = LocalSettingsHomeStyle.current
+    // Square, and the selected half a white wash with a white line under it.
     val controlShape = settingsControlShape()
-    val segmentShape = if (homeStyle) RectangleShape else RoundedCornerShape(SettingsGlassRadius - SegmentedTrackPadding)
+    val segmentShape = RectangleShape
     val selectedIndex = options.indexOfFirst { it.value == selectedValue }
     Row(
         modifier = modifier
@@ -2149,20 +1921,8 @@ internal fun <T> SettingsSegmentedControl(
                 modifier = Modifier
                     .weight(1f)
                     .then(
-                        if (selected && homeStyle) {
+                        if (selected) {
                             Modifier.homeSegmentSelected()
-                        } else if (selected) {
-                            // Accent seen through glass rather than painted on: a translucent tint
-                            // (a brush, so gradient accents keep both stops), a soft sheen across
-                            // the top half, and a brighter accent edge.
-                            Modifier
-                                .background(tokens.colors.accentFill(SegmentSelectedTintAlpha), segmentShape)
-                                .ditheredBackground(SegmentSelectedSheen, segmentShape)
-                                .border(
-                                    tokens.borders.thin,
-                                    tokens.colors.accentFill(SegmentSelectedEdgeAlpha),
-                                    segmentShape,
-                                )
                         } else {
                             Modifier
                         },
@@ -2283,7 +2043,7 @@ private val MenuWindowMargin = 12.dp
 
 /** Which side of its trigger a menu opened on, and how much room it was given. */
 @Immutable
-private data class MenuPlacement(val openUp: Boolean, val maxHeight: Dp, val square: Boolean = false) {
+private data class MenuPlacement(val openUp: Boolean, val maxHeight: Dp) {
     /** The trigger's shape: square on the edge the menu is joined to, rounded elsewhere. */
     fun triggerShape(expanded: Boolean): Shape = joinedShape(expanded, squareOnTop = openUp)
 
@@ -2292,7 +2052,7 @@ private data class MenuPlacement(val openUp: Boolean, val maxHeight: Dp, val squ
 
     private fun joinedShape(joined: Boolean, squareOnTop: Boolean): Shape {
         val square = 0.dp
-        val round = if (this.square) 0.dp else SettingsGlassRadius // fork:home-style settings: square in the home look
+        val round = 0.dp
         val top = if (joined && squareOnTop) square else round
         val bottom = if (joined && !squareOnTop) square else round
         return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
@@ -2315,10 +2075,9 @@ private data class MenuPlacement(val openUp: Boolean, val maxHeight: Dp, val squ
 private fun rememberMenuPlacement(anchorBounds: Rect?, optionCount: Int): MenuPlacement {
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val density = LocalDensity.current
-    val square = LocalSettingsHomeStyle.current // fork:home-style settings
-    return remember(anchorBounds, optionCount, windowHeight, density, square) {
+    return remember(anchorBounds, optionCount, windowHeight, density) {
         with(density) {
-            if (anchorBounds == null) return@with MenuPlacement(openUp = false, maxHeight = MenuMinHeight, square = square)
+            if (anchorBounds == null) return@with MenuPlacement(openUp = false, maxHeight = MenuMinHeight)
             val margin = MenuWindowMargin.toPx()
             val below = (windowHeight - anchorBounds.bottom - margin).coerceAtLeast(0f)
             val above = (anchorBounds.top - margin).coerceAtLeast(0f)
@@ -2329,7 +2088,7 @@ private fun rememberMenuPlacement(anchorBounds: Rect?, optionCount: Int): MenuPl
             val openUp = below < wanted && above > below
             val room = if (openUp) above else below
             val height = minOf(room, MenuPreferredMaxHeight.toPx())
-            MenuPlacement(openUp, height.coerceAtLeast(MenuMinHeight.toPx()).toDp(), square)
+            MenuPlacement(openUp, height.coerceAtLeast(MenuMinHeight.toPx()).toDp())
         }
     }
 }
@@ -2662,7 +2421,6 @@ private val DropdownChevronGap = 6.dp
 /** Keeps the trigger at the old height now that the boxed arrow no longer props it up. */
 private val DropdownTriggerExtraPadding = 2.dp
 
-
 @Composable
 private fun SettingsChoiceLeadingIcon(
     icon: ImageVector?,
@@ -2869,7 +2627,6 @@ internal fun <T> SettingsMultiSelectRow(
         }
     }
 }
-
 
 @Composable
 private fun SettingsRowText(

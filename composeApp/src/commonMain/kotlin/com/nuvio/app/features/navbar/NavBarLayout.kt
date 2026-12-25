@@ -3,8 +3,6 @@ package com.nuvio.app.features.navbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -106,17 +104,6 @@ internal fun parseNavBarOrder(stored: String?): List<NavBarEntry> {
         result.add(before?.let { result.indexOf(it) + 1 } ?: 0, entry)
     }
     return result
-}
-
-/**
- * The width of one slot of a bar holding [slotCount] (the top bar and the Settings screen's bar, which
- * lines up under it): 64 dp up to six slots, then 4 dp less for each one more, never under 50 dp. A bar
- * that keeps gaining entries grows more slowly instead of running across the screen, and a short one
- * keeps its full slots rather than shrinking into a stub.
- */
-fun navBarSlotWidth(slotCount: Int): Dp {
-    val extra = (slotCount - 6).coerceAtLeast(0)
-    return (64 - extra * 4).coerceAtLeast(50).dp
 }
 
 /** The entries that show now, in order: optional ones only while their switch says so. */

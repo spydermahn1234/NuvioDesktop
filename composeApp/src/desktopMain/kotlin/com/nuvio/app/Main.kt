@@ -57,8 +57,6 @@ import com.nuvio.app.features.player.DesktopRendererApi
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.PlayerSettingsStorage
 import com.nuvio.app.features.player.desktop.DesktopHostOs
-import com.nuvio.app.features.mdblist.HeroCastMetadataService
-import com.nuvio.app.features.mdblist.MdbListMetadataService
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import com.nuvio.app.features.player.desktop.DesktopIdleHeapTrim

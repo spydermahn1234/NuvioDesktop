@@ -8,7 +8,6 @@ import com.nuvio.app.features.details.playbackEpisodeNumber
 import com.nuvio.app.features.details.playbackSeasonNumber
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadsRepository
-import com.nuvio.app.features.locallibrary.LocalLibraryRepository
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.streams.BingeReleaseHint
 import com.nuvio.app.features.streams.PlaybackPick
@@ -17,12 +16,7 @@ import com.nuvio.app.features.streams.PlaybackPickSettingsRepository
 import com.nuvio.app.features.streams.PlaybackSources
 import com.nuvio.app.features.streams.NextEpisodePick
 import com.nuvio.app.features.streams.AddonStreamGroup
-import com.nuvio.app.features.streams.StreamAutoPlayMode
-import com.nuvio.app.features.streams.StreamAutoPlayPolicy
-import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamScoreRepository
-import com.nuvio.app.features.streams.StreamScoreContext
-import com.nuvio.app.features.streams.StreamScoreProfile
 import com.nuvio.app.features.streams.StreamScoreContexts
 import com.nuvio.app.features.streams.StreamAutoPlaySource
 import com.nuvio.app.features.streams.StreamItem

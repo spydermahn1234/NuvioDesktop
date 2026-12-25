@@ -1,15 +1,8 @@
 // fork:shelf-home
 package com.nuvio.app.features.home.shelves
 
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.effectiveEpisodeNumber
@@ -319,16 +312,4 @@ internal object ShelfInfoSeasonsRules {
     }
 
     private data class Quad(val a: String, val b: String?, val c: List<String>, val d: String?)
-}
-
-/** Height of the list's six rows and five gaps (the board: 60 high, 4 apart). */
-internal val ShelfEpisodeListHeight = (60 * ShelfInfoSeasonsRules.VISIBLE_ROWS + 4 * (ShelfInfoSeasonsRules.VISIBLE_ROWS - 1)).dp
-
-/** The hint under the clock's corner while the list has focus. */
-internal const val SHELF_SEASONS_HINT = "UP / DOWN: EPISODES · LEFT / RIGHT: SEASONS"
-
-/** Keeps the strip's line when there is nothing to show yet, so nothing moves when the episodes arrive. */
-@Composable
-internal fun ShelfSeasonStripPlaceholder(ink: Color, modifier: Modifier = Modifier) {
-    Text("SEASON", fontSize = 20.sp, letterSpacing = 2.sp, color = ink, maxLines = 1, modifier = modifier.alpha(0f))
 }

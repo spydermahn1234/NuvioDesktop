@@ -3,7 +3,6 @@ package com.nuvio.app.features.debrid
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.player.PlayerSettingsUiState
 import com.nuvio.app.features.streams.AddonStreamGroup
-import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.PlaybackPick
 import com.nuvio.app.features.streams.PlaybackPickSettingsRepository
 import com.nuvio.app.features.streams.StreamScoreRepository

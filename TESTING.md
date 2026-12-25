@@ -28,6 +28,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] (must) Music from YouTube Music, a song with heavy drums or bass: the voice and the other instruments stay at one level under each beat
 - [ ] A song you have never played: the volume does not move from its start to its end
 - [ ] An album, then a playlist of old and new songs: they are near enough the same volume, and a quiet one is not too quiet
+## Old look removed, part 3 (Dec 25)
+
+- [ ] (must) Settings: open five or six pages and change something on each; the keys, Back and Find work as before
+- [ ] (must) Live TV: Groups, a group, a channel, the Guide, Pick for me and Fewer channels all open, and a channel plays
+- [ ] (must) Live TV, the Search key: a line to type on stands at the top; type a part of a channel's name, Enter goes to the channels found, Escape shows all channels again
+- [ ] Live TV > Groups: Films to play and Series to play open your provider's films and series, and Load again loads the playlist again
+- [ ] Hold OK on a title and open a dialog (Delete in a playlist, for example): the clock is in its corner, and Back closes it
+- [ ] Settings > Collections > open one: the page is in the new look; change its name and save it
+- [ ] Music > Playlists > Change the list: OK on a song offers Play from here, Move up, Move down and Take it out, and each one works
+- [ ] Films > a title > the source list > Sources: a source plays, and a series still starts the next episode
 
 ## AI on your ChatGPT plan (Dec 25)
 
@@ -584,178 +594,17 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] (must) Left goes to Groups and Right to the Guide; in the Guide, Right goes later, Down keeps the time, and OK on what is on now watches it
 - [ ] Holding Down through All channels stays smooth, with the right picture when you stop; typing a number goes to that channel
 
-## Source picker: the designer's fixes (Dec 17)
-
-- [ ] (must) Open the sources from a details page and from Home: the background is solid black, nothing of the page under it shows (no second crumb, clock, title or logos)
-- [ ] (must) The header matches What to watch: the title in large heavy type in the same place, and one line of capitals with the episode, how many sources, and what is still searching
-- [ ] The rows line up with the title and tabs at the left; the row the keys are on has a white edge at the margin, as in Settings
-- [ ] With "cached first" sorting, the list has READY NOW and NEEDS DOWNLOADING headings, and the rows no longer each say READY; Up/Down still walks every row in order
-- [ ] A long name like BLURAY REMUX · 2160P is not cut off; a source with no known size shows nothing there (no dash, no empty bar)
-- [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
-- [ ] "HDR Only HDR" now reads "HDR Only"
-
-## Discover as the Shelf home (Dec 18)
-
-- [ ] (must) With Shelf home and the home look on, the Discover tab looks like Home: the big art, title block and one row at a time, with Discover's rows (Trending, Because you watched …); the crumb says DISCOVER
-- [ ] (must) F on a Discover row, or Right past its last card, opens the row's full page; on the Trending browser row that page has the tabs and filters
-- [ ] Going between Home and Discover, each keeps the row you were on
-- [ ] Hold OK (Info) and OK on a card work on Discover as they do on Home
-
-## Catalog pages in the home look (Dec 18)
-
-- [ ] (must) Open a "See all" catalog (for example Trending) with the home look on: black page, HOME / name at the top, the card you are on shown big at the top with its backdrop on the right, square posters seven to a row with FILM · YEAR · SCORE under each
-- [ ] (must) Moving along the posters changes the big title, facts and story at the top, and nothing above the posters moves or resizes
-- [ ] The card you are on has a white line along its foot; the others are dimmed
-- [ ] Discover's TMDB browser opened out: tabs TRENDING, POPULAR, NEW, TOP RATED; Left from the first filter reaches them, Left and Right change the tab, Down goes back to the posters
-- [ ] The filters are words (GENRE …, TYPE …), not icons, and still open their menus
-- [ ] Home look off: the catalog page is the classic one again
-
-## Library and Sources: evening pass (Dec 17)
-
-- [ ] (must) Library: the filters are words in spaced capitals (SORT: …, SHOW: …, GENRES …), underlined when set or reached by the keys, and still open their menus
-- [ ] Library: the card you are on has a white line along the foot of its picture, not a white box; the tab reads MOVIES, not MOVIE
-- [ ] Sources: REFRESH (not REFRESH STREAMS) beside CLOSE; when no source shows a size, there is no empty size column and the details sit closer
-
-## Settings: evening pass (Dec 17)
-
-- [ ] (must) Sliders (for example Hero height) are a thin white line with a short white tick, not a round knob; Left and Right still move them
-- [ ] Every Settings page has a line under its title (for example HOME AND LOOK, or SOURCES · INTEGRATIONS on a page inside Integrations)
-- [ ] With the home look on, Home Layout no longer shows the Source picker "In the hero / Pop-up" choice
-
-## Home screen: evening pass (Dec 17)
-
-- [ ] (must) The top bar is a square black bar with a white line on top; the page you are on has a white icon with a white line under it, no purple and no glow
-- [ ] The slash in HOME / CONTINUE WATCHING is white (dim), not blue
-- [ ] (must) Under the title or logo there is one line of capitals: S1 E2 · MOUNTAINS · 16M LEFT · FINISH BY 20:39 (a film: year, genres, length, finish by)
-- [ ] The dark shading behind the words and the row is smooth, with no bands, over dark and bright art
-
-## Player, Home layout: evening pass (Dec 17)
-
-- [ ] (must) The player's title and clock sit at the same margins as the app's screens (no sideways jump when the player opens or closes); the pause screen too
-- [ ] Over a bright sky, the title and the two lines under it are easy to read, with no bands in the shade
-- [ ] (must) Subtitles are white with a thin soft edge and a soft shadow, not a heavy black outline (a subtitle with a background box keeps it)
-- [ ] There is a clear gap between the skip buttons and the tools; tools that do not fit go under MORE
-- [ ] No bars at the top centre; on a series, EPISODES is one of the tools and opens the episodes
-- [ ] Pause screen: the cast tiles spread evenly across the whole band
-
 ## Settings and Search bugs (Dec 17 evening)
 
 - [ ] (must) Settings menu: move with the keys while the mouse rests on another row: only one row is highlighted, and the big title always names it
 - [ ] Settings menu: the groups fill four even columns, with no empty corner at the bottom right
 - [ ] (must) Search "room for romeo": while it searches it says Searching; then only matching titles show (no Live TV, Random Play or For You tabs)
 
-## Pause screen in the home look (Dec 17)
-
-Home controls layout, pause a film or episode and wait for the pause screen.
-
-- [ ] (must) The pause screen has the title in large heavy type (not the logo), the line S1 E2 · MOUNTAINS, the description, and PAUSED 00:29 / 47:52 as plain capitals (no pill); the picture is dimmed evenly, with no bands
-- [ ] (must) The cast is square tiles with the name and role under each, on a solid black band with a thin white line along its top showing how far through you are
-- [ ] With the watch-along on, Around now is a solid black card under the clock, with square photos, ending above the cast
-
 ## Still downloading clips (Dec 17)
 
 - [ ] (must) Play a source that is not cached yet (it plays a short "Torrent is being downloaded to debrid..." clip): with failover on, Nuvio moves to the next source by itself; with it off, the clip pauses and a card asks Other sources / Play it anyway
 - [ ] Other sources on that card opens the source list; Play it anyway plays the clip
 - [ ] A normal film or episode, and a trailer, never show the card
-
-## Player's Home controls: fixes after the first look (Dec 17)
-
-Settings → Playback → Controls layout: Home.
-
-- [ ] (must) The tools (Subs, Audio, Sources and the rest) show as capital words at the bottom right, with a white line under the one you reach
-- [ ] (must) With the controls showing over a dark scene, the shade at the top and bottom has no visible bands or steps
-- [ ] (must) Home layout: the content warnings are spaced capitals with a white edge and a gap above them; the episode line reads S1 E2 · MOUNTAINS
-- [ ] Home layout with an addon subtitle: the tag line says CC ENGLISH (the language), not the file name
-- [ ] Home layout: the episodes tab at the top and the sources tab at the right are thin white lines (no rounded handles) and still open their panels; the speed tool reads SPEED 1X
-- [ ] (must) A watch-along card in the Home layout sits under the clock and end time (never over them), as a solid black square card with a white line on top and no yellow
-- [ ] Every tool in the bottom row fits on screen; the names read HDR MODE, COLOUR and MINI PLAYER
-- [ ] Over a bright scene, the clock, title and tools are easy to read, and the shade still has no bands
-- [ ] (must) The play/pause button is a neat white ring with a small glyph in its centre
-- [ ] The volume is a thin line, white up to the level, with a short white tick you can drag
-- [ ] Under the title, quality and subtitles are spaced capitals with a dot between (4K HDR · CC OPENSUBTITLES …), not boxes
-
-## Home look: one frame for every screen (Dec 17)
-
-- [ ] (must) What to watch, its modes and Settings have a plain black background: no shading or bands across the screen
-- [ ] (must) Go from What to watch to Three Questions, Knockout and Settings: the crumbs, clock, big title and the line under it sit in exactly the same place on each, and the key hints sit at the very bottom
-- [ ] Buttons on the What to watch screens say only the words (PLAY NOW, not OK PLAY NOW); the keys are said once, in the hint line, and the arrows sit level with the words
-- [ ] (must) The source picker over a details page: nothing of the details page shows through (no second DETAILS crumb or logo), and "Still searching" is a thin line of capitals, not a rounded chip
-- [ ] Search: the words you typed are the big title, a long row of tabs fades out at the right edge instead of cutting a word, the Top result has a picture, and a Live TV channel with no picture shows its initials once with its name under it
-- [ ] Search with the home look: the search bar at the top is square and black with a white line, not the rounded pill
-- [ ] (must) Settings: open a category, then press Esc (or the mouse's back button): you are back on the menu screen; clicking SETTINGS in the crumbs at the top does the same
-- [ ] Settings: the menu screen's title is the category you are on; a page fills the width to both margins, and its title stays put when you scroll
-- [ ] Settings → Addons: the table, filters, Order box and buttons are square and black, the heading is in capitals and the bins are grey, not pink
-
-## Home look: the small leftovers (Dec 17)
-
-- [ ] (must) Open a dialog with a main button (for example, a confirm in Settings): the button is white with black text, nothing purple
-- [ ] The Sort menu in the source picker is square and black
-- [ ] The home-style Library shows the sort and filter bar; changing the sort or a filter changes the cards, and a filter that leaves nothing says so
-
-## Home look everywhere switch (Dec 17)
-
-Settings → Home screen, under Shelf home.
-
-- [ ] (must) Switched back on, all of them are in the home look again without a restart
-- [ ] The switch is found by searching Settings for "home look"
-
-## What to watch's other modes in the home screen's look (Dec 17)
-
-The Shelf home switched on; open each mode from the tabs on What to watch.
-
-- [ ] (must) Every mode (Three Questions, Knockout, The Map, Ends By, Channel Flick, Coin Toss, The Pile) has HOME / WHAT TO WATCH / <MODE> and the clock at the top, a large heavy title and a capital line, square pictures with no purple and no coloured glow, and its buttons as capital words
-- [ ] (must) Each mode still works with the keys as before (answer, keep, steer the lens, move bedtime, next channel, toss again, through the pile), and Back returns to the three cards
-- [ ] Three Questions shows the two answers as wide pictures; Knockout shows the match as two wide pictures with "vs"; Coin Toss counts down with a thin bar and PLAYS IN
-- [ ] The Pile: Left and Right walk the pile one title at a time with the next four in a strip; Down reaches the buttons; Let it go still asks twice
-
-## What to watch in the home screen's look (Dec 17)
-
-The Shelf home switched on.
-
-- [ ] (must) What to watch opens straight on three cards: HOME / WHAT TO WATCH and the clock, "Three for tonight", the bedtime line, capital tabs for every way of choosing, and three wide pictures with the title, the facts in capitals and why it was picked
-- [ ] (must) On the cards, Left and Right move the white line, OK plays the card, holding OK plays its trailer in place of the cards, and Back closes What to watch
-- [ ] Up to the tabs, then OK on another tab (Knockout, The Map...) opens that mode; Back from it returns to the three cards
-- [ ] Up from the tabs reaches the bedtime, and Left and Right move it; Down from the cards reaches Details and Reshuffle, which work
-
-## Settings in the home screen's look (Dec 17)
-
-The Shelf home switched on.
-
-- [ ] (must) Settings opens on a menu screen: SETTINGS and the clock at the top, a large title, and every category under its group heading in columns; OK opens a category
-- [ ] (must) A category opens full width with SETTINGS / <NAME>, a large title and the rows; Back returns to the menu screen with the highlight on that category
-- [ ] On a page, the On/Off pairs, buttons and drop-downs are square and white (no purple), headings are spaced capitals, and the row reached with the keys has a white edge at its left
-- [ ] Search settings (top right) finds a setting and opens its page
-
-## Library and Search in the home screen's look (Dec 17)
-
-The Shelf home switched on.
-
-- [ ] (must) Library opens with LIBRARY / CONTINUE WATCHING, the clock, capital tabs and a grid of wide cards with progress bars; OK on a card plays it
-- [ ] Library: the arrow keys move between the tabs and the cards, and each library row has its own tab
-- [ ] (must) Search for a title: the words show large, with a Top result and a grid of posters; Details and the posters open the title
-- [ ] Search: the tabs (All and each result row) change the posters shown
-
-## Player controls in the home screen's look (Dec 17)
-
-Settings > Playback > Controls layout > Home.
-
-- [ ] (must) Play a film: the title is large, the small lines are spaced capitals, the seek bar is thin and white, and the tools are capital words without icons
-- [ ] Move along the tools with the arrow keys: the one reached gets a white underline, and OK opens it (Subs, Audio, Sources)
-
-## Menus, dialogs and messages in the home screen's look (Dec 17)
-
-- [ ] (must) Hold OK on a Continue watching card: the menu is a square black panel with a white line on top and large light words, and each choice still works
-- [ ] A confirm dialog (for example, Remove from Continue watching) is square and black with white buttons, and Back closes it
-- [ ] A short message (for example, after Mark as watched) shows as a black note with a white bar at its left
-
-## Sources picker in the home screen's look (Dec 16)
-
-Open a title's sources from Home (for example, Continue watching), then from a title's details page.
-
-- [ ] (must) The sources fill the window in the home style (clock top right, logo, capital tabs, one row per source), and OK or a click on a row plays it
-- [ ] Each row shows the size with a thin bar, and READY or NOT CACHED; the selected tab and the sort are underlined
-- [ ] Back and the close button leave the picker and Home is as it was
-- [ ] (must) From a details page (Play or Sources) the same full-window screen opens, with DETAILS / SOURCES at the top, and Back returns to the details page
 
 ## Live TV: your provider's movies and TV shows (Dec 12)
 
@@ -2282,3 +2131,167 @@ The wall's own tiles and sidebar sections, which Stage replaces. Start over and 
 The six switches were replaced by the Views chip (Nov 15 polish).
 
 - [ ] Settings > Live TV has six "View:" switches; each adds its stage to the strip, and off takes it away
+
+
+## Set aside on Dec 25: the look these checks were for is gone
+
+### Source picker: the designer's fixes (Dec 17)
+
+- [ ] (must) Open the sources from a details page and from Home: the background is solid black, nothing of the page under it shows (no second crumb, clock, title or logos)
+- [ ] (must) The header matches What to watch: the title in large heavy type in the same place, and one line of capitals with the episode, how many sources, and what is still searching
+- [ ] The rows line up with the title and tabs at the left; the row the keys are on has a white edge at the margin, as in Settings
+- [ ] With "cached first" sorting, the list has READY NOW and NEEDS DOWNLOADING headings, and the rows no longer each say READY; Up/Down still walks every row in order
+- [ ] A long name like BLURAY REMUX · 2160P is not cut off; a source with no known size shows nothing there (no dash, no empty bar)
+- [ ] Refresh and Close are words on the tab line (no icons, no layout switch); the hint line names the keys for addons and sort
+- [ ] "HDR Only HDR" now reads "HDR Only"
+
+### Discover as the Shelf home (Dec 18)
+
+- [ ] (must) With Shelf home and the home look on, the Discover tab looks like Home: the big art, title block and one row at a time, with Discover's rows (Trending, Because you watched …); the crumb says DISCOVER
+- [ ] (must) F on a Discover row, or Right past its last card, opens the row's full page; on the Trending browser row that page has the tabs and filters
+- [ ] Going between Home and Discover, each keeps the row you were on
+- [ ] Hold OK (Info) and OK on a card work on Discover as they do on Home
+
+### Catalog pages in the home look (Dec 18)
+
+- [ ] (must) Open a "See all" catalog (for example Trending) with the home look on: black page, HOME / name at the top, the card you are on shown big at the top with its backdrop on the right, square posters seven to a row with FILM · YEAR · SCORE under each
+- [ ] (must) Moving along the posters changes the big title, facts and story at the top, and nothing above the posters moves or resizes
+- [ ] The card you are on has a white line along its foot; the others are dimmed
+- [ ] Discover's TMDB browser opened out: tabs TRENDING, POPULAR, NEW, TOP RATED; Left from the first filter reaches them, Left and Right change the tab, Down goes back to the posters
+- [ ] The filters are words (GENRE …, TYPE …), not icons, and still open their menus
+- [ ] Home look off: the catalog page is the classic one again
+
+### Library and Sources: evening pass (Dec 17)
+
+- [ ] (must) Library: the filters are words in spaced capitals (SORT: …, SHOW: …, GENRES …), underlined when set or reached by the keys, and still open their menus
+- [ ] Library: the card you are on has a white line along the foot of its picture, not a white box; the tab reads MOVIES, not MOVIE
+- [ ] Sources: REFRESH (not REFRESH STREAMS) beside CLOSE; when no source shows a size, there is no empty size column and the details sit closer
+
+### Settings: evening pass (Dec 17)
+
+- [ ] (must) Sliders (for example Hero height) are a thin white line with a short white tick, not a round knob; Left and Right still move them
+- [ ] Every Settings page has a line under its title (for example HOME AND LOOK, or SOURCES · INTEGRATIONS on a page inside Integrations)
+- [ ] With the home look on, Home Layout no longer shows the Source picker "In the hero / Pop-up" choice
+
+### Home screen: evening pass (Dec 17)
+
+- [ ] (must) The top bar is a square black bar with a white line on top; the page you are on has a white icon with a white line under it, no purple and no glow
+- [ ] The slash in HOME / CONTINUE WATCHING is white (dim), not blue
+- [ ] (must) Under the title or logo there is one line of capitals: S1 E2 · MOUNTAINS · 16M LEFT · FINISH BY 20:39 (a film: year, genres, length, finish by)
+- [ ] The dark shading behind the words and the row is smooth, with no bands, over dark and bright art
+
+### Player, Home layout: evening pass (Dec 17)
+
+- [ ] (must) The player's title and clock sit at the same margins as the app's screens (no sideways jump when the player opens or closes); the pause screen too
+- [ ] Over a bright sky, the title and the two lines under it are easy to read, with no bands in the shade
+- [ ] (must) Subtitles are white with a thin soft edge and a soft shadow, not a heavy black outline (a subtitle with a background box keeps it)
+- [ ] There is a clear gap between the skip buttons and the tools; tools that do not fit go under MORE
+- [ ] No bars at the top centre; on a series, EPISODES is one of the tools and opens the episodes
+- [ ] Pause screen: the cast tiles spread evenly across the whole band
+
+### Pause screen in the home look (Dec 17)
+
+Home controls layout, pause a film or episode and wait for the pause screen.
+
+- [ ] (must) The pause screen has the title in large heavy type (not the logo), the line S1 E2 · MOUNTAINS, the description, and PAUSED 00:29 / 47:52 as plain capitals (no pill); the picture is dimmed evenly, with no bands
+- [ ] (must) The cast is square tiles with the name and role under each, on a solid black band with a thin white line along its top showing how far through you are
+- [ ] With the watch-along on, Around now is a solid black card under the clock, with square photos, ending above the cast
+
+### Player's Home controls: fixes after the first look (Dec 17)
+
+Settings → Playback → Controls layout: Home.
+
+- [ ] (must) The tools (Subs, Audio, Sources and the rest) show as capital words at the bottom right, with a white line under the one you reach
+- [ ] (must) With the controls showing over a dark scene, the shade at the top and bottom has no visible bands or steps
+- [ ] (must) Home layout: the content warnings are spaced capitals with a white edge and a gap above them; the episode line reads S1 E2 · MOUNTAINS
+- [ ] Home layout with an addon subtitle: the tag line says CC ENGLISH (the language), not the file name
+- [ ] Home layout: the episodes tab at the top and the sources tab at the right are thin white lines (no rounded handles) and still open their panels; the speed tool reads SPEED 1X
+- [ ] (must) A watch-along card in the Home layout sits under the clock and end time (never over them), as a solid black square card with a white line on top and no yellow
+- [ ] Every tool in the bottom row fits on screen; the names read HDR MODE, COLOUR and MINI PLAYER
+- [ ] Over a bright scene, the clock, title and tools are easy to read, and the shade still has no bands
+- [ ] (must) The play/pause button is a neat white ring with a small glyph in its centre
+- [ ] The volume is a thin line, white up to the level, with a short white tick you can drag
+- [ ] Under the title, quality and subtitles are spaced capitals with a dot between (4K HDR · CC OPENSUBTITLES …), not boxes
+
+### Home look: one frame for every screen (Dec 17)
+
+- [ ] (must) What to watch, its modes and Settings have a plain black background: no shading or bands across the screen
+- [ ] (must) Go from What to watch to Three Questions, Knockout and Settings: the crumbs, clock, big title and the line under it sit in exactly the same place on each, and the key hints sit at the very bottom
+- [ ] Buttons on the What to watch screens say only the words (PLAY NOW, not OK PLAY NOW); the keys are said once, in the hint line, and the arrows sit level with the words
+- [ ] (must) The source picker over a details page: nothing of the details page shows through (no second DETAILS crumb or logo), and "Still searching" is a thin line of capitals, not a rounded chip
+- [ ] Search: the words you typed are the big title, a long row of tabs fades out at the right edge instead of cutting a word, the Top result has a picture, and a Live TV channel with no picture shows its initials once with its name under it
+- [ ] Search with the home look: the search bar at the top is square and black with a white line, not the rounded pill
+- [ ] (must) Settings: open a category, then press Esc (or the mouse's back button): you are back on the menu screen; clicking SETTINGS in the crumbs at the top does the same
+- [ ] Settings: the menu screen's title is the category you are on; a page fills the width to both margins, and its title stays put when you scroll
+- [ ] Settings → Addons: the table, filters, Order box and buttons are square and black, the heading is in capitals and the bins are grey, not pink
+
+### Home look: the small leftovers (Dec 17)
+
+- [ ] (must) Open a dialog with a main button (for example, a confirm in Settings): the button is white with black text, nothing purple
+- [ ] The Sort menu in the source picker is square and black
+- [ ] The home-style Library shows the sort and filter bar; changing the sort or a filter changes the cards, and a filter that leaves nothing says so
+
+### Home look everywhere switch (Dec 17)
+
+Settings → Home screen, under Shelf home.
+
+- [ ] (must) Switched back on, all of them are in the home look again without a restart
+- [ ] The switch is found by searching Settings for "home look"
+
+### What to watch's other modes in the home screen's look (Dec 17)
+
+The Shelf home switched on; open each mode from the tabs on What to watch.
+
+- [ ] (must) Every mode (Three Questions, Knockout, The Map, Ends By, Channel Flick, Coin Toss, The Pile) has HOME / WHAT TO WATCH / <MODE> and the clock at the top, a large heavy title and a capital line, square pictures with no purple and no coloured glow, and its buttons as capital words
+- [ ] (must) Each mode still works with the keys as before (answer, keep, steer the lens, move bedtime, next channel, toss again, through the pile), and Back returns to the three cards
+- [ ] Three Questions shows the two answers as wide pictures; Knockout shows the match as two wide pictures with "vs"; Coin Toss counts down with a thin bar and PLAYS IN
+- [ ] The Pile: Left and Right walk the pile one title at a time with the next four in a strip; Down reaches the buttons; Let it go still asks twice
+
+### What to watch in the home screen's look (Dec 17)
+
+The Shelf home switched on.
+
+- [ ] (must) What to watch opens straight on three cards: HOME / WHAT TO WATCH and the clock, "Three for tonight", the bedtime line, capital tabs for every way of choosing, and three wide pictures with the title, the facts in capitals and why it was picked
+- [ ] (must) On the cards, Left and Right move the white line, OK plays the card, holding OK plays its trailer in place of the cards, and Back closes What to watch
+- [ ] Up to the tabs, then OK on another tab (Knockout, The Map...) opens that mode; Back from it returns to the three cards
+- [ ] Up from the tabs reaches the bedtime, and Left and Right move it; Down from the cards reaches Details and Reshuffle, which work
+
+### Settings in the home screen's look (Dec 17)
+
+The Shelf home switched on.
+
+- [ ] (must) Settings opens on a menu screen: SETTINGS and the clock at the top, a large title, and every category under its group heading in columns; OK opens a category
+- [ ] (must) A category opens full width with SETTINGS / <NAME>, a large title and the rows; Back returns to the menu screen with the highlight on that category
+- [ ] On a page, the On/Off pairs, buttons and drop-downs are square and white (no purple), headings are spaced capitals, and the row reached with the keys has a white edge at its left
+- [ ] Search settings (top right) finds a setting and opens its page
+
+### Library and Search in the home screen's look (Dec 17)
+
+The Shelf home switched on.
+
+- [ ] (must) Library opens with LIBRARY / CONTINUE WATCHING, the clock, capital tabs and a grid of wide cards with progress bars; OK on a card plays it
+- [ ] Library: the arrow keys move between the tabs and the cards, and each library row has its own tab
+- [ ] (must) Search for a title: the words show large, with a Top result and a grid of posters; Details and the posters open the title
+- [ ] Search: the tabs (All and each result row) change the posters shown
+
+### Player controls in the home screen's look (Dec 17)
+
+Settings > Playback > Controls layout > Home.
+
+- [ ] (must) Play a film: the title is large, the small lines are spaced capitals, the seek bar is thin and white, and the tools are capital words without icons
+- [ ] Move along the tools with the arrow keys: the one reached gets a white underline, and OK opens it (Subs, Audio, Sources)
+
+### Menus, dialogs and messages in the home screen's look (Dec 17)
+
+- [ ] (must) Hold OK on a Continue watching card: the menu is a square black panel with a white line on top and large light words, and each choice still works
+- [ ] A confirm dialog (for example, Remove from Continue watching) is square and black with white buttons, and Back closes it
+- [ ] A short message (for example, after Mark as watched) shows as a black note with a white bar at its left
+
+### Sources picker in the home screen's look (Dec 16)
+
+Open a title's sources from Home (for example, Continue watching), then from a title's details page.
+
+- [ ] (must) The sources fill the window in the home style (clock top right, logo, capital tabs, one row per source), and OK or a click on a row plays it
+- [ ] Each row shows the size with a thin bar, and READY or NOT CACHED; the selected tab and the sort are underlined
+- [ ] Back and the close button leave the picker and Home is as it was
+- [ ] (must) From a details page (Play or Sources) the same full-window screen opens, with DETAILS / SOURCES at the top, and Back returns to the details page

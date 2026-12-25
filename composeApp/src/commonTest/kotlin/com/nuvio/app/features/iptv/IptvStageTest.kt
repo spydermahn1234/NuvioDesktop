@@ -55,33 +55,6 @@ class IptvStageTest {
         assertEquals(listOf("A", "C"), days.first().second.map { it.entry.title })
     }
 
-    private val layout = listOf(
-        listOf(IptvStageGroup("left", 4)),
-        listOf(IptvStageGroup("chips", 5, columns = 5), IptvStageGroup("grid", 12, columns = 5)),
-        listOf(IptvStageGroup("buttons", 2), IptvStageGroup("empty", 0)),
-    )
-
-    @Test
-    fun `the highlight walks lists, rows and grids, and leaves upward to the strip`() {
-        var f = IptvStageFocus(1, 1, 0)
-        f = IptvStageFocusRules.move(layout, f, IptvStageMove.Down)!!
-        assertEquals(IptvStageFocus(1, 1, 5), f)
-        f = IptvStageFocusRules.move(layout, IptvStageFocus(1, 1, 7), IptvStageMove.Down)!!
-        assertEquals(IptvStageFocus(1, 1, 11), f, "a short last row takes the last tile")
-        f = IptvStageFocusRules.move(layout, IptvStageFocus(1, 1, 2), IptvStageMove.Up)!!
-        assertEquals(IptvStageFocus(1, 0, 2), f, "up from the grid's first row lands on the chip above")
-        assertNull(IptvStageFocusRules.move(layout, IptvStageFocus(1, 0, 2), IptvStageMove.Up), "up from the top goes to the strip")
-        f = IptvStageFocusRules.move(layout, IptvStageFocus(1, 1, 5), IptvStageMove.Left)!!
-        assertEquals(IptvStageFocus(0, 0, 1), f, "left off a grid row goes to the panel at the same height")
-        f = IptvStageFocusRules.move(layout, IptvStageFocus(0, 0, 1), IptvStageMove.Right)!!
-        assertEquals(IptvStageFocus(1, 0, 0), f, "right off a list goes to the first of the row at that height")
-        f = IptvStageFocusRules.move(layout, IptvStageFocus(1, 1, 9), IptvStageMove.Right)!!
-        assertEquals(IptvStageFocus(2, 0, 1), f)
-        assertEquals(IptvStageFocus(2, 0, 1), IptvStageFocusRules.move(layout, IptvStageFocus(2, 0, 1), IptvStageMove.Down))
-        assertEquals(IptvStageFocus(1, 0, 0), IptvStageFocusRules.first(layout, 1))
-        assertEquals(IptvStageFocus(0, 0, 3), IptvStageFocusRules.clamp(layout, IptvStageFocus(0, 0, 9)))
-    }
-
     @Test
     fun `swapping one out of the running order and the slot reasons`() {
         val guide = listOf(p(1, "Film A", 0, 100, IptvProgrammeKind.FILM), p(2, "Quiz", 0, 60))

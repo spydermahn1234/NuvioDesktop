@@ -9,7 +9,6 @@ import com.nuvio.app.features.debrid.DebridSourceInspector
 import com.nuvio.app.features.home.fanart.FanartPicture
 import com.nuvio.app.features.music.fanart.MusicMenuItem
 import com.nuvio.app.features.streams.AddonStreamGroup
-import com.nuvio.app.features.streams.HomePickerSection
 import com.nuvio.app.features.streams.LocalSharedStream
 import com.nuvio.app.features.streams.LocalStreamHighlight
 import com.nuvio.app.features.streams.PublishSources

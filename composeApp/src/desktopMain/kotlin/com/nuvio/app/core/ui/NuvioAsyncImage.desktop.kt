@@ -61,7 +61,6 @@ private class ArtworkSizeBaseline {
 private const val MinCustomDownscaleRatio = 1.20f
 private const val MaxScaledBitmapPixels = 1_250_000L
 
-
 // How far the requested draw size may drift from the cached bitmap before it is worth paying for a
 // fresh resample. A card that has settled asks for the same size every frame and hits the cache
 // exactly; only an in-flight animation lands inside the tolerance band, and there a one-frame
@@ -280,12 +279,6 @@ private fun Any?.withDesktopArtworkSize(
         .apply { if (tagForCacheKey) desktopArtworkCacheSize() }
         .build()
 }
-
-
-
-@Composable
-internal actual fun rememberNuvioDownscaledPainter(bitmap: ImageBitmap): Painter =
-    remember(bitmap) { ScaledBitmapPainter(bitmap) }
 
 private fun Image.toScaledBitmapPainter(
     desktopImageScaling: NuvioDesktopImageScaling,

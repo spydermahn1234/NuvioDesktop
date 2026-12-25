@@ -221,8 +221,7 @@ private fun PinKeypad(
         listOf("", "0", "⌫"),
     )
 
-    // fork:fanart-look - the keys are only their digits, very thin, and heavy where the keys or the mouse are.
-    val fanart = com.nuvio.app.core.ui.fanartMenusOn()
+    // The keys are only their digits, very thin, and heavy where the keys or the mouse are.
     Column(
         modifier = Modifier.pinKeyInput(onDigit, onBackspace),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -233,47 +232,8 @@ private fun PinKeypad(
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             ) {
                 row.forEach { key ->
-                    if (fanart && key.isNotEmpty()) {
-                        FanartPinKey(key) { if (key == "⌫") onBackspace() else onDigit(key) }
-                        return@forEach
-                    }
-                    when (key) {
-                        "" -> Spacer(modifier = Modifier.size(64.dp))
-                        "⌫" -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable(onClick = onBackspace),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Backspace,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                        }
-                        else -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable { onDigit(key) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = key,
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-                    }
+                    if (key.isEmpty()) Spacer(modifier = Modifier.size(64.dp))
+                    else FanartPinKey(key) { if (key == "⌫") onBackspace() else onDigit(key) }
                 }
             }
         }

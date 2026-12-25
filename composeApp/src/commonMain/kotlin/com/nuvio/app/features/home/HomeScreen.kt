@@ -25,7 +25,6 @@ import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.locallibrary.isLocalLibraryId
 import com.nuvio.app.features.search.SearchRepository
-import com.nuvio.app.features.discover.DISCOVER_PLACEHOLDER_KEY_PREFIX
 import com.nuvio.app.features.discover.DiscoverRecommendationsRepository
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.playlist.PlaylistContinueWatchingSnapshot
@@ -1297,24 +1296,6 @@ internal const val DISCOVER_BROWSER_ROW_KEY = "discover:browser"
 internal const val LIBRARY_FILTER_EMPTY_ROW_KEY = "library:filters-empty"
 
 private const val HOME_STARTUP_METADATA_GRACE_MS = 900L
-internal const val IMMERSIVE_SHELF_TOP_PADDING_DP = 68f
-internal const val IMMERSIVE_SHELF_BOTTOM_PADDING_DP = 12f
-private const val IMMERSIVE_SHELF_HEADER_ESTIMATE_DP = 54f
-internal fun immersiveShelfHeightDp(
-    viewportHeightDp: Float,
-    landscapeMode: Boolean,
-): Float = if (landscapeMode) {
-    (viewportHeightDp * 0.34f).coerceIn(260f, 340f)
-} else {
-    (viewportHeightDp * 0.43f).coerceIn(300f, 440f)
-}
-
-/** Height left for a card inside a shelf of [shelfHeightDp] once its paddings and row header are out. */
-internal fun immersiveShelfCardHeightDp(shelfHeightDp: Float): Float =
-    shelfHeightDp -
-        IMMERSIVE_SHELF_TOP_PADDING_DP -
-        IMMERSIVE_SHELF_BOTTOM_PADDING_DP -
-        IMMERSIVE_SHELF_HEADER_ESTIMATE_DP
 internal const val HomeContinueWatchingMaxRecentProgressItems = 300
 internal const val HomeNextUpInitialResolutionLimit = 32
 

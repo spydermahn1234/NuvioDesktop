@@ -1,8 +1,5 @@
 package com.nuvio.app.features.home
 
-import com.nuvio.app.core.ui.ShuffleDealMaxStagger
-import com.nuvio.app.core.ui.ShuffleDealSettled
-import com.nuvio.app.core.ui.shuffleDealProgressFor
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -129,29 +126,6 @@ class HomeRowShuffleTest {
     fun `a short row offers no shuffle`() {
         assertTrue(section(itemCount = HOME_ROW_SHUFFLE_MIN_ITEMS).canShuffleRow())
         assertTrue(!section(itemCount = HOME_ROW_SHUFFLE_MIN_ITEMS - 1).canShuffleRow())
-    }
-
-    @Test
-    fun `the deal driver settles every card, including the most delayed one`() {
-        // The driver's range runs past 1 by exactly the largest stagger. If it did not, the tail of
-        // a long row would still be folded edge-on when the animation ended.
-        assertEquals(1f, shuffleDealProgressFor(ShuffleDealSettled, index = 0))
-        assertEquals(1f, shuffleDealProgressFor(ShuffleDealSettled, index = 500))
-    }
-
-    @Test
-    fun `cards deal in order, and far-off cards share the last beat`() {
-        val driver = 0.5f
-
-        val first = shuffleDealProgressFor(driver, index = 0)
-        val third = shuffleDealProgressFor(driver, index = 2)
-
-        assertTrue(first > third, "earlier cards must lead: $first !> $third")
-        assertEquals(
-            shuffleDealProgressFor(driver, index = 400),
-            shuffleDealProgressFor(driver, index = 4000),
-        )
-        assertTrue(ShuffleDealMaxStagger < ShuffleDealSettled)
     }
 
     private fun previews(count: Int): List<MetaPreview> = (0 until count).map { preview("tt$it") }

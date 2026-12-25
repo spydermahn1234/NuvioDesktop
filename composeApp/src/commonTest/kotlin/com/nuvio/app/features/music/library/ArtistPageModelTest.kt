@@ -164,10 +164,4 @@ class ArtistPageModelTest {
         assertTrue(countReleaseCards(releases) < releases.size)
     }
 
-    @Test
-    fun aSecondaryTypeThatRepeatsTheKindIsNotPrintedTwice() {
-        assertEquals(emptyList(), release("a", "Live at X", ReleaseKind.Live, types = listOf("Live")).extraTypes())
-        assertEquals(listOf("Remix"), release("b", "Y", ReleaseKind.Live, types = listOf("live", "Remix")).extraTypes())
-        assertEquals(listOf("Soundtrack"), release("c", "Z", ReleaseKind.Album, types = listOf("Soundtrack")).extraTypes())
-    }
 }

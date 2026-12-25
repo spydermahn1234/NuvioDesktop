@@ -83,45 +83,17 @@ internal object MusicKeyboard {
             return true
         }
         // fork:fanart-mini - outside Music the key opens the player's own page, and closes it (or the Stage opened from it).
-        if (com.nuvio.app.features.home.fanart.isFanartLookOn()) {
-            if (!MusicPlayback.player.state.value.isActive) return false
-            when {
-                MusicPlayback.nowPlayingOpen.value -> MusicPlayback.nowPlayingOpen.value = false
-                MusicPlayback.miniOpen.value -> MusicPlayback.miniOpen.value = false
-                else -> {
-                    returnControl = focusManager?.focusedControl()
-                    com.nuvio.app.core.ui.KeyboardInputMode.active = true
-                    MusicPlayback.miniOpen.value = true
-                }
+        if (!MusicPlayback.player.state.value.isActive) return false
+        when {
+            MusicPlayback.nowPlayingOpen.value -> MusicPlayback.nowPlayingOpen.value = false
+            MusicPlayback.miniOpen.value -> MusicPlayback.miniOpen.value = false
+            else -> {
+                returnControl = focusManager?.focusedControl()
+                com.nuvio.app.core.ui.KeyboardInputMode.active = true
+                MusicPlayback.miniOpen.value = true
             }
-            return true
         }
-        val player = roots.lastOrNull { it.isPlayer } ?: return false
-        // A key moving focus is keyboard use. Only the navigation keys switch the app into keyboard mode, so after the
-        // mouse the player's B (a hotkey) moved focus to the dock without opening it or showing a focus ring, and
-        // looked like it did nothing (user, Nov 23).
-        com.nuvio.app.core.ui.KeyboardInputMode.active = true
-        if (player.hasFocus) {
-            // Back onto exactly the control that was left, when it is still on screen.
-            val control = returnControl
-            returnControl = null
-            if (control != null && control.node.isAttached && runCatching { control.requestFocus() }.getOrDefault(false)) {
-                returnTo = null
-                return true
-            }
-            val page = returnTo?.takeIf { it in roots && !it.covered }
-                ?: roots.lastOrNull { it.takesFocus && !it.covered && !it.isPlayer }
-            returnTo = null
-            if (page == null) return true
-            val restored = runCatching { page.requester.restoreFocusedChild() }.getOrDefault(false)
-            if (!restored) runCatching { (page.entry ?: page.requester).requestFocus() }
-            return true
-        }
-        val from = roots.lastOrNull { it.hasFocus && !it.isPlayer }
-        from?.let { runCatching { it.requester.saveFocusedChild() } }
-        returnTo = from
-        returnControl = focusManager?.focusedControl()
-        return player.requester.requestFocusLogged()
+        return true
     }
 
     /** fork:fanart-mini - the keyboard back on the control it was on before the player's page opened, if that is still there. */

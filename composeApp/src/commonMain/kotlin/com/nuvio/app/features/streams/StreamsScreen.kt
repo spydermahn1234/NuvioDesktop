@@ -1,7 +1,5 @@
 package com.nuvio.app.features.streams
 
-import com.nuvio.app.core.ui.requestFocusLogged
-import com.nuvio.app.core.ui.keyLayer
 import com.nuvio.app.core.ui.smoothBorder
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -19,28 +17,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -50,13 +35,9 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderSpecial
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,22 +53,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -98,28 +74,13 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.i18n.localizedByteUnit
-import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
-import com.nuvio.app.core.ui.KeepListAtTopWhileItemsArrive
-import com.nuvio.app.core.ui.navigationKey
-import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
-import com.nuvio.app.core.ui.NuvioBottomSheetDivider
-import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioModalDialog
 import com.nuvio.app.core.ui.NuvioToastController
-import com.nuvio.app.core.ui.desktopHorizontalListNavigation
-import com.nuvio.app.core.ui.dismissNuvioBottomSheet
-import com.nuvio.app.core.ui.secondaryClick
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
-import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
-import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import androidx.compose.foundation.BorderStroke
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.features.library.LibraryMenuItem
-import com.nuvio.app.features.library.LibraryNavMenuBorderColor
-import com.nuvio.app.features.library.libraryNavMenuSurfaceColor
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DebridSourceInspector
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
@@ -151,7 +112,6 @@ import kotlinx.coroutines.CoroutineScope
 import com.nuvio.app.features.player.PlaybackStartTrace
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
-import com.nuvio.app.isDesktop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.joinAll
@@ -163,19 +123,10 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material.icons.rounded.Refresh
-import com.nuvio.app.core.ui.accentBrush
 
 // ---------------------------------------------------------------------------
 // Streams Screen
 // ---------------------------------------------------------------------------
-
-enum class StreamsPresentation {
-    /** Full window, with its own artwork and back button. */
-    Screen,
-
-    /** Inside the source picker panel (see StreamPickerFrame), which supplies the frame. */
-    Panel,
-}
 
 internal fun manualLibraryRelativePath(
     title: String,
@@ -244,22 +195,8 @@ fun StreamsScreen(
     /** "Play on device…" from a stream's menu; null hides the entry. */
     onStreamActionCast: ((stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit)? = null,
     onBack: () -> Unit,
-    presentation: StreamsPresentation = StreamsPresentation.Screen,
-    /** Panel only: inset of the panel's content from the frame StreamPickerFrame draws. */
-    panelContentPadding: PaddingValues = PaddingValues(16.dp),
-    /** Panel only: docked in the details hero (see PanelStreamsLayout's glass). */
-    panelGlass: Boolean = false,
-    /** Panel only: false when the panel is too narrow for two columns (a squeezed dock). */
-    panelTwoColumnsFit: Boolean = true,
-    /** Panel only: full window over the TV home, in its look (fork:picker home-style). */
-    panelHome: Boolean = false,
-    /** Panel only, home style: where it was opened from ("HOME", "DETAILS"), or null. */
-    panelCrumb: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val isPanel = presentation == StreamsPresentation.Panel
-    // fork:fanart-look - the list is the look's own page, which owns the keys (streams/fanart).
-    val fanart = isPanel && panelHome && com.nuvio.app.features.home.fanart.fanartLookOn()
     // Splits the click → visible-screen gap into "work before composition finished" vs "work
     // between composition and the first painted frame", so a stall that leaves the user staring
     // at the previous screen points at a culprit instead of a range. markPending no-ops once a
@@ -305,15 +242,6 @@ fun StreamsScreen(
     var libraryFolderPrompt by remember(videoId) { mutableStateOf<PendingLibraryDownload?>(null) }
     // An inspected season pack waiting on the user to confirm which files to download.
     var packSelectionPrompt by remember(videoId) { mutableStateOf<PackSelectionPrompt?>(null) }
-    var preferredFilterApplied by remember(videoId) { mutableStateOf(false) }
-    var autoPlayOverlayLogoLoadError by remember(logo) { mutableStateOf(false) }
-    val keyboardFocusRequester = remember { FocusRequester() }
-    val providerListState = rememberLazyListState()
-    val streamListState = rememberLazyListState()
-    var focusedStreamIndex by remember(videoId) { mutableIntStateOf(0) }
-    // Bumped by every navigation key press, and by nothing else. See the scroll-to-focus effect.
-    var keyboardNavTick by remember(videoId) { mutableIntStateOf(0) }
-    val autoPlayOverlayLogoUrl = logo?.takeIf { it.isNotBlank() }
     val storedProgress = if (startFromBeginning) {
         null
     } else {
@@ -355,13 +283,6 @@ fun StreamsScreen(
         contentId = parentMetaId,
         contentType = type,
     )
-    val providerIds = remember(uiState.groups, htpcGroup) {
-        listOf<String?>(null) +
-            listOfNotNull(htpcGroup?.addonId) +
-            uiState.groups
-                .filter { it.streams.isNotEmpty() || it.isLoading }
-                .map { it.addonId }
-    }
     val scoreSortedGroups = rememberScoreSortedGroups(
         groups = uiState.filteredGroups,
         profile = screenScoreProfile,
@@ -371,8 +292,8 @@ fun StreamsScreen(
     )
     // The HTPC tab is already ranked and deduped, so it bypasses the per-addon sort entirely.
     // uiState.filteredGroups cannot resolve its synthetic id and would come back empty.
-    // fork:fanart-look - its All is one list, so with scores on it is ranked as one (and without doubles).
-    val fanartAll = if (fanart) rememberHtpcSourceGroup(uiState.groups, remember(screenScoreProfile) { screenScoreProfile.copy(htpcSourceTab = true) }, isEpisode, parentMetaId, type) else null
+    // All is one list, so with scores on it is ranked as one (and without doubles).
+    val fanartAll = rememberHtpcSourceGroup(uiState.groups, remember(screenScoreProfile) { screenScoreProfile.copy(htpcSourceTab = true) }, isEpisode, parentMetaId, type)
     val filterGroups = if (fanartAll != null && uiState.selectedFilter == null) {
         listOf(fanartAll)
     } else if (uiState.selectedFilter == StreamSourceMerge.HTPC_ADDON_ID) {
@@ -386,8 +307,6 @@ fun StreamsScreen(
     }.collectAsStateWithLifecycle()
     val listSortOrder = streamBadgeSettings.listSortOrder
     val listCachedFirst = streamBadgeSettings.listCachedFirst
-    // Only the picker panel offers two columns; the full-screen layouts stay a single list.
-    val twoColumns = isPanel && panelTwoColumnsFit && streamBadgeSettings.listTwoColumns
     // Applied last, over whichever list the chip selected, so it also re-orders the HTPC tab.
     // Settings > Playback's audio languages, read only for the Preferred language sort.
     val listSortLanguages = remember(listSortOrder, parentMetaId, type, isEpisode) {
@@ -409,44 +328,6 @@ fun StreamsScreen(
             preferredLanguages = listSortLanguages,
         )
     }
-    val selectableStreams = remember(displayGroups, debridSettings.canResolvePlayableLinks) {
-        orderedStreams(displayGroups)
-            .filter { it.isSelectableForPlayback(debridSettings.canResolvePlayableLinks) }
-    }
-    val focusedStream = selectableStreams.getOrNull(focusedStreamIndex)
-    val gridRows = remember(displayGroups, uiState.selectedFilter, twoColumns) {
-        if (twoColumns) {
-            streamGridRows(
-                buildStreamListEntries(
-                    groups = displayGroups,
-                    showGroupHeaders = uiState.selectedFilter == null,
-                ),
-            )
-        } else {
-            null
-        }
-    }
-    val isSelectableStream: (StreamItem) -> Boolean = { candidate ->
-        selectableStreams.any { it === candidate }
-    }
-    fun focusStream(target: StreamItem) {
-        val index = selectableStreams.indexOfFirst { it === target }
-        if (index >= 0) focusedStreamIndex = index
-    }
-    // Right from the last addon chip walks on to these; Down or Left past the first returns to the chips and list.
-    var headerFocus by remember(videoId) { mutableStateOf<StreamPickerHeaderControl?>(null) }
-    var openSortTick by remember(videoId) { mutableIntStateOf(0) }
-    val headerControls = buildList {
-        add(StreamPickerHeaderControl.Sort)
-        if (isPanel) {
-            if (panelTwoColumnsFit && !panelHome) add(StreamPickerHeaderControl.Layout)
-            add(StreamPickerHeaderControl.Refresh)
-            add(StreamPickerHeaderControl.Close)
-        }
-    }
-    // A chip clicked with the mouse puts the keyboard back on the chips.
-    LaunchedEffect(uiState.selectedFilter) { headerFocus = null }
-
     LaunchedEffect(type, videoId, seasonNumber, episodeNumber, manualSelection) {
         StreamsRepository.load(
             type = type,
@@ -466,94 +347,11 @@ fun StreamsScreen(
         )
     }
 
-    LaunchedEffect(uiState.groups, storedProgress?.providerAddonId, preferredFilterApplied) {
-        // fork:fanart-look - an add-on chosen by itself would hide sources without a word there.
-        if (preferredFilterApplied || fanart) return@LaunchedEffect
-        val preferredAddonId = storedProgress?.providerAddonId ?: return@LaunchedEffect
-        if (uiState.groups.any { it.addonId == preferredAddonId }) {
-            StreamsRepository.selectFilter(preferredAddonId)
-            preferredFilterApplied = true
-        }
-    }
-
     // Turning the tab off (or moving to a title with no streams at all) while it is the active
     // filter would otherwise strand the list on a chip that no longer exists.
     LaunchedEffect(htpcGroup == null, uiState.selectedFilter) {
         if (htpcGroup == null && uiState.selectedFilter == StreamSourceMerge.HTPC_ADDON_ID) {
             StreamsRepository.selectFilter(null)
-        }
-    }
-
-    LaunchedEffect(isDesktop, videoId) {
-        if (isDesktop && !fanart) {
-            keyboardFocusRequester.requestFocus()
-        }
-    }
-
-    LaunchedEffect(selectableStreams.size) {
-        focusedStreamIndex = focusedStreamIndex.coerceIn(
-            minimumValue = 0,
-            maximumValue = (selectableStreams.size - 1).coerceAtLeast(0),
-        )
-    }
-
-    // Keyed on the selected chip, plus whether that chip exists yet — not on providerIds itself,
-    // which changes every time an addon starts or finishes loading and dragged the chip row back
-    // under the user mid-scroll for as long as sources kept arriving.
-    val selectedFilterIndex = providerIds.indexOf(uiState.selectedFilter)
-    LaunchedEffect(uiState.selectedFilter, selectedFilterIndex >= 0) {
-        val filterIndex = selectedFilterIndex
-        if (filterIndex < 0) return@LaunchedEffect
-        val layoutInfo = providerListState.layoutInfo
-        // Only a chip that is mostly out of view is brought in. One the mouse just clicked is at
-        // least half visible, and moving the row under the pointer made the next quick chip click
-        // land on a different chip or a gap (2026-10-19). A jump, not an animation: a row that is
-        // still easing takes the next press to stop the scroll.
-        val mostlyVisible = layoutInfo.visibleItemsInfo.any { item ->
-            if (item.index != filterIndex || item.size <= 0) return@any false
-            val shownStart = maxOf(item.offset, layoutInfo.viewportStartOffset)
-            val shownEnd = minOf(item.offset + item.size, layoutInfo.viewportEndOffset)
-            (shownEnd - shownStart) * 2 >= item.size
-        }
-        if (!mostlyVisible) {
-            providerListState.scrollToItem(filterIndex)
-        }
-    }
-
-    // Switching chips or sort order replaces the whole list, so the old offset means nothing
-    // against the new one.
-    LaunchedEffect(uiState.selectedFilter, listSortOrder, listCachedFirst) {
-        streamListState.scrollToItem(0)
-    }
-
-    // Follow the keyboard cursor, and *only* the keyboard cursor.
-    //
-    // This used to key on the focused stream itself, which made every late-arriving source scroll
-    // the list: a new group re-sorts the list, a different stream lands at focusedStreamIndex, and
-    // the effect read that as the user having moved. Nothing but a nav key bumps this counter, so a
-    // mouse user's scroll position is now left alone for the whole scrape. focusedStream and
-    // displayGroups are read inside the effect on purpose — the key press writes both the index and
-    // the counter in one pass, so the restarted effect already sees the new focus.
-    LaunchedEffect(keyboardNavTick) {
-        if (keyboardNavTick == 0) return@LaunchedEffect
-        val target = focusedStream ?: return@LaunchedEffect
-        val lazyIndex = streamLazyListIndex(
-            groups = displayGroups,
-            showGroupHeaders = uiState.selectedFilter == null,
-            target = target,
-            twoColumns = twoColumns,
-            homeHeadings = panelHome,
-        )
-        if (lazyIndex >= 0) {
-            val layoutInfo = streamListState.layoutInfo
-            val isFullyVisible = layoutInfo.visibleItemsInfo.any { item ->
-                item.index == lazyIndex &&
-                    item.offset >= layoutInfo.viewportStartOffset &&
-                    item.offset + item.size <= layoutInfo.viewportEndOffset
-            }
-            if (!isFullyVisible) {
-                streamListState.animateScrollToItem(lazyIndex)
-            }
         }
     }
 
@@ -950,115 +748,7 @@ fun StreamsScreen(
         )
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .then(if (isPanel) Modifier else Modifier.background(MaterialTheme.colorScheme.background))
-            .then(
-                if (isDesktop && !fanart) {
-                    Modifier
-                        // Focus router fallback (KeyLayers): an arrow or OK that went to no one puts focus back here.
-                        .keyLayer("Sources") { keyboardFocusRequester.requestFocusLogged() }
-                        .focusRequester(keyboardFocusRequester)
-                        .focusable()
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            if (streamActionsTarget != null || uiState.showDirectAutoPlayOverlay) {
-                                return@onPreviewKeyEvent false
-                            }
-                            val navKey = event.navigationKey()
-                            val onHeader = headerFocus
-                            if (onHeader != null && navKey != Key.Backspace && navKey != Key.Escape) {
-                                val at = headerControls.indexOf(onHeader)
-                                when (navKey) {
-                                    Key.DirectionLeft -> headerFocus = headerControls.getOrNull(at - 1)
-                                    Key.DirectionRight -> headerFocus = headerControls.getOrNull(at + 1) ?: onHeader
-                                    Key.DirectionDown -> headerFocus = null
-                                    Key.Enter, Key.NumPadEnter -> when (onHeader) {
-                                        StreamPickerHeaderControl.Sort -> openSortTick++
-                                        StreamPickerHeaderControl.Layout ->
-                                            StreamBadgeSettingsRepository.setListTwoColumns(!streamBadgeSettings.listTwoColumns)
-                                        StreamPickerHeaderControl.Refresh -> reloadStreams()
-                                        StreamPickerHeaderControl.Close -> onBack()
-                                    }
-                                    Key.DirectionUp -> Unit
-                                    else -> return@onPreviewKeyEvent false
-                                }
-                                return@onPreviewKeyEvent true
-                            }
-                            when (navKey) {
-                                Key.Backspace -> {
-                                    onBack()
-                                    true
-                                }
-                                // The full screen leaves Escape to the window; the panel has
-                                // nothing behind it that Escape should reach first.
-                                Key.Escape -> {
-                                    if (isPanel) onBack()
-                                    isPanel
-                                }
-                                Key.DirectionUp, Key.DirectionDown -> {
-                                    val down = navKey == Key.DirectionDown
-                                    if (gridRows != null) {
-                                        gridVerticalTarget(gridRows, focusedStream, down, isSelectableStream)
-                                            ?.let(::focusStream)
-                                    } else if (down) {
-                                        focusedStreamIndex = (focusedStreamIndex + 1)
-                                            .coerceAtMost((selectableStreams.size - 1).coerceAtLeast(0))
-                                    } else {
-                                        focusedStreamIndex = (focusedStreamIndex - 1).coerceAtLeast(0)
-                                    }
-                                    keyboardNavTick++
-                                    true
-                                }
-                                Key.DirectionLeft, Key.DirectionRight -> {
-                                    // In two columns, step across the row first; only the outer
-                                    // edge moves to the neighbouring provider chip.
-                                    val sideways = gridRows?.let { rows ->
-                                        gridHorizontalTarget(
-                                            rows,
-                                            focusedStream,
-                                            right = navKey == Key.DirectionRight,
-                                            isSelectable = isSelectableStream,
-                                        )
-                                    }
-                                    if (sideways != null) {
-                                        focusStream(sideways)
-                                        keyboardNavTick++
-                                        return@onPreviewKeyEvent true
-                                    }
-                                    val currentFilterIndex = providerIds.indexOf(uiState.selectedFilter)
-                                        .coerceAtLeast(0)
-                                    val delta = if (navKey == Key.DirectionRight) 1 else -1
-                                    val nextFilterIndex = (currentFilterIndex + delta)
-                                        .coerceIn(0, (providerIds.size - 1).coerceAtLeast(0))
-                                    if (nextFilterIndex != currentFilterIndex) {
-                                        StreamsRepository.selectFilter(providerIds[nextFilterIndex])
-                                        focusedStreamIndex = 0
-                                    } else if (delta > 0) {
-                                        headerFocus = headerControls.first()
-                                    }
-                                    true
-                                }
-                                Key.Enter, Key.NumPadEnter -> {
-                                    focusedStream?.let {
-                                        tracedStreamSelection(
-                                            it,
-                                            effectiveResumePositionMs,
-                                            effectiveResumeProgressFraction,
-                                        )
-                                    }
-                                    true
-                                }
-                                else -> false
-                            }
-                        }
-                } else {
-                    Modifier
-                },
-            ),
-    ) {
-        val isTabletLayout = maxWidth >= 768.dp
+    Box(modifier = modifier.fillMaxSize()) {
         val streamRowActions = StreamRowActions(
             onCopyUrl = { stream ->
                 val directUrl = stream.playableDirectUrl
@@ -1171,146 +861,24 @@ fun StreamsScreen(
         }
         CompositionLocalProvider(
             LocalStreamRowActions provides streamRowActions,
-            LocalStreamPickerHeaderFocus provides StreamPickerHeaderFocus(headerFocus, openSortTick),
             LocalUsenetFormatSubject provides usenetFormatSubject,
         ) {
-        if (fanart) {
-            com.nuvio.app.features.streams.fanart.FanartStreams(
-                groups = displayGroups,
-                uiState = uiState,
-                debridEnabled = debridSettings.canResolvePlayableLinks,
-                of = if (isEpisode) listOfNotNull("S$seasonNumber E$episodeNumber", episodeTitle?.takeIf { it.isNotBlank() }).joinToString(", ") else title,
-                // The episode's own still only once it was started: it can give the story away.
-                picture = com.nuvio.app.features.details.fanart.FanartDetailsRules.episodePicture(episodeThumbnail, background, poster, started = storedProgress != null),
-                runtimeMinutes = usenetFormatSubject.runtimeMinutes,
-                actions = streamRowActions,
-                covered = uiState.showDirectAutoPlayOverlay || libraryFolderPrompt != null || packSelectionPrompt != null,
-                resumePositionMs = effectiveResumePositionMs,
-                resumeProgressFraction = effectiveResumeProgressFraction,
-                onStreamSelected = tracedStreamSelection,
-                onRefresh = reloadStreams,
-                onBack = onBack,
-            )
-        } else if (isPanel) {
-            PanelStreamsLayout(
-                isEpisode = isEpisode,
-                contentId = parentMetaId,
-                contentType = type,
-                displayGroups = displayGroups,
-                showHtpcChip = htpcGroup != null,
-                title = title,
-                seasonNumber = seasonNumber,
-                episodeNumber = episodeNumber,
-                episodeTitle = episodeTitle,
-                uiState = uiState,
-                debridEnabled = debridSettings.canResolvePlayableLinks,
-                appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
-                resumePositionMs = effectiveResumePositionMs,
-                resumeProgressFraction = effectiveResumeProgressFraction,
-                providerListState = providerListState,
-                streamListState = streamListState,
-                focusedStream = focusedStream.takeIf { headerFocus == null },
-                onStreamSelected = { stream, positionMs, progressFraction ->
-                    tracedStreamSelection(stream, positionMs, progressFraction)
-                },
-                onStreamLongPress = { stream -> streamActionsTarget = stream },
-                onRefresh = reloadStreams,
-                onClose = onBack,
-                contentPadding = panelContentPadding,
-                glass = panelGlass,
-                twoColumns = twoColumns,
-                twoColumnsFit = panelTwoColumnsFit,
-                home = panelHome,
-                logo = logo,
-                crumb = panelCrumb,
-            )
-        } else if (isTabletLayout) {
-            TabletStreamsLayout(
-                isEpisode = isEpisode,
-                contentId = parentMetaId,
-                contentType = type,
-                displayGroups = displayGroups,
-                showHtpcChip = htpcGroup != null,
-                title = title,
-                logo = logo,
-                poster = poster,
-                background = background,
-                episodeThumbnail = episodeThumbnail,
-                seasonNumber = seasonNumber,
-                episodeNumber = episodeNumber,
-                episodeTitle = episodeTitle,
-                uiState = uiState,
-                debridEnabled = debridSettings.canResolvePlayableLinks,
-                appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
-                resumePositionMs = effectiveResumePositionMs,
-                resumeProgressFraction = effectiveResumeProgressFraction,
-                providerListState = providerListState,
-                streamListState = streamListState,
-                focusedStream = focusedStream.takeIf { headerFocus == null },
-                onStreamSelected = { stream, positionMs, progressFraction ->
-                    tracedStreamSelection(stream, positionMs, progressFraction)
-                },
-                onStreamLongPress = { stream -> streamActionsTarget = stream },
-            )
-        } else {
-            MobileStreamsLayout(
-                isEpisode = isEpisode,
-                contentId = parentMetaId,
-                contentType = type,
-                displayGroups = displayGroups,
-                showHtpcChip = htpcGroup != null,
-                title = title,
-                logo = logo,
-                heroArtwork = heroArtwork,
-                seasonNumber = seasonNumber,
-                episodeNumber = episodeNumber,
-                episodeTitle = episodeTitle,
-                uiState = uiState,
-                debridEnabled = debridSettings.canResolvePlayableLinks,
-                appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
-                resumePositionMs = effectiveResumePositionMs,
-                resumeProgressFraction = effectiveResumeProgressFraction,
-                providerListState = providerListState,
-                streamListState = streamListState,
-                focusedStream = focusedStream.takeIf { headerFocus == null },
-                onStreamSelected = { stream, positionMs, progressFraction ->
-                    tracedStreamSelection(stream, positionMs, progressFraction)
-                },
-                onStreamLongPress = { stream -> streamActionsTarget = stream },
-            )
-        }
-        }
-
-        if (!isPanel) Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                .padding(start = 12.dp, top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            NuvioBackButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .size(40.dp),
-            )
-
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.background.copy(alpha = 0.45f),
-                        shape = CircleShape,
-                    )
-                    .clickable(onClick = reloadStreams),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = stringResource(Res.string.streams_refresh),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+        com.nuvio.app.features.streams.fanart.FanartStreams(
+            groups = displayGroups,
+            uiState = uiState,
+            debridEnabled = debridSettings.canResolvePlayableLinks,
+            of = if (isEpisode) listOfNotNull("S$seasonNumber E$episodeNumber", episodeTitle?.takeIf { it.isNotBlank() }).joinToString(", ") else title,
+            // The episode's own still only once it was started: it can give the story away.
+            picture = com.nuvio.app.features.details.fanart.FanartDetailsRules.episodePicture(episodeThumbnail, background, poster, started = storedProgress != null),
+            runtimeMinutes = usenetFormatSubject.runtimeMinutes,
+            actions = streamRowActions,
+            covered = uiState.showDirectAutoPlayOverlay || libraryFolderPrompt != null || packSelectionPrompt != null,
+            resumePositionMs = effectiveResumePositionMs,
+            resumeProgressFraction = effectiveResumeProgressFraction,
+            onStreamSelected = tracedStreamSelection,
+            onRefresh = reloadStreams,
+            onBack = onBack,
+        )
         }
 
         AnimatedVisibility(
@@ -1319,52 +887,10 @@ fun StreamsScreen(
             exit = fadeOut(animationSpec = tween(200)),
             modifier = Modifier.fillMaxSize(),
         ) {
-            if (fanart) com.nuvio.app.features.streams.fanart.FanartSourceWait(
+            com.nuvio.app.features.streams.fanart.FanartSourceWait(
                 title, uiState.overlayMessage ?: stringResource(Res.string.streams_finding_source),
                 com.nuvio.app.features.details.fanart.FanartDetailsRules.episodePicture(null, background, poster, started = false),
-            ) else Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.85f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (autoPlayOverlayLogoUrl != null && !autoPlayOverlayLogoLoadError) {
-                        AsyncImage(
-                            model = autoPlayOverlayLogoUrl,
-                            contentDescription = title,
-                            modifier = Modifier
-                                .height(48.dp),
-                            contentScale = ContentScale.Fit,
-                            onError = { autoPlayOverlayLogoLoadError = true },
-                        )
-                    } else if (title.isNotBlank()) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 24.dp),
-                        )
-                    }
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(32.dp),
-                        color = Color.White,
-                        strokeWidth = 2.5.dp,
-                    )
-                    Text(
-                        text = uiState.overlayMessage
-                            ?: stringResource(Res.string.streams_finding_source),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.8f),
-                    )
-                }
-            }
+            )
         }
 
         libraryFolderPrompt?.let { pending ->
@@ -1733,128 +1259,6 @@ private fun openStreamInBrowser(
         .onFailure { NuvioToastController.show(browserDownloadFailedText) }
 }
 
-@Composable
-private fun MobileStreamsLayout(
-    isEpisode: Boolean,
-    contentId: String?,
-    contentType: String?,
-    title: String,
-    logo: String?,
-    heroArtwork: String?,
-    seasonNumber: Int?,
-    episodeNumber: Int?,
-    episodeTitle: String?,
-    uiState: StreamsUiState,
-    debridEnabled: Boolean,
-    appendInstantServiceToDefaultName: Boolean,
-    resumePositionMs: Long?,
-    resumeProgressFraction: Float?,
-    providerListState: LazyListState,
-    streamListState: LazyListState,
-    focusedStream: StreamItem?,
-    onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
-    onStreamLongPress: (StreamItem) -> Unit,
-    modifier: Modifier = Modifier,
-    // See StreamList: the screen owns this so navigation and rendering share one ordering.
-    displayGroups: List<AddonStreamGroup>? = null,
-    showHtpcChip: Boolean = false,
-) {
-    Box(modifier = modifier.fillMaxSize()) {
-        if (heroArtwork != null) {
-            AsyncImage(
-                model = heroArtwork,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(22.dp),
-                contentScale = ContentScale.Crop,
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = if (isEpisode) 0.9f else 0.82f)),
-            )
-        }
-
-        val streamBlendColor = MaterialTheme.colorScheme.background
-
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (isEpisode && seasonNumber != null && episodeNumber != null) {
-                EpisodeHeroBlock(
-                    seasonNumber = seasonNumber,
-                    episodeNumber = episodeNumber,
-                    episodeTitle = episodeTitle ?: title,
-                    thumbnail = heroArtwork,
-                    showTitle = title,
-                )
-            } else {
-                MovieHeroBlock(
-                    title = title,
-                    logo = logo,
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) {
-                if (isEpisode) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(132.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        streamBlendColor.copy(alpha = 0.98f),
-                                        streamBlendColor.copy(alpha = 0.84f),
-                                        streamBlendColor.copy(alpha = 0.52f),
-                                        Color.Transparent,
-                                    ),
-                                ),
-                            ),
-                    )
-                }
-
-                Column(modifier = Modifier.fillMaxSize()) {
-                    if ((resumePositionMs != null && resumePositionMs > 0L) || (resumeProgressFraction != null && resumeProgressFraction > 0f)) {
-                        ResumeBanner(
-                            positionMs = resumePositionMs,
-                            progressFraction = resumeProgressFraction,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        )
-                    }
-                    ProviderFilterRow(
-                        groups = uiState.groups,
-                        selectedFilter = uiState.selectedFilter,
-                        listState = providerListState,
-                        onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
-                        showHtpcChip = showHtpcChip,
-                    )
-
-                    StreamList(
-                        uiState = uiState,
-                        displayGroups = displayGroups,
-                        debridEnabled = debridEnabled,
-                        appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
-                        onStreamSelected = onStreamSelected,
-                        onStreamLongPress = onStreamLongPress,
-                        resumePositionMs = resumePositionMs,
-                        resumeProgressFraction = resumeProgressFraction,
-                        listState = streamListState,
-                        focusedStream = focusedStream,
-                        isEpisode = isEpisode,
-                        contentId = contentId,
-                        contentType = contentType,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** "Resume from 28:01" / "Resume from 45%", or null when playback starts from the top. */
 @Composable
 internal fun resumeLabel(positionMs: Long?, progressFraction: Float?): String? = when {
@@ -1869,340 +1273,17 @@ internal fun resumeLabel(positionMs: Long?, progressFraction: Float?): String? =
     else -> null
 }
 
-@Composable
-internal fun ResumeBanner(
-    positionMs: Long?,
-    progressFraction: Float? = null,
-    modifier: Modifier = Modifier,
-) {
-    val resumeText = resumeLabel(positionMs, progressFraction) ?: return
-
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text = resumeText,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Movie Hero
 // ---------------------------------------------------------------------------
-
-@Composable
-private fun MovieHeroBlock(
-    title: String,
-    logo: String?,
-    modifier: Modifier = Modifier,
-) {
-    var logoLoadError by remember(logo) { mutableStateOf(false) }
-    val logoUrl = logo?.takeIf { it.isNotBlank() }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(140.dp)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (logoUrl != null && !logoLoadError) {
-            AsyncImage(
-                model = logoUrl,
-                contentDescription = title,
-                modifier = Modifier
-                    .height(80.dp)
-                    .fillMaxWidth(0.85f),
-                contentScale = ContentScale.Fit,
-                onError = { logoLoadError = true },
-            )
-        } else {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-0.5).sp,
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Episode Hero
 // ---------------------------------------------------------------------------
 
-@Composable
-private fun EpisodeHeroBlock(
-    seasonNumber: Int,
-    episodeNumber: Int,
-    episodeTitle: String,
-    thumbnail: String?,
-    showTitle: String,
-    modifier: Modifier = Modifier,
-) {
-    val heroBlendColor = MaterialTheme.colorScheme.background
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(220.dp),
-    ) {
-        // Thumbnail image
-        if (thumbnail != null) {
-            AsyncImage(
-                model = thumbnail,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        }
-
-        // Gradient overlay bottom-up
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.Transparent,
-                            0.58f to Color.Transparent,
-                            0.8f to Color.Black.copy(alpha = 0.42f),
-                            0.93f to heroBlendColor.copy(alpha = 0.84f),
-                            1.0f to heroBlendColor.copy(alpha = 0.97f),
-                        ),
-                        startY = 0f,
-                        endY = Float.POSITIVE_INFINITY,
-                    ),
-                ),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.1f)),
-        )
-
-        // Safe-area push-down for status bar, then content pinned to bottom
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 12.dp),
-            verticalArrangement = Arrangement.Bottom,
-        ) {
-            // Episode label
-            Text(
-                text = stringResource(Res.string.streams_episode_badge, seasonNumber, episodeNumber),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                ).accentBrush(),
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            // Episode title
-            Text(
-                text = episodeTitle,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            // Show title
-            Text(
-                text = showTitle,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Provider Filter Row
 // ---------------------------------------------------------------------------
-
-@Composable
-internal fun ProviderFilterRow(
-    groups: List<AddonStreamGroup>,
-    selectedFilter: String?,
-    listState: LazyListState = rememberLazyListState(),
-    onFilterSelected: (String?) -> Unit,
-    modifier: Modifier = Modifier,
-    showHtpcChip: Boolean = false,
-    /** Controls pinned after Sort (the picker panel's layout toggle, refresh and close). */
-    trailing: (@Composable RowScope.() -> Unit)? = null,
-) {
-    // A chip comes and goes with its addon (shown while loading, dropped when it answers empty) and
-    // the HTPC chip appears with the first results, so the row shifted under a fast-moving pointer
-    // and a quick chip click landed on the wrong chip or a gap. Same hold as the stream list.
-    val chipPointerActivity = remember { ListPointerActivity() }
-    val liveChips = ProviderChips(
-        addonGroups = groups.filter { it.streams.isNotEmpty() || it.isLoading }
-            .map { ProviderChip(addonId = it.addonId, addonName = it.addonName) },
-        showHtpcChip = showHtpcChip,
-    )
-    val chips = rememberHeldWhilePointerActive(
-        live = liveChips,
-        resetKey = null,
-        activity = chipPointerActivity,
-        canHold = { shown -> shown.addonGroups.isNotEmpty() },
-        // A chip landing right of the pointer moves nothing it could be aiming at.
-        movesUnderPointer = { shown, live ->
-            listState.arrangementMovesUnderPointer(chipPointerActivity, shown.lazyKeys(), live.lazyKeys())
-        },
-    )
-    val addonGroups = chips.addonGroups
-    // fork:picker home-style - text tabs need more room between them than pills, and no inset.
-    val homeStyle = LocalStreamCardStyle.current == StreamCardStyle.Home
-    val chipGap = if (homeStyle) 36.dp else 8.dp
-    val rowPadding = if (homeStyle) Modifier else Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-    if (addonGroups.isEmpty()) {
-        // Nothing to filter yet, but the panel's own controls still need a home.
-        if (trailing != null) {
-            Row(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .then(rowPadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(chipGap, Alignment.End),
-                content = trailing,
-            )
-        }
-        return
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(rowPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(chipGap),
-    ) {
-    LazyRow(
-        state = listState,
-        modifier = Modifier
-            .weight(1f)
-            .trackListPointerActivity(chipPointerActivity, vertical = false)
-            .desktopHorizontalListNavigation(
-                state = listState,
-                treatPlainScrollAsHorizontal = true,
-                handlePageAndEdgeKeys = true,
-            ),
-        horizontalArrangement = Arrangement.spacedBy(chipGap),
-    ) {
-        item(key = "all") {
-            FilterChip(
-                label = stringResource(Res.string.collections_tab_all),
-                isSelected = selectedFilter == null,
-                onClick = { onFilterSelected(null) },
-            )
-        }
-        // Pinned ahead of the addons rather than appended: its position then stays put as providers
-        // finish loading and their chips appear.
-        if (chips.showHtpcChip) {
-            item(key = StreamSourceMerge.HTPC_ADDON_ID) {
-                FilterChip(
-                    label = StreamSourceMerge.HTPC_TAB_LABEL,
-                    isSelected = selectedFilter == StreamSourceMerge.HTPC_ADDON_ID,
-                    onClick = { onFilterSelected(StreamSourceMerge.HTPC_ADDON_ID) },
-                )
-            }
-        }
-        items(
-            items = addonGroups,
-            key = { it.addonId },
-        ) { group ->
-            FilterChip(
-                label = group.addonName,
-                isSelected = selectedFilter == group.addonId,
-                onClick = { onFilterSelected(group.addonId) },
-            )
-        }
-    }
-    // Outside the scrolling row so it stays reachable however many addons there are.
-    StreamSortChip()
-    trailing?.invoke(this)
-    }
-}
-
-/**
- * Sort picker pinned at the end of the filter row. Highlighted while a non-default order is active,
- * since that order flattens the addon sections and the list would otherwise look unexplained.
- */
-@Composable
-private fun StreamSortChip() {
-    val settings by remember {
-        StreamBadgeSettingsRepository.ensureLoaded()
-        StreamBadgeSettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val order = settings.listSortOrder
-    val cachedFirst = settings.listCachedFirst
-    var expanded by remember { mutableStateOf(false) }
-    val headerFocus = LocalStreamPickerHeaderFocus.current
-    LaunchedEffect(headerFocus.openSortTick) {
-        if (headerFocus.openSortTick > 0) expanded = true
-    }
-    val label = listOfNotNull(
-        order.takeIf { it != StreamListSortOrder.DEFAULT }?.label,
-        stringResource(Res.string.streams_sort_cached_first).takeIf { cachedFirst },
-    ).joinToString(" · ")
-    Box {
-        FilterChip(
-            label = if (label.isEmpty()) "Sort" else "Sort: $label",
-            isSelected = label.isNotEmpty(),
-            onClick = { expanded = true },
-            focused = headerFocus.control == StreamPickerHeaderControl.Sort,
-        )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = if (com.nuvio.app.core.ui.homeLookOn()) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(20.dp), // fork:home-style menus
-            containerColor = libraryNavMenuSurfaceColor(),
-            tonalElevation = 0.dp,
-            shadowElevation = MaterialTheme.nuvio.elevation.overlay,
-            border = BorderStroke(0.5.dp, LibraryNavMenuBorderColor),
-            modifier = Modifier.width(220.dp),
-        ) {
-            com.nuvio.app.core.ui.KeyRouteLayer("sources menu") // the focus router leaves an open menu alone
-            StreamListSortOrder.entries.forEach { option ->
-                LibraryMenuItem(label = option.label, selected = option == order) {
-                    StreamBadgeSettingsRepository.setListSortOrder(option)
-                    expanded = false
-                }
-            }
-            // A toggle, not an order: it stacks on whichever order is picked above, so the menu
-            // stays open to show the check flip.
-            HorizontalDivider(color = LibraryNavMenuBorderColor, modifier = Modifier.padding(vertical = 4.dp))
-            LibraryMenuItem(label = stringResource(Res.string.streams_sort_cached_first), selected = cachedFirst) {
-                StreamBadgeSettingsRepository.setListCachedFirst(!cachedFirst)
-            }
-        }
-    }
-}
 
 @Composable
 private fun FilterChip(
@@ -2364,241 +1445,6 @@ internal fun PublishSources(
     }
 }
 
-@Composable
-internal fun StreamList(
-    uiState: StreamsUiState,
-    debridEnabled: Boolean,
-    appendInstantServiceToDefaultName: Boolean,
-    onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
-    onStreamLongPress: (StreamItem) -> Unit,
-    resumePositionMs: Long?,
-    resumeProgressFraction: Float?,
-    listState: LazyListState = rememberLazyListState(),
-    focusedStream: StreamItem? = null,
-    modifier: Modifier = Modifier,
-    // Only used to pick movie vs episode thresholds for the optional score badge.
-    isEpisode: Boolean = false,
-    // Same, for the animation-relaxed implausible-size floor.
-    contentId: String? = null,
-    contentType: String? = null,
-    // The already-sorted/merged list. Passed in rather than derived here so keyboard navigation and
-    // scroll-to-focused operate on exactly the list that gets drawn — deriving it twice let the nav
-    // order drift from the visual order whenever sorting reordered rows, and merging (which drops
-    // duplicate rows entirely) would have made that mismatch produce wrong targets.
-    displayGroups: List<AddonStreamGroup>? = null,
-    /** 1, or 2 for side-by-side cards (the picker panel's two-column preference). */
-    columns: Int = 1,
-) {
-    val scoreProfile by StreamScoreRepository.uiState.collectAsStateWithLifecycle()
-    val liveGroups = displayGroups ?: rememberScoreSortedGroups(
-        groups = uiState.filteredGroups,
-        profile = scoreProfile,
-        isEpisode = isEpisode,
-        contentId = contentId,
-        contentType = contentType,
-    )
-    val streamBadgeSettings by remember {
-        StreamBadgeSettingsRepository.ensureLoaded()
-        StreamBadgeSettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
-    // Late sources wait while the mouse is in use over the list and they would move the row under
-    // it or one above it, so a row does not move out from under a click (see
-    // rememberHeldWhilePointerActive); rows that land below show at once. A chip, sort or layout
-    // change shows at once too.
-    val pointerActivity = remember { ListPointerActivity() }
-    val showGroupHeaders = uiState.selectedFilter == null
-    val sharedStream = LocalSharedStream.current
-    fun lazyKeys(groups: List<AddonStreamGroup>): List<Any> = buildList {
-        if (sharedStream != null) add("party_shared_stream")
-        buildStreamListEntries(groups = groups, showGroupHeaders = showGroupHeaders)
-            .let { if (columns >= 2) pairStreamRows(it) else it }
-            .forEach { add(it.key) }
-    }
-    val filteredGroups = rememberHeldWhilePointerActive(
-        live = liveGroups,
-        resetKey = listOf(
-            uiState.selectedFilter,
-            streamBadgeSettings.listSortOrder,
-            streamBadgeSettings.listCachedFirst,
-            columns,
-        ),
-        activity = pointerActivity,
-        canHold = { shown -> shown.any { it.streams.isNotEmpty() } },
-        movesUnderPointer = { shown, live ->
-            listState.arrangementMovesUnderPointer(pointerActivity, lazyKeys(shown), lazyKeys(live))
-        },
-    )
-    val hasGroups = filteredGroups.isNotEmpty()
-    val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
-    // Live, not held: the footer spinner should stop when the last source answers.
-    val anyLoading = liveGroups.any { it.isLoading }
-    // fork:picker home-style - Ready now / Needs downloading headings in the home style's flat list.
-    val homeStyle = LocalStreamCardStyle.current == StreamCardStyle.Home
-    val entries = remember(filteredGroups, showGroupHeaders, columns, homeStyle) {
-        buildStreamListEntries(groups = filteredGroups, showGroupHeaders = showGroupHeaders)
-            .let { if (columns >= 2) pairStreamRows(it) else it }
-            .let { if (homeStyle && columns < 2) withHomeReadyHeadings(it) else it }
-    }
-    val homeGrouped = homeStyle && entries.any { it is StreamListEntry.SourceHeader && it.key.startsWith(HOME_HEADING_KEY) }
-    // One context for every card's badge and right-click breakdown, so the number on a row and the
-    // explanation behind it can never be computed differently — and so a list of two hundred rows
-    // builds it once instead of once per row.
-    val rowScoreContext = remember(isEpisode, contentId, contentType) {
-        StreamScoreContexts.forPlayback(
-            isEpisode = isEpisode,
-            contentId = contentId,
-            contentType = contentType,
-        )
-    }
-
-    // Providers answer in completion order and each arrival re-sorts the list, so without this a
-    // list still sitting at its top would follow the first row it showed down past everything that
-    // sorted above it, and open near the bottom.
-    KeepListAtTopWhileItemsArrive(listState, entries)
-
-    PublishSources(remember(filteredGroups) { orderedStreams(filteredGroups) }, debridEnabled, uiState.isAnyLoading, onStreamSelected, resumePositionMs, resumeProgressFraction)
-
-    val formatStreamSize = rememberStreamSizeLabelFormat()
-    val streamCard: @Composable (StreamItem, Modifier) -> Unit = { stream, cardModifier ->
-        StreamRowContextMenu(
-            stream = stream,
-            // A Usenet row has no link until the engine opens it, which left it with no menu at all.
-            enabled = stream.playableDirectUrl != null || stream.isAddonDebridCandidate || stream.needsUsenetPreparation,
-            scoreContext = rowScoreContext,
-        ) {
-            StreamCard(
-                stream = stream,
-                enabled = stream.isSelectableForPlayback(debridEnabled),
-                appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
-                showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
-                showAddonLogo = streamBadgeSettings.showAddonLogo,
-                badgePlacement = streamBadgeSettings.badgePlacement,
-                focused = stream === focusedStream,
-                scoreContext = rowScoreContext,
-                modifier = cardModifier,
-                onClick = {
-                    if (stream.isSelectableForPlayback(debridEnabled)) {
-                        onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
-                    }
-                },
-                onLongClick = {
-                    if (stream.playableDirectUrl != null || stream.isAddonDebridCandidate) {
-                        onStreamLongPress(stream)
-                    }
-                },
-            )
-        }
-    }
-    CompositionLocalProvider(
-        LocalStreamSizeLabelFormat provides formatStreamSize,
-        LocalHomePickerGrouped provides homeGrouped,
-    ) {
-    LazyColumn(
-        state = listState,
-        modifier = modifier.fillMaxWidth().trackListPointerActivity(pointerActivity),
-        // fork:picker home-style - no inset, so the rows line up with the header and tabs at the margin.
-        contentPadding = PaddingValues(
-            horizontal = if (homeStyle) 0.dp else 12.dp,
-            vertical = if (homeStyle) 0.dp else 12.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-    ) {
-        // Watch party: the host's own stream, so a member can play exactly what the host plays.
-        sharedStream?.let { shared ->
-            item(key = "party_shared_stream") {
-                Column(modifier = Modifier.padding(bottom = 10.dp)) {
-                    StreamSectionHeader(addonName = shared.label, isLoading = false)
-                    StreamCard(
-                        stream = shared.stream,
-                        enabled = true,
-                        appendInstantServiceToDefaultName = false,
-                        showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
-                        showAddonLogo = streamBadgeSettings.showAddonLogo,
-                        badgePlacement = streamBadgeSettings.badgePlacement,
-                        scoreContext = rowScoreContext,
-                        onClick = { onStreamSelected(shared.stream, resumePositionMs, resumeProgressFraction) },
-                        isCurrent = true,
-                    )
-                }
-            }
-        }
-        when {
-            hasGroups && anyLoading && !hasAnyStreams -> {
-                item(key = "state_loading") {
-                    LoadingStateBlock()
-                }
-            }
-
-            !hasAnyStreams && !uiState.isAnyLoading -> {
-                item(key = "state_empty") {
-                    EmptyStateBlock(reason = uiState.emptyStateReason)
-                }
-            }
-
-            else -> {
-                items(
-                    items = entries,
-                    key = { it.key },
-                    contentType = { entry ->
-                        when (entry) {
-                            is StreamListEntry.SectionHeader -> "sectionHeader"
-                            is StreamListEntry.SourceHeader -> "sourceHeader"
-                            is StreamListEntry.Stream -> "stream"
-                            is StreamListEntry.StreamRow -> "streamRow"
-                        }
-                    },
-                ) { entry ->
-                    when (entry) {
-                        is StreamListEntry.SectionHeader -> StreamSectionHeader(
-                            addonName = entry.addonName,
-                            isLoading = entry.isLoading,
-                            cachedAtMs = entry.cachedAtMs,
-                        )
-
-                        is StreamListEntry.SourceHeader -> if (entry.key.startsWith(HOME_HEADING_KEY)) {
-                            HomePickerSectionHeading(entry.sourceName, first = entry.key == "${HOME_HEADING_KEY}0")
-                        } else {
-                            StreamSourceHeader(sourceName = entry.sourceName)
-                        }
-
-                        is StreamListEntry.Stream -> {
-                            streamCard(entry.stream, Modifier)
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-
-                        is StreamListEntry.StreamRow -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                entry.streams.forEach { stream ->
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        streamCard(stream, Modifier)
-                                    }
-                                }
-                                // A section's odd last stream keeps a column's width.
-                                if (entry.streams.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-                    }
-                }
-                if (anyLoading) {
-                    item(key = "footer_loading") {
-                        FooterLoadingBlock()
-                    }
-                }
-                item(key = "footer_spacer") {
-                    Spacer(modifier = Modifier.height(nuvioSafeBottomPadding(80.dp)))
-                }
-            }
-        }
-    }
-    }
-}
-
 /**
  * Orders the source list by score when the profile asks for it.
  *
@@ -2680,207 +1526,8 @@ internal fun rememberHtpcSourceGroup(
     StreamSourceMerge.htpcTab(groups) { StreamScorer.score(it, profile, context).total }
 }
 
-
-/**
- * One drawable row of the source list: a section header, a source header, or a stream.
- *
- * Flattening the whole list up front is what makes the scroll position stable. The list is rebuilt
- * every time an addon answers, and score sorting can move any row anywhere in it, so [key] has to
- * describe what a row *is* rather than where it currently sits: LazyColumn keeps the viewport in
- * place across a data change by looking the first visible key up in the new list, and a key built
- * from an index never matches once a late source has been slotted in above it.
- */
-internal sealed interface StreamListEntry {
-    val key: String
-
-    data class SectionHeader(
-        override val key: String,
-        val addonName: String,
-        val isLoading: Boolean,
-        /** Oldest Continue Watching cache time among the section's rows; null when all are live. */
-        val cachedAtMs: Long? = null,
-    ) : StreamListEntry
-
-    data class SourceHeader(
-        override val key: String,
-        val sourceName: String,
-    ) : StreamListEntry
-
-    data class Stream(
-        override val key: String,
-        val stream: StreamItem,
-    ) : StreamListEntry
-
-    /** Two-column layout: up to two consecutive streams of one run, drawn side by side. */
-    data class StreamRow(
-        override val key: String,
-        val streams: List<StreamItem>,
-    ) : StreamListEntry
-}
-
-/**
- * Pairs consecutive streams into [StreamListEntry.StreamRow]s for the two-column layout. Headers
- * stay full-width rows of their own and break the pairing, so a section never shares a row with
- * the one before it.
- */
-internal fun pairStreamRows(entries: List<StreamListEntry>): List<StreamListEntry> {
-    val result = mutableListOf<StreamListEntry>()
-    val pending = mutableListOf<StreamListEntry.Stream>()
-    fun flush() {
-        pending.chunked(2).forEach { pair ->
-            result += StreamListEntry.StreamRow(
-                key = "row:" + pair.first().key,
-                streams = pair.map { it.stream },
-            )
-        }
-        pending.clear()
-    }
-    entries.forEach { entry ->
-        if (entry is StreamListEntry.Stream) {
-            pending += entry
-        } else {
-            flush()
-            result += entry
-        }
-    }
-    flush()
-    return result
-}
-
-/** The two-column grid as keyboard navigation sees it: each row's streams, headers dropped. */
-internal fun streamGridRows(entries: List<StreamListEntry>): List<List<StreamItem>> =
-    pairStreamRows(entries).mapNotNull { (it as? StreamListEntry.StreamRow)?.streams }
-
-/**
- * Up/Down in the grid: the nearest row in that direction holding something playable, keeping the
- * column when that cell is playable. Null when there is nowhere to go.
- */
-internal fun gridVerticalTarget(
-    rows: List<List<StreamItem>>,
-    current: StreamItem?,
-    down: Boolean,
-    isSelectable: (StreamItem) -> Boolean,
-): StreamItem? {
-    val rowIndex = rows.indexOfFirst { row -> row.any { it === current } }
-    if (rowIndex < 0) return rows.asSequence().flatten().firstOrNull(isSelectable)
-    val column = rows[rowIndex].indexOfFirst { it === current }
-    val range = if (down) (rowIndex + 1 until rows.size) else (rowIndex - 1 downTo 0)
-    for (index in range) {
-        val row = rows[index]
-        row.getOrNull(column)?.takeIf(isSelectable)?.let { return it }
-        row.firstOrNull(isSelectable)?.let { return it }
-    }
-    return null
-}
-
-/**
- * Left/Right in the grid: the other cell of the same row when it is playable. Null at the row's
- * outer edge, where the keys fall back to switching the provider chip.
- */
-internal fun gridHorizontalTarget(
-    rows: List<List<StreamItem>>,
-    current: StreamItem?,
-    right: Boolean,
-    isSelectable: (StreamItem) -> Boolean,
-): StreamItem? {
-    val row = rows.firstOrNull { cells -> cells.any { it === current } } ?: return null
-    val column = row.indexOfFirst { it === current }
-    return row.getOrNull(if (right) column + 1 else column - 1)?.takeIf(isSelectable)
-}
-
-/**
- * Expands [groups] into the exact row sequence [StreamList] draws.
- *
- * Single source of truth for the list's shape: rendering, lazy keys and [streamLazyListIndex] all
- * read it, so keyboard navigation can no longer target a different row than the one on screen.
- */
-internal fun buildStreamListEntries(
-    groups: List<AddonStreamGroup>,
-    showGroupHeaders: Boolean,
-): List<StreamListEntry> {
-    val entries = mutableListOf<StreamListEntry>()
-    val keyOccurrences = mutableMapOf<String, Int>()
-    // Identity keys can legitimately repeat — the same release listed twice, rows carrying neither a
-    // url nor a hash — and a duplicate key crashes the app on Desktop, so collisions get an
-    // occurrence suffix. The first occurrence keeps the bare key, which keeps it stable.
-    fun uniqueKey(base: String): String {
-        val seen = keyOccurrences.getOrElse(base) { 0 }
-        keyOccurrences[base] = seen + 1
-        return if (seen == 0) base else "$base#$seen"
-    }
-
-    groups.forEach { group ->
-        if (group.streams.isEmpty() && !group.isLoading) return@forEach
-
-        // The merged list is a single score-ordered run: sub-grouping it by source and sorting those
-        // groups alphabetically (what a normal section does) would throw the score order away, which
-        // is the entire point of merging.
-        val isMergedSection = StreamSourceMerge.isFlatSection(group.addonId)
-        if (showGroupHeaders && !isMergedSection) {
-            entries += StreamListEntry.SectionHeader(
-                key = uniqueKey("header:${group.addonId}"),
-                addonName = group.addonName,
-                isLoading = group.isLoading,
-                cachedAtMs = group.streams.minOfOrNull { it.cachedAtMs ?: Long.MAX_VALUE }
-                    ?.takeIf { it != Long.MAX_VALUE },
-            )
-        }
-
-        val streamsBySource = if (isMergedSection) {
-            mapOf(group.addonName to group.streams)
-        } else {
-            group.streams.groupBy { stream ->
-                stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName
-            }
-        }
-        val sortedSources = if (isMergedSection) {
-            streamsBySource.keys.toList()
-        } else {
-            streamsBySource.keys.sortedBy { it.lowercase() }
-        }
-        val showSourceHeaders = !isMergedSection && sortedSources.size > 1
-
-        sortedSources.forEach { sourceName ->
-            if (showSourceHeaders) {
-                entries += StreamListEntry.SourceHeader(
-                    key = uniqueKey("source:${group.addonId}:$sourceName"),
-                    sourceName = sourceName,
-                )
-            }
-            streamsBySource[sourceName].orEmpty().forEach { stream ->
-                entries += StreamListEntry.Stream(
-                    key = uniqueKey("stream:${group.addonId}:${stream.lazyRowIdentity()}"),
-                    stream = stream,
-                )
-            }
-        }
-    }
-    return entries
-}
-
-/** The most stable thing a row can be recognised by across a re-sorted, re-fetched list. */
-private fun StreamItem.lazyRowIdentity(): String =
-    url ?: infoHash ?: clientResolve?.infoHash ?: streamLabel
-
 /** The most sources the phone is sent: a list longer than this is scrolled on the TV. */
 private const val REMOTE_SOURCES_MAX = 80
-
-private fun orderedStreams(groups: List<AddonStreamGroup>): List<StreamItem> =
-    groups.flatMap { group ->
-        // A merged section is already in score order and is drawn as one flat run, so regrouping it
-        // by source here would hand keyboard navigation a different order than the eye sees.
-        if (StreamSourceMerge.isFlatSection(group.addonId)) {
-            group.streams
-        } else {
-            group.streams
-                .groupBy { stream -> stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName }
-                .toSortedMap(compareBy(String::lowercase))
-                .values
-                .flatten()
-        }
-    }
-
-private const val HOME_HEADING_KEY = "home_section_"
 
 /** Which home-style section a source belongs in (see [HomePickerRules.section]). */
 internal fun homePickerSectionOf(stream: StreamItem): HomePickerSection = HomePickerRules.section(
@@ -2892,127 +1539,9 @@ internal fun homePickerSectionOf(stream: StreamItem): HomePickerSection = HomePi
     playableLink = stream.playableDirectUrl != null,
 )
 
-/**
- * fork:picker home-style - a heading (Ready now, Needs downloading) before the first row and wherever the section
- * changes, in a flat list only (a list already split by addon keeps its own headings). Rows never move, so the
- * keys walk the order drawn; [streamLazyListIndex] adds the same headings so scrolling to a row still lands on it.
- */
-internal fun withHomeReadyHeadings(entries: List<StreamListEntry>): List<StreamListEntry> {
-    if (entries.isEmpty() || entries.any { it !is StreamListEntry.Stream }) return entries
-    val streams = entries.map { (it as StreamListEntry.Stream).stream }
-    val sections = streams.map(::homePickerSectionOf)
-    val places = HomePickerRules.headingPlaces(sections).toSet()
-    // One heading only, and it says Ready now or Other sources: nothing to tell apart, so no heading at all.
-    if (places.size == 1 && sections.first() != HomePickerSection.Download) return entries
-    val out = ArrayList<StreamListEntry>(entries.size + places.size)
-    var n = 0
-    entries.forEachIndexed { i, entry ->
-        if (i in places) {
-            out += StreamListEntry.SourceHeader(key = "$HOME_HEADING_KEY$n", sourceName = sections[i].heading)
-            n++
-        }
-        out += entry
-    }
-    return out
-}
-
-private fun streamLazyListIndex(
-    groups: List<AddonStreamGroup>,
-    showGroupHeaders: Boolean,
-    target: StreamItem,
-    twoColumns: Boolean = false,
-    homeHeadings: Boolean = false,
-): Int = buildStreamListEntries(groups = groups, showGroupHeaders = showGroupHeaders)
-    .let { if (twoColumns) pairStreamRows(it) else it }
-    .let { if (homeHeadings && !twoColumns) withHomeReadyHeadings(it) else it }
-    .indexOfFirst { entry ->
-        when (entry) {
-            is StreamListEntry.Stream -> entry.stream === target
-            is StreamListEntry.StreamRow -> entry.streams.any { it === target }
-            else -> false
-        }
-    }
-
 // ---------------------------------------------------------------------------
 // Stream Section Header
 // ---------------------------------------------------------------------------
-
-@Composable
-private fun StreamSectionHeader(
-    addonName: String,
-    isLoading: Boolean,
-    modifier: Modifier = Modifier,
-    cachedAtMs: Long? = null,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = addonName,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f),
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        cachedAtMs?.let { at ->
-            Text(
-                text = cachedAgoLabel(at),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = if (isLoading) 10.dp else 0.dp),
-            )
-        }
-        AnimatedVisibility(visible = isLoading, enter = fadeIn(), exit = fadeOut()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(12.dp),
-                    strokeWidth = 1.5.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(Res.string.streams_fetching),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp).accentBrush(),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
-    }
-}
-
-/** "Cached 2d ago" for a section whose rows came from the Continue Watching cache. */
-@Composable
-private fun cachedAgoLabel(cachedAtMs: Long): String {
-    val ageMinutes = ((System.currentTimeMillis() - cachedAtMs) / 60_000L).coerceAtLeast(0L)
-    return when {
-        ageMinutes < 60L -> stringResource(Res.string.streams_cached_minutes_ago, ageMinutes.toInt())
-        ageMinutes < 24L * 60L -> stringResource(Res.string.streams_cached_hours_ago, (ageMinutes / 60L).toInt())
-        else -> stringResource(Res.string.streams_cached_days_ago, (ageMinutes / (24L * 60L)).toInt())
-    }
-}
-
-@Composable
-private fun StreamSourceHeader(
-    sourceName: String,
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        text = sourceName,
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        style = MaterialTheme.typography.labelLarge.copy(
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.2.sp,
-        ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
 
 private fun Long.toPlaybackClock(): String {
     val totalSeconds = (this / 1000L).coerceAtLeast(0L)
@@ -3039,126 +1568,3 @@ private fun Long.toPlaybackClock(): String {
 // ---------------------------------------------------------------------------
 // State blocks
 // ---------------------------------------------------------------------------
-
-@Composable
-private fun LoadingStateBlock(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        CircularProgressIndicator(
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(32.dp),
-        )
-        Text(
-            text = stringResource(Res.string.streams_finding_streams),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            ).accentBrush(),
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
-@Composable
-private fun EmptyStateBlock(
-    reason: StreamsEmptyStateReason?,
-    modifier: Modifier = Modifier,
-) {
-    val title: String
-    val message: String
-
-    when (reason) {
-        StreamsEmptyStateReason.NoAddonsInstalled -> {
-            title = stringResource(Res.string.compose_search_empty_no_active_addons_title)
-            message = stringResource(Res.string.streams_empty_no_addons_message)
-        }
-
-        StreamsEmptyStateReason.NoCompatibleAddons -> {
-            title = stringResource(Res.string.streams_empty_no_stream_addon_title)
-            message = stringResource(Res.string.streams_empty_no_stream_addon_message)
-        }
-
-        StreamsEmptyStateReason.StreamFetchFailed -> {
-            title = stringResource(Res.string.streams_empty_load_failed_title)
-            message = stringResource(Res.string.streams_empty_load_failed_message)
-        }
-
-        StreamsEmptyStateReason.NoStreamsFound, null -> {
-            title = stringResource(Res.string.compose_player_no_streams_found)
-            message = stringResource(Res.string.streams_empty_no_streams_message)
-        }
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.SearchOff,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun FooterLoadingBlock(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(14.dp),
-            strokeWidth = 2.dp,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = stringResource(Res.string.streams_checking_more_addons),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            ).accentBrush(),
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
-/** What the provider chip row draws: held as one value while the pointer is in use over it. */
-private data class ProviderChips(val addonGroups: List<ProviderChip>, val showHtpcChip: Boolean) {
-    /** The filter row's lazy keys, in drawing order. */
-    fun lazyKeys(): List<Any> = buildList {
-        add("all")
-        if (showHtpcChip) add(StreamSourceMerge.HTPC_ADDON_ID)
-        addonGroups.forEach { add(it.addonId) }
-    }
-}
-
-private data class ProviderChip(val addonId: String, val addonName: String)

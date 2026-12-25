@@ -1,33 +1,12 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.core.ui.requestFocusLogged
 import androidx.compose.material.icons.rounded.MusicNote
-import com.nuvio.app.core.ui.ditheredBackground
 import com.nuvio.app.core.storage.PortableMode
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Newspaper
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Casino
@@ -56,29 +35,9 @@ import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.updater.AppUpdaterPlatform
@@ -87,8 +46,6 @@ import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
-import com.nuvio.app.core.ui.trackTextInputFocus
 
 internal sealed class SettingsSearchTarget {
     data class Page(
@@ -2067,62 +2024,6 @@ private fun settingsSearchEntries(
         ),
     )
 
-    // Poster card styling lives on the Layout page, in its own two sections.
-    val posterSection = resolve(Res.string.settings_poster_card_style)
-    val cardDepthSection = resolve(Res.string.settings_appearance_card_depth)
-    listOf(
-        PlaybackSearchRow(
-            "poster-width",
-            resolve(Res.string.settings_poster_card_width),
-            resolve(Res.string.settings_search_includes_compact_dense_standard_balanced_comfort),
-            anchor = SettingsScrollAnchor.ExtraLargePosters,
-        ),
-        PlaybackSearchRow("poster-radius", resolve(Res.string.settings_poster_card_radius)),
-        PlaybackSearchRow(
-            "poster-highlight",
-            resolve(Res.string.settings_poster_highlight),
-            resolve(Res.string.settings_poster_highlight_description),
-        ),
-        PlaybackSearchRow("poster-landscape", resolve(Res.string.settings_poster_landscape_mode)),
-        PlaybackSearchRow(
-            "collections-portrait",
-            resolve(Res.string.settings_poster_collections_portrait),
-            resolve(Res.string.settings_poster_collections_portrait_description),
-        ),
-        PlaybackSearchRow(
-            "landscape-text-titles",
-            resolve(Res.string.settings_poster_landscape_text_titles),
-            resolve(Res.string.settings_poster_landscape_text_titles_description),
-        ),
-        PlaybackSearchRow(
-            "landscape-rating-badge",
-            resolve(Res.string.settings_poster_landscape_rating_badge),
-            resolve(Res.string.settings_poster_landscape_rating_badge_description),
-        ),
-        PlaybackSearchRow(
-            "portrait-rating-badge",
-            resolve(Res.string.settings_poster_portrait_rating_badge),
-            resolve(Res.string.settings_poster_portrait_rating_badge_description),
-        ),
-        PlaybackSearchRow("poster-hide-labels", resolve(Res.string.settings_poster_hide_labels)),
-        PlaybackSearchRow("action-preview", resolve(Res.string.settings_poster_action_preview), resolve(Res.string.settings_poster_action_preview_description)),
-        PlaybackSearchRow("poster-watchlist-badge", resolve(Res.string.settings_poster_watchlist_badge), resolve(Res.string.settings_poster_watchlist_badge_description)),
-        PlaybackSearchRow("card-depth", resolve(Res.string.settings_poster_card_depth), resolve(Res.string.settings_poster_card_depth_description), sectionOverride = cardDepthSection),
-        PlaybackSearchRow("card-depth-edge", resolve(Res.string.settings_poster_card_depth_edge), sectionOverride = cardDepthSection),
-        PlaybackSearchRow("card-depth-sheen", resolve(Res.string.settings_poster_card_depth_sheen), sectionOverride = cardDepthSection),
-        PlaybackSearchRow("card-depth-edge-coverage", resolve(Res.string.settings_poster_card_depth_edge_coverage), sectionOverride = cardDepthSection),
-    ).forEach { row ->
-        addRow(
-            page = SettingsPage.Appearance,
-            key = "poster-${row.key}",
-            title = row.title,
-            description = row.description,
-            pageLabel = layoutPage,
-            section = row.sectionOverride ?: posterSection,
-            icon = Icons.Rounded.Tune,
-            anchor = row.anchor,
-        )
-    }
 
     listOf(
         PlaybackSearchRow("home-hide-unreleased", resolve(Res.string.layout_hide_unreleased), resolve(Res.string.layout_hide_unreleased_sub)),
@@ -2700,7 +2601,6 @@ private fun settingsSearchEntries(
             PlaybackSearchRow("music-show-tab", resolve(Res.string.settings_music_show_tab), resolve(Res.string.settings_music_show_tab_description), resolve(Res.string.settings_music_section_general)),
             PlaybackSearchRow("music-reduced-motion", resolve(Res.string.settings_music_reduced_motion), resolve(Res.string.settings_music_reduced_motion_description), resolve(Res.string.settings_music_section_general)),
             PlaybackSearchRow("music-album-notes", resolve(Res.string.settings_music_album_notes), resolve(Res.string.settings_music_album_notes_description), resolve(Res.string.settings_music_section_general)),
-            PlaybackSearchRow("music-where-next", resolve(Res.string.settings_music_where_next), resolve(Res.string.settings_music_where_next_description), resolve(Res.string.settings_music_section_sources)),
             PlaybackSearchRow("music-mb-offline", resolve(Res.string.settings_music_mb_offline), resolve(Res.string.settings_music_mb_offline_absent), resolve(Res.string.settings_music_section_sources)),
             PlaybackSearchRow("music-lyrics-unison", resolve(Res.string.settings_music_lyrics_unison), resolve(Res.string.settings_music_lyrics_unison_description), resolve(Res.string.settings_music_section_lyrics)),
             PlaybackSearchRow("music-lyrics-amll", resolve(Res.string.settings_music_lyrics_amll), resolve(Res.string.settings_music_lyrics_amll_description), resolve(Res.string.settings_music_section_lyrics)),
@@ -2914,282 +2814,6 @@ private fun addContinueWatchingRows(
             row.fallbackTitle ?: section,
         )
     }
-}
-
-internal fun LazyListScope.settingsSearchRootContent(
-    query: String,
-    entries: List<SettingsSearchEntry>,
-    isTablet: Boolean,
-    showSearchField: Boolean,
-    animateSearchField: Boolean,
-    onQueryChange: (String) -> Unit,
-    onSearchFocusChange: (Boolean) -> Unit = {},
-    onTargetClick: (SettingsSearchTarget) -> Unit,
-) {
-    if (showSearchField || query.isNotBlank()) {
-        item(key = "settings-search-field") {
-            SettingsSearchRevealItem(animate = animateSearchField && !isDesktop) {
-                SettingsSearchField(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    onFocusChange = onSearchFocusChange,
-                )
-            }
-        }
-    }
-
-    settingsSearchResultsContent(
-        query = query,
-        entries = entries,
-        isTablet = isTablet,
-        onTargetClick = onTargetClick,
-    )
-}
-
-/**
- * Renders just the search results list (no search field). Extracted from
- * [settingsSearchRootContent] so the wide desktop content column can show results on any settings
- * page — not only Root — while the search field itself lives in the top bar.
- */
-internal fun LazyListScope.settingsSearchResultsContent(
-    query: String,
-    entries: List<SettingsSearchEntry>,
-    isTablet: Boolean,
-    onTargetClick: (SettingsSearchTarget) -> Unit,
-) {
-    if (query.isBlank()) return
-
-    val results = settingsSearchResults(
-        query = query,
-        entries = entries,
-    )
-
-    item(key = "settings-search-results") {
-        if (results.isEmpty()) {
-            SettingsSearchEmptyState(isTablet = isTablet)
-        } else {
-            SettingsSection(
-                title = stringResource(Res.string.settings_search_results_section),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
-                    results.forEachIndexed { index, entry ->
-                        if (index > 0) {
-                            SettingsGroupDivider(isTablet = isTablet)
-                        }
-                        SettingsNavigationRow(
-                            title = entry.title,
-                            description = entry.resultDescription(),
-                            icon = entry.icon,
-                            isTablet = isTablet,
-                            onClick = {
-                                SettingsScrollAnchor.highlightTitle(entry.title)
-                                onTargetClick(entry.target)
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsSearchRevealItem(
-    animate: Boolean,
-    content: @Composable () -> Unit,
-) {
-    if (!animate) {
-        content()
-        return
-    }
-
-    val visibleState = remember {
-        MutableTransitionState(false).apply {
-            targetState = true
-        }
-    }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = expandVertically(
-            animationSpec = tween(durationMillis = NuvioTokens.Motion.normalMillis),
-            expandFrom = Alignment.Top,
-        ) + fadeIn(
-            animationSpec = tween(durationMillis = NuvioTokens.Motion.fastMillis),
-        ) + slideInVertically(
-            animationSpec = tween(durationMillis = NuvioTokens.Motion.normalMillis),
-            initialOffsetY = { -it / 4 },
-        ),
-    ) {
-        content()
-    }
-}
-
-@Composable
-internal fun SettingsSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onFocusChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tokens = MaterialTheme.nuvio
-    val focused = remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
-    val fieldFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    // Searches as it is typed in, so a spoken "search" is only taken off the end.
-    com.nuvio.app.core.ui.VoiceSearchCommands(owner = "settings-search", text = query, onTextChange = onQueryChange)
-    BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(38.dp)
-            .focusRequester(fieldFocus)
-            .then(
-                if (LocalSettingsHomeStyle.current) {
-                    // fork:home-style frame - a square black field with a hairline, white when focused.
-                    Modifier
-                        .background(com.nuvio.app.core.ui.HomeStyle.Panel)
-                        .border(
-                            width = tokens.borders.thin,
-                            color = if (focused.value) com.nuvio.app.core.ui.HomeStyle.Ink else com.nuvio.app.core.ui.HomeStyle.Rule,
-                        )
-                } else {
-                    // The section cards' frosted glass, so the field belongs to the page under it.
-                    Modifier
-                        .ditheredBackground(SettingsSectionGlassFill, SettingsSectionGlassShape)
-                        .border(
-                            // A full pixel: a half-pixel stroke steps visibly round the corners at 100% scale.
-                            width = tokens.borders.thin,
-                            brush = if (focused.value) SolidColor(tokens.colors.borderFocus) else SettingsSectionGlassEdge,
-                            shape = SettingsSectionGlassShape,
-                        )
-                },
-            )
-            .trackTextInputFocus()
-            .onFocusChanged {
-                focused.value = it.isFocused
-                onFocusChange(it.isFocused)
-            }
-            // Escape closes the search the way it closes the content search: the query goes and the
-            // field lets go of focus. Both halves of the key are eaten so the screen's own Escape
-            // (back) doesn't fire on the same press.
-            .onPreviewKeyEvent { event ->
-                // Enter (a controller's A, the on-screen keyboard's Done) and Down leave the field for
-                // the results below. The field kept both, so a controller confirming a search had no way
-                // out of it but cursor mode (2026-11-23).
-                val leavesForResults = event.key == Key.Enter || event.key == Key.NumPadEnter ||
-                    event.key == Key.DirectionDown
-                if (leavesForResults && query.isNotBlank()) {
-                    if (event.type == KeyEventType.KeyDown) {
-                        focusManager.moveFocus(FocusDirection.Down) || focusManager.moveFocus(FocusDirection.Next)
-                    }
-                    return@onPreviewKeyEvent true
-                }
-                if (event.key != Key.Escape) return@onPreviewKeyEvent false
-                if (event.type == KeyEventType.KeyUp) {
-                    onQueryChange("")
-                    focusManager.clearFocus()
-                }
-                true
-            },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = tokens.colors.textPrimary),
-        cursorBrush = SolidColor(tokens.colors.accent),
-        decorationBox = { innerTextField ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(38.dp)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = tokens.colors.textMuted,
-                    modifier = Modifier.size(20.dp),
-                )
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (query.isBlank()) {
-                        Text(
-                            text = stringResource(Res.string.settings_search_placeholder),
-                            color = tokens.colors.textMuted,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    innerTextField()
-                }
-                if (query.isNotBlank()) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(Res.string.compose_search_clear),
-                        tint = tokens.colors.textMuted,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clickable { onQueryChange("") },
-                    )
-                }
-                com.nuvio.app.core.ui.VoiceSearchButton(
-                    owner = "settings-search",
-                    focusField = { fieldFocus.requestFocusLogged() },
-                    tint = tokens.colors.textMuted,
-                    size = 28.dp,
-                )
-            }
-        },
-    )
-}
-
-@Composable
-private fun SettingsSearchEmptyState(isTablet: Boolean) {
-    val tokens = MaterialTheme.nuvio
-    SettingsSection(
-        title = stringResource(Res.string.settings_search_results_section),
-        isTablet = isTablet,
-    ) {
-        SettingsGroup(isTablet = isTablet) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 18.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.settings_search_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = tokens.colors.textPrimary,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
-    }
-}
-
-private fun settingsSearchResults(
-    query: String,
-    entries: List<SettingsSearchEntry>,
-): List<SettingsSearchEntry> {
-    val terms = query
-        .trim()
-        .lowercase()
-        .split(Regex("\\s+"))
-        .filter { it.isNotBlank() }
-
-    if (terms.isEmpty()) return emptyList()
-
-    return entries.filter { entry ->
-        terms.all { term -> entry.searchableText.contains(term) }
-    }
-}
-
-private fun SettingsSearchEntry.resultDescription(): String {
-    return description.ifBlank { contextLabel }
 }
 
 /** A description whose last words count something ("Now marked dead: %1$d."), less the sentence doing so. */

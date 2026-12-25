@@ -42,10 +42,4 @@ class YouTubeMusicSearchTest {
         assertEquals(listOf(track), youTubeSingleAlbum(track).tracks)
     }
 
-    @Test
-    fun lengthLabel() {
-        assertEquals("3:33", youTubeLengthLabel(213))
-        assertEquals("1:02:05", youTubeLengthLabel(3725))
-        assertNull(youTubeLengthLabel(0))
-    }
 }

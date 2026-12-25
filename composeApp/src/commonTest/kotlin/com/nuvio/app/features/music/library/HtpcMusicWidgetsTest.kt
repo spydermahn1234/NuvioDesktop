@@ -57,18 +57,6 @@ class HtpcMusicWidgetsTest {
         assertTrue(similarInLibrary(c, listOf(a, b, c)).isEmpty())
     }
 
-    @Test
-    fun whereNextCacheKeepsOneLadderPerArtistAndDirectionIgnoringSpelling() {
-        val target = ArtistTarget(LadderCandidate(id = "a", name = "a", votes = emptyMap()), "shoegaze", listOf("shoegaze"))
-        val ready = ArtistLadderOutcome.Ready(target, Ladder("jazz", emptyList(), true), LadderMode.OutFrom, "jazz")
-        assertNull(WhereNextCache.get("cache-artist", "jazz"))
-        WhereNextCache.put("cache-artist", "jazz", ready)
-        assertSame(ready, WhereNextCache.get("cache-artist", "Jazz"))
-        assertNull(WhereNextCache.get("cache-artist", "soul"))
-        assertNull(WhereNextCache.get("cache-artist", null))
-        assertNull(WhereNextCache.get("other-artist", "jazz"))
-    }
-
     // endregion
 
     // region playRungsAsPlaylist
@@ -97,22 +85,6 @@ class HtpcMusicWidgetsTest {
         releases = mapOf("UC1" to listOf(summary("alb1")), "UC2" to listOf(summary("alb2")), "UC3" to emptyList()),
         albums = mapOf("alb1" to album("alb1"), "alb2" to album("alb2")),
     )
-
-    @Test
-    fun theLadderPlaysAsOnePlaylistInRungOrderSkippingRungsWithNothingToPlay() = runBlocking {
-        var played: List<MusicAlbum>? = null
-        val queued = playRungsAsPlaylist(catalog, listOf("Slowdive", "Lush", "Nobody", "Ride"), emptyList()) { played = it }
-        assertEquals(2, queued)
-        assertEquals(listOf("alb2", "alb1"), played?.map { it.browseId })
-    }
-
-    @Test
-    fun aLadderWithNothingPlayableStartsNothing() = runBlocking {
-        var called = false
-        val queued = playRungsAsPlaylist(catalog, listOf("Lush", "Nobody"), emptyList()) { called = true }
-        assertEquals(0, queued)
-        assertFalse(called)
-    }
 
     // endregion
 }

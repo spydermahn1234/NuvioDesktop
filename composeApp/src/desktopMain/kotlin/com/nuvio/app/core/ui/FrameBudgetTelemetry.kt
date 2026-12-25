@@ -445,10 +445,6 @@ internal actual fun Modifier.frameBudgetProbe(name: String): Modifier =
         FrameBudget.probeEnd(name, depth, start)
     }
 
-internal actual fun frameBudgetRecompose(name: String) {
-    if (FrameBenchMode.probesEnabled) FrameBudget.onRecompose(name)
-}
-
 internal actual fun frameBudgetProbesEnabled(): Boolean = FrameBenchMode.probesEnabled
 
 internal actual fun frameBudgetSetProbesEnabled(enabled: Boolean) =

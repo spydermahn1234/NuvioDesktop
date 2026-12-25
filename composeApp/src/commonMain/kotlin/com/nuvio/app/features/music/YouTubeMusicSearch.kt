@@ -36,15 +36,6 @@ internal fun youTubeSingleAlbum(track: MusicTrack): MusicAlbum = MusicAlbum(
 
 internal fun youTubeThumbnail(videoId: String): String = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
 
-/** "3:45", or "1:02:10" past the hour; null when YouTube gave no length (a live stream). */
-internal fun youTubeLengthLabel(seconds: Int): String? {
-    if (seconds <= 0) return null
-    val h = seconds / 3600
-    val m = (seconds % 3600) / 60
-    val s = (seconds % 60).toString().padStart(2, '0')
-    return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$s" else "$m:$s"
-}
-
 /**
  * Artist and song from a video's [title] and [channel]. "Artist - Song (Official Video)" splits on the dash, with the
  * upload's labels taken off the song; otherwise the whole title is the song and the channel the artist, without

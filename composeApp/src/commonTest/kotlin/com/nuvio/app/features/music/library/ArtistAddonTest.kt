@@ -74,13 +74,6 @@ class ArtistAddonTest {
     }
 
     @Test
-    fun theTimelineKeepsAddonReleasesUnderPlayableOnly() {
-        assertEquals(setOf("yt", "gap"), timelineEntries(groups(), playableOnly = true, addonKeys = setOf("gap")).map { it.primary.key }.toSet())
-        assertEquals(setOf("yt"), timelineEntries(groups(), playableOnly = true).map { it.primary.key }.toSet())
-        assertEquals(3, timelineEntries(groups(), playableOnly = false, addonKeys = setOf("gap")).size)
-    }
-
-    @Test
     fun asksOnlyAboutAlbumsAndEPsYouTubeMusicLacksNewestFirst() {
         val releases = listOf(
             release("old", "Old Album", year = "2001"),
@@ -120,14 +113,6 @@ class ArtistAddonTest {
             listOf(release("a", "Same Album", yt = "MPREb_1", tracks = 7), release("b", "Same Album", yt = "MPREb_2", tracks = 11)),
         )
         assertEquals(1, asked.size)
-    }
-
-    @Test
-    fun aYouTubeCardGetsTheLosslessPillButIsStillNotCountedAsOnTheAddon() {
-        val yt = groups().single { it.primary.key == "yt" }
-        assertTrue(yt.hasLossless(setOf("yt")))
-        assertFalse(yt.hasLossless(setOf("gap")))
-        assertFalse(yt.onAddon(setOf("yt")))
     }
 
     @Test

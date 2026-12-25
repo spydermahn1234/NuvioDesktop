@@ -16,9 +16,6 @@ import kotlinx.coroutines.sync.withLock
 /** Songs listed under Best songs. */
 internal const val ESSENTIAL_SONG_COUNT = 6
 
-/** Albums listed under Best albums. */
-internal const val ESSENTIAL_ALBUM_COUNT = 4
-
 /**
  * A title reduced to what stays the same between editions: lower case, bracketed parts ("(feat. X)", "[Remastered]") and
  * a trailing " - Radio Edit" dropped, only letters and digits kept. A title that is all brackets keeps its letters.
@@ -89,17 +86,11 @@ private const val MIN_BAR = 0.08f
 internal fun singleKeys(releases: List<LibraryRelease>): Set<String> =
     releases.filter { it.kind == ReleaseKind.Single }.map { songKey(it.title) }.filter { it.isNotEmpty() }.toSet()
 
-/** A best song with the release it lives on, when the library has that release (so the row can open it). */
-internal data class EssentialSong(val title: String, val albumTitle: String, val release: LibraryRelease?)
-
 /** The release of [song]: Deezer's own album when YouTube Music can play it, else a playable one with the same title. */
 internal fun releaseForSong(song: DeezerTopSong, releases: List<LibraryRelease>): LibraryRelease? =
     releases.firstOrNull { it.deezerId == song.albumId && it.ytBrowseId != null }
         ?: releases.firstOrNull { it.ytBrowseId != null && song.albumTitle.isNotBlank() && songKey(it.title) == songKey(song.albumTitle) }
         ?: releases.firstOrNull { it.deezerId == song.albumId }
-
-internal fun essentialSongs(top: List<DeezerTopSong>, releases: List<LibraryRelease>, limit: Int = ESSENTIAL_SONG_COUNT): List<EssentialSong> =
-    bestSongs(top, limit).map { EssentialSong(it.title, it.albumTitle, releaseForSong(it, releases)) }
 
 /**
  * The prompt that asks the AI where a newcomer should start. It is given only the artist's albums (best first) and songs,

@@ -195,12 +195,6 @@ internal fun artistFactRows(artist: LibraryArtist): List<Pair<String, String>> {
     )
 }
 
-/** The release the centre header shows beside the name: the top album, else the newest album or EP with a cover. */
-internal fun stageHeaderRelease(artist: LibraryArtist): LibraryRelease? =
-    artistTopReleases(artist, limit = 1).firstOrNull()
-        ?: artist.releases.filter { (it.kind == ReleaseKind.Album || it.kind == ReleaseKind.EP) && it.art.cover != null }
-            .maxByOrNull { it.releaseDate ?: it.year ?: "" }
-
 /**
  * Whether Wikipedia's page summary found by the artist's name is about a musician, not a namesake (a place, a word): it
  * must speak of music in some way. Used only when the library has no biography of its own.

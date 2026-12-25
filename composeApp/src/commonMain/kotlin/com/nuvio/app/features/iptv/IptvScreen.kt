@@ -1,7 +1,5 @@
 package com.nuvio.app.features.iptv
 
-import com.nuvio.app.core.ui.keyLayer
-import com.nuvio.app.features.settings.panelBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -21,7 +19,6 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import com.nuvio.app.core.ui.NuvioToastController
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,7 +34,6 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.delay
 import nuvio.composeapp.generated.resources.Res

@@ -1,14 +1,8 @@
 package com.nuvio.app.core.ui
 
-import androidx.compose.runtime.collectAsState
-
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 
 // fork:home-style menus - menus, dialogs and messages in the home screen's look (mockup "Nuvio
@@ -57,23 +51,13 @@ internal fun FanartPlainContent(content: @androidx.compose.runtime.Composable ()
     }
 }
 
-/** The white line along the top of a home-style panel. */
-fun Modifier.homeTopLine(): Modifier = drawWithContent {
-    drawContent()
-    drawRect(Color.White, size = Size(size.width, 2.dp.toPx()))
-}
-
 /**
  * Inside a home-style dialog: the accent becomes white, so Material buttons, switches and text buttons
  * in the dialog draw white (a filled button white with black text) as the home screen does, and button
  * labels get a little letter spacing. The app's accent tokens are white there too.
  */
 @Composable
-fun HomeDialogTheme(enabled: Boolean = true, content: @Composable () -> Unit) {
-    if (!enabled) {
-        content()
-        return
-    }
+fun HomeDialogTheme(content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     // The app's own tokens too, so custom controls that paint the accent directly (NuvioPrimaryButton,
@@ -110,37 +94,3 @@ fun HomeDialogTheme(enabled: Boolean = true, content: @Composable () -> Unit) {
     )
     }
 }
-
-/**
- * fork:home-style - the Home look everywhere switch (Settings > Home screen, beside Shelf home). True: the source
- * picker, menus, dialogs and messages are drawn in the home look. On by default.
- */
-@androidx.compose.runtime.Composable
-fun homeLookOn(): Boolean {
-    androidx.compose.runtime.remember { com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.ensureLoaded() }
-    val settings = com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
-        .collectAsState()
-    return settings.value.homeLook
-}
-
-/** True where a screen restyled after the Shelf home (Library, Search, Settings, What to watch) shows its new look: the Shelf home is on and so is Home look everywhere. */
-@androidx.compose.runtime.Composable
-fun homeLookScreensOn(): Boolean {
-    androidx.compose.runtime.remember { com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.ensureLoaded() }
-    val settings = com.nuvio.app.features.home.shelves.ShelfHomeSettingsRepository.state
-        .collectAsState()
-    return settings.value.enabled && settings.value.homeLook
-}
-
-/**
- * A shade from clear to [maxAlpha] black, for words over a picture, blended properly (Nick, Dec 17: no gradients
- * that band). Pure black only, on an eased cosine curve in many small steps between [from] and the end, so the ramp
- * has no visible start, end or steps. Use only where a picture really needs a shade behind words.
- */
-fun homeShadeStops(maxAlpha: Float, from: Float = 0f, steps: Int = 24): Array<Pair<Float, androidx.compose.ui.graphics.Color>> =
-    Array(steps + 1) { i ->
-        val t = i / steps.toFloat()
-        val eased = (1f - kotlin.math.cos(kotlin.math.PI.toFloat() * t)) / 2f
-        (from + (1f - from) * t) to androidx.compose.ui.graphics.Color.Black.copy(alpha = maxAlpha * eased)
-    }
-

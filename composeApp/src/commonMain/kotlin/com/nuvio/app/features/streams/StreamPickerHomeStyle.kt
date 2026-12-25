@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.i18n.localizedByteUnit
-import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.debrid.DebridStreamAudioChannel
 import com.nuvio.app.features.debrid.DebridStreamAudioTag
@@ -51,9 +49,6 @@ import com.nuvio.app.features.debrid.DebridStreamEncode
 import com.nuvio.app.features.debrid.DebridStreamQuality
 import com.nuvio.app.features.debrid.DebridStreamResolution
 import com.nuvio.app.features.debrid.DebridStreamVisualTag
-import com.nuvio.app.features.home.shelves.ShelfClock
-import com.nuvio.app.features.tonight.TonightClock
-import com.nuvio.app.features.tonight.clockLabel
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -274,42 +269,6 @@ private fun Caps(
     )
 }
 
-/**
- * fork:home-style frame - the shared header of every home-look screen: crumbs and clock, the title in large heavy
- * type (text, not the logo, so it reads like every other screen), and one line of spaced capitals with the episode,
- * how many sources there are, the resume point and what is still searching.
- */
-@Composable
-internal fun HomePickerHeader(
-    title: String,
-    crumb: String?,
-    episodeLine: String?,
-    sourceCount: Int,
-    stillSearching: List<String>,
-    resumePositionMs: Long?,
-    resumeProgressFraction: Float?,
-    modifier: Modifier = Modifier,
-) {
-    val nowMinute = com.nuvio.app.core.ui.rememberHomeNowMinute()
-    val facts = HomePickerRules.facts(resumePositionMs, resumeProgressFraction, nowMinute) { clockLabel(it) }
-    val line = listOfNotNull(
-        episodeLine?.takeIf { it.isNotBlank() },
-        when {
-            sourceCount == 1 -> "1 source"
-            sourceCount > 1 -> "$sourceCount sources"
-            else -> null
-        },
-        facts.takeIf { it.isNotEmpty() },
-        stillSearching.takeIf { it.isNotEmpty() }?.let { "Still searching " + it.joinToString(", ") },
-    ).joinToString(" · ")
-    com.nuvio.app.core.ui.HomeFrameHeader(
-        crumbs = listOfNotNull(crumb?.takeIf { it.isNotBlank() }, "Sources"),
-        title = title,
-        line = line,
-        modifier = modifier,
-    )
-}
-
 /** An addon tab or the sort control: plain capitals, underlined when selected. */
 @Composable
 internal fun HomePickerTab(
@@ -345,21 +304,6 @@ internal fun HomePickerTab(
                 ),
         )
     }
-}
-
-/**
- * The refresh and close buttons: words, like everything else on the screen (no icons), underlined when the keyboard
- * is on them, as the tabs are. The icon is kept in the signature for the classic panel's caller.
- */
-@Suppress("UNUSED_PARAMETER")
-@Composable
-internal fun HomePickerIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    focused: Boolean,
-) {
-    HomePickerTab(label = HomePickerRules.buttonWord(contentDescription), selected = false, onClick = onClick, focused = focused)
 }
 
 /** One source: what it is, its details, its size against the largest, and whether it is ready. */
@@ -478,24 +422,4 @@ internal fun HomeStreamRow(
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(HomePickerInk.Rule.copy(alpha = 0.08f)))
     }
-}
-
-/** The keys, in the shared hint line at the foot, as on every home-look screen. */
-@Composable
-internal fun HomePickerKeyHints(modifier: Modifier = Modifier) {
-    com.nuvio.app.core.ui.HomeHintLine(
-        hints = listOf("OK Play", "Hold OK More", "◀ ▶ Addons", "▲ Sort, refresh, close", "Back Close"),
-        modifier = modifier.padding(top = com.nuvio.app.core.ui.HomeFrame.AboveHints),
-    )
-}
-
-/** A Ready now / Needs downloading heading in the list. */
-@Composable
-internal fun HomePickerSectionHeading(text: String, first: Boolean) {
-    Caps(
-        text = text.uppercase(),
-        color = HomePickerInk.Dim,
-        size = 13.sp,
-        modifier = Modifier.padding(top = if (first) 4.dp else 32.dp, bottom = 10.dp),
-    )
 }

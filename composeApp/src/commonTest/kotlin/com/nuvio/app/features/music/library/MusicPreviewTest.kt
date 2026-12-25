@@ -4,7 +4,6 @@ import com.nuvio.app.features.music.MusicAlbum
 import com.nuvio.app.features.music.MusicArtistRef
 import com.nuvio.app.features.music.MusicTrack
 import com.nuvio.app.features.music.identity.playingArtist
-import com.nuvio.app.features.music.identity.viewedArtist
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -43,17 +42,6 @@ class MusicPreviewTest {
         val state = MusicLibraryState(preview = mapOf("UC1" to previewed))
         assertEquals("UC1", state.artistOfAlbum("MPREb_1")?.id)
         assertNull(state.artistOfAlbum("MPREb_404"))
-    }
-
-    @Test
-    fun theAccentFollowsAPreviewedArtistLikeASavedOne() {
-        val state = MusicLibraryState(preview = mapOf("UC1" to artist("UC1", name = "Hozier", releases = listOf(release("r", "MPREb_1")))))
-        assertEquals("UC1", viewedArtist(state, "UC1", null)?.id)
-        assertEquals("UC1", viewedArtist(state, null, "MPREb_1")?.id)
-        val track = MusicTrack("v", "t", listOf(MusicArtistRef("Hozier", "UC1")), 100, 1, true)
-        assertEquals("UC1", playingArtist(track, null, state)?.id)
-        val album = MusicAlbum("MPREb_1", "A", listOf(MusicArtistRef("hozier")), null, null, null, emptyList(), null)
-        assertEquals("UC1", playingArtist(null, album, state)?.id)
     }
 
     @Test

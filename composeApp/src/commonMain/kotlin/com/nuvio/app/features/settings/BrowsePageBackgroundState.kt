@@ -1,13 +1,6 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import com.nuvio.app.core.ui.browsePageBackground
-import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.home.HomeDisplayMode
 
 /**
@@ -27,14 +20,3 @@ internal fun parseBrowsePageBackgroundHomeStyles(stored: String?): Set<HomeDispl
 
 internal fun formatBrowsePageBackgroundHomeStyles(styles: Set<HomeDisplayMode>): String =
     HomeDisplayMode.entries.filter { it in styles }.joinToString(",") { it.name }
-
-/**
- * The background of the app's other full-screen panels (Settings, Live TV, Music, the calendar, the
- * YouTube tab): the style picked under Settings > Layout > Page background, as chosen. Ambient
- * background and the Home style only concern Home's pages, so they never change what these draw.
- */
-@Composable
-internal fun Modifier.panelBackground(): Modifier {
-    val mode by remember { ThemeSettingsRepository.browsePageBackgroundMode }.collectAsState()
-    return browsePageBackground(mode, MaterialTheme.nuvio.colors)
-}

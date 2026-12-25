@@ -76,32 +76,4 @@ class ShelfModelTest {
         assertEquals(1, row.totalReleases)
     }
 
-    @Test
-    fun yearAgoPicksTheNearestPlayableReleaseOfLastYear() {
-        val hozier = artist(
-            "hozier",
-            r("rbm", ReleaseKind.Single, "2025", "2025-10-24", 1, yt = "MPREb_a"),
-            r("older", year = "2024", date = "2024-10-25", yt = "MPREb_b"),
-        )
-        val other = artist("other", r("far", year = "2025", date = "2025-09-01", yt = "MPREb_c"))
-        val pick = pickYearAgo(listOf(other, hozier), 2026, 10, 25)
-        assertEquals("rbm", pick?.release?.key)
-        assertEquals("hozier", pick?.artist?.id)
-    }
-
-    @Test
-    fun yearAgoPrefersPlayableOverCloser() {
-        val a = artist(
-            "a",
-            r("near", ReleaseKind.Single, "2025", "2025-10-25", 1, yt = null),
-            r("playable", ReleaseKind.Single, "2025", "2025-10-23", 1, yt = "MPREb_p"),
-        )
-        assertEquals("playable", pickYearAgo(listOf(a), 2026, 10, 25)?.release?.key)
-    }
-
-    @Test
-    fun yearAgoIgnoresYearOnlyDatesAndOutOfWindow() {
-        val a = artist("a", r("yearOnly", year = "2025"), r("late", year = "2025", date = "2025-11-20"))
-        assertNull(pickYearAgo(listOf(a), 2026, 10, 25))
-    }
 }

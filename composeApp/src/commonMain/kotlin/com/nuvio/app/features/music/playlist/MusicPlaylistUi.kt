@@ -1,7 +1,6 @@
 package com.nuvio.app.features.music.playlist
 
 import com.nuvio.app.core.ui.requestFocusLogged
-import com.nuvio.app.core.ui.collectIsKeyboardFocusedAsState
 import com.nuvio.app.features.music.library.musicKeyFocusRing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,23 +11,17 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -90,73 +83,6 @@ internal fun PlaylistCover(covers: List<String>, size: Dp, modifier: Modifier = 
                 }
             }
         }
-    }
-}
-
-/** The Library's Playlists view: a tile to make one, a tile to import one, then the playlists, newest first. */
-@Composable
-internal fun PlaylistsView(onOpenPlaylist: (String) -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.nuvio.colors
-    val playlists by MusicPlaylistRepository.playlists.collectAsStateWithLifecycle()
-    var importing by remember { mutableStateOf(false) }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(PLAYLIST_TILE),
-        modifier = modifier,
-        contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        item(key = "new") {
-            ActionTile(Icons.Rounded.Add, "New playlist", "Add songs from any album") {
-                onOpenPlaylist(MusicPlaylistRepository.create().id)
-            }
-        }
-        item(key = "import") {
-            ActionTile(Icons.Rounded.Download, "Import", "From YouTube Music, Spotify, Apple Music or a list") { importing = true }
-        }
-        items(playlists, key = { it.id }) { playlist ->
-            val source = remember { MutableInteractionSource() }
-            val hovered by source.collectIsHoveredAsState()
-            val focused by source.collectIsKeyboardFocusedAsState()
-            Column(
-                Modifier
-                    .musicGlass(RoundedCornerShape(16.dp), raised = hovered || focused, keyFocused = focused)
-                    .hoverable(source)
-                    .clickable(interactionSource = source, indication = null) { onOpenPlaylist(playlist.id) }
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // As wide as the cell, like the New playlist and Import tiles beside it.
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) { PlaylistCover(playlist.covers, maxWidth) }
-                Text(playlist.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(playlistSummary(playlist), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1)
-            }
-        }
-    }
-    if (importing) ImportPlaylistDialog(onDismiss = { importing = false }, onOpen = { importing = false; onOpenPlaylist(it) })
-}
-
-private val PLAYLIST_TILE = 220.dp
-
-@Composable
-private fun ActionTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String, onClick: () -> Unit) {
-    val colors = MaterialTheme.nuvio.colors
-    val source = remember { MutableInteractionSource() }
-    val hovered by source.collectIsHoveredAsState()
-    val focused by source.collectIsKeyboardFocusedAsState()
-    Column(
-        Modifier
-            .musicGlass(RoundedCornerShape(16.dp), raised = hovered || focused, keyFocused = focused)
-            .hoverable(source)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(56.dp))
-        }
-        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, maxLines = 1)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

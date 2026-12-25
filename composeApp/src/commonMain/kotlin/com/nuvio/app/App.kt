@@ -2,30 +2,20 @@ package com.nuvio.app
 
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.drawBehind
-import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.core.ui.arrowKeyFocusNavigation
 import com.nuvio.app.core.ui.navigationKey
 import androidx.compose.ui.draw.clip
 import com.nuvio.app.core.ui.NuvioGlass
-import com.nuvio.app.core.ui.accentFill
 import com.nuvio.app.features.settings.settingsGlassGlyph
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.ui.graphics.graphicsLayer
-import com.nuvio.app.core.ui.smoothBorder
 import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.runtime.key
 import com.nuvio.app.core.perf.PerfTelemetry
 import com.nuvio.app.features.settings.perfSettingsPage
-import com.nuvio.app.features.streams.StreamsPresentation
-import com.nuvio.app.features.streams.StreamPickerPlacement
 import com.nuvio.app.features.streams.StreamPickerFrame
 import com.nuvio.app.features.streams.StreamPickerRequest
 import com.nuvio.app.features.streams.StreamPickerController
-import com.nuvio.app.core.ui.homeTopLine
-import com.nuvio.app.features.streams.StreamPickerDock
 import co.touchlab.kermit.Logger
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -40,12 +30,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.offset
@@ -53,11 +40,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.MusicNote // fork:music
 import androidx.compose.material.icons.rounded.SmartDisplay // fork:youtube-mode
 import androidx.compose.material3.IconButton
@@ -79,12 +64,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -92,8 +73,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.foundation.BorderStroke
@@ -106,7 +85,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
@@ -120,13 +98,11 @@ import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import com.nuvio.app.features.music.MusicRootHosts
-import com.nuvio.app.features.music.isMusicFullBleedPage
 import com.nuvio.app.features.music.musicRoutes
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -140,7 +116,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
@@ -178,7 +153,6 @@ import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.ui.KeptAliveLayer
 import com.nuvio.app.core.ui.rememberChildLifecycleOwner
-import com.nuvio.app.core.ui.NuvioNavigationBar
 import com.nuvio.app.core.ui.NuvioContinueWatchingActionSheet
 import com.nuvio.app.core.ui.NuvioPosterActionSheet
 import com.nuvio.app.core.ui.PosterZoomAnchor
@@ -263,10 +237,7 @@ import com.nuvio.app.features.home.components.HomeHeroTrailerGate
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.library.LibraryItem
-import com.nuvio.app.features.library.LibraryNavigationContextMenu
 import com.nuvio.app.features.library.LibraryQuickAccess
-import com.nuvio.app.features.library.LibraryQuickAccessMenuPanel
-import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.librarypvr.ReleaseYearResolver
 import com.nuvio.app.features.library.LibrarySection
@@ -322,31 +293,18 @@ import com.nuvio.app.features.player.OriginalLanguageCache
 import com.nuvio.app.features.player.sanitizePlaybackHeaders
 import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.player.skip.SkipDbDumpRepository
-import com.nuvio.app.features.profiles.ActiveProfileMiniAvatar
-import com.nuvio.app.features.profiles.AvatarCatalogItem
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileEditScreen
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.ProfileSwitcherTab
-import com.nuvio.app.features.profiles.SidebarProfileSwitcherStack
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
-import com.nuvio.app.features.search.SearchRepository
 import com.nuvio.app.features.settings.ApiKeysOnboardingHost
 import com.nuvio.app.features.setup.FirstRunWizardController
 import com.nuvio.app.features.setup.FirstRunWizardHost
 import com.nuvio.app.features.setup.FirstRunWizardPanel
 import com.nuvio.app.features.settings.SettingsScreen
-import com.nuvio.app.features.settings.HomescreenSettingsScreen
-import com.nuvio.app.features.settings.MetaScreenSettingsScreen
-import com.nuvio.app.features.settings.ContinueWatchingSettingsScreen
-import com.nuvio.app.features.settings.AddonsSettingsScreen
-import com.nuvio.app.features.settings.PluginsSettingsScreen
-import com.nuvio.app.features.settings.AccountSettingsScreen
-import com.nuvio.app.features.settings.SupportersContributorsSettingsScreen
-import com.nuvio.app.features.settings.LicensesAttributionsSettingsScreen
-import com.nuvio.app.features.settings.DesktopNavigationLayout
 import com.nuvio.app.features.settings.SettingsSearchIndex
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.collection.CollectionEditorScreen
@@ -450,16 +408,8 @@ import kotlinx.serialization.Serializable
 import nuvio.composeapp.generated.resources.*
 import nuvio.composeapp.generated.resources.compose_catalog_subtitle_library
 import nuvio.composeapp.generated.resources.compose_catalog_subtitle_trakt_library
-import nuvio.composeapp.generated.resources.compose_nav_home
-import nuvio.composeapp.generated.resources.compose_nav_library
-import nuvio.composeapp.generated.resources.compose_nav_profile
-import nuvio.composeapp.generated.resources.compose_nav_search
-import nuvio.composeapp.generated.resources.sidebar_library
-import nuvio.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import com.nuvio.app.core.ui.trackTextInputFocus
 import com.nuvio.app.core.i18n.localizedString
 
 @Serializable
@@ -509,30 +459,6 @@ private data class PendingP2pStreamOpen(
     val forceInternal: Boolean,
     val isAutoPlay: Boolean,
 )
-
-@Serializable
-object HomescreenSettingsRoute
-
-@Serializable
-object MetaScreenSettingsRoute
-
-@Serializable
-object ContinueWatchingSettingsRoute
-
-@Serializable
-object AddonsSettingsRoute
-
-@Serializable
-object PluginsSettingsRoute
-
-@Serializable
-object AccountSettingsRoute
-
-@Serializable
-object SupportersContributorsSettingsRoute
-
-@Serializable
-object LicensesAttributionsSettingsRoute
 
 @Serializable
 object CalendarRoute
@@ -680,13 +606,6 @@ internal fun rootTabHistoryAfterNavigation(
 // The floating top bar pill and the picker panel that hangs off its bottom edge share one width
 // (topBarWidth, from navBarSlotWidth) or the panel's rounded top corners stop lining up with the bar.
 // Quadrants divide the bar by weight, so hiding an entry takes its slot away instead of stretching the rest.
-
-// The sidebar's nav glyphs sit alone in a wide rail rather than in a dense pill, so they carry
-// 15% more than the standard 20.dp icon step to stop them reading as undersized.
-private val DesktopSidebarIconSize = 23.dp
-private val DesktopSidebarCollapsedWidth = 76.dp
-private val DesktopSidebarExpandedContentWidth = 144.dp
-private val DesktopSidebarIconSlotSize = 36.dp
 
 private fun AppScreenTab.toNativeNavigationTab(): NativeNavigationTab = when (this) {
     AppScreenTab.Home -> NativeNavigationTab.Home
@@ -1544,7 +1463,6 @@ private fun MainAppContent(
         val coroutineScope = rememberCoroutineScope()
         var selectedTab by rememberSaveable { mutableStateOf(AppScreenTab.Home) }
         var rootTabBackStack by remember { mutableStateOf<List<AppScreenTab>>(emptyList()) }
-        var searchFocusRequestCount by remember { mutableStateOf(0) }
         var searchQuery by rememberSaveable { mutableStateOf("") }
         var submittedSearchQuery by rememberSaveable { mutableStateOf("") }
         var searchOverlayActive by rememberSaveable { mutableStateOf(false) }
@@ -1592,12 +1510,6 @@ private fun MainAppContent(
         var previousDestinationWasTabs by remember { mutableStateOf<Boolean?>(null) }
         LaunchedEffect(currentBackStackEntry) {
             val destinationIsTabs = currentBackStackEntry?.destination?.hasRoute<TabsRoute>() == true
-            // Back from a title to Search with nothing found: the line to type on, as when the tab is entered.
-            if (destinationIsTabs && previousDestinationWasTabs == false && selectedTab == AppScreenTab.Search &&
-                SearchRepository.uiState.value.sections.isEmpty()
-            ) {
-                searchFocusRequestCount++
-            }
             previousDestinationWasTabs = destinationIsTabs
         }
         var lastPlayerExitBackMark by remember { mutableStateOf<TimeMark?>(null) }
@@ -1705,9 +1617,6 @@ private fun MainAppContent(
         val liquidGlassNativeTabBarEnabled by remember {
             ThemeSettingsRepository.liquidGlassNativeTabBarEnabled
         }.collectAsStateWithLifecycle()
-        val desktopNavigationLayout by remember {
-            ThemeSettingsRepository.desktopNavigationLayout
-        }.collectAsStateWithLifecycle()
         val desktopTopBarAlwaysVisible by remember {
             ThemeSettingsRepository.desktopTopBarAlwaysVisible
         }.collectAsStateWithLifecycle()
@@ -1805,20 +1714,19 @@ private fun MainAppContent(
         if (tab == AppScreenTab.Discover && !discoverTabVisible) return
         if (tab == AppScreenTab.LiveTv && !liveTvTabVisible) return
         if (tab == AppScreenTab.YouTube && !youTubeTabVisible) return // fork:youtube-mode
-        // fork:music-home - with the music home on, Search on the Music tab goes to the home's own search line.
-        if (tab == AppScreenTab.Search && selectedTab == AppScreenTab.Music && com.nuvio.app.features.music.MusicTabState.homeOwnsSearch()) {
+        // Music's pages have their own Find.
+        if (tab == AppScreenTab.Search && selectedTab == AppScreenTab.Music) {
             com.nuvio.app.features.music.MusicTopBarSearch.requestFocus()
             return
         }
         // fork:fanart-look - its YouTube pages have their own Find.
-        if (tab == AppScreenTab.Search && selectedTab == AppScreenTab.YouTube && com.nuvio.app.features.home.fanart.isFanartLookOn()) {
+        if (tab == AppScreenTab.Search && selectedTab == AppScreenTab.YouTube) {
             com.nuvio.app.features.youtube.YouTubeTopBarSearch.requestFocus()
             return
         }
-        // fork:navbar-search - on Music, YouTube and Live TV, Search searches that tab: the bar's box opens over it.
-        if (tab == AppScreenTab.Search && barSearchScopeFor(selectedTab) != BarSearchScope.Media) {
+        // fork:navbar-search - on Live TV, Search finds a channel: a line to type on opens over it.
+        if (tab == AppScreenTab.Search && selectedTab == AppScreenTab.LiveTv) {
             searchOverlayActive = true
-            searchFocusRequestCount++
             return
         }
         if (tab != AppScreenTab.Search) {
@@ -1831,13 +1739,11 @@ private fun MainAppContent(
                 target = tab,
             )
             selectedTab = tab
-            if (tab == AppScreenTab.Search && focusSearchBox) searchFocusRequestCount++
             return
         }
 
         when (tab) {
-            AppScreenTab.Home, AppScreenTab.Library, AppScreenTab.Discover -> Unit
-            AppScreenTab.Search -> if (focusSearchBox) searchFocusRequestCount++
+            AppScreenTab.Home, AppScreenTab.Library, AppScreenTab.Discover, AppScreenTab.Search -> Unit
             AppScreenTab.LiveTv -> com.nuvio.app.features.iptv.IptvTopBarSearch.text = "" // fork:navbar-search
             AppScreenTab.Music -> com.nuvio.app.features.music.MusicTabState.query = "" // fork:navbar-search - back to the Library
             AppScreenTab.YouTube -> com.nuvio.app.features.youtube.YouTubeTopBarSearch.clear() // fork:navbar-search
@@ -1893,20 +1799,12 @@ private fun MainAppContent(
     }
 
     fun openSearchOverlay() {
-        // fork:fanart-look - its Search is a page with its own line.
-        if (com.nuvio.app.features.home.fanart.isFanartLookOn() && barSearchScopeFor(selectedTab) == BarSearchScope.Media) {
+        // Search is a page with its own line, but on Live TV.
+        if (selectedTab != AppScreenTab.LiveTv) {
             handleRootTabClick(AppScreenTab.Search)
             return
         }
         searchOverlayActive = true
-        searchFocusRequestCount++
-    }
-
-    fun dismissSearchOverlay() {
-        searchOverlayActive = false
-        if (selectedTab == AppScreenTab.Search) {
-            selectedTab = AppScreenTab.Home
-        }
     }
 
     // The collector below outlives compositions; the click handler it calls must be the current
@@ -2026,12 +1924,10 @@ private fun MainAppContent(
                     com.nuvio.app.features.voice.VoiceSearchScope.YouTube -> {
                         openTab(AppScreenTab.YouTube)
                         searchOverlayActive = true
-                        searchFocusRequestCount++
                     }
                     com.nuvio.app.features.voice.VoiceSearchScope.Music -> {
                         openTab(AppScreenTab.Music)
                         searchOverlayActive = true
-                        searchFocusRequestCount++
                     }
                     else -> {
                         showTabs()
@@ -2126,25 +2022,23 @@ private fun MainAppContent(
             if (navController.currentDestination?.hasRoute<PlayerRoute>() == true) return@collect
             // fork:music-home - with the music home on, the search key on the Music tab goes to the home's own search line.
             if (action == AppShortcutAction.OpenSearch && selectedTab == AppScreenTab.Music &&
-                navController.currentDestination?.hasRoute<TabsRoute>() == true &&
-                com.nuvio.app.features.music.MusicTabState.homeOwnsSearch()
+                navController.currentDestination?.hasRoute<TabsRoute>() == true
             ) {
                 com.nuvio.app.features.music.MusicTopBarSearch.requestFocus()
                 return@collect
             }
             // fork:fanart-look - its YouTube pages have their own Find.
             if (action == AppShortcutAction.OpenSearch && selectedTab == AppScreenTab.YouTube &&
-                navController.currentDestination?.hasRoute<TabsRoute>() == true && com.nuvio.app.features.home.fanart.isFanartLookOn()
+                navController.currentDestination?.hasRoute<TabsRoute>() == true
             ) {
                 com.nuvio.app.features.youtube.YouTubeTopBarSearch.requestFocus()
                 return@collect
             }
-            // fork:navbar-search - on Music, YouTube and Live TV the search key opens the bar's box, which searches the tab.
-            if (action == AppShortcutAction.OpenSearch && barSearchScopeFor(selectedTab) != BarSearchScope.Media &&
+            // fork:navbar-search - on Live TV the search key opens the line that finds a channel.
+            if (action == AppShortcutAction.OpenSearch && selectedTab == AppScreenTab.LiveTv &&
                 navController.currentDestination?.hasRoute<TabsRoute>() == true
             ) {
                 searchOverlayActive = true
-                searchFocusRequestCount++
                 return@collect
             }
             when (action) {
@@ -2225,9 +2119,6 @@ private fun MainAppContent(
 
     LaunchedEffect(selectedTab) {
         NativeTabBridge.publishSelectedTab(selectedTab.toNativeNavigationTab())
-        if (selectedTab != AppScreenTab.Search) {
-            searchFocusRequestCount = 0
-        }
     }
 
     // Pause/reset the TV hero-trailer dwell timer whenever no home-style screen is the
@@ -3618,9 +3509,6 @@ private fun MainAppContent(
             // fork:music - a film on screen pauses the music player and takes its bar away.
             // fork:pip-browse - and so does the film in its corner box over the app.
             val musicPlayerHidden = currentBackStackEntry?.destination?.hasRoute<PlayerRoute>() == true || browsePipActive
-            val musicBarInset = com.nuvio.app.features.music.rememberMusicBarInset(musicPlayerHidden)
-            // The album and artist pages paint under the bar themselves, so the shell must not pad them.
-            val musicPageTakesInset = currentBackStackEntry?.destination?.isMusicFullBleedPage() == true
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -3642,10 +3530,6 @@ private fun MainAppContent(
                     },
                 ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                CompositionLocalProvider(
-                    com.nuvio.app.features.music.LocalMusicBarInset provides
-                        (if (musicPageTakesInset) musicBarInset else 0.dp), // fork:music
-                ) {
                 NavHost(
                     navController = navController,
                     startDestination = TabsRoute,
@@ -3662,7 +3546,6 @@ private fun MainAppContent(
                     popExitTransition = { if (isIos) fadeOut(animationSpec = tween(700)) else ExitTransition.None },
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = if (musicPageTakesInset) 0.dp else musicBarInset) // fork:music
                         // Right-click on empty space in a pushed screen (anything with a back arrow)
                         // acts as Back — the same request the mouse Back button sends. Posters and
                         // every other right-click action consume the press first, so they win.
@@ -4247,79 +4130,7 @@ private fun MainAppContent(
                         },
                     )
                 }
-                composable<HomescreenSettingsRoute> {
-                    val onBack = rememberGuardedPopBackStack(
-                        navController = navController,
-                        backStackEntry = it,
-                    )
-                    HomescreenSettingsScreen(
-                        onBack = onBack,
-                    )
-                }
-                composable<MetaScreenSettingsRoute> { backStackEntry ->
-                    val onBack = rememberGuardedPopBackStack(
-                        navController = navController,
-                        backStackEntry = backStackEntry,
-                    )
-                    MetaScreenSettingsScreen(
-                        onBack = onBack,
-                    )
-                }
-                composable<ContinueWatchingSettingsRoute> { backStackEntry ->
-                    val onBack = rememberGuardedPopBackStack(
-                        navController = navController,
-                        backStackEntry = backStackEntry,
-                    )
-                    ContinueWatchingSettingsScreen(
-                        onBack = onBack,
-                    )
-                }
-                composable<AddonsSettingsRoute> { backStackEntry ->
-                    val onBack = rememberGuardedPopBackStack(
-                        navController = navController,
-                        backStackEntry = backStackEntry,
-                    )
-                    AddonsSettingsScreen(
-                        onBack = onBack,
-                    )
-                }
                 if (AppFeaturePolicy.pluginsEnabled) {
-                    composable<PluginsSettingsRoute> { backStackEntry ->
-                        val onBack = rememberGuardedPopBackStack(
-                            navController = navController,
-                            backStackEntry = backStackEntry,
-                        )
-                        PluginsSettingsScreen(
-                            onBack = onBack,
-                        )
-                    }
-                }
-                composable<AccountSettingsRoute> { backStackEntry ->
-                    val onBack = rememberGuardedPopBackStack(
-                        navController = navController,
-                        backStackEntry = backStackEntry,
-                    )
-                    AccountSettingsScreen(
-                        onBack = onBack,
-                    )
-                }
-                composable<SupportersContributorsSettingsRoute> { backStackEntry ->
-                    val onBack = rememberGuardedPopBackStack(
-                        navController = navController,
-                        backStackEntry = backStackEntry,
-                    )
-                    SupportersContributorsSettingsScreen(
-                        onBack = onBack,
-                    )
-                }
-                composable<LicensesAttributionsSettingsRoute> { backStackEntry ->
-                    val onBack = rememberGuardedPopBackStack(
-                        navController = navController,
-                        backStackEntry = backStackEntry,
-                    )
-                    LicensesAttributionsSettingsScreen(
-                        onBack = onBack,
-                    )
                 }
                 composable<CollectionEditorRoute> { backStackEntry ->
                     val route = backStackEntry.toRoute<CollectionEditorRoute>()
@@ -4355,7 +4166,6 @@ private fun MainAppContent(
                     )
                 }
                 }
-                } // fork:music - CompositionLocalProvider(LocalMusicBarInset)
                 // Home and the other tabs stay composed while a pushed screen covers them, so Back shows a
                 // frame that already exists instead of rebuilding Home (2026-10-19: every Details -> Home
                 // return hitched 80-150 ms, with the details page lingering until Home's first frame). Not
@@ -4377,22 +4187,9 @@ private fun MainAppContent(
                         lifecycleOwner = tabsEntry,
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val isTabletLayout = maxWidth >= 768.dp
+                        Box(modifier = Modifier.fillMaxSize()) {
                             val useNativeBottomTabs =
                                 liquidGlassNativeTabBarSupported && liquidGlassNativeTabBarEnabled && initialHomeReady
-                            val useDesktopSidebar =
-                                isTabletLayout &&
-                                    !useNativeBottomTabs &&
-                                    desktopNavigationLayout == DesktopNavigationLayout.Sidebar
-                            val showDesktopSidebar = useDesktopSidebar && selectedTab != AppScreenTab.Settings
-                            val useFloatingTopBar = isTabletLayout && !useNativeBottomTabs && !useDesktopSidebar
-                            val topChromePadding = if (useFloatingTopBar || selectedTab == AppScreenTab.Search) {
-                                val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                                max(statusBarPadding + 24.dp, 48.dp) + 64.dp
-                            } else {
-                                null
-                            }
                             val tabsRouteActive = currentBackStackEntry?.destination?.hasRoute<TabsRoute>() == true
                             val onProfileSelected: (NuvioProfile) -> Unit = { profile ->
                                 profileSwitchLoading = true
@@ -4418,44 +4215,6 @@ private fun MainAppContent(
                                     .alpha(if (initialHomeReady) 1f else 0f),
                                 containerColor = Color.Transparent,
                                 contentWindowInsets = WindowInsets(0),
-                                bottomBar = {
-                                    if (!isTabletLayout && !useNativeBottomTabs && selectedTab != AppScreenTab.Settings) {
-                                        NuvioNavigationBar {
-                                            NavItem(
-                                                selected = selectedTab == AppScreenTab.Home,
-                                                onClick = { handleRootTabClick(AppScreenTab.Home) },
-                                                icon = Icons.Filled.Home,
-                                                contentDescription = stringResource(Res.string.compose_nav_home),
-                                            )
-                                            NavItem(
-                                                selected = selectedTab == AppScreenTab.Search,
-                                                onClick = { handleRootTabClick(AppScreenTab.Search) },
-                                                icon = Res.drawable.sidebar_search,
-                                                contentDescription = stringResource(Res.string.compose_nav_search),
-                                            )
-                                            LibraryNavigationContextMenu(modifier = Modifier.width(64.dp)) { contextModifier ->
-                                                NavItem(
-                                                    selected = selectedTab == AppScreenTab.Library,
-                                                    onClick = { handleRootTabClick(AppScreenTab.Library) },
-                                                    icon = Res.drawable.sidebar_library,
-                                                    contentDescription = stringResource(Res.string.compose_nav_library),
-                                                    modifier = contextModifier,
-                                                )
-                                            }
-                                            NavItem(
-                                                selected = selectedTab == AppScreenTab.Settings,
-                                                onClick = { handleRootTabClick(AppScreenTab.Settings) },
-                                            ) {
-                                                ProfileSwitcherTab(
-                                                    selected = selectedTab == AppScreenTab.Settings,
-                                                    onClick = { handleRootTabClick(AppScreenTab.Settings) },
-                                                    onProfileSelected = onProfileSelected,
-                                                    onAddProfileRequested = onSwitchProfile,
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
                             ) { innerPadding ->
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     CompositionLocalProvider(
@@ -4464,10 +4223,8 @@ private fun MainAppContent(
                                         AppTabHost(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .padding(innerPadding)
-                                                .padding(start = if (showDesktopSidebar) DesktopSidebarCollapsedWidth else 0.dp),
+                                                .padding(innerPadding),
                                             selectedTab = selectedTab,
-                                            topChromePadding = topChromePadding,
                                             rootActionsEnabled = tabsRouteActive,
                                             onTonightPlay = { type, id -> // fork:tonight
                                                 navController.navigateIfResumed(DetailRoute(type = type, id = id, autoPlay = true))
@@ -4528,24 +4285,8 @@ private fun MainAppContent(
                                             onContinueWatchingSourceShortcut = onContinueWatchingSourceShortcut,
                                             onContinueWatchingLongPress = onContinueWatchingLongPress,
                                             onSwitchProfile = onSwitchProfile,
-                                            onHomescreenSettingsClick = { navController.navigate(HomescreenSettingsRoute) },
-                                            onMetaScreenSettingsClick = { navController.navigate(MetaScreenSettingsRoute) },
-                                            onContinueWatchingSettingsClick = { navController.navigate(ContinueWatchingSettingsRoute) },
                                             onOpenDownload = onOpenDownloadedItem,
                                             onOpenPartyMedia = ::openPartyMedia,
-                                            onAddonsSettingsClick = { navController.navigate(AddonsSettingsRoute) },
-                                            onPluginsSettingsClick = {
-                                                if (AppFeaturePolicy.pluginsEnabled) {
-                                                    navController.navigate(PluginsSettingsRoute)
-                                                }
-                                            },
-                                            onAccountSettingsClick = { navController.navigate(AccountSettingsRoute) },
-                                            onSupportersContributorsSettingsClick = {
-                                                navController.navigate(SupportersContributorsSettingsRoute)
-                                            },
-                                            onLicensesAttributionsSettingsClick = {
-                                                navController.navigate(LicensesAttributionsSettingsRoute)
-                                            },
                                             onCheckForUpdatesClick = if (AppFeaturePolicy.inAppUpdaterEnabled) {
                                                 {
                                                     appUpdaterController.checkForUpdates(
@@ -4593,35 +4334,12 @@ private fun MainAppContent(
                                         )
                                     }
 
-                                    if (showDesktopSidebar) {
-                                        DesktopHoverSidebar(
-                                            selectedTab = selectedTab,
-                                            onTabSelected = ::handleRootTabClick,
-                                            onProfileSelected = onProfileSelected,
-                                            onAddProfileRequested = onSwitchProfile,
-                                        )
-                                    }
-                                    val homeHeroPickerDocked by remember {
-                                        combine(
-                                            StreamPickerController.request,
-                                            StreamPickerController.dock,
-                                        ) { request, dock ->
-                                            request != null && dock?.ownerKey == StreamPickerDock.HOME
-                                        }.distinctUntilChanged()
-                                    }.collectAsStateWithLifecycle(initialValue = false)
-                                    if (
-                                        (useFloatingTopBar && selectedTab != AppScreenTab.Settings) ||
-                                        selectedTab == AppScreenTab.Search ||
-                                        searchOverlayActive
-                                    ) {
+                                    if ((!useNativeBottomTabs && selectedTab != AppScreenTab.Settings) || searchOverlayActive) {
                                         TabletFloatingTopBar(
                                             selectedTab = selectedTab,
                                             onTabSelected = ::handleRootTabClick,
                                             onProfileSelected = onProfileSelected,
                                             onAddProfileRequested = onSwitchProfile,
-                                            // TV mode docks the source picker into the home hero, right where
-                                            // the bar sits; the bar has nothing to offer there, pinned or not.
-                                            hidden = homeHeroPickerDocked && !searchOverlayActive,
                                             // Pinning the bar is a content-screen preference: Settings
                                             // draws its own chrome, so it keeps the fade regardless.
                                             dimUntilHovered = (
@@ -4639,52 +4357,12 @@ private fun MainAppContent(
                                                 ),
                                             searchOverlayActive = searchOverlayActive,
                                             onSearchOverlayOpen = { openSearchOverlay() },
-                                            // fork:navbar-search - on Music, YouTube and Live TV the box searches the tab:
-                                            // the text is that tab's own query, Enter runs it there and closes the box (the
-                                            // results stay), Escape or the X clears it and goes back to the tab's page.
-                                            searchScope = barSearchScopeFor(selectedTab),
+                                            // fork:navbar-search - Enter keeps what was found, Escape goes back to every channel.
                                             onSearchOverlayDismiss = {
-                                                when (barSearchScopeFor(selectedTab)) {
-                                                    BarSearchScope.Media -> dismissSearchOverlay()
-                                                    BarSearchScope.Music -> { com.nuvio.app.features.music.MusicTabState.query = ""; searchOverlayActive = false }
-                                                    BarSearchScope.YouTube -> { com.nuvio.app.features.youtube.YouTubeTopBarSearch.clear(); searchOverlayActive = false }
-                                                    BarSearchScope.LiveTv -> { com.nuvio.app.features.iptv.IptvTopBarSearch.text = ""; searchOverlayActive = false }
-                                                }
+                                                com.nuvio.app.features.iptv.IptvTopBarSearch.text = ""
+                                                searchOverlayActive = false
                                             },
-                                            searchQuery = when (barSearchScopeFor(selectedTab)) {
-                                                BarSearchScope.Media -> searchQuery
-                                                BarSearchScope.Music -> com.nuvio.app.features.music.MusicTabState.query
-                                                BarSearchScope.YouTube -> com.nuvio.app.features.youtube.YouTubeTopBarSearch.text
-                                                BarSearchScope.LiveTv -> com.nuvio.app.features.iptv.IptvTopBarSearch.text
-                                            },
-                                            onSearchQueryChange = { text ->
-                                                when (barSearchScopeFor(selectedTab)) {
-                                                    BarSearchScope.Media -> searchQuery = text
-                                                    BarSearchScope.Music -> com.nuvio.app.features.music.MusicTabState.query = text
-                                                    BarSearchScope.YouTube -> com.nuvio.app.features.youtube.YouTubeTopBarSearch.text = text
-                                                    BarSearchScope.LiveTv -> com.nuvio.app.features.iptv.IptvTopBarSearch.text = text
-                                                }
-                                            },
-                                            searchFocusRequestCount = searchFocusRequestCount,
-                                            onSearchSubmit = { q ->
-                                                when (barSearchScopeFor(selectedTab)) {
-                                                    BarSearchScope.Media -> submitSearch(q)
-                                                    BarSearchScope.Music -> {
-                                                        if (q.isNotBlank()) com.nuvio.app.features.music.library.MusicSearchHistory.record(q.trim())
-                                                        // fork:navbar-search - music searches on Enter, as the films and shows search does.
-                                                        com.nuvio.app.features.music.MusicTabState.search(q)
-                                                        com.nuvio.app.features.music.MusicTabState.focusResultsWhenReady = true
-                                                        searchOverlayActive = false
-                                                    }
-                                                    BarSearchScope.YouTube -> {
-                                                        com.nuvio.app.features.youtube.YouTubeTopBarSearch.text = q
-                                                        com.nuvio.app.features.youtube.YouTubeTopBarSearch.submit()
-                                                        searchOverlayActive = false
-                                                    }
-                                                    BarSearchScope.LiveTv -> { searchOverlayActive = false }
-                                                }
-                                            },
-                                            onNavigateToContent = {},
+                                            onSearchSubmit = { searchOverlayActive = false },
                                         )
                                     }
                                     val setupPanelOpen by remember {
@@ -4693,8 +4371,7 @@ private fun MainAppContent(
                                     if (
                                         setupPanelOpen &&
                                         selectedTab == AppScreenTab.Home &&
-                                        !searchOverlayActive &&
-                                        !homeHeroPickerDocked
+                                        !searchOverlayActive
                                     ) {
                                         // Top right: the emptiest area of Home in every display mode.
                                         // Level with the floating top bar's top edge: the bar is a
@@ -4704,7 +4381,7 @@ private fun MainAppContent(
                                                 .align(Alignment.TopEnd)
                                                 .padding(
                                                     top = WindowInsets.statusBars.asPaddingValues()
-                                                        .calculateTopPadding() + NavBarTopOffset,
+                                                        .calculateTopPadding() + 17.dp,
                                                     end = 20.dp,
                                                     bottom = 20.dp,
                                                 )
@@ -5243,9 +4920,6 @@ private fun MainAppContent(
 
             // The source picker. It used to be a route of its own; now it is drawn over whatever
             // opened it (see StreamPickerController), above the NavHost and below the toasts.
-            // fork:home-style: with Home look everywhere off, the picker docks and floats as it did before.
-            val streamPickerDock by StreamPickerController.dock.collectAsStateWithLifecycle()
-            val streamPickerHomeLook = com.nuvio.app.core.ui.homeLookOn()
             val streamPickerSession: @Composable (StreamPickerRequest) -> Unit = session@{ request ->
                 val launch = request.launch
                 val pauseDescription = launch.pauseDescription
@@ -5863,50 +5537,15 @@ private fun MainAppContent(
                 // this, that one frame drew it as the modal over the screen being navigated to.
                 val streamPickerEntry = currentBackStackEntry
                 val streamPickerHidden = streamPickerEntry?.id != request.ownerEntryId
-                // Which dock this request may use: its own details page, or the TV-mode home hero
-                // when it was opened from Home (continue watching). Anything else is the modal.
-                val streamPickerDockKey = when {
-                    streamPickerEntry?.id != request.ownerEntryId -> null
-                    streamPickerEntry?.destination?.hasRoute<DetailRoute>() == true ->
-                        StreamPickerDock.forMeta(launch.parentMetaId ?: launch.videoId)
-                    streamPickerEntry?.destination?.hasRoute<TabsRoute>() == true &&
-                        selectedTab == AppScreenTab.Home -> StreamPickerDock.HOME
-                    else -> null
-                }
-                // fork:picker home-style - the picker is always the full-window home-style screen,
-                // from Home, a details page or anywhere else (Nick, Dec 16). The Docked and Modal
-                // placements stay in StreamPickerFrame for upstream but are not used on this branch.
-                val streamPickerPlacement: StreamPickerPlacement = if (streamPickerHomeLook) {
-                    StreamPickerPlacement.Home
-                } else {
-                    streamPickerDock
-                        ?.takeIf { dock -> streamPickerDockKey != null && dock.ownerKey == streamPickerDockKey }
-                        ?.let { dock -> StreamPickerPlacement.Docked(dock.bounds) }
-                        ?: StreamPickerPlacement.Modal
-                }
-                // Where it was opened from, for the breadcrumb: "HOME / SOURCES", "DETAILS / SOURCES".
-                val streamPickerCrumb = when (streamPickerDockKey) {
-                    null -> null
-                    StreamPickerDock.HOME -> "HOME"
-                    else -> "DETAILS"
-                }
-
                 if (!hasResolvedVideoId) {
                     if (!streamPickerHidden) {
                         StreamPickerFrame(
-                            placement = streamPickerPlacement,
-                            onDismiss = { StreamPickerController.close() },
                             animateInKey = request.launchId,
                         ) {
-                            if (com.nuvio.app.features.home.fanart.fanartLookOn()) com.nuvio.app.features.streams.fanart.FanartSourceWait(
+                            com.nuvio.app.features.streams.fanart.FanartSourceWait(
                                 launch.title, stringResource(Res.string.streams_finding_source),
                                 com.nuvio.app.features.details.fanart.FanartDetailsRules.episodePicture(null, launch.background, launch.poster, started = false),
-                            ) else Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(color = MaterialTheme.nuvio.colors.accent)
-                            }
+                            )
                         }
                     }
                     return@session
@@ -6278,8 +5917,6 @@ private fun MainAppContent(
                         com.nuvio.app.features.streams.LocalSharedStream provides partySharedStream,
                     ) {
                     StreamPickerFrame(
-                        placement = streamPickerPlacement,
-                        onDismiss = streamsOnBack,
                         animateInKey = request.launchId,
                     ) {
                         StreamsScreen(
@@ -6335,33 +5972,6 @@ private fun MainAppContent(
                                 null
                             },
                             onBack = streamsOnBack,
-                            presentation = StreamsPresentation.Panel,
-                            // Docked, the panel fills the trailer area out to the window edges,
-                            // so its content needs more room from them than the modal card's.
-                            panelContentPadding = if (streamPickerPlacement is StreamPickerPlacement.Docked) {
-                                // Top lines the chip row up with the hero beside it: the logo on
-                                // the details page, the "Starring" header on the TV home hero.
-                                PaddingValues(
-                                    start = 28.dp,
-                                    top = if (streamPickerDockKey == StreamPickerDock.HOME) 18.dp else 70.dp,
-                                    end = 28.dp,
-                                    bottom = 12.dp,
-                                )
-                            } else if (streamPickerPlacement is StreamPickerPlacement.Home) {
-                                // The home screen's own margins, so the breadcrumb and clock sit where they did.
-                                PaddingValues(start = 96.dp, top = 52.dp, end = 96.dp, bottom = 40.dp)
-                            } else {
-                                PaddingValues(16.dp)
-                            },
-                            panelGlass = streamPickerPlacement is StreamPickerPlacement.Docked,
-                            panelHome = streamPickerPlacement is StreamPickerPlacement.Home,
-                            panelCrumb = streamPickerCrumb,
-                            // Two source cards side by side need ~600dp; a dock squeezed by a
-                            // small window falls back to one column (the toggle stays saved).
-                            panelTwoColumnsFit = (streamPickerPlacement as? StreamPickerPlacement.Docked)
-                                ?.let { with(LocalDensity.current) { it.bounds.width.toDp() } >= 600.dp }
-                                // The home style is one row per source, so no layout toggle.
-                                ?: (streamPickerPlacement !is StreamPickerPlacement.Home),
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -6387,30 +5997,11 @@ private fun MainAppContent(
                         )
                     }
                     // fork:fanart-look - one line over the picture instead of a wheel over the list.
-                    if (resolvingDebridStream && com.nuvio.app.features.home.fanart.fanartLookOn()) {
+                    if (resolvingDebridStream) {
                         com.nuvio.app.features.streams.fanart.FanartSourceWait(
                             launch.title, stringResource(Res.string.streams_finding_source),
                             com.nuvio.app.features.details.fanart.FanartDetailsRules.episodePicture(null, launch.background, launch.poster, started = false),
                         )
-                    } else if (resolvingDebridStream) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.nuvio.colors.overlayScrim.copy(alpha = MaterialTheme.nuvio.opacity.overlayHeavy)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(MaterialTheme.nuvio.spacing.cardPadding),
-                            ) {
-                                CircularProgressIndicator(color = MaterialTheme.nuvio.colors.playerControlsForeground)
-                                Text(
-                                    text = stringResource(Res.string.streams_finding_source),
-                                    color = MaterialTheme.nuvio.colors.playerControlsForeground.copy(alpha = MaterialTheme.nuvio.opacity.overlayHeavy),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -6636,14 +6227,6 @@ private fun NavBackStackEntry.toDiscordBrowsingActivity(
         destination.hasRoute<CalendarRoute>() -> browsingActivity(localizedString(Res.string.discord_presence_viewing_calendar))
         destination.hasRoute<CollectionEditorRoute>() -> browsingActivity(localizedString(Res.string.discord_presence_editing_collections))
         destination.hasRoute<FolderDetailRoute>() -> browsingActivity(localizedString(Res.string.discord_presence_viewing_a_collection))
-        destination.hasRoute<HomescreenSettingsRoute>() -> settingsBrowsingActivity(localizedString(Res.string.discord_presence_home_screen))
-        destination.hasRoute<MetaScreenSettingsRoute>() -> settingsBrowsingActivity(localizedString(Res.string.discord_presence_meta_screen))
-        destination.hasRoute<ContinueWatchingSettingsRoute>() -> settingsBrowsingActivity(localizedString(Res.string.discord_presence_continue_watching))
-        destination.hasRoute<AddonsSettingsRoute>() -> settingsBrowsingActivity(localizedString(Res.string.discord_presence_addons))
-        destination.hasRoute<PluginsSettingsRoute>() -> settingsBrowsingActivity(localizedString(Res.string.discord_presence_plugins))
-        destination.hasRoute<AccountSettingsRoute>() -> settingsBrowsingActivity(localizedString(Res.string.discord_presence_account))
-        destination.hasRoute<SupportersContributorsSettingsRoute>() -> settingsBrowsingActivity(localizedString(Res.string.discord_presence_supporters))
-        destination.hasRoute<LicensesAttributionsSettingsRoute>() -> settingsBrowsingActivity(localizedString(Res.string.discord_presence_licenses))
         else -> browsingActivity(localizedString(Res.string.discord_presence_browsing_nuvio))
     }
 }
@@ -6702,7 +6285,6 @@ private val LocalTabsStateHolder = androidx.compose.runtime.staticCompositionLoc
 private fun AppTabHost(
     selectedTab: AppScreenTab,
     modifier: Modifier = Modifier,
-    topChromePadding: Dp? = null,
     rootActionsEnabled: Boolean = true,
     settingsRootActionRequests: Flow<Unit>,
     onCastClick: ((HeroCastMember) -> Unit)? = null,
@@ -6714,16 +6296,8 @@ private fun AppTabHost(
     onContinueWatchingSourceShortcut: ((ContinueWatchingItem) -> Unit)? = null,
     onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     onSwitchProfile: (() -> Unit)? = null,
-    onHomescreenSettingsClick: () -> Unit = {},
-    onMetaScreenSettingsClick: () -> Unit = {},
-    onContinueWatchingSettingsClick: () -> Unit = {},
     onOpenDownload: (DownloadItem) -> Unit = {},
     onOpenPartyMedia: (com.nuvio.app.features.party.PartyMedia) -> Unit = {},
-    onAddonsSettingsClick: () -> Unit = {},
-    onPluginsSettingsClick: () -> Unit = {},
-    onAccountSettingsClick: () -> Unit = {},
-    onSupportersContributorsSettingsClick: () -> Unit = {},
-    onLicensesAttributionsSettingsClick: () -> Unit = {},
     onCheckForUpdatesClick: (() -> Unit)? = null,
     onShowLatestChangelogClick: (() -> Unit)? = null,
     onOpenCollectionEditor: (String?) -> Unit = {},
@@ -6849,7 +6423,6 @@ private fun AppTabHost(
                 tabStateHolder.SaveableStateProvider(AppScreenTab.Music.name) {
                     com.nuvio.app.features.music.MusicTabHost(
                         navigate = onMusicNavigate,
-                        topChromePadding = topChromePadding,
                     )
                 }
             } else {
@@ -6878,26 +6451,10 @@ private fun AppTabHost(
                         onRequestedPageConsumed = onRequestedSettingsPageConsumed,
                         rootActionsEnabled = rootActionsEnabled,
                         onSwitchProfile = onSwitchProfile,
-                        onHomescreenClick = onHomescreenSettingsClick,
-                        onMetaScreenClick = onMetaScreenSettingsClick,
-                        onContinueWatchingClick = onContinueWatchingSettingsClick,
                         onOpenDownload = onOpenDownload,
                         onOpenPartyMedia = onOpenPartyMedia,
-                        onAddonsClick = onAddonsSettingsClick,
-                        onPluginsClick = onPluginsSettingsClick,
-                        onAccountClick = onAccountSettingsClick,
-                        onSupportersContributorsClick = onSupportersContributorsSettingsClick,
-                        onLicensesAttributionsClick = onLicensesAttributionsSettingsClick,
                         onCheckForUpdatesClick = onCheckForUpdatesClick,
-                        onShowLatestChangelogClick = onShowLatestChangelogClick,
                         onOpenCollectionEditor = onOpenCollectionEditor,
-                        onNavigateToHome = onNavigateToHome,
-                        onNavigateToSearch = onNavigateToSearchTab,
-                        onNavigateToLibrary = onNavigateToLibrary,
-                        onNavigateToDiscover = onNavigateToDiscover,
-                        onNavigateToCalendar = onNavigateToCalendar,
-                        onNavigateToLiveTv = onNavigateToLiveTv,
-                        onNavigateToMusic = onNavigateToMusic,
                     )
                 }
             }
@@ -6946,7 +6503,7 @@ private fun DesktopFullscreenHoverButton(
             // edge, and the icon drawn as glass like the settings top bar's.
             Surface(
                 shape = NuvioGlass.Shape,
-                color = NuvioGlass.night(tokens.colors.background, tokens.colors.accent).copy(alpha = NavBarGlassOpacity),
+                color = NuvioGlass.night(tokens.colors.background, tokens.colors.accent).copy(alpha = 0.84f),
                 contentColor = tokens.colors.textPrimary,
                 border = BorderStroke(1.dp, NuvioGlass.Edge),
             ) {
@@ -6968,488 +6525,6 @@ private fun DesktopFullscreenHoverButton(
     }
 }
 
-@Composable
-private fun DesktopHoverSidebar(
-    selectedTab: AppScreenTab,
-    onTabSelected: (AppScreenTab) -> Unit,
-    onProfileSelected: (NuvioProfile) -> Unit,
-    onAddProfileRequested: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tokens = MaterialTheme.nuvio
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
-    val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
-    val activeProfile = profileState.activeProfile
-    val activeProfileName = activeProfile?.name ?: stringResource(Res.string.compose_nav_profile)
-    val discoverTabVisible by remember {
-        ThemeSettingsRepository.desktopDiscoverTabVisible
-    }.collectAsStateWithLifecycle()
-    val liveTvTabVisible = com.nuvio.app.features.iptv.rememberLiveTvTabVisible()
-    var profileStackVisible by remember { mutableStateOf(false) }
-    val profileTopPadding = statusBarPadding + 18.dp
-    val itemsAtTop by ThemeSettingsRepository.desktopSidebarItemsTop.collectAsStateWithLifecycle()
-    fun selectTab(tab: AppScreenTab) {
-        profileStackVisible = false
-        onTabSelected(tab)
-    }
-
-    Surface(
-        modifier = modifier
-            .width(DesktopSidebarCollapsedWidth)
-            .fillMaxHeight()
-            .zIndex(NuvioTokens.Z.navigation),
-        color = tokens.colors.background,
-        contentColor = tokens.colors.textPrimary,
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = profileTopPadding)
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { profileStackVisible = !profileStackVisible },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                DesktopSidebarProfileTrigger(
-                    profile = activeProfile,
-                    avatars = avatars,
-                    label = activeProfileName,
-                    expanded = false,
-                )
-            }
-
-            AnimatedVisibility(
-                visible = profileStackVisible,
-                enter = fadeIn(tween(140)) + scaleIn(
-                    animationSpec = tween(150, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    initialScale = 0.94f,
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
-                ),
-                exit = fadeOut(tween(110)) + androidx.compose.animation.scaleOut(
-                    animationSpec = tween(110),
-                    targetScale = 0.94f,
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
-                ),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = profileTopPadding + 58.dp)
-                    .width(DesktopSidebarExpandedContentWidth),
-            ) {
-                SidebarProfileSwitcherStack(
-                    onProfileSelected = onProfileSelected,
-                    onAddProfileRequested = onAddProfileRequested,
-                    onDismissRequest = { profileStackVisible = false },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            Column(
-                modifier = if (itemsAtTop) {
-                    // Grouped under the profile (Settings > Appearance > Sidebar items), for a compact column.
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = profileTopPadding + 52.dp + 18.dp)
-                        .fillMaxWidth()
-                } else {
-                    Modifier
-                        .align(Alignment.Center)
-                        .fillMaxWidth()
-                },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // In the order set under Settings > Appearance > Navigation order (NavBarLayout.kt);
-                // Settings always comes last.
-                com.nuvio.app.features.navbar.rememberNavBarEntries().forEach { entry ->
-                    key(entry) {
-                        when (entry) {
-                            com.nuvio.app.features.navbar.NavBarEntry.Home -> DesktopSidebarItem(
-                                label = stringResource(Res.string.compose_nav_home),
-                                selected = selectedTab == AppScreenTab.Home,
-                                expanded = false,
-                                onClick = { selectTab(AppScreenTab.Home) },
-                            ) { color ->
-                                Icon(
-                                    imageVector = Icons.Filled.Home,
-                                    contentDescription = stringResource(Res.string.compose_nav_home),
-                                    modifier = Modifier.size(DesktopSidebarIconSize),
-                                    tint = color,
-                                )
-                            }
-                            com.nuvio.app.features.navbar.NavBarEntry.Search -> DesktopSidebarItem(
-                                label = stringResource(Res.string.compose_nav_search),
-                                selected = selectedTab == AppScreenTab.Search,
-                                expanded = false,
-                                onClick = { selectTab(AppScreenTab.Search) },
-                            ) { color ->
-                                Icon(
-                                    painter = painterResource(Res.drawable.sidebar_search),
-                                    contentDescription = stringResource(Res.string.compose_nav_search),
-                                    modifier = Modifier.size(DesktopSidebarIconSize),
-                                    tint = color,
-                                )
-                            }
-                            com.nuvio.app.features.navbar.NavBarEntry.Discover -> DesktopSidebarItem(
-                                label = stringResource(Res.string.compose_nav_discover),
-                                selected = selectedTab == AppScreenTab.Discover,
-                                expanded = false,
-                                onClick = { selectTab(AppScreenTab.Discover) },
-                            ) { color ->
-                                Icon(
-                                    imageVector = Icons.Rounded.Explore,
-                                    contentDescription = stringResource(Res.string.compose_nav_discover),
-                                    modifier = Modifier.size(DesktopSidebarIconSize),
-                                    tint = color,
-                                )
-                            }
-                            com.nuvio.app.features.navbar.NavBarEntry.LiveTv -> DesktopSidebarItem(
-                                label = stringResource(Res.string.iptv_settings_page),
-                                selected = selectedTab == AppScreenTab.LiveTv,
-                                expanded = false,
-                                onClick = { selectTab(AppScreenTab.LiveTv) },
-                            ) { color ->
-                                Icon(
-                                    imageVector = Icons.Rounded.LiveTv,
-                                    contentDescription = stringResource(Res.string.iptv_settings_page),
-                                    modifier = Modifier.size(DesktopSidebarIconSize),
-                                    tint = color,
-                                )
-                            }
-                            com.nuvio.app.features.navbar.NavBarEntry.Library ->
-                                LibraryNavigationContextMenu(modifier = Modifier.fillMaxWidth()) { contextModifier ->
-                                    DesktopSidebarItem(
-                                        label = stringResource(Res.string.compose_nav_library),
-                                        selected = selectedTab == AppScreenTab.Library,
-                                        expanded = false,
-                                        onClick = { selectTab(AppScreenTab.Library) },
-                                        modifier = contextModifier,
-                                    ) { color ->
-                                        Icon(
-                                            painter = painterResource(Res.drawable.sidebar_library),
-                                            contentDescription = stringResource(Res.string.compose_nav_library),
-                                            modifier = Modifier.size(DesktopSidebarIconSize),
-                                            tint = color,
-                                        )
-                                    }
-                                }
-                            com.nuvio.app.features.navbar.NavBarEntry.YouTube -> DesktopSidebarItem( // fork:youtube-mode
-                                label = "YouTube",
-                                selected = selectedTab == AppScreenTab.YouTube,
-                                expanded = false,
-                                onClick = { selectTab(AppScreenTab.YouTube) },
-                            ) { color ->
-                                Icon(
-                                    imageVector = Icons.Rounded.SmartDisplay,
-                                    contentDescription = "YouTube",
-                                    modifier = Modifier.size(DesktopSidebarIconSize),
-                                    tint = color,
-                                )
-                            }
-                            com.nuvio.app.features.navbar.NavBarEntry.Music -> DesktopSidebarItem( // fork:music
-                                label = "Music",
-                                selected = selectedTab == AppScreenTab.Music,
-                                expanded = false,
-                                onClick = { selectTab(AppScreenTab.Music) },
-                            ) { color ->
-                                Icon(
-                                    imageVector = Icons.Rounded.MusicNote,
-                                    contentDescription = "Music",
-                                    modifier = Modifier.size(DesktopSidebarIconSize),
-                                    tint = color,
-                                )
-                            }
-                            com.nuvio.app.features.navbar.NavBarEntry.Tonight -> DesktopSidebarItem( // fork:tonight
-                                label = "What to watch",
-                                selected = com.nuvio.app.features.tonight.TonightController.open.collectAsStateWithLifecycle().value,
-                                expanded = false,
-                                onClick = { com.nuvio.app.features.navbar.NavBarNavigation.request(entry) },
-                            ) { color ->
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = "What to watch",
-                                    modifier = Modifier.size(DesktopSidebarIconSize),
-                                    tint = color,
-                                )
-                            }
-                        }
-                    }
-                }
-                DesktopSidebarItem(
-                    label = stringResource(Res.string.compose_settings_page_root),
-                    selected = selectedTab == AppScreenTab.Settings,
-                    expanded = false,
-                    onClick = { selectTab(AppScreenTab.Settings) },
-                ) { color ->
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = stringResource(Res.string.compose_settings_page_root),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
-                }
-                DesktopSidebarVoiceItem() // fork:voice-control
-            }
-        }
-    }
-}
-
-/**
- * fork:voice-control - push-to-talk from the sidebar, under Settings. Only there while voice control
- * is on and has a model; lit while it listens. Its first composition is also what loads the voice
- * settings (off the UI thread), which loads the model for the voice key and the controller too.
- */
-@Composable
-private fun DesktopSidebarVoiceItem() {
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            com.nuvio.app.features.voice.VoiceControlRepository.ensureLoaded()
-        }
-    }
-    val voice by com.nuvio.app.features.voice.VoiceControlRepository.uiState.collectAsStateWithLifecycle()
-    if (!voice.ready) return
-    val session by com.nuvio.app.features.voice.VoiceControlRepository.session.collectAsStateWithLifecycle()
-    val active = session is com.nuvio.app.features.voice.VoiceSessionState.Listening ||
-        session is com.nuvio.app.features.voice.VoiceSessionState.Transcribing
-    DesktopSidebarItem(
-        label = "Voice command",
-        selected = active,
-        expanded = false,
-        onClick = com.nuvio.app.features.voice.VoiceControlRepository::toggleListening,
-    ) { color ->
-        Icon(
-            imageVector = Icons.Rounded.Mic,
-            contentDescription = "Voice command",
-            modifier = Modifier.size(DesktopSidebarIconSize),
-            tint = color,
-        )
-    }
-}
-
-@Composable
-private fun DesktopSidebarProfileTrigger(
-    profile: NuvioProfile?,
-    avatars: List<AvatarCatalogItem>,
-    label: String,
-    expanded: Boolean,
-) {
-    val tokens = MaterialTheme.nuvio
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Color.Transparent,
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.width(
-                    if (expanded) DesktopSidebarExpandedContentWidth else DesktopSidebarIconSlotSize,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier.size(DesktopSidebarIconSlotSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ActiveProfileMiniAvatar(
-                        profile = profile,
-                        avatars = avatars,
-                        selected = false,
-                        size = 28,
-                    )
-                }
-                if (expanded) {
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = label,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = tokens.colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DesktopSidebarItem(
-    label: String,
-    selected: Boolean,
-    expanded: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: @Composable (Color) -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val contentColor by animateColorAsState(
-        targetValue = when {
-            selected -> tokens.colors.textPrimary
-            hovered -> tokens.colors.textPrimary.copy(alpha = 0.9f)
-            else -> tokens.colors.textMuted
-        },
-        animationSpec = tween(150),
-        label = "desktop_sidebar_content",
-    )
-    val iconColor by animateColorAsState(
-        targetValue = if (selected) tokens.colors.onAccent else contentColor,
-        animationSpec = tween(150),
-        label = "desktop_sidebar_icon",
-    )
-    val pillProgress by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
-        ),
-        label = "desktop_sidebar_pill",
-    )
-    val hoverAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (hovered && !selected) 1f else 0f,
-        animationSpec = tween(130),
-        label = "desktop_sidebar_hover",
-    )
-    val iconScale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (hovered) 1.06f else 1f,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
-        ),
-        label = "desktop_sidebar_scale",
-    )
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            ),
-        color = Color.Transparent,
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.width(
-                    if (expanded) DesktopSidebarExpandedContentWidth else DesktopSidebarIconSlotSize,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier.size(DesktopSidebarIconSlotSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (hoverAlpha > 0f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Color.White.copy(alpha = 0.08f * hoverAlpha),
-                                    RoundedCornerShape(14.dp),
-                                ),
-                        )
-                    }
-                    if (pillProgress > 0f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    alpha = pillProgress
-                                    val s = 0.84f + 0.16f * pillProgress
-                                    scaleX = s
-                                    scaleY = s
-                                }
-                                .background(tokens.colors.accentFill, RoundedCornerShape(14.dp)),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        icon(iconColor)
-                    }
-                }
-                if (expanded) {
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = label,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = contentColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * The search bar's dropdown only offers recent queries now. Catalog and genre selection moved to
- * the Discover tab's row-1 header, where it browses in place instead of hiding behind the bar.
- */
-/** fork:navbar-search - [text] with the part that matches [typed] in bold, so a prediction reads as a completion. */
-/** One frame's worth of the search panel: its rows, the highlighted one, the text matched in bold, and the Clear button. */
-private class SearchPanelView(
-    val entries: List<com.nuvio.app.features.search.Prediction>,
-    val selectedIndex: Int,
-    val typed: String,
-    val clearHistoryShown: Boolean,
-)
-
-private fun boldMatch(text: String, typed: String): androidx.compose.ui.text.AnnotatedString {
-    val line = typed.trim()
-    val at = if (line.isEmpty()) -1 else text.indexOf(line, ignoreCase = true)
-    return androidx.compose.ui.text.buildAnnotatedString {
-        append(text)
-        if (at >= 0) {
-            addStyle(
-                androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-                at,
-                at + line.length,
-            )
-        }
-    }
-}
-
-/**
- * fork:navbar-search - what the top bar's Search searches. The bar keeps its tabs on every tab; only Search adapts:
- * on Music, YouTube and Live TV it searches that tab (music, videos, channels), everywhere else the films and shows.
- */
-internal enum class BarSearchScope { Media, Music, YouTube, LiveTv }
-
 /**
  * Back on a tab whose search is still showing (the box closed with Enter, the results kept): clears it, back to the
  * tab's own page (the Music Library, every Live TV channel). True when there was one. YouTube's search is a page in
@@ -7463,13 +6538,11 @@ private fun clearOpenTabSearch(tab: AppScreenTab): Boolean = when (tab) {
     else -> false
 }
 
-internal fun barSearchScopeFor(tab: AppScreenTab): BarSearchScope = when (tab) {
-    AppScreenTab.Music -> BarSearchScope.Music
-    AppScreenTab.YouTube -> BarSearchScope.YouTube
-    AppScreenTab.LiveTv -> BarSearchScope.LiveTv
-    else -> BarSearchScope.Media
-}
-
+/**
+ * fork:fanart-look - where you can go, as words across the top (FanartDialogs.kt). It comes when the mouse touches the top edge or
+ * the keys come up to it, and not over the whole of its height: the pages have words of their own there. On Live TV, Search
+ * puts a line to type on in its place.
+ */
 @Composable
 private fun TabletFloatingTopBar(
     selectedTab: AppScreenTab,
@@ -7478,890 +6551,95 @@ private fun TabletFloatingTopBar(
     onAddProfileRequested: () -> Unit,
     modifier: Modifier = Modifier,
     dimUntilHovered: Boolean = false,
-    hidden: Boolean = false,
     searchOverlayActive: Boolean = false,
     onSearchOverlayOpen: () -> Unit = {},
     onSearchOverlayDismiss: () -> Unit = {},
-    searchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {},
-    searchFocusRequestCount: Int = 0,
-    onSearchSubmit: (String) -> Unit = {},
-    onNavigateToContent: () -> Unit = {},
-    /** fork:navbar-search - what the box searches: the media search, or the open tab's own. */
-    searchScope: BarSearchScope = BarSearchScope.Media,
+    onSearchSubmit: () -> Unit = {},
 ) {
-    val tokens = MaterialTheme.nuvio
-    val focusManager = LocalFocusManager.current
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    var activationZoneHovered by remember { mutableStateOf(false) }
-    // fork:fanart-look - its Search page is typed into directly: the bar keeps its tabs there, as on any other.
-    val isSearchActive = searchOverlayActive || selectedTab == AppScreenTab.Search && !com.nuvio.app.features.home.fanart.fanartLookOn()
-    val discoverTabVisible by remember {
-        ThemeSettingsRepository.desktopDiscoverTabVisible
-    }.collectAsStateWithLifecycle()
-    val liveTvTabVisible = com.nuvio.app.features.iptv.rememberLiveTvTabVisible()
-    val musicTabVisible = com.nuvio.app.features.music.rememberMusicTabVisible() // fork:music
-    val youTubeTabVisible = com.nuvio.app.features.youtube.rememberYouTubeTabVisible() // fork:youtube-mode
-    val navEntries = com.nuvio.app.features.navbar.rememberNavBarEntries()
-    // One slot per entry plus the profile's, each a little narrower as the bar fills (navBarSlotWidth),
-    // so a bar with every entry on grows more slowly instead of running across the window.
-    val topBarSlots = navEntries.size + 1
-    val topBarWidth = com.nuvio.app.features.navbar.navBarSlotWidth(topBarSlots) * topBarSlots
-    // Right-clicking the Library quadrant hangs its quick-access menu off the bar the same way the
-    // discover picker does. Only the nav row can open it, so entering search closes it.
-    var libraryMenuVisible by remember(isSearchActive) { mutableStateOf(false) }
-    val barAlpha by animateFloatAsState(
-        // The menu is a popup, so it isn't covered by this alpha: let the bar dim out from under
-        // it and the menu is left floating over nothing.
-        targetValue = when {
-            hidden -> 0f
-            // fork:shelf-home - shown while it has the keyboard (TopBarKeys).
-            dimUntilHovered && !isSearchActive && !activationZoneHovered && !libraryMenuVisible &&
-                !com.nuvio.app.features.navbar.TopBarKeys.focused -> 0f
-            else -> 1f
-        },
-        animationSpec = tween(durationMillis = 200),
-    )
-    // Faded out it would still take clicks meant for whatever is underneath.
-    if (hidden && barAlpha == 0f) return
-
-    var searchFieldState by remember(isSearchActive) {
-        mutableStateOf(TextFieldValue(searchQuery))
-    }
-    LaunchedEffect(searchQuery) {
-        if (searchFieldState.text != searchQuery) {
-            searchFieldState = searchFieldState.copy(
-                text = searchQuery,
-                selection = TextRange(searchQuery.length),
-            )
-        }
-    }
-
-    val searchBarFocusRequester = remember { FocusRequester() }
-    var suppressSearchActivationKey by remember(searchFocusRequestCount) { mutableStateOf(false) }
-    var searchBarHasFocus by remember { mutableStateOf(false) }
-    val searchHistory by com.nuvio.app.features.search.SearchHistoryRepository.uiState.collectAsState()
-    val discoverUiState by SearchRepository.discoverUiState.collectAsStateWithLifecycle()
-    // fork:navbar-search - the recent searches of whatever the box searches.
-    val musicHistory by com.nuvio.app.features.music.library.MusicSearchHistory.recent.collectAsState()
-    val youTubeHistory by com.nuvio.app.features.youtube.YouTubeSearchHistory.recent.collectAsState()
-    val visibleHistory = when (searchScope) {
-        BarSearchScope.Media -> searchHistory
-        BarSearchScope.Music -> musicHistory
-        BarSearchScope.YouTube -> youTubeHistory
-        BarSearchScope.LiveTv -> emptyList()
-    }.take(5)
-    // fork:navbar-search - an empty box lists the recent searches; once something is typed, predictions for it (the
-    // same ones the on-screen keyboard offers), walked with Down/Up/Tab (SearchBarPicker).
-    val livePredictions = com.nuvio.app.features.search.rememberBarPredictions(
-        scope = searchScope,
-        text = searchQuery,
-        recent = when (searchScope) {
-            BarSearchScope.Media -> searchHistory
-            BarSearchScope.Music -> musicHistory
-            BarSearchScope.YouTube -> youTubeHistory
-            BarSearchScope.LiveTv -> emptyList()
-        },
-        channels = {
-            com.nuvio.app.features.iptv.IptvTopBarSearch.playlistId
-                ?.let { com.nuvio.app.features.iptv.IptvRepository.contentState(it).value.content?.channels }
-                .orEmpty().asSequence().map { it.name }
-        },
-    )
-    val historyRows = remember(visibleHistory) {
-        visibleHistory.map { com.nuvio.app.features.search.Prediction(it, com.nuvio.app.features.search.PredictionSource.History) }
-    }
-    val showingHistory = searchQuery.isBlank()
-    val liveRows = if (showingHistory) historyRows else livePredictions
-    var picker by remember(isSearchActive, searchScope) {
-        mutableStateOf(com.nuvio.app.features.search.SearchBarPicker(typed = searchQuery))
-    }
-    // Escape hides the panel before it leaves the search; typing brings it back.
-    var panelDismissed by remember(isSearchActive) { mutableStateOf(false) }
-    LaunchedEffect(searchQuery) {
-        if (searchQuery != picker.fieldText) picker = picker.typed(searchQuery)
-    }
-    // Render and activate one immutable snapshot, so a refresh cannot move an index under a measuring LazyColumn.
-    val pickerEntries = picker.shown(liveRows)
-    val pickerSelectedIndex = picker.index
-    val pickerVisible = isSearchActive && searchBarHasFocus && pickerEntries.isNotEmpty() && !panelDismissed
-    // What the panel showed the last time it was open, kept on screen while it fades out. Picking a line runs the search,
-    // which moves that line to the top of the history and empties the box, so the closing panel redrew with the history
-    // reordered and the line you had clicked appeared to jump to the top, as if another one had been picked.
-    val livePanelView = SearchPanelView(pickerEntries, pickerSelectedIndex, picker.typed, showingHistory && picker.held == null)
-    val closingPanelView = remember { arrayOf(livePanelView) }
-    if (pickerVisible) closingPanelView[0] = livePanelView
-    val panelView = if (pickerVisible) livePanelView else closingPanelView[0]
-    // Only the Library menu still hangs off the bar. The search history and suggestions are their own panel a little
-    // below it (2026-11-15): reshaping the pill to take them in looked jank however it was timed.
-    val attachedPanelVisible = libraryMenuVisible
-
-    LaunchedEffect(isSearchActive) {
-        if (isSearchActive) {
-            com.nuvio.app.features.search.SearchHistoryRepository.ensureLoaded()
-        }
-    }
-
-    LaunchedEffect(searchFocusRequestCount) {
-        if (searchFocusRequestCount > 0 && isSearchActive) {
-            suppressSearchActivationKey = true
-            searchBarFocusRequester.requestFocusLogged()
-            kotlinx.coroutines.delay(150)
-            suppressSearchActivationKey = false
-        }
-    }
-
-    val pickerListState = rememberLazyListState()
-    LaunchedEffect(pickerSelectedIndex, pickerEntries, pickerVisible) {
-        // A closing panel keeps its last rows (panelView): leave its scroll where it was.
-        if (!pickerVisible) return@LaunchedEffect
-        if (pickerSelectedIndex < 0) {
-            if (pickerEntries.isNotEmpty()) {
-                pickerListState.scrollToItem(0)
-            }
-            return@LaunchedEffect
-        }
-        val targetIndex = pickerSelectedIndex.coerceIn(pickerEntries.indices)
-        val layoutInfo = pickerListState.layoutInfo
-        val targetInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }
-        val fullyVisible = targetInfo != null &&
-            targetInfo.offset >= layoutInfo.viewportStartOffset &&
-            targetInfo.offset + targetInfo.size <= layoutInfo.viewportEndOffset
-        if (!fullyVisible) {
-            pickerListState.animateScrollToItem(targetIndex)
-        }
-    }
-
-    fun runSearch(query: String) {
-        picker = picker.typed(query)
-        onSearchQueryChange(query)
-        focusManager.clearFocus()
-        onSearchSubmit(query)
-    }
-
-    /** Moves the panel to [next] and puts its line in the box, caret at the end. */
-    fun walkTo(next: com.nuvio.app.features.search.SearchBarPicker) {
-        picker = next
-        val text = next.fieldText
-        searchFieldState = TextFieldValue(text, TextRange(text.length))
-        onSearchQueryChange(text)
-    }
-
-    // The settings glass: a night-blue pill with the cards' one-pixel edge. No item backgrounds:
-    // the icons themselves brighten on hover and the page you are on is lit in the accent glass,
-    // like the settings top bar's icons (see NavQuadrant).
-    val dividerColor = NuvioGlass.EdgeColor
-    val activeIconTint = Color.White
-    val inactiveIconTint = Color.White.copy(alpha = 0.55f)
-    val floatingSearchSurfaceColor = NuvioGlass.night(tokens.colors.background, tokens.colors.accent).copy(alpha = NavBarGlassOpacity)
-
-    // fork:fanart-look - the bar as words across the top (FanartDialogs.kt). It comes when the mouse touches the top edge or
-    // the keys come up to it, and not over the whole of its height: the pages have words of their own there.
-    if (com.nuvio.app.core.ui.fanartMenusOn() && !isSearchActive) {
-        val hover = Modifier
-            .onPointerEvent(PointerEventType.Enter) { activationZoneHovered = true }
-            .onPointerEvent(PointerEventType.Move) { activationZoneHovered = true }
-            .onPointerEvent(PointerEventType.Exit) { activationZoneHovered = false }
-        if (barAlpha == 0f && !activationZoneHovered) {
-            Box(modifier.fillMaxWidth().height(10.dp).then(hover))
-            return
-        }
-        val tonightOpen = com.nuvio.app.features.tonight.TonightController.open.collectAsStateWithLifecycle().value
-        val words = navEntries.map { entry ->
-            val tab = when (entry) {
-                com.nuvio.app.features.navbar.NavBarEntry.Home -> AppScreenTab.Home
-                com.nuvio.app.features.navbar.NavBarEntry.Search -> AppScreenTab.Search
-                com.nuvio.app.features.navbar.NavBarEntry.Discover -> AppScreenTab.Discover
-                com.nuvio.app.features.navbar.NavBarEntry.LiveTv -> AppScreenTab.LiveTv
-                com.nuvio.app.features.navbar.NavBarEntry.Library -> AppScreenTab.Library
-                com.nuvio.app.features.navbar.NavBarEntry.YouTube -> AppScreenTab.YouTube
-                com.nuvio.app.features.navbar.NavBarEntry.Music -> AppScreenTab.Music
-                com.nuvio.app.features.navbar.NavBarEntry.Tonight -> null
-            }
-            com.nuvio.app.core.ui.FanartBarWord(
-                key = entry.key,
-                label = entry.label,
-                selected = when (entry) {
-                    com.nuvio.app.features.navbar.NavBarEntry.Tonight -> tonightOpen
-                    else -> !tonightOpen && selectedTab == tab
-                },
-                onSecondary = if (tab == AppScreenTab.Library) ({ libraryMenuVisible = true }) else null,
-            ) {
-                when {
-                    tab == AppScreenTab.Search -> onSearchOverlayOpen()
-                    tab != null -> onTabSelected(tab)
-                    else -> com.nuvio.app.features.navbar.NavBarNavigation.request(entry)
-                }
-            }
-        } + com.nuvio.app.core.ui.FanartBarWord("settings", "Settings", !tonightOpen && selectedTab == AppScreenTab.Settings) {
-            onTabSelected(AppScreenTab.Settings)
-        }
-        com.nuvio.app.core.ui.FanartTopBar(
-            words = words,
-            entry = com.nuvio.app.features.navbar.TopBarKeys.entry,
-            row = Modifier
-                .onFocusChanged { com.nuvio.app.features.navbar.TopBarKeys.focusChanged(it.hasFocus) }
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    when (event.navigationKey()) {
-                        Key.DirectionDown, Key.Escape, Key.Back -> com.nuvio.app.features.navbar.TopBarKeys.leave()
-                        else -> false
-                    }
-                }
-                .arrowKeyFocusNavigation(),
-            modifier = modifier.fillMaxWidth().alpha(barAlpha).then(hover),
-        ) {
-            // The profiles, for the mouse, where there is more than one: a click opens Settings, holding it the list of profiles.
-            val profiles = com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle().value.profiles
-            if (profiles.size > 1) Box(Modifier.focusProperties { canFocus = false }) {
-                ProfileSwitcherTab(
-                    selected = false,
-                    onClick = { onTabSelected(AppScreenTab.Settings) },
-                    onProfileSelected = onProfileSelected,
-                    onAddProfileRequested = onAddProfileRequested,
-                )
-            }
-        }
-        if (libraryMenuVisible) com.nuvio.app.features.library.FanartLibraryQuickMenu { libraryMenuVisible = false }
+    if (searchOverlayActive) {
+        com.nuvio.app.core.ui.FanartBarSearch(
+            text = com.nuvio.app.features.iptv.IptvTopBarSearch.text,
+            hint = "Find a channel",
+            onText = { com.nuvio.app.features.iptv.IptvTopBarSearch.text = it },
+            onDone = onSearchSubmit,
+            onLeave = onSearchOverlayDismiss,
+            modifier = modifier.fillMaxWidth(),
+        )
         return
     }
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            // Alpha before padding: an alpha < 1f allocates an offscreen layer clipped to the
-            // node's bounds, so padding must sit inside it to leave room for NavGlowSpread above
-            // and below the pill while the bar fades in or out.
-            .alpha(barAlpha)
-            .padding(
-                top = statusBarPadding + NavBarTopOffset,
-                bottom = maxOf(tokens.spacing.controlGap, NavGlowSpread + 2.dp),
-            ),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        val pickerMaxHeight = (
-            maxHeight - statusBarPadding - NavBarTopOffset - 44.dp - tokens.spacing.controlGap - 8.dp - SearchPanelGap
-        ).coerceIn(120.dp, 360.dp)
-        // fork:navbar-glow - the poster Glow highlight's bloom (PosterCardHighlight.kt) round the whole pill: the accent
-        // lifted 20% toward white, in 1dp rings fading out over 6.5dp, even all the way round, with the bar's edge drawn in
-        // the same colour so the bloom reads as its luminous rim. Settings > Appearance > Navigation bar glow sets how
-        // strong; 0 is the plain bar. Clipped to the outside, so the icons sit on the plain glass; gone while searching.
-        val navGlowPercent by com.nuvio.app.features.settings.ThemeSettingsRepository.navBarGlowPercent.collectAsState()
-        val glowStrength by animateFloatAsState(
-            targetValue = if (navGlowPercent > 0 && !isSearchActive && !attachedPanelVisible && !com.nuvio.app.core.ui.homeLookScreensOn()) navGlowPercent / 100f else 0f,
-            animationSpec = tween(durationMillis = 220),
-            label = "nav_glow_strength",
-        )
-        val glowColor = androidx.compose.ui.graphics.lerp(tokens.colors.accent, Color.White, 0.2f)
-        val navGlowModifier = Modifier.drawBehind {
-            if (glowStrength <= 0f) return@drawBehind
-            val radius = size.height / 2
-            val pill = androidx.compose.ui.graphics.Path().apply {
-                addRoundRect(
-                    androidx.compose.ui.geometry.RoundRect(
-                        0f, 0f, size.width, size.height,
-                        androidx.compose.ui.geometry.CornerRadius(radius),
-                    ),
-                )
-            }
-            val step = 1.dp.toPx()
-            val rings = (NavGlowSpread.toPx() / step).toInt().coerceAtLeast(1)
-            // 50% is the poster glow's own 0.8; 100% builds to 0.96. Each ring adds its share, so the inside is dense
-            // and the outer rings fade (the exponential falloff).
-            val total = 1.0 - Math.pow(0.2, glowStrength * 2.0)
-            val layer = 1f - Math.pow(1.0 - total, 1.0 / rings).toFloat()
-            clipPath(pill, androidx.compose.ui.graphics.ClipOp.Difference) {
-                for (i in rings downTo 1) {
-                    val grow = i * step
-                    drawRoundRect(
-                        color = glowColor.copy(alpha = glowColor.alpha * layer),
-                        topLeft = androidx.compose.ui.geometry.Offset(-grow, -grow),
-                        size = androidx.compose.ui.geometry.Size(size.width + grow * 2, size.height + grow * 2),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius + grow),
-                    )
-                }
-            }
-        }
-        val navEdgeColor = androidx.compose.ui.graphics.lerp(dividerColor, glowColor, (glowStrength * 2f).coerceAtMost(1f))
-        // fork:home-style frame - with the home look on, the bar is a square black panel with the home's white line
-        // on top, like its menus and dialogs, not the rounded glass pill (Nick, Dec 17: searching or not).
-        val homeSearchBar = com.nuvio.app.core.ui.homeLookScreensOn()
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(
-            color = if (homeSearchBar) com.nuvio.app.core.ui.HomeStyle.Panel else floatingSearchSurfaceColor,
-            shape = if (homeSearchBar) {
-                androidx.compose.ui.graphics.RectangleShape
-            } else if (attachedPanelVisible) {
-                androidx.compose.foundation.shape.RoundedCornerShape(topStartPercent = 50, topEndPercent = 50)
-            } else {
-                tokens.shapes.chip
-            },
-            tonalElevation = 0.dp,
-            shadowElevation = if (attachedPanelVisible || homeSearchBar) 0.dp else tokens.elevation.overlay,
-            border = if (homeSearchBar) BorderStroke(1.dp, com.nuvio.app.core.ui.HomeStyle.Rule) else BorderStroke(1.dp, navEdgeColor),
-            modifier = Modifier
-                .height(NavBarHeight)
-                .width(topBarWidth)
-                .then(if (homeSearchBar) Modifier.homeTopLine() else Modifier)
-                .then(navGlowModifier)
-                .onPointerEvent(PointerEventType.Enter) {
-                    activationZoneHovered = true
-                }
-                .onPointerEvent(PointerEventType.Move) {
-                    activationZoneHovered = true
-                }
-                .onPointerEvent(PointerEventType.Exit) {
-                    activationZoneHovered = false
-                },
-        ) {
-            AnimatedContent(
-                targetState = isSearchActive,
-                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
-                label = "nav_content",
-            ) { searchActive ->
-                if (searchActive) {
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.sidebar_search),
-                            contentDescription = null,
-                            modifier = Modifier.size(NuvioTokens.Space.s18),
-                            tint = inactiveIconTint,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .onPreviewKeyEvent { event ->
-                                    when (event.key) {
-                                        Key.Enter -> {
-                                            // The box already holds the highlighted line (walkTo).
-                                            if (event.type == KeyEventType.KeyUp) runSearch(searchFieldState.text)
-                                            true
-                                        }
-                                        Key.Escape -> {
-                                            // One press closes the search, as the X does. It used to close the history
-                                            // and suggestions first and leave the box open, so Escape seemed to do
-                                            // nothing useful (2026-11-13).
-                                            if (event.type == KeyEventType.KeyUp) {
-                                                panelDismissed = true
-                                                onSearchOverlayDismiss()
-                                            }
-                                            true
-                                        }
-                                        Key.DirectionDown -> {
-                                            if (event.type != KeyEventType.KeyDown || !isSearchActive) return@onPreviewKeyEvent false
-                                            val next = picker.down(liveRows)
-                                            if (next == picker) return@onPreviewKeyEvent false
-                                            panelDismissed = false
-                                            walkTo(next)
-                                            true
-                                        }
-                                        Key.DirectionUp -> {
-                                            if (event.type != KeyEventType.KeyDown || !isSearchActive) return@onPreviewKeyEvent false
-                                            val next = picker.up(liveRows)
-                                            if (next == picker) return@onPreviewKeyEvent false
-                                            walkTo(next)
-                                            true
-                                        }
-                                        // Tab completes: the top prediction, then each next one. It never leaves the box.
-                                        Key.Tab -> {
-                                            if (event.type == KeyEventType.KeyDown && isSearchActive) {
-                                                val next = picker.tab(liveRows)
-                                                if (next != picker) {
-                                                    panelDismissed = false
-                                                    walkTo(next)
-                                                }
-                                            }
-                                            true
-                                        }
-                                        else -> false
-                                    }
-                                },
-                        ) {
-                            BasicTextField(
-                                value = searchFieldState,
-                                onValueChange = { value ->
-                                    if (suppressSearchActivationKey &&
-                                        value.text.length == 1 && value.text.equals("s", ignoreCase = true) &&
-                                        searchQuery.isBlank()) {
-                                        suppressSearchActivationKey = false
-                                    } else {
-                                        val textChanged = value.text != searchFieldState.text
-                                        searchFieldState = value
-                                        if (textChanged) {
-                                            picker = picker.typed(value.text)
-                                            panelDismissed = false
-                                            onSearchQueryChange(value.text)
-                                        }
-                                    }
-                                },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(searchBarFocusRequester)
-                                // This floating search field lives above the active content screen,
-                                // but desktop app shortcuts are handled at the window root. Mark it
-                                // as an active text editor so typed shortcut letters are not routed.
-                                .trackTextInputFocus()
-                                .onFocusChanged { state ->
-                                    searchBarHasFocus = state.isFocused
-                                    if (state.isFocused) {
-                                        searchFieldState = searchFieldState.copy(
-                                            selection = TextRange(0, searchFieldState.text.length)
-                                        )
-                                    }
-                                },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = activeIconTint),
-                            cursorBrush = SolidColor(tokens.colors.accent),
-                            decorationBox = { inner ->
-                                if (searchFieldState.text.isEmpty()) {
-                                    Text(
-                                        text = when (searchScope) {
-                                            BarSearchScope.Media -> stringResource(Res.string.compose_search_placeholder)
-                                            BarSearchScope.Music -> "Search music"
-                                            BarSearchScope.YouTube -> "Search YouTube"
-                                            BarSearchScope.LiveTv -> "Search channels"
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = inactiveIconTint,
-                                    )
-                                }
-                                inner()
-                            },
-                        )
-                    }
-                        // fork:navbar-search - the on-screen keyboard offers the panel's own predictions: films and shows from
-                        // TMDB (recent searches first), YouTube's autocomplete. Music and Live TV offer theirs from their tabs,
-                        // built by the same functions (SearchPredictions.kt), so the two never disagree.
-                        if (searchScope == BarSearchScope.Media || searchScope == BarSearchScope.YouTube) {
-                            val keyboardWords = remember(livePredictions) { livePredictions.map { it.text } }
-                            com.nuvio.app.core.ui.PublishKeyboardSuggestions(keyboardWords) { picked -> onSearchQueryChange(picked) }
-                        }
-                        // Voice search: Windows voice typing types what is said into the field.
-                        com.nuvio.app.core.ui.VoiceSearchCommands(
-                            owner = "app-search",
-                            text = searchQuery,
-                            onTextChange = { text ->
-                                searchFieldState = TextFieldValue(text, TextRange(text.length))
-                                onSearchQueryChange(text)
-                            },
-                            onSubmit = { query -> onSearchSubmit(query) },
-                        )
-                        com.nuvio.app.core.ui.VoiceSearchButton(
-                            owner = "app-search",
-                            voiceScope = when (searchScope) {
-                                BarSearchScope.Music -> com.nuvio.app.features.voice.VoiceSearchScope.Music
-                                BarSearchScope.YouTube -> com.nuvio.app.features.voice.VoiceSearchScope.YouTube
-                                else -> com.nuvio.app.features.voice.VoiceSearchScope.All
-                            },
-                            focusField = { searchBarFocusRequester.requestFocusLogged() },
-                            tint = inactiveIconTint,
-                            size = NuvioTokens.Space.s32,
-                            iconSize = 16.dp,
-                        )
-                        IconButton(
-                            onClick = onSearchOverlayDismiss,
-                            modifier = Modifier.size(NuvioTokens.Space.s32),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(Res.string.cd_exit_search),
-                                tint = inactiveIconTint,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                            // fork:shelf-home - the bar by keyboard (TopBarKeys): Left/Right walk the entries,
-                            // Down / Back / Escape hand the keyboard back to the screen that sent it up.
-                            .onFocusChanged { com.nuvio.app.features.navbar.TopBarKeys.focusChanged(it.hasFocus) }
-                            .onPreviewKeyEvent { event ->
-                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                when (event.navigationKey()) {
-                                    Key.DirectionDown, Key.Escape, Key.Back ->
-                                        com.nuvio.app.features.navbar.TopBarKeys.leave()
-                                    else -> false
-                                }
-                            }
-                            .arrowKeyFocusNavigation(),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // In the order set under Settings > Appearance > Navigation order (NavBarLayout.kt);
-                        // the profile / Settings slot always comes last.
-                        navEntries.forEach { entry ->
-                            key(entry) {
-                                when (entry) {
-                                    com.nuvio.app.features.navbar.NavBarEntry.Home -> NavQuadrant(
-                                        selected = selectedTab == AppScreenTab.Home,
-                                        onClick = { onTabSelected(AppScreenTab.Home) },
-                                    ) { iconModifier, iconTint ->
-                                        Icon(
-                                            imageVector = Icons.Filled.Home,
-                                            contentDescription = stringResource(Res.string.compose_nav_home),
-                                            modifier = iconModifier,
-                                            tint = iconTint,
-                                        )
-                                    }
-                                    com.nuvio.app.features.navbar.NavBarEntry.Search -> NavQuadrant(
-                                        selected = isSearchActive,
-                                        onClick = onSearchOverlayOpen,
-                                    ) { iconModifier, iconTint ->
-                                        Icon(
-                                            painter = painterResource(Res.drawable.sidebar_search),
-                                            contentDescription = stringResource(Res.string.compose_nav_search),
-                                            modifier = iconModifier,
-                                            tint = iconTint,
-                                        )
-                                    }
-                                    com.nuvio.app.features.navbar.NavBarEntry.Discover -> NavQuadrant(
-                                        selected = selectedTab == AppScreenTab.Discover,
-                                        onClick = { onTabSelected(AppScreenTab.Discover) },
-                                    ) { iconModifier, iconTint ->
-                                        Icon(
-                                            imageVector = Icons.Rounded.Explore,
-                                            contentDescription = stringResource(Res.string.compose_nav_discover),
-                                            modifier = iconModifier,
-                                            tint = iconTint,
-                                        )
-                                    }
-                                    com.nuvio.app.features.navbar.NavBarEntry.LiveTv -> NavQuadrant(
-                                        selected = selectedTab == AppScreenTab.LiveTv,
-                                        onClick = { onTabSelected(AppScreenTab.LiveTv) },
-                                    ) { iconModifier, iconTint ->
-                                        Icon(
-                                            imageVector = Icons.Rounded.LiveTv,
-                                            contentDescription = stringResource(Res.string.iptv_settings_page),
-                                            modifier = iconModifier,
-                                            tint = iconTint,
-                                        )
-                                    }
-                                    com.nuvio.app.features.navbar.NavBarEntry.Library -> NavQuadrant(
-                                        selected = selectedTab == AppScreenTab.Library,
-                                        onClick = { onTabSelected(AppScreenTab.Library) },
-                                        onSecondaryClick = { libraryMenuVisible = true },
-                                    ) { iconModifier, iconTint ->
-                                        Icon(
-                                            painter = painterResource(Res.drawable.sidebar_library),
-                                            contentDescription = stringResource(Res.string.compose_nav_library),
-                                            modifier = iconModifier,
-                                            tint = iconTint,
-                                        )
-                                    }
-                                    com.nuvio.app.features.navbar.NavBarEntry.YouTube -> NavQuadrant( // fork:youtube-mode
-                                        selected = selectedTab == AppScreenTab.YouTube,
-                                        onClick = { onTabSelected(AppScreenTab.YouTube) },
-                                    ) { iconModifier, iconTint ->
-                                        Icon(
-                                            imageVector = Icons.Rounded.SmartDisplay,
-                                            contentDescription = "YouTube",
-                                            modifier = iconModifier,
-                                            tint = iconTint,
-                                        )
-                                    }
-                                    com.nuvio.app.features.navbar.NavBarEntry.Music -> NavQuadrant( // fork:music
-                                        selected = selectedTab == AppScreenTab.Music,
-                                        onClick = { onTabSelected(AppScreenTab.Music) },
-                                    ) { iconModifier, iconTint ->
-                                        Icon(
-                                            imageVector = Icons.Rounded.MusicNote,
-                                            contentDescription = "Music",
-                                            modifier = iconModifier,
-                                            tint = iconTint,
-                                        )
-                                    }
-                                    com.nuvio.app.features.navbar.NavBarEntry.Tonight -> NavQuadrant( // fork:tonight
-                                        selected = com.nuvio.app.features.tonight.TonightController.open.collectAsStateWithLifecycle().value,
-                                        onClick = { com.nuvio.app.features.navbar.NavBarNavigation.request(entry) },
-                                    ) { iconModifier, iconTint ->
-                                        Icon(
-                                            imageVector = Icons.Rounded.AutoAwesome,
-                                            contentDescription = "What to watch",
-                                            modifier = iconModifier,
-                                            tint = iconTint,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        NavQuadrant(
-                            selected = selectedTab == AppScreenTab.Settings,
-                            onClick = { onTabSelected(AppScreenTab.Settings) },
-                        ) { _, _ ->
-                            // The avatar carries its own selected ring; it is not a glyph to tint.
-                            Box {
-                                ProfileSwitcherTab(
-                                    selected = selectedTab == AppScreenTab.Settings,
-                                    onClick = { onTabSelected(AppScreenTab.Settings) },
-                                    onProfileSelected = onProfileSelected,
-                                    onAddProfileRequested = onAddProfileRequested,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        } // closes Surface
-
-        // A Popup, not a sibling in this Column, so a click anywhere else dismisses it. The
-        // offset hangs it off the bottom edge of the 44dp bar, overlapping the hairline border
-        // by half a pixel so the two surfaces read as one shape.
-        if (libraryMenuVisible) {
-            val density = LocalDensity.current
-            Popup(
-                alignment = Alignment.TopCenter,
-                offset = IntOffset(0, with(density) { (NavBarHeight - 0.5.dp).roundToPx() }),
-                properties = PopupProperties(focusable = true),
-                onDismissRequest = { libraryMenuVisible = false },
-            ) {
-                com.nuvio.app.core.ui.KeyRouteLayer("app menu") // the focus router leaves an open menu alone
-                LibraryQuickAccessMenuPanel(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
-                    // The full bar's width (which counts the Discover quadrant when it is shown),
-                    // like the search history panel, so it reads as part of the pill.
-                    modifier = Modifier.width(topBarWidth),
-                    onDismissRequest = { libraryMenuVisible = false },
-                )
-            }
-        }
-
-        androidx.compose.animation.AnimatedVisibility(
-                visible = pickerVisible,
-                enter = androidx.compose.animation.fadeIn(tween(140)) + androidx.compose.animation.scaleIn(
-                    animationSpec = tween(140),
-                    initialScale = 0.97f,
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
-                ),
-                exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.scaleOut(
-                    animationSpec = tween(120),
-                    targetScale = 0.97f,
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
-                ),
-            ) {
-                // Uniform night glass matching the nav bar (no shadowElevation cutout through
-                // translucent glass, which darkened the outer rim while leaving the middle lighter).
-                val searchPanelShape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
-                val searchPanelColor = NuvioGlass.night(tokens.colors.background, tokens.colors.accent).copy(alpha = 0.94f)
-                Surface(
-                    color = searchPanelColor,
-                    shape = searchPanelShape,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                    modifier = Modifier
-                        .padding(top = SearchPanelGap)
-                        .width(topBarWidth)
-                        .smoothBorder(1.dp, dividerColor, searchPanelShape),
-                ) {
-                    val shownEntries = panelView.entries
-                    val shownSelectedIndex = panelView.selectedIndex
-                    LazyColumn(
-                        state = pickerListState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = pickerMaxHeight.coerceAtLeast(88.dp)),
-                    ) {
-                        items(
-                            items = shownEntries,
-                            key = { entry -> "${entry.source}:${entry.text}" },
-                        ) { entry ->
-                            val index = shownEntries.indexOf(entry)
-                            val isFirst = index == 0
-                            val isLast = index == shownEntries.lastIndex
-                            val isSelected = index == shownSelectedIndex
-                            val rowInteraction = remember { MutableInteractionSource() }
-                            val rowHovered by rowInteraction.collectIsHoveredAsState()
-                            val rowBg by animateColorAsState(
-                                targetValue = when {
-                                    isSelected -> Color.White.copy(alpha = 0.1f)
-                                    rowHovered -> Color.White.copy(alpha = 0.06f)
-                                    else -> Color.Transparent
-                                },
-                                animationSpec = tween(100),
-                                label = "search_dropdown_row_bg",
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(rowBg)
-                                    .hoverable(rowInteraction)
-                                    // A clickable takes focus on a mouse press. Leaving the box closes this panel
-                                    // (pickerVisible), so the row was gone before the button came up and the click was
-                                    // lost: a slow laptop, or a click held past the 120 ms fade, did nothing. The box
-                                    // keeps focus; Up and Down already walk the rows from there.
-                                    .focusProperties { canFocus = false }
-                                    .clickable(interactionSource = rowInteraction, indication = null) {
-                                        runSearch(entry.text)
-                                    }
-                                    .padding(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        top = if (isFirst) 15.dp else 11.dp,
-                                        bottom = if (isLast) 15.dp else 11.dp,
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = when (entry.source) {
-                                        com.nuvio.app.features.search.PredictionSource.History -> Icons.Rounded.History
-                                        com.nuvio.app.features.search.PredictionSource.Title -> Icons.Rounded.Movie
-                                        com.nuvio.app.features.search.PredictionSource.YouTube -> Icons.Rounded.SmartDisplay
-                                        com.nuvio.app.features.search.PredictionSource.Music -> Icons.Rounded.MusicNote
-                                        com.nuvio.app.features.search.PredictionSource.Channel -> Icons.Rounded.LiveTv
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(NuvioTokens.Space.s16),
-                                    tint = inactiveIconTint,
-                                )
-                                androidx.compose.material3.Text(
-                                    text = boldMatch(entry.text, panelView.typed),
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = activeIconTint,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                )
-                                // Inline pill button on the bottom history row so clearing history
-                                // does not expand the dropdown panel with an extra footer row.
-                                if (panelView.clearHistoryShown && isLast) {
-                                    val clearInteraction = remember { MutableInteractionSource() }
-                                    val clearHovered by clearInteraction.collectIsHoveredAsState()
-                                    val clearBg by animateColorAsState(
-                                        targetValue = if (clearHovered) {
-                                            Color.White.copy(alpha = 0.16f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.08f)
-                                        },
-                                        animationSpec = tween(120),
-                                        label = "search_clear_history_bg",
-                                    )
-                                    val clearTextColor by animateColorAsState(
-                                        targetValue = if (clearHovered) {
-                                            Color.White.copy(alpha = 0.95f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.72f)
-                                        },
-                                        animationSpec = tween(120),
-                                        label = "search_clear_history_fg",
-                                    )
-                                    val clearShape = RoundedCornerShape(999.dp)
-                                    Box(
-                                        modifier = Modifier
-                                            .smoothBorder(1.dp, Color.White.copy(alpha = 0.14f), clearShape)
-                                            .clip(clearShape)
-                                            .background(clearBg)
-                                            .hoverable(clearInteraction)
-                                            .focusProperties { canFocus = false }
-                                            .clickable(
-                                                interactionSource = clearInteraction,
-                                                indication = null,
-                                            ) {
-                                                when (searchScope) {
-                                                    BarSearchScope.Music -> com.nuvio.app.features.music.library.MusicSearchHistory.clear()
-                                                    BarSearchScope.YouTube -> com.nuvio.app.features.youtube.YouTubeSearchHistory.clear()
-                                                    else -> com.nuvio.app.features.search.SearchHistoryRepository.clearHistory()
-                                                }
-                                                picker = picker.typed(searchQuery)
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        androidx.compose.material3.Text(
-                                            text = stringResource(Res.string.compose_search_clear_history),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = clearTextColor,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.NavQuadrant(
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onSecondaryClick: (() -> Unit)? = null,
-    content: @Composable (iconModifier: Modifier, iconTint: Color) -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState() // fork:shelf-home
-    // fork:home-style - in the home look: square, the current page white with a white line under it (no accent
-    // glass, no purple), the keyboard's entry marked by the same line at half strength instead of a disc.
-    val homeLook = com.nuvio.app.core.ui.homeLookScreensOn()
-    val shape = if (homeLook) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.CircleShape
-    // State lives in the glyph rather than a highlight behind it: dim at rest, white on hover, and
-    // the current page in the accent glass (which recolours whatever tint the icon is given).
-    val iconTint by animateColorAsState(
-        targetValue = if (hovered || focused || selected) Color.White else Color.White.copy(alpha = 0.55f),
-        animationSpec = tween(durationMillis = 140),
+    val navEntries = com.nuvio.app.features.navbar.rememberNavBarEntries()
+    var hovered by remember { mutableStateOf(false) }
+    var libraryMenuVisible by remember { mutableStateOf(false) }
+    val barAlpha by animateFloatAsState(
+        targetValue = if (dimUntilHovered && !hovered && !libraryMenuVisible && !com.nuvio.app.features.navbar.TopBarKeys.focused) 0f else 1f,
+        animationSpec = tween(durationMillis = 200),
     )
-    val iconModifier = Modifier
-        .size(NavBarIconSize)
-        .then(if (selected && !homeLook) Modifier.settingsGlassGlyph() else Modifier)
-    Box(
-        modifier = modifier
-            .weight(1f)
-            .height(NavBarItemHeight)
-            .clip(shape)
-            // fork:shelf-home - the selected entry is where the keyboard lands (TopBarKeys); a focused entry gets a
-            // soft disc, since the glyph alone does not show which one OK would open.
-            .then(if (selected) Modifier.focusRequester(com.nuvio.app.features.navbar.TopBarKeys.entry) else Modifier)
-            .then(
-                when {
-                    homeLook && (selected || focused) -> Modifier.drawBehind {
-                        val w = NavBarIconSize.toPx()
-                        drawRect(
-                            Color.White.copy(alpha = if (selected) 1f else 0.5f),
-                            topLeft = androidx.compose.ui.geometry.Offset((size.width - w) / 2f, size.height - 2.dp.toPx()),
-                            size = androidx.compose.ui.geometry.Size(w, 2.dp.toPx()),
-                        )
-                    }
-                    focused -> Modifier.background(Color.White.copy(alpha = 0.16f), shape)
-                    else -> Modifier
-                },
-            )
-            .then(if (onSecondaryClick != null) Modifier.secondaryClick(onSecondaryClick) else Modifier)
-            .hoverable(interaction)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        content(iconModifier, iconTint)
+    val hover = Modifier
+        .onPointerEvent(PointerEventType.Enter) { hovered = true }
+        .onPointerEvent(PointerEventType.Move) { hovered = true }
+        .onPointerEvent(PointerEventType.Exit) { hovered = false }
+    if (barAlpha == 0f && !hovered) {
+        Box(modifier.fillMaxWidth().height(10.dp).then(hover))
+        return
     }
+    val tonightOpen = com.nuvio.app.features.tonight.TonightController.open.collectAsStateWithLifecycle().value
+    val words = navEntries.map { entry ->
+        val tab = when (entry) {
+            com.nuvio.app.features.navbar.NavBarEntry.Home -> AppScreenTab.Home
+            com.nuvio.app.features.navbar.NavBarEntry.Search -> AppScreenTab.Search
+            com.nuvio.app.features.navbar.NavBarEntry.Discover -> AppScreenTab.Discover
+            com.nuvio.app.features.navbar.NavBarEntry.LiveTv -> AppScreenTab.LiveTv
+            com.nuvio.app.features.navbar.NavBarEntry.Library -> AppScreenTab.Library
+            com.nuvio.app.features.navbar.NavBarEntry.YouTube -> AppScreenTab.YouTube
+            com.nuvio.app.features.navbar.NavBarEntry.Music -> AppScreenTab.Music
+            com.nuvio.app.features.navbar.NavBarEntry.Tonight -> null
+        }
+        com.nuvio.app.core.ui.FanartBarWord(
+            key = entry.key,
+            label = entry.label,
+            selected = when (entry) {
+                com.nuvio.app.features.navbar.NavBarEntry.Tonight -> tonightOpen
+                else -> !tonightOpen && selectedTab == tab
+            },
+            onSecondary = if (tab == AppScreenTab.Library) ({ libraryMenuVisible = true }) else null,
+        ) {
+            when {
+                tab == AppScreenTab.Search -> onSearchOverlayOpen()
+                tab != null -> onTabSelected(tab)
+                else -> com.nuvio.app.features.navbar.NavBarNavigation.request(entry)
+            }
+        }
+    } + com.nuvio.app.core.ui.FanartBarWord("settings", "Settings", !tonightOpen && selectedTab == AppScreenTab.Settings) {
+        onTabSelected(AppScreenTab.Settings)
+    }
+    com.nuvio.app.core.ui.FanartTopBar(
+        words = words,
+        entry = com.nuvio.app.features.navbar.TopBarKeys.entry,
+        row = Modifier
+            .onFocusChanged { com.nuvio.app.features.navbar.TopBarKeys.focusChanged(it.hasFocus) }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.navigationKey()) {
+                    Key.DirectionDown, Key.Escape, Key.Back -> com.nuvio.app.features.navbar.TopBarKeys.leave()
+                    else -> false
+                }
+            }
+            .arrowKeyFocusNavigation(),
+        modifier = modifier.fillMaxWidth().alpha(barAlpha).then(hover),
+    ) {
+        // The profiles, for the mouse, where there is more than one: a click opens Settings, holding it the list of profiles.
+        val profiles = com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle().value.profiles
+        if (profiles.size > 1) Box(Modifier.focusProperties { canFocus = false }) {
+            ProfileSwitcherTab(
+                selected = false,
+                onClick = { onTabSelected(AppScreenTab.Settings) },
+                onProfileSelected = onProfileSelected,
+                onAddProfileRequested = onAddProfileRequested,
+            )
+        }
+    }
+    if (libraryMenuVisible) com.nuvio.app.features.library.FanartLibraryQuickMenu { libraryMenuVisible = false }
 }
-
-/** How much of the night-blue glass base shows; the rest is the page behind it. */
-private const val NavBarGlassOpacity = 0.84f
-private val NavBarHeight = 48.dp
-
-/** How far the top bar's bloom reaches past the pill: the poster Glow's 7dp, a touch tighter on the larger shape. */
-private val NavGlowSpread = 6.5.dp
-private val SearchPanelGap = 8.dp
-// Bar centred 41dp from the top with 22dp icons: the same line and size as the nav icons in the
-// settings top bar (82dp tall, see DesktopSettingsRootNavigation), so switching to Settings leaves
-// every icon where it was.
-private val NavBarTopOffset = 17.dp
-private val NavBarIconSize = 22.dp
-private val NavBarItemHeight = 40.dp
 
 private fun ContinueWatchingItem.isCloudLibraryContinueWatchingItem(): Boolean =
     parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)

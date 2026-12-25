@@ -67,25 +67,4 @@ class IptvSportArtTest {
         assertTrue(parse("UFC 320: Ankalaev v Pereira").people)
     }
 
-    @Test
-    fun `the live-marked copy and the plain copy of a match are one tile, with the other channel named`() {
-        val minute = 60_000L
-        val now = 100_000 * minute
-        fun channel(uid: Int, name: String, title: String) = IptvChannelNow(
-            IptvMergedChannel(listOf(IptvChannel(uid = uid, key = "k$uid", num = uid, name = name, categoryId = "c"))),
-            listOf(IptvEpgEntry(title, now - 10 * minute, now + 60 * minute, IptvProgrammeKind.SPORT)),
-            "Sport",
-        )
-        val channels = listOf(
-            channel(1, "Premier Sports 2", "Abu Dhabi T10 League : Arabian Aces v Emirates Eagles"),
-            channel(2, "Premier Sports 2 HD", "Abu Dhabi T10 League : Arabian Aces v Emirates Eagles ᴸⁱᵛᵉ"),
-            channel(3, "One Soccer", "Bundesliga Soccer : 1. FSV Mainz 05 vs. Bayern Munich"),
-        )
-        val sport = IptvOnNow.sport(channels, now)
-        assertEquals(2, sport.size)
-        val t10 = sport.first { it.entry.title.startsWith("Abu Dhabi") }
-        assertTrue(IptvSportTitle.markedLive(t10.entry.title), "the copy marked live is the one kept")
-        assertEquals(listOf("Premier Sports 2"), IptvOnNow.sportCopies(channels, now)[t10])
-        assertEquals(" · also on Premier Sports 2", IptvProgrammeLine.alsoOn(listOf("Premier Sports 2")))
-    }
 }

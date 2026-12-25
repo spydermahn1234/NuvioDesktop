@@ -2,25 +2,13 @@ package com.nuvio.app.features.home.shelves
 
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.geometry.Rect
-import com.nuvio.app.core.ui.nuvio
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nuvio.app.features.tonight.clockLabel
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CompletableDeferred
 
@@ -112,23 +100,6 @@ internal object ShelfHomeMemory {
 
 /** fork:shelf-details motion - what the home hands a title's page: its card, the picture it showed, the logo's place. */
 internal data class ShelfDetailsHandoff(val card: ShelfCard.Meta, val art: Pair<String, String?>?, val logo: Rect?, val pageSeen: Boolean = false)
-
-/** The mockups' scrim colour, rgba(6,9,10). */
-internal val MockScrim = Color(0xFF06090A)
-
-/** The mockups' clock: the hour SemiBold, a dim colon, the minutes Light (Tonight's 12-hour setting respected). */
-@Composable
-internal fun ShelfClock(nowMinute: Int, hourSize: Int, minuteSize: Int, color: Color, modifier: Modifier = Modifier) {
-    val label = clockLabel(nowMinute)
-    val hour = label.substringBefore(':')
-    val rest = label.substringAfter(':', "")
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(hour, fontSize = hourSize.sp, lineHeight = hourSize.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1, modifier = Modifier.alignByBaseline())
-        // A dim colon, so "07 03" never reads as a date and matches the "Finish by 07:09" line.
-        Text(":", fontSize = minuteSize.sp, lineHeight = minuteSize.sp, fontWeight = FontWeight.Light, color = color.copy(alpha = color.alpha * 0.5f), maxLines = 1, modifier = Modifier.alignByBaseline())
-        Text(rest, fontSize = minuteSize.sp, lineHeight = minuteSize.sp, fontWeight = FontWeight.Light, color = color, maxLines = 1, modifier = Modifier.alignByBaseline())
-    }
-}
 
 /** fork:shelf-details motion - OK's request for the home's pictures, answered by the next frame's draw. */
 internal class ShelfSnapshotRequest {

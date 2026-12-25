@@ -154,8 +154,7 @@ internal fun LocalLibraryBrowserDialog(
             // A hair of inset rather than edge-to-edge, so the panel still reads as a modal sitting
             // over settings. It costs no column at any width the app runs at.
             modifier = Modifier.fillMaxSize().padding(12.dp),
-            shape = RoundedCornerShape(16.dp),
-        ) {
+) {
             Column(modifier = Modifier.fillMaxSize()) {
                 LocalLibraryBrowserHeader(total = state.items.size, onDismiss = onDismiss)
                 // Search shares the tab row rather than sitting above it: both are ways of

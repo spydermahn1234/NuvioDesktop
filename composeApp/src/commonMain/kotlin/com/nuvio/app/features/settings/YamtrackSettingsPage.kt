@@ -49,7 +49,6 @@ import nuvio.composeapp.generated.resources.settings_yamtrack_url_description
 import nuvio.composeapp.generated.resources.settings_yamtrack_url_label
 import nuvio.composeapp.generated.resources.settings_yamtrack_url_title
 import org.jetbrains.compose.resources.stringResource
-import com.nuvio.app.core.ui.NuvioTextField
 import androidx.compose.ui.text.input.KeyboardType
 
 internal fun LazyListScope.yamtrackSettingsContent(

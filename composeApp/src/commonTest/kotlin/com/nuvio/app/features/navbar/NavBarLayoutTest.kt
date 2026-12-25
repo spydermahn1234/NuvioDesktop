@@ -25,12 +25,4 @@ class NavBarLayoutTest {
         )
     }
 
-    @Test
-    fun slotsNarrowAsTheBarFillsButNotPastAFloor() {
-        assertEquals(64.dp, navBarSlotWidth(4))
-        assertEquals(64.dp, navBarSlotWidth(6))
-        assertEquals(60.dp, navBarSlotWidth(7))
-        assertEquals(52.dp, navBarSlotWidth(9))
-        assertEquals(50.dp, navBarSlotWidth(12))
-    }
 }

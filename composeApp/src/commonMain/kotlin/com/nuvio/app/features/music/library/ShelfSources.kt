@@ -116,10 +116,6 @@ internal object MusicAccountShelves {
 internal fun shelfMixes(home: List<MusicHomeShelf>): List<MusicPlaylistSummary> =
     (home.filter { it.isMixes } + home.filterNot { it.isMixes }).flatMap { it.playlists }.distinctBy { it.playlistId }
 
-/** Liked Music: the account's Liked Music playlist, when it is among its playlists. */
-internal fun shelfLiked(playlists: List<MusicPlaylistSummary>): List<MusicPlaylistSummary> =
-    playlists.filter { it.playlistId == "LM" }.take(1)
-
 /** Listen again: the playlists on YouTube Music's home shelves titled "Listen again" (or "Listen again to..."). */
 internal fun shelfListenAgain(home: List<MusicHomeShelf>): List<MusicPlaylistSummary> =
     home.filter { it.title.contains("listen again", ignoreCase = true) }.flatMap { it.playlists }.distinctBy { it.playlistId }
