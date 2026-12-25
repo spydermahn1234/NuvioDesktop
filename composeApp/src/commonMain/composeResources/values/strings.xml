@@ -920,10 +920,10 @@
     <string name="settings_advanced_image_prewarm_backdrops_description">Backgrounds for the hero, the details page and landscape cards.</string>
     <string name="settings_advanced_image_prewarm_collection_contents">Prewarm Inside Collections</string>
     <string name="settings_advanced_image_prewarm_collection_contents_description">Also download artwork for the titles inside each collection folder on Home. Loads every folder's catalogs in the background, so it uses more data than the rest.</string>
-    <string name="settings_licenses_attributions_section_app">APP LICENSE</string>
+    <string name="settings_licenses_attributions_section_app">App license</string>
     <string name="settings_licenses_attributions_section_data">DATA &amp; SERVICES</string>
-    <string name="settings_licenses_attributions_section_projects">PROJECTS WE BUILD ON</string>
-    <string name="settings_licenses_attributions_section_libraries">BUNDLED LIBRARIES</string>
+    <string name="settings_licenses_attributions_section_projects">Projects we build on</string>
+    <string name="settings_licenses_attributions_section_libraries">Bundled libraries</string>
     <string name="settings_licenses_attributions_full_texts">Full licence texts are in resources\\licenses in the install folder.</string>
     <string name="settings_licenses_attributions_whisper_title">whisper.cpp</string>
     <string name="settings_licenses_attributions_whisper_body">Offline speech recognition for voice control (whisper.cpp v1.9.5 with ggml, in nuvio_whisper.dll).</string>
@@ -970,7 +970,7 @@
     <string name="settings_licenses_attributions_anime4k_body">Nuvio HTPC bundles the Anime4K GLSL shaders (v4.0.1), unmodified. MIT License, Copyright (c) 2019 bloc97.</string>
     <string name="settings_licenses_attributions_trash_title">TRaSH Guides</string>
     <string name="settings_licenses_attributions_trash_body">Stream scoring&apos;s trusted release groups and tiers come from the TRaSH Guides ranked release-group lists (via Vidhin&apos;s English Ranked Regexes export), and its source, audio and codec matching follows their custom formats. Nuvio HTPC is not affiliated with or endorsed by TRaSH Guides.</string>
-    <string name="settings_licenses_attributions_section_playback">PLAYBACK LICENSE</string>
+    <string name="settings_licenses_attributions_section_playback">Playback license</string>
     <string name="settings_licenses_attributions_nuvio_team_title">Nuvio</string>
     <string name="settings_licenses_attributions_nuvio_team_body">Nuvio HTPC is a fork of Nuvio Desktop, led by Tapframe and the Nuvio team. Support their work through their support page.</string>
     <string name="settings_licenses_attributions_htpc_contributors_title">Nuvio HTPC contributors</string>
@@ -3638,7 +3638,7 @@
     <string name="plugins_section_add_repo">ADD REPOSITORY</string>
     <string name="plugins_section_installed_repos">INSTALLED REPOSITORIES</string>
     <string name="plugins_section_overview">OVERVIEW</string>
-    <string name="plugins_section_providers">PROVIDERS</string>
+    <string name="plugins_section_providers">Providers</string>
     <string name="plugins_test_error_title">Error</string>
     <string name="plugins_test_failed">Provider test failed</string>
     <string name="plugins_test_results_count">Test results (%1$d)</string>

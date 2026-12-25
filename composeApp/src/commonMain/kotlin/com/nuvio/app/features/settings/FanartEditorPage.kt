@@ -34,6 +34,9 @@ import com.nuvio.app.features.home.fanart.LocalFanartFont
 import com.nuvio.app.features.home.fanart.fanartFontFamily
 import kotlinx.coroutines.delay
 
+/** The shared rows bring this at their left; words of a page's own take it too, so that all begin on one line. */
+internal val EditorInset = 16.dp
+
 /**
  * fork:fanart-look - a page for changing something you keep (a collection, a playlist): a Settings page of the look, with what
  * can be done as words at its top. [crumbs]: where we are; the ones before the last go back.
@@ -80,7 +83,7 @@ internal fun FanartEditorPage(
                         contentPadding = FanartSettingsPadding,
                         verticalArrangement = Arrangement.spacedBy(SettingsSectionGap),
                     ) {
-                        item(key = "answers") { FanartAnswers(Modifier.padding(bottom = 12.dp), content = answers) }
+                        item(key = "answers") { FanartAnswers(Modifier.padding(start = EditorInset, bottom = 12.dp), content = answers) }
                         content()
                     }
                     Box(Modifier.fillMaxSize()) { FanartSettingsFrame(crumbs, onCrumb = { if (it < crumbs.lastIndex) onBack() }) }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,7 @@ import com.nuvio.app.features.music.MusicPlayMode
 import com.nuvio.app.features.music.MusicPlayback
 import com.nuvio.app.features.music.MusicPlayer
 import com.nuvio.app.features.music.formatMusicTime
+import com.nuvio.app.features.settings.EditorInset
 import com.nuvio.app.features.settings.FanartEditorPage
 
 /**
@@ -68,7 +70,7 @@ fun MusicPlaylistScreen(
 
     if (playlist == null) {
         FanartEditorPage(listOf("Music", "Playlist"), onBack, modifier, answers = { FanartWordButton(onBack) { Text("Back") } }) {
-            item { Text("This playlist is gone.", style = MaterialTheme.typography.bodyLarge) }
+            item { Text("This playlist is gone.", Modifier.padding(start = EditorInset), style = MaterialTheme.typography.bodyLarge) }
         }
         return
     }
@@ -106,6 +108,7 @@ fun MusicPlaylistScreen(
             Text(
                 if (playlist.tracks.isEmpty()) "No songs yet. Add them from the menu of any song."
                 else listOfNotNull(playlistSummary(playlist), playlist.importedFrom?.let { "from $it" }).joinToString(", "),
+                Modifier.padding(start = EditorInset),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
@@ -163,6 +166,7 @@ internal fun PlaylistSongRow(track: PlaylistTrack, number: Int, current: Boolean
             .hoverable(source)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .secondaryClick(onClick)
+            .padding(start = EditorInset)
             .heightIn(min = 34.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,

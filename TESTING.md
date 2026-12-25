@@ -28,6 +28,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] (must) Music from YouTube Music, a song with heavy drums or bass: the voice and the other instruments stay at one level under each beat
 - [ ] A song you have never played: the volume does not move from its start to its end
 - [ ] An album, then a playlist of old and new songs: they are near enough the same volume, and a quiet one is not too quiet
+
 ## Old look removed, part 3 (Dec 25)
 
 - [ ] (must) Settings: open five or six pages and change something on each; the keys, Back and Find work as before

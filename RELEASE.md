@@ -159,8 +159,8 @@ YouTube's lists, in the look.
 
 ## 10. Remove the old UIs
 
-- [x] Done (24 and 25 Dec 2026, Nick: "Remove old ui", "Finish the new look"; CLAUDE.md has the list). Left on purpose: the first-run
-  wizard, the old layouts inside `controls.js` (nothing can choose them), and `AuditoriumTheme` (old tickets name it).
+- [x] Done (24 and 25 Dec 2026, Nick: "Remove old ui", "Finish the new look"; CLAUDE.md has the list). Left: the pages before Home (sign-in,
+  Who's watching, Add profile) and the first-run wizard, still in the look of before; on purpose the old layouts inside `controls.js` (nothing can choose them), and `AuditoriumTheme` (old tickets name it).
 
 Only after Nick has used the new look on the TV for every screen and says so. One commit per screen, so one can be put back.
 

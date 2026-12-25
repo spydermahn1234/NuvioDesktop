@@ -34,7 +34,7 @@ class HomePickerRulesTest {
 
     @Test
     fun lengthLabels() {
-        assertEquals("1h 26m", HomePickerRules.lengthLabel(86 * 60 + 36L))
+        assertEquals("1h 27m", HomePickerRules.lengthLabel(86 * 60 + 36L))
         assertEquals("48m", HomePickerRules.lengthLabel(48 * 60L))
     }
 

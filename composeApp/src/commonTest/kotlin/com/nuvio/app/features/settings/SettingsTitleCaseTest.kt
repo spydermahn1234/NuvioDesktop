@@ -7,14 +7,14 @@ class SettingsTitleCaseTest {
     @Test
     fun `uppercase settings headings become title case`() {
         assertEquals("Skip Segments", settingsTitleCase("SKIP SEGMENTS"))
-        assertEquals("TMDB Api Keys", settingsTitleCase("TMDB API KEYS"))
+        assertEquals("TMDB API Keys", settingsTitleCase("TMDB API KEYS"))
         assertEquals("P2p & Hdr10+", settingsTitleCase("P2P & HDR10+"))
     }
 
     @Test
     fun `approved uppercase brands retain their styling`() {
         assertEquals(
-            "TMDB TVDB SIMKL RTX NVIDIA Api",
+            "TMDB TVDB SIMKL RTX NVIDIA API",
             settingsTitleCase("TMDB TVDB SIMKL RTX NVIDIA API"),
         )
     }

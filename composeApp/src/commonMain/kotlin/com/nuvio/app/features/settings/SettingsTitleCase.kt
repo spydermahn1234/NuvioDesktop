@@ -1,11 +1,14 @@
 package com.nuvio.app.features.settings
 
 private val settingsUppercaseBrandTokens = setOf(
+    "API",
     "NVIDIA",
+    "PC",
     "RTX",
     "SIMKL",
     "TMDB",
     "TVDB",
+    "URL",
 )
 
 /**

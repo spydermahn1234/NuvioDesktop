@@ -97,7 +97,8 @@ version and drop upstream's change to them.** Upstream fixes under the hood (pla
   picture, hiding a category. An upstream merge that calls one of them: take the look's branch.
 - New with it: `core/ui/FanartBarSearch.kt` (Search on Live TV), `settings/FanartEditorPage.kt` (the page for changing a collection or a
   playlist), `FanartTvSays`, `FanartTvDoor.Vod`/`Refresh`, `FanartBarClock` on every menu and dialog.
-- Still there on purpose: the first-run wizard, the old control layouts inside `controls.js` (nothing can choose them), and
+- Still in the look of before: the pages before Home (sign-in, Who's watching, Add profile) and the first-run wizard, whose first steps
+  set things that nothing reads any more. Still there on purpose: the old control layouts inside `controls.js` (nothing can choose them), and
   `AuditoriumTheme` (old tickets name it).
 - A file with `operator` imports (`home.fanart.minus`): a tool that prunes imports by name takes them out; put them back.
 - How it is done: take out the look's switch, then only what became unused by that. What was unused before stays.

@@ -308,9 +308,9 @@ internal fun MusicFindLine(typed: String, letter: Int, lettersLit: Boolean, ink:
             typed.length <= 20 -> 116
             else -> 80
         }
-        Row(Modifier.offset(60.dp, 46.dp).height(190.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.offset(60.dp, 30.dp).height(222.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             // The end of a long line is what is being typed.
-            FanartText(if (typed.length > 32) "…" + typed.takeLast(31) else typed.replace(' ', '\u00a0'), size, FontWeight.Black, ink, lineHeight = 1.15f)
+            FanartText(if (typed.length > 32) "…" + typed.takeLast(31) else typed.replace(' ', '\u00a0'), size, FontWeight.Black, ink, lineHeight = 1.3f)
             Box(Modifier.size(12.dp, (size * 0.82f).dp).background(FanartInk.Accent))
         }
         Row(Modifier.offset(50.dp, 256.dp).size(1820.dp, 100.dp)) {
