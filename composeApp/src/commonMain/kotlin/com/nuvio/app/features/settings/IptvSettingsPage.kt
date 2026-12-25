@@ -114,8 +114,6 @@ import nuvio.composeapp.generated.resources.iptv_settings_decide
 import nuvio.composeapp.generated.resources.iptv_settings_decide_description
 import nuvio.composeapp.generated.resources.iptv_settings_departure
 import nuvio.composeapp.generated.resources.iptv_settings_departure_description
-import nuvio.composeapp.generated.resources.iptv_settings_door_preview
-import nuvio.composeapp.generated.resources.iptv_settings_door_preview_description
 import nuvio.composeapp.generated.resources.iptv_settings_evening
 import nuvio.composeapp.generated.resources.iptv_settings_evening_description
 import nuvio.composeapp.generated.resources.iptv_settings_forget_watched
@@ -233,16 +231,6 @@ internal fun LazyListScope.iptvSettingsContent(
                     modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-home-row")),
                     onCheckedChange = IptvRepository::setHomeRow,
                 )
-                // fork:live-tv-front-door
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.iptv_settings_door_preview),
-                    description = stringResource(Res.string.iptv_settings_door_preview_description),
-                    checked = settings.doorPreview,
-                    isTablet = isTablet,
-                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-door-preview")),
-                    onCheckedChange = IptvRepository::setDoorPreview,
-                )
                 // fork:iptv-vod
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -339,7 +327,6 @@ internal fun LazyListScope.iptvSettingsContent(
                     modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-live-subtitle-words")),
                     onCheckedChange = IptvRepository::setLiveSubtitleWords,
                 )
-                // fork:live-tv-views - the six extra views are always there: the Views chip on Live TV's strip picks one.
                 // fork:live-tv-departure
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(

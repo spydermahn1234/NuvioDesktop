@@ -6839,7 +6839,6 @@ private fun AppTabHost(
             tabStateHolder.SaveableStateProvider(AppScreenTab.LiveTv.name) {
                 com.nuvio.app.features.iptv.IptvScreen(
                     modifier = Modifier.fillMaxSize(),
-                    topChromePadding = topChromePadding,
                     onOpenSettings = onLiveTvSettingsClick,
                 )
             }

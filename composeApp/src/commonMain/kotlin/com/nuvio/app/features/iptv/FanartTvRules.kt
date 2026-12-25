@@ -29,6 +29,9 @@ internal sealed interface FanartTvDoor {
     data object PickForMe : FanartTvDoor
     data object Triage : FanartTvDoor
     data class Playlist(val id: String) : FanartTvDoor
+    /** The films or series that the playlist itself has ([type] as in [IptvVodRules]). */
+    data class Vod(val type: String) : FanartTvDoor
+    data object Refresh : FanartTvDoor
 }
 
 /** A stretch of a channel's time: a programme, or a gap the guide says nothing about ([entry] null). */

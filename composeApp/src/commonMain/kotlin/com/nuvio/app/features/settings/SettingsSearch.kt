@@ -602,8 +602,6 @@ private fun settingsSearchEntries(
             "Your favourite Live TV channels as a row on Home, with what is on now.",
             "General",
         ),
-        // fork:live-tv-front-door
-        PlaybackSearchRow("iptv-door-preview", resolve(Res.string.iptv_settings_door_preview), resolve(Res.string.iptv_settings_door_preview_description), resolve(Res.string.iptv_settings_section_general)),
         // fork:iptv-vod
         PlaybackSearchRow("iptv-vod", resolve(Res.string.iptv_settings_vod), resolve(Res.string.iptv_settings_vod_description), resolve(Res.string.iptv_settings_section_general)),
         // fork:live-tv-on-demand

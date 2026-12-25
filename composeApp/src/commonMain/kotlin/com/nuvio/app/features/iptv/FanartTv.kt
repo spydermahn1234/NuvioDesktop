@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -846,6 +848,43 @@ internal fun FanartTvWaiting(text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** Live TV has nothing to show: why, and what can be done about it, as words on one line. */
+@Composable
+internal fun FanartTvSays(text: String, answers: List<Pair<String, () -> Unit>>, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxSize().background(FanartInk.Dark), contentAlignment = Alignment.CenterStart) {
+        val unit = with(LocalDensity.current) { maxWidth.toPx() } / 1920f
+        if (unit <= 0f) return@BoxWithConstraints
+        var at by remember { mutableIntStateOf(0) }
+        val keys = remember { FocusRequester() }
+        LaunchedEffect(Unit) { repeat(10) { if (keys.requestFocusLogged()) return@LaunchedEffect; delay(48) } }
+        CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
+            Column(
+                Modifier.padding(start = 140.dp, end = 140.dp).focusRequester(keys).onKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    when (event.navigationKey()) {
+                        Key.DirectionLeft -> at = (at - 1).coerceAtLeast(0)
+                        Key.DirectionRight -> at = (at + 1).coerceAtMost(answers.lastIndex)
+                        Key.Enter, Key.NumPadEnter -> answers.getOrNull(at)?.second?.invoke()
+                        else -> return@onKeyEvent false
+                    }
+                    true
+                }.focusable(),
+            ) {
+                FanartText(text, 58, FontWeight.Light, FanartInk.Light, maxLines = 4, lineHeight = 1.25f)
+                Row(Modifier.padding(top = 44.dp).height(80.dp), verticalAlignment = Alignment.CenterVertically) {
+                    answers.forEachIndexed { i, (word, does) ->
+                        if (i > 0) FanartText("/", 44, FontWeight.SemiBold, FanartInk.Accent, Modifier.padding(horizontal = 22.dp))
+                        FanartText(
+                            word, if (i == at) 58 else 48, if (i == at) FontWeight.Black else FontWeight.ExtraLight, FanartInk.Light,
+                            Modifier.pointerInput(i) { detectTapGestures { at = i; does() } },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** [FanartTv] with the app's channels, guide, player, reminders and favourites. */
 @Composable
 internal fun FanartTvScreen(
@@ -857,7 +896,7 @@ internal fun FanartTvScreen(
     alternates: Map<Int, List<IptvChannel>>,
     keptCategories: Set<String>?,
     guideVersion: Int,
-    onStages: () -> Unit,
+    onPick: () -> Unit,
     onTriage: () -> Unit,
     onPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -894,13 +933,18 @@ internal fun FanartTvScreen(
         FanartTvWaiting("Reading the channels", modifier)
         return
     }
-    val groups = remember(base, settings.playlists, playlist.id) {
+    val groups = remember(base, settings.playlists, settings.vod, playlist.id) {
         base + buildList {
             add(FanartTvGroup("door:pick", "Pick for me", emptyList(), FanartTvDoor.PickForMe, "One thing, tonight, films, sport and the other ways to choose"))
+            if (IptvVodOpen.offered(playlist, settings)) {
+                add(FanartTvGroup("door:films", "Films to play", emptyList(), FanartTvDoor.Vod(IptvVodRules.MOVIE), "The films that this playlist has, to start at any time"))
+                add(FanartTvGroup("door:series", "Series to play", emptyList(), FanartTvDoor.Vod(IptvVodRules.SERIES), "The series that this playlist has, to start at any time"))
+            }
             add(FanartTvGroup("door:triage", "Fewer channels", emptyList(), FanartTvDoor.Triage, "Choose the countries, kinds and languages you want"))
             settings.playlists.filter { it.id != playlist.id }.forEach {
                 add(FanartTvGroup("door:${it.id}", it.name.ifBlank { "Other playlist" }, emptyList(), FanartTvDoor.Playlist(it.id), "Change to this playlist"))
             }
+            add(FanartTvGroup("door:refresh", "Load again", emptyList(), FanartTvDoor.Refresh, "Get the channels and the guide again now"))
         }
     }
     val all = remember(base) { base.firstOrNull { it.id == FanartTvRules.ALL }?.channels.orEmpty() }
@@ -933,9 +977,14 @@ internal fun FanartTvScreen(
             onWatch = { ch, list -> deeds.watch(ch, list) },
             onDoor = { door ->
                 when (door) {
-                    FanartTvDoor.PickForMe -> onStages()
+                    FanartTvDoor.PickForMe -> onPick()
                     FanartTvDoor.Triage -> onTriage()
                     is FanartTvDoor.Playlist -> onPlaylist(door.id)
+                    is FanartTvDoor.Vod -> IptvVodOpen.open(playlist, door.type, if (door.type == IptvVodRules.MOVIE) "Films" else "Series")
+                    FanartTvDoor.Refresh -> {
+                        IptvRepository.refreshInBackground(playlist.id, force = true)
+                        com.nuvio.app.core.ui.NuvioToastController.show(message = "Loading the channels again", durationMillis = 2500L)
+                    }
                 }
             },
             modifier = modifier,
