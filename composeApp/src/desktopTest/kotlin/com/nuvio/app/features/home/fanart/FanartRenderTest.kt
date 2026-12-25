@@ -156,6 +156,25 @@ class FanartRenderTest {
         }
     }
 
+    @Test
+    fun theLowListLeavesThePictureClear() {
+        val rows = cards.map { FanartRow(it.item.id, it.item.name, FanartRules.facts(it), share = 0.5f) }
+        run {
+            val list = render("low_list") {
+                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
+                    FanartList(rows, mutableFloatStateOf(4f), {}, {}, Modifier.fillMaxSize(), place = FanartListPlace.low(1080.dp))
+                    FanartEdges(FanartEdgeNames("Your library", "New films"), on = true, upDown = false, height = 1080.dp, ink = FanartInk.Light, shadow = true, onStep = {})
+                }
+            }
+            assertEquals(0, lit(list, 0..1919, 0..600), "something stands over the picture")
+            assertTrue(lit(list, 140..500, 715..790) > 1_500, "the title in focus is not in its place")
+            assertTrue(lit(list, 140..500, 810..875) > 300, "no title under it")
+            // The last title and the names at the foot do not touch.
+            assertEquals(0, lit(list, 60..1200, 968..990), "the list runs into the names")
+        }
+        assertEquals(830f, FanartListPlace.low(1200.dp).y.value)
+    }
+
     private companion object {
         const val STORY = "A keeper's last winter on the rock, told in the letters his daughter never sent. When the light fails, she has one night " +
             "to bring the last boat home, and to decide what to do with the truth about her mother."

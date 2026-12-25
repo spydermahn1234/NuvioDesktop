@@ -199,6 +199,8 @@ private val HomeSetting = FanartSetting()
 /** The art of a word that is not about films and series. */
 private data class OwnArt(val picture: FanartPicture?)
 
+private fun listPlace(view: FanartView, height: Dp) = if (view == FanartView.LowList) FanartListPlace.low(height) else FanartListPlace.Middle
+
 private data class BrowseFrame(
     val rowId: String,
     val view: FanartView,
@@ -220,6 +222,14 @@ private val MenuAreas = listOf(ShelfToneArea(0f, 0.42f, 1f, 0.58f, 0f), ShelfTon
 private val ListAreas = listOf(
     ShelfToneArea(0.03f, 0.05f, 0.6f, 0.96f, 0f),
     ShelfToneArea(0.6f, 0.86f, 0.98f, 0.97f, 0f),
+    ShelfToneRules.CLOCK,
+)
+
+/** The low list leaves the middle of the page alone, so a bright picture is darkened for its foot and its first line only. */
+private val LowAreas = listOf(
+    ShelfToneArea(0.03f, 0.58f, 0.6f, 0.97f, 0f),
+    ShelfToneArea(0.6f, 0.86f, 0.98f, 0.97f, 0f),
+    ShelfToneArea(0.03f, 0.04f, 0.6f, 0.11f, 0f),
     ShelfToneRules.CLOCK,
 )
 
@@ -564,7 +574,11 @@ internal fun FanartHome(
 
     // ---- The words over the art stay readable: the art is darkened only as far as its bright parts need. ----
     var level by remember { mutableStateOf<Float?>(null) }
-    val areas = if (place == FanartPlace.Menu) MenuAreas else ListAreas
+    val areas = when {
+        place == FanartPlace.Menu -> MenuAreas
+        place == FanartPlace.Browse && settings.view == FanartView.LowList && about == null -> LowAreas
+        else -> ListAreas
+    }
     LaunchedEffect(picture?.url, areas) {
         val url = picture?.url ?: return@LaunchedEffect
         val grid = ShelfBackdropGrids.cached(url) ?: ShelfBackdropGrids.load(context, url)
@@ -753,7 +767,7 @@ internal fun FanartHome(
                 else if (dy > 0 && !aboutScroll.canScrollForward) changeRow(1)
                 else scope.launch { aboutScroll.animateScrollBy(dy * aboutScroll.viewportSize * 0.6f, tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease)) }
             } else when (settings.view) {
-                FanartView.List, FanartView.Billboard -> if (dy != 0) moveCard(dy) else changeRow(dx)
+                FanartView.List, FanartView.LowList, FanartView.Billboard -> if (dy != 0) moveCard(dy) else changeRow(dx)
                 FanartView.Strip -> if (dx != 0) moveCard(dx) else changeRow(dy)
                 FanartView.Grid -> {
                     val to = FanartRules.gridMove(index, dx, dy, cards.size)
@@ -999,7 +1013,7 @@ internal fun FanartHome(
     // ---- Drawing. ----
     // No words: the gallery, or a trailer.
     val quiet = idle || trailer.showing
-    val flat = place == FanartPlace.Browse && settings.view != FanartView.List && !quiet && about == null
+    val flat = place == FanartPlace.Browse && !settings.view.words && !quiet && about == null
     @Composable
     fun fade(on: Boolean, label: String): FanartAlpha {
         val ms = if (trailer.showing) FanartTrailerRules.LIGHTS_OUT_MS else if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS
@@ -1112,17 +1126,17 @@ internal fun FanartHome(
                         fun menu(i: Int) {
                             if (live && place == FanartPlace.Browse) cards.getOrNull(i)?.let(::longPress)
                         }
-                        val overArt = shown.view == FanartView.List || shown.about
+                        val overArt = shown.view.words || shown.about
                         // A list parts and falls silent word by word; the flat views do it as one.
                         Box(if (overArt && !shown.about) Modifier.fillMaxSize() else Modifier.fillMaxSize().graphicsLayer { alpha = (1f - openAlpha.value) * (1f - quietAlpha.value) }) {
                             when {
                                 single?.about != null && shown.rowId == memory.rowId(kind, FanartPageRules.ABOUT_KEY) -> FanartAboutPane(single.about, aboutScroll, height)
                                 shown.cards.isEmpty() -> FanartText(
                                     if (shown.loading) "Loading" else setting.empty(kind),
-                                    52, FontWeight.ExtraLight, if (shown.view == FanartView.List) FanartInk.Light else palette.text,
+                                    52, FontWeight.ExtraLight, if (shown.view.words) FanartInk.Light else palette.text,
                                     Modifier.align(Alignment.Center).graphicsLayer { alpha = 1f - quietAlpha.value },
                                 )
-                                shown.view == FanartView.List -> FanartList(shown.rows, position, { tap(it) }, { menu(it) }, Modifier.fillMaxSize(), listMotion)
+                                shown.view.words -> FanartList(shown.rows, position, { tap(it) }, { menu(it) }, Modifier.fillMaxSize(), listMotion, listPlace(shown.view, height))
                                 shown.view == FanartView.Strip -> FanartStrip(shown.cards, position, palette, { tap(it) }, { menu(it) }, Modifier.fillMaxSize())
                                 shown.view == FanartView.Grid -> FanartGrid(shown.cards, shown.index, shown.rowId, height, { tap(it) }, { menu(it) })
                                 else -> FanartBillboard(
@@ -1150,7 +1164,7 @@ internal fun FanartHome(
                             if (shown.view == FanartView.Grid && !shown.about) {
                                 FanartText(shown.shelf.orEmpty(), 36, FontWeight.Light, ink, Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 236.dp).widthIn(max = 520.dp))
                             }
-                            if (shown.view == FanartView.List && shown.ends != null && !shown.about) {
+                            if (shown.view.words && shown.ends != null && !shown.about) {
                                 FanartEnds("Ends at", shown.ends, Modifier.align(Alignment.BottomEnd).padding(end = 60.dp, bottom = 38.dp))
                             }
                         }
@@ -1195,7 +1209,8 @@ internal fun FanartHome(
                         onStep = { stepDir = it; action = actionIndex + it },
                         modifier = Modifier.graphicsLayer { alpha = 1f - quietAlpha.value },
                         open = { openAlpha.value },
-                        fromSize = if (settings.view == FanartView.List && about == null) fanartHeavy(card.title()) else 0,
+                        fromSize = if (settings.view.words && about == null) fanartHeavy(card.title()) else 0,
+                        fromMiddle = listPlace(settings.view, height).middle,
                         stepDir = stepDir,
                     )
                 }

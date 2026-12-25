@@ -189,12 +189,24 @@ internal class FanartListMotion(
 
 private val StillList = FanartListMotion()
 
+/** Where a list stands: the top of the line in focus, and how many titles are seen over and under it. */
+internal data class FanartListPlace(val y: Dp, val above: Int, val below: Int) {
+    val middle: Dp get() = y + (ROW_H / 2).dp
+
+    companion object {
+        val Middle = FanartListPlace(LIST_Y.dp, ABOVE, AROUND)
+
+        /** The last of its titles ends over the names at the foot, on a page of any [height]. */
+        fun low(height: Dp) = FanartListPlace(height - 370.dp, 1, 2)
+    }
+}
+
 /**
  * Titles as words over the art: the one in focus keeps its place on the screen and the list moves through it. It leans
  * like the slash with its speed, and a row further away follows a little later.
  */
 @Composable
-internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (Int) -> Unit, onRowSecondary: (Int) -> Unit, modifier: Modifier = Modifier, motion: FanartListMotion = StillList) {
+internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (Int) -> Unit, onRowSecondary: (Int) -> Unit, modifier: Modifier = Modifier, motion: FanartListMotion = StillList, place: FanartListPlace = FanartListPlace.Middle) {
     val click by rememberUpdatedState(onRow)
     val secondary by rememberUpdatedState(onRowSecondary)
     val glide = position as? FanartGlide
@@ -213,7 +225,7 @@ internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (I
                 val heavy = fanartHeavy(row.title)
                 Box(
                     Modifier
-                        .offset(x = LIST_X.dp, y = LIST_Y.dp)
+                        .offset(x = LIST_X.dp, y = place.y)
                         .height(ROW_H.dp)
                         .graphicsLayer {
                             val now = i - position.value
@@ -223,7 +235,7 @@ internal fun FanartList(rows: List<FanartRow>, position: State<Float>, onRow: (I
                             translationY = (later * ROW_H + later.coerceIn(-1f, 1f) * ROOM).dp.toPx()
                             val lean = if (glide == null) 0f else minOf(abs(glide.speed) * FanartMotion.LEAN, FanartMotion.LEAN_MOST)
                             translationX = (-now * lean).dp.toPx()
-                            var a = (if (now < 0f) ABOVE + 0.5f + now else AROUND + 0.5f - now).coerceIn(0f, 1f)
+                            var a = (if (now < 0f) place.above + 0.5f + now else place.below + 0.5f - now).coerceIn(0f, 1f)
                             val open = motion.open()
                             if (open > 0f) {
                                 if (far < 0.5f) a = 0f
@@ -325,7 +337,6 @@ private fun Modifier.struck(how: () -> Float): Modifier = drawWithContent {
 /** Where a list's title in focus begins, and the middle of its line. */
 internal const val LIST_X = 140
 internal const val LIST_Y = 500
-internal const val LIST_MIDDLE = 540
 /** More room over and under the line in focus. */
 private const val ROOM = 10f
 /** Rows drawn each side of the one in focus, and their height. */

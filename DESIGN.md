@@ -17,7 +17,7 @@ In code: `fork:fanart-look`, `features/home/fanart/`. A screen that is not porte
 1. Every screen is designed on a page **1920 wide**; `FanartHome` scales the whole page to the window. Give sizes in those
    units. Height may be more than 1080 (a 16:10 screen): anchor foot lines to the bottom.
 2. The margin is **60**. Lists start at **140**.
-3. Two kinds of page. **Fan-art pages** (Home, List, a title's page, Live TV, Settings, Search, Paused): one picture fills
+3. Two kinds of page. **Fan-art pages** (Home, List, Low list, a title's page, Live TV, Settings, Search, Paused): one picture fills
    the screen, words are always light. **Flat pages** (Strip, Grid, Billboard, the TV guide, Music's Albums wall, album and
    Find): the page colour, OLED or light.
 4. No panels, boxes, cards, borders, chips, pills or rounded corners. Words sit on the picture or the page.

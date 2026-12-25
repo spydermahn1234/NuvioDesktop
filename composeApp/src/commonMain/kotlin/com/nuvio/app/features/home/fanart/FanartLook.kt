@@ -63,7 +63,15 @@ internal data class FanartPalette(val page: Color, val text: Color, val light: B
 }
 
 /** How a row of titles is shown. */
-enum class FanartView(val label: String) { List("List"), Strip("Strip"), Grid("Grid"), Billboard("Billboard") }
+enum class FanartView(val label: String) {
+    List("List"),
+    /** The list in the foot of the page, a few titles only, so that the art over it is clear (Nick, Dec 25). */
+    LowList("Low list"),
+    Strip("Strip"), Grid("Grid"), Billboard("Billboard");
+
+    /** Titles as words over the art. */
+    val words: Boolean get() = this == List || this == LowList
+}
 
 data class FanartSettings(
     /** On by default, but it only shows where the Shelf home is on: that switch is the fork's own. */

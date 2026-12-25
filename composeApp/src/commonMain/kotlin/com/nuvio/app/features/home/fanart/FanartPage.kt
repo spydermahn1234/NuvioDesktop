@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -84,6 +85,8 @@ internal fun FanartTitlePage(
     open: (() -> Float)? = null,
     /** The size of the title in the list it comes from, and it flies from there; 0: from nowhere. */
     fromSize: Int = 0,
+    /** The middle of its line in that list. */
+    fromMiddle: Dp = FanartListPlace.Middle.middle,
     /** Which way the action was changed last. */
     stepDir: Int = 1,
 ) {
@@ -141,7 +144,7 @@ internal fun FanartTitlePage(
                             translationX = ((LIST_X - left) * (1f - o)).dp.toPx()
                             // In the same frame as the list lets go of it.
                             alpha = if (o > 0f) 1f else 0f
-                            translationY = ((LIST_MIDDLE - middle) * (1f - o) - FLIGHT * sin(PI.toFloat() * o.coerceIn(0f, 1f))).dp.toPx()
+                            translationY = ((fromMiddle.value - middle) * (1f - o) - FLIGHT * sin(PI.toFloat() * o.coerceIn(0f, 1f))).dp.toPx()
                         } else {
                             val q = FanartCutRules.out(o * 1.6f - 0.3f)
                             alpha = q
