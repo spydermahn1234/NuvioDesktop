@@ -59,6 +59,8 @@ import com.nuvio.app.features.streams.StreamPickerController
 import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.tmdb.TmdbService
+import com.nuvio.app.features.tonight.ByteNuvio
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tonight.TonightClock
 import com.nuvio.app.features.trakt.TraktCommentReview
 import com.nuvio.app.features.tonight.clockLabel
@@ -241,6 +243,10 @@ internal fun FanartDetailsScreen(
     }
     val today = CurrentDateProvider.todayIsoDate()
     val meta = data.meta
+    val byte by ByteNuvio.state.collectAsStateWithLifecycle()
+    val profile by ProfileRepository.state.collectAsStateWithLifecycle()
+    val active = profile.activeProfile
+    val insights = FanartByteInsights.forMovie(byte, active?.profileIndex, ProfileRepository.activeProfileId, active?.id, meta, data.isSeries)
     val extras = rememberDetailExtras(meta, today)
     val shows by MetaScreenSettingsRepository.uiState.collectAsStateWithLifecycle()
     val plainSeasons = remember(meta, data.episodesBySeason, nowMinute, today) {
@@ -313,6 +319,7 @@ internal fun FanartDetailsScreen(
         facts = remember(facts) { facts.map { it.line } },
         scores = remember(meta) { meta?.let(DetailWords::scores).orEmpty() },
         comments = remember(extras?.comments) { extras?.comments.orEmpty().map(DetailWords::comment) },
+        insights = insights,
         person = actions.person,
         loading = data.loading,
         error = data.error,

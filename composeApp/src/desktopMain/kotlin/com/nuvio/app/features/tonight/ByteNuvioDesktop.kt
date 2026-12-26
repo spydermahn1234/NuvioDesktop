@@ -18,8 +18,15 @@ internal data class ByteDisk(
     val profile: Int, val identity: String, val target: String = UUID.randomUUID().toString(),
     val since: String = Instant.now().toString(), val options: Set<ByteOption> = emptySet(),
     val pages: List<BytePage> = emptyList(), val seen: Map<String, Long> = emptyMap(),
-    val pending: Map<String,String> = emptyMap(), val announced: Boolean = false, val sent: String = ""
-)
+    val pending: Map<String,String> = emptyMap(), val announced: Boolean = false, val sent: String = "",
+    val feedback: List<ByteFeedback> = emptyList()
+) {
+    fun withVote(expectedTarget: String, page: BytePage, vote: ByteVote?): ByteDisk? {
+        if (expectedTarget != target || ByteOption.enabled !in options ||
+            page.section != ByteSection.discovery || page !in pages) return null
+        return copy(feedback = BytePreferences.rate(feedback, page, vote))
+    }
+}
 
 internal class ByteQueue(
     initial: ByteDisk, private val save: (ByteDisk) -> Unit, private val active: () -> Boolean,
@@ -39,7 +46,9 @@ internal class ByteQueue(
         val since = maxOf(Instant.parse(disk.since), now.minusSeconds(172800))
         val daily = ByteOption.daily in disk.options && disk.sent != today.toString()
         if (share || daily || !disk.announced) {
-            val data = if (share || daily) context(disk.options, "context") else JsonObject(emptyMap())
+            val data = if (share || daily)
+                BytePreferences.snapshot(disk.options, disk.feedback, context(disk.options, "context"))
+                else JsonObject(emptyMap())
             check(active())
             api.post(ByteWire.SNAPSHOT, buildJsonObject {
                 put("target", disk.target)
@@ -59,7 +68,7 @@ internal class ByteQueue(
             })
             commit(disk.copy(pending = disk.pending - id))
         }
-        // Never persist outgoing personal data. A failed read needs a fresh request.
+        // Never persist outgoing context payloads. A failed read needs a fresh request.
         disk.pending.forEach { (id,status) -> receipt(id, status) }
         var count = 0
         for (comment in api.comments(since)) {
@@ -125,12 +134,41 @@ internal object ByteDesktop {
         ByteNuvio.toggle = { run(option = it) }
         ByteNuvio.sync = { run(manual = true, share = it) }
         ByteNuvio.tune = ByteMedia::tune
+        ByteNuvio.rate = ::rate
         scope.launch {
             while (isActive) {
                 run()
                 delay(5000)
             }
         }
+    }
+
+    // Accept only a currently displayed discovery pick for the paired target and profile.
+    // A vote never triggers a network request; the existing snapshot choices govern sharing.
+    private fun rate(target: String, page: BytePage, vote: ByteVote?): Boolean {
+        if (!locked.compareAndSet(false, true)) return false
+        val d = disk
+        val updated = d?.takeIf(::ready)?.let { runCatching { it.withVote(target, page, vote) }.getOrNull() }
+        if (d == null || updated == null) {
+            locked.set(false)
+            return false
+        }
+        scope.launch {
+            try {
+                if (!ready(d)) return@launch
+                save(updated)
+                state.value = if (ready(updated)) state.value.copy(
+                    feedback = updated.feedback,
+                    status = if (ByteOption.feedback in updated.options) "Feedback saved · next snapshot"
+                        else "Feedback saved on this PC"
+                ) else ByteView()
+            } catch (e: Exception) {
+                if (ready(d)) state.value = state.value.copy(status = "Couldn't save feedback · try again")
+            } finally {
+                locked.set(false)
+            }
+        }
+        return true
     }
 
     private fun run(option: ByteOption? = null, manual: Boolean = false, share: Boolean = false) {
@@ -169,7 +207,9 @@ internal object ByteDesktop {
                     return@launch
                 }
                 val previous = state.value
-                state.value = ByteView(d.profile, d.options, d.pages, if (previous.options.isEmpty()) "Waiting for sync" else previous.status)
+                state.value = ByteView(d.profile, d.options, d.pages,
+                    if (previous.options.isEmpty()) "Waiting for sync" else previous.status,
+                    identity = d.identity, target = d.target, feedback = d.feedback)
                 if (!manual && System.currentTimeMillis() < next) return@launch
                 state.value = state.value.copy(busy = true)
                 next = System.currentTimeMillis() + 300000

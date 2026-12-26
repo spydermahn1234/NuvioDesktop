@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 
 /** The places of the page, in the order Left and Right go through them. */
 internal enum class DetailPlace(val label: String) {
-    Page(""), Seasons("Seasons"), Episodes("Episodes"), Cast("Cast"), Collection("Collection"), Like("Like this"), Trailers("Trailers"), Facts("Facts"), Comments("Comments"),
+    Page(""), Seasons("Seasons"), Episodes("Episodes"), Cast("Cast"), Collection("Collection"), Like("Like this"), Trailers("Trailers"), Facts("Facts"), Insights("Insights"), Comments("Comments"),
     /** One person's titles, and what can be done with an episode: opened from a place, not walked to. */
     Person(""), Menu(""), Comment(""),
 }
@@ -68,7 +68,7 @@ internal object FanartDetailsRules {
         hasNext || !hasEpisodes && type.trim().lowercase() !in seriesTypes
 
     /** Where the page can go for a title: a place with nothing in it is left out, and Seasons where there is only one. */
-    fun places(seasons: Int, cast: Int, collection: Int, like: Int, trailers: Int, facts: Int, comments: Int = 0): List<DetailPlace> = buildList {
+    fun places(seasons: Int, cast: Int, collection: Int, like: Int, trailers: Int, facts: Int, comments: Int = 0, insights: Int = 0): List<DetailPlace> = buildList {
         if (seasons > 1) add(DetailPlace.Seasons)
         if (seasons > 0) add(DetailPlace.Episodes)
         if (cast > 0) add(DetailPlace.Cast)
@@ -76,6 +76,7 @@ internal object FanartDetailsRules {
         if (like > 0) add(DetailPlace.Like)
         if (trailers > 0) add(DetailPlace.Trailers)
         if (facts > 0) add(DetailPlace.Facts)
+        if (insights > 0) add(DetailPlace.Insights)
         if (comments > 0) add(DetailPlace.Comments)
     }
 
@@ -90,7 +91,7 @@ internal object FanartDetailsRules {
         DetailPlace.Episodes -> DetailMenu.Episode
         DetailPlace.Seasons -> DetailMenu.Season
         DetailPlace.Page, DetailPlace.Cast, DetailPlace.Trailers, DetailPlace.Facts, DetailPlace.Comments -> DetailMenu.Title
-        DetailPlace.Collection, DetailPlace.Like, DetailPlace.Person, DetailPlace.Menu, DetailPlace.Comment, null -> null
+        DetailPlace.Collection, DetailPlace.Like, DetailPlace.Insights, DetailPlace.Person, DetailPlace.Menu, DetailPlace.Comment, null -> null
     }
 
     /** Left and Right on "Your rating": from nothing it starts at 7, and below 1 is none. */

@@ -312,4 +312,67 @@ class FanartDetailsRenderTest {
             scene.close()
         }
     }
+
+    @Test
+    fun byteInsightsAreInsideDetailsAndDoNotRevealOnNavigationOrPhonePreview() {
+        val secret = "A spoiler-sensitive production detail."
+        var model by mutableStateOf(DetailModel(
+            page = FanartPageText("The Crossing", listOf("2022"), 4f, "A quiet story.", "21:41"),
+            actions = listOf(FanartAction.Play to "Play", FanartAction.Details to "Details"),
+            insights = listOf(
+                FilmInsight(com.nuvio.app.features.tonight.ByteSection.dna, "A quiet build.", listOf(10, 35, 65)),
+                FilmInsight(com.nuvio.app.features.tonight.ByteSection.trivia, secret),
+                FilmInsight(com.nuvio.app.features.tonight.ByteSection.characters, "Character guide."),
+            ),
+        ))
+        val actions = object : DetailActions {
+            override fun act(action: FanartAction) { asked += "act $action" }
+            override fun playEpisode(season: Int, episode: Int) = Unit
+            override fun episodeMenu(season: Int, episode: Int) = emptyList<MusicMenuItem>()
+            override fun seasonMenu(season: Int) = emptyList<MusicMenuItem>()
+            override fun titleMenu() = emptyList<MusicMenuItem>()
+            override fun openFact(fact: Int) = Unit
+            override fun moreComments() = Unit
+            override fun openTitle(place: DetailPlace, index: Int) = Unit
+            override fun playTrailer(index: Int) = Unit
+            override fun personOf(fact: Int): DetailPerson? = null
+            override fun lookUp(person: DetailPerson) = Unit
+            override fun openWork(index: Int) = Unit
+            override fun retry() = Unit
+        }
+        val state = FanartDetailsState(DetailPlace.Page)
+        val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = thread) {
+            FanartDetails(state, model, actions, covered = false, onExit = { asked += "exit" })
+        }
+        try {
+            scene.frames(20)
+            scene.press(Key.DirectionDown)
+            assertEquals(DetailPlace.Insights, state.place)
+            val pad = com.nuvio.app.features.remote.RemotePad
+            assertEquals("Read", pad.current.value?.key)
+            scene.shot("byte_dna")
+            scene.press(Key.DirectionDown)
+            assertEquals("Reveal", pad.current.value?.key)
+            assertTrue(secret !in pad.current.value?.facts.orEmpty())
+            scene.shot("byte_hidden")
+            scene.press(Key.Enter)
+            assertEquals("Hide", pad.current.value?.key)
+            assertTrue(secret !in pad.current.value?.facts.orEmpty())
+            scene.shot("byte_trivia")
+            scene.press(Key.Escape)
+            assertEquals(DetailPlace.Insights, state.place)
+            assertEquals("Reveal", pad.current.value?.key)
+            scene.press(Key.Enter)
+            scene.press(Key.DirectionDown)
+            assertEquals("Reveal", pad.current.value?.key)
+            scene.press(Key.DirectionUp)
+            assertEquals("Reveal", pad.current.value?.key)
+            scene.press(Key.Enter)
+            // On unpairing/profile switch the cached place disappears, even while a guide is open.
+            model = model.copy(insights = emptyList())
+            scene.frames(10)
+            assertEquals(DetailPlace.Page, state.place)
+            assertTrue(asked.isEmpty())
+        } finally { scene.close() }
+    }
 }

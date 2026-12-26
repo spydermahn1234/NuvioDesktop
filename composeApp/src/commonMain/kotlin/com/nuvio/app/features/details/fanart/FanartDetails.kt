@@ -134,6 +134,7 @@ internal data class DetailModel(
     val loading: Boolean = false,
     /** What went wrong, for the person to read. */
     val error: String? = null,
+    val insights: List<FilmInsight> = emptyList(),
 )
 
 internal interface DetailActions {
@@ -216,7 +217,7 @@ internal fun FanartDetails(
 
     // ---- Where the page is. ----
     val places = remember(model) {
-        FanartDetailsRules.places(model.seasons.size, model.cast.size, model.collection.size, model.like.size, model.trailers.size, model.facts.size, model.comments.size)
+        FanartDetailsRules.places(model.seasons.size, model.cast.size, model.collection.size, model.like.size, model.trailers.size, model.facts.size, model.comments.size, model.insights.size)
     }
     val home = if (DetailPlace.Episodes in places) DetailPlace.Episodes else places.firstOrNull()
     LaunchedEffect(places, state.under) {
@@ -224,6 +225,10 @@ internal fun FanartDetails(
         if (state.stack.isEmpty()) home?.let { state.stack += it }
         // A place that has gone (the record came in richer, or poorer) gives way to the first.
         val at = state.under
+        if (at == DetailPlace.Insights && at !in places && home == null) {
+            state.stack.clear()
+            state.stack += DetailPlace.Page
+        }
         if (at != null && at != DetailPlace.Page && at != DetailPlace.Person && !(at == DetailPlace.Comment && DetailPlace.Comments in places) && at !in places && home != null) {
             state.stack.clear()
             state.stack += home
@@ -243,6 +248,7 @@ internal fun FanartDetails(
         DetailPlace.Like -> model.like
         DetailPlace.Trailers -> model.trailers
         DetailPlace.Facts -> model.facts
+        DetailPlace.Insights -> model.insights.map { DetailLine("byte:${it.section.name}", it.label) }
         DetailPlace.Comments, DetailPlace.Comment -> commentLines
         DetailPlace.Person -> model.person?.takeIf { it.key == state.person?.key }?.works.orEmpty()
         else -> emptyList()
@@ -264,6 +270,9 @@ internal fun FanartDetails(
     }
     val index = FanartRules.clamp(state.at[slot] ?: first, lines.size)
     val line = lines.getOrNull(index)
+    val insight = model.insights.getOrNull(index).takeIf { under == DetailPlace.Insights }
+    // Returning to a category, changing title/profile/pairing/content, or covering it always hides it again.
+    var insightRevealed by remember(under, insight, model.insights, covered) { mutableStateOf(false) }
     val reading = under == DetailPlace.Comment && !menuOpen
     LaunchedEffect(under, index, lines.size) {
         if ((under == DetailPlace.Comments || under == DetailPlace.Comment) && index >= lines.size - 3) act.moreComments()
@@ -285,7 +294,7 @@ internal fun FanartDetails(
     // ---- The picture. ----
     val faces = !menuOpen && (under == DetailPlace.Cast || under == DetailPlace.Person)
     val wanted = when {
-        under == null || under == DetailPlace.Page || under == DetailPlace.Facts || under == DetailPlace.Comments || under == DetailPlace.Comment || faces -> model.art
+        under == null || under == DetailPlace.Page || under == DetailPlace.Facts || under == DetailPlace.Insights || under == DetailPlace.Comments || under == DetailPlace.Comment || faces -> model.art
         else -> line?.picture ?: model.art
     }
     val best = wanted?.takeIf { (missing[it.url]?.elapsedNow() ?: Duration.INFINITE) > MISSING_FOR } ?: model.art
@@ -299,7 +308,7 @@ internal fun FanartDetails(
     // ---- The gallery: nothing pressed for a while, so only the picture is left. ----
     var input by remember { mutableIntStateOf(0) }
     var idle by remember { mutableStateOf(false) }
-    val canIdle = !covered && !faces && !menuOpen && !reading && picture != null && model.error == null && under != null
+    val canIdle = !covered && !faces && !menuOpen && !reading && under != DetailPlace.Insights && picture != null && model.error == null && under != null
     LaunchedEffect(input, canIdle, idle) {
         if (!canIdle) idle = false
         if (!canIdle || idle) return@LaunchedEffect
@@ -322,6 +331,7 @@ internal fun FanartDetails(
             menuOpen -> minOf(readable, 0.34f)
             under == DetailPlace.Page -> minOf(readable, 0.5f)
             under == DetailPlace.Facts -> minOf(readable, 0.42f)
+            under == DetailPlace.Insights -> minOf(readable, 0.25f)
             reading -> minOf(readable, 0.2f)
             else -> minOf(readable, 0.55f)
         },
@@ -337,7 +347,10 @@ internal fun FanartDetails(
     }
     /** To what lies beside: the slash takes the words with it. */
     fun slash(dir: Int) = cuts.start(scope, FanartCutKind.Slash, dir, quick = true)
-    fun leave() { if (!state.back()) onExit() }
+    fun leave() {
+        if (under == DetailPlace.Insights && insightRevealed) { insightRevealed = false; return }
+        if (!state.back()) onExit()
+    }
     fun openPerson(who: DetailPerson, fromCast: Boolean) {
         state.person = who
         state.fromCast = fromCast
@@ -389,6 +402,7 @@ internal fun FanartDetails(
             under == DetailPlace.Collection || under == DetailPlace.Like -> act.openTitle(under, index)
             under == DetailPlace.Trailers -> act.playTrailer(index)
             under == DetailPlace.Facts -> act.personOf(index)?.let { openPerson(it, false) } ?: act.openFact(index)
+            under == DetailPlace.Insights -> if (insight?.requiresReveal == true) insightRevealed = !insightRevealed
             under == DetailPlace.Person -> act.openWork(index)
             under == DetailPlace.Comments -> { state.spoilerRead = null; state.into(DetailPlace.Comment) }
             reading -> state.spoilerRead = line.key
@@ -439,10 +453,16 @@ internal fun FanartDetails(
             else -> base.copy(
                 row = if (under == DetailPlace.Episodes) open?.line?.title ?: under.label else if (under == DetailPlace.Person) state.person?.name.orEmpty() else under.label,
                 title = line?.let { l -> l.number?.let { "$it ${l.title}" } ?: l.title }.orEmpty(),
-                facts = RemotePadRules.facts(listOfNotNull(line?.fact) + line?.facts.orEmpty()), index = index, count = lines.size,
+                facts = if (under == DetailPlace.Insights) {
+                    if (insight?.requiresReveal == true) "Spoilers hidden until revealed on TV" else "Cached guide from Byte"
+                } else RemotePadRules.facts(listOfNotNull(line?.fact) + line?.facts.orEmpty()), index = index, count = lines.size,
                 up = if (reading) null else RemotePadRules.beside(names, index, -1, wraps = true), down = if (reading) null else RemotePadRules.beside(names, index, 1, wraps = true),
                 left = places.getOrNull(beside - 1)?.label ?: "Back", right = if (beside < 0) null else places.getOrNull(beside + 1)?.label,
-                key = if (under == DetailPlace.Episodes || under == DetailPlace.Trailers) "Play" else "Open",
+                key = when {
+                    under == DetailPlace.Insights -> if (insight?.requiresReveal == true) if (insightRevealed) "Hide" else "Reveal" else "Read"
+                    under == DetailPlace.Episodes || under == DetailPlace.Trailers -> "Play"
+                    else -> "Open"
+                },
             )
         }
     }
@@ -683,6 +703,10 @@ internal fun FanartDetails(
                                     .pointerInput(Unit) { detectTapGestures { enter() } },
                             ) { FanartText(if (hidden) "This comment gives the story away. Press OK to read it." else c.text, 40, FontWeight.Light, color, shadow = true, maxLines = Int.MAX_VALUE, lineHeight = 1.42f) }
                         }
+                        DetailPlace.Insights -> {
+                            // Never draw a revealed insight in a retained fade frame or after a pairing swap.
+                            if (live && under == DetailPlace.Insights) DetailBytePane(model.insights, index, insightRevealed, height, ::tapped)
+                        }
                         DetailPlace.Menu, DetailPlace.Facts ->
                             DetailList(page.lines, page.index, page.slot, color, true, ::tapped, {}, Modifier.fillMaxSize(), DetailListSize(below = 7, width = if (page.place == DetailPlace.Facts) 760 else 1100))
                         else -> DetailList(
@@ -690,7 +714,7 @@ internal fun FanartDetails(
                             DetailListSize(width = if (flat) 860 else if (page.place == DetailPlace.Episodes || page.place == DetailPlace.Seasons) 1000 else 1100),
                         )
                     }
-                    if (page.place != null && page.place != DetailPlace.Page && page.place != DetailPlace.Person && page.place != DetailPlace.Menu && page.place != DetailPlace.Facts && page.place != DetailPlace.Comment) {
+                    if (page.place != null && page.place != DetailPlace.Page && page.place != DetailPlace.Person && page.place != DetailPlace.Menu && page.place != DetailPlace.Facts && page.place != DetailPlace.Insights && page.place != DetailPlace.Comment) {
                         DetailFoot(at?.story.orEmpty(), at?.facts.orEmpty(), at?.share, color, !flat, height, width = if (flat) 940 else 1240)
                     }
                     page.note?.let {

@@ -100,4 +100,66 @@ class ByteNuvioTest {
         assertEquals(1,api.posts.size)
         assertTrue(api.posts.single().getValue("context").jsonObject.isEmpty())
     }
+
+    @Test fun feedbackReplacesClearsAndDoesNotGrowUnbounded() {
+        val pick = BytePage(ByteSection.discovery,"A film","movie","tt12345","Reason")
+        val like = BytePreferences.rate(emptyList(),pick,ByteVote.like)
+        assertEquals(like,BytePreferences.rate(like,pick,ByteVote.like))
+        val renamed = pick.copy(title="Alternative title")
+        val changed = BytePreferences.rate(like,renamed,ByteVote.not_for_me)
+        assertEquals(1,changed.size)
+        assertEquals(ByteVote.not_for_me,changed.single().vote)
+        assertTrue(BytePreferences.rate(changed,pick,null).isEmpty())
+        assertFails { BytePreferences.rate(like,pick.copy(section=ByteSection.trivia),ByteVote.like) }
+        val many = (1..40).fold(emptyList<ByteFeedback>()) { votes,n ->
+            BytePreferences.rate(votes,pick.copy(title="Film $n",ref="tt12345$n"),ByteVote.like)
+        }
+        assertEquals(BytePreferences.LIMIT,many.size)
+        assertEquals("Film 40",many.first().title)
+        assertFalse(many.any { it.title=="Film 1" })
+    }
+
+    @Test fun votesBelongToPairedTargetAndPersistAcrossRestart() {
+        val pick = BytePage(ByteSection.discovery,"A film","movie","tt12345","Reason")
+        val d = base.copy(pages=listOf(pick))
+        assertNull(d.withVote("other_target",pick,ByteVote.like))
+        assertNull(d.withVote(d.target,pick.copy(text="Not the current pick"),ByteVote.like))
+        assertNull(d.copy(options=emptySet()).withVote(d.target,pick,ByteVote.like))
+        val voted = assertNotNull(d.withVote(d.target,pick,ByteVote.like))
+        val restored = Json.decodeFromString(ByteDisk.serializer(),Json.encodeToString(ByteDisk.serializer(),voted))
+        assertEquals(voted,restored)
+        assertEquals(d.identity,restored.identity)
+        assertEquals(d.profile,restored.profile)
+        assertEquals(d.target,restored.target)
+        val oldJson = """{"profile":1,"identity":"me","target":"pc"}"""
+        assertTrue(Json.decodeFromString(ByteDisk.serializer(),oldJson).feedback.isEmpty())
+    }
+
+    @Test fun feedbackRequiresItsOwnOptInAndOnlyTravelsInSnapshots() = runBlocking {
+        val pick = BytePage(ByteSection.discovery,"A film","movie","tt12345","Reason")
+        val d = assertNotNull(base.copy(pages=listOf(pick)).withVote(base.target,pick,ByteVote.like))
+        val api = Inbox()
+        val context: (Set<ByteOption>,String)->JsonObject = { _,_ -> JsonObject(emptyMap()) }
+        val off = ByteQueue(d,{}, {true}, context) { error("play") }
+        off.sync(api,12,true,now)
+        assertFalse("feedback" in api.posts.single().getValue("context").jsonObject)
+        val onDisk = d.copy(options=d.options+ByteOption.feedback+ByteOption.daily)
+        val on = ByteQueue(onDisk,{}, {true}, context) { error("play") }
+        api.posts.clear()
+        on.sync(api,12,false,now)
+        on.sync(api,12,false,now.plusSeconds(20))
+        val payload = api.posts.single().getValue("context").jsonObject.getValue("feedback").jsonArray.single().jsonObject
+        assertEquals(setOf("kind","title","ref","vote"),payload.keys)
+        assertEquals("like",payload.str("vote"))
+        api.posts.clear()
+        val revoked = ByteQueue(onDisk.copy(options=d.options),{}, {true}, context) { error("play") }
+        revoked.sync(api,12,true,now)
+        assertFalse("feedback" in api.posts.single().getValue("context").jsonObject)
+        api.posts.clear()
+        val read = Inbox(comment("nuvio.context.read",""""x":0"""))
+        val readQueue = ByteQueue(onDisk.copy(sent=LocalDate.ofInstant(now,java.time.ZoneId.systemDefault()).toString()),{}, {true}, context) { error("play") }
+        readQueue.sync(read,12,false,now)
+        assertEquals("disabled",read.posts.single().str("status"))
+        assertTrue(read.posts.single()["context"] == null)
+    }
 }

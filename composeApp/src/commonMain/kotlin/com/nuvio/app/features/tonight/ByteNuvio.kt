@@ -19,7 +19,8 @@ internal enum class ByteOption(val label: String, val help: String) {
     guide("Live TV", "Share upcoming programmes from cached favourite channels."),
     nowplaying("Now playing", "Allow explicit requests for the current film title and position."),
     playback("Playback", "Allow short-lived pause, resume and ten-second skips for a matching title."),
-    daily("Daily snapshot", "Send the selected library, history and guide sections once a day. GitHub retains comments.")
+    daily("Daily snapshot", "Send selected context once a day. GitHub retains comments."),
+    feedback("Share feedback", "Include your explicit Like and Not for me votes in daily and manual snapshots. Off by default.")
 }
 
 @kotlinx.serialization.Serializable
@@ -35,9 +36,46 @@ internal data class BytePage(
     )
 }
 
+@kotlinx.serialization.Serializable
+internal enum class ByteVote(val label: String) { like("Like"), not_for_me("Not for me") }
+
+@kotlinx.serialization.Serializable
+internal data class ByteFeedback(val kind: String, val title: String, val ref: String, val vote: ByteVote) {
+    fun matches(p: BytePage) = kind == p.type &&
+        if (ref.isNotEmpty() || p.ref.isNotEmpty()) ref.isNotEmpty() && ref == p.ref else title.equals(p.title, ignoreCase = true)
+
+    fun valid() = kind in listOf("movie", "series") && byteSafe(title) &&
+        (ref.isEmpty() || ByteWire.mediaId.matches(ref))
+}
+
+internal object BytePreferences {
+    const val LIMIT = 24
+
+    fun rate(old: List<ByteFeedback>, page: BytePage, vote: ByteVote?): List<ByteFeedback> {
+        require(page.section == ByteSection.discovery)
+        val key = ByteFeedback(page.type, page.title, page.ref, vote ?: ByteVote.like)
+        require(key.valid())
+        val rest = old.filterNot { it.matches(page) }
+        return ((if (vote == null) emptyList() else listOf(key)) + rest).take(LIMIT)
+    }
+
+    fun snapshot(options: Set<ByteOption>, feedback: List<ByteFeedback>, context: JsonObject): JsonObject {
+        if (ByteOption.feedback !in options || ByteOption.enabled !in options) return JsonObject(context - "feedback")
+        return JsonObject(context + ("feedback" to JsonArray(feedback.filter { it.valid() }.take(LIMIT).map {
+            buildJsonObject {
+                put("kind", it.kind)
+                put("title", it.title)
+                if (it.ref.isNotEmpty()) put("ref", it.ref)
+                put("vote", it.vote.name)
+            }
+        })))
+    }
+}
+
 internal data class ByteView(
     val profile: Int = -1, val options: Set<ByteOption> = emptySet(), val pages: List<BytePage> = emptyList(),
-    val status: String = "Byte is off", val busy: Boolean = false
+    val status: String = "Byte is off", val busy: Boolean = false,
+    val identity: String = "", val target: String = "", val feedback: List<ByteFeedback> = emptyList()
 )
 
 internal object ByteNuvio {
@@ -45,6 +83,7 @@ internal object ByteNuvio {
     var toggle: (ByteOption) -> Unit = {}
     var sync: (Boolean) -> Unit = {}
     var tune: (BytePage) -> Boolean = { false }
+    var rate: (String, BytePage, ByteVote?) -> Boolean = { _, _, _ -> false }
 }
 
 internal fun JsonObject.str(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
