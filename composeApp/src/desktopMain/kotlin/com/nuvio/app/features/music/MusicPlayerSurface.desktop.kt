@@ -572,7 +572,7 @@ actual fun MusicPlayerSurface(
         }
         // fork:visualiser - one download of the track's audio, read from disk by every slice below, instead of a new connection to
         // the music server per slice (which it answered with HTTP 429). Without it (a playlist stream, a refusal) the stream is read as before.
-        val downloaded = downloadSpotFile(sourceAudioUrl ?: sourceUrl, source.headers)
+        val downloaded = key?.let(SpotFiles::take) ?: downloadSpotFile(sourceAudioUrl ?: sourceUrl, source.headers)
         if (downloaded != null) {
             controller.setAudioSpotFile(downloaded.absolutePath)
             currentCoroutineContext()[kotlinx.coroutines.Job]?.invokeOnCompletion {
@@ -605,6 +605,13 @@ actual fun MusicPlayerSurface(
                 usedFile.delete()
                 spotFile = null
                 continue
+            }
+            // An addon's link that gave neither the file nor a second of it has run out, and will not come back.
+            if (downloaded == null && progress.at == 0.0 && resumes >= 1 &&
+                com.nuvio.app.features.music.visualiser.spotDownloadWanted(sourceAudioUrl ?: sourceUrl)
+            ) {
+                log.i { "track decode given up: the link no longer answers" }
+                break
             }
             if (++resumes > DECODE_RESUMES) break
             val wait = DECODE_RESUME_DELAY_MS * minOf(resumes, 3)

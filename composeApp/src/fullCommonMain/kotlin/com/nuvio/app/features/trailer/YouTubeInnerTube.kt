@@ -1,5 +1,8 @@
 package com.nuvio.app.features.trailer
 
+import com.nuvio.app.features.music.YouTubeAsk
+import com.nuvio.app.features.music.MusicRequestGate
+import com.nuvio.app.features.music.MusicRateLimit
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.music.YouTubeMusicWebClient
 import com.nuvio.app.features.youtube.YouTubeWebClient
@@ -59,7 +62,9 @@ internal suspend fun InAppYouTubeExtractor.searchVideos(query: String): List<You
         runCatching {
             // fork:youtube-pause - a search is only worth sending while YouTube is answering us, or when someone waits on it.
             val caller = com.nuvio.app.features.music.youTubeCaller()
-            if (!com.nuvio.app.features.music.mayAskYouTube(com.nuvio.app.features.music.MusicRateLimit.isBlocked(), caller?.urgent == true)) {
+            // A song's official video is looked for with every song: not something to go on asking for while searches are refused.
+            val searchPaused = com.nuvio.app.features.music.MusicRateLimit.isBlocked(YouTubeAsk.Search)
+            if (!com.nuvio.app.features.music.mayAskYouTube(searchPaused, caller?.urgent == true && caller.label != "music")) {
                 innerTubeLog.d { "[${caller?.label ?: "other"}] YouTube search \"$query\" skipped: paused after a refusal" }
                 return@runCatching emptyList<YouTubeSearchHit>()
             }
@@ -90,7 +95,7 @@ internal suspend fun InAppYouTubeExtractor.searchVideos(query: String): List<You
                     timeoutMillis = TRAILER_REQUEST_TIMEOUT_MS,
                 )
                 if (!response.ok) {
-                    com.nuvio.app.features.music.MusicRateLimit.noteRefusal(response.status, response.body)
+                    com.nuvio.app.features.music.MusicRateLimit.noteRefusal(response.status, response.body, YouTubeAsk.Search)
                     innerTubeLog.w { "YouTube search failed (${response.status}) for \"$query\": ${response.body.take(160)}" }
                     return@withTimeout emptyList()
                 }
@@ -113,32 +118,40 @@ internal suspend fun InAppYouTubeExtractor.searchVideos(query: String): List<You
  */
 internal suspend fun InAppYouTubeExtractor.musicRequest(endpoint: String, params: Map<String, Any?>): String? =
     withContext(Dispatchers.Default) {
+        val kind = YouTubeAsk.of(endpoint)
         runCatching {
-            if (com.nuvio.app.features.music.MusicRateLimit.isBlocked()) {
+            if (MusicRateLimit.isBlocked(kind)) {
                 return@runCatching null.also { innerTubeLog.d { "YouTube Music $endpoint skipped: paused after a refusal" } }
             }
-            withTimeout(INNERTUBE_TIMEOUT_MS) {
-                // fork:ytmusic-web — sent as music.youtube.com sends it (see YouTubeMusicWebClient), with a visitor
-                // id of its own; the watch page's id is only the fallback when none can be minted.
-                val visitor = MusicVisitorId.current() ?: innerTubeSession().visitorData
-                var response = postMusic(endpoint, params, visitor)
-                if (!response.ok && YouTubeMusicWebClient.isRefusal(response.status, response.body)) {
-                    // As BitChord does: a refusal can mean the visitor id is burned, so take a fresh one once and ask once more.
-                    val fresh = MusicVisitorId.remint()
-                    if (fresh != null && fresh != visitor) {
-                        innerTubeLog.w { "YouTube Music $endpoint refused (${response.status}); asking once more with a fresh visitor id" }
-                        response = postMusic(endpoint, params, fresh)
-                        if (response.ok) innerTubeLog.i { "YouTube Music $endpoint answered with the fresh visitor id" }
+            MusicRequestGate.run(kind) {
+                withTimeout(INNERTUBE_TIMEOUT_MS) {
+                    // fork:ytmusic-web — sent as music.youtube.com sends it (see YouTubeMusicWebClient), with a visitor
+                    // id of its own; the watch page's id is only the fallback when none can be minted.
+                    val visitor = MusicVisitorId.current() ?: innerTubeSession().visitorData
+                    val version = MusicShell.version()
+                    var response = retryingTransport { postMusic(endpoint, params, visitor, version) }
+                    if (!response.ok && YouTubeMusicWebClient.isRefusal(response.status, response.body) && !MusicRateLimit.isBlocked(kind)) {
+                        // As BitChord does: a refusal can mean the visitor id is burned, so take a fresh one once and ask once more.
+                        val fresh = MusicVisitorId.remint()
+                        if (fresh != null && fresh != visitor) {
+                            innerTubeLog.w { "YouTube Music $endpoint refused (${response.status}); asking once more with a fresh visitor id" }
+                            response = postMusic(endpoint, params, fresh, version)
+                            if (response.ok) innerTubeLog.i { "YouTube Music $endpoint answered with the fresh visitor id" }
+                        }
                     }
-                }
-                if (!response.ok) {
-                    innerTubeLog.w { "YouTube Music $endpoint failed (${response.status}): ${response.body.take(160)}" }
-                    if (com.nuvio.app.features.music.MusicRateLimit.noteRefusal(response.status, response.body)) {
-                        innerTubeLog.w { "YouTube Music is limiting requests: pausing them for a short while" }
+                    if (!response.ok) {
+                        val already = MusicRateLimit.isBlocked(kind)
+                        val limited = MusicRateLimit.noteRefusal(response.status, response.body, kind)
+                        innerTubeLog.w {
+                            "YouTube Music $endpoint failed (${response.status})" +
+                                if (limited) ": it is limiting requests" + (if (already) "" else "; ${kind.name.lowercase()} requests pause for ${MusicRateLimit.secondsLeft(kind)}s")
+                                else ": ${response.body.take(160)}"
+                        }
+                        return@withTimeout null
                     }
-                    return@withTimeout null
+                    MusicRateLimit.noteAnswer(kind)
+                    response.body
                 }
-                response.body
             }
         }.onFailure {
             // fork:music-home - cancelled by the caller (typing moved on): not a failure, and must not be cached as
@@ -147,6 +160,24 @@ internal suspend fun InAppYouTubeExtractor.musicRequest(endpoint: String, params
             innerTubeLog.w { "YouTube Music $endpoint failed: ${it.message}" }
         }.getOrNull()
     }
+
+/**
+ * As BitChord's `withRetry`: a connection that was reset or dropped is asked again after half a second, then a second. An HTTP
+ * status is an answer, and a timeout is our own decision that it had long enough: neither is repeated.
+ */
+private suspend fun retryingTransport(ask: suspend () -> TrailerRequestResponse): TrailerRequestResponse {
+    for (pause in longArrayOf(500L, 1_000L)) {
+        try {
+            return ask()
+        } catch (timeout: java.net.http.HttpTimeoutException) {
+            throw timeout
+        } catch (error: java.io.IOException) {
+            innerTubeLog.i { "YouTube Music: ${error.message}; asking again" }
+        }
+        kotlinx.coroutines.delay(pause)
+    }
+    return ask()
+}
 
 /**
  * fork:music-account - [musicRequest] as the signed-in YouTube account (the YouTube tab's sign-in: its cookies and a
@@ -160,13 +191,15 @@ internal suspend fun InAppYouTubeExtractor.musicRequestSigned(endpoint: String, 
         runCatching {
             val auth = com.nuvio.app.features.youtubemusic.YouTubeMusicAuth
             if (!auth.isSignedIn) return@runCatching null
-            if (com.nuvio.app.features.music.MusicRateLimit.isBlocked()) {
+            if (MusicRateLimit.isBlocked(YouTubeAsk.of(endpoint))) {
                 return@runCatching null.also { innerTubeLog.d { "YouTube Music $endpoint (signed) skipped: paused after a refusal" } }
             }
             withTimeout(INNERTUBE_TIMEOUT_MS) {
                 suspend fun ask(): TrailerRequestResponse {
-                    val visitor = MusicVisitorId.current() ?: innerTubeSession().visitorData
-                    val headers = YouTubeMusicWebClient.headers(MUSIC_CLIENT_ID, MUSIC_CLIENT_VERSION, visitor) +
+                    // As BitChord: the visitor id of the signed-in page itself, which belongs to these cookies; a minted one is nobody's.
+                    val visitor = MusicShell.signedVisitor() ?: MusicVisitorId.current() ?: innerTubeSession().visitorData
+                    val version = MusicShell.version()
+                    val headers = YouTubeMusicWebClient.headers(MUSIC_CLIENT_ID, version, visitor) +
                         auth.authHeaders(MUSIC_ORIGIN)
                     return TrailerExtractionPlatform.performRequest(
                         url = YouTubeMusicWebClient.url(endpoint),
@@ -175,7 +208,7 @@ internal suspend fun InAppYouTubeExtractor.musicRequestSigned(endpoint: String, 
                         body = innerTubePayload(
                             params,
                             clientName = "WEB_REMIX",
-                            clientVersion = MUSIC_CLIENT_VERSION,
+                            clientVersion = version,
                             visitorData = visitor,
                             webContext = true,
                         ).toString(),
@@ -189,7 +222,7 @@ internal suspend fun InAppYouTubeExtractor.musicRequestSigned(endpoint: String, 
                 }
                 when {
                     !response.ok && YouTubeMusicWebClient.isRefusal(response.status, response.body) -> {
-                        com.nuvio.app.features.music.MusicRateLimit.noteRefusal(response.status, response.body)
+                        MusicRateLimit.noteRefusal(response.status, response.body, YouTubeAsk.of(endpoint))
                         innerTubeLog.w { "YouTube Music $endpoint (signed) refused (${response.status})" }
                         null
                     }
@@ -223,20 +256,60 @@ private const val MUSIC_ORIGIN = "https://music.youtube.com"
 /** True when YouTube Music answered as a signed-out visitor (its tracking block says `logged_in` 0). */
 private fun answeredSignedOut(body: String): Boolean = body.contains("\"logged_in\",\"value\":\"0\"")
 
-private suspend fun postMusic(endpoint: String, params: Map<String, Any?>, visitorData: String?): TrailerRequestResponse =
+private suspend fun postMusic(endpoint: String, params: Map<String, Any?>, visitorData: String?, clientVersion: String): TrailerRequestResponse =
     TrailerExtractionPlatform.performRequest(
         url = YouTubeMusicWebClient.url(endpoint),
         method = "POST",
-        headers = YouTubeMusicWebClient.headers(MUSIC_CLIENT_ID, MUSIC_CLIENT_VERSION, visitorData),
+        headers = YouTubeMusicWebClient.headers(MUSIC_CLIENT_ID, clientVersion, visitorData),
         body = innerTubePayload(
             params,
             clientName = "WEB_REMIX",
-            clientVersion = MUSIC_CLIENT_VERSION,
+            clientVersion = clientVersion,
             visitorData = visitorData,
             webContext = true,
         ).toString(),
         timeoutMillis = TRAILER_REQUEST_TIMEOUT_MS,
     )
+
+/**
+ * fork:ytmusic-web — what music.youtube.com's own page says, as BitChord's `SessionScope` reads it: the client version the site is on
+ * today (a pinned one was five months old) and, signed in, the visitor id that belongs to the account's session. Read once for each
+ * sign-in, again after [YouTubeWebClient.SHELL_TTL_MS]; a page that cannot be read leaves everything as it was.
+ */
+private object MusicShell {
+    private const val RETRY_MS = 10 * 60_000L
+    private val lock = Mutex()
+    private var shell: YouTubeWebShell? = null
+    private var readFor: String? = null
+    private var againAtMs = 0L
+
+    suspend fun version(): String = current()?.clientVersion ?: MUSIC_CLIENT_VERSION
+
+    suspend fun signedVisitor(): String? = current()?.takeIf { it.loggedIn == true }?.visitorData
+
+    private suspend fun current(): YouTubeWebShell? = lock.withLock {
+        val account = com.nuvio.app.features.youtubemusic.YouTubeMusicAuth.takeIf { it.isSignedIn }?.authHeaders(MUSIC_ORIGIN).orEmpty()
+        val who = account.entries.firstOrNull { it.key.equals("cookie", ignoreCase = true) }?.value?.let(YouTubeWebClient::sessionKey).orEmpty()
+        val now = com.nuvio.app.features.streams.epochMs()
+        if (who == readFor && now < againAtMs) return@withLock shell
+        val read = runCatching {
+            val response = TrailerExtractionPlatform.performRequest(
+                url = "$MUSIC_ORIGIN/",
+                method = "GET",
+                headers = account + YouTubeWebClient.pageHeaders(),
+                body = null,
+                timeoutMillis = 6_000L,
+            )
+            if (response.ok) YouTubeWebClient.parseShell(response.body) else null
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+        // Another account's page is never kept for this one.
+        if (read != null || who != readFor) shell = read
+        readFor = who
+        againAtMs = now + if (read != null) YouTubeWebClient.SHELL_TTL_MS else RETRY_MS
+        innerTubeLog.i { "music.youtube.com: client ${read?.clientVersion ?: "not read, using $MUSIC_CLIENT_VERSION"}, signed in=${read?.loggedIn}" }
+        shell
+    }
+}
 
 /**
  * fork:ytmusic-web — YouTube Music's own visitor id, minted from `sw.js_data` on first use and kept for the

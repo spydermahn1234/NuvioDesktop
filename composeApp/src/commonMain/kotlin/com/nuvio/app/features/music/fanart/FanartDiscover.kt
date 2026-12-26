@@ -1,6 +1,9 @@
 // FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.music.fanart
 
+import com.nuvio.app.features.music.MusicRateLimit
+import com.nuvio.app.features.music.YouTubeAsk
+import com.nuvio.app.features.music.library.ArtistIds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -53,7 +56,6 @@ import com.nuvio.app.features.music.library.MusicPlayLog
 import com.nuvio.app.features.music.library.SimilarTaste
 import com.nuvio.app.features.music.library.genreKey
 import com.nuvio.app.features.music.library.hookFor
-import com.nuvio.app.features.music.library.rungArtist
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -61,6 +63,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -112,6 +115,11 @@ internal class DiscoverDeck {
         emptyList()
     }
 
+    /** Artists YouTube Music did not answer about yet, and those of them OK was pressed for: they are added when it does. */
+    val waiting = mutableStateMapOf<String, Boolean>()
+    val wished = mutableStateMapOf<String, Boolean>()
+    private val later = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+
     private var keptAtMs = 0L
     /** Looked up in vain one after another: then it is the line, not the artists, and nobody is taken out. */
     private var misses = 0
@@ -154,7 +162,15 @@ internal class DiscoverDeck {
     /** Looks [find] up. Who YouTube Music does not have, or who is saved under another spelling, is taken out of the row. */
     suspend fun load(find: DiscoverFind, catalog: MusicCatalog) {
         if (cards.containsKey(find.key)) return
-        val page = rungArtist(catalog, find.name)?.let { catalog.artist(it.browseId) }
+        val who = ArtistIds.find(catalog, find.name)
+        val page = (who as? ArtistIds.Answer.Found)?.let { catalog.artist(it.id) }
+        // No answer says nothing about the artist: they stay, and are asked for again.
+        if (who == ArtistIds.Answer.NoAnswer || (page == null && who is ArtistIds.Answer.Found)) {
+            waiting[find.key] = true
+            return
+        }
+        waiting.remove(find.key)
+        page?.let { withContext(Dispatchers.Default) { ArtistIds.note(it) } }
         val songs = page?.let(::searchEssentials)
         if (page == null || songs == null || (kept[page.browseId] != true && MusicLibraryRepository.state.value.contains(page.browseId))) {
             if (page != null || ++misses <= MISSES_MOST) drop(find)
@@ -168,6 +184,27 @@ internal class DiscoverDeck {
             FanartDiscoverRules.facts(known?.genre ?: known?.style, known?.country, known?.bornYear, known?.formedYear, albums),
             known?.biography?.takeIf { it.isNotBlank() }?.let { cutAtSentence(it.replace('\n', ' '), 200) },
         )
+        if (wished.remove(find.key) == true && !isSaved(page.browseId)) keep(cards.getValue(find.key), catalog)
+    }
+
+    /** [load] until there is an answer: while YouTube wants a pause, once after each. */
+    suspend fun loadUntilAnswered(find: DiscoverFind, catalog: MusicCatalog) {
+        for (n in 0 until TRIES_MOST) {
+            load(find, catalog)
+            if (waiting[find.key] != true) return
+            val pause = maxOf(MusicRateLimit.secondsLeft(YouTubeAsk.Search), MusicRateLimit.secondsLeft(), 10)
+            delay(pause * 1000L + 1000L)
+        }
+    }
+
+    /** OK for an artist who is not looked up yet: it goes on when the page is left. False when it was already asked for. */
+    fun wish(find: DiscoverFind, catalog: MusicCatalog): Boolean {
+        if (wished.put(find.key, true) == true) return false
+        later.launch {
+            loadUntilAnswered(find, catalog)
+            if (wished.remove(find.key) == true) com.nuvio.app.core.ui.NuvioToastController.show("YouTube Music did not answer, so ${find.name} was not added")
+        }
+        return true
     }
 
     fun drop(find: DiscoverFind) {
@@ -250,6 +287,7 @@ internal class DiscoverDeck {
         private const val SEEN_MOST = 400
         private const val SURE_MS = 2_000L
         private const val MISSES_MOST = 4
+        private const val TRIES_MOST = 12
     }
 }
 
@@ -347,6 +385,10 @@ internal fun MusicDiscover(
     progress: () -> Float,
     onDo: (DiscoverDo) -> Unit,
     modifier: Modifier = Modifier,
+    /** YouTube Music has not answered about them yet. */
+    waiting: Boolean = false,
+    /** OK was pressed meanwhile. */
+    wished: Boolean = false,
 ) {
     val act by rememberUpdatedState(onDo)
     val ink = FanartInk.Light
@@ -373,11 +415,11 @@ internal fun MusicDiscover(
             FanartText(card?.story.orEmpty(), 34, FontWeight.Light, ink, Modifier.offset(80.dp, 784.dp).width(1300.dp).comes(50f), shadow = true, maxLines = 2, lineHeight = 1.32f)
             Row(Modifier.offset(80.dp, 892.dp).comes(50f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 FanartText("/", 42, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
-                FanartText(song ?: "Finding a song", 42, if (song == null) FontWeight.Light else FontWeight.Black, ink, Modifier.widthIn(max = 1500.dp), shadow = true)
+                FanartText(song ?: if (waiting) "YouTube Music wants a pause" else "Finding a song", 42, if (song == null) FontWeight.Light else FontWeight.Black, ink, Modifier.widthIn(max = 1500.dp), shadow = true)
             }
             Row(Modifier.offset(80.dp, 978.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 val words = listOf(
-                    DiscoverDo.Keep to if (saved) "OK" to "takes them out again" else "OK" to "adds them to your library",
+                    DiscoverDo.Keep to if (saved) "OK" to "takes them out again" else if (wished) "OK" to "noted, they are added when it answers" else "OK" to "adds them to your library",
                     DiscoverDo.Next to ("Right" to "next artist"), DiscoverDo.Deeper to ("Down" to "more like them"), DiscoverDo.Another to ("Up" to "another song"),
                 )
                 words.forEachIndexed { i, (what, text) ->

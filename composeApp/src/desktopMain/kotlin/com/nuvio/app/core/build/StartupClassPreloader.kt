@@ -98,10 +98,11 @@ internal object StartupClassPreloader {
         // repeats that (~120 ms of redundant work). A launch *building* the archive is different:
         // there, defining a class is slow, and the preloader keeps it off the UI thread (measured
         // without it: 24 s to Home and a 5 s freeze, against 10 s with it).
-        if (AppClassArchive.managed && !AppClassArchive.building) {
+        if (AppClassArchive.inUse) {
             log.i { "app class archive in use; preload skipped" }
             return
         }
+        if (AppClassArchive.managed && !AppClassArchive.building) log.i { "no app class archive (the runtime has no base archive); preloading" }
         val local = runCatching { readList(listFile, fingerprint) }.getOrNull()
         // No key check for the bundled list: it sits beside the jars it was packaged with, so its
         // location already ties it to this build.

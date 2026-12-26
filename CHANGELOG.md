@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Artists Can Be Added Again (Dec 26)** - Portishead and Missy Elliott could not be added from Discover: OK did nothing and nothing was said. YouTube had refused Nuvio's searches after too many at once, and Nuvio then stopped asking for artist pages too, although those are still answered. Searches and pages now pause apart. Discover finds an artist you have played, or saw on another artist's page, without a search, and sends at most one search for anybody else, where it sent up to a dozen. While YouTube wants a pause the page says so, and OK is kept: the artist is added when it answers. Not yet tried.
+
+- **YouTube The Way BitChord Asks (Dec 26)** - From BitChord 1.12: every music link is tried before it plays, a client whose link is refused is left out for that song, your account's client is asked first and visionOS beside it when that is slow, and a dropped connection is asked again. The library that reads YouTube's player is new (InnerTubeX 0.13.2); the old one could not read one of the scripts YouTube sends since December. Not yet tried.
+
+- **A Faster Start (Dec 26)** - Nuvio loads its classes from an archive made for it, but the build never made that archive on a PC with Microsoft's Java, and Nuvio then skipped its other way of loading them early as well. The build makes it now. The first start after a build shows "Preparing Nuvio" once. Not yet tried.
+
+- **Smaller Repairs (Dec 26)** - The visualiser no longer goes without its map after a long song from the add-on. When the add-on asks for a pause, one song waits for it, where the whole list ran through and failed. Live scores leave ESPN alone for a while when it refuses, and come back sooner. Films and series from IPTV are asked for again when the first connection fails. The keyboard comes back to Music also when the page before is slow to go. Not yet tried.
+
 - **Discover (Dec 26)** - A new word in Music. One artist you do not have, over the whole screen, with the chorus of their best known song playing. **OK** adds them to your library, **Right** is the next one, **Down** goes on with artists like this one, and **Up** plays another of their songs. Artists you play often but never added come first; the rest are near to what you play now and what you have, with the reason said, and others each day. Hold OK for "Not for me". What played before goes on where it was when you leave, and none of it counts in your year. It works without a key; with a Last.fm key the choice is better. Not yet tried.
 
 - **Adding An Artist Is One Press (Dec 26)** - On the page of an artist you do not have, "Add to the library" is in focus first. In Find, Right adds whoever made the song or album in focus. The Stage's menu and the menus of a song and an album have "Add" with the artist's name. Pressing it while the page was still being read did nothing before; now it is remembered. Not yet tried.

@@ -48,15 +48,35 @@ internal object LoudnessAhead {
      */
     fun start(source: TrailerPlaybackSource): Deferred<Double?>? {
         val key = source.loudnessKey ?: return null
-        TrackLoudnessBook.get(key)?.let { return CompletableDeferred(it) }
-        val url = (source.audioUrl?.takeIf { it.isNotBlank() } ?: source.videoUrl).takeIf { it.isNotBlank() } ?: return null
-        if ("/manifest/" in url || ".m3u8" in url) return null
+        val known = TrackLoudnessBook.get(key)
+        val url = (source.audioUrl?.takeIf { it.isNotBlank() } ?: source.videoUrl).takeIf { it.isNotBlank() }
+        if (known != null) {
+            if (url != null) fetchForMap(key, url, source.headers)
+            return CompletableDeferred(known)
+        }
+        if (url == null || "/manifest/" in url || ".m3u8" in url) return null
         synchronized(running) {
             running[key]?.takeIf { !it.isCancelled }?.let { return it }
             val job = scope.async { permits.withPermit { measure(key, url, source.headers) } }
             running[key] = job
             job.invokeOnCompletion { synchronized(running) { if (running[key] === job) running.remove(key) } }
             return job
+        }
+    }
+
+    /** Its loudness is known but its map is not: only the audio is fetched, while the link is new (see [SpotFiles]). */
+    private fun fetchForMap(key: String, url: String, headers: Map<String, String>) {
+        if (!com.nuvio.app.features.music.visualiser.spotDownloadWanted(url) || SpotFiles.has(key)) return
+        synchronized(running) {
+            if (running[key]?.isActive == true) return
+            val job = scope.async<Double?> {
+                permits.withPermit {
+                    if (TrackMapBook.get(key)?.complete != true) downloadSpotFile(url, headers)?.let { SpotFiles.keep(key, it) }
+                }
+                null
+            }
+            running[key] = job
+            job.invokeOnCompletion { synchronized(running) { if (running[key] === job) running.remove(key) } }
         }
     }
 
@@ -115,7 +135,8 @@ internal object LoudnessAhead {
             log.w { "$key: measuring ahead failed: ${error.message}" }
             return null
         } finally {
-            downloaded?.delete()
+            // The player's own read of the track wants the same file when it starts.
+            if (downloaded != null) if (TrackMapBook.get(key)?.complete == true) downloaded.delete() else SpotFiles.keep(key, downloaded)
         }
     }
 

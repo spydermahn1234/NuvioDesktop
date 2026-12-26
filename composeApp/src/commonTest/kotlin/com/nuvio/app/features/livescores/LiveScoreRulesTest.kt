@@ -315,4 +315,9 @@ class LiveScoreRulesTest {
         assertTrue(!isFavouriteTeam(liberty, listOf(warriors)))
         assertEquals("9", parseEspnTeams(body, LiveSport.Basketball, "nba").single().id)
     }
+
+    @Test
+    fun aRefusedFeedIsAskedLessAndLess() {
+        assertEquals(listOf(30L, 60L, 120L, 240L, 300L, 300L), (1..6).map { espnPauseMs(it) / 1000 })
+    }
 }

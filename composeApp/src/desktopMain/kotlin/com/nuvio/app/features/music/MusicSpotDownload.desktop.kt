@@ -27,11 +27,38 @@ internal suspend fun downloadSpotFile(url: String, headers: Map<String, String>)
         currentCoroutineContext().ensureActive()
         val outcome = withContext(Dispatchers.IO) { fetch(url, headers) }
         if (outcome.file != null) return outcome.file
-        if (!outcome.retry || attempt == RETRY_DELAYS_MS.size) return null
+        if (!outcome.retry || attempt == RETRY_DELAYS_MS.size) {
+            log.i { "download refused (HTTP ${outcome.code}); the link has probably run out" }
+            return null
+        }
         log.i { "download refused (HTTP ${outcome.code}); trying again in ${RETRY_DELAYS_MS[attempt] / 1000}s" }
         delay(RETRY_DELAYS_MS[attempt])
     }
     return null
+}
+
+/**
+ * fork:visualiser - the audio of the track that plays next, fetched while its link was new. An addon's link runs out after about five
+ * minutes, and the track is queued that long before it starts: after a long song its map was asked of a link that no longer
+ * answered, over and over (Dec 26: three songs in a row, 19 rounds). Two at most are kept; whoever takes one deletes it.
+ */
+internal object SpotFiles {
+    private const val MOST = 2
+    private val files = LinkedHashMap<String, File>()
+
+    @Synchronized
+    fun keep(key: String, file: File) {
+        files.remove(key)?.delete()
+        files[key] = file
+        file.deleteOnExit()
+        while (files.size > MOST) files.entries.iterator().let { all -> all.next().value.delete(); all.remove() }
+    }
+
+    @Synchronized
+    fun take(key: String): File? = files.remove(key)?.takeIf { it.isFile }
+
+    @Synchronized
+    fun has(key: String): Boolean = files[key]?.isFile == true
 }
 
 private class Fetched(val file: File?, val retry: Boolean, val code: Int)

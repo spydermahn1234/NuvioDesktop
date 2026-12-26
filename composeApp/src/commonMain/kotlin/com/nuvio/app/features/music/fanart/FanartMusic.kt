@@ -350,12 +350,16 @@ internal fun FanartMusic(
     LaunchedEffect(met?.key, deck.level?.finds?.size) {
         val level = deck.level ?: return@LaunchedEffect
         if (met == null) return@LaunchedEffect
-        for (find in level.finds.drop(level.at).take(3)) launch {
-            deck.load(find, catalog)
+        level.finds.drop(level.at).take(3).forEachIndexed { n, find -> launch {
+            // The one on the page first, and until there is an answer; the next two are a favour, once.
+            if (n == 0) deck.loadUntilAnswered(find, catalog) else {
+                delay(DISCOVER_AHEAD_MS * n)
+                deck.load(find, catalog)
+            }
             // Their picture and where the chorus is, before they are on the page.
             artOf(find.name, null, emptySet())
             deck.cards[find.key]?.let(deck::song)?.let { com.nuvio.app.features.music.LyricsRepository.forTrack(it.tracks.first(), null) }
-        }
+        } }
     }
     val sound = remember(player) { DiscoverSound(player) }
     val metSong = metCard?.let { deck.songs[it.id] ?: 0 }
@@ -383,7 +387,11 @@ internal fun FanartMusic(
             DiscoverDo.Next -> if (deck.step(1)) cuts.plan(FanartCutKind.Slash, 1)
             DiscoverDo.Deeper -> deeper(find.name)
             DiscoverDo.Another -> card?.let(deck::another)
-            DiscoverDo.Keep -> if (card != null) if (saved(card.id)) deck.letGo(card) else deck.keep(card, catalog)
+            DiscoverDo.Keep -> when {
+                card == null -> if (deck.wish(find, catalog)) NuvioToastController.show("${find.name} is added when YouTube Music answers")
+                saved(card.id) -> deck.letGo(card)
+                else -> deck.keep(card, catalog)
+            }
         }
     }
 
@@ -1049,9 +1057,14 @@ internal fun FanartMusic(
         swallowUp = null
         if (stageOpen || covered || yearOpen) return@LaunchedEffect
         // The Stage keeps the keyboard until it has faded away, so it is asked for more than once.
+        // Refused for longer than that (the page before still closing), it is asked for again, slowly, for as long as nobody has it.
         repeat(FOCUS_TRIES) {
             delay(40)
             if (root.requestFocusLogged()) return@LaunchedEffect
+        }
+        repeat(FOCUS_LATE_TRIES) {
+            delay(500)
+            if (com.nuvio.app.core.ui.KeyRouteLog.focusHeld || root.requestFocusLogged()) return@LaunchedEffect
         }
     }
 
@@ -1278,6 +1291,7 @@ internal fun FanartMusic(
                     song = deck.card?.let(deck::song)?.tracks?.first()?.title?.takeIf { playing.album?.browseId == DiscoverDeck.CLIP_ID + deck.card?.id }, saved = deck.card?.let { saved(it.id) } == true, sweeps = deck.sweeps,
                     progress = { FanartMusicRules.progress(playing.positionMs, playing.durationMs) },
                     onDo = ::discover, modifier = Modifier.alpha(discoverAlpha),
+                    waiting = met?.let { deck.waiting[it.key] } == true, wished = met?.let { deck.wished[it.key] } == true,
                 )
                 if (artistAlpha > 0f) {
                     var last by remember { mutableStateOf(openArtist to artistPlace?.name) }
@@ -1378,8 +1392,11 @@ private const val BACKSPACE = 8
 private const val SEARCH_WAIT_MS = 350L
 private const val ADDON_WAIT_MS = 900L
 private const val FOCUS_TRIES = 50
+private const val FOCUS_LATE_TRIES = 20
 private const val STAGE_WAIT_MS = 15_000L
 private const val DISCOVER_WAIT_MS = 450L
+/** The next artists are looked up a little after the one on the page, so that they never go out as one burst. */
+private const val DISCOVER_AHEAD_MS = 1_500L
 
 /** The covers of albums opened with nothing but an id, once their page is read. */
 private val albumCovers = mutableStateMapOf<String, String>()

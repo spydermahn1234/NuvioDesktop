@@ -1770,17 +1770,22 @@ fun enableSegmentHeap(exe: File, logger: org.gradle.api.logging.Logger) {
 // with and jlink leaves out. Without it every launch parses and verifies the ~1,300 JDK classes
 // the JVM needs before main() from lib/modules; with it they are mapped in from the archive. The
 // runtime keeps no java.exe (jpackage strips native commands), so the build JDK's launcher is
-// copied in for the dump and removed again — valid only because the runtime's jvm.dll is that
-// JDK's byte for byte, which is checked first. Startup-only, so any failure warns and skips.
+// copied in for the dump and removed again. It loads the jvm.dll beside it, the runtime's own, so
+// it is that one that writes the archive; the launcher only has to be of the same JDK version. The
+// two jvm.dll need not be equal byte for byte: on Nick's PC the runtime's had no signature where a
+// JDK's bin has one (10,080 bytes, Dec 26 2026). Asking for that skipped the archive on every build
+// there, and the JVM then switched class-data sharing off altogether.
+// Startup-only, so any failure warns and skips.
 fun generateBaseCdsArchive(runtimeDir: File, logger: org.gradle.api.logging.Logger) {
     val jdk = File(System.getProperty("java.home"))
     val runtimeJvm = runtimeDir.resolve("bin/server/jvm.dll")
     val jdkJvm = jdk.resolve("bin/server/jvm.dll")
     val jdkJava = jdk.resolve("bin/java.exe")
-    if (!runtimeJvm.isFile || !jdkJvm.isFile || !jdkJava.isFile ||
-        !runtimeJvm.readBytes().contentEquals(jdkJvm.readBytes())
-    ) {
-        logger.warn("Base CDS archive not generated: the runtime's jvm.dll is not the build JDK's ($jdk)")
+    fun version(home: File): String? = home.resolve("release").takeIf(File::isFile)?.readLines()
+        ?.firstOrNull { it.startsWith("JAVA_VERSION=") }?.substringAfter('=')?.trim('"')
+    val wanted = version(runtimeDir)
+    if (!runtimeJvm.isFile || !jdkJvm.isFile || !jdkJava.isFile || wanted == null || version(jdk) != wanted) {
+        logger.warn("Base CDS archive not generated: the runtime is Java $wanted, the build JDK ${version(jdk)} ($jdk)")
         return
     }
     val java = runtimeDir.resolve("bin/java.exe")
@@ -1987,7 +1992,7 @@ kotlin {
             }
             dependencies {
                 if (innerTubeXEnabled) {
-                    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.11.2")
+                    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.13.2")
                     implementation("io.ktor:ktor-client-okhttp:${libs.versions.ktor.get()}")
                     implementation("io.ktor:ktor-client-content-negotiation:${libs.versions.ktor.get()}")
                     implementation("io.ktor:ktor-serialization-kotlinx-json:${libs.versions.ktor.get()}")
@@ -2929,8 +2934,8 @@ tasks.register<Exec>("nativeImageTrace") {
  * version, read the diff upstream, then record the new hash here.
  */
 val innerTubeXPinnedSha256 = mapOf(
-    "innertubex-desktop-v0.11.2.jar" to "ca8f82ba87ca71b1674f4b2517b6559dea94ddb549532199cb2a2a461eb6b3c8",
-    "quackjs-jvm-0.1.2.jar" to "2cbd422c8290e3eb497cbefaa5a7021f094e16e8b6d9d6de010a17e9b15603a4",
+    "innertubex-desktop-v0.13.2.jar" to "26af1197c862daff19e38c9bec871716fd02a5d04b478968c35d7bc9c0e8306d",
+    "quackjs-jvm-0.1.4.jar" to "a5bc44df0597363148eeccfcb7dd65a5ea9da5b3b38d76523839dcb969ce6fef",
 )
 
 abstract class VerifyPinnedJarsTask : DefaultTask() {

@@ -57,6 +57,9 @@ private const val SEARCH_SPACING_MS = 2_000L
 private const val MAX_SEARCH_QUEUE_WAIT_MS = 60_000L
 private const val LINK_RETRY_DELAY_MS = 700L
 
+/** The longest a song waits for a pause the addon asked for between streams; a longer one fails it at once. */
+private const val MAX_STREAM_WAIT_MS = 60_000L
+
 /** How long a track the addon is still preparing is waited for in all, counted from the first ask, and how often it is asked again. */
 private const val STREAM_PATIENCE_MS = 90_000L
 private const val STREAM_POLL_MS = 3_000L
@@ -786,7 +789,18 @@ internal object NebulaMusicSource {
         return null
     }
 
-    private suspend fun fetchStream(base: String, id: String): StreamReply = try {
+    /** When each addon may be asked for a stream again: a "too many stream requests" names the seconds, and holds for every song. */
+    private val streamsAgainAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private suspend fun fetchStream(base: String, id: String): StreamReply {
+        val wait = (streamsAgainAt[base] ?: 0L) - LibraryClock.nowEpochMs()
+        // Asked before that, it only says so again, and a list ran through all its songs in seconds, refused one after another.
+        if (wait > MAX_STREAM_WAIT_MS) return StreamReply.Refused(nebulaFailureReason(429), staleMatch = false, worthRetry = false)
+        if (wait > 0) delay(wait)
+        return askStream(base, id)
+    }
+
+    private suspend fun askStream(base: String, id: String): StreamReply = try {
         val reply = get(base, "/stream/${urlEncodeQuery(id)}", callTimeoutMs = STREAM_TIMEOUT_MS, connectTimeoutMs = STREAM_CONNECT_TIMEOUT_MS)
         val stream = if (reply.status in 200..299) parseNebulaStream(reply.body) else null
         // fork:nebula - the answer's shape (links masked), to learn what a ready vs a fetching track looks like.
@@ -799,7 +813,13 @@ internal object NebulaMusicSource {
             }
             else -> {
                 log.w { "Music addon stream answered HTTP ${reply.status}: ${reply.body.take(200)}" }
-                val waitable = nebulaStreamWaitable(reply.status, parseNebulaDetail(reply.body), timedOut = false)
+                val pause = if (reply.status == 429) nebulaPauseSeconds(reply.body) else null
+                if (pause != null) {
+                    streamsAgainAt[base] = LibraryClock.nowEpochMs() + (pause + 1L) * 1000L
+                    log.i { "Music addon asked for a $pause s pause between songs" }
+                }
+                val waitable = pause != null && pause * 1000L <= MAX_STREAM_WAIT_MS ||
+                    nebulaStreamWaitable(reply.status, parseNebulaDetail(reply.body), timedOut = false)
                 StreamReply.Refused(
                     nebulaFailureReason(reply.status, parseNebulaDetail(reply.body)),
                     staleMatch = reply.status == 404,

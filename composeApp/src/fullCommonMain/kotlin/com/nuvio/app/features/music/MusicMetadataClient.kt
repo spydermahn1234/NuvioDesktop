@@ -40,10 +40,25 @@ object MusicMetadataClient {
     private val mutex = Mutex()
     private val cache = HashMap<String, Entry>()
 
+    /** What is being asked for now: whoever wants the same waits for that answer rather than asking beside it. */
+    private val asking = HashMap<String, Mutex>()
+
     @Suppress("UNCHECKED_CAST")
     private suspend fun <T> cached(key: String, keepMiss: () -> Boolean = { true }, load: suspend () -> T?): T? {
-        val now = LibraryClock.nowEpochMs()
-        mutex.withLock { cache[key]?.takeIf { it.expiresAtMs > now } }?.let { return it.value as T? }
+        suspend fun kept(): Entry? = LibraryClock.nowEpochMs().let { now -> mutex.withLock { cache[key]?.takeIf { it.expiresAtMs > now } } }
+        kept()?.let { return it.value as T? }
+        val turn = mutex.withLock { asking.getOrPut(key) { Mutex() } }
+        return turn.withLock {
+            val had = kept()
+            if (had != null) had.value as T? else ask(key, keepMiss, load)
+        }
+    }
+
+    private var warmed = false
+
+    private suspend fun <T> ask(key: String, keepMiss: () -> Boolean, load: suspend () -> T?): T? {
+        // The first look-up is Music being opened: a song is likely next.
+        if (!warmed) { warmed = true; MusicStreamFallbacks.active?.warm() }
         val value = load()
         // A miss is remembered so a page that is not there is not asked for again and again; but a request that never got an answer
         // is not a miss, and is not kept (it would make "Try again" repeat the failure for three minutes).
@@ -94,17 +109,20 @@ object MusicMetadataClient {
         rankArtistResults(found, top, extra)
     }
 
+    /** fork:discover - see [MusicCatalog.artistsNamed]: the artist filter alone, one request where [searchArtists] sends up to four. */
+    suspend fun artistsNamed(name: String): List<MusicArtistSummary> = filteredArtists(name.trim().ifEmpty { return emptyList() })
+
     /** The album filter's results as YouTube Music orders them: one request, no ranking. */
     suspend fun searchReleases(query: String): List<MusicAlbumSummary> = filteredAlbums(query.trim().ifEmpty { return emptyList() })
 
     private suspend fun filteredAlbums(q: String): List<MusicAlbumSummary> =
-        cached("albums:${q.lowercase()}") {
+        cached("albums:${q.lowercase()}", keepMiss = { !MusicRateLimit.isBlocked(YouTubeAsk.Search) }) {
             TrailerPlaybackResolver.musicRequest("search", mapOf("query" to q, "params" to FILTER_ALBUMS))
                 ?.let(::parseAlbumSearch)?.takeIf { it.isNotEmpty() }
         }.orEmpty()
 
     private suspend fun filteredArtists(q: String): List<MusicArtistSummary> =
-        cached("artists:${q.lowercase()}") {
+        cached("artists:${q.lowercase()}", keepMiss = { !MusicRateLimit.isBlocked(YouTubeAsk.Search) }) {
             TrailerPlaybackResolver.musicRequest("search", mapOf("query" to q, "params" to FILTER_ARTISTS))
                 ?.let(::parseArtistSearch)?.takeIf { it.isNotEmpty() }
         }.orEmpty()
@@ -168,7 +186,7 @@ object MusicMetadataClient {
     /** fork:music-playlists - see [MusicCatalog.searchSongs]. */
     suspend fun searchSongs(query: String): List<MusicTrack> {
         val q = query.trim().ifEmpty { return emptyList() }
-        return cached("songs:$q") {
+        return cached("songs:$q", keepMiss = { !MusicRateLimit.isBlocked(YouTubeAsk.Search) }) {
             TrailerPlaybackResolver.musicRequest("search", mapOf("query" to q, "params" to FILTER_SONGS))
                 ?.let(::parseSongSearch)?.takeIf { it.isNotEmpty() }
         }.orEmpty()
@@ -321,7 +339,7 @@ object MusicMetadataClient {
      */
     suspend fun artistReleases(browseId: String): List<MusicAlbumSummary> {
         if (!browseId.startsWith("UC")) return emptyList()
-        return cached("releases:$browseId") {
+        return cached("releases:$browseId", keepMiss = { !MusicRateLimit.isBlocked() }) {
             val body = TrailerPlaybackResolver.musicRequest("browse", mapOf("browseId" to browseId))
                 ?: return@cached null
             val artist = parseArtist(body, browseId) ?: return@cached null

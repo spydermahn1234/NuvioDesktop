@@ -195,6 +195,10 @@ internal fun nebulaStreamWaitable(status: Int?, detail: String?, timedOut: Boole
     return "prepar" in text || "shortly" in text || "try again" in text || "moment" in text
 }
 
+/** The seconds a "too many requests" answer asks to wait ("Try again in 36 seconds."); ten when it does not say. */
+internal fun nebulaPauseSeconds(body: String): Long =
+    Regex("""in (\d+) ?s""").find(body)?.groupValues?.get(1)?.toLongOrNull()?.coerceIn(1L, 3_600L) ?: 10L
+
 /** A short plain reason an addon call failed, for the album page and the log. Never includes the addon's address. */
 internal fun nebulaFailureReason(status: Int?, detail: String? = null, error: String? = null): String {
     val extra = detail?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()

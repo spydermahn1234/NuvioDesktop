@@ -644,7 +644,8 @@ object ArtistFanartRepository {
         )
         val page = part {
             val id = browseId?.takeIf { it.startsWith("UC") }
-                ?: catalog.searchArtists(artist).mapNotNull { hit -> artistNameRank(hit.name, null, artist)?.let { it to hit.browseId } }.minByOrNull { it.first }?.second
+                ?: com.nuvio.app.features.music.library.ArtistIds.known(artist)
+                ?: catalog.artistsNamed(artist).mapNotNull { hit -> artistNameRank(hit.name, null, artist)?.let { it to hit.browseId } }.minByOrNull { it.first }?.second
             listOfNotNull(id?.let { catalog.artist(it) }?.thumbnailUrl?.let(::widePicture))
         }
         val found = parts.map { it.await() }

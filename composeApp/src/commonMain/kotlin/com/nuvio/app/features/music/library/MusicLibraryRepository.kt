@@ -659,6 +659,9 @@ object MusicLibraryRepository {
         persist()
     }
 
+    /** How often an artist added by hand is asked for again when YouTube Music does not answer. */
+    private const val ADD_TRIES = 4
+
     /** fork:discover - added while their preview was still being read. */
     private val wanted: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
@@ -682,8 +685,19 @@ object MusicLibraryRepository {
         }
         try {
             setProgress(artistId, "Reading the artist page")
-            val page = catalog.artist(artistId)
+            var page = catalog.artist(artistId)
+            // fork:discover - somebody asked for this artist by hand: a pause YouTube wants is waited out, not taken for an answer.
+            var tries = 0
+            while (page == null && (!preview || artistId in wanted) && existing == null && tries++ < ADD_TRIES) {
+                setProgress(artistId, "Waiting for YouTube Music")
+                kotlinx.coroutines.delay(com.nuvio.app.features.music.MusicRateLimit.secondsLeft().coerceAtLeast(5) * 1000L + 1000L)
+                page = catalog.artist(artistId)
+            }
             if (page == null) {
+                if (artistId in wanted || !preview && existing == null) {
+                    wanted.remove(artistId)
+                    com.nuvio.app.core.ui.NuvioToastController.show("YouTube Music did not answer, so the artist was not added")
+                }
                 if (preview) {
                     if (_state.value.artistOrPreview(artistId) == null) {
                         _state.update { it.copy(previewFailed = it.previewFailed + artistId) }

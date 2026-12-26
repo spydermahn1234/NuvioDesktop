@@ -9,6 +9,7 @@ import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.ExtractedStream
 import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
@@ -27,11 +28,18 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * fork:innertubex — stream lookup through InnerTubeX, the library BitChord resolves with: a catalog
@@ -178,8 +186,11 @@ internal object InnerTubeXFallback : MusicStreamFallback {
         val signedIn = cookie?.let { accountSession(it) }
         innerTube.visitorData = signedIn?.visitorData?.takeIf { signedIn.loggedIn }
             ?: TrailerPlaybackResolver.visitorData().orEmpty()
-        innerTube.locale = YouTubeLocale(gl = "US", hl = "en")
+        innerTube.locale = YouTubeLocale(gl = region, hl = "en")
     }
+
+    /** The country the PC is set to, as BitChord sends; the language stays English, which the parsers read. */
+    private val region: String by lazy { java.util.Locale.getDefault().country.takeIf { it.length == 2 } ?: "US" }
 
     override suspend fun resolveVideo(videoId: String, maxShortSide: Int?, ageGated: Boolean): TrailerPlaybackSource? {
         prepareSession()
@@ -222,27 +233,125 @@ internal object InnerTubeXFallback : MusicStreamFallback {
         )
     }
 
+    // ---- Audio, in BitChord's order (its StreamResolver and InnerTubeXResolver, v1.12). ----
+
+    /** One look-up for a video at a time: whoever asks for the same waits for it. */
+    private val underWay = ConcurrentHashMap<String, Deferred<TrailerPlaybackSource?>>()
+
     override suspend fun resolve(videoId: String): TrailerPlaybackSource? {
+        val mine = resolverScope.async(start = CoroutineStart.LAZY) { find(videoId) }
+        val running = underWay.putIfAbsent(videoId, mine)
+        if (running != null) {
+            mine.cancel()
+            return running.await()
+        }
+        mine.invokeOnCompletion { underWay.remove(videoId, mine) }
+        return mine.await()
+    }
+
+    /** What a client gave, and whether googlevideo serves it past the first megabyte. */
+    private class Tried(val stream: ExtractedStream, val verdict: ProbeVerdict, val alsoRefused: Set<String> = emptySet())
+
+    /**
+     * Up to [ATTEMPTS] clients, each link tried before the player has it: a link can look right and be refused after a megabyte. A
+     * refused client is left out for this song for a while. visionOS is asked by name second, or beside the first when that takes long.
+     */
+    private suspend fun find(videoId: String): TrailerPlaybackSource? {
         prepareSession()
+        val skip = refusedFor(videoId).toMutableSet()
+        fun visionOsDue() = skip.none(::isVisionOs)
+        var visionOsAsked = false
+        for (attempt in 0 until ATTEMPTS) {
+            val tried = when {
+                attempt == 0 -> firstAsk(videoId, skip) { visionOsAsked = true }
+                !visionOsAsked && visionOsDue() -> {
+                    visionOsAsked = true
+                    ask(videoId, skip, VISIONOS)
+                }
+                else -> ask(videoId, skip)
+            } ?: if (!visionOsAsked && visionOsDue()) continue else break
+            skip += tried.alsoRefused
+            if (tried.verdict == ProbeVerdict.Ok) return accept(videoId, tried.stream)
+            log.w { "$videoId: the link from ${tried.stream.profileId} is no good (${tried.verdict}); trying another client" }
+            skip += tried.stream.profileId
+            if (tried.verdict == ProbeVerdict.Refused) refuse(videoId, tried.stream.profileId)
+        }
+        log.i { "$videoId: no client gave a stream that plays" }
+        return null
+    }
+
+    /** The first ask, and visionOS beside it when nothing plays after [HEDGE_MS]; the first good link wins. */
+    private suspend fun firstAsk(videoId: String, skip: Set<String>, onHedge: () -> Unit): Tried? = coroutineScope {
+        val first = async { signedInFirst(videoId, skip) ?: ask(videoId, skip) }
+        if (withTimeoutOrNull(HEDGE_MS) { first.join() } != null || skip.any(::isVisionOs)) return@coroutineScope first.await()
+        onHedge()
+        log.i { "$videoId: nothing after ${HEDGE_MS}ms; asking visionOS beside it" }
+        val pending = mutableListOf(first, async { ask(videoId, skip, VISIONOS) })
+        val failed = ArrayList<Tried>()
+        while (pending.isNotEmpty()) {
+            val (done, tried) = select<Pair<Deferred<Tried?>, Tried?>> { pending.forEach { d -> d.onAwait { d to it } } }
+            pending.remove(done)
+            if (tried?.verdict == ProbeVerdict.Ok) {
+                pending.forEach { it.cancel() }
+                return@coroutineScope tried
+            }
+            tried?.let(failed::add)
+        }
+        val lead = failed.firstOrNull() ?: return@coroutineScope null
+        Tried(lead.stream, lead.verdict, failed.drop(1).mapTo(HashSet()) { it.stream.profileId })
+    }
+
+    /**
+     * Signed in, a song is asked of the account's own client first; left alone, the library starts with the anonymous ones. Not when it
+     * refused this song, and not for a while after it failed [SIGNED_IN_FAILURES] times in a row (a free account's links can be refused).
+     */
+    private suspend fun signedInFirst(videoId: String, skip: Set<String>): Tried? {
+        if (innerTube.cookie.isNullOrBlank() || !BrowserPoTokens.ready || skip.any(::isSignedInClient)) return null
+        if (System.currentTimeMillis() < signedInAgainAtMs) return null
+        val tried = ask(videoId, skip, SIGNED_IN)
+        if (tried?.verdict == ProbeVerdict.Ok) {
+            signedInFailures = 0
+            return tried
+        }
+        if (tried?.verdict == ProbeVerdict.Refused) refuse(videoId, tried.stream.profileId)
+        if (++signedInFailures >= SIGNED_IN_FAILURES) {
+            signedInFailures = 0
+            signedInAgainAtMs = System.currentTimeMillis() + SIGNED_IN_PAUSE_MS
+            log.i { "the account's client failed $SIGNED_IN_FAILURES times in a row; anonymous clients first for a while" }
+        }
+        return null
+    }
+
+    @Volatile private var signedInFailures = 0
+    @Volatile private var signedInAgainAtMs = 0L
+
+    /** One ask, of [client] alone when it is named, and a look at whether the link serves. */
+    private suspend fun ask(videoId: String, skip: Set<String>, client: String? = null): Tried? {
         val stream = try {
             extractor.extract(
                 videoId = videoId,
-                hints = ContentHints(isUploaded = null)
+                hints = ContentHints(isUploaded = null, playbackClientOverrideId = client)
                     .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
-                excludedClients = emptySet(),
+                excludedClients = skip,
                 audioQuality = AudioQuality.AUTO,
                 clientPlaybackNonce = generateClientPlaybackNonce(),
             )
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            log.i { "no stream for $videoId: ${error.message}" }
+            log.i { "no stream for $videoId${client?.let { " from $it" }.orEmpty()}: ${error.message}" }
             return null
         } ?: return null
         if (stream.sabrBootstrap != null) {
             log.i { "$videoId only offers SABR, which the player cannot open" }
             return null
         }
+        val agent = stream.headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+        val verdict = if (agent != null) StreamProbe.probe(stream.audioUrl, userAgent = agent) else StreamProbe.probe(stream.audioUrl)
+        return Tried(stream, verdict)
+    }
+
+    private fun accept(videoId: String, stream: ExtractedStream): TrailerPlaybackSource {
         log.i {
             "$videoId: ${stream.clientName} (${stream.profileId}), ${(stream.bitrate ?: 0) / 1000} kbps, " +
                 "loudness ${stream.loudnessDb?.let { "$it dB" } ?: "not given"}"
@@ -252,4 +361,47 @@ internal object InnerTubeXFallback : MusicStreamFallback {
         com.nuvio.app.features.preroll.StreamLoudnessBook.record(listOf(stream.audioUrl), stream.loudnessDb)
         return TrailerPlaybackSource(videoUrl = stream.audioUrl, headers = stream.headers)
     }
+
+    /** Clients whose link was refused, by song, and until when they are left out for it. */
+    private val refused = ConcurrentHashMap<String, ConcurrentHashMap<String, Long>>()
+
+    private fun refuse(videoId: String, profileId: String) {
+        if (refused.size > REMEMBERED) refused.clear()
+        refused.getOrPut(videoId) { ConcurrentHashMap() }[profileId] = System.currentTimeMillis() + REFUSED_MS
+    }
+
+    private fun refusedFor(videoId: String): Set<String> {
+        val now = System.currentTimeMillis()
+        return refused[videoId]?.also { of -> of.entries.removeAll { it.value <= now } }?.keys?.toSet().orEmpty()
+    }
+
+    private fun isVisionOs(profileId: String) = profileId.startsWith(VISIONOS)
+    private fun isSignedInClient(profileId: String) = profileId == SIGNED_IN || profileId.startsWith("${SIGNED_IN}__")
+
+    private val warmed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    override fun warm() {
+        if (!warmed.compareAndSet(false, true)) return
+        resolverScope.launch {
+            val started = System.currentTimeMillis()
+            try {
+                prepareSession()
+                extractor.prewarm()
+                log.i { "warmed in ${System.currentTimeMillis() - started}ms" }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                log.i { "warming failed: ${error.message}" }
+            }
+        }
+    }
+
+    private const val ATTEMPTS = 3
+    private const val HEDGE_MS = 1_500L
+    private const val VISIONOS = "VISIONOS_0_1"
+    private const val SIGNED_IN = "WEB_REMIX"
+    private const val SIGNED_IN_FAILURES = 3
+    private const val SIGNED_IN_PAUSE_MS = 30 * 60_000L
+    private const val REFUSED_MS = 10 * 60_000L
+    private const val REMEMBERED = 64
 }

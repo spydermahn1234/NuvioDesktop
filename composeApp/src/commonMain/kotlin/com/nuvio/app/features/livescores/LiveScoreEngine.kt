@@ -70,6 +70,8 @@ object LiveScoreEngine {
     private var seen = mutableSetOf<String>()
     private var lastDiscoveryMs = 0L
     private var espnFootballFailures = 0
+    private var espnRefusals = 0
+    private var espnAgainAtMs = 0L
     private var apiFootballDay = ""
     private var apiFootballCalls = 0
     private var lastApiFootballMs = 0L
@@ -252,6 +254,11 @@ object LiveScoreEngine {
     }
 
     private suspend fun fetchEspn(path: String, sport: LiveSport, large: Boolean = false): String? {
+        // Refused, it is left alone for a while, longer each time: asked every 20 seconds it refused for 25 minutes on end (Dec 26).
+        if (System.currentTimeMillis() < espnAgainAtMs) {
+            if (sport == LiveSport.Football) espnFootballFailures++
+            return null
+        }
         val url = "https://site.api.espn.com/apis/site/v2/sports/$path"
         val text = get(url, emptyMap(), large)
         if (sport == LiveSport.Football) {
@@ -302,6 +309,12 @@ object LiveScoreEngine {
         }
         when {
             response == null -> null.also { log.i { "Live scores: no answer from ${url.substringBefore('?')}" } }
+            response.status in 200..299 && "espn.com" in url -> response.body.also { espnRefusals = 0 }
+            (response.status == 403 || response.status == 429) && "espn.com" in url -> null.also {
+                val pause = espnPauseMs(++espnRefusals)
+                espnAgainAtMs = System.currentTimeMillis() + pause
+                log.i { "Live scores: ESPN refused (HTTP ${response.status}); asking again in ${pause / 1000}s" }
+            }
             response.status !in 200..299 -> null.also { log.i { "Live scores: HTTP ${response.status} from ${url.substringBefore('?')}" } }
             else -> response.body
         }

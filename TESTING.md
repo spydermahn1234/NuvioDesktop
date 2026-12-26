@@ -23,6 +23,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## YouTube, Discover and the start (Dec 26, evening)
+
+Needs the new Nuvio on the PC (build.cmd).
+
+- [ ] (must) Music > Discover > Portishead, then Missy Elliott: OK adds them, and they are in Artists
+- [ ] Discover, Right ten times quickly: artists keep coming; when YouTube wants a pause the page says so, and OK still adds the artist a little later
+- [ ] (must) Play five songs from YouTube Music, one after another: each starts within a few seconds and none stops part way
+- [ ] (must) Start Nuvio twice after the build: "Preparing Nuvio" may show the first time only, and the second start is quicker than before
+- [ ] Play an add-on album with a song of over five minutes: the visualiser works in the song after it too
+
 ## Repairs after the tour of every screen (Dec 26)
 
 - [ ] (must) Films > a title > Details, then Back twice: the second Back goes to the list, without an arrow first

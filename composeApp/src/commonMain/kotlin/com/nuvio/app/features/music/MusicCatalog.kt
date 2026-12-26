@@ -10,6 +10,9 @@ package com.nuvio.app.features.music
 interface MusicCatalog {
     suspend fun searchAlbums(query: String): List<MusicAlbumSummary>
     suspend fun searchArtists(query: String): List<MusicArtistSummary>
+
+    /** fork:discover - who goes by [name], for a look-up nobody typed: as few requests as possible. */
+    suspend fun artistsNamed(name: String): List<MusicArtistSummary> = searchArtists(name)
     suspend fun album(browseId: String): MusicAlbum?
     suspend fun artist(browseId: String): MusicArtist?
 

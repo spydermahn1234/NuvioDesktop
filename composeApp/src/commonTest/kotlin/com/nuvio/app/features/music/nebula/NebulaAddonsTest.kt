@@ -146,4 +146,11 @@ class NebulaAddonsTest {
         assertFalse(nebulaStreamWaitable(503, null, timedOut = false))
         assertFalse(nebulaStreamWaitable(429, "Preparing", timedOut = false))
     }
+
+    @Test
+    fun aLimitNamesItsSeconds() {
+        assertEquals(36L, nebulaPauseSeconds("{\"error\":\"Rate limited: too many stream requests. Try again in 36 seconds.\",\"code\":\"RATE_LIMITED\"}"))
+        assertEquals(36L, nebulaPauseSeconds("Too many new songs at once; try again in 36s."))
+        assertEquals(10L, nebulaPauseSeconds("slow down"))
+    }
 }

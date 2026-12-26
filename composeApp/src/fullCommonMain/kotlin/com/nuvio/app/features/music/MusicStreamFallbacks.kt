@@ -30,6 +30,9 @@ internal interface MusicStreamFallback {
      * chose ask it once even while YouTube is refusing the in-app extractor.
      */
     val preferred: Boolean get() = false
+
+    /** Music was opened: pay the slow first costs (the player script, the token page) before a song needs them. Returns at once. */
+    fun warm() {}
 }
 
 internal object MusicStreamFallbacks {

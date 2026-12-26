@@ -137,3 +137,6 @@ data class ScoreEvent(
     /** Stable id: the same event is never shown twice. */
     val key: String,
 )
+
+/** How long ESPN is left alone after it refused [times] times in a row: 30 s, 1, 2, 4, then 5 minutes. */
+internal fun espnPauseMs(times: Int): Long = (30_000L shl (times - 1).coerceIn(0, 4)).coerceAtMost(5 * 60_000L)

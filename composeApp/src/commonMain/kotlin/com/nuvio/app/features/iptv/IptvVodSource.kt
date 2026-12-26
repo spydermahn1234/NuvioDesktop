@@ -136,11 +136,20 @@ internal object IptvVodSource {
 
     private suspend fun categories(playlist: IptvPlaylist, type: String): List<IptvCategory> {
         val action = if (type == IptvVodRules.MOVIE) "get_vod_categories" else "get_series_categories"
-        return IptvHttp.get(XtreamUrls.api(playlist, action), IPTV_DEFAULT_HEADERS) { XtreamClient.decodeList(it, XtreamCategory.serializer()) }
+        return onceMore { IptvHttp.get(XtreamUrls.api(playlist, action), IPTV_DEFAULT_HEADERS) { XtreamClient.decodeList(it, XtreamCategory.serializer()) } }
             .mapNotNull { c ->
                 val id = c.categoryId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 IptvCategory(id, c.categoryName?.trim().orEmpty().ifEmpty { id })
             }
+    }
+
+    /** Asked again once when the connection failed: at the start of the app the first one often times out. A status is an answer. */
+    private suspend fun <T> onceMore(ask: suspend () -> T): T = try {
+        ask()
+    } catch (error: IptvSourceException) {
+        if (error.kind != IptvSourceException.Kind.Network) throw error
+        delay(2_000L)
+        ask()
     }
 
     private suspend fun library(playlist: IptvPlaylist, type: String): IptvVodRules.Library {
@@ -150,8 +159,10 @@ internal object IptvVodSource {
             libraries[key]?.takeIf { now - it.at < KEEP_MS }?.value ?: coroutineScope {
                 val groups = async { categories(playlist, type) }
                 val action = if (type == IptvVodRules.MOVIE) "get_vod_streams" else "get_series"
-                val items = IptvHttp.get(XtreamUrls.api(playlist, action), IPTV_DEFAULT_HEADERS) {
-                    XtreamClient.decodeList(it, XtreamVodItem.serializer())
+                val items = onceMore {
+                    IptvHttp.get(XtreamUrls.api(playlist, action), IPTV_DEFAULT_HEADERS) {
+                        XtreamClient.decodeList(it, XtreamVodItem.serializer())
+                    }
                 }
                 IptvVodRules.cleaned(groups.await(), items.mapNotNull { it.toTitle(type) })
             }.also { libraries[key] = Kept(now, it) }
