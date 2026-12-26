@@ -276,7 +276,11 @@ internal object FanartTvRules {
     // ---- The picture. ----
 
     /** What to ask TMDB for, in this order. Empty: news, sport, shopping, and channels with no guide show their logo. */
-    data class Look(val title: String, val film: Boolean, val year: Int?)
+    data class Look(
+        val title: String, val film: Boolean, val year: Int?,
+        /** The guide does not say what it is: no episode, no kind. It may be a film that is asked for as a series ("The Snowman"). */
+        val unsure: Boolean = false,
+    )
 
     fun looks(entry: IptvEpgEntry, on: IptvChannelNow): List<Look> {
         if (entry.kind == IptvProgrammeKind.NEWS || entry.kind == IptvProgrammeKind.SPORT) return emptyList()
@@ -294,12 +298,12 @@ internal object FanartTvRules {
         val whole = Look(title, film, year)
         if (film) return listOf(whole)
         return buildList {
-            add(whole)
+            add(whole.copy(unsure = entry.episode == null && entry.kind == null))
             // "Slow Trains: Norway" is an episode of Slow Trains.
             val series = title.split(": ", " - ", " – ").first().trim()
             if (series != title && key(series).length >= 4) add(Look(series, film = false, year = null))
             // A guide that does not say what is a film: feature length, and no series by that name.
-            if (entry.episode == null && entry.kind == null && (entry.endMs - entry.startMs) >= 70 * MINUTE) add(whole.copy(film = true))
+            if (entry.episode == null && entry.kind == null && (entry.endMs - entry.startMs) >= 70 * MINUTE) add(Look(title, film = true, year))
         }
     }
 
@@ -324,6 +328,14 @@ internal object FanartTvRules {
             .filter { r -> !look.film || look.year == null || r.year == null || kotlin.math.abs(r.year - look.year) <= 1 }
             .sortedWith(compareBy<Found> { r -> if (look.year != null && r.year == look.year) 0 else 1 }.thenByDescending { it.popularity })
             .firstOrNull()
+
+    /**
+     * Whether [series], found for a programme the guide does not describe, can be trusted beside [film] of the same name. A film
+     * that is far better known is the likelier one: then the series' picture is a guess, and a wrong picture is worse than none.
+     */
+    fun trusted(series: Found, film: Found?): Boolean = film == null || film.popularity < series.popularity * FAR_BETTER_KNOWN
+
+    private const val FAR_BETTER_KNOWN = 4
 
     // ---- A logo as the picture. ----
 

@@ -1,6 +1,7 @@
 // FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.home.fanart.FanartArrows
 import com.nuvio.app.features.home.fanart.minus
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -318,12 +319,13 @@ internal fun FanartPick(
         val nav = event.navigationKey()
         val down = event.type == KeyEventType.KeyDown
         if (idle) {
-            // Any key only wakes the screen.
+            // An arrow brings the words back and does its work; any other key only wakes the screen.
+            val moves = nav in FanartArrows
             if (down) {
                 wake()
-                swallowUp = event.key
+                if (!moves) swallowUp = event.key
             }
-            return true
+            if (!moves || !down) return true
         }
         input++
         if (!down && swallowUp == event.key) {

@@ -146,4 +146,15 @@ class FanartTubeRulesTest {
         assertTrue(state.back())
         assertFalse(state.back())
     }
+
+    @Test
+    fun aWholeAlbumPutUpAtOnceIsOneThingAmongTheNewest() {
+        val album = (1..5).map { video("song$it", channel = "UC9") }
+        val items = FanartTubeRules.newest(listOf(video("a")) + album + video("b") + video("c"), emptyList())
+        assertEquals(listOf("a", "Channel UC9", "b", "c"), items.map { it.title })
+        assertEquals(listOf("5 new videos", "8 hours ago"), items[1].facts)
+        assertEquals("UC9", (items[1].does as TubeItem.Does.Channel).channel.channelId)
+        // Three in a row stay as they are.
+        assertEquals(3, FanartTubeRules.newest(album.take(3), emptyList()).size)
+    }
 }

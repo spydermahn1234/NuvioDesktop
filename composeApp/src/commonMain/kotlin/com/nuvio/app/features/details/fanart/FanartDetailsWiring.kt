@@ -156,14 +156,14 @@ internal object DetailWords {
 
     /** Who made it, then what is known about it; with who or what is behind a line, when there is something. */
     fun facts(meta: MetaDetails, badges: List<HeroDiscoveryFact> = emptyList()): List<DetailFact> = buildList {
-        val seen = HashSet<String>()
-        fun people(names: List<String>, did: String) = names.filter { it.isNotBlank() }.take(3).forEach { name ->
-            if (seen.add("$name$did")) add(DetailFact(DetailLine("$did:$name", name, did), person = DetailPerson(name, did, crew = true)))
-        }
-        people(meta.creator, "created it")
-        people(meta.director, "directed it")
-        people(meta.writer, "wrote it")
-        people(meta.producer, "produced it")
+        // One line for each of them, with all they did: "Michael Dougherty / directed, wrote and produced it".
+        val jobs = listOf(meta.creator to "created", meta.director to "directed", meta.writer to "wrote", meta.producer to "produced")
+        jobs.flatMap { (names, did) -> names.map(String::trim).filter { it.isNotEmpty() }.distinct().take(3).map { it to did } }
+            .groupBy({ it.first }, { it.second })
+            .forEach { (name, did) ->
+                val says = FanartDetailsRules.didIt(did)
+                add(DetailFact(DetailLine("${did.first()} it:$name", name, says), person = DetailPerson(name, says, crew = true)))
+            }
         fun line(value: String?, says: String) = value?.trim()?.takeIf { it.isNotEmpty() && it != "N/A" }?.let { add(DetailFact(DetailLine("$says:$it", it, says))) }
         fun companies(of: List<MetaCompany>, says: String, kind: TmdbEntityKind) = of.filter { it.name.isNotBlank() }.distinctBy { it.name }.take(3).forEach {
             add(DetailFact(DetailLine("$says:${it.name}", it.name, says), company = it.takeIf { c -> (c.tmdbId ?: 0) > 0 }, kind = kind.routeValue))
@@ -483,10 +483,12 @@ private class DetailWiring(private val scope: CoroutineScope) : DetailActions {
             now.extras?.ratingItem(),
             if (film) MusicMenuItem(if (data.watched) "Not watched" else "Watched") { now.shelf.toggleWatched() }
             else if (count > 0) MusicMenuItem(if (data.watched) "Nothing watched" else "All watched", if (count == 1) "1 episode" else "$count episodes", sure = "sure? press OK again") { now.shelf.toggleWatched() } else null,
-            MusicMenuItem(if (data.inList) "Take it from your library" else "Add to library") { now.shelf.toggleList() },
+            if (data.inList) null else MusicMenuItem("Add to library") { now.shelf.toggleList() },
             now.extras?.listsItem(),
             MusicMenuItem("Add to a playlist") { PlaylistAddController.request(playlistAddTargetFor(meta)) },
             now.extras?.followItem(film),
+            // What takes something away stands last.
+            if (data.inList) MusicMenuItem("Take it from your library") { now.shelf.toggleList() } else null,
         )
     }
 

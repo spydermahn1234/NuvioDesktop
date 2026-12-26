@@ -709,13 +709,14 @@ internal fun FanartEndsBy(
 /** The evening as a line: the hours over it, the title in pink on it, bed as a stroke through it. */
 @Composable
 internal fun TonightTimeline(row: EndsByRowPlan, clock: TonightClock, minutesUntilBed: Int) {
-    val (start, end) = tonightEndsByAxis(clock.minuteOfDay, minutesUntilBed)
+    val axis = tonightEndsByAxis(clock.minuteOfDay, minutesUntilBed)
+    val (start, end) = axis
     val px = 1720f / (end - start)
     fun x(minute: Int) = ((minute - start) * px).coerceIn(0f, 1720f)
     val length by animateFloatAsState(row.shownBlocks.sum() * px, tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease), label = "tonightLength")
     val bed by animateFloatAsState(x(clock.minuteOfDay + minutesUntilBed), tween(FanartMotion.MOVE_MS, easing = FanartMotion.Ease), label = "tonightBed")
     Box(Modifier.offset(140.dp, 900.dp).size(1720.dp, 150.dp)) {
-        for (hour in start until end step 60) {
+        for (hour in start until end step tonightEndsByStep(axis)) {
             val label = hourLabel(hour)
             FanartText(label, 32, FontWeight.Light, FanartInk.Light, Modifier.offset(x(hour).dp), shadow = true)
         }

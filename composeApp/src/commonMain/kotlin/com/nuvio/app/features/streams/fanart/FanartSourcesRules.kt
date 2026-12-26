@@ -57,6 +57,8 @@ internal object FanartSourcesRules {
 
     private val filmed = setOf(DebridStreamQuality.CAM, DebridStreamQuality.TS, DebridStreamQuality.TC, DebridStreamQuality.SCR)
 
+    private const val FILMED = "Filmed in a cinema"
+
     /** "4K Dolby Vision", "1080p", or the add-on's own first words when the release does not say. */
     fun title(traits: StreamTraits, fallback: String?): String {
         val tags = traits.visualTags
@@ -73,7 +75,7 @@ internal object FanartSourcesRules {
             else -> null
         }
         // Filmed off a cinema's screen: that comes before how many lines it has.
-        if (traits.quality in filmed) return listOfNotNull("Filmed in a cinema").joinToString(" ")
+        if (traits.quality in filmed) return FILMED
         return listOfNotNull(resolution, range).joinToString(" ").ifBlank {
             fallback?.lineSequence()?.map { it.trim() }?.firstOrNull { line -> line.any(Char::isLetterOrDigit) }?.take(40) ?: "Unknown quality"
         }
@@ -189,6 +191,15 @@ internal object FanartSourcesRules {
 
     /** The ones that can start now first; both halves keep their order. */
     fun <T> readyFirst(all: List<T>, ready: (T) -> Boolean): List<T> = all.partition(ready).let { (now, later) -> now + later }
+
+    /**
+     * The app's own order: the best picture first, and within one quality as the add-ons gave them. Each add-on's list used to
+     * follow the one before it, so a 720p file of the first add-on stood over every 4K one (Nick, Dec 26). A pack, a copy
+     * filmed in a cinema and what must be downloaded first come after what is really this title.
+     */
+    fun bestFirst(lines: List<SourceLine>): List<SourceLine> = lines.sortedWith(
+        compareBy({ !it.ready }, { it.pack || it.title == FILMED }, { if (it.quality == SourceQuality.All) SourceQuality.entries.size else it.quality.ordinal }),
+    )
 
     /** The qualities there is something of; All is always there. */
     fun tabs(lines: List<SourceLine>): List<SourceQuality> = SourceQuality.entries.filter { q -> q == SourceQuality.All || lines.any { it.quality == q } }

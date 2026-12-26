@@ -106,6 +106,9 @@ internal object FanartDetailsRules {
         else -> "$chosen of 10, OK saves it"
     }
 
+    /** "directed it", "directed and wrote it", "directed, wrote and produced it". */
+    fun didIt(did: List<String>): String = (if (did.size < 2) did.joinToString("") else did.dropLast(1).joinToString(", ") + " and " + did.last()) + " it"
+
     fun seasonLabel(number: Int): String = if (number == 0) "Specials" else "Season $number"
 
     /**

@@ -23,6 +23,18 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Repairs after the tour of every screen (Dec 26)
+
+- [ ] (must) Films > a title > Details, then Back twice: the second Back goes to the list, without an arrow first
+- [ ] (must) Settings > a page, then Escape: back to the front; Escape in an empty Search goes back too
+- [ ] (must) A series > Sources: the 4K files stand over the 1080p and 720p ones, and Best match is a 4K file
+- [ ] Leave Home alone until the words go, then press Down once: the words are back and the next title is in focus
+- [ ] What to watch > Ends By in the morning: the times go on until bed, and no episode is hours long
+- [ ] Live TV: a programme with a common name shows its own picture or the channel's logo, never another title's
+- [ ] YouTube > New: an album put up at once is one tile with the artist's name; OK opens the channel
+- [ ] Music > Your 2026: black page, no rings of colour, small type, and Back leaves
+- [ ] F11 after a start in full screen: the window gets its old size and place back
+
 ## Music no longer ducks (Dec 25)
 
 - [ ] (must) Music from YouTube Music, a song with heavy drums or bass: the voice and the other instruments stay at one level under each beat
@@ -61,7 +73,8 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 
 ## Repairs after the close look (Dec 25)
 
-- [ ] (must) Start Nuvio: the splash fills the whole screen from the first moment
+- [ ] **BROKEN** (must) Start Nuvio: the splash fills the whole screen from the first moment (2026-12-26): it still goes from half the screen to all of it
+- [ ] (must) Start Nuvio after the second repair (Dec 26): the splash fills the screen from the first moment and never changes its size
 - [ ] (must) Home line: press Left and Right several times, also quickly: no picture looks double on either side of the slash
 - [ ] F11 out of full screen and back: the picture fills the window both times
 - [ ] (must) Films > Continue watching: the title in focus is fully white, with a thin line under it that is white as far as you saw it

@@ -388,7 +388,8 @@ private fun ShortcutRow(
 /** The heading-level reset every section of this page carries, on the far right of its title. */
 @Composable
 private fun ShortcutsResetLabel(onClick: () -> Unit) {
-    NuvioActionLabel(text = stringResource(Res.string.action_reset), onClick = onClick)
+    if (fanartSettingsOn()) FanartSettingsButton(stringResource(Res.string.action_reset), enabled = true, waiting = false, onClick = onClick)
+    else NuvioActionLabel(text = stringResource(Res.string.action_reset), onClick = onClick)
 }
 
 
@@ -724,6 +725,19 @@ private fun GamepadSliderRow(
     isTablet: Boolean,
     onValueChange: (Float) -> Unit,
 ) {
+    // fork:fanart-look - the row in the look: Left and Right move it a step.
+    if (isTablet && fanartSettingsOn()) {
+        val span = valueRange.endInclusive - valueRange.start
+        fun at(share: Float) = valueRange.start + (share.coerceIn(0f, 1f) * SLIDER_STEPS).roundToInt() * span / SLIDER_STEPS
+        val share = if (span <= 0f) 0f else ((value - valueRange.start) / span).coerceIn(0f, 1f)
+        FanartSettingRow(
+            title, valueLabel, description, Modifier, enabled,
+            line = 0f..share,
+            onLine = { onValueChange(at(it)) },
+            onStep = { by -> at(share + by.toFloat() / SLIDER_STEPS).let { if (it != value) onValueChange(it) } },
+        )
+        return
+    }
     val tokens = MaterialTheme.nuvio
     // Held locally so the thumb tracks the drag; the repository only sees the settled value.
     var draft by remember(value) { mutableStateOf(value) }
@@ -763,3 +777,5 @@ private fun GamepadSliderRow(
     }
 }
 
+/** A key moves a controller slider a twentieth of its line. */
+private const val SLIDER_STEPS = 20

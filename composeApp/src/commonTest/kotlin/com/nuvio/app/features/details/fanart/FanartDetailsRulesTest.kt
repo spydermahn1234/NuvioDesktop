@@ -95,4 +95,11 @@ class FanartDetailsRulesTest {
         kotlin.test.assertTrue(FanartDetailsRules.canPlayNow("series", hasEpisodes = true, hasNext = true))
         kotlin.test.assertFalse(FanartDetailsRules.canPlayNow("movie", hasEpisodes = true, hasNext = false))
     }
+
+    @Test
+    fun whatSomebodyDidIsOneLine() {
+        assertEquals("directed it", FanartDetailsRules.didIt(listOf("directed")))
+        assertEquals("directed and wrote it", FanartDetailsRules.didIt(listOf("directed", "wrote")))
+        assertEquals("directed, wrote and produced it", FanartDetailsRules.didIt(listOf("directed", "wrote", "produced")))
+    }
 }

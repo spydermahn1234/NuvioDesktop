@@ -162,4 +162,12 @@ class FanartTvRulesTest {
         assertEquals("Episode 4 of a series", FanartTvRules.about("Episode 4 of a series"))
         assertEquals("", FanartTvRules.about(null))
     }
+
+    @Test
+    fun aSeriesIsNotTrustedBesideAFarBetterKnownFilmOfTheSameName() {
+        fun of(popularity: Double) = FanartTvRules.Found(listOf("The Snowman"), "/a.jpg", null, popularity)
+        assertTrue(FanartTvRules.trusted(of(2.0), null))
+        assertTrue(FanartTvRules.trusted(of(5.0), of(9.0)))
+        assertFalse(FanartTvRules.trusted(of(0.6), of(14.0)))
+    }
 }

@@ -110,6 +110,28 @@ internal object FanartTubeRules {
 
     fun videos(list: List<YouTubeVideo>, channel: Boolean = true): List<TubeItem> = list.distinctBy { it.videoId }.map { item(it, facts(it, channel)) }
 
+    /** So many videos of one channel in a row are one thing on the wall: an artist's label can put a whole album up at once. */
+    const val MANY_IN_A_ROW = 4
+
+    /** The newest: a long run of one channel's videos is that channel, with how many they are; OK opens its page, where each one is. */
+    fun newest(list: List<YouTubeVideo>, channels: List<YouTubeChannel>): List<TubeItem> {
+        fun who(v: YouTubeVideo) = v.channelId ?: v.channel
+        val runs = ArrayList<MutableList<YouTubeVideo>>()
+        for (v in list.distinctBy { it.videoId }) {
+            val last = runs.lastOrNull()
+            if (last != null && who(v) != null && who(last[0]) == who(v)) last += v else runs += mutableListOf(v)
+        }
+        return runs.flatMap { run ->
+            val first = run[0]
+            val known = channels.firstOrNull { by(it, first) }
+            val id = first.channelId ?: known?.channelId
+            val name = known?.name ?: first.channel
+            if (run.size < MANY_IN_A_ROW || id == null || name.isNullOrBlank()) return@flatMap run.map { item(it) }
+            val channel = known ?: YouTubeChannel(channelId = id, name = name, avatarUrl = null, details = null)
+            listOf(TubeItem("r:$id:${first.videoId}", name, listOfNotNull("${run.size} new videos", age(first.details)), first.thumbnailUrl, pictures(first), TubeItem.Does.Channel(channel)))
+        }
+    }
+
     fun historyRows(day: List<YouTubeVideo>): List<TubeItem> = day.distinctBy { it.videoId }.map { item(it, listOfNotNull(left(it))) }
 
     private fun by(channel: YouTubeChannel, video: YouTubeVideo) = if (video.channelId != null) video.channelId == channel.channelId else video.channel == channel.name

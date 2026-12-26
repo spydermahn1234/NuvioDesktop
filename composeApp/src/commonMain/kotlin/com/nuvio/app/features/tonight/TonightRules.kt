@@ -104,8 +104,12 @@ fun tonightMinutesUntilBed(nowMinuteOfDay: Int, bedMinuteOfDay: Int): Int {
 /** How long tonight's viewing of [title] runs: a film to its end, a show one episode. */
 fun TonightTitle.minutesTonight(): Int? = when (kind) {
     TonightKind.Film -> resumeMinutesLeft ?: runtimeMinutes
-    TonightKind.Show -> runtimeMinutes
+    // A series of a few long parts is often listed with the length of all of them together ("O.J.: Made in America", 467).
+    TonightKind.Show -> runtimeMinutes?.takeIf { it <= TONIGHT_LONGEST_EPISODE }
 }
+
+/** Longer than this and it is not one episode. */
+const val TONIGHT_LONGEST_EPISODE = 180
 
 /** Episodes of a show that fit before bed (at least one is always offered). */
 fun tonightEpisodesBeforeBed(episodeMinutes: Int, minutesUntilBed: Int): Int =

@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.streams.StreamPickerController
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import com.nuvio.app.core.ui.LocalScreenCovered
@@ -232,6 +233,12 @@ private val LowAreas = listOf(
     ShelfToneArea(0.03f, 0.04f, 0.6f, 0.11f, 0f),
     ShelfToneRules.CLOCK,
 )
+
+/** While the gallery is on the screen these work at once; any other key only brings the words back. */
+internal val FanartArrows = setOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown)
+
+/** The page that was open may hold the focus a little longer than its picture. */
+private const val FOCUS_TRIES = 50
 
 private val FanartKeys = setOf(
     Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown,
@@ -417,7 +424,9 @@ internal fun FanartHome(
     // ---- The gallery: nothing pressed for a while, so the words go and the art drifts. ----
     var idle by remember { mutableStateOf(false) }
     var input by remember { mutableIntStateOf(0) }
-    val canIdle = !covered && place != FanartPlace.Page
+    // The list of sources lies over Home without covering it: the gallery waits for that too, or the first key after it only wakes.
+    val picking by StreamPickerController.request.collectAsStateWithLifecycle()
+    val canIdle = !covered && picking == null && place != FanartPlace.Page
     val trailer = remember { FanartTrailerState() }
     LaunchedEffect(input, canIdle, idle, trailer.showing) {
         if (!canIdle) {
@@ -827,12 +836,14 @@ internal fun FanartHome(
         val nav = event.navigationKey()
         val down = event.type == KeyEventType.KeyDown
         if (idle || trailer.showing) {
-            // Any key only wakes the screen.
+            // An arrow brings the words back and does its work at once (Nick, Dec 26). Any other key only wakes: OK must not start
+            // what is not named on the screen. Over a trailer every key only takes it away.
+            val moves = !trailer.showing && nav in FanartArrows
             if (down) {
                 wake()
-                swallowUp = event.key
+                if (!moves) swallowUp = event.key
             }
-            return true
+            if (!moves || !down) return true
         }
         input++
         if (down) {
@@ -885,6 +896,20 @@ internal fun FanartHome(
             else -> if (place == FanartPlace.Browse) nextView()
         }
         return true
+    }
+
+    // The keyboard comes back here when a page, the player or a dialog closes. Without this only an arrow or OK found its way
+    // (KeyLayers' fallback), and Back did nothing after a title's full page.
+    LaunchedEffect(covered) {
+        enterAt = 0L
+        held = false
+        backDown = false
+        swallowUp = null
+        if (covered) return@LaunchedEffect
+        repeat(FOCUS_TRIES) {
+            delay(40)
+            if (root.requestFocusLogged()) return@LaunchedEffect
+        }
     }
 
     // ---- The phone's mirror (RemoteShelfHome): the two lists are its tabs. ----

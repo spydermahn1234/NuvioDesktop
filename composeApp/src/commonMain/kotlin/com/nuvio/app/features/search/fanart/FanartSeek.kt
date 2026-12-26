@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search.fanart
 
+import com.nuvio.app.features.home.fanart.FanartArrows
 import com.nuvio.app.features.home.fanart.minus
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -402,11 +403,13 @@ internal fun FanartSeek(
         val nav = event.navigationKey()
         val down = event.type == KeyEventType.KeyDown
         if (idle) {
+            // An arrow brings the words back and does its work; any other key only wakes the screen.
+            val moves = nav in FanartArrows
             if (down) {
                 wake()
-                swallowUp = event.key
+                if (!moves) swallowUp = event.key
             }
-            return true
+            if (!moves || !down) return true
         }
         if (down) input++
         val repeat = down && pressed == event.key

@@ -43,6 +43,10 @@ internal fun FanartStreams(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val settings by remember {
+        StreamBadgeSettingsRepository.ensureLoaded()
+        StreamBadgeSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
     val highlight = LocalStreamHighlight.current
     val shared = LocalSharedStream.current
     val found = remember(groups, debridEnabled, highlight, shared, runtimeMinutes) {
@@ -58,14 +62,15 @@ internal fun FanartStreams(
         val streams = groups.flatMap { it.streams }.filter { it.isSelectableForPlayback(debridEnabled) }
         listOfNotNull(shared?.let { line(it.stream, it.label) }) + FanartSourcesRules.readyFirst(streams.map { line(it, highlight(it)) }) { it.ready }
     }
-    val lines = remember(found) { FanartSourcesRules.together(found) }
+    val ownOrder = settings.listSortOrder == StreamListSortOrder.DEFAULT
+    val lines = remember(found, ownOrder, shared) {
+        // What somebody shared with you stays on top.
+        val top = if (shared != null) 1 else 0
+        FanartSourcesRules.together(if (ownOrder) found.take(top) + FanartSourcesRules.bestFirst(found.drop(top)) else found)
+    }
     // The phone still gets every one.
     PublishSources(remember(found) { found.map { it.stream } }, debridEnabled, uiState.isAnyLoading, onStreamSelected, resumePositionMs, resumeProgressFraction)
 
-    val settings by remember {
-        StreamBadgeSettingsRepository.ensureLoaded()
-        StreamBadgeSettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
     val addons = remember(uiState.groups) { uiState.groups.filter { it.streams.isNotEmpty() || it.isLoading }.map { it.addonId to it.addonName } }
 
     fun sourceMenu(line: SourceLine): List<MusicMenuItem> {
@@ -128,7 +133,7 @@ internal fun FanartStreams(
         options = ::options,
         onBack = onBack,
         modifier = modifier,
-        ranked = settings.listSortOrder == StreamListSortOrder.DEFAULT,
+        ranked = ownOrder,
     )
 }
 

@@ -77,9 +77,11 @@ guide. Never show a missing value (`N/A`, `0`), a codec tag, a feed code or a to
 - The list is walked with Up and Down; Left and Right go to the next row. Views that run sideways (Strip, Grid) swap the two.
 - OK plays something already started, and opens the title's page for anything else. Hold OK always opens the page.
 - On the page, Left and Right change the action, Up and Down the title. Hold OK opens Nuvio's own menu.
-- V or Menu changes the view. Back goes one place up: page, list, Home line.
+- V or Menu changes the view. Back goes one place up: page, list, Home line. Escape is Back too, on
+  every page.
 - Every key must do something at once, also in the middle of a movement. After a while without keys the gallery takes the
-  screen; any key only wakes it.
+  screen; an arrow brings the words back and does its work at once, any other key only wakes it (Nick, 26 Dec). OK never starts
+  what is not named on the screen.
 - The mouse always works: a click focuses, a second click opens, the wheel moves, a right click is the menu.
 
 **Live TV** is three places side by side, named by the line at the top left: Groups / the group / Guide. Left and Right go
@@ -177,6 +179,11 @@ title its own place, and the one in focus the middle of the screen.
   of words, the next songs at the right, the progress at the foot. Nothing moves when the focus goes from the words to the queue.
 - In Music itself the pages' own foot says what plays, and the key opens the Stage.
 
+### Your year
+
+- A page of the look: flat black, small type, the one accent. A picture stands at the right behind the slash, evenly darkened; covers
+  and posters have square corners, no edge and no shadow.
+
 ### Music: all the details
 
 A flat page for what is mostly words. A line of words at the top, the name under it, a list at the left (eight rows) and
@@ -190,6 +197,7 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - It opens on the title with Play first, because Play is the way to the sources. Only from "Details" or "Episodes" on Home's
   own page of the title does it open on its places at once (`ShelfHomeMemory.detailsPageSeen`).
 - Places side by side, as Live TV: one line at the top (size 39), Left and Right between them, Up and Down in the list.
+- Facts: one line for each person, with all they did ("directed and wrote it"). In a title's menu what takes something away stands last.
 - An episode's still is shown only once the episode was started; before that, the series' own picture.
 - The number in focus stands at the right, as tall as the list, in weight 200: it is a picture, not a word in focus.
 - Faces are slices that lean like the slash (113 over 1080). The open one stands beside the pink slash; on a person's page
@@ -197,6 +205,7 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - Sources: lines that say the same are one, and the others are under OK held ("Another copy"). What is far too large for its length says
   Pack in the place of its size. The first line says "Best match" over it while the list is in its own order. The last line in sight
   is dim while there are more.
+- The app's own order is by picture: 4K, 1080p, 720p, then the rest, whichever add-on found it; a pack or a film shot in a cinema comes after.
 - What is compared is in columns, on every line (Sources: size first and largest, because it differs most, then quality, where it comes from, sound, language). What is only about the one in
   focus is at the foot. A source that cannot start now is at half strength and comes last.
 

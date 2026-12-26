@@ -95,4 +95,14 @@ class FanartSourcesRulesTest {
         assertEquals("1 source", FanartSourcesRules.count(1))
         assertNull(FanartSourcesRules.rate(null, 60))
     }
+
+    @Test
+    fun theBestPictureComesFirstWhicheverAddonFoundIt() {
+        val lines = listOf(
+            line("The.Crossing.720p.WEB-DL", key = "720"), line("The.Crossing.480p.WEB-DL", key = "480"), line("The.Crossing.2160p.HDCAM", key = "cam"),
+            line("The.Crossing.2160p.BluRay", HomePickerSection.Download, key = "later"), line("The.Crossing.1080p.BluRay", key = "1080"),
+            line("The.Crossing.2160p.WEB-DL", key = "4k a"), line("The.Crossing.2160p.BluRay", key = "4k b"),
+        )
+        assertEquals(listOf("4k a", "4k b", "1080", "720", "480", "cam", "later"), FanartSourcesRules.bestFirst(lines).map { it.key })
+    }
 }

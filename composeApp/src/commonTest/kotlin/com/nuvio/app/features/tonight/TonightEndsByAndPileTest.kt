@@ -72,7 +72,12 @@ class TonightEndsByAndPileTest {
     @Test
     fun axisRunsWholeHoursPastBedtime() {
         assertEquals(21 * 60 to 24 * 60, tonightEndsByAxis(21 * 60 + 10, 140))
-        assertEquals(19 * 60 to 25 * 60, tonightEndsByAxis(19 * 60 + 5, 400))
+        assertEquals(19 * 60 to 27 * 60, tonightEndsByAxis(19 * 60 + 5, 400))
+        assertEquals(60, tonightEndsByStep(21 * 60 to 24 * 60))
+        // From breakfast on: bed at one is still on the line, and the times over it do not run into one another.
+        val day = tonightEndsByAxis(9 * 60 + 3, 16 * 60 - 3)
+        assertEquals(9 * 60 to 26 * 60, day)
+        assertEquals(180, tonightEndsByStep(day))
     }
 
     @Test

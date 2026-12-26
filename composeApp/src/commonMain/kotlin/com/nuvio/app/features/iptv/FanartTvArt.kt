@@ -51,7 +51,14 @@ internal object FanartTvPictures {
             val best = FanartTvRules.match(look, results.map(::found))
                 // The guide's year is often another country's.
                 ?: if (look.film && look.year != null) FanartTvRules.match(look, TmdbService.searchTitles(look.title, mediaType = type).map(::found)) else null
-            best?.backdrop?.let { "https://image.tmdb.org/t/p/w1280$it" }
+            val sure = if (best == null || !look.unsure) best else {
+                val films = TmdbService.searchTitles(look.title, mediaType = "movie").map(::found)
+                val asFilm = look.copy(film = true, year = null, unsure = false)
+                // A better known film: its picture only when the guide's year says which film it is.
+                if (FanartTvRules.trusted(best, FanartTvRules.match(asFilm, films))) best
+                else look.year?.let { y -> films.filter { it.year == y }.let { FanartTvRules.match(asFilm, it) } }
+            }
+            sure?.backdrop?.let { "https://image.tmdb.org/t/p/w1280$it" }
         }
     } catch (cancelled: CancellationException) {
         throw cancelled

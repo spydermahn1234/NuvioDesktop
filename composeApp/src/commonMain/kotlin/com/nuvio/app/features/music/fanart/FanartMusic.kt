@@ -1,6 +1,7 @@
 // FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.music.fanart
 
+import com.nuvio.app.features.home.fanart.FanartArrows
 import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.remote.RemotePlace
 import com.nuvio.app.features.remote.RemotePadScreen
@@ -677,6 +678,19 @@ internal fun FanartMusic(
         }
     }
     fun step(delta: Int) { items.getOrNull(item)?.step?.invoke(delta) }
+    fun intoWord() {
+        cuts.plan(FanartCutKind.Dive)
+        when (front.getOrNull(index)) {
+            FanartMusicRules.Front.Again -> state.go(MusicPlace.Again)
+            FanartMusicRules.Front.Albums -> state.go(MusicPlace.Albums)
+            FanartMusicRules.Front.Artists -> state.go(MusicPlace.Artists)
+            FanartMusicRules.Front.Playlists -> state.go(MusicPlace.Playlists)
+            FanartMusicRules.Front.Find -> { state.findOnLetters = true; state.findByKeys = false; state.go(MusicPlace.Find) }
+            FanartMusicRules.Front.Source -> source(MusicFrom.entries[FanartRules.wrap(from.ordinal + 1, MusicFrom.entries.size)])
+            FanartMusicRules.Front.Year -> YearEntry.open()
+            null -> Unit
+        }
+    }
     fun arrows(dx: Int, dy: Int, repeat: Boolean) {
         if (place is MusicPlace.Menu) {
             if (dy != 0) state.set(if (repeat) FanartRules.clamp(item + dy, items.size) else FanartRules.wrap(item + dy, items.size))
@@ -685,7 +699,13 @@ internal fun FanartMusic(
             return
         }
         when (under) {
-            MusicPlace.Front -> if (dx != 0) moveTo(index + dx, wraps = !repeat) else if (dy > 0 && !repeat && playing.isActive) onStage()
+            MusicPlace.Front -> when {
+                dx != 0 -> moveTo(index + dx, wraps = !repeat)
+                dy <= 0 || repeat -> Unit
+                playing.isActive -> onStage()
+                // Down goes into a word, as on Home; Source is a choice and the year a show: those are OK's.
+                front.getOrNull(index).let { it != FanartMusicRules.Front.Source && it != FanartMusicRules.Front.Year } -> intoWord()
+            }
             MusicPlace.Albums -> FanartMusicRules.wallMove(index, dx, dy, count)?.let { state.set(it) }
             is MusicPlace.Artist -> if (dx != 0) moveTo(index + dx, wraps = !repeat)
             is MusicPlace.Album -> when {
@@ -721,18 +741,8 @@ internal fun FanartMusic(
     }
     fun enter() {
         if (place is MusicPlace.Menu) return runItem(item)
-        if (under == MusicPlace.Front) cuts.plan(FanartCutKind.Dive)
         when (under) {
-            MusicPlace.Front -> when (front.getOrNull(index)) {
-                FanartMusicRules.Front.Again -> state.go(MusicPlace.Again)
-                FanartMusicRules.Front.Albums -> state.go(MusicPlace.Albums)
-                FanartMusicRules.Front.Artists -> state.go(MusicPlace.Artists)
-                FanartMusicRules.Front.Playlists -> state.go(MusicPlace.Playlists)
-                FanartMusicRules.Front.Find -> { state.findOnLetters = true; state.findByKeys = false; state.go(MusicPlace.Find) }
-                FanartMusicRules.Front.Source -> source(MusicFrom.entries[FanartRules.wrap(from.ordinal + 1, MusicFrom.entries.size)])
-                FanartMusicRules.Front.Year -> YearEntry.open()
-                null -> Unit
-            }
+            MusicPlace.Front -> intoWord()
             MusicPlace.Albums -> openAlbum(wall?.getOrNull(index))
             is MusicPlace.Artist -> openAlbum(shelf.getOrNull(index))
             is MusicPlace.Album -> albumPage.retry?.invoke() ?: if (state.lens != 1) albumPage.run(FanartRules.clamp(state.index(), albumPage.lines.size)) else albumPage.start?.invoke(false)
@@ -826,11 +836,13 @@ internal fun FanartMusic(
         val nav = event.navigationKey()
         val down = event.type == KeyEventType.KeyDown
         if (idle) {
+            // An arrow brings the words back and does its work; any other key only wakes the screen.
+            val moves = nav in FanartArrows
             if (down) {
                 wake()
-                swallowUp = event.key
+                if (!moves) swallowUp = event.key
             }
-            return true
+            if (!moves || !down) return true
         }
         if (down) {
             input++

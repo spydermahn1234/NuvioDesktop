@@ -1,6 +1,7 @@
 // FORK (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.youtube.fanart
 
+import com.nuvio.app.features.home.fanart.FanartArrows
 import com.nuvio.app.features.home.fanart.minus
 import com.nuvio.app.features.remote.RemotePlace
 import com.nuvio.app.features.remote.RemotePadScreen
@@ -265,7 +266,8 @@ internal fun FanartTube(
     val typed = state.find
     val items: List<TubeItem> = when (under) {
         TubePlace.Front, is TubePlace.Menu -> emptyList()
-        TubePlace.New, TubePlace.ForYou, TubePlace.Later, TubePlace.Queue, is TubePlace.Playlist -> remember(under.key, feed.videos) { FanartTubeRules.videos(feed.videos) }
+        TubePlace.New -> remember(feed.videos, model.channels) { FanartTubeRules.newest(feed.videos, model.channels) }
+        TubePlace.ForYou, TubePlace.Later, TubePlace.Queue, is TubePlace.Playlist -> remember(under.key, feed.videos) { FanartTubeRules.videos(feed.videos) }
         TubePlace.Channels -> remember(model.channels, model.new.videos) { model.channels.distinctBy { it.channelId }.map { FanartTubeRules.channel(it, model.new.videos) } }
         TubePlace.Playlists -> remember(model.playlists) { model.playlists.distinctBy { it.playlistId }.map(FanartTubeRules::playlist) }
         TubePlace.History -> remember(days, dayAt) { FanartTubeRules.historyRows(days[dayAt].second) }
@@ -497,11 +499,18 @@ internal fun FanartTube(
             else -> type(FanartMusicRules.LETTERS[i])
         }
     }
+    /** Into the word in focus on the front: OK, and Down as on Home. */
+    fun intoWord() {
+        val to = words[index].place
+        cuts.plan(FanartCutKind.Dive)
+        if (to == TubePlace.Find) { state.findOnLetters = true; state.findByKeys = false }
+        state.go(to)
+    }
     fun arrows(dx: Int, dy: Int, repeat: Boolean) {
         if (more && source.error != null && !menuOpen && !repeat && dx + dy > 0) act.more(under)
         when {
             menuOpen -> if (dy != 0 && menu.isNotEmpty()) state.menuAt = FanartTubeRules.step(menuIndex, dy, menu.size, repeat) else if (dx < 0 && !repeat) state.back()
-            under == TubePlace.Front -> if (dx != 0) moveBy(dx, repeat)
+            under == TubePlace.Front -> if (dx != 0) moveBy(dx, repeat) else if (dy > 0 && !repeat) intoWord()
             wall -> FanartTubeRules.wallMove(index, dx, dy, count)?.let(::set)
             under is TubePlace.Channel -> if (dx != 0) moveBy(dx, repeat) else if (!repeat) tabTo(FanartRules.wrap(tab.ordinal + dy, YouTubeChannelTab.entries.size))
             under == TubePlace.Find -> when {
@@ -521,12 +530,7 @@ internal fun FanartTube(
         when {
             menuOpen -> runMenu(menuIndex)
             problem != null && model.problemUrl != null -> { seenProblem = problem; act.openProblemOnline() }
-            under == TubePlace.Front -> {
-                val to = words[index].place
-                cuts.plan(FanartCutKind.Dive)
-                if (to == TubePlace.Find) { state.findOnLetters = true; state.findByKeys = false }
-                state.go(to)
-            }
+            under == TubePlace.Front -> intoWord()
             note != null -> when (note.act) {
                 TubeNote.Act.Settings -> act.openSettings()
                 TubeNote.Act.Retry -> act.refresh(under)
@@ -602,11 +606,13 @@ internal fun FanartTube(
         val nav = event.navigationKey()
         val down = event.type == KeyEventType.KeyDown
         if (idle) {
+            // An arrow brings the words back and does its work; any other key only wakes the screen.
+            val moves = nav in FanartArrows
             if (down) {
                 wake()
-                swallowUp = event.key
+                if (!moves) swallowUp = event.key
             }
-            return true
+            if (!moves || !down) return true
         }
         if (down) input++
         val repeat = down && pressed == event.key

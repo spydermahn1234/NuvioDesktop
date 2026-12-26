@@ -23,8 +23,8 @@ internal object DesktopBorderlessAwtBounds {
     /** Only the last change counts: one that is still queued must not undo it. */
     private val turns = WeakHashMap<Window, Int>()
 
-    fun remember(window: Window) {
-        before[window] = Rectangle(window.bounds)
+    fun remember(window: Window, place: Rectangle? = null) {
+        before[window] = Rectangle(place ?: window.bounds)
     }
 
     fun fillMonitor(window: Window) = match(window) { window.graphicsConfiguration?.bounds }

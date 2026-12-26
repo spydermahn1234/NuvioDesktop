@@ -1,6 +1,16 @@
 // FORK (Spyder): Nick's Your Year in Nuvio, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.music.year
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import com.nuvio.app.features.home.fanart.FanartClock
+import com.nuvio.app.features.home.fanart.FanartFacts
+import com.nuvio.app.features.home.fanart.FanartInk
+import com.nuvio.app.features.home.fanart.FanartText
+import com.nuvio.app.features.home.fanart.LocalFanartFont
+import com.nuvio.app.features.home.fanart.fanartFontFamily
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -19,8 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,11 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -42,17 +47,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.ui.nuvioArtworkRequestSize
-import com.nuvio.app.features.home.shelves.LocalShelfPalette
-import com.nuvio.app.features.home.shelves.ShelfAccentRules
-import com.nuvio.app.features.home.shelves.rememberShelfAccent
 import com.nuvio.app.features.player.AppShortcutAction
 import com.nuvio.app.features.player.appShortcutMatches
 
@@ -122,7 +122,7 @@ fun YearStoryScreen(
         emptyList()
     }
     val walled = YearArtRules.wallShown(wall.size)
-    val accent by rememberShelfAccent(slide.art, enabled = true, fallback = LocalShelfPalette.current.accent)
+    val accent = FanartInk.Accent
     LaunchedEffect(Unit) {
         var last = withFrameMillis { it }
         while (true) {
@@ -138,37 +138,33 @@ fun YearStoryScreen(
     val enter = remember(slideStart) { Animatable(0f) }
     LaunchedEffect(slideStart) { enter.animateTo(1f, tween(YearMotionRules.ENTER_MS, easing = FastOutSlowInEasing)) }
     val enterShiftPx = with(LocalDensity.current) { YearMotionRules.ENTER_DP.dp.toPx() }
-    val ground = ShelfAccentRules.SCRIM
-    Box(modifier.fillMaxSize().background(ground).onPreviewKeyEvent(::yearStoryKey).focusable()) {
+    // fork:fanart-look (Nick, Dec 26): a page of the look. Flat black, Inter, the one accent, small type, no gradients: the wash
+    // of the art's colour that was here had rings on the TV. On the look's page of 1920.
+    val minute = remember(state.index) { com.nuvio.app.features.tonight.TonightClock.now().minuteOfDay }
+    BoxWithConstraints(modifier.fillMaxSize().background(FanartInk.Dark).onPreviewKeyEvent(::yearStoryKey).focusable()) {
+        val unit = with(LocalDensity.current) { maxWidth.toPx() }.coerceAtLeast(1f) / 1920f
+        CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
         pictures?.let { YearBackdrop(it, state) }
         if (walled) YearWall(wall)
-        // The words' ground: unchanged over the text column (to 36%, as the old 0.92 -> 0.4 line), lighter on the
-        // right only under a sharp backdrop or the summary's wall, so the art shows there.
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(
-                    0f to ground.copy(alpha = 0.92f),
-                    0.36f to ground.copy(alpha = 0.733f),
-                    1f to ground.copy(alpha = if (sharp || walled) 0.08f else 0.4f),
-                ),
-            ),
-        )
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(accent.copy(alpha = 0.2f), Color.Transparent), radius = 1400f)))
 
         Row(Modifier.fillMaxWidth().padding(start = 96.dp, end = 96.dp, top = 40.dp).height(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             YearStoryLayout.progress(state).forEach { played ->
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))) {
+                Box(Modifier.weight(1f).fillMaxHeight().background(FanartInk.Light.copy(alpha = 0.4f))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(played).background(accent))
                 }
             }
         }
-        // ACT / KICKER, as the Shelf home's breadcrumb.
-        Row(Modifier.padding(start = 96.dp, top = 84.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Caps(slide.act.name.uppercase(), Color.White.copy(alpha = 0.8f))
-            Text("/", fontSize = 17.sp, color = accent, maxLines = 1)
-            Caps(slide.kicker, Color.White)
-            if (state.paused) Caps("· PAUSED", Color.White.copy(alpha = 0.55f))
+        // Where we are, as on every page: the act heavy, the slash, what the slide is.
+        Row(Modifier.padding(start = 96.dp, top = 78.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            FanartText(slide.act.name, 40, FontWeight.Black, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
+            FanartText("/", 40, FontWeight.SemiBold, accent, Modifier.alignByBaseline())
+            FanartText(YearWords.say(slide.kicker), 40, FontWeight.Light, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
+            if (state.paused) {
+                FanartText("/", 40, FontWeight.SemiBold, accent, Modifier.alignByBaseline())
+                FanartText("Paused", 40, FontWeight.Light, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
+            }
         }
+        FanartClock(minute, FanartInk.Light, Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 96.dp), shadow = true)
 
         Box(
             Modifier.fillMaxSize().padding(start = 96.dp, end = 96.dp, top = 180.dp, bottom = 120.dp).graphicsLayer {
@@ -188,7 +184,7 @@ fun YearStoryScreen(
                     val rank = slide.rankAt(step.stepInSlide)
                     WithCard(covers.any { it != null }, words = { Ranked(slide.songs, accent, rank, upTo = rank, thumbs = covers, thumbShape = YearArtRules.thumbShape(slide)) }) {
                         Crossfade(targetState = covers.getOrNull(rank - 1), animationSpec = tween(600), label = "yearSongCover") { url ->
-                            if (url != null) YearCard(url, YearCardShape.Square, accent)
+                            if (url != null) YearCard(url, YearCardShape.Square)
                             else Spacer(Modifier.size(yearCardHeight(YearCardShape.Square)))
                         }
                     }
@@ -196,27 +192,27 @@ fun YearStoryScreen(
                 is YearSlide.FilmGenres -> Ranked(slide.genres, accent)
                 is YearSlide.TopShows -> Ranked(slide.shows, accent, thumbs = slide.shows.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide))
                 is YearSlide.Finished -> Ranked(slide.shows, accent, thumbs = slide.shows.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide))
-                is YearSlide.MusicEra -> Title(YearLine(slide.era, detail = slide.detail), accent)
+                is YearSlide.MusicEra -> Title(YearLine(YearWords.say(slide.era), detail = slide.detail), accent)
                 is YearSlide.MusicTopDay -> TitleCard(card, cardShape, accent) { Title(slide.song, accent) }
                 is YearSlide.Rewatched -> TitleCard(card, cardShape, accent) { Title(slide.film, accent) }
                 is YearSlide.LateNight -> TitleCard(card, cardShape, accent) { Title(slide.film, accent) }
-                is YearSlide.BusiestMonth -> Title(YearLine(slide.month), accent)
+                is YearSlide.BusiestMonth -> Title(YearLine(YearWords.say(slide.month)), accent)
                 is YearSlide.Binge -> TitleCard(card, cardShape, accent) { Title(slide.show, accent) }
                 is YearSlide.Dropped -> TitleCard(card, cardShape, accent) { Title(slide.show, accent) }
                 is YearSlide.UsualHour -> Title(YearLine(slide.time), accent)
                 is YearSlide.FirstAndLast -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(96.dp)) {
-                    val sides = listOf("FIRST" to slide.first, "LAST" to slide.last)
+                    val sides = listOf("First" to slide.first, "Last" to slide.last)
                     // Each song's own cover above its label; when only one has a cover, the other keeps its space.
                     val covers = sides.map { (_, line) -> picturesFor(slide, line).card }
                     sides.forEachIndexed { i, (label, line) ->
                         Column(Modifier.weight(1f)) {
                             if (covers.any { it != null }) {
                                 val url = covers[i]
-                                if (url != null) YearCard(url, YearCardShape.Square, accent, height = 300.dp)
+                                if (url != null) YearCard(url, YearCardShape.Square, height = 300.dp)
                                 else Spacer(Modifier.size(300.dp))
                                 Spacer(Modifier.height(40.dp))
                             }
-                            Caps(label, accent, 22)
+                            FanartText(label, 38, FontWeight.Light, FanartInk.Light, shadow = true)
                             Spacer(Modifier.height(20.dp))
                             Title(line, accent, size = 72)
                         }
@@ -229,7 +225,7 @@ fun YearStoryScreen(
                 }
             }
         }
-    }
+    }    }
 }
 
 /** The open story over the app, focused so its keys reach it; nothing while [YearStory] is closed. */
@@ -255,12 +251,6 @@ fun YearStoryHost(modifier: Modifier = Modifier) {
     }
 }
 
-/** The Shelf home's spaced capitals (17 sp at .28 em, as its breadcrumb). */
-@Composable
-private fun Caps(text: String, color: Color, size: Int = 17) {
-    Text(text, fontSize = size.sp, letterSpacing = (size * 0.28f).sp, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
 /**
  * A big number, its unit in the accent, the line under it. The number counts up from zero over COUNT_MS each time the
  * story reaches [index]; by time, not the step's clock, as the Summary waits at duration 0.
@@ -270,10 +260,10 @@ private fun Figure(figure: YearFigure, accent: Color, index: Int, source: String
     val share = remember(index) { Animatable(0f) }
     LaunchedEffect(index) { share.animateTo(1f, tween(YearMotionRules.COUNT_MS, easing = FastOutSlowInEasing)) }
     Column {
-        Text(YearMotionRules.countUp(figure.number, share.value), fontSize = size.sp, lineHeight = size.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-size * 0.02f).sp, color = Color.White, maxLines = 1)
-        Caps(figure.unit, accent, size / 9)
-        figure.detail?.let { Spacer(Modifier.height(24.dp)); Caps(it, Color.White.copy(alpha = 0.75f), 22) }
-        source?.let { Spacer(Modifier.height(32.dp)); Text(it, fontSize = 24.sp, color = Color.White.copy(alpha = 0.6f), maxLines = 1) }
+        FanartText(YearMotionRules.countUp(figure.number, share.value), size, FontWeight.Black, FanartInk.Light, shadow = true, lineHeight = 1f)
+        FanartText(YearWords.say(figure.unit), size / 5 + 4, FontWeight.Light, FanartInk.Light, shadow = true)
+        figure.detail?.let { Spacer(Modifier.height(20.dp)); FanartText(YearWords.say(it), 38, FontWeight.SemiBold, FanartInk.Light, shadow = true) }
+        source?.let { Spacer(Modifier.height(24.dp)); FanartText(it, 32, FontWeight.Light, FanartInk.Light, shadow = true) }
     }
 }
 
@@ -294,15 +284,15 @@ private fun Ranked(lines: List<YearLine>, accent: Color, current: Int? = null, u
             if (rank < upTo) return@forEachIndexed
             val lit = current == null || current == rank
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$rank", fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, color = if (lit) accent else accent.copy(alpha = 0.45f), maxLines = 1, modifier = Modifier.width(120.dp))
+                FanartText("$rank", 64, if (lit) FontWeight.Black else FontWeight.ExtraLight, FanartInk.Light.copy(alpha = if (lit) 1f else 0.55f), Modifier.width(120.dp), shadow = true)
                 if (thumbed != null) {
                     YearThumb(thumbs.getOrNull(i), line.title, thumbed, alpha = if (lit) 1f else 0.55f)
                     Spacer(Modifier.width(YEAR_THUMB_GAP.dp))
                 }
                 Column {
-                    Text(line.title, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = if (lit) 1f else 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    listOfNotNull(line.subtitle?.uppercase(), line.detail).joinToString(" · ").takeIf { it.isNotEmpty() }
-                        ?.let { Caps(it, Color.White.copy(alpha = if (lit) 0.7f else 0.4f)) }
+                    val ink = FanartInk.Light.copy(alpha = if (lit) 1f else 0.55f)
+                    FanartText(line.title, 52, if (lit) FontWeight.Black else FontWeight.ExtraLight, ink, shadow = true, lineHeight = 1.12f)
+                    listOfNotNull(line.subtitle, line.detail?.let(YearWords::say)).takeIf { it.isNotEmpty() }?.let { FanartFacts(it, 32, FontWeight.Light, ink, shadow = true) }
                 }
             }
         }
@@ -320,7 +310,7 @@ private fun TitleCard(card: String?, shape: YearCardShape?, accent: Color, words
         words()
         return
     }
-    WithCard(true, words) { YearCard(card, shape, accent) }
+    WithCard(true, words) { YearCard(card, shape) }
 }
 
 /** [words] beside [side] (on the right, [YEAR_CARD_GAP] apart, centred vertically) when [shown]; else [words] alone. */
@@ -341,10 +331,31 @@ private fun WithCard(shown: Boolean, words: @Composable () -> Unit, side: @Compo
 @Composable
 private fun Title(line: YearLine, accent: Color, size: Int = 120) {
     Column {
-        Text(line.title, fontSize = size.sp, lineHeight = (size * 1.04f).sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-size * 0.02f).sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        line.subtitle?.let { Spacer(Modifier.height(12.dp)); Text(it, fontSize = (size / 3).sp, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        line.detail?.let { Spacer(Modifier.height(24.dp)); Caps(it, accent, 24) }
+        FanartText(line.title, size, FontWeight.Black, FanartInk.Light, shadow = true, maxLines = 2, lineHeight = 1.04f)
+        line.subtitle?.let { Spacer(Modifier.height(12.dp)); FanartText(it, size / 3, FontWeight.Light, FanartInk.Light, shadow = true) }
+        line.detail?.let {
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FanartText("/", 38, FontWeight.SemiBold, accent, Modifier.alignByBaseline())
+                FanartText(YearWords.say(it), 38, FontWeight.SemiBold, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
+            }
+        }
     }
+}
+
+/** The slides are written in capitals (the phone shows them so); the look has none: "12 PLAYS ON 3 MARCH" is "12 plays on 3 March". */
+internal object YearWords {
+    private val names = setOf("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
+    private val kept = Regex("""S\d+|E\d+|AM|PM""")
+
+    fun say(text: String): String = text.split(' ').joinToString(" ") { w ->
+        val low = w.lowercase()
+        when {
+            kept.matches(w) -> w
+            low in names -> low.replaceFirstChar { it.uppercase() }
+            else -> low
+        }
+    }.replaceFirstChar { it.uppercase() }
 }
 
 /** OK pauses, Left and Right step, Back or Escape leaves; the key's release is taken too. */

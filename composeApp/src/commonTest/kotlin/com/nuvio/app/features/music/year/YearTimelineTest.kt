@@ -108,4 +108,13 @@ class YearTimelineTest {
         val first = slides(YearTimeline.build(full.copy(mostlyImported = true), clock)).first() as YearSlide.MusicMinutes
         assertEquals("From your YouTube Music history and Nuvio", first.source)
     }
+
+    @Test
+    fun theLookSaysItInSmallType() {
+        assertEquals("Minutes listened", YearWords.say("MINUTES LISTENED"))
+        assertEquals("12 plays on 3 March", YearWords.say("12 PLAYS ON 3 MARCH"))
+        assertEquals("Stopped at S2 E4", YearWords.say("STOPPED AT S2 E4"))
+        assertEquals("1:42 AM", YearWords.say("1:42 AM"))
+        assertEquals("The 1990s", YearWords.say("THE 1990s"))
+    }
 }

@@ -67,13 +67,19 @@ data class EndsByRowPlan(
     }
 }
 
-/** The timeline's span: from the hour before now to a whole hour at least 30 minutes past bed (3 to 6 hours). */
+/** The timeline's span: from the hour before now to a whole hour at least 30 minutes past bed (3 hours or more: bed is always on it). */
 fun tonightEndsByAxis(nowMinuteOfDay: Int, minutesUntilBed: Int): Pair<Int, Int> {
     val start = nowMinuteOfDay - nowMinuteOfDay % 60
     val wantedEnd = nowMinuteOfDay + minutesUntilBed.coerceAtLeast(60) + 30
     var hours = (wantedEnd - start + 59) / 60
-    hours = hours.coerceIn(3, 6)
+    hours = hours.coerceAtLeast(3)
     return start to start + hours * 60
+}
+
+/** Minutes between two times written over the line: every hour in the evening, further apart when bed is far away. At most seven are written. */
+fun tonightEndsByStep(axis: Pair<Int, Int>): Int {
+    val hours = (axis.second - axis.first) / 60
+    return listOf(1, 2, 3, 4, 6).first { hours <= it * 7 || it == 6 } * 60
 }
 
 // ---- The Pile ----------------------------------------------------------------------------------

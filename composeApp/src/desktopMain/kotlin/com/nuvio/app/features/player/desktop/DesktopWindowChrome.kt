@@ -84,12 +84,13 @@ internal fun uncloakNativeWindowHandle(hwnd: Long) {
     runCatching { NativePlayerBridge.setWindowCloaked(hwnd, false) }
 }
 
-internal fun applyNativeBorderlessFullscreen(window: Window, enabled: Boolean) {
+/** [leavesTo]: where the window goes when full screen is left, when it is not where it stands now (a full screen start). */
+internal fun applyNativeBorderlessFullscreen(window: Window, enabled: Boolean, leavesTo: java.awt.Rectangle? = null) {
     // isShowing (not just isDisplayable): restyling a created-but-not-yet-shown window
     // desyncs AWT's show/bounds bookkeeping and breaks activation and keyboard focus.
     if (DesktopHostOs.current != DesktopHostOs.WINDOWS || !window.isShowing) return
 
-    if (enabled) DesktopBorderlessAwtBounds.remember(window)
+    if (enabled) DesktopBorderlessAwtBounds.remember(window, leavesTo)
     runCatching {
         val hwnd = AwtNativeViewResolver.resolveNativeViewPointer(window)
         NativePlayerBridge.setBorderlessFullscreen(hwnd, enabled)

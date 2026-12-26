@@ -116,7 +116,9 @@ fun Modifier.keyLayer(name: String, active: Boolean = true, reseat: () -> Boolea
         if (!isActive) return@LaunchedEffect
         repeat(SETTLE_TRIES) { attempt ->
             kotlinx.coroutines.delay(if (attempt == 0) 32L else 48L)
-            if (KeyRouteLog.focusHeld || TextInputFocusTracker.active.value) return@LaunchedEffect
+            if (layer.hasFocus || TextInputFocusTracker.active.value) return@LaunchedEffect
+            // A page on its way out still has the focus for a moment: look again, do not give up.
+            if (KeyRouteLog.focusHeld) return@repeat
             if (!KeyLayers.isTop(layer)) return@LaunchedEffect
             if (runCatching { layer.reseat() }.getOrDefault(false)) {
                 KeyLayers.onFocusSettled?.invoke()

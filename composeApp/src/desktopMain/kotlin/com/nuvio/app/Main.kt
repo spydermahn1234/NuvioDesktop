@@ -505,6 +505,20 @@ private fun pictureInPictureBounds(window: java.awt.Window): Rectangle {
     return pictureInPictureDefaultBounds(window)
 }
 
+/** The monitor a full screen start fills: where the window was last, else the main one. In AWT's units, which are the window's dp. */
+private fun startMonitorBounds(saved: DesktopWindowGeometry?): Rectangle? = runCatching {
+    val screens = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+    val last = saved?.let { g ->
+        screens.screenDevices.map { it.defaultConfiguration.bounds }.firstOrNull { it.contains((g.x + g.width / 2f).toInt(), (g.y + g.height / 2f).toInt()) }
+    }
+    last ?: screens.defaultScreenDevice.defaultConfiguration.bounds
+}.getOrNull()
+
+/** Where the window goes when full screen is left: its remembered place, else the middle of [monitor]. */
+private fun windowedBounds(saved: DesktopWindowGeometry?, monitor: Rectangle): Rectangle =
+    saved?.let { Rectangle(it.x.toInt(), it.y.toInt(), it.width.toInt(), it.height.toInt()) }
+        ?: Rectangle(monitor.x + (monitor.width - 1280) / 2, monitor.y + (monitor.height - 820) / 2, 1280, 820)
+
 private inline fun desktopStartupStep(name: String, block: () -> Unit) {
     val startedAt = System.currentTimeMillis()
     runCatching(block)
@@ -657,6 +671,15 @@ fun main(args: Array<String>) {
         // monitor that has been unplugged or moved in the desktop layout since the last run can
         // never reopen Nuvio somewhere off-screen; it falls back to the centered default instead.
         val savedWindowGeometry = remember { DesktopWindowModeStorage.restoredWindowedGeometry() }
+        val isWindowsHost = remember { DesktopHostOs.current == DesktopHostOs.WINDOWS }
+        // fork:fullscreen-bounds (Nick, Dec 26) - a full screen start opens the window at the monitor's size from its first frame.
+        // It used to open at the windowed size and grow once it was there: the native call moved it, AWT heard of it seconds
+        // later or never, and the splash was seen to go from a part of the screen to all of it.
+        val startMonitor = remember {
+            if (isWindowsHost && smokePlayerUrl == null && !startWindowed) startMonitorBounds(savedWindowGeometry) else null
+        }
+        // Until borderless full screen is on, that size is not one the user gave the window: it is not remembered.
+        val openingAtMonitorSize = remember { mutableStateOf(startMonitor != null) }
         val windowState = rememberWindowState(
             // Restoring maximized only applies when starting windowed: the borderless-fullscreen
             // startup path expects a plain floating window underneath it, and its exit rect is
@@ -666,14 +689,13 @@ fun main(args: Array<String>) {
             } else {
                 WindowPlacement.Floating
             },
-            width = savedWindowGeometry?.width?.dp ?: 1280.dp,
-            height = savedWindowGeometry?.height?.dp ?: 820.dp,
-            position = savedWindowGeometry?.let { WindowPosition.Absolute(it.x.dp, it.y.dp) }
+            width = startMonitor?.width?.dp ?: savedWindowGeometry?.width?.dp ?: 1280.dp,
+            height = startMonitor?.height?.dp ?: savedWindowGeometry?.height?.dp ?: 820.dp,
+            position = startMonitor?.let { WindowPosition.Absolute(it.x.dp, it.y.dp) } ?: savedWindowGeometry?.let { WindowPosition.Absolute(it.x.dp, it.y.dp) }
                 ?: WindowPosition.Aligned(Alignment.Center),
         )
         val restoreWindowPlacement = remember { mutableStateOf(WindowPlacement.Floating) }
         val isBorderlessFullscreen = remember { mutableStateOf(false) }
-        val isWindowsHost = remember { DesktopHostOs.current == DesktopHostOs.WINDOWS }
         remember(isWindowsHost, smokePlayerUrl) {
             if (isWindowsHost && smokePlayerUrl == null) {
                 com.nuvio.app.StartupWindowRevealGate.arm()
@@ -693,7 +715,7 @@ fun main(args: Array<String>) {
                 isMinimized = windowState.isMinimized,
                 position = windowState.position,
                 size = windowState.size,
-                borderlessFullscreen = isBorderlessFullscreen.value,
+                borderlessFullscreen = isBorderlessFullscreen.value || openingAtMonitorSize.value,
                 pictureInPicture = desktopPictureInPictureState.value,
             ).toWindowedGeometry()?.let(DesktopWindowModeStorage::saveWindowedGeometry)
         }
@@ -933,7 +955,7 @@ fun main(args: Array<String>) {
                         isMinimized = windowState.isMinimized,
                         position = windowState.position,
                         size = windowState.size,
-                        borderlessFullscreen = isBorderlessFullscreen.value,
+                        borderlessFullscreen = isBorderlessFullscreen.value || openingAtMonitorSize.value,
                         pictureInPicture = desktopPictureInPictureState.value,
                     )
                 }
@@ -1088,6 +1110,8 @@ fun main(args: Array<String>) {
                                     // (Compose consumes every key it handles, popups included) puts focus back on the
                                     // screen on top and is sent again. Not inside a dialog window or an open popup.
                                     if (keyCode in FOCUS_FALLBACK_KEYS) replayKeyNobodyTook(keyEvent, onlyWhenFocusLost = false)
+                                    // Escape with nothing in focus: back to the screen on top, as for an arrow.
+                                    else if (keyCode == KeyEvent.VK_ESCAPE) replayKeyNobodyTook(keyEvent, onlyWhenFocusLost = true)
                                 }
                             }
                         }
@@ -1328,8 +1352,9 @@ fun main(args: Array<String>) {
                         } else {
                             desktopStartupStep("apply startup borderless fullscreen") {
                                 applyNativeDesktopWindowChrome(window)
-                                applyNativeBorderlessFullscreen(window, true)
+                                applyNativeBorderlessFullscreen(window, true, leavesTo = startMonitor?.let { windowedBounds(savedWindowGeometry, it) })
                                 isBorderlessFullscreen.value = true
+                                openingAtMonitorSize.value = false
                                 desktopAppFullscreenState.value = true
                             }
                             // Wait for SWP_ASYNCWINDOWPOS + DesktopBorderlessRootPaneFix to settle at
@@ -1492,8 +1517,18 @@ fun main(args: Array<String>) {
                                 AppShortcutAction.DismissOverlay -> {
                                     val voice = com.nuvio.app.features.voice.VoiceControlRepository
                                     val active = voice.session.value !is com.nuvio.app.features.voice.VoiceSessionState.Idle
-                                    if (active) voice.cancelListening()
-                                    active
+                                    if (active) {
+                                        voice.cancelListening()
+                                        true
+                                    } else if (com.nuvio.app.core.ui.KeyRouteLog.popupOpen || com.nuvio.app.features.input.GamepadContext.playerActive) {
+                                        // A menu and the player close on Escape by themselves.
+                                        false
+                                    } else {
+                                        // Escape that no screen took is Back, as Backspace is: Settings' pages and an empty
+                                        // Search left it alone, and it did nothing there (2026-12-26).
+                                        DesktopNavigationGestureBridge.requestBack()
+                                        true
+                                    }
                                 }
                                 else -> false
                             }
@@ -1753,9 +1788,12 @@ private object heldKeyReleaseDispatcher : java.awt.KeyEventDispatcher {
     }
 }
 
-/** Keys the fallback never sends on: Back (the window takes Escape and Backspace itself) and bare modifiers. */
+/**
+ * Keys the fallback never sends on: bare modifiers. Backspace was here until 2026-12-26: with nothing in focus the window
+ * does not see it either, so Back was dead after a title's page closed, until an arrow brought the focus back.
+ */
 private val FOCUS_FALLBACK_SKIPPED_KEYS = setOf(
-    KeyEvent.VK_BACK_SPACE, KeyEvent.VK_SHIFT, KeyEvent.VK_CONTROL, KeyEvent.VK_ALT, KeyEvent.VK_ALT_GRAPH,
+    KeyEvent.VK_SHIFT, KeyEvent.VK_CONTROL, KeyEvent.VK_ALT, KeyEvent.VK_ALT_GRAPH,
     KeyEvent.VK_META, KeyEvent.VK_WINDOWS, KeyEvent.VK_CAPS_LOCK, KeyEvent.VK_NUM_LOCK, KeyEvent.VK_CONTEXT_MENU,
     KeyEvent.VK_UNDEFINED,
 )

@@ -601,7 +601,8 @@ internal val FanartSettingsPadding = PaddingValues(start = 77.dp, top = 8.dp, en
 
 /** Where a page scrolls: between where we are and the foot. Lines leaving it fade instead of being cut through. */
 internal fun Modifier.fanartSettingsWindow(): Modifier = this
-    .padding(top = 88.dp, bottom = 100.dp)
+    // The foot has three lines of words from 154 units up: the settings end above them, with room between.
+    .padding(top = 88.dp, bottom = 124.dp)
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
