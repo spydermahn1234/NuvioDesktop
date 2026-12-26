@@ -600,6 +600,39 @@ class MusicPlayer(
         return true
     }
 
+    /** fork:discover - what plays, its queue and its place in it, to go on with later ([giveBack]). */
+    class Held internal constructor(internal val queue: Any, internal val recordQueue: Any?, internal val following: List<MusicAlbum>, val state: MusicPlayerState)
+
+    /** What plays now, or null when nothing does. It goes on playing. */
+    fun hold(): Held? = queue?.let { q -> _state.value.takeIf { it.isActive }?.let { Held(q, recordQueue, following, it) } }
+
+    /** Goes on with [held] where it was: the same queue, place, order and repeat; paused if it was paused. */
+    fun giveBack(held: Held) {
+        val was = held.state
+        val track = was.track ?: return
+        val album = was.album ?: return
+        val q = held.queue as MusicQueue
+        launchRequest {
+            // The stream's address may have aged meanwhile, so it is asked for again.
+            val found = resolve(track, album, q.mode) as? MusicResolution.Playable
+            if (found == null) {
+                stop()
+                return@launchRequest
+            }
+            startOnShow = false
+            queue = q
+            recordQueue = held.recordQueue as MusicQueue?
+            following = held.following
+            _state.update {
+                was.copy(
+                    volume = it.volume, source = found.source.forOpeningAt(was.positionMs), videoId = found.videoId, lyricVideo = found.lyricVideo, videoCutPlaying = false,
+                    startPositionMs = was.positionMs, loadId = ++loadCounter, isLoading = true, gaplessNext = null, notice = null,
+                )
+            }
+            prefetchNext(q)
+        }
+    }
+
     /** Stops playback and clears the queue. The mini-player goes away. */
     fun stop() {
         request?.cancel()

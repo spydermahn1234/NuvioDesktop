@@ -55,6 +55,9 @@ data class MusicLibrarySettings(
     val lyricShow: Boolean = true,
     /** fork:not-this-picture - artists' pictures (their URLs) that are never shown again: "Not this picture" in the Stage's menu. */
     val leftOutPictures: Set<String> = emptySet(),
+    /** fork:discover - artists turned down on Discover (by [genreKey]), and those it has shown, the last ones last: they come after new ones. */
+    val notForMe: Set<String> = emptySet(),
+    val discoverSeen: List<String> = emptyList(),
     /** The artist page's "Where next?" ladder builds by itself (lazily, behind other MusicBrainz calls). Off for a slow connection: it then waits for a button. */
     val autoWhereNext: Boolean = true,
     /** The Music tab in the navigation bar. Off hides it everywhere; the library and these settings are kept. */
@@ -570,8 +573,11 @@ object MusicLibraryRepository {
             }
             return
         }
-        // A preview that has not produced its first page yet has no Add button to press; nothing to do.
-        if (jobs[artistBrowseId]?.isActive == true) return
+        // fork:discover - a preview that has not produced its first page yet goes on into the library when it does.
+        if (jobs[artistBrowseId]?.isActive == true) {
+            wanted += artistBrowseId
+            return
+        }
         _state.update { it.copy(errorMessage = null) }
         jobs[artistBrowseId] = scope.launch { fillIn(artistBrowseId, catalog, existing = null, preview = false) }
     }
@@ -645,12 +651,16 @@ object MusicLibraryRepository {
     fun remove(artistId: String) {
         ensureLoaded()
         jobs.remove(artistId)?.cancel()
+        wanted.remove(artistId)
         foundVia.remove(artistId)
         val removed = _state.value.artist(artistId)
         _state.update { it.copy(artists = it.artists.filterNot { a -> a.id == artistId }, working = it.working - artistId) }
         removed?.let(::putPreview)
         persist()
     }
+
+    /** fork:discover - added while their preview was still being read. */
+    private val wanted: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** Ids whose look-up ran to the end this session, so promoting a finished preview does not fetch it again. */
     private val completed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -665,7 +675,8 @@ object MusicLibraryRepository {
         fun put(artist: LibraryArtist, onlyIfPresent: Boolean) {
             when {
                 _state.value.contains(artist.id) -> replace(artist)
-                preview -> putPreview(artist)
+                preview && !wanted.remove(artist.id) -> putPreview(artist)
+                preview -> replace(artist)
                 else -> replace(artist, onlyIfPresent)
             }
         }

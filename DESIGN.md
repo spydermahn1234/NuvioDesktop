@@ -170,6 +170,15 @@ title its own place, and the one in focus the middle of the screen.
   not change by itself while the page is pink.
 - Times are written as in the player: `3:07`.
 
+### Music: Discover
+
+- One artist over the whole screen, never a wall of faces: why they are here (40, light), the name on one line (84 to 190, heavy),
+  the facts, two lines of their story, the song. Every line has its place; one that is missing leaves it empty.
+- The page is heard. The chorus of the best known song starts by itself, and what played before goes on where it was afterwards.
+- OK adds them, Right is the next, Down goes on with artists like this one, Up plays another song. The page says so at its foot,
+  and never goes away as a gallery does. Whoever is added gets one slash in the accent colour over the whole page.
+- On the page of an artist who is not in the library, "Add to the library" is in focus first. In Find, Right adds whoever made the row.
+
 ### Music: the player outside Music
 
 - At rest it is a pink line on the bottom edge (8 px, the rest of the song 3 px at 40%), at half strength while the music

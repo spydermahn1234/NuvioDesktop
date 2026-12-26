@@ -202,6 +202,7 @@ internal class FanartMusicState(start: MusicPlace) {
         if (stack.size <= 1) return false
         val left = stack.removeAt(stack.lastIndex)
         if (left is MusicPlace.Menu || left is MusicPlace.Album || left is MusicPlace.Artist || left is MusicPlace.Songs || left is MusicPlace.Read) at.remove(left.key)
+        if (left is MusicPlace.Artist) at.remove("${left.key}^")
         if (left is MusicPlace.Details) at.keys.filter { it.startsWith("${left.key}#") }.forEach(at::remove)
         return true
     }
@@ -211,6 +212,10 @@ internal class FanartMusicState(start: MusicPlace) {
     fun setDetailLens(of: MusicPlace.Details, lens: Int) { at["${of.key}#"] = lens }
     fun detailRow(of: MusicPlace.Details): Int = at["${of.key}#${detailLens(of)}"] ?: 0
     fun setDetailRow(of: MusicPlace.Details, row: Int) { at["${of.key}#${detailLens(of)}"] = row }
+
+    /** The word over an artist's name that is in focus; -1: the covers. Somebody who is not in the library is met on "Add to the library". */
+    fun artistWord(of: MusicPlace.Artist, saved: Boolean): Int = at["${of.key}^"] ?: if (saved) -1 else 0
+    fun setArtistWord(of: MusicPlace.Artist, word: Int) { at["${of.key}^"] = word }
 
     /** Opens a details page's own menu, on the choice that is made already. */
     fun lines(of: MusicMenuTarget.Lines) {
@@ -315,6 +320,73 @@ internal fun FanartMusic(
     val openArtist = artistPlace?.let { library.artistOrPreview(it.id) }
     val shelf = remember(openArtist) { openArtist?.let(FanartMusicRules::releases).orEmpty() }
 
+    /** In the library, or on the way into it. */
+    fun saved(id: String): Boolean = library.contains(id) || library.working.containsKey(id) && DiscoverMemory.deck.kept[id] == true
+    fun addArtist(id: String, name: String) {
+        if (saved(id)) return NuvioToastController.show("$name is in your library")
+        DiscoverMemory.deck.kept[id] = true
+        MusicLibraryRepository.add(id, catalog)
+        NuvioToastController.show("$name is now in your library")
+    }
+    fun removeArtist(id: String, name: String) {
+        DiscoverMemory.deck.kept[id] = false
+        MusicLibraryRepository.remove(id)
+        NuvioToastController.show("$name is no longer in the library")
+    }
+    val artistWord = artistPlace?.let { state.artistWord(it, saved(it.id)) } ?: -1
+
+    val cuts = remember { FanartCutter() }
+    // ---- Discover. ----
+    val deck = DiscoverMemory.deck
+    val discovering = under == MusicPlace.Discover
+    LaunchedEffect(discovering, deck.levels.size) {
+        if (!discovering) return@LaunchedEffect
+        deck.open()
+        deck.level?.let { deck.fill(it) }
+    }
+    val met = if (discovering) deck.find else null
+    val metCard = if (discovering) deck.card else null
+    // The one on the page, then the two after it, so that Right finds them ready.
+    LaunchedEffect(met?.key, deck.level?.finds?.size) {
+        val level = deck.level ?: return@LaunchedEffect
+        if (met == null) return@LaunchedEffect
+        for (find in level.finds.drop(level.at).take(3)) launch {
+            deck.load(find, catalog)
+            // Their picture and where the chorus is, before they are on the page.
+            artOf(find.name, null, emptySet())
+            deck.cards[find.key]?.let(deck::song)?.let { com.nuvio.app.features.music.LyricsRepository.forTrack(it.tracks.first(), null) }
+        }
+    }
+    val sound = remember(player) { DiscoverSound(player) }
+    val metSong = metCard?.let { deck.songs[it.id] ?: 0 }
+    val listening = discovering && !covered
+    LaunchedEffect(listening, metCard, metSong) {
+        if (!listening || metCard == null) return@LaunchedEffect
+        // Going fast through them plays nothing on the way.
+        delay(DISCOVER_WAIT_MS)
+        deck.song(metCard)?.let { song -> sound.play(song, onOver = { if (deck.find == met) deck.step(1) }) }
+    }
+    DisposableEffect(listening, sound) { onDispose { if (listening) sound.leave() } }
+    fun deeper(name: String) {
+        if (!discovering) {
+            // From an artist's own page: a new row of its own, which Back leaves again.
+            deck.open()
+            deck.deeper(name, outside = true)
+            state.go(MusicPlace.Discover)
+        } else deck.deeper(name)
+        cuts.plan(FanartCutKind.Dive)
+    }
+    fun discover(what: DiscoverDo) {
+        val find = met ?: return
+        val card = metCard
+        when (what) {
+            DiscoverDo.Next -> if (deck.step(1)) cuts.plan(FanartCutKind.Slash, 1)
+            DiscoverDo.Deeper -> deeper(find.name)
+            DiscoverDo.Another -> card?.let(deck::another)
+            DiscoverDo.Keep -> if (card != null) if (saved(card.id)) deck.letGo(card) else deck.keep(card, catalog)
+        }
+    }
+
     // ---- The songs of the list that is open. ----
     val songsPlace = under as? MusicPlace.Songs
     // Null while it is read; a list that cannot be read is empty.
@@ -396,6 +468,7 @@ internal fun FanartMusic(
         MusicPlace.Albums -> wall.orEmpty().size
         is MusicPlace.Artist -> shelf.size
         is MusicPlace.Read -> under.pages.size
+        MusicPlace.Discover -> 0
         else -> rows.size
     }
     fun keyAt(i: Int): String? = when (under) {
@@ -496,6 +569,8 @@ internal fun FanartMusic(
 
     // ---- The menu. ----
     val target = (place as? MusicPlace.Menu)?.target
+    /** Adds whoever made it, in one step. */
+    fun addItem(id: String?, name: String) = id?.takeIf { it.startsWith("UC") && name.isNotBlank() && !saved(it) }?.let { MusicMenuItem("Add $name", "to your library") { addArtist(it, name) } }
     fun artistItem(id: String?, name: String) = id?.takeIf { under != MusicPlace.Artist(it) && (under as? MusicPlace.Artist)?.id != it }?.let { MusicMenuItem("Artist", name) { state.go(MusicPlace.Artist(it, name)) } }
     val items: List<MusicMenuItem> = when (target) {
         null -> emptyList()
@@ -515,11 +590,12 @@ internal fun FanartMusic(
                 },
                 if ((under as? MusicPlace.Album)?.id == a.id) null else MusicMenuItem("Open", "songs and notes") { state.go(MusicPlace.Album(a.id, a)) },
                 artistItem(a.artistId, a.artist),
+                addItem(a.artistId, a.artist),
                 if (details?.id == a.id) null else MusicMenuItem("All the details", "its story, versions, people and more") { state.go(MusicPlace.Details(a.id, artist = false, name = a.title)) },
             )
         }
         is MusicMenuTarget.Artist -> {
-            val saved = library.contains(target.id)
+            val saved = saved(target.id)
             val starred = library.artist(target.id)?.favourite == true
             listOfNotNull(
                 MusicMenuItem("Play", "the best known songs") { stageWhenPlaying(); runner.essentials(target.id, target.name, PlayHow.Now) },
@@ -531,12 +607,10 @@ internal fun FanartMusic(
                 if (saved) MusicMenuItem(if (starred) "No longer a favourite" else "Favourite", if (starred) null else "first in Artists", stays = true) { MusicLibraryRepository.setFavourite(target.id, !starred) } else null,
                 if (saved) MusicMenuItem("Remove from the library", target.name, sure = "Press OK again to remove") {
                     // A page opened from the library is left with it.
-                    MusicLibraryRepository.remove(target.id)
-                    NuvioToastController.show("${target.name} is no longer in the library")
-                } else MusicMenuItem("Add to the library", "it is then in Artists and Albums") {
-                    MusicLibraryRepository.add(target.id, catalog)
-                    NuvioToastController.show("Adding ${target.name}")
-                },
+                    removeArtist(target.id, target.name)
+                } else MusicMenuItem("Add to the library", "it is then in Artists and Albums") { addArtist(target.id, target.name) },
+                if (discovering) null else MusicMenuItem("More like them", "artists you do not have yet") { deeper(target.name) },
+                if (discovering && met != null && metCard?.id == target.id) MusicMenuItem("Not for me", "never suggested again") { deck.notForMe(met) } else null,
                 if (details?.id == target.id) null else MusicMenuItem("All the details", "the story, every record and links") { state.go(MusicPlace.Details(target.id, artist = true, name = target.name)) },
             )
         }
@@ -550,6 +624,7 @@ internal fun FanartMusic(
                 MusicMenuItem("Add to a playlist") { PlaylistPicker.request(listOf(t.toPlaylistTrack(null))) },
                 t.albumBrowseId?.takeIf { (under as? MusicPlace.Album)?.id != it }?.let { id -> MusicMenuItem("Album", t.albumTitle) { state.go(MusicPlace.Album(id)) } },
                 artistItem(t.artists.firstOrNull()?.browseId, t.artists.firstOrNull()?.name.orEmpty()),
+                addItem(t.artists.firstOrNull()?.browseId, t.artists.firstOrNull()?.name.orEmpty()),
             )
         }
         is MusicMenuTarget.Queue -> target.source.let { s ->
@@ -588,6 +663,7 @@ internal fun FanartMusic(
         target is MusicMenuTarget.Album -> target.album.artist to target.album.cover
         target is MusicMenuTarget.Track -> target.track.artists.firstOrNull()?.name to target.track.coverUrl
         target is MusicMenuTarget.Lines -> target.artist to target.cover
+        discovering -> met?.name to metCard?.page?.thumbnailUrl
         under is MusicPlace.Artist -> (openArtist?.name ?: under.name) to openArtist?.art?.thumb
         // Each word has the art of what it opens: the newest album's artist, the artist heard most, a list's cover. Else what plays, or played last.
         under == MusicPlace.Front && front.getOrNull(index) == FanartMusicRules.Front.Albums && !wall.isNullOrEmpty() -> wall?.first().let { it?.artist to it?.cover }
@@ -599,7 +675,6 @@ internal fun FanartMusic(
     }
     val flat = place !is MusicPlace.Menu && (under == MusicPlace.Albums || under is MusicPlace.Album || under == MusicPlace.Find || under is MusicPlace.Details || under is MusicPlace.Read)
     var picture by remember { mutableStateOf<FanartPicture?>(null) }
-    val cuts = remember { FanartCutter() }
     val libraryByName = remember(library.artists, library.preview) { (library.preview.values + library.artists).associateBy { it.name.lowercase() } }
     // Pictures that could not be loaded: the next one is taken.
     var refused by remember(about) { mutableStateOf(emptySet<String>()) }
@@ -617,7 +692,8 @@ internal fun FanartMusic(
     // ---- The gallery: nothing pressed for a while, so only the picture is left. ----
     var idle by remember { mutableStateOf(false) }
     val stageOpen by MusicPlayback.nowPlayingOpen.collectAsStateWithLifecycle()
-    val canIdle = !covered && !stageOpen && !flat && place !is MusicPlace.Menu && picture != null
+    // Discover keeps its words: OK must always be about a name that is seen.
+    val canIdle = !covered && !stageOpen && !flat && !discovering && place !is MusicPlace.Menu && picture != null
     LaunchedEffect(input, canIdle, idle) {
         if (!canIdle) idle = false
         if (!canIdle || idle) return@LaunchedEffect
@@ -682,6 +758,7 @@ internal fun FanartMusic(
         cuts.plan(FanartCutKind.Dive)
         when (front.getOrNull(index)) {
             FanartMusicRules.Front.Again -> state.go(MusicPlace.Again)
+            FanartMusicRules.Front.Discover -> state.go(MusicPlace.Discover)
             FanartMusicRules.Front.Albums -> state.go(MusicPlace.Albums)
             FanartMusicRules.Front.Artists -> state.go(MusicPlace.Artists)
             FanartMusicRules.Front.Playlists -> state.go(MusicPlace.Playlists)
@@ -707,7 +784,19 @@ internal fun FanartMusic(
                 front.getOrNull(index).let { it != FanartMusicRules.Front.Source && it != FanartMusicRules.Front.Year } -> intoWord()
             }
             MusicPlace.Albums -> FanartMusicRules.wallMove(index, dx, dy, count)?.let { state.set(it) }
-            is MusicPlace.Artist -> if (dx != 0) moveTo(index + dx, wraps = !repeat)
+            is MusicPlace.Artist -> when {
+                artistWord >= 0 && dx != 0 -> state.setArtistWord(under, (artistWord + dx).coerceIn(0, 2))
+                artistWord >= 0 -> if (dy > 0 && shelf.isNotEmpty()) state.setArtistWord(under, -1)
+                dx != 0 -> moveTo(index + dx, wraps = !repeat)
+                dy < 0 && !repeat -> state.setArtistWord(under, if (saved(under.id)) 1 else 0)
+            }
+            MusicPlace.Discover -> when {
+                dx > 0 -> discover(DiscoverDo.Next)
+                dx < 0 -> if (deck.step(-1)) cuts.plan(FanartCutKind.Slash, -1)
+                repeat -> Unit
+                dy > 0 -> discover(DiscoverDo.Deeper)
+                dy < 0 -> discover(DiscoverDo.Another)
+            }
             is MusicPlace.Album -> when {
                 dy != 0 -> {
                     val n = albumPage.lines.size
@@ -735,8 +824,18 @@ internal fun FanartMusic(
                 state.findOnLetters && dy > 0 -> if (hits.isNotEmpty()) { state.findOnLetters = false; state.set(0) }
                 !state.findOnLetters && dy < 0 && index == 0 -> if (!repeat) state.findOnLetters = true
                 !state.findOnLetters && dy != 0 -> moveTo(index + dy, wraps = false)
+                // One key adds whoever made the row in focus.
+                !state.findOnLetters && dx > 0 && !repeat -> FanartMusicRules.artistOf(row)?.let { (id, name) -> remembered(); addArtist(id, name) }
             }
             else -> if (dy != 0) moveTo(index + dy, wraps = !repeat) else if (dx < 0 && !repeat) state.back() else if (dx > 0 && !repeat) row?.let(::open)
+        }
+    }
+    fun runArtistWord(place: MusicPlace.Artist, word: Int) {
+        val name = openArtist?.name ?: place.name ?: return
+        when (word) {
+            0 -> if (saved(place.id)) state.go(MusicPlace.Menu(MusicMenuTarget.Artist(place.id, name))) else { addArtist(place.id, name); state.setArtistWord(place, 0) }
+            1 -> deeper(name)
+            else -> play(MusicSourceList(place.id, name, MusicSourceList.Kind.Artist, null), PlayHow.Now)
         }
     }
     fun enter() {
@@ -744,7 +843,8 @@ internal fun FanartMusic(
         when (under) {
             MusicPlace.Front -> intoWord()
             MusicPlace.Albums -> openAlbum(wall?.getOrNull(index))
-            is MusicPlace.Artist -> openAlbum(shelf.getOrNull(index))
+            is MusicPlace.Artist -> if (artistWord >= 0) runArtistWord(under, artistWord) else openAlbum(shelf.getOrNull(index))
+            MusicPlace.Discover -> discover(DiscoverDo.Keep)
             is MusicPlace.Album -> albumPage.retry?.invoke() ?: if (state.lens != 1) albumPage.run(FanartRules.clamp(state.index(), albumPage.lines.size)) else albumPage.start?.invoke(false)
             is MusicPlace.Details -> detailPage.retry?.invoke() ?: detailPage.rows.getOrNull(FanartRules.clamp(state.detailRow(under), detailPage.rows.size))?.run?.invoke()
             // OK turns the page, and closes the last one.
@@ -762,6 +862,7 @@ internal fun FanartMusic(
             MusicPlace.Albums -> wall?.getOrNull(index)?.let { MusicMenuTarget.Album(it) }
             is MusicPlace.Artist -> MusicMenuTarget.Artist(under.id, openArtist?.name ?: under.name.orEmpty())
             MusicPlace.Front -> null
+            MusicPlace.Discover -> metCard?.let { MusicMenuTarget.Artist(it.id, it.page.name) }
             is MusicPlace.Album -> return albumPage.hold(FanartRules.clamp(state.index(), albumPage.lines.size))
             is MusicPlace.Details -> {
                 val on = detailPage.rows.getOrNull(FanartRules.clamp(state.detailRow(under), detailPage.rows.size))
@@ -796,6 +897,11 @@ internal fun FanartMusic(
                 list("Albums", w.map { it.title }, index, listOfNotNull(w.getOrNull(index)?.artist), true, "Open")
                     .copy(up = name(0, -1), down = name(0, 1), left = name(-1, 0), right = name(1, 0), art = w.getOrNull(index)?.cover)
             }
+            discovering -> RemotePadScreen(
+                place = RemotePlace.Music.wire, heading = "Discover", title = met?.name.orEmpty(), facts = met?.why.orEmpty(), up = "Another song", down = "More like them",
+                left = "Before", right = "Next", art = metCard?.page?.thumbnailUrl ?: picture?.url, key = if (metCard != null && saved(metCard.id)) "Take out" else "Add",
+            )
+            under is MusicPlace.Artist && artistWord >= 0 -> list(openArtist?.name ?: under.name.orEmpty(), FanartMusicRules.artistWords(saved(under.id)), artistWord, emptyList(), true, "OK")
             under is MusicPlace.Artist -> list(openArtist?.name ?: under.name.orEmpty(), shelf.map { it.title }, index, emptyList(), true, "Open").copy(art = shelf.getOrNull(index)?.cover)
             under is MusicPlace.Album -> albumPage.lines.let { l ->
                 list(under.known?.title ?: "Album", l.map { it.title }, FanartRules.clamp(state.index(), l.size), emptyList(), false, "Play", left = "Back".takeIf { state.lens == 0 })
@@ -822,7 +928,9 @@ internal fun FanartMusic(
             RemotePadDo.Wake -> Unit
         }
     }
-    fun back(): Boolean = (if (place is MusicPlace.Menu) state.back() else state.back().also { if (it) cuts.plan(FanartCutKind.Dive) }) || (onExit != null).also { if (it) onExit?.invoke() }
+    /** Discover goes back a row at a time; one that began on an artist's page ends there. */
+    fun rowBack(): Boolean = discovering && deck.levels.size > 1 && deck.level?.outside.let { outside -> deck.shallower(); outside != true }
+    fun back(): Boolean = (if (place is MusicPlace.Menu) state.back() else if (rowBack()) true.also { cuts.plan(FanartCutKind.Dive) } else state.back().also { if (it) cuts.plan(FanartCutKind.Dive) }) || (onExit != null).also { if (it) onExit?.invoke() }
 
     val root = remember { FocusRequester() }
     var enterAt by remember { mutableLongStateOf(0L) }
@@ -960,7 +1068,8 @@ internal fun FanartMusic(
     val artistAlpha = fade(!menuOpen && under is MusicPlace.Artist && !idle, "musicArtist")
     val findAlpha = fade(!menuOpen && under == MusicPlace.Find, "musicFind")
     val flatAlpha = fade(flat, "musicFlat")
-    val footAlpha = fade(playing.isActive && !idle && (menuOpen || under !is MusicPlace.Album && under !is MusicPlace.Artist), "musicFoot")
+    val footAlpha = fade(playing.isActive && !idle && (menuOpen || under !is MusicPlace.Album && under !is MusicPlace.Artist && !discovering), "musicFoot")
+    val discoverAlpha = fade(!menuOpen && discovering, "musicDiscover")
     val ink = if (flat) palette.text else FanartInk.Light
     var wheel by remember { mutableFloatStateOf(0f) }
     var pointer by remember { mutableStateOf<Offset?>(null) }
@@ -1045,6 +1154,7 @@ internal fun FanartMusic(
                             else -> -1
                         }
                         when {
+                            under is MusicPlace.Artist && artistWord >= 0 -> { state.setArtistWord(under, -1); if (at >= 0) state.set(at) }
                             at >= 0 && at != index -> state.set(at)
                             under == MusicPlace.Find -> row?.let(::open)
                             else -> enter()
@@ -1065,7 +1175,7 @@ internal fun FanartMusic(
                     when {
                         menuOpen || idle || count == 0 -> null
                         under == MusicPlace.Albums -> FanartMusicRules.wallSquare(index, top)
-                        under is MusicPlace.Artist -> FanartMusicRules.shelfSquare(index, index, shelf.size)
+                        under is MusicPlace.Artist -> if (artistWord >= 0) null else FanartMusicRules.shelfSquare(index, index, shelf.size)
                         else -> null
                     },
                 )
@@ -1163,6 +1273,12 @@ internal fun FanartMusic(
                     val alpha = fade(open != null && !menuOpen, "musicRead")
                     if (alpha > 0f) last?.let { of -> FanartReader(of, FanartRules.clamp(state.index(of), of.pages.size), palette, Modifier.fillMaxSize().alpha(alpha)) }
                 }
+                if (discoverAlpha > 0f) MusicDiscover(
+                    deck.level, deck.find, deck.card, remember(deck.levels.size) { deck.levels.mapNotNull { it.from }.takeLast(3).map { "like $it" } },
+                    song = deck.card?.let(deck::song)?.tracks?.first()?.title?.takeIf { playing.album?.browseId == DiscoverDeck.CLIP_ID + deck.card?.id }, saved = deck.card?.let { saved(it.id) } == true, sweeps = deck.sweeps,
+                    progress = { FanartMusicRules.progress(playing.positionMs, playing.durationMs) },
+                    onDo = ::discover, modifier = Modifier.alpha(discoverAlpha),
+                )
                 if (artistAlpha > 0f) {
                     var last by remember { mutableStateOf(openArtist to artistPlace?.name) }
                     if (artistPlace != null) last = openArtist to (openArtist?.name ?: artistPlace.name)
@@ -1178,13 +1294,17 @@ internal fun FanartMusic(
                         if (story == null) Box(Modifier.offset(60.dp, 480.dp).width(1800.dp), contentAlignment = Alignment.TopCenter) {
                             com.nuvio.app.features.home.fanart.FanartFacts(remember(a) { a?.let(::artistFacts).orEmpty() }, 40, FontWeight.Light, FanartInk.Light, shadow = true)
                         } else FanartText(story, 40, FontWeight.Light, FanartInk.Light, Modifier.offset(260.dp, 476.dp).width(1400.dp), shadow = true, maxLines = 3, lineHeight = 1.3f, align = TextAlign.Center)
-                        val on = shelf.getOrNull(index)
+                        // Adding them is the first thing on the page of somebody new, over their name.
+                        if (artistPlace != null) Box(Modifier.offset(y = 200.dp).width(1920.dp), contentAlignment = Alignment.TopCenter) {
+                            MusicWords(FanartMusicRules.artistWords(saved(artistPlace.id)), artistWord, FanartInk.Light, shadow = true, onWord = { i -> state.setArtistWord(artistPlace, i); runArtistWord(artistPlace, i) }, size = 48)
+                        }
+                        val on = if (artistWord >= 0) null else shelf.getOrNull(index)
                         if (on != null) Box(Modifier.offset(y = 940.dp).width(1920.dp), contentAlignment = Alignment.Center) {
                             androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
                                 FanartText(on.title, 44, FontWeight.Black, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
                                 com.nuvio.app.features.home.fanart.FanartFacts(listOfNotNull(on.year, on.kind), 40, FontWeight.Light, FanartInk.Light, Modifier.alignByBaseline(), lead = true, shadow = true)
                             }
-                        } else if (artistPlace != null) FanartText(
+                        } else if (artistPlace != null && shelf.isEmpty()) FanartText(
                             when {
                                 artistPlace.id in library.previewFailed -> "Couldn’t read this artist. Press Back and try again."
                                 a == null || library.working.containsKey(artistPlace.id) -> "Reading the albums"
@@ -1203,6 +1323,11 @@ internal fun FanartMusic(
                             onLine = { i -> if (!state.findOnLetters && i == index) hits.getOrNull(i)?.let(::open) else { state.findOnLetters = false; state.set(i, MusicPlace.Find) } },
                             onLineSecondary = { i -> state.findOnLetters = false; state.set(i, MusicPlace.Find); targetOf(hits.getOrNull(i))?.let { state.go(MusicPlace.Menu(it)) } },
                             modifier = Modifier.offset(y = 390.dp), lit = !state.findOnLetters,
+                        )
+                        val by = if (state.findOnLetters) null else FanartMusicRules.artistOf(row)
+                        if (by != null) FanartText(
+                            if (saved(by.first)) "${by.second} is in your library" else "Right adds ${by.second}",
+                            32, FontWeight.Light, palette.text, Modifier.offset(1360.dp, 918.dp).width(500.dp),
                         )
                         if (hits.isEmpty()) FanartText(
                             when {
@@ -1254,6 +1379,7 @@ private const val SEARCH_WAIT_MS = 350L
 private const val ADDON_WAIT_MS = 900L
 private const val FOCUS_TRIES = 50
 private const val STAGE_WAIT_MS = 15_000L
+private const val DISCOVER_WAIT_MS = 450L
 
 /** The covers of albums opened with nothing but an id, once their page is read. */
 private val albumCovers = mutableStateMapOf<String, String>()

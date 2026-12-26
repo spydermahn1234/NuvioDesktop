@@ -54,13 +54,13 @@ class FanartMusicRenderTest {
     @Test
     fun sourceShowsItsThreePositionsOnlyInFocus() {
         val front = FanartMusicRules.front(addon = true, year = true)
-        for ((name, word) in listOf("source" to 5, "source_at_rest" to 4)) {
+        for ((name, word) in listOf("source" to 6, "source_at_rest" to 5)) {
             val shot = render(name) {
                 Box(Modifier.fillMaxSize().background(Color(0xFF20242A))) {
                     MusicFrontLine(front.map { if (it == FanartMusicRules.Front.Source) "Source: both" else it.label }, front, word, com.nuvio.app.features.music.library.MusicFrom.Both, 2026, {}, {})
                 }
             }
-            assertTrue((count(shot, 300..1620, 720..760) { r, _, _ -> r > 200 } > 300) == (word == 5), "the note of $name is not in its place")
+            assertTrue((count(shot, 300..1620, 720..760) { r, _, _ -> r > 200 } > 300) == (word == 6), "the note of $name is not in its place")
         }
     }
 

@@ -809,6 +809,10 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 add(MusicMenuItem("Radio", "songs like this") { MusicRadioStarter.song(song.videoId, song.title, song.artists) })
                 (song.albumBrowseId ?: album?.browseId)?.takeIf { it.startsWith("MPRE") }?.let { id -> add(MusicMenuItem("Album", state.albumTitle) { onClose(); onOpenAlbum(id) }) }
                 (ref?.browseId ?: artist?.id)?.let { id -> add(MusicMenuItem("Artist", ref?.name ?: artist?.name) { onClose(); onOpenArtist(id) }) }
+                // fork:discover - whoever is heard is one step from the library.
+                ref?.browseId?.takeIf { it.startsWith("UC") && !library.contains(it) && !library.working.containsKey(it) }?.let { id ->
+                    add(MusicMenuItem("Add ${ref.name}", "to your library") { MusicLibraryRepository.add(id, catalog); NuvioToastController.show("${ref.name} is now in your library") })
+                }
                 add(MusicMenuItem("Add to a playlist") { PlaylistPicker.request(listOf(song.toPlaylistTrack(album))) })
                 if (realVideo) add(MusicMenuItem("Fill the screen", "with the video") { MusicPlayback.setVideoView(MusicVideoView.Fullscreen) })
                 // Also where a song has no video of its own: the player would go on looking for the next one's.

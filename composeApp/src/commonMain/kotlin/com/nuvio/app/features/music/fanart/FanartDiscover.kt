@@ -1,0 +1,433 @@
+// FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
+package com.nuvio.app.features.music.fanart
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.home.fanart.FanartFacts
+import com.nuvio.app.features.home.fanart.FanartInk
+import com.nuvio.app.features.home.fanart.FanartMotion
+import com.nuvio.app.features.home.fanart.FanartText
+import com.nuvio.app.features.library.LibraryClock
+import com.nuvio.app.features.music.LyricsRepository
+import com.nuvio.app.features.music.MusicAlbum
+import com.nuvio.app.features.music.MusicArtist
+import com.nuvio.app.features.music.MusicCatalog
+import com.nuvio.app.features.music.MusicClip
+import com.nuvio.app.features.music.MusicPlayMode
+import com.nuvio.app.features.music.MusicPlayback
+import com.nuvio.app.features.music.MusicPlayer
+import com.nuvio.app.features.music.MusicRepeat
+import com.nuvio.app.features.music.booklet.cutAtSentence
+import com.nuvio.app.features.music.home.MusicHeroInfo
+import com.nuvio.app.features.music.home.searchEssentials
+import com.nuvio.app.features.music.library.MusicLibraryRepository
+import com.nuvio.app.features.music.library.MusicPlayLog
+import com.nuvio.app.features.music.library.SimilarTaste
+import com.nuvio.app.features.music.library.genreKey
+import com.nuvio.app.features.music.library.hookFor
+import com.nuvio.app.features.music.library.rungArtist
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/*
+ * fork:discover (Nick, Dec 26 2026: "easier to add an artist, music discovery needs to be better" - "amaze me") - Discover: one
+ * artist who is not in the library at a time, over the whole screen, with the chorus of their best known song playing. OK keeps
+ * them, Right is the next one, Down goes on with artists like this one, Up plays another of their songs. Who comes is worked out from
+ * what is played and saved (FanartDiscoverRules). What played before goes on where it was when the page is left.
+ */
+
+/** What is known of an artist once looked up. */
+internal class DiscoverCard(val id: String, val page: MusicArtist, val songs: MusicAlbum?, val order: List<Int>, val facts: List<String>, val story: String?)
+
+/** One row of artists: the day's own, or those like [from]. */
+internal class DiscoverLevel(val from: String?, /** Asked for on an artist's own page: Back goes there again. */ val outside: Boolean = false) {
+    val day: Long = LibraryClock.nowEpochMs() / DAY_MS
+    var finds by mutableStateOf<List<DiscoverFind>>(emptyList())
+    var at by mutableIntStateOf(0)
+    /** False while it is still being filled. */
+    var full by mutableStateOf(false)
+    val find: DiscoverFind? get() = finds.getOrNull(at)
+}
+
+private const val DAY_MS = 24L * 60 * 60 * 1000
+
+/** Where the user is in Discover; it lives as long as the app, so that coming back is where it was left. */
+internal class DiscoverDeck {
+    val levels = mutableStateListOf<DiscoverLevel>()
+    val level: DiscoverLevel? get() = levels.lastOrNull()
+    val cards = mutableStateMapOf<String, DiscoverCard>()
+    /** Kept on this page: they stay on it with "In your library", and OK takes them out again. */
+    val kept = mutableStateMapOf<String, Boolean>()
+    /** Which of the artist's songs plays, by artist. */
+    val songs = mutableStateMapOf<String, Int>()
+    /** Goes up with everyone kept: the slash goes over the page. */
+    var sweeps by mutableIntStateOf(0)
+
+    val find: DiscoverFind? get() = level?.find
+    val card: DiscoverCard? get() = find?.let { cards[it.key] }
+
+    /** Who is not to be suggested. */
+    private fun left(): Set<String> = MusicLibraryRepository.state.value.let { s -> s.artists.mapTo(HashSet()) { genreKey(it.name) }.also { it += s.settings.notForMe } }
+
+    private suspend fun near(name: String): List<String> = try {
+        SimilarTaste.forArtist(name).orEmpty().map { it.name }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        emptyList()
+    }
+
+    private var keptAtMs = 0L
+    /** Looked up in vain one after another: then it is the line, not the artists, and nobody is taken out. */
+    private var misses = 0
+
+    /** The first row, a new one each day. */
+    fun open() {
+        if (levels.isEmpty() || levels.first().day != LibraryClock.nowEpochMs() / DAY_MS) {
+            levels.clear()
+            levels += DiscoverLevel(null)
+        }
+    }
+
+    /** Fills [into]; what is there already keeps its place. */
+    suspend fun fill(into: DiscoverLevel) {
+        if (into.full && into.finds.isNotEmpty()) return
+        val from = into.from
+        if (from != null) {
+            val left = left() + genreKey(from)
+            into.finds = FanartDiscoverRules.added(into.finds, near(from).filter { genreKey(it) !in left }.map { DiscoverFind(it, "People who play $from also play them") })
+            into.full = true
+            return
+        }
+        val entries = MusicPlayLog.entries.value
+        val state = MusicLibraryRepository.state.value
+        val left = left()
+        val seen = state.settings.discoverSeen.toSet()
+        val seeds = withContext(Dispatchers.Default) {
+            into.finds = FanartDiscoverRules.added(into.finds, FanartDiscoverRules.known(entries, left))
+            FanartDiscoverRules.seeds(entries, state.artists, LibraryClock.nowEpochMs())
+        }
+        val similar = HashMap<String, List<String>>()
+        // The first few at once, so there is somebody to meet; the rest behind them.
+        for (some in seeds.chunked(FIRST_SEEDS)) {
+            coroutineScope { some.map { seed -> async { seed.name to near(seed.name) } }.awaitAll() }.forEach { (name, names) -> similar[name] = names }
+            into.finds = FanartDiscoverRules.added(into.finds, FanartDiscoverRules.deck(seeds, similar, left(), seen))
+        }
+        into.full = true
+    }
+
+    /** Looks [find] up. Who YouTube Music does not have, or who is saved under another spelling, is taken out of the row. */
+    suspend fun load(find: DiscoverFind, catalog: MusicCatalog) {
+        if (cards.containsKey(find.key)) return
+        val page = rungArtist(catalog, find.name)?.let { catalog.artist(it.browseId) }
+        val songs = page?.let(::searchEssentials)
+        if (page == null || songs == null || (kept[page.browseId] != true && MusicLibraryRepository.state.value.contains(page.browseId))) {
+            if (page != null || ++misses <= MISSES_MOST) drop(find)
+            return
+        }
+        misses = 0
+        val known = withTimeoutOrNull(FACTS_MS) { MusicHeroInfo.artist(find.name) }
+        val albums = page.albums.count { it.kind == null || it.kind.equals("Album", ignoreCase = true) }
+        cards[find.key] = DiscoverCard(
+            page.browseId, page, songs, FanartDiscoverRules.songs(songs.tracks.map { it.title }),
+            FanartDiscoverRules.facts(known?.genre ?: known?.style, known?.country, known?.bornYear, known?.formedYear, albums),
+            known?.biography?.takeIf { it.isNotBlank() }?.let { cutAtSentence(it.replace('\n', ' '), 200) },
+        )
+    }
+
+    fun drop(find: DiscoverFind) {
+        for (l in levels) {
+            val was = l.finds.indexOfFirst { it.key == find.key }
+            if (was < 0) continue
+            l.finds = l.finds - l.finds[was]
+            if (was < l.at) l.at--
+            l.at = l.at.coerceIn(0, (l.finds.size - 1).coerceAtLeast(0))
+        }
+    }
+
+    /** False where there is nobody that way. */
+    fun step(by: Int): Boolean {
+        val l = level ?: return false
+        val to = l.at + by
+        if (to !in l.finds.indices) return false
+        l.find?.let(::saw)
+        l.at = to
+        return true
+    }
+
+    private fun saw(find: DiscoverFind) {
+        val s = MusicLibraryRepository.state.value.settings
+        if (find.key in s.discoverSeen) return
+        MusicLibraryRepository.updateSettings(s.copy(discoverSeen = (s.discoverSeen + find.key).takeLast(SEEN_MOST)))
+    }
+
+    fun deeper(name: String, outside: Boolean = false): Boolean {
+        if (level?.from == name) return false
+        levels += DiscoverLevel(name, outside)
+        return true
+    }
+
+    /** Back to the row this one came from; false on the first. */
+    fun shallower(): Boolean {
+        if (levels.size <= 1) return false
+        levels.removeAt(levels.lastIndex)
+        return true
+    }
+
+    fun isSaved(id: String): Boolean = kept[id] ?: MusicLibraryRepository.state.value.contains(id)
+
+    fun keep(card: DiscoverCard, catalog: MusicCatalog) {
+        kept[card.id] = true
+        sweeps++
+        keptAtMs = LibraryClock.nowEpochMs()
+        MusicLibraryRepository.add(card.id, catalog)
+    }
+
+    fun letGo(card: DiscoverCard) {
+        // A second press right after the first is the same wish, not its opposite.
+        if (LibraryClock.nowEpochMs() - keptAtMs < SURE_MS) return
+        kept[card.id] = false
+        MusicLibraryRepository.remove(card.id)
+    }
+
+    fun notForMe(find: DiscoverFind) {
+        val s = MusicLibraryRepository.state.value.settings
+        MusicLibraryRepository.updateSettings(s.copy(notForMe = s.notForMe + find.key))
+        drop(find)
+    }
+
+    /** The song that plays for [card] now, as a list of that one song. Without its album, or the add-on would be asked for each artist passed. */
+    fun song(card: DiscoverCard): MusicAlbum? {
+        val list = card.songs ?: return null
+        val n = card.order.getOrNull((songs[card.id] ?: 0) % card.order.size.coerceAtLeast(1)) ?: return null
+        val track = list.tracks.getOrNull(n) ?: return null
+        return list.copy(browseId = CLIP_ID + card.id, title = card.page.name, tracks = listOf(track.copy(albumBrowseId = null, coverUrl = track.coverUrl ?: card.page.thumbnailUrl)))
+    }
+
+    fun another(card: DiscoverCard) {
+        if (card.order.size > 1) songs[card.id] = ((songs[card.id] ?: 0) + 1) % card.order.size
+    }
+
+    companion object {
+        const val CLIP_ID = "discover:"
+        private const val FIRST_SEEDS = 4
+        private const val FACTS_MS = 4_000L
+        private const val SEEN_MOST = 400
+        private const val SURE_MS = 2_000L
+        private const val MISSES_MOST = 4
+    }
+}
+
+internal object DiscoverMemory { val deck = DiscoverDeck() }
+
+/**
+ * The songs of Discover, on the app's one player. What played before is held and given back when the page is left ([leave]);
+ * something the user starts meanwhile is left alone. None of it counts as a play ([MusicPlayback.clip]).
+ */
+internal class DiscoverSound(private val player: MusicPlayer) {
+    private var held: MusicPlayer.Held? = null
+    private var repeat: MusicRepeat? = null
+    private var mine: MusicAlbum? = null
+    private var pending: MusicAlbum? = null
+
+    private suspend fun fade(to: Float, ms: Long) {
+        val from = MusicPlayback.duck.value
+        val steps = (ms / STEP_MS).toInt().coerceAtLeast(1)
+        for (i in 1..steps) {
+            MusicPlayback.duck.value = from + (to - from) * i / steps
+            delay(STEP_MS)
+        }
+    }
+
+    private fun ours(): Boolean = player.state.value.album.let { it != null && (it === mine || it === pending) }
+
+    /** Plays [song] from its chorus until it is over ([onOver]) or the caller is cancelled. */
+    suspend fun play(song: MusicAlbum, onOver: () -> Unit) {
+        val startMs = withTimeoutOrNull(HOOK_MS) { hookFor(LyricsRepository.forTrack(song.tracks.first(), null)).startMs } ?: hookFor(null).startMs
+        val before = player.state.value
+        if (!ours() && (pending == null || before.album !== held?.state?.album)) {
+            held = player.hold()
+            repeat = before.repeat
+        }
+        fade(0f, FADE_OUT_MS)
+        pending = song
+        MusicPlayback.clip.value = MusicClip(song, song.tracks.first().videoId)
+        player.setRepeat(MusicRepeat.Off)
+        player.play(song, mode = MusicPlayMode.Audio, startPositionMs = startMs)
+        val shown = withTimeoutOrNull(OPEN_MS) { player.state.first { it.album === song && !it.isLoading } }
+        if (shown == null) {
+            // It would not open: what is there is heard again.
+            pending = null
+            repeat?.let(player::setRepeat)
+            MusicPlayback.clip.value = null
+            fade(1f, FADE_IN_MS)
+            return
+        }
+        mine = song
+        pending = null
+        fade(1f, FADE_IN_MS)
+        val after = player.state.first { it.album !== song }
+        if (!after.isActive) onOver()
+    }
+
+    fun leave() {
+        val s = player.state.value
+        val waiting = pending != null && s.album === held?.state?.album
+        val back = held
+        if (!ours() && !waiting) repeat?.let(player::setRepeat)
+        else if (back != null) player.giveBack(back)
+        else {
+            player.stop()
+            repeat?.let(player::setRepeat)
+        }
+        held = null
+        repeat = null
+        mine = null
+        pending = null
+        MusicPlayback.clip.value = null
+        MusicPlayback.duck.value = 1f
+    }
+
+    private companion object {
+        const val STEP_MS = 25L
+        const val FADE_OUT_MS = 220L
+        const val FADE_IN_MS = 700L
+        const val HOOK_MS = 2_200L
+        const val OPEN_MS = 20_000L
+    }
+}
+
+/** What the keys do, as the page says it. */
+internal enum class DiscoverDo { Keep, Next, Deeper, Another }
+
+@Composable
+internal fun MusicDiscover(
+    level: DiscoverLevel?,
+    find: DiscoverFind?,
+    card: DiscoverCard?,
+    trail: List<String>,
+    song: String?,
+    saved: Boolean,
+    sweeps: Int,
+    progress: () -> Float,
+    onDo: (DiscoverDo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val act by rememberUpdatedState(onDo)
+    val ink = FanartInk.Light
+    Box(modifier.fillMaxSize()) {
+        MusicHead("Discover", trail, ink, shadow = true)
+        if (find == null) {
+            MusicNote(
+                when {
+                    level?.full != true -> "Looking for somebody you will like"
+                    level.from != null -> "Nobody new who is like ${level.from}. Press Back."
+                    else -> "Nobody new today. Play some music, or add an artist from Find, and look here again."
+                },
+                ink, shadow = true,
+            )
+        } else key(find.key) {
+            // A new name comes in from the side it was asked from, quickly; the words under it follow.
+            val come = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { come.animateTo(1f, tween(FanartMotion.FADE_MS + 200, easing = FanartMotion.Ease)) }
+            fun Modifier.comes(far: Float) = graphicsLayer { alpha = come.value; translationX = far.dp.toPx() * (1f - come.value) }
+            val size = FanartDiscoverRules.nameSize(find.name)
+            FanartText(find.why, 40, FontWeight.Light, ink, Modifier.offset(80.dp, 440.dp).width(1700.dp).comes(30f), shadow = true)
+            FanartText(find.name, size, FontWeight.Black, ink, Modifier.offset(80.dp, (716 - size * 1.12f).dp).width(1780.dp).comes(90f), shadow = true, lineHeight = 1.12f)
+            Box(Modifier.offset(80.dp, 726.dp).comes(50f)) { FanartFacts(card?.facts.orEmpty(), 38, FontWeight.SemiBold, ink, shadow = true) }
+            FanartText(card?.story.orEmpty(), 34, FontWeight.Light, ink, Modifier.offset(80.dp, 784.dp).width(1300.dp).comes(50f), shadow = true, maxLines = 2, lineHeight = 1.32f)
+            Row(Modifier.offset(80.dp, 892.dp).comes(50f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                FanartText("/", 42, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
+                FanartText(song ?: "Finding a song", 42, if (song == null) FontWeight.Light else FontWeight.Black, ink, Modifier.widthIn(max = 1500.dp), shadow = true)
+            }
+            Row(Modifier.offset(80.dp, 978.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                val words = listOf(
+                    DiscoverDo.Keep to if (saved) "OK" to "takes them out again" else "OK" to "adds them to your library",
+                    DiscoverDo.Next to ("Right" to "next artist"), DiscoverDo.Deeper to ("Down" to "more like them"), DiscoverDo.Another to ("Up" to "another song"),
+                )
+                words.forEachIndexed { i, (what, text) ->
+                    if (i > 0) FanartText("/", 32, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
+                    Row(Modifier.pointerInput(what) { detectTapGestures { act(what) } }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FanartText(text.first, 32, FontWeight.Black, ink, shadow = true)
+                        FanartText(text.second, 32, FontWeight.Light, ink, shadow = true)
+                    }
+                }
+            }
+            if (saved) Row(Modifier.offset(80.dp, 372.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                FanartText("/", 48, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
+                FanartText("In your library", 48, FontWeight.Black, ink, shadow = true)
+            }
+        }
+        // How far the song is: a line on the bottom edge, as the player's outside Music.
+        Canvas(Modifier.fillMaxSize()) {
+            val high = 8.dp.toPx()
+            if (song != null) drawRect(FanartInk.Accent, Offset(0f, size.height - high), Size(size.width * progress(), high))
+        }
+        DiscoverSweep(sweeps)
+    }
+}
+
+/** One slash over the whole page, once for everyone kept. */
+@Composable
+private fun DiscoverSweep(sweeps: Int) {
+    val first = remember { sweeps }
+    val way = remember { Animatable(1f) }
+    LaunchedEffect(sweeps) {
+        if (sweeps == first) return@LaunchedEffect
+        way.snapTo(0f)
+        way.animateTo(1f, tween(760, easing = FanartMotion.Ease))
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val at = way.value
+        if (at <= 0f || at >= 1f) return@Canvas
+        val lean = size.height * 113f / 1080f
+        // Widest in the middle of its way, so that it comes and goes as a line.
+        val wide = size.width * 0.34f * (1f - (2f * at - 1f) * (2f * at - 1f)) + 8.dp.toPx()
+        val x = -lean + (size.width + lean * 2) * at
+        drawPath(
+            Path().apply {
+                moveTo(x - wide / 2 + lean, 0f)
+                lineTo(x + wide / 2 + lean, 0f)
+                lineTo(x + wide / 2, size.height)
+                lineTo(x - wide / 2, size.height)
+                close()
+            },
+            FanartInk.Accent,
+        )
+    }
+}

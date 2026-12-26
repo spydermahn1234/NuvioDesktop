@@ -27,6 +27,8 @@ internal object NebulaFetchOnPlay {
 
     fun start(album: MusicAlbum, player: MusicPlayer) {
         job?.cancel()
+        // fork:discover - artists that are only passed are not asked for: the addon bans who asks often.
+        if (album.browseId.startsWith("discover:")) return
         val state = player.state.value
         if (state.mode == MusicPlayMode.Video) return
         // fork:music-source - YouTube Music was asked for, for everything or for this album.

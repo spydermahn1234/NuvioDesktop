@@ -46,6 +46,8 @@ internal sealed interface MusicPlace {
     val key: String
 
     data object Front : MusicPlace { override val key get() = "front" }
+    /** New artists, one at a time: FanartDiscover.kt. */
+    data object Discover : MusicPlace { override val key get() = "discover" }
     data object Again : MusicPlace { override val key get() = "again" }
     data object Albums : MusicPlace { override val key get() = "albums" }
     data object Artists : MusicPlace { override val key get() = "artists" }
@@ -129,6 +131,8 @@ internal object FanartMusicRules {
     /** The first page's words, in their order. */
     enum class Front(val label: String, val note: String) {
         Again("Listen again", "Go on from where you stopped"),
+        /** fork:discover */
+        Discover("Discover", "Artists you do not have yet, one at a time, with their best song playing"),
         Albums("Albums", "All your covers on one wall"),
         Artists("Artists", "One name at a time, on the full screen"),
         Playlists("Playlists", "Your lists, your liked songs and your mixes"),
@@ -241,6 +245,17 @@ internal object FanartMusicRules {
         }
         return (played + suggested.map(::listRow)).distinctBy { it.key }
     }
+
+    /** Whose [row] it is, by id and name: Find adds them to the library with one key. */
+    fun artistOf(row: MusicRow?): Pair<String, String>? = when (val does = row?.does) {
+        is MusicRow.Does.Artist -> does.id to does.name
+        is MusicRow.Does.Album -> does.album.artistId?.let { it to does.album.artist }
+        is MusicRow.Does.Song -> does.track.artists.firstOrNull()?.let { a -> a.browseId?.let { it to a.name } }
+        else -> null
+    }?.takeIf { it.first.startsWith("UC") && it.second.isNotBlank() }
+
+    /** The words over an artist's name. The first one adds them, and says so once they are in. */
+    fun artistWords(saved: Boolean): List<String> = listOf(if (saved) "In your library" else "Add to the library", "More like them", "Radio")
 
     // ---- Find. ----
 

@@ -45,6 +45,10 @@ internal data class AudioDbArtist(
     val fanarts: List<String> = listOfNotNull(fanart),
     /** fork:more-pictures - their other names as TheAudioDB writes them: "Tupac Shakur, Makaveli". */
     val alternates: String? = null,
+    /** fork:discover - as TheAudioDB writes them ("Brighton, UK", "2009"; "0" where it does not know). */
+    val country: String? = null,
+    val bornYear: String? = null,
+    val formedYear: String? = null,
 )
 
 internal data class AudioDbRelease(
@@ -403,6 +407,7 @@ internal fun parseAudioDbArtist(body: String, name: String): AudioDbArtist? {
         genre = match.text("strGenre"),
         style = match.text("strStyle"),
         musicBrainzId = match.text("strMusicBrainzID"),
+        country = match.text("strCountry"), bornYear = match.text("intBornYear"), formedYear = match.text("intFormedYear"),
         fanarts = listOf("strArtistFanart", "strArtistFanart2", "strArtistFanart3", "strArtistFanart4").mapNotNull { match.text(it) },
         alternates = match.text("strArtistAlternate"),
     )

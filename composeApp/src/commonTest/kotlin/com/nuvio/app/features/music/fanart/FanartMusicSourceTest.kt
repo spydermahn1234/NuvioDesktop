@@ -36,7 +36,7 @@ class FanartMusicSourceTest {
     @Test
     fun theWordIsThereOnlyWithAnAddon() {
         assertFalse(FanartMusicRules.Front.Source in FanartMusicRules.front(addon = false, year = true))
-        assertEquals(listOf("Listen again", "Albums", "Artists", "Playlists", "Find", "Source"), FanartMusicRules.front(addon = true, year = false).map { it.label })
+        assertEquals(listOf("Listen again", "Discover", "Albums", "Artists", "Playlists", "Find", "Source"), FanartMusicRules.front(addon = true, year = false).map { it.label })
     }
 
     @Test

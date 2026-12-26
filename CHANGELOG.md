@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Discover (Dec 26)** - A new word in Music. One artist you do not have, over the whole screen, with the chorus of their best known song playing. **OK** adds them to your library, **Right** is the next one, **Down** goes on with artists like this one, and **Up** plays another of their songs. Artists you play often but never added come first; the rest are near to what you play now and what you have, with the reason said, and others each day. Hold OK for "Not for me". What played before goes on where it was when you leave, and none of it counts in your year. It works without a key; with a Last.fm key the choice is better. Not yet tried.
+
+- **Adding An Artist Is One Press (Dec 26)** - On the page of an artist you do not have, "Add to the library" is in focus first. In Find, Right adds whoever made the song or album in focus. The Stage's menu and the menus of a song and an album have "Add" with the artist's name. Pressing it while the page was still being read did nothing before; now it is remembered. Not yet tried.
+
 - **More Songs With Timed Lyrics (Dec 26)** - Some songs had lyrics that stood still ("Do It Again" by The Beach Boys) although LRCLIB has them with times: Nuvio took the first upload it found, and that one had only the words. It now looks through all uploads for one with times, then at a release of the song up to 12 seconds longer or shorter (never a live take or a remix; the lines are then placed by the sound), then at the other lyric sources. Words without times are shown only when nobody has times. Not yet tried.
 
 - **Your Year: Long Names Stay Off The Slash (Dec 26)** - "The Blues Brothers" stood across the slash and on the picture. The picture is a little narrower, and the names and titles beside one now end before the slash: a long one is set smaller. Not yet tried.

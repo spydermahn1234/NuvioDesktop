@@ -35,6 +35,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Music > Your 2026: black page, no rings of colour, small type, and Back leaves
 - [ ] Your 2026 > Top artists, and a film with a long title: all the words stand left of the slash
 - [ ] (must) Music > Do It Again by The Beach Boys, the Stage: the words follow the song
+- [ ] (must) Music > Discover: an artist you do not have, large, and after a moment the chorus of a song of theirs
+- [ ] (must) Discover: OK, and the slash goes over the page and "In your library" is there; then they are in Artists
+- [ ] (must) Play an album, open Discover, let a song play, then Back: the album goes on where it was
+- [ ] Discover: Right is the next artist, Left the one before, Up another song, and Down artists like this one (Back returns)
+- [ ] Discover: hold OK > Not for me, and that artist does not come again
+- [ ] Music > Find an artist you do not have, OK: "Add to the library" is in focus over the name, and OK adds
+- [ ] Music > Find, go down to a song and press Right: its artist is added
+- [ ] The Stage > menu: Add and the name of the artist, when you do not have them
 - [ ] F11 after a start in full screen: the window gets its old size and place back
 
 ## Music no longer ducks (Dec 25)
