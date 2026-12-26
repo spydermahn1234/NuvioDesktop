@@ -196,6 +196,32 @@ class YearStoryRenderTest {
         }
     }
 
+    /** Nick, Dec 26: "The Blues Brothers" stood across the slash. Long names and titles end before it, with their pictures or without. */
+    @Test
+    fun keepsLongNamesOffTheSlash() {
+        val art: @Composable (YearSlide, YearLine) -> YearPictures = { _, _ -> YearPictures("test:photo:long", "test:fanart:long", sharp = true) }
+        val names = listOf("Ren", "Jamiroquai", "The Blues Brothers", "Eminem", "King Gizzard & The Lizard Wizard").map { YearLine(it, detail = "16 PLAYS") }
+        val short = listOf("Ren", "Ren", "Ren", "Ren", "Ren").map { YearLine(it, detail = "16 PLAYS") }
+        fun film(title: String) = YearSlide.Rewatched(YearLine(title, "2003", "3 TIMES", tmdbId = 1))
+        listOf(
+            Triple(YearSlide.TopArtists(names.take(4) + names[1]), YearSlide.TopArtists(short), "year_long_artists.png"),
+            Triple(YearSlide.TopArtists(names), YearSlide.TopArtists(short), "year_longest_artists.png"),
+            Triple(film("The Lord of the Rings: The Return of the King"), film("Heat"), "year_long_film.png"),
+            Triple(film("Everything Everywhere All at Once"), film("Heat"), "year_long_film_2.png"),
+        ).forEach { (long, plain, name) ->
+            fun one(slide: YearSlide, file: String?) = render(0, file, listOf(YearStep(slide, 0, YearTimeline.LIST_MS)), art)
+            val shown = one(long, name)
+            val without = one(plain, null)
+            // The slash and all that is right of it are the same whatever the names are.
+            var changed = 0
+            for (y in 200 until 960 step 2) {
+                val slash = (1920 * (1 - YEAR_BACKDROP_WIDTH) + 113 * (1 - y / 1080f)).toInt() - 5
+                for (x in slash until 1400 step 2) if (shown.getColor(x, y) != without.getColor(x, y)) changed++
+            }
+            assertEquals(0, changed, "$name: words on or past the slash")
+        }
+    }
+
     @Test
     fun drawsEverySlideTypeWithNoArt() {
         assertEquals((0..17).toSet(), steps.map { kind(it.slide) }.toSet(), "steps lacks a slide type")

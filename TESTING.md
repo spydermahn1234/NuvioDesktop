@@ -33,6 +33,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] Live TV: a programme with a common name shows its own picture or the channel's logo, never another title's
 - [ ] YouTube > New: an album put up at once is one tile with the artist's name; OK opens the channel
 - [ ] Music > Your 2026: black page, no rings of colour, small type, and Back leaves
+- [ ] Your 2026 > Top artists, and a film with a long title: all the words stand left of the slash
 - [ ] F11 after a start in full screen: the window gets its old size and place back
 
 ## Music no longer ducks (Dec 25)

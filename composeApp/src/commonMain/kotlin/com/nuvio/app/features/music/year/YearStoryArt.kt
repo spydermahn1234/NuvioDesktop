@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartText
+import com.nuvio.app.features.home.fanart.LocalFanartFont
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -36,9 +37,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import kotlin.math.roundToInt
 
@@ -62,7 +66,50 @@ private object AsyncYearPicture : YearPictureDrawer {
 internal val LocalYearPicture = staticCompositionLocalOf<YearPictureDrawer> { AsyncYearPicture }
 
 /** The sharp backdrop's share of the screen's width, on the right: it begins where the words' column ends. */
-internal const val YEAR_BACKDROP_WIDTH = 0.635f
+internal const val YEAR_BACKDROP_WIDTH = 0.56f
+
+/** The words' column on a slide with a picture behind the slash, from the page's margin: it ends clear of the slash even at the last row. */
+internal const val YEAR_WORDS_WIDTH = 740
+
+/**
+ * The slides whose words keep to [YEAR_WORDS_WIDTH]. By the kind of slide and not by the picture, so the words do not change
+ * their size when the look-up lands.
+ */
+internal fun yearWordsKept(slide: YearSlide): Boolean = when (slide) {
+    is YearSlide.TopArtists, is YearSlide.TopShows, is YearSlide.Finished, is YearSlide.Rewatched, is YearSlide.LateNight,
+    is YearSlide.Binge, is YearSlide.Dropped -> true
+    else -> false
+}
+
+/** The largest size from [large] down to [least] at which every one of [titles] stands whole in [width] page units on [lines] lines. */
+@Composable
+internal fun yearTitleSize(titles: List<String>, large: Int, least: Int, width: Float, lines: Int): Int {
+    val measurer = rememberTextMeasurer()
+    val font = LocalFanartFont.current
+    return remember(titles, large, least, width, lines, font, measurer) {
+        fun wide(text: String, size: Int) = measurer.measure(
+            text,
+            TextStyle(fontFamily = font, fontSize = size.sp, fontWeight = FontWeight.Black, letterSpacing = (size * -0.022f).sp),
+            softWrap = false,
+            maxLines = 1,
+            density = Density(1f, 1f),
+        ).size.width
+        fun fits(title: String, size: Int): Boolean {
+            // Words go on a line until it is full, as the text itself breaks.
+            var used = 1
+            var line = ""
+            for (word in title.split(' ')) {
+                val longer = if (line.isEmpty()) word else "$line $word"
+                if (wide(longer, size) <= width) { line = longer; continue }
+                if (line.isEmpty() || wide(word, size) > width) return false
+                used++
+                line = word
+            }
+            return used <= lines
+        }
+        (large downTo least step 2).firstOrNull { size -> titles.all { fits(it, size) } } ?: least
+    }
+}
 
 /** How far the Ken Burns push has gone at [state]: 1 at the step's start to 1.08 at its end, from its clock. */
 internal fun yearBackdropScale(state: YearStoryState): Float {

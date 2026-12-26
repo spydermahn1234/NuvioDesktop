@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Your Year: Long Names Stay Off The Slash (Dec 26)** - "The Blues Brothers" stood across the slash and on the picture. The picture is a little narrower, and the names and titles beside one now end before the slash: a long one is set smaller. Not yet tried.
+
 - **The Splash Opens At Full Size (Dec 26)** - A start in full screen opened a small window and made it larger, and that was still to be seen. The window now opens at the size of the monitor. F11 still gives it its old size and place. Not yet tried.
 
 - **Repairs After A Tour Of Every Screen (Dec 26)** - **Back** works again at once after a title's full page, and Escape goes back on every page. In the gallery an arrow brings the words back and does its work with the same press, and the gallery no longer starts behind Sources. **Sources** has the best picture first, whichever add-on found it. **Ends By** has bed on its line all day, and a series with one length for all its parts no longer counts that as an episode. **Live TV** shows the logo when only an unknown series shares a programme's name with a well-known film. **A title:** Facts has one line for each person, and Take it from your library stands last in the menu. **YouTube:** a whole album put up at once is one tile. Down goes into a word on YouTube's and Music's line, as on Home. **Settings:** the words at the foot no longer lie over the last row, and the controller's sliders and Reset have the look. **Your year** is a page of the look, with no gradients. Not yet tried.

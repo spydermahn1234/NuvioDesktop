@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -173,11 +174,13 @@ fun YearStoryScreen(
             },
             contentAlignment = Alignment.CenterStart,
         ) {
+            // The words of a slide with a picture end before the slash.
+            val kept = if (yearWordsKept(slide)) YEAR_WORDS_WIDTH else null
             when (slide) {
                 is YearSlide.MusicMinutes -> Figure(slide.figure, accent, state.index, slide.source)
                 is YearSlide.FilmHours -> Figure(slide.figure, accent, state.index)
                 is YearSlide.SeriesEpisodes -> Figure(slide.figure, accent, state.index)
-                is YearSlide.TopArtists -> Ranked(slide.artists, accent, thumbs = slide.artists.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide))
+                is YearSlide.TopArtists -> Ranked(slide.artists, accent, thumbs = slide.artists.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide), width = kept)
                 is YearSlide.TopSongs -> {
                     // Every song's cover, so the slot stays put for a step whose song has none; each row's thumbnail too.
                     val covers = slide.songs.map { picturesFor(slide, it).card }
@@ -190,15 +193,15 @@ fun YearStoryScreen(
                     }
                 }
                 is YearSlide.FilmGenres -> Ranked(slide.genres, accent)
-                is YearSlide.TopShows -> Ranked(slide.shows, accent, thumbs = slide.shows.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide))
-                is YearSlide.Finished -> Ranked(slide.shows, accent, thumbs = slide.shows.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide))
+                is YearSlide.TopShows -> Ranked(slide.shows, accent, thumbs = slide.shows.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide), width = kept)
+                is YearSlide.Finished -> Ranked(slide.shows, accent, thumbs = slide.shows.map { picturesFor(slide, it).card }, thumbShape = YearArtRules.thumbShape(slide), width = kept)
                 is YearSlide.MusicEra -> Title(YearLine(YearWords.say(slide.era), detail = slide.detail), accent)
                 is YearSlide.MusicTopDay -> TitleCard(card, cardShape, accent) { Title(slide.song, accent) }
-                is YearSlide.Rewatched -> TitleCard(card, cardShape, accent) { Title(slide.film, accent) }
-                is YearSlide.LateNight -> TitleCard(card, cardShape, accent) { Title(slide.film, accent) }
+                is YearSlide.Rewatched -> TitleCard(card, cardShape, accent) { Title(slide.film, accent, width = kept) }
+                is YearSlide.LateNight -> TitleCard(card, cardShape, accent) { Title(slide.film, accent, width = kept) }
                 is YearSlide.BusiestMonth -> Title(YearLine(YearWords.say(slide.month)), accent)
-                is YearSlide.Binge -> TitleCard(card, cardShape, accent) { Title(slide.show, accent) }
-                is YearSlide.Dropped -> TitleCard(card, cardShape, accent) { Title(slide.show, accent) }
+                is YearSlide.Binge -> TitleCard(card, cardShape, accent) { Title(slide.show, accent, width = kept) }
+                is YearSlide.Dropped -> TitleCard(card, cardShape, accent) { Title(slide.show, accent, width = kept) }
                 is YearSlide.UsualHour -> Title(YearLine(slide.time), accent)
                 is YearSlide.FirstAndLast -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(96.dp)) {
                     val sides = listOf("First" to slide.first, "Last" to slide.last)
@@ -214,7 +217,7 @@ fun YearStoryScreen(
                             }
                             FanartText(label, 38, FontWeight.Light, FanartInk.Light, shadow = true)
                             Spacer(Modifier.height(20.dp))
-                            Title(line, accent, size = 72)
+                            Title(line, accent, large = 72)
                         }
                     }
                 }
@@ -276,9 +279,12 @@ private fun Figure(figure: YearFigure, accent: Color, index: Int, source: String
  * Top songs' cover beside them too).
  */
 @Composable
-private fun Ranked(lines: List<YearLine>, accent: Color, current: Int? = null, upTo: Int = 1, thumbs: List<String?> = emptyList(), thumbShape: YearCardShape? = null) {
+private fun Ranked(lines: List<YearLine>, accent: Color, current: Int? = null, upTo: Int = 1, thumbs: List<String?> = emptyList(), thumbShape: YearCardShape? = null, width: Int? = null) {
     val thumbed = thumbShape?.takeIf { thumbs.any { it != null } }
-    Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+    // One size for the whole list, so a long name makes no row smaller than the others. Room for the thumbnail is kept before it is there.
+    val beside = 120f + (thumbShape?.let { yearThumbHeight(it).value * it.ratio + YEAR_THUMB_GAP } ?: 0f)
+    val size = if (width == null) 52 else yearTitleSize(lines.map { it.title }, 52, 38, width - beside, 1)
+    Column(if (width != null) Modifier.widthIn(max = width.dp) else Modifier, verticalArrangement = Arrangement.spacedBy(22.dp)) {
         lines.forEachIndexed { i, line ->
             val rank = i + 1
             if (rank < upTo) return@forEachIndexed
@@ -291,7 +297,7 @@ private fun Ranked(lines: List<YearLine>, accent: Color, current: Int? = null, u
                 }
                 Column {
                     val ink = FanartInk.Light.copy(alpha = if (lit) 1f else 0.55f)
-                    FanartText(line.title, 52, if (lit) FontWeight.Black else FontWeight.ExtraLight, ink, shadow = true, lineHeight = 1.12f)
+                    FanartText(line.title, size, if (lit) FontWeight.Black else FontWeight.ExtraLight, ink, shadow = true, lineHeight = 1.12f)
                     listOfNotNull(line.subtitle, line.detail?.let(YearWords::say)).takeIf { it.isNotEmpty() }?.let { FanartFacts(it, 32, FontWeight.Light, ink, shadow = true) }
                 }
             }
@@ -329,10 +335,11 @@ private fun WithCard(shown: Boolean, words: @Composable () -> Unit, side: @Compo
 
 /** One title, big, with its subtitle and its detail in the accent. */
 @Composable
-private fun Title(line: YearLine, accent: Color, size: Int = 120) {
-    Column {
+private fun Title(line: YearLine, accent: Color, large: Int = 120, width: Int? = null) {
+    val size = if (width == null) large else yearTitleSize(listOf(line.title), large, 56, width.toFloat(), 2)
+    Column(if (width != null) Modifier.widthIn(max = width.dp) else Modifier) {
         FanartText(line.title, size, FontWeight.Black, FanartInk.Light, shadow = true, maxLines = 2, lineHeight = 1.04f)
-        line.subtitle?.let { Spacer(Modifier.height(12.dp)); FanartText(it, size / 3, FontWeight.Light, FanartInk.Light, shadow = true) }
+        line.subtitle?.let { Spacer(Modifier.height(12.dp)); FanartText(it, large / 3, FontWeight.Light, FanartInk.Light, shadow = true) }
         line.detail?.let {
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -183,6 +183,8 @@ title its own place, and the one in focus the middle of the screen.
 
 - A page of the look: flat black, small type, the one accent. A picture stands at the right behind the slash, evenly darkened; covers
   and posters have square corners, no edge and no shadow.
+- The words beside such a picture end before the slash (`YEAR_WORDS_WIDTH`). A long name makes the whole list smaller, never one
+  row, and a long title goes on two lines and then gets smaller. Only when that is not enough is it cut.
 
 ### Music: all the details
 
