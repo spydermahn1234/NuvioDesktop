@@ -32,6 +32,7 @@ Needs the new Nuvio on the PC (build.cmd).
 - [ ] (must) Play five songs from YouTube Music, one after another: each starts within a few seconds and none stops part way
 - [ ] (must) Start Nuvio twice after the build: "Preparing Nuvio" may show the first time only, and the second start is quicker than before
 - [ ] Play an add-on album with a song of over five minutes: the visualiser works in the song after it too
+- [ ] (must) After the Kotlin update: Home, Music, YouTube and Live TV open, a film plays, and your library and Continue watching are as before
 
 ## Repairs after the tour of every screen (Dec 26)
 

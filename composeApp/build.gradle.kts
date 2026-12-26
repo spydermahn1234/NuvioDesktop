@@ -1992,7 +1992,7 @@ kotlin {
             }
             dependencies {
                 if (innerTubeXEnabled) {
-                    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.13.2")
+                    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
                     implementation("io.ktor:ktor-client-okhttp:${libs.versions.ktor.get()}")
                     implementation("io.ktor:ktor-client-content-negotiation:${libs.versions.ktor.get()}")
                     implementation("io.ktor:ktor-serialization-kotlinx-json:${libs.versions.ktor.get()}")
@@ -2934,7 +2934,7 @@ tasks.register<Exec>("nativeImageTrace") {
  * version, read the diff upstream, then record the new hash here.
  */
 val innerTubeXPinnedSha256 = mapOf(
-    "innertubex-desktop-v0.13.2.jar" to "26af1197c862daff19e38c9bec871716fd02a5d04b478968c35d7bc9c0e8306d",
+    "innertubex-desktop-v0.14.0.jar" to "bcefeba229719b2682f135c78f22579aac02cd5fe251bcace45e114073dd76f6",
     "quackjs-jvm-0.1.4.jar" to "a5bc44df0597363148eeccfcb7dd65a5ea9da5b3b38d76523839dcb969ce6fef",
 )
 
