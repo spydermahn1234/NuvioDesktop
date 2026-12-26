@@ -319,7 +319,7 @@ internal object FanartMusicRules {
     /**
      * fork:music-source - [rows] with the add-on's answer in them: an album both have is marked, one that only the add-on
      * has is a row of its own, and so is a song. The first [local] rows are the library's and stay on top. [first] (Source on
-     * Add-on): what is lossless comes before the rest, else the add-on's own rows go under it, so nothing moves.
+     * Add-on): what is lossless comes before the rest, only the artist found stands over it, else the add-on's own rows go under it, so nothing moves.
      */
     fun withAddon(rows: List<MusicRow>, local: Int, found: NebulaFound?, typed: String, first: Boolean): List<MusicRow> {
         if (found == null) return rows
@@ -341,8 +341,10 @@ internal object FanartMusicRules {
                     .let { it.copy(facts = it.facts + LOSSLESS) }
             }
         val all = if (!first) marked + more + songs else {
-            val (lossless, rest) = marked.drop(local).partition { LOSSLESS in it.facts }
-            marked.take(local) + lossless + more + songs + rest
+            // The artist YouTube Music thinks is meant stays on top: the add-on has no artists, and hers is the row to add her from.
+            val artist = marked.drop(local).firstOrNull()?.takeIf { it.does is MusicRow.Does.Artist }
+            val (lossless, rest) = marked.drop(local).filter { it !== artist }.partition { LOSSLESS in it.facts }
+            marked.take(local) + listOfNotNull(artist) + lossless + more + songs + rest
         }
         return all.distinctBy { it.key }
     }

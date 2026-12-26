@@ -56,6 +56,8 @@ class FanartMusicSourceTest {
         assertEquals(listOf("Low Water", "Low Lights", "Low Sun", "Low Tide"), rows.map { it.title })
         assertEquals("Low Tide", FanartMusicRules.withAddon(listOf(song, album), 1, found, "low", first = true).first().title)
         assertEquals(listOf(song, album), FanartMusicRules.withAddon(listOf(song, album), 0, null, "low", first = true))
+        val artist = MusicRow("artist:UC1", "Low", listOf("artist"), "Low", null, MusicRow.Does.Artist("UC1", "Low"))
+        assertEquals(artist, FanartMusicRules.withAddon(listOf(artist, song, album), 0, found, "low", first = true).first())
     }
 
     @Test

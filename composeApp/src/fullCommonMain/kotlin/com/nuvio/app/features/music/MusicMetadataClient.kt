@@ -101,6 +101,7 @@ object MusicMetadataClient {
     /** Artists for [query], with the top result's artist first (looked up by name when the filter missed them). */
     suspend fun searchArtists(query: String): List<MusicArtistSummary> = coroutineScope {
         val q = query.trim().ifEmpty { return@coroutineScope emptyList() }
+        if (searchPaused()) return@coroutineScope suggested(q)?.let { (it.artistsCalled(q) + it.artists).distinctBy { a -> a.browseId } }.orEmpty()
         val topJob = async { topResult(q) }
         val found = filteredArtists(q)
         val top = topJob.await()
@@ -109,8 +110,25 @@ object MusicMetadataClient {
         rankArtistResults(found, top, extra)
     }
 
-    /** fork:discover - see [MusicCatalog.artistsNamed]: the artist filter alone, one request where [searchArtists] sends up to four. */
-    suspend fun artistsNamed(name: String): List<MusicArtistSummary> = filteredArtists(name.trim().ifEmpty { return emptyList() })
+    /** fork:discover - see [MusicCatalog.artistsNamed]: what is suggested for the name, and only when nobody there is called so one search. */
+    suspend fun artistsNamed(name: String): List<MusicArtistSummary> {
+        val q = name.trim().ifEmpty { return emptyList() }
+        return suggested(q)?.artistsCalled(q)?.takeIf { it.isNotEmpty() } ?: filteredArtists(q)
+    }
+
+    private fun searchPaused(): Boolean = MusicRateLimit.isBlocked(YouTubeAsk.Search)
+
+    private class Suggested(val words: List<String>, val rows: MusicSearchEverything)
+
+    /** Everything one suggestions answer holds; null when there was none. */
+    private suspend fun askSuggested(input: String): Suggested? =
+        cached("suggest:${input.lowercase()}", keepMiss = { false }) {
+            TrailerPlaybackResolver.musicRequest("music/get_search_suggestions", mapOf("input" to input))
+                ?.let { Suggested(parseSearchSuggestions(it), parseSearchEverything(it)) }
+        }
+
+    /** fork:music-suggested - the best match and its songs, as suggested for [q]; null when nothing was. */
+    private suspend fun suggested(q: String): MusicSearchEverything? = askSuggested(q)?.rows?.takeIf { !it.isEmpty }?.asSearch()
 
     /** The album filter's results as YouTube Music orders them: one request, no ranking. */
     suspend fun searchReleases(query: String): List<MusicAlbumSummary> = filteredAlbums(query.trim().ifEmpty { return emptyList() })
@@ -153,6 +171,7 @@ object MusicMetadataClient {
     /** fork:music-home - see [MusicCatalog.searchEverything]. */
     suspend fun searchEverything(query: String): MusicSearchEverything = coroutineScope {
         val q = query.trim().ifEmpty { return@coroutineScope MusicSearchEverything.EMPTY }
+        if (searchPaused()) return@coroutineScope suggested(q) ?: MusicSearchEverything.EMPTY.copy(failed = true)
         val early = unfilteredLacksMusic
         val earlySongs = if (early) async { searchSongs(q) } else null
         val earlyAlbums = if (early) async { filteredAlbums(q) } else null
@@ -171,16 +190,13 @@ object MusicMetadataClient {
             else -> rankAlbumResults(earlyAlbums?.await() ?: filteredAlbums(q), answer.top)
         }
         val merged = answer.copy(songs = songs, albums = albums)
-        if (base == null && merged.isEmpty) merged.copy(failed = true) else merged
+        if (base == null && merged.isEmpty) suggested(q) ?: merged.copy(failed = true) else merged
     }
 
     /** fork:music-home - see [MusicCatalog.searchSuggestions]. A trailing space is kept: "yelawolf " asks for next words. */
     suspend fun searchSuggestions(typed: String): List<String> {
         val input = typed.trimStart().ifBlank { return emptyList() }
-        return cached("suggest:${input.lowercase()}", keepMiss = { false }) {
-            TrailerPlaybackResolver.musicRequest("music/get_search_suggestions", mapOf("input" to input))
-                ?.let(::parseSearchSuggestions)
-        }.orEmpty()
+        return askSuggested(input)?.words.orEmpty()
     }
 
     /** fork:music-playlists - see [MusicCatalog.searchSongs]. */
@@ -189,7 +205,7 @@ object MusicMetadataClient {
         return cached("songs:$q", keepMiss = { !MusicRateLimit.isBlocked(YouTubeAsk.Search) }) {
             TrailerPlaybackResolver.musicRequest("search", mapOf("query" to q, "params" to FILTER_SONGS))
                 ?.let(::parseSongSearch)?.takeIf { it.isNotEmpty() }
-        }.orEmpty()
+        }?.takeIf { it.isNotEmpty() } ?: (if (searchPaused()) suggested(q)?.songs else null).orEmpty()
     }
 
     /**

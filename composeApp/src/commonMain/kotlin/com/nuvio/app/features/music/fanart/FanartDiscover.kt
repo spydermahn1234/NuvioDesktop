@@ -192,7 +192,8 @@ internal class DiscoverDeck {
         for (n in 0 until TRIES_MOST) {
             load(find, catalog)
             if (waiting[find.key] != true) return
-            val pause = maxOf(MusicRateLimit.secondsLeft(YouTubeAsk.Search), MusicRateLimit.secondsLeft(), 10)
+            // A search pause does not stop the look-up by name (MusicSuggested), so it is not waited out whole.
+            val pause = maxOf(MusicRateLimit.secondsLeft(YouTubeAsk.Search).coerceAtMost(60), MusicRateLimit.secondsLeft(), 10)
             delay(pause * 1000L + 1000L)
         }
     }

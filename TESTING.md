@@ -28,6 +28,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 Needs the new Nuvio on the PC (build.cmd).
 
 - [ ] (must) Music > Discover > Portishead, then Missy Elliott: OK adds them, and they are in Artists
+- [ ] (must) Music > Find > chappell roan: she is the first result as an artist, and Right or her page adds her to the library
 - [ ] Discover, Right ten times quickly: artists keep coming; when YouTube wants a pause the page says so, and OK still adds the artist a little later
 - [ ] (must) Play five songs from YouTube Music, one after another: each starts within a few seconds and none stops part way
 - [ ] (must) Start Nuvio twice after the build: "Preparing Nuvio" may show the first time only, and the second start is quicker than before

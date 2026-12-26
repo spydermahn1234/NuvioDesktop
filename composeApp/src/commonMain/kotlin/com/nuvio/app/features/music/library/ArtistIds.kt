@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 /**
  * fork:discover - an artist's page on YouTube Music by name, without a search wherever one is not needed. YouTube refuses searches after
  * a burst of them, but goes on answering pages, so an id once known is worth keeping: from the library, from what was played, from
- * "Fans might also like" on a page read before, and from every search that did answer (kept on disk).
+ * "Fans might also like" on a page read before, and from every answer to its name (kept on disk).
  */
 internal object ArtistIds {
     private const val PREFIX = "ytartist1|"
@@ -52,7 +52,7 @@ internal object ArtistIds {
     suspend fun find(catalog: MusicCatalog, name: String): Answer {
         // The play log is long: not on the thread that draws.
         withContext(Dispatchers.Default) { known(name) }?.let { return Answer.Found(it) }
-        if (MusicRateLimit.isBlocked(YouTubeAsk.Search)) return Answer.NoAnswer
+        // Asked while searches are paused too: what YouTube Music suggests for a name is not a search (MusicSuggested).
         val hits = runCatching { catalog.artistsNamed(name) }
             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(emptyList())
         val hit = pickRungArtist(name, hits)
