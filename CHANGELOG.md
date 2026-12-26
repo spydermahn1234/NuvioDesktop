@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **More Songs With Timed Lyrics (Dec 26)** - Some songs had lyrics that stood still ("Do It Again" by The Beach Boys) although LRCLIB has them with times: Nuvio took the first upload it found, and that one had only the words. It now looks through all uploads for one with times, then at a release of the song up to 12 seconds longer or shorter (never a live take or a remix; the lines are then placed by the sound), then at the other lyric sources. Words without times are shown only when nobody has times. Not yet tried.
+
 - **Your Year: Long Names Stay Off The Slash (Dec 26)** - "The Blues Brothers" stood across the slash and on the picture. The picture is a little narrower, and the names and titles beside one now end before the slash: a long one is set smaller. Not yet tried.
 
 - **The Splash Opens At Full Size (Dec 26)** - A start in full screen opened a small window and made it larger, and that was still to be seen. The window now opens at the size of the monitor. F11 still gives it its old size and place. Not yet tried.

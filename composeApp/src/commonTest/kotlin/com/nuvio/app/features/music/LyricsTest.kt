@@ -43,6 +43,37 @@ class LyricsTest {
         assertEquals(-1, activeLyricIndex(emptyList(), 1_000L))
     }
 
+    // fork:timed-first - "Do It Again": the release of the right length has only words, the one 7 s longer has times.
+    private fun release(seconds: Double, words: String, timed: Boolean, name: String = "Do It Again", artist: String = "The Beach Boys") =
+        LrcLibRecord(name, artist, seconds, false, words, if (timed) words.lines().mapIndexed { n, l -> "[00:${(n + 10)}.00] $l" }.joinToString("\n") else null)
+
+    private val sung = "one two three four\nfive six seven eight"
+    private val known = Lyrics.Plain(sung.lines())
+
+    @Test
+    fun anotherReleaseOfTheSongLendsItsTimes() {
+        val found = pickNearbyTimed(listOf(release(139.0, sung, false), release(149.0, sung, true), release(146.0, sung, true)), "Do It Again", "The Beach Boys", 139, known)
+        assertEquals(146.0, found?.durationSeconds)
+        assertEquals(2, found?.lines?.size)
+    }
+
+    @Test
+    fun butNeverALiveTakeAnotherSongAnotherArtistOrOneMuchLonger() {
+        fun pick(record: LrcLibRecord, title: String = "Do It Again") = pickNearbyTimed(listOf(record), title, "The Beach Boys", 139, known)
+        assertNull(pick(release(146.0, sung, true, name = "Do It Again (Live)")))
+        assertNull(pick(release(146.0, sung, true), title = "Do It Again - Live"))
+        assertNull(pick(release(146.0, "nothing like it\nat all here", true)))
+        assertNull(pick(release(146.0, sung, true, artist = "Steely Dan")))
+        assertNull(pick(release(167.0, sung, true)))
+    }
+
+    @Test
+    fun wordsWithTimesWinOverWordsWithout() {
+        val timed = Lyrics.Synced(listOf(LyricLine(1_000L, "one")), 139.0)
+        assertEquals<Lyrics?>(timed, bestLyrics(known, listOf(timed)))
+        assertEquals<Lyrics?>(known, bestLyrics(known, emptyList()))
+    }
+
     private fun record(
         artist: String = "Ren",
         duration: Double = 200.0,

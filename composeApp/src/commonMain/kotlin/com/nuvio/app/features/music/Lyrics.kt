@@ -238,6 +238,35 @@ internal fun pickLrcLibRecord(records: List<LrcLibRecord>, artist: String, durat
         .firstOrNull()
 }
 
+/** How much longer or shorter another release of the song may be for its times to be used when no release of the right length has any. */
+private const val NEARBY_SECONDS = 12.0
+private const val NEARBY_SAME_WORDS = 0.7
+private val OTHER_TAKE = Regex("""\b(live|remix|mix|acoustic|demo|karaoke|instrumental|cover|a ?cappella|sped up|slowed|session|take \d+)\b""", RegexOption.IGNORE_CASE)
+
+/**
+ * fork:timed-first - the times of another release of the song, a few seconds longer or shorter (a remaster, a longer fade), when none of
+ * the right length has any. It keeps its own length, so the lines are then looked for in the sound (see [MusicLyricSync]).
+ * Never a live take or a remix, and with the song's [words] known, only one that has the same words.
+ */
+internal fun pickNearbyTimed(records: List<LrcLibRecord>, title: String, artist: String, durationSeconds: Int, words: Lyrics.Plain?): Lyrics.Synced? {
+    if (durationSeconds <= 0 || OTHER_TAKE.containsMatchIn(title)) return null
+    val known = words?.let { wordSet(it.lines) }
+    return records
+        .filter { it.syncedLyrics != null && it.durationSeconds > 0.0 && abs(it.durationSeconds - durationSeconds) <= NEARBY_SECONDS }
+        .filter { namesArtist(it, artist) && !OTHER_TAKE.containsMatchIn(it.trackName) }
+        .sortedBy { abs(it.durationSeconds - durationSeconds) }
+        .firstNotNullOfOrNull { record ->
+            (lyricsOf(record) as? Lyrics.Synced)?.takeIf { timed ->
+                if (known.isNullOrEmpty()) return@takeIf true
+                val own = wordSet(timed.lines.map { it.text })
+                own.isNotEmpty() && known.count { it in own } >= known.size * NEARBY_SAME_WORDS
+            }
+        }
+}
+
+private fun wordSet(lines: List<String>): Set<String> =
+    lines.flatMap { it.lowercase().split(' ') }.map { word -> word.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }.toSet()
+
 /** https://lrclib.net: free, no key. It asks for an identifying User-Agent. */
 object LrcLibClient {
     private val log = Logger.withTag("LrcLib")
@@ -262,6 +291,10 @@ object LrcLibClient {
         if (breaker.paused()) return LyricsLookup.Unreachable
         var answered = false
         var retried = false
+        // fork:timed-first (Nick, Dec 26: "these lyrics do not sync?") - words without times are only kept in hand while the rest of
+        // the answers is looked through: LRCLIB's exact match often has none while another upload of the same recording has them.
+        var words: Lyrics.Plain? = null
+        val seen = ArrayList<LrcLibRecord>()
         for (name in listOf(title, coreTrackTitle(title)).filter { it.isNotBlank() }.distinct()) {
             // Exact match first: LRCLIB matches artist, title, album and length to a couple of seconds.
             if (durationSeconds > 0 && album.isNotBlank()) {
@@ -269,7 +302,8 @@ object LrcLibClient {
                     "&album_name=${album.encodeURLParameter()}&duration=$durationSeconds"
                 val record = lrcLibRecord(fetchJson(url))
                 val lyrics = record?.let(::lyricsOf)
-                if (lyrics != null) { breaker.succeeded(); return LyricsLookup.Found(lyrics) }
+                if (lyrics is Lyrics.Plain) words = words ?: lyrics
+                else if (lyrics != null) { breaker.succeeded(); return LyricsLookup.Found(lyrics) }
             }
             val searchUrl = "$BASE/search?track_name=${name.encodeURLParameter()}&artist_name=${artist.encodeURLParameter()}"
             var results = fetchJson(searchUrl) as? JsonArray
@@ -281,11 +315,15 @@ object LrcLibClient {
             }
             if (results != null) {
                 answered = true
-                val best = pickLrcLibRecord(results.mapNotNull { lrcLibRecord(it) }, artist, durationSeconds)
-                val lyrics = best?.let(::lyricsOf)
-                if (lyrics != null) { breaker.succeeded(); return LyricsLookup.Found(lyrics) }
+                val records = results.mapNotNull { lrcLibRecord(it) }
+                seen += records
+                val lyrics = pickLrcLibRecord(records, artist, durationSeconds)?.let(::lyricsOf)
+                if (lyrics is Lyrics.Plain) words = words ?: lyrics
+                // Marked instrumental by one upload while another has its words: it is sung.
+                else if (lyrics is Lyrics.Synced || (lyrics != null && words == null)) { breaker.succeeded(); return LyricsLookup.Found(lyrics) }
             }
         }
+        (pickNearbyTimed(seen, title, artist, durationSeconds, words) ?: words)?.let { breaker.succeeded(); return LyricsLookup.Found(it) }
         if (answered) breaker.succeeded() else breaker.failed()
         return if (answered) LyricsLookup.Missing else LyricsLookup.Unreachable
     }
@@ -399,12 +437,12 @@ internal const val WORD_SOURCES_GRACE_MS = 2_500L
 
 /**
  * The lyric to show: a word-timed one from [others] (best source first) replaces LRCLIB's line timing when a source has
- * this very cut of the song; a source that only has line timing is used only when LRCLIB has nothing; and a track LRCLIB
+ * this very cut of the song; a source that only has line timing is used only when LRCLIB has no times; and a track LRCLIB
  * calls instrumental stays instrumental whatever the others say.
  */
 internal fun bestLyrics(lrclib: Lyrics?, others: List<Lyrics.Synced>): Lyrics? {
     val timed = if (lrclib === Lyrics.Instrumental) emptyList() else others
-    return timed.firstOrNull { it.isWordTimed } ?: lrclib ?: timed.firstOrNull()
+    return timed.firstOrNull { it.isWordTimed } ?: lrclib.takeIf { it !is Lyrics.Plain } ?: timed.firstOrNull() ?: lrclib
 }
 
 /** Lyrics per track, for the session. Misses are remembered; network failures are not. */
@@ -460,12 +498,12 @@ object LyricsRepository {
         val lrclibLookup = lrclibFor(track, artistName, albumName)
         val lrclib = (lrclibLookup as? LyricsLookup.Found)?.lyrics
         // With lyrics already in hand the sources get [WORD_SOURCES_GRACE_MS] to improve on them, not their whole time
-        // limits (the slowest is seven seconds). Without any, they are all there is, so they are waited for.
+        // limits (the slowest is seven seconds). Without any, or with words that have no times, they are waited for.
         val others: List<Lyrics.Synced> = if (lrclib === Lyrics.Instrumental) {
             // An instrumental needs no lyrics from anyone; do not spend requests (or time) on it.
             timed.cancel()
             emptyList()
-        } else if (lrclib != null) {
+        } else if (lrclib != null && lrclib !is Lyrics.Plain) {
             withTimeoutOrNull(WORD_SOURCES_GRACE_MS) { timed.await() } ?: run {
                 background.launch { upgradeWhenLate(key, lrclib, timed.await()) }
                 emptyList()

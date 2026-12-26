@@ -34,6 +34,7 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - [ ] YouTube > New: an album put up at once is one tile with the artist's name; OK opens the channel
 - [ ] Music > Your 2026: black page, no rings of colour, small type, and Back leaves
 - [ ] Your 2026 > Top artists, and a film with a long title: all the words stand left of the slash
+- [ ] (must) Music > Do It Again by The Beach Boys, the Stage: the words follow the song
 - [ ] F11 after a start in full screen: the window gets its old size and place back
 
 ## Music no longer ducks (Dec 25)
