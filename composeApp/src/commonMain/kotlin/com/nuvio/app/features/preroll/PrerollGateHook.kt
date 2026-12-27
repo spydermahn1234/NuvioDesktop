@@ -37,7 +37,7 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
         launch.autoPlayMode != PlayerAutoPlayMode.Playlist &&
         (preshowHasAnythingToShow() || com.nuvio.app.features.preroll.eraident.EraIdentRules.wanted(com.nuvio.app.features.preroll.eraident.EraIdentSettingsRepository.state.value, launch.parentMetaType)) // fork:era-ident
     // fork:premiere - what the pre-show needs is looked up from here on, while the hall opens and people come in.
-    val prep = remember(launchKey) { PreshowPrep(launch.parentMetaType, launch.parentMetaId, launch.title) }
+    val prep = remember(launchKey) { PreshowPrep(launchKey, launch.parentMetaType, launch.parentMetaId, launch.title) }
     val art = launch.background?.takeIf { it.isNotBlank() } ?: launch.poster
     DisposableEffect(launchKey) {
         if (eligible) prep.begin()
@@ -59,6 +59,7 @@ fun prerollGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
             title = launch.title,
             prep = prep,
             artUrl = art,
+            inHall = true,
         ) {
             SideEffect { onDone() }
         }

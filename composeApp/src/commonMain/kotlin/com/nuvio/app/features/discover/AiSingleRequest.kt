@@ -17,6 +17,10 @@ class AiSingleRequest(private val wanted: () -> Boolean = { true }) {
     private val lock = Any()
     private var state = State.Open
 
+    /** fork:premiere-trivia - what the answer cost, when OpenAI said so. */
+    var tokens: Long? = null
+        internal set
+
     val sent: Boolean get() = synchronized(lock) { state == State.Sent }
 
     fun claim(): Boolean {

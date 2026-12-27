@@ -134,7 +134,7 @@ private fun JsonObject.answerIndex(options: List<String>): Int? {
 
 internal fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
-private fun JsonObject.isSpoilerRisky(): Boolean =
+internal fun JsonObject.isSpoilerRisky(): Boolean =
     when (string("spoiler_risk")?.trim()?.lowercase()) {
         "high", "medium" -> true
         else -> false

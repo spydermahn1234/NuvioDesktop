@@ -14,7 +14,15 @@ data class ShuffledQuestion(
     val options: List<String>,
     val correctIndex: Int,
     val explanation: String?,
-)
+    /** fork:premiere-trivia - the answer of a question without options; [correctIndex] is -1 for one. */
+    val answer: String? = null,
+    val heading: String? = null,
+    val figure: String? = null,
+    /** [PremiereTriviaRules.id] of the question. */
+    val id: String = "",
+) {
+    val isReveal: Boolean get() = options.isEmpty() && answer != null
+}
 
 /**
  * Shuffles [this] question's options, or returns null when it cannot be asked honestly: an
@@ -22,13 +30,16 @@ data class ShuffledQuestion(
  * so this is the last line of defence for a cache entry written by an older build.
  */
 fun TriviaQuestion.shuffled(random: Random = Random.Default): ShuffledQuestion? {
-    if (options.size < 2 || answerIndex !in options.indices) return null
+    if (!canBeAsked) return null
+    val id = PremiereTriviaRules.id(this)
+    if (isReveal) return ShuffledQuestion(question, emptyList(), -1, explanation?.takeIf { it.isNotBlank() }, answer, heading, figure, id)
     val order = options.indices.shuffled(random)
     return ShuffledQuestion(
         question = question,
         options = order.map { options[it] },
         correctIndex = order.indexOf(answerIndex),
         explanation = explanation?.takeIf { it.isNotBlank() },
+        id = id,
     )
 }
 
@@ -39,7 +50,9 @@ fun TriviaPack.askableQuestions(random: Random = Random.Default): List<ShuffledQ
 /** Where the pre-show is: reading slides, answering questions, or done. */
 sealed interface PreShowStage {
     data class Slide(val index: Int) : PreShowStage
-    data class Question(val index: Int, val picked: Int?) : PreShowStage
+
+    /** [revealed]: the answer of a question without options is in sight (fork:premiere-trivia); [picked] stays null for one. */
+    data class Question(val index: Int, val picked: Int?, val revealed: Boolean = false) : PreShowStage
     data object Finished : PreShowStage
 }
 
@@ -58,12 +71,23 @@ fun PreShowStage.advance(slideCount: Int, questionCount: Int): PreShowStage = wh
     is PreShowStage.Question ->
         when {
             // Next is only meaningful once an answer is in; before that it does nothing.
-            picked == null -> this
+            picked == null && !revealed -> this
             index + 1 < questionCount -> PreShowStage.Question(index + 1, picked = null)
             else -> PreShowStage.Finished
         }
 
     PreShowStage.Finished -> this
+}
+
+/** fork:premiere-trivia - shows the answer of a question without options, in its place. Not a scored answer. */
+fun PreShowStage.reveal(): PreShowStage =
+    if (this is PreShowStage.Question && picked == null) copy(revealed = true) else this
+
+/** fork:premiere-trivia - goes on from a question whether or not it was answered; nothing is scored. */
+fun PreShowStage.skip(questionCount: Int): PreShowStage = when {
+    this !is PreShowStage.Question -> this
+    index + 1 < questionCount -> PreShowStage.Question(index + 1, picked = null)
+    else -> PreShowStage.Finished
 }
 
 /**
@@ -74,7 +98,7 @@ fun PreShowStage.advance(slideCount: Int, questionCount: Int): PreShowStage = wh
 fun PreShowStage.back(slideCount: Int): PreShowStage = when (this) {
     is PreShowStage.Slide -> if (index > 0) PreShowStage.Slide(index - 1) else this
     is PreShowStage.Question ->
-        if (index == 0 && picked == null && slideCount > 0) PreShowStage.Slide(slideCount - 1) else this
+        if (index == 0 && picked == null && !revealed && slideCount > 0) PreShowStage.Slide(slideCount - 1) else this
     PreShowStage.Finished -> this
 }
 
@@ -106,7 +130,7 @@ fun initialPreShowStage(slideCount: Int, questionCount: Int): PreShowStage = whe
 
 /** Records an answer. A second tap on the same question does not change it. */
 fun PreShowStage.answer(option: Int): PreShowStage =
-    if (this is PreShowStage.Question && picked == null) copy(picked = option) else this
+    if (this is PreShowStage.Question && picked == null && !revealed) copy(picked = option) else this
 
 /**
  * Moves the highlighted answer by [delta] (-1 up, +1 down), stopping at the first and last option

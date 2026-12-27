@@ -1,6 +1,7 @@
 package com.nuvio.app.features.preroll
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.auditorium.AuditoriumRules
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.discover.DiscoverAiSettingsRepository
@@ -45,8 +46,10 @@ class PreshowPrep internal constructor(
     private val trailerCount: Int,
     private val findClip: suspend (PreshowSlot, String?) -> TrailerPlaybackSource?,
     private val findDetails: suspend () -> MetaDetails?,
+    /** fork:premiere-trivia - the Premiere's own trivia on the ChatGPT plan; null where another service (or none) is chosen. */
+    private val findPremiere: (suspend () -> Result<TriviaPack>)? = null,
 ) {
-    constructor(metaType: String, metaId: String, title: String) : this(
+    constructor(launchKey: String, metaType: String, metaId: String, title: String) : this(
         metaType, metaId, title,
         order = PreshowSettings.order.value,
         clipSlots = PreshowSettings.enabledSlots.value,
@@ -57,7 +60,25 @@ class PreshowPrep internal constructor(
             // details page it is fetched here instead of silently yielding no trailers and no certificate.
             MetaDetailsRepository.peekAny(metaType, metaId) ?: withTimeoutOrNull(DETAILS_FETCH_TIMEOUT_MS) { MetaDetailsRepository.fetch(metaType, metaId) }
         },
+        // Decided once for the whole start: a change in Settings meanwhile never sends it to a service with a key.
+        findPremiere = if (TriviaRepository.onPlan() && AuditoriumRules.isFilm(metaType)) {
+            { TriviaRepository.premierePackFor(launchKey, metaType, metaId) }
+        } else {
+            null
+        },
     )
+
+    /** fork:premiere-trivia - the trivia comes as the Premiere's own: a few cards, in its own look, with one short wait. */
+    val premiere: Boolean get() = findPremiere != null
+
+    /** What there is to tell, best first; [PrerollGate] takes the first that is there. */
+    val premiereSources: List<Deferred<TriviaPack?>> by lazy {
+        listOf(
+            scope.async(start = CoroutineStart.LAZY) { pack.await()?.getOrNull() },
+            lookup { if (trivia) details.await()?.let(TriviaRepository::kept) else null },
+            wiki,
+        )
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val clips = clipSlots.associateWith { CompletableDeferred<TrailerPlaybackSource?>() }
@@ -80,7 +101,10 @@ class PreshowPrep internal constructor(
     }
 
     /** The AI's trivia. The hall is time for the provider to answer, so it always gets the long wait. */
-    val pack: Deferred<Result<TriviaPack>?> = lookup { TriviaRepository.packFor(type = metaType, metaId = metaId, waitMs = TRIVIA_WAIT_WHILE_TRAILERS_MS) }
+    val pack: Deferred<Result<TriviaPack>?> = lookup {
+        findPremiere?.let { return@lookup it() }
+        TriviaRepository.packFor(type = metaType, metaId = metaId, waitMs = TRIVIA_WAIT_WHILE_TRAILERS_MS)
+    }
 
     /**
      * Wikipedia is the first fallback behind the AI pack: free, keyless and cached. Skipped when the AI pack is
@@ -160,6 +184,7 @@ class PreshowPrep internal constructor(
         if (!videos.start()) return
         log.i { "looking up the pre-show for $metaType:$metaId" }
         listOf(details, advisory, pack, wiki, artwork, theme, trailers).forEach { it.start() }
+        if (premiere) premiereSources.forEach { it.start() }
     }
 
     /** The film starts, or the viewer has left: whatever is still being looked up is not wanted. */

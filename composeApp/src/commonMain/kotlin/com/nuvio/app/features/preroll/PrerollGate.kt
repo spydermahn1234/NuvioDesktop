@@ -136,6 +136,8 @@ fun PrerollGate(
     prep: PreshowPrep,
     /** The film's art: it stays on the screen while nothing else is there. */
     artUrl: String?,
+    /** On the hall's screen: a page of its own has the clock, the hall's screen has none. */
+    inHall: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     var finished by remember(launchKey) { mutableStateOf(!eligible) }
@@ -149,6 +151,8 @@ fun PrerollGate(
     var shown by remember(launchKey) { mutableStateOf<GateTrailer?>(null) }
     var surfaceReady by remember(launchKey) { mutableStateOf(false) }
     var triviaPack by remember(launchKey) { mutableStateOf<TriviaPack?>(null) }
+    // fork:premiere-trivia - this evening's part of a pack, chosen once; null for the trivia of every other service.
+    var showing by remember(launchKey) { mutableStateOf<PremiereShowing?>(null) }
     var drawnCard by remember(launchKey) { mutableStateOf<PreshowCardModel?>(null) }
     // fork:era-ident - the decade's opening while it plays, with the film's year (Settings > Pre-show > Era ident).
     var eraIdent by remember(launchKey) { mutableStateOf<Pair<EraIdent, Int>?>(null) }
@@ -268,7 +272,43 @@ fun PrerollGate(
                 }
             }
 
+            // fork:premiere-trivia - the trivia on the ChatGPT plan: what is there now, else one wait of a second for all
+            // sources together, else the film's own details. Nothing is said about a request that failed: Settings does.
+            suspend fun showPremiereTrivia() {
+                if (control.skipAll || !DiscoverAiSettingsRepository.snapshot().triviaEnabled) return
+                val entered = kotlin.time.TimeSource.Monotonic.markNow()
+                fun left(ms: Long) = (ms - entered.elapsedNow().inWholeMilliseconds).coerceAtLeast(1L)
+                val meta = { MetaDetailsRepository.peekAny(metaType, metaId) }
+                val pack = premiereTriviaNow(prep.premiereSources) { meta()?.let(::buildMetadataTrivia) }
+                if (control.skipAll) return
+                val chosen = pack?.let { TriviaRepository.premiere.choose(meta()?.let(TriviaRepository::filmId) ?: metaId, it) }
+                log.i { "trivia: ${chosen?.let { "${it.pack.origin}, ${it.pack.slides.size} facts and ${it.pack.questions.size} questions" } ?: "nothing to show"}" }
+                if (chosen == null) return
+                val done = CompletableDeferred<Unit>()
+                control.current = done
+                // Both have had the whole hall to come. They share the wait that began above and do not add to it.
+                triviaArtwork = withTimeoutOrNull(left(PREMIERE_TRIVIA_WAIT_MS)) { prep.artwork.await() }?.takeIf { it.backdrops.isNotEmpty() }
+                    ?: TriviaArtwork(listOfNotNull(artUrl))
+                val theme = withTimeoutOrNull(left(THEME_SONG_START_WAIT_MS)) { prep.theme.await() }
+                if (control.skipAll) return
+                themeSource = theme
+                PremiereScreen.drawn = true
+                showing = chosen
+                triviaPack = chosen.pack
+                try {
+                    done.await()
+                } finally {
+                    triviaPack = null
+                    showing = null
+                    themeSource = null
+                    themeDucked = false
+                    control.current = null
+                }
+                if (theme != null) delay(THEME_SONG_FADE_MS + 50L)
+            }
+
             suspend fun showTrivia() {
+                if (prep.premiere) return showPremiereTrivia()
                 if (!control.skipAll) {
                     val outcome = withTimeoutOrNull(
                         if (played > 0) TRIVIA_WAIT_AFTER_TRAILERS_MS else TRIVIA_WAIT_ALONE_MS,
@@ -537,6 +577,7 @@ fun PrerollGate(
         eraIdent?.let { (ident, year) ->
             EraIdentPlayer(ident, title, year, onFinished = { control.finishCurrent() }, modifier = Modifier.fillMaxSize())
         }
+        val evening = showing
         if (activePack != null) {
             TriviaPreShow(
                 pack = activePack,
@@ -547,6 +588,15 @@ fun PrerollGate(
                 focusRequester = triviaFocus,
                 onQuestionActive = { themeDucked = it },
                 onSkipAll = { control.skipEverything() },
+                premiere = evening?.let { of ->
+                    remember(of) {
+                        PremiereTriviaLook(
+                            clock = !inHall,
+                            onShown = { TriviaRepository.premiere.shown(of, it) },
+                            onAnswered = { TriviaRepository.premiere.answered(of, it) },
+                        )
+                    }
+                },
                 onNotRight = {
                     MetaDetailsRepository.peekAny(metaType, metaId)?.let { TriviaRepository.discard(it, activePack.origin) }
                     NuvioToastController.show(

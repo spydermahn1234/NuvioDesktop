@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,11 +38,16 @@ import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.premiere.PremiereArt
 import com.nuvio.app.features.premiere.PremiereCanvas
+import com.nuvio.app.features.premiere.PremiereChoice
 import com.nuvio.app.features.premiere.PremiereFact
+import com.nuvio.app.features.premiere.PremiereFrame
 import com.nuvio.app.features.premiere.PremiereLine
 import com.nuvio.app.features.premiere.PremiereQuiz
+import com.nuvio.app.features.premiere.PremiereReveal
+import com.nuvio.app.features.premiere.PremiereTold
 import com.nuvio.app.features.premiere.PremiereWord
 import com.nuvio.app.features.premiere.rememberCardClock
+import com.nuvio.app.features.premiere.rememberPremiereDark
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.trivia_held
 import nuvio.composeapp.generated.resources.trivia_not_right
@@ -95,24 +101,40 @@ fun TriviaPreShow(
     onSkipAll: (() -> Unit)? = null,
     /** Lets a caller that also reclaims focus (the pre-show gate, after a native surface) aim it here. */
     focusRequester: FocusRequester? = null,
+    /** fork:premiere-trivia - drawn as a Premiere's own trivia, whose questions go on by themselves; null keeps the page as it was. */
+    premiere: PremiereTriviaLook? = null,
 ) {
     val questions = remember(pack) { pack.askableQuestions() }
     val slides = pack.slides
     var stage by remember(pack) {
         mutableStateOf(initialPreShowStage(slides.size, questions.size))
     }
-    val finish by rememberUpdatedState(onFinished)
-    val skipAll by rememberUpdatedState(onSkipAll ?: onFinished)
+    val finished by rememberUpdatedState(onFinished)
+    val skipped by rememberUpdatedState(onSkipAll ?: onFinished)
+    // Whoever waits for this has moved on after the first word; a second one would end what comes next.
+    val over = remember(pack) { booleanArrayOf(false) }
+    val reportQuestionActive by rememberUpdatedState(onQuestionActive)
+    fun finish() {
+        if (over[0]) return
+        over[0] = true
+        reportQuestionActive(false)
+        finished()
+    }
+    fun skipAll() {
+        if (over[0]) return
+        over[0] = true
+        reportQuestionActive(false)
+        skipped()
+    }
     // The answer under the d-pad cursor; starts at the top for each question.
     var cursor by remember(stage) { mutableStateOf(0) }
-    val reportQuestionActive by rememberUpdatedState(onQuestionActive)
     val focus = remember(focusRequester) { focusRequester ?: FocusRequester() }
     val cutter = remember { FanartCutter() }
     val scope = rememberCoroutineScope()
 
     /** The slash uncovers what comes next; an answer changes nothing but the answers. */
     fun go(to: PreShowStage) {
-        if (to == stage) return
+        if (to == stage || over[0]) return
         if (keyOf(to) != keyOf(stage) && to != PreShowStage.Finished) {
             cutter.start(scope, FanartCutKind.Slash, if (to is PreShowStage.Slide && (stage as? PreShowStage.Slide)?.let { it.index > to.index } != false) -1 else 1)
         }
@@ -123,30 +145,75 @@ fun TriviaPreShow(
         go(stage.advance(slides.size, questions.size))
     }
 
+    fun asked(): ShuffledQuestion? = (stage as? PreShowStage.Question)?.let { questions.getOrNull(it.index) }
+
+    fun pick(option: Int) {
+        val question = asked() ?: return
+        if ((stage as PreShowStage.Question).picked != null || option !in question.options.indices) return
+        premiere?.onAnswered?.invoke(option == question.correctIndex)
+        go(stage.answer(option))
+    }
+
+    /** The words at the foot of a question without options; [cursor] is the one in focus. */
+    fun choices(): List<PremiereChoice> {
+        val at = stage as? PreShowStage.Question ?: return emptyList()
+        if (premiere == null || questions.getOrNull(at.index)?.isReveal != true) return emptyList()
+        val onward = if (at.index + 1 < questions.size) PremiereChoice.Next else PremiereChoice.Continue
+        return if (at.revealed) listOf(onward, PremiereChoice.Start) else listOf(PremiereChoice.Reveal, onward, PremiereChoice.Start)
+    }
+
+    fun act(choice: PremiereChoice) = when (choice) {
+        PremiereChoice.Reveal -> go(stage.reveal())
+        PremiereChoice.Next, PremiereChoice.Continue -> go(stage.skip(questions.size))
+        PremiereChoice.Start -> skipAll()
+    }
+
     LaunchedEffect(stage) {
         if (stage == PreShowStage.Finished) finish()
     }
+    // Written down once it stands there, never for what was skipped.
+    LaunchedEffect(keyOf(stage)) {
+        val id = when (val at = stage) {
+            is PreShowStage.Slide -> slides.getOrNull(at.index)?.let(PremiereTriviaRules::id)
+            is PreShowStage.Question -> questions.getOrNull(at.index)?.id
+            PreShowStage.Finished -> null
+        }
+        if (id != null && !over[0]) premiere?.onShown?.invoke(id)
+    }
+    DisposableEffect(Unit) { onDispose { if (!over[0]) reportQuestionActive(false) } }
     LaunchedEffect(stage is PreShowStage.Question) { reportQuestionActive(stage is PreShowStage.Question) }
     // How long the current slide has been on screen. One clock drives both the auto-advance and the
     // progress bar, so they cannot drift apart, and holding a slide just stops the clock.
-    var elapsedMs by remember(stage) { mutableStateOf(0L) }
-    var held by remember(stage) { mutableStateOf(false) }
-    val currentSlideMs = (stage as? PreShowStage.Slide)?.let { shown ->
-        slides.getOrNull(shown.index)?.let { slideReadingTimeMs(it.text, slideDurationMs) }
+    // On a question a key that moves the focus starts it again: somebody is there.
+    val moved = if (stage is PreShowStage.Question) cursor else 0
+    var elapsedMs by remember(stage, moved) { mutableStateOf(0L) }
+    var held by remember(keyOf(stage)) { mutableStateOf(false) }
+    val currentSlideMs = when (val shown = stage) {
+        is PreShowStage.Slide -> slides.getOrNull(shown.index)?.let { slideReadingTimeMs(it.text, slideDurationMs) }
+        is PreShowStage.Question -> questions.getOrNull(shown.index)?.takeIf { premiere != null }?.timeMs(shown)
+        PreShowStage.Finished -> null
     } ?: slideDurationMs
+    val timed = stage is PreShowStage.Slide || premiere != null && stage is PreShowStage.Question
     // Slides advance by themselves, at a pace that follows their length; questions never do, since
-    // the viewer is mid-thought.
-    LaunchedEffect(stage, held) {
+    // the viewer is mid-thought. A Premiere's do, so that the film also starts with nobody at the keys.
+    LaunchedEffect(stage, moved, held) {
         val current = stage
-        if (current !is PreShowStage.Slide || held) return@LaunchedEffect
+        if (!timed || held) return@LaunchedEffect
         var last = withFrameMillis { it }
         while (elapsedMs < currentSlideMs) {
             val now = withFrameMillis { it }
             elapsedMs += now - last
             last = now
         }
-        go(current.advance(slides.size, questions.size))
+        go(
+            when {
+                current is PreShowStage.Question && current.picked == null && !current.revealed ->
+                    if (questions[current.index].isReveal) current.reveal() else current.skip(questions.size)
+                else -> current.advance(slides.size, questions.size)
+            },
+        )
     }
+    val down = remember { HeldKeys() }
     LaunchedEffect(Unit) { focus.requestFocusLogged() }
 
     Box(
@@ -156,8 +223,21 @@ fun TriviaPreShow(
             .focusRequester(focus)
             .focusable()
             .onPreviewKeyEvent { event ->
+                val repeat = down.repeats(event.key, event.type == KeyEventType.KeyDown)
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val current = stage
+                val menu = choices()
+                if (menu.isNotEmpty()) {
+                    val did = when (event.key) {
+                        Key.DirectionLeft -> { cursor = (cursor - 1).coerceAtLeast(0); true }
+                        Key.DirectionRight -> { cursor = (cursor + 1).coerceAtMost(menu.lastIndex); true }
+                        // A key that is still held from the card before must neither tell the answer nor start the film.
+                        Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.ButtonA -> { if (!repeat) menu.getOrNull(cursor)?.let(::act); true }
+                        Key.DirectionUp, Key.DirectionDown, Key.P, Key.MediaPlayPause, Key.ButtonX -> { if (!repeat) held = !held; true }
+                        else -> null
+                    }
+                    if (did != null) return@onPreviewKeyEvent true
+                }
                 val optionCount = (current as? PreShowStage.Question)
                     ?.let { questions.getOrNull(it.index)?.options?.size } ?: 0
                 val unanswered = current is PreShowStage.Question && current.picked == null
@@ -175,15 +255,15 @@ fun TriviaPreShow(
                         else -> false
                     }
                     Key.P, Key.MediaPlayPause, Key.ButtonX ->
-                        { if (current is PreShowStage.Slide) held = !held; true }
+                        { if (timed) held = !held; true }
                     Key.DirectionLeft -> { go(stage.back(slides.size)); true }
                     Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.ButtonA ->
-                        { if (unanswered) go(stage.answer(cursor)) else next(); true }
+                        { if (unanswered) pick(cursor) else next(); true }
                     Key.DirectionRight -> { next(); true }
-                    Key.One, Key.NumPad1 -> { go(stage.answer(0)); true }
-                    Key.Two, Key.NumPad2 -> { go(stage.answer(1)); true }
-                    Key.Three, Key.NumPad3 -> { go(stage.answer(2)); true }
-                    Key.Four, Key.NumPad4 -> { go(stage.answer(3)); true }
+                    Key.One, Key.NumPad1 -> { pick(0); true }
+                    Key.Two, Key.NumPad2 -> { pick(1); true }
+                    Key.Three, Key.NumPad3 -> { pick(2); true }
+                    Key.Four, Key.NumPad4 -> { pick(3); true }
                     else -> false
                 }
             },
@@ -194,24 +274,50 @@ fun TriviaPreShow(
             PreShowStage.Finished -> 0
         }
         // Each slide and question gets its own picture, working through the title's fan-art.
+        val art = artwork.backdrops.takeIf { it.isNotEmpty() }?.let { it[at % it.size] }
         PremiereArt(
-            artwork.backdrops.takeIf { it.isNotEmpty() }?.let { it[at % it.size] }, dark = 0.62f, cuts = cutter, lights = { 1f },
+            art, dark = if (premiere != null) rememberPremiereDark(art) else 0.62f, cuts = cutter, lights = { 1f },
             drift = { if (stage is PreShowStage.Slide) (elapsedMs.toFloat() / currentSlideMs).coerceIn(0f, 1f) else 0.5f },
         )
         FanartCutHost(stage, keyOf(stage), cutter, Modifier.fillMaxSize()) { shown ->
             PremiereCanvas(Modifier.fillMaxSize()) {
                 val clock = rememberCardClock(Unit)
-                when (shown) {
+                if (premiere != null) {
+                    when (shown) {
+                        is PreShowStage.Slide -> slides.getOrNull(shown.index)?.let { PremiereTold(it.text, clock, heading = it.heading, figure = it.figure, unit = it.unit) }
+                        is PreShowStage.Question -> questions.getOrNull(shown.index)?.let {
+                            if (it.isReveal) PremiereReveal(it, shown.revealed, clock)
+                            else PremiereQuiz(it, shown.picked, cursor, clock, onPick = ::pick, onNext = ::next, left = true, width = 1_300, least = 50)
+                        }
+                        PreShowStage.Finished -> Unit
+                    }
+                } else when (shown) {
                     is PreShowStage.Slide -> slides.getOrNull(shown.index)?.let { PremiereFact(it.text, clock, heading = it.heading?.let(::sentence)) }
                     is PreShowStage.Question -> questions.getOrNull(shown.index)?.let {
-                        PremiereQuiz(it, shown.picked, cursor, clock, onPick = { option -> go(stage.answer(option)) }, onNext = ::next)
+                        PremiereQuiz(it, shown.picked, cursor, clock, onPick = ::pick, onNext = ::next)
                     }
                     PreShowStage.Finished -> Unit
                 }
             }
         }
         FanartCutLines(cutter)
-        PremiereCanvas(Modifier.fillMaxSize()) {
+        if (premiere != null) {
+            PremiereCanvas(Modifier.fillMaxSize()) {
+                PremiereFrame(
+                    title = title,
+                    clock = premiere.clock,
+                    held = held,
+                    // Wikipedia's licence asks for its name; the rest needs none.
+                    source = if (pack.origin == TriviaOrigin.Wikipedia) "Wikipedia, CC BY-SA 4.0" else null,
+                    notRight = if (onNotRight != null && pack.origin != TriviaOrigin.Metadata) ({ onNotRight(); finish() }) else null,
+                    skip = if (choices().isEmpty()) ({ finish() }) else null,
+                    choices = choices(),
+                    cursor = cursor,
+                    onChoice = ::act,
+                )
+                if (timed) PremiereLine({ elapsedMs.toFloat() / currentSlideMs })
+            }
+        } else PremiereCanvas(Modifier.fillMaxSize()) {
             // Where the facts came from, on every one of them; these are for the mouse, OK and Back do the same.
             Row(Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 60.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (held) FanartText(stringResource(Res.string.trivia_held), 34, FontWeight.Black, FanartInk.Light, shadow = true)
@@ -226,6 +332,38 @@ fun TriviaPreShow(
             }
             if (stage is PreShowStage.Slide) PremiereLine({ elapsedMs.toFloat() / currentSlideMs })
         }
+    }
+}
+
+/** fork:premiere-trivia - what a Premiere's trivia has besides the cards, and whom it tells. */
+class PremiereTriviaLook(
+    val clock: Boolean,
+    /** The id of a card, as it comes up. */
+    val onShown: (String) -> Unit = {},
+    /** A question with options was answered, rightly or not. Never for one that was revealed or skipped. */
+    val onAnswered: (Boolean) -> Unit = {},
+)
+
+/** How long a Premiere's question stands by itself: long enough to read what is on it. */
+private fun ShuffledQuestion.timeMs(at: PreShowStage.Question): Long = when {
+    at.revealed || at.picked != null -> slideReadingTimeMs(listOfNotNull(answer, explanation).joinToString(" "), PremiereTriviaRules.REVEALED_MS)
+    isReveal -> slideReadingTimeMs(question, PremiereTriviaRules.HIDDEN_MS)
+    else -> PremiereTriviaRules.CHOICE_MS
+}
+
+/** Which keys are down, to tell a held key's repeats from presses. A lost key-up is forgotten after a while. */
+private class HeldKeys {
+    private val since = HashMap<Key, kotlin.time.TimeSource.Monotonic.ValueTimeMark>()
+
+    fun repeats(key: Key, isDown: Boolean): Boolean {
+        val before = since.remove(key)
+        if (isDown) since[key] = kotlin.time.TimeSource.Monotonic.markNow()
+        return isDown && before != null && before.elapsedNow().inWholeMilliseconds < LOST_MS
+    }
+
+    private companion object {
+        /** Longer than Windows' longest wait before the first repeat. */
+        const val LOST_MS = 1_200L
     }
 }
 

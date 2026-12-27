@@ -44,6 +44,18 @@ Needs the new Nuvio on the PC (build.cmd), and Settings > Pre-show > Previously 
 - [ ] Characters stops the time, OK says what was last known of somebody, and Back goes on with the same memory
 - [ ] Resume a half-watched episode after a long break: the last word is "Resume", and it goes on where you stopped
 
+## Trivia made for a Premiere (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd), Settings > Discover > AI > Provider on ChatGPT plan and signed in, and Settings > Pre-show with Trivia on.
+
+- [ ] (must) Premiere of a well-known film that you have not tried yet: two facts and two questions come in the hall, true and with no spoiler, and the film starts after them
+- [ ] (must) Start the same Premiere again: other facts and questions come, and nothing is asked of ChatGPT
+- [ ] (must) Play (not Premiere) on another film: no pre-show, and "What Nuvio used" on ChatGPT's page does not go up
+- [ ] On a question with Reveal answer: Left and Right move, OK shows the answer in its place, and Start film goes to the film
+- [ ] Touch nothing through a whole Premiere: the trivia goes on by itself and the film starts once
+- [ ] Every word of the trivia can be read from the sofa, in the hall and with the hall off; the clock is there only with the hall off
+- [ ] Unplug the network before a Premiere of a film that you tried: its trivia still comes
+
 ## Pop-ups in films and series (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd), and Settings > Pre-show > Watch-along on.

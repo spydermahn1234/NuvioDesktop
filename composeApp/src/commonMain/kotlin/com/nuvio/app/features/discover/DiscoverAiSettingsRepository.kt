@@ -22,7 +22,12 @@ object DiscoverAiSettingsRepository {
     }
 
     /** fork:chatgpt-plan - somebody signed in or out. The switches stay as they are; without an account nothing is asked. */
-    fun onChatGptAccountChanged() = update { it.copy(chatGptAccount = ChatGptAccount.signedInAs()) }
+    fun onChatGptAccountChanged() {
+        val account = ChatGptAccount.signedInAs()
+        // fork:premiere-trivia - only when it is somebody else (or nobody): a token that was renewed is the same account.
+        if (account != snapshot().chatGptAccount) ChatGptPlan.onAccountChanged(com.nuvio.app.features.profiles.ProfileRepository.activeProfileId)
+        update { it.copy(chatGptAccount = account) }
+    }
 
     fun setChatGptModel(value: String) = update {
         DiscoverAiSettingsStorage.saveChatGptModel(value)

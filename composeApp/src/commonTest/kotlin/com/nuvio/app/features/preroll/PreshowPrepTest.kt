@@ -51,4 +51,22 @@ class PreshowPrepTest {
         }
         prep.cancel()
     }
+
+    @Test
+    fun aPremieresTriviaIsAskedForOnceHoweverOftenItIsWaitedFor() = runBlocking {
+        var asked = 0
+        val prep = PreshowPrep(
+            "movie", "tt1", "The Last Ferry", order, emptySet(), trailerCount = 0, findClip = { _, _ -> null }, findDetails = { null },
+            findPremiere = { asked++; delay(20); Result.success(TriviaPack(listOf(TriviaSlide("A fact.")))) },
+        )
+        assertEquals(0, asked) // Made with the page of the player, which may turn out to be no Premiere.
+        prep.begin()
+        prep.begin()
+        withTimeout(5_000) {
+            assertEquals("A fact.", prep.premiereSources.first().await()?.slides?.single()?.text)
+            assertNotNull(prep.pack.await())
+        }
+        assertEquals(1, asked)
+        prep.cancel()
+    }
 }

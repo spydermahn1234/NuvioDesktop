@@ -79,6 +79,10 @@ data class TriviaSlide(
     val category: TriviaCategory = TriviaCategory.Trivia,
     /** Replaces the category's label on the card ("LAST TIME"); null keeps the category's own. */
     val heading: String? = null,
+    /** fork:premiere-trivia - the number of the fact that is drawn large ("65"), and what it counts ("million years"); both are in [text]. */
+    val figure: String? = null,
+    val unit: String? = null,
+    val topic: String? = null,
 )
 
 @Serializable
@@ -105,10 +109,25 @@ enum class TriviaCategory {
 data class TriviaQuestion(
     val question: String,
     /** Three or four distinct options, in the order the model gave them. The UI shuffles. */
-    val options: List<String>,
-    val answerIndex: Int,
+    val options: List<String> = emptyList(),
+    val answerIndex: Int = -1,
     val explanation: String? = null,
-)
+    /**
+     * fork:premiere-trivia - a question without options: the viewer thinks of an answer and has this one revealed. The rest is
+     * what stands above the question ([figure] or [heading]) and what a Premiere chooses by.
+     */
+    val answer: String? = null,
+    val heading: String? = null,
+    val figure: String? = null,
+    val topic: String? = null,
+    /** "easy" or "hard"; null when the model did not say. */
+    val difficulty: String? = null,
+) {
+    val isReveal: Boolean get() = options.isEmpty() && !answer.isNullOrBlank()
+
+    /** There is one right answer to it, whichever kind it is. */
+    val canBeAsked: Boolean get() = isReveal || options.size >= 2 && answerIndex in options.indices
+}
 
 /**
  * Whether the model may draw on what it already knows about the film.

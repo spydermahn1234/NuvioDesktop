@@ -79,10 +79,10 @@ internal fun PremiereFact(text: String, clock: State<Long>, modifier: Modifier =
 }
 
 /** Everything over the foot of a box, and as far as you like up and to the sides. */
-private fun edge(w: Float, h: Float): Path = Path().apply { moveTo(-w, -h); lineTo(w * 2f, -h); lineTo(w * 2f, h); lineTo(-w, h); close() }
+internal fun edge(w: Float, h: Float): Path = Path().apply { moveTo(-w, -h); lineTo(w * 2f, -h); lineTo(w * 2f, h); lineTo(-w, h); close() }
 
 @Composable
-private fun CountingText(figure: PremiereRules.Figure, q: () -> Float, size: Int, modifier: Modifier) {
+internal fun CountingText(figure: PremiereRules.Figure, q: () -> Float, size: Int, modifier: Modifier) {
     val all = figure.at(1f)
     // The last digits decide the width, so that the number does not move while it counts.
     Box(modifier, contentAlignment = Alignment.CenterEnd) {
@@ -106,18 +106,20 @@ internal fun PremiereQuiz(
     modifier: Modifier = Modifier,
     left: Boolean = false,
     width: Int = 1700,
+    /** No words smaller than this. */
+    least: Int = 0,
 ) {
     val answered = rememberCardClock(picked != null, running = picked != null)
     val align = if (left) TextAlign.Start else TextAlign.Center
     val shrink = if (left) 0.72f else 1f
-    val size = (PremiereRules.answerSize(question.options.maxOf { it.length }) * shrink).toInt()
+    val size = (PremiereRules.answerSize(question.options.maxOf { it.length }) * shrink).toInt().coerceAtLeast(least)
     Column(
         modifier.fillMaxSize().padding(start = if (left) 60.dp else 0.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = if (left) Alignment.Start else Alignment.CenterHorizontally,
     ) {
         FanartText(
-            question.question, ((if (question.question.length <= 80) 76 else 60) * shrink).toInt(), FontWeight.ExtraLight, FanartInk.Light,
+            question.question, ((if (question.question.length <= 80) 76 else 60) * shrink).toInt().coerceAtLeast(least), FontWeight.ExtraLight, FanartInk.Light,
             Modifier.width(width.dp).padding(bottom = 46.dp).rises(clock, 0, dy = 50f), shadow = true, maxLines = 4, lineHeight = 1.2f, align = align,
         )
         question.options.forEachIndexed { i, option ->
@@ -149,7 +151,7 @@ internal fun PremiereQuiz(
         }
         // Its place is kept from the start, so that the answers do not move when it comes.
         FanartText(
-            if (picked == null) "" else question.explanation.orEmpty(), (44 * shrink).toInt(), FontWeight.Light, FanartInk.Light,
+            if (picked == null) "" else question.explanation.orEmpty(), (44 * shrink).toInt().coerceAtLeast(least), FontWeight.Light, FanartInk.Light,
             Modifier.width((width * 0.86f).dp).padding(top = 40.dp).then(if (question.explanation == null) Modifier else Modifier.rises(answered, 350, dy = 30f)),
             shadow = true, maxLines = 3, lineHeight = 1.3f, align = align,
         )

@@ -605,6 +605,7 @@ private fun ChatGptRows(settings: DiscoverAiSettings, isTablet: Boolean) {
     val account = settings.chatGptAccount
     LaunchedEffect(account) { if (account != null) ChatGptPlan.loadModels() }
     val waiting = signIn == ChatGptSignIn.Waiting
+    val problem by ChatGptPlan.problem.collectAsStateWithLifecycle()
     SettingsNavigationRow(
         title = when {
             waiting -> "Waiting for your browser"
@@ -613,7 +614,12 @@ private fun ChatGptRows(settings: DiscoverAiSettings, isTablet: Boolean) {
         },
         description = (signIn as? ChatGptSignIn.Failed)?.why ?: when {
             waiting -> "Finish the sign-in there, then come back. OK here stops it."
+            // fork:premiere-trivia - a Premiere says nothing on the screen when the plan refuses it; here is what helps.
+            account != null && problem == DiscoverAiError.SignInAgain -> "Signed in as $account, but ChatGPT no longer accepts it. Sign out here, then sign in again."
+            account != null && problem is DiscoverAiError.PlanNotAllowed -> "Signed in as $account. ChatGPT does not let this account use its plan here. Look at Nuvio in ChatGPT's settings."
+            account != null && problem == DiscoverAiError.PlanLimit -> "Signed in as $account. ChatGPT said that a limit was reached. The usage page below says when it starts again."
             account != null -> "Signed in as $account. Nuvio uses your plan's own allowance, and no API key."
+            problem == DiscoverAiError.SignInAgain -> "Your sign-in is over. Sign in with ChatGPT again."
             else -> "Uses your ChatGPT Plus or Pro plan in place of an API key. Your browser opens for it."
         },
         isTablet = isTablet,
@@ -638,7 +644,7 @@ private fun ChatGptRows(settings: DiscoverAiSettings, isTablet: Boolean) {
     SettingsGroupDivider(isTablet = isTablet)
     SettingsNavigationRow(
         title = "What Nuvio used",
-        description = "ChatGPT's own page, in your browser. There you can also give Nuvio a limit, and keep it away from credits.",
+        description = "Nuvio's requests count towards what your plan includes, which ChatGPT and Codex share. On ChatGPT's own page you can give Nuvio a weekly limit (5% is enough) and leave credits for apps off. Nuvio cannot see or set these.",
         isTablet = isTablet,
         onClick = { links.openUri(ChatGptRules.USAGE_PAGE) },
     )

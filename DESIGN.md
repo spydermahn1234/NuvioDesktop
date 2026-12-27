@@ -314,6 +314,9 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
   television. While a card is up the camera is nearer; for a video it is at the seat, since a video's window must not move.
 - Words on a card are at least 50 units high, facts from 54. One thing is very large: the number, the certificate or the title.
 - The official rating symbols and the era idents keep their own looks.
+- A Premiere's own trivia stands at the left, in a column of 900, so that the subject of the picture stays free: one number (330) or heading
+  (124 or 96) over light words. The film is named at the top left. What can be done is a line of words at the foot, 62 heavy in focus and 50
+  light. An answer comes in the place of the heading, and is nowhere on the page before that. The clock is only there without the hall.
 
 ## 7. Motion (`FanartMotion`)
 

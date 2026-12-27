@@ -160,6 +160,30 @@ object ChatGptPlan {
     private val _models = MutableStateFlow<List<ChatGptModel>>(emptyList())
     val models: StateFlow<List<ChatGptModel>> = _models
 
+    /** fork:premiere-trivia - what the plan last said no with, for Settings; null when it is well, or after another sign-in. */
+    private val _problem = MutableStateFlow<DiscoverAiError?>(null)
+    val problem: StateFlow<DiscoverAiError?> = _problem
+
+    internal fun note(error: DiscoverAiError?) {
+        _problem.value = error?.takeIf { it == DiscoverAiError.PlanLimit || it == DiscoverAiError.SignInAgain || it is DiscoverAiError.PlanNotAllowed }
+    }
+
+    /** fork:premiere-trivia - goes up whenever another account may be the one that pays, so that a request made ready before is not sent. */
+    @kotlin.concurrent.Volatile
+    internal var changes = 0
+        private set
+
+    /** The same for one profile's own sign-in alone: an answer that comes after a sign-out is not kept. */
+    private val signIns = MutableStateFlow<Map<Int, Int>>(emptyMap())
+
+    internal fun signInsOf(profile: Int): Int = signIns.value[profile] ?: 0
+
+    internal fun onAccountChanged(profile: Int) {
+        signIns.value = signIns.value + (profile to signInsOf(profile) + 1)
+        changes++
+        note(null)
+    }
+
     fun startSignIn() {
         if (job?.isActive == true) return
         _signIn.value = ChatGptSignIn.Waiting
@@ -192,6 +216,8 @@ object ChatGptPlan {
     }
 
     fun onProfileChanged() {
+        changes++
+        note(null)
         cancelSignIn()
         _models.value = emptyList()
     }

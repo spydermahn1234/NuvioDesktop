@@ -3,10 +3,13 @@ package com.nuvio.app.features.preroll
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.discover.ChatGptPlan
 import com.nuvio.app.features.discover.DiscoverAiClient
 import com.nuvio.app.features.discover.DiscoverAiError
 import com.nuvio.app.features.discover.DiscoverAiException
+import com.nuvio.app.features.discover.DiscoverAiProvider
 import com.nuvio.app.features.discover.DiscoverAiSettingsRepository
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -46,6 +49,54 @@ object TriviaRepository {
     private val inFlight = mutableMapOf<String, Deferred<Result<TriviaPack>>>()
     private val inFlightLock = Mutex()
 
+    /**
+     * fork:premiere-trivia - with the ChatGPT plan chosen, only a Premiere asks for trivia, and through here (PremiereTriviaMaker.kt).
+     * Everything below that would ask for a play that is no Premiere (the list of sources does, for every Play) then asks nothing.
+     */
+    internal val premiere by lazy {
+        PremiereTriviaMaker(
+            scope = scope,
+            store = PremiereTriviaStore(PremiereTriviaStorage::load, PremiereTriviaStorage::save),
+            asker = {
+                val profile = ProfileRepository.activeProfileId
+                PremiereAsker(
+                    settings = DiscoverAiSettingsRepository.snapshot(),
+                    profile = profile,
+                    language = ThemeSettingsRepository.selectedAppLanguage.value.code,
+                    changes = ChatGptPlan.changes,
+                    signIns = ChatGptPlan.signInsOf(profile),
+                )
+            },
+            restSeconds = DiscoverAiClient::rateLimitedForSeconds,
+            ask = { settings, prompt, single -> DiscoverAiClient.complete(settings, prompt, single = single) },
+            signIns = ChatGptPlan::signInsOf,
+            note = ChatGptPlan::note,
+            nowMs = System::currentTimeMillis,
+        )
+    }
+
+    /** The ChatGPT plan is what answers, or would: see [premiere]. */
+    internal fun onPlan(): Boolean = DiscoverAiSettingsRepository.snapshot().provider == DiscoverAiProvider.ChatGpt
+
+    /** One name for a film, whichever add-on it was opened from. */
+    internal fun filmId(meta: MetaDetails): String = meta.imdbId?.takeIf { it.startsWith("tt") } ?: meta.id
+
+    /** The pack for the Premiere that starts as [launch]; [type] and [metaId] as the player has them. */
+    internal suspend fun premierePackFor(launch: String, type: String, metaId: String): Result<TriviaPack> {
+        if (!DiscoverAiSettingsRepository.snapshot().triviaEnabled) return Result.failure(TriviaUnavailableException(TriviaUnavailable.NotEnabled))
+        val meta = MetaDetailsRepository.peekAny(type, metaId)
+            ?: withTimeoutOrNull(DETAILS_FETCH_TIMEOUT_MS) { runCatching { MetaDetailsRepository.fetch(type, metaId) }.getOrNull() }
+            ?: return premiere.peek(metaId)?.let { Result.success(it) }
+                ?: Result.failure(TriviaUnavailableException(TriviaUnavailable.MetadataNotFound))
+        return premiere.packFor(launch, filmId(meta), meta.toTriviaSource())
+    }
+
+    /** A pack from before Premieres had their own, asked for as any play did. */
+    internal fun kept(meta: MetaDetails, mode: TriviaMode = TriviaMode.ModelKnowledge): TriviaPack? {
+        val (key, source) = keyFor(meta, mode)
+        return if (source.isUsable) TriviaCache.get(key)?.pack?.takeUnless { it.isEmpty } else null
+    }
+
     private fun keyFor(meta: MetaDetails, mode: TriviaMode): Pair<String, TriviaSource> {
         val settings = DiscoverAiSettingsRepository.snapshot()
         val source = meta.toTriviaSource()
@@ -64,10 +115,9 @@ object TriviaRepository {
      * trivia was already fetched starts instantly.
      */
     fun peek(meta: MetaDetails, mode: TriviaMode = TriviaMode.ModelKnowledge): TriviaPack? {
+        if (onPlan()) premiere.peek(filmId(meta), meta.toTriviaSource())?.let { return it }
         if (!DiscoverAiSettingsRepository.snapshot().isTriviaReady) return null
-        val (key, source) = keyFor(meta, mode)
-        if (!source.isUsable) return null
-        return TriviaCache.get(key)?.pack?.takeUnless { it.isEmpty }
+        return kept(meta, mode)
     }
 
     /**
@@ -77,8 +127,11 @@ object TriviaRepository {
      */
     fun discard(meta: MetaDetails, origin: TriviaOrigin) {
         when (origin) {
-            TriviaOrigin.Ai -> listOf(TriviaMode.ModelKnowledge, TriviaMode.MetadataOnly)
-                .forEach { TriviaCache.remove(keyFor(meta, it).first) }
+            TriviaOrigin.Ai -> {
+                if (onPlan()) premiere.discard(filmId(meta), meta.toTriviaSource())
+                listOf(TriviaMode.ModelKnowledge, TriviaMode.MetadataOnly)
+                    .forEach { TriviaCache.remove(keyFor(meta, it).first) }
+            }
             TriviaOrigin.Wikipedia -> TriviaWikipedia.block(meta)
             TriviaOrigin.Metadata -> Unit
         }
@@ -86,7 +139,7 @@ object TriviaRepository {
 
     /** Fire-and-forget: starts generation if nothing is cached or in flight. Errors are logged only. */
     fun prefetch(meta: MetaDetails, mode: TriviaMode = TriviaMode.ModelKnowledge) {
-        if (peek(meta, mode) != null) return
+        if (onPlan() || peek(meta, mode) != null) return
         scope.launch { trivia(meta, mode) }
     }
 
@@ -99,7 +152,8 @@ object TriviaRepository {
      * at all when trivia is off, so calling it unconditionally costs a flag read.
      */
     fun prefetchFor(type: String, metaId: String, mode: TriviaMode = TriviaMode.ModelKnowledge) {
-        if (!DiscoverAiSettingsRepository.snapshot().isTriviaReady) return
+        // fork:premiere-trivia - on the plan the Premiere itself asks, once it is one: this is called for every Play too.
+        if (onPlan() || !DiscoverAiSettingsRepository.snapshot().isTriviaReady) return
         scope.launch {
             val meta = MetaDetailsRepository.peekAny(type, metaId)
                 ?: runCatching { MetaDetailsRepository.fetch(type, metaId) }.getOrNull()
@@ -149,6 +203,10 @@ object TriviaRepository {
             return Result.failure(TriviaUnavailableException(TriviaUnavailable.NotEnoughMetadata))
         }
 
+        if (onPlan()) { // fork:premiere-trivia - what is kept, never a request.
+            return peek(meta, mode)?.let { Result.success(it) } ?: Result.failure(TriviaUnavailableException(TriviaUnavailable.NotEnabled))
+        }
+
         if (!forceRefresh) {
             TriviaCache.get(key)?.pack?.takeUnless { it.isEmpty }?.let { return Result.success(it) }
         }
@@ -174,6 +232,8 @@ object TriviaRepository {
         mode: TriviaMode,
     ): Result<TriviaPack> {
         val settings = DiscoverAiSettingsRepository.snapshot()
+        // fork:premiere-trivia - the plan was chosen a moment ago: this way of asking, with its retries, is not for it.
+        if (settings.provider == DiscoverAiProvider.ChatGpt) return Result.failure(TriviaUnavailableException(TriviaUnavailable.NotEnabled))
         val languageTag = ThemeSettingsRepository.selectedAppLanguage.value.code
         log.i { "trivia ${meta.name}: requesting, mode=$mode, model=${settings.effectiveModel}" }
 

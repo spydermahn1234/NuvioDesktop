@@ -113,13 +113,10 @@ object DiscoverAiClient {
             settings.provider == DiscoverAiProvider.Groq && settings.effectiveModel.startsWith("openai/gpt-oss")
 
     /** When each account's model may be asked again after a 429 (see the gate in [complete]); touched only under [inFlight]. */
-    private val rateLimitedUntilMs = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val cooldowns = AiCooldowns(System::currentTimeMillis)
 
     /** Seconds until [settings]'s model may be asked again after a 429 (0 when it may be asked now); the background filler waits on this. */
-    fun rateLimitedForSeconds(settings: DiscoverAiSettings): Int {
-        val until = rateLimitedUntilMs.value[gateKeyOf(settings)] ?: return 0
-        return ((until - System.currentTimeMillis() + 999) / 1000).toInt().coerceAtLeast(0)
-    }
+    fun rateLimitedForSeconds(settings: DiscoverAiSettings): Int = cooldowns.leftSeconds(gateKeyOf(settings))
     private const val DEFAULT_RATE_LIMIT_WAIT_SECONDS = 60
     private const val MAX_RATE_LIMIT_WAIT_SECONDS = 3_600
 
@@ -131,6 +128,8 @@ object DiscoverAiClient {
         /** fork:film-guide - at most one model request for this call, and only while it is still wanted (see [AiSingleRequest]). ChatGPT plan only. */
         single: AiSingleRequest? = null,
     ): Result<String> {
+        // fork:premiere-trivia - meant for the plan alone: never sent with a key instead.
+        if (single != null && settings.provider != DiscoverAiProvider.ChatGpt) return Result.failure(DiscoverAiException(DiscoverAiError.NotConfigured))
         // `isConfigured`, not `isReady`: this checks that a request *can* be made, and leaves
         // "should this feature make one" to the caller. Recaps and Discover rows share the
         // credential and have separate switches.
@@ -143,8 +142,8 @@ object DiscoverAiClient {
             // every feature used to ask anyway, one request per song, each answered with another 429. Until that time, answer
             // the same way without a request. The key is the account's model, which is what the limits are counted against.
             val gateKey = gateKeyOf(settings)
-            rateLimitedUntilMs.value[gateKey]?.let { until ->
-                val left = ((until - System.currentTimeMillis() + 999) / 1000).toInt()
+            run {
+                val left = cooldowns.leftSeconds(gateKey)
                 if (left > 0 && settings.provider == DiscoverAiProvider.ChatGpt) {
                     return@withLock Result.failure(DiscoverAiException(DiscoverAiError.PlanLimit))
                 }
@@ -153,7 +152,6 @@ object DiscoverAiClient {
                         DiscoverAiException(DiscoverAiError.RateLimited(left, "Rate limited a moment ago; not asking again for ${left}s.")),
                     )
                 }
-                rateLimitedUntilMs.update { it - gateKey }
             }
             // Logged on both sides of the wait. A request that never comes back used to leave no trace
             // at all, which made "it just spun forever" indistinguishable from "nothing was ever sent".
@@ -177,13 +175,13 @@ object DiscoverAiClient {
                 .onSuccess { log.i { "reply in ${System.currentTimeMillis() - startedAt}ms, ${it.length} chars" } }
                 .onFailure { error ->
                     if ((error as? DiscoverAiException)?.error == DiscoverAiError.PlanLimit) {
-                        rateLimitedUntilMs.update { it + (gateKey to System.currentTimeMillis() + ChatGptRules.LIMIT_WAIT_SECONDS * 1000L) }
+                        cooldowns.start(gateKey, ChatGptRules.LIMIT_WAIT_SECONDS)
                         log.w { "the ChatGPT plan's limit is reached; not asking for ${ChatGptRules.LIMIT_WAIT_SECONDS}s" }
                     }
                     val limited = (error as? DiscoverAiException)?.error as? DiscoverAiError.RateLimited
                     if (limited != null) {
                         val wait = (limited.retryAfterSeconds ?: DEFAULT_RATE_LIMIT_WAIT_SECONDS).coerceIn(1, MAX_RATE_LIMIT_WAIT_SECONDS)
-                        rateLimitedUntilMs.update { it + (gateKey to System.currentTimeMillis() + wait * 1000L) }
+                        cooldowns.start(gateKey, wait)
                         log.w { "rate limited; no requests to ${settings.effectiveModel} for ${wait}s" }
                     }
                 }
@@ -288,7 +286,7 @@ object DiscoverAiClient {
                 noEffort = { noEffortModels.update { it + model } },
                 send = ::ask,
             )
-            return readChatGpt(settings, response)
+            return readChatGpt(settings, response, single)
         }
         var response = ask(token, lowEffort = model !in noEffortModels.value)
         if (response.status == 401) {
@@ -306,9 +304,10 @@ object DiscoverAiClient {
     /** Models that refused to be told how long to think, learned this session, so that the next request to one is right the first time. */
     private val noEffortModels = MutableStateFlow<Set<String>>(emptySet())
 
-    private fun readChatGpt(settings: DiscoverAiSettings, response: RawHttpResponse): String {
+    private fun readChatGpt(settings: DiscoverAiSettings, response: RawHttpResponse, single: AiSingleRequest? = null): String {
         if (response.status !in 200..299) throw ChatGptRules.failure(response.status, response.body)
         val answer = ChatGptRules.answer(response.body)
+        single?.tokens = answer.tokens
         answer.tokens?.let { used ->
             tokenCount.update { it + used }
             recordSpend(settings, used)
@@ -468,6 +467,16 @@ object DiscoverAiClient {
         val remaining = (resetMs - System.currentTimeMillis()) / 1000
         return remaining.takeIf { it in 1..86_400 }?.toInt()
     }
+}
+
+/** Until when each account's model is left alone after it said "too many". [nowMs] is the clock. */
+internal class AiCooldowns(private val nowMs: () -> Long) {
+    private val until = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    fun start(key: String, seconds: Int) = until.update { it + (key to nowMs() + seconds * 1000L) }
+
+    /** 0 when it may be asked now. */
+    fun leftSeconds(key: String): Int = until.value[key]?.let { ((it - nowMs() + 999) / 1000).toInt().coerceAtLeast(0) } ?: 0
 }
 
 /** Why a generation failed. Each needs a different thing from the user, so none of them is null. */

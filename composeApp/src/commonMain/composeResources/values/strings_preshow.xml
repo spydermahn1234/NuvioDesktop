@@ -8,6 +8,12 @@
     <string name="trivia_skip">Skip</string>
     <string name="trivia_hint_question">Up / Down to choose · Enter to answer · Esc to skip the pre-show</string>
     <string name="trivia_held">Held · Up / Down to resume</string>
+    <string name="trivia_held_short">Held</string>
+    <string name="premiere_name">Premiere</string>
+    <string name="premiere_reveal">Reveal answer</string>
+    <string name="premiere_next_question">Next question</string>
+    <string name="premiere_continue">Continue</string>
+    <string name="premiere_start_film">Start film</string>
     <string name="trivia_not_right">Not right?</string>
     <string name="trivia_origin_ai">Written by AI</string>
     <string name="trivia_origin_wikipedia">From Wikipedia</string>

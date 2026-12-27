@@ -274,3 +274,10 @@ since 2026-12-27 22:00
 saw \(PostShow\) film pack: \d+ cards, \d+ questions, [1-9] readings
 only used
 says the readings were written; how they read, only you can say
+
+check Start the same Premiere again: other facts and questions come
+since 2026-12-27 21:30
+saw \(Trivia\) premiere trivia: an answer after \d+ ms: [1-9]
+then \(Trivia\) premiere trivia: from this PC, no request
+only used
+says a second Premiere took its trivia from the PC, without a request; whether the cards were others, only you can say
