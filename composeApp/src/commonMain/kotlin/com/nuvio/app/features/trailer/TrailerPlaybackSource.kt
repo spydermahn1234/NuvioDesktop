@@ -16,6 +16,8 @@ data class TrailerPlaybackSource(
     val heightPx: Int = 0,
     /** Taller than it is wide (a Short or a phone upload); never picked over a landscape upload. */
     val portrait: Boolean = false,
+    /** fork:still-picture - as wide as it is high: on YouTube Music that is a record's cover, not a video. */
+    val square: Boolean = false,
     /**
      * False when the streams came from a client whose media URLs are cut off (HTTP 403 on the
      * open-ended range request, or nothing past about a minute) rather than the unrestricted one.

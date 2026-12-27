@@ -131,10 +131,21 @@ uniform float2 toPicture;
 uniform float2 toMask;
 uniform float bright;
 uniform float people;
+uniform float sharp;
 
 half4 main(float2 p) {
     float2 q = p - corner;
-    half4 c = picture.eval(q * toPicture);
+    float2 at = q * toPicture;
+    half4 c = picture.eval(at);
+    if (sharp > 0.0) {
+        half3 n = picture.eval(at + float2(0, -1)).rgb;
+        half3 s = picture.eval(at + float2(0, 1)).rgb;
+        half3 w = picture.eval(at + float2(-1, 0)).rgb;
+        half3 e = picture.eval(at + float2(1, 0)).rgb;
+        half3 low = min(c.rgb, min(min(n, s), min(w, e)));
+        half3 high = max(c.rgb, max(max(n, s), max(w, e)));
+        c.rgb = clamp(c.rgb + (4.0 * c.rgb - n - s - w - e) * half(sharp), low, high);
+    }
     if (people < 0.5) {
         return half4(c.rgb * half(bright), 1.0);
     }
@@ -142,6 +153,8 @@ half4 main(float2 p) {
     return half4(c.rgb * a, a);
 }
 """
+
+private const val SHARPEN = 0.3f
 
 private val filmEffect: RuntimeEffect by lazy { RuntimeEffect.makeForShader(FILM_SKSL) }
 
@@ -176,6 +189,8 @@ private data class FilmBrush(val frame: DesktopFilmFrame, val tall: Float, val b
         b.uniform("toMask", mask.width / (picture.width * s), mask.height / (picture.height * s))
         b.uniform("bright", bright)
         b.uniform("people", if (people) 1f else 0f)
+        // fork:sharper-video - an edge gets steeper, and never brighter or darker than what is beside it: no rims, no noise.
+        b.uniform("sharp", SHARPEN)
         b.makeShader().asComposeShader()
     }
 }
@@ -296,17 +311,21 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
             val rgba = ByteArray(w * h * 4)
             var checked = false
             var every = 1
+            val rate = from?.let(::rateOf) ?: FPS.toDouble()
+            log.i { "The video is drawn with ${"%.2f".format(Locale.ROOT, rate)} pictures a second" }
+            var who = FloatArray(0)
             var easy = 0
             var tries = 0
             while (scope.isActive) {
                 val start = wanted.coerceAtLeast(0L)
                 model.forget()
-                val sound = open(from, start)
+                who = FloatArray(0)
+                val sound = open(from, start, rate)
                 var n = 0
                 var spent = 0L
                 var looked = 0
                 while (scope.isActive) {
-                    val lastAt = start + n * 1_000L / FPS
+                    val lastAt = start + (n * 1_000L / rate).toLong()
                     val now = wanted
                     // Somebody jumped in the song.
                     if (now < start - 300L || now > lastAt + 1_500L) break
@@ -321,9 +340,12 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                     }
                     n++
                     // Too late to be seen: caught up with, not drawn.
-                    if (lastAt < wanted - 60L || n % every != 0) continue
+                    if (lastAt < wanted - 60L) continue
+                    // fork:sharper-video - every picture is shown. Where the card is too slow to look for people in each, the
+                    // next one goes with where they were a moment ago.
+                    val looks = who.isEmpty() || n % every == 0
                     val since = System.nanoTime()
-                    val who = model.look(rgba, w, h)
+                    if (looks) who = model.look(rgba, w, h)
                     if (!checked) {
                         checked = true
                         check(rgba, who)
@@ -331,14 +353,16 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                     val frame = DesktopFilmFrame(lastAt, rgba, who, LOOK_W, LOOK_H, w, h)
                     synchronized(frames) { frames.addLast(frame) }
                     drop()
+                    if (!looks) continue
                     spent += System.nanoTime() - since
                     if (++looked == 60) {
                         val ms = spent / 60 / 1_000_000
-                        log.i { "Who is in the video: $ms ms a frame, every ${if (every == 1) "" else "second "}frame" }
-                        // Half of all frames is still a moving picture; less than that is not.
-                        if (ms > 1_000 / FPS * every - 3) { if (every == 1) every = 2 else error("$ms ms a frame is too slow") }
-                        // The card may only have been busy with taking the song apart: every frame is tried again, twice at most.
-                        else if (every == 2 && ms <= EASY_MS) { if (++easy >= 3 && tries < 2) { every = 1; easy = 0; tries++ } } else easy = 0
+                        log.i { "Who is in the video: $ms ms a frame, every ${if (every == 1) "" else "$every. "}frame" }
+                        val room = 1_000 / rate * every - 4
+                        // Every third is still where they are; less than that is not.
+                        if (ms > room) { if (every < 3) every++ else error("$ms ms a frame is too slow") }
+                        // The card may only have been busy with taking the song apart: more of them are tried again, three times at most.
+                        else if (every > 1 && ms <= 1_000 / rate * (every - 1) - 7) { if (++easy >= 3 && tries < 3) { every--; easy = 0; tries++ } } else easy = 0
                         spent = 0L
                         looked = 0
                     }
@@ -362,19 +386,35 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
         while (frames.size > 1 && frames[1].atMs < wanted - BEHIND_MS) frames.removeFirst().close()
     }
 
-    private fun open(file: File?, startMs: Long): DataInputStream {
+    /** The video's own pictures a second: 24 shown as 30 stumble. One of 50 or 60 is shown with half of them. */
+    private fun rateOf(file: File): Double? = runCatching {
+        val p = ProcessBuilder(ffmpeg.absolutePath, "-hide_banner", "-nostdin", "-i", file.absolutePath).redirectErrorStream(true).start()
+        FilmRate.of(p.inputStream.bufferedReader().use { it.readText() })
+    }.getOrNull()
+
+    private fun open(file: File?, startMs: Long, rate: Double): DataInputStream {
         val command = buildList {
             add(ffmpeg.absolutePath)
             addAll(listOf("-hide_banner", "-nostdin", "-v", "error", "-hwaccel", "auto"))
             if (file == null) addAll(Ffmpeg.inputHeaderArgs(source.headers))
             if (startMs > 0) addAll(listOf("-ss", "%.3f".format(Locale.ROOT, startMs / 1_000.0)))
             addAll(listOf("-i", file?.absolutePath ?: source.videoUrl, "-map", "0:v:0", "-an", "-sn"))
-            addAll(listOf("-vf", "fps=$FPS,scale=$w:$h:force_original_aspect_ratio=decrease:flags=lanczos,pad=$w:$h:(ow-iw)/2:(oh-ih)/2", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"))
+            addAll(listOf("-vf", "fps=${"%.3f".format(Locale.ROOT, rate)},scale=$w:$h:force_original_aspect_ratio=decrease:flags=lanczos,pad=$w:$h:(ow-iw)/2:(oh-ih)/2", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"))
         }
         val started = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         synchronized(this) { process = started }
         return DataInputStream(started.inputStream.buffered(1 shl 20))
     }
 
-    private companion object { const val FPS = 30; const val EASY_MS = 27 }
+    private companion object { const val FPS = 30 }
+}
+
+internal object FilmRate {
+    private val SAID = Regex("Video:.*?, (\\d+(?:\\.\\d+)?) fps")
+
+    /** From what ffmpeg says of a file; null when it says nothing that can be believed. */
+    fun of(said: String): Double? = SAID.find(said)?.groupValues?.get(1)?.toDoubleOrNull()?.let { fps ->
+        val exact = when (fps) { 23.98 -> 24_000 / 1_001.0; 29.97 -> 30_000 / 1_001.0; 59.94 -> 60_000 / 1_001.0; else -> fps }
+        (if (exact > 31) exact / 2 else exact).takeIf { it in 12.0..31.0 }
+    }
 }

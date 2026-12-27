@@ -38,6 +38,15 @@ Needs the new Nuvio on the PC (build.cmd) and a free Genius key: genius.com/api-
 - [ ] Stage menu > The story, a song that samples another one: OK on the other song plays it
 - [ ] Stage menu > Pop-ups: "without a sound" and "off" do what they say
 
+## Better pictures in music videos (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd).
+
+- [ ] (must) Watch the video of "The Way You Make Me Feel" by Michael Jackson: a real video plays, not a still cover
+- [ ] (must) The words in a video: the picture moves smoothly, and it is sharper than before
+- [ ] The words still stand behind the people when they move fast
+- [ ] A new song with a 4K video (try "Hi Ren"): the words come into the video within about 20 seconds
+
 ## Prove It (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd). Page: `D:\NuvioBuild\prove.html`.

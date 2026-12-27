@@ -895,6 +895,7 @@ class InAppYouTubeExtractor internal constructor(
                 heightPx = sharpest,
                 reliable = reliable,
                 portrait = portrait,
+                square = dimensions.any { (w, h) -> com.nuvio.app.features.music.StillPicture.isSquare(w, h) },
                 // Only beside a separate original track: a manifest or progressive stream has its own audio.
                 extraAudioTracks = when {
                     it.audioUrl != null && it.audioUrl == bestAudio?.url -> otherAudioTracks

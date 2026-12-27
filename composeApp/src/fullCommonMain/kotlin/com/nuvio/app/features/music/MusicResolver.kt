@@ -170,6 +170,10 @@ object MusicResolver {
         for (id in ids) {
             val source = open(id, needsVideo = true) ?: continue
             if (source.heightPx < SHARP_HEIGHT) continue
+            if (StillPicture.isStill(source)) {
+                log.i { "\"${track.title}\": $id is one still picture, not a video" }
+                continue
+            }
             log.i { "\"${track.title}\": $id has ${source.heightPx} lines, ${coarse.videoId} only $height; playing the sharper one" }
             sharperIds[coarse.videoId] = id
             return coarse.copy(videoId = id, source = source, viaCounterpart = false)
@@ -187,14 +191,16 @@ object MusicResolver {
         if (linked != null) {
             // Until it plays: the hunt can run out of time in the middle of it.
             hunt.refused = true
-            open(linked.videoId, needsVideo = true)?.let {
-                return MusicResolution.Playable(track, MusicPlayMode.Video, linked.videoId, it, viaCounterpart = true)
-            }
-            if (paused()) {
+            val opened = open(linked.videoId, needsVideo = true)
+            if (opened != null && !StillPicture.isStill(opened)) return MusicResolution.Playable(track, MusicPlayMode.Video, linked.videoId, opened, viaCounterpart = true)
+            if (opened != null) {
+                hunt.refused = false
+                log.i { "\"${track.title}\": the linked ${linked.videoId} is one still picture, not a video; searching" }
+            } else if (paused()) {
                 log.w { "linked video ${linked.videoId} for \"${track.title}\" would not open; YouTube is refusing requests, so not searching" }
                 return null
             }
-            log.w { "linked video ${linked.videoId} for \"${track.title}\" would not open; searching" }
+            if (opened == null) log.w { "linked video ${linked.videoId} for \"${track.title}\" would not open; searching" }
         }
         val artist = (track.artists.firstOrNull() ?: album.artists.firstOrNull())?.name.orEmpty()
         val hits = try {
@@ -208,7 +214,9 @@ object MusicResolver {
         for (hit in rankMusicVideoHits(hits, track.title, artist, track.durationSeconds)) {
             if (hit.videoId == linked?.videoId) continue
             open(hit.videoId, needsVideo = true)?.let {
-                return MusicResolution.Playable(track, MusicPlayMode.Video, hit.videoId, it, viaCounterpart = false)
+                if (!StillPicture.isStill(it)) return MusicResolution.Playable(track, MusicPlayMode.Video, hit.videoId, it, viaCounterpart = false)
+                log.i { "\"${track.title}\": ${hit.videoId} is one still picture, not a video" }
+                continue
             }
             // YouTube refuses links by chance, not by connection: "Lego House" was refused under one id and served under the next.
             if (botCheckOn() || botChecked(hit.videoId)) hunt.refused = true
@@ -303,8 +311,9 @@ object MusicResolver {
             openAgeGatedVideo(videoId, ageGated)
         }
 
+    /** More than the Stage draws on purpose: YouTube gives 1440 lines several times the data of 1080, and made smaller they are clean. */
     private const val BOT_CHECK_MS = 10 * 60_000L
-    private const val MUSIC_VIDEO_SHORT_SIDE = 1080
+    private const val MUSIC_VIDEO_SHORT_SIDE = 1440
 
     /**
      * fork:loudness - a stream that came without YouTube's loudness figure (some clients leave it out) and that has not been

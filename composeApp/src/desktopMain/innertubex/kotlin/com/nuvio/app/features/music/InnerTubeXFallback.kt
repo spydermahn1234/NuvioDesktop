@@ -276,6 +276,7 @@ internal object InnerTubeXFallback : MusicStreamFallback {
             audioUrl = audioUrl,
             headers = stream.headers,
             heightPx = listOfNotNull(stream.videoWidth, stream.videoHeight).filter { it > 0 }.minOrNull() ?: 0,
+            square = StillPicture.isSquare(stream.videoWidth ?: 0, stream.videoHeight ?: 0),
         )
     }
 

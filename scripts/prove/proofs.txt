@@ -223,6 +223,13 @@ wrong \(Genius\) .*status 40[13]
 only used
 says Genius answered and bubbles came; how they look and sound, only you can say
 
+check The words in a video: the picture moves smoothly
+since 2026-12-27 16:15
+saw \(StageFilm\) The video is drawn with \d+\.\d+ pictures a second
+same \(StageFilm\) Who is in the video: \d+ ms a frame
+wrong \(StageFilm\) The Stage cannot draw this video
+only used
+
 check Watch the video of "Smooth Criminal": it is sharper than before
 since 2026-12-27 14:30
 saw \(MusicResolver\) "Smooth Criminal.*playing the sharper one
