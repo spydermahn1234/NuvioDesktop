@@ -33,6 +33,16 @@ Needs the new Nuvio on the PC (build.cmd). Page: `D:\NuvioBuild\prove.html`.
 - [ ] (must) Nothing that the page calls proved is broken in truth
 - [ ] After that, `build.cmd` still pulls and builds, and TESTING.md on GitHub has the ticks
 
+## The Director on the Stage (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd). Words must be "the show". Let the song play once from the start, so that Nuvio has read all of it.
+
+- [ ] (must) Billie Jean, on the Stage: the page changes colour when the chorus begins, not before it and not late
+- [ ] (must) A Jamiroquai song: some lines fall onto the page word by word with the kick drum, and the other lines are as before
+- [ ] (must) Let a song play to its end: after the last line the words write the picture, and it becomes the photograph
+- [ ] A Metallica song with a quiet start (One, or Fade to Black): when the band comes in, the slash cuts the words in two; in the quiet part the words fly past
+- [ ] A Ren song: on a long last word the page goes black and you see the picture through the word
+
 ## Every version of an album (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd).

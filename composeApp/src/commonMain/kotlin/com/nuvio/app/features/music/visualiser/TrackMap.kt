@@ -74,6 +74,9 @@ internal class TrackMap(
         return false
     }
 
+    /** How many [kind] hits there are in [fromMs, toMs). */
+    fun count(kind: Int, fromMs: Long, toMs: Long): Int = (maxOf(0, frameAt(fromMs)) until minOf(frames, frameAt(toMs))).count { hits(it, kind) }
+
     /** The loudest frame level in [fromMs, toMs), or null when none of it is analysed. */
     fun peakLevel(fromMs: Long, toMs: Long): Float? {
         val a = maxOf(0, (fromMs / MAP_FRAME_MS).toInt())

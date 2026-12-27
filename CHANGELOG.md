@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The Director (Dec 27)** - The words on the Stage now do more than stand there, and each song has its own show. On a kick drum words fall onto the page. At a drop the slash cuts every letter in two. A long note turns the page black, and the picture is seen through the word. In a quiet part you fly through the words. After the last line all the words of the song write the picture of the artist, and become the photograph. Most lines stay as they were. Not yet tried.
+- **The Song Map Listens (Dec 27)** - Nuvio found a chorus only by its words. It now also uses the sound of every bar, so a chorus begins where the music changes, a hook in a quiet verse is not a chorus, and it finds drops, build-ups and quiet parts. Songs with no timed lyrics have parts too. Not yet tried.
+
 - **Prove It (Dec 27)** - Nuvio now helps to test itself. While you use it, it writes in its log what really happened: the artist is in the library, the album went on where it was, the list of sources is in the right order. After a build, and whenever you start `prove.cmd`, the log is compared with the open checks in TESTING.md. What it proves is ticked with the reason, what it shows to be wrong is marked BROKEN, and a page says what is left for your eyes. The page also counts faults that no check asks about, such as lost keys and songs that failed. On the log of the last days it proved six checks. Not yet tried.
 
 - **The Album Beside Its Instrumental Version (Dec 27)** - Timbaland's page had "Shock Value (Instrumental Version)" and not "Shock Value": Nuvio took the two for one record because of the word "version". Instrumental, acoustic, live and re-recorded versions are now records of their own, and an artist's page also shows a deluxe edition beside the album. An artist already in the library needs "Read it all again" once. Not yet tried.

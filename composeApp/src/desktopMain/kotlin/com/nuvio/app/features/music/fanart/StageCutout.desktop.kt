@@ -19,6 +19,15 @@ private const val EDGE = 6
 
 internal actual fun cutoutModelReady(): Boolean = CutoutModel.ready() && CutoutModel.enoughMemory()
 
+internal actual fun lightOf(image: Image, cols: Int, rows: Int, aspect: Float): FloatArray? {
+    val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return null
+    val w = minOf(bitmap.width, (bitmap.height * aspect).roundToInt()).coerceAtLeast(1)
+    val h = minOf(bitmap.height, (bitmap.width / aspect).roundToInt()).coerceAtLeast(1)
+    val rgba = bitmap.readPixels(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), w * 4, (bitmap.width - w) / 2, (bitmap.height - h) / 2) ?: return null
+    val rgb = areaResample(rgba, w, h, cols, rows)
+    return FloatArray(cols * rows) { (rgb[it * 3] * 0.3f + rgb[it * 3 + 1] * 0.59f + rgb[it * 3 + 2] * 0.11f) / 255f }
+}
+
 internal actual fun cutOut(image: Image, key: String): StageCutout? {
     val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return null
     val sample = HeroBackdropFramer.readRgbaForFraming(bitmap) ?: return null

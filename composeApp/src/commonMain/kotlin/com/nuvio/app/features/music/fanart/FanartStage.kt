@@ -151,7 +151,7 @@ import com.nuvio.app.features.music.visualiser.LiveTrackMap
 import com.nuvio.app.features.music.visualiser.TrackMapLive
 import com.nuvio.app.features.music.visualiser.VisualiserStyle
 import com.nuvio.app.features.music.VisualiserView
-import com.nuvio.app.features.music.visualiser.songSections
+import com.nuvio.app.features.music.visualiser.songShape
 import com.nuvio.app.features.tonight.rememberTonightBright
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -174,6 +174,8 @@ internal object FanartStageMemory {
     var further by mutableIntStateOf(0)
     /** The page is pink for a chorus: the picture does not change by itself. */
     var pink by mutableStateOf(false)
+    /** fork:stage-director - how much of the dark over the picture the show takes away now, 0..1; read while drawing. */
+    var light by mutableStateOf<(() -> Float)?>(null)
 }
 
 private enum class StagePage { Stage, Menu, Queue }
@@ -382,6 +384,10 @@ internal fun FanartStage(
     // fork:lyric-show - the words as a show, where they have times.
     val showLines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines?.takeIf { settings.lyricShow && settings.lyricsOn && it.isNotEmpty() }
         ?.let { l -> remember(l) { l.takeIf(FanartShowRules::canShow) } }
+    // fork:song-shape - the parts of the song, from its words and, once it has been read, its sound.
+    val timed = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
+    val whole = map?.map?.takeIf { it.complete }
+    val shape = remember(timed, whole, state.durationMs) { songShape(whole, timed.orEmpty(), state.durationMs) }
     val showing = showLines != null && view == FanartMusicRules.View.Words
     val cutout = rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url)
     // The next picture of the gallery, while this one is looked at.
@@ -455,7 +461,7 @@ internal fun FanartStage(
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
                 // In the show somebody of this picture stands among the words, drawn apart from it: there it only fades.
                 FanartArt(picture, Modifier.fillMaxSize(), cuts = cuts.takeIf { !showing })
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - bright }.background(FanartInk.Dark))
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - bright) * (1f - if (page == StagePage.Stage && showing) FanartStageMemory.light?.invoke() ?: 0f else 0f) }.background(FanartInk.Dark))
                 FanartCutLines(cuts)
 
                 val wordsAlpha = fade(view == FanartMusicRules.View.Words, "stageWords") * stageAlpha
@@ -463,7 +469,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), showLines, state.durationMs, position, map?.map, cutout, { chrome.value }, reduced)
+                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), showLines, state.durationMs, position, map?.map, shape, cutout, picture?.takeIf { !it.blurred }?.url, { chrome.value }, reduced)
                     else StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo)
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
@@ -483,11 +489,10 @@ internal fun FanartStage(
                     }
                 }
                 if (visualAlpha > 0f) Box(Modifier.offset(360.dp, 170.dp).size(1200.dp, 680.dp).alpha(visualAlpha)) {
-                    val timed = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
                     // Its own lettering is made for a panel; here it is on a whole screen.
                     CompositionLocalProvider(LocalDensity provides Density(unit * VISUAL_SCALE, 1f)) {
                         VisualiserView(
-                            settings.visualiserStyle, map, position, state.durationMs, remember(timed, state.durationMs) { songSections(timed.orEmpty(), state.durationMs) },
+                            settings.visualiserStyle, map, position, state.durationMs, shape.parts,
                             cover, FanartInk.Accent, reduced, Modifier.fillMaxSize(), plain = LocalFanartFont.current,
                         )
                     }

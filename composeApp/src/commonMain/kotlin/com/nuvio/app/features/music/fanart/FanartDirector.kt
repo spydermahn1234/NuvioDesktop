@@ -1,0 +1,188 @@
+// FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
+package com.nuvio.app.features.music.fanart
+
+import com.nuvio.app.features.music.fanart.FanartShowRules.Kind
+import com.nuvio.app.features.music.fanart.FanartShowRules.Scene
+import com.nuvio.app.features.music.fanart.FanartShowRules.Word
+import com.nuvio.app.features.music.visualiser.SectionKind
+import com.nuvio.app.features.music.visualiser.SongShape
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.pow
+
+/*
+ * fork:stage-director - what each line of a song does in the show (Nick, Dec 27 2026; mockup: the page "Nuvio Stage show").
+ * Most lines stay the poster. Its parts, drops and long notes (SongShape) say where something larger belongs, so two songs
+ * do not look the same and one song always does. Like the show itself everything here comes from the place in the song: a
+ * seek or a pause can never leave a piece behind. Pure; FanartActs.kt draws it.
+ */
+internal object FanartDirector {
+    enum class Act {
+        /** The line as it always was. */
+        Poster,
+        /** Each word falls onto the page on a kick. */
+        Weight,
+        /** The last word is a long note: the page goes black, and the picture is seen through the word. */
+        Window,
+        /** A quiet part: the words come from far away and go past you. */
+        Fly,
+    }
+
+    /** The slash goes through everything at [atMs]. [whole]: scene [scene] had been sung, and falls apart until [endMs]. */
+    data class Cut(val atMs: Long, val endMs: Long, val scene: Int, val whole: Boolean)
+
+    /** [portrait]: the scene after the last line, when it is long enough for all the words to write the picture. */
+    class Show(val acts: List<Act>, val cuts: List<Cut>, val portrait: Int?) {
+        fun describe(): String = Act.entries.filter { it != Act.Poster }.map { a -> "${a.name.lowercase()} ${acts.count { it == a }}" }.plus("drops ${cuts.size}").joinToString(", ") + if (portrait != null) ", portrait" else ""
+    }
+
+    private const val WINDOW_LEAST_MS = 1_400L
+    private const val WINDOWS_APART_MS = 35_000L
+    private const val WEIGHT_EVERY = 4
+    private const val WEIGHT_WORDS = 8
+    private const val PORTRAIT_LEAST_MS = 7_000L
+    private const val STILL_FLY_MS = 40_000L
+
+    /** [kicks]: how many there are between two moments. */
+    fun plan(scenes: List<Scene>, shape: SongShape, kicks: (Long, Long) -> Int): Show {
+        val acts = MutableList(scenes.size) { Act.Poster }
+        val lines = scenes.indices.filter { scenes[it].kind == Kind.Line && scenes[it].words.isNotEmpty() }
+        fun chorusAt(ms: Long) = shape.parts.firstOrNull { ms >= it.startMs && ms < it.endMs }?.takeIf { it.kind == SectionKind.Chorus }
+
+        // A song with hardly any drums has no quiet part of its own: its longest later verse is one.
+        val quiet = if (!shape.still) shape.quiet else listOfNotNull(
+            shape.parts.filter { it.kind == SectionKind.Verse }.drop(1).maxByOrNull { it.endMs - it.startMs }?.let { it.startMs..minOf(it.endMs, it.startMs + STILL_FLY_MS) },
+        )
+        for (r in quiet) {
+            val inside = lines.filter { scenes[it].words.first().fromMs >= r.first - 500L && scenes[it].words.last().toMs <= r.last + 1_500L }
+            if (inside.size >= 2) inside.forEach { acts[it] = Act.Fly }
+        }
+
+        var window = -WINDOWS_APART_MS
+        for (i in lines) {
+            val s = scenes[i]
+            val w = s.words.last()
+            if (acts[i] != Act.Poster || !w.held || w.toMs - w.fromMs < WINDOW_LEAST_MS || w.text.count { it.isLetter() } !in 2..10) continue
+            // In a chorus the page is in the accent colour: only its last line may take it away.
+            if (chorusAt(w.fromMs)?.let { it.endMs > s.outMs + 900L } == true) continue
+            if (w.fromMs - window < WINDOWS_APART_MS || shape.drops.any { it in s.inMs - 500L..s.outMs + 500L }) continue
+            acts[i] = Act.Window
+            window = w.fromMs
+        }
+
+        var last = -WEIGHT_EVERY
+        for (i in lines) {
+            val s = scenes[i]
+            if (acts[i] != Act.Poster || s.words.size !in 2..WEIGHT_WORDS) continue
+            val from = s.words.first().fromMs
+            val to = s.words.last().toMs
+            val leadsUp = shape.builds.any { from < it.last && to > it.first }
+            if (!leadsUp && (i - last < WEIGHT_EVERY || chorusAt(from) != null || kicks(from, to) < 3)) continue
+            acts[i] = Act.Weight
+            last = i
+        }
+
+        val cuts = shape.drops.map { d ->
+            val i = FanartShowRules.sceneAt(scenes, d - 80L)
+            val s = scenes[i]
+            val whole = s.kind != Kind.Rest && s.words.isNotEmpty() && acts[i] in listOf(Act.Poster, Act.Weight) && s.words.none { it.toMs > d + 250L }
+            val next = scenes.getOrNull(i + 1)?.inMs ?: Long.MAX_VALUE
+            Cut(d, d + (next - d).coerceIn(CUT_LEAST_MS, CUT_MOST_MS), i, whole)
+        }
+        val end = scenes.lastIndex.takeIf { it > 0 && scenes[it].kind == Kind.Title && scenes[it].outMs - scenes[it].inMs >= PORTRAIT_LEAST_MS && lines.isNotEmpty() }
+        return Show(acts, cuts, end)
+    }
+
+    // ---- The drop. ----
+
+    private const val CUT_LEAST_MS = 420L
+    private const val CUT_MOST_MS = 1_300L
+    const val SWEEP_MS = 260L
+    const val FLASH_MS = 80L
+
+    /** How far the halves of a letter are apart along the slash, and how far they have fallen (in pages), [through] the cut. */
+    fun apart(through: Float): Float = 1f - (1f - (through * 3.4f).coerceIn(0f, 1f)).pow(3)
+    fun fallen(through: Float): Float = ((through - 0.4f) / 0.6f).coerceIn(0f, 1f).let { it * it }
+
+    /** 0..1, always the same for [n]: every piece has its own way. */
+    fun chance(n: Int): Float {
+        var x = n * 374_761_393 + 668_265_263
+        x = (x xor (x ushr 13)) * 1_274_126_177
+        return ((x xor (x ushr 16)) and 0xFFFF) / 65_535f
+    }
+
+    // ---- Weight. ----
+
+    const val FALL_MS = 140L
+    /** A word lands on the kick beside it, at most this far from where it is sung. */
+    const val KICK_REACH_MS = 180L
+
+    /** How high over its place a word is, 1 at the top, [untilMs] before it lands. */
+    fun above(untilMs: Long): Float = (untilMs / FALL_MS.toFloat()).coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) }
+
+    /** How tall it is after it has landed: it gives, and springs back. */
+    fun squash(sinceMs: Long): Float = if (sinceMs < 0L) 1.15f else (sinceMs / 1_000f).let { 1f - exp(-it * 10f) * kotlin.math.cos(it * 28f) * 0.3f }
+
+    // ---- The window. ----
+
+    const val OPEN_MS = 130L
+    private const val DIVE_MS = 700L
+
+    /** What is known of a window at one moment: [black] how much of the page is, [size] of the word, [dive] 0..1 into its letter. */
+    data class Window(val black: Float, val size: Float, val dive: Float)
+
+    fun window(w: Word, outMs: Long, atMs: Long): Window? {
+        if (atMs < w.fromMs || atMs >= outMs) return null
+        val dive = ((atMs - (outMs - DIVE_MS)) / DIVE_MS.toFloat()).coerceIn(0f, 1f)
+        return Window(((atMs - w.fromMs) / OPEN_MS.toFloat()).coerceIn(0f, 1f), 0.74f + 0.36f * smooth(FanartShowRules.sung(w, atMs)), dive)
+    }
+
+    /** How bright the picture is under a window, 0 as dark as always, 1 as it is: only once the page is black, and back slowly. */
+    fun windowLight(w: Word, outMs: Long, atMs: Long): Float = when {
+        atMs < w.fromMs + OPEN_MS -> 0f
+        atMs < outMs -> 1f
+        else -> 1f - smooth((atMs - outMs) / 500f)
+    }
+
+    /** Letters with an upright on their left: the way through a word goes into it, and it fills the page. */
+    fun wayThrough(text: String): Int? = text.indices.firstOrNull { text[it] in "bhklmnpruBDEFHIKLMNPR" }
+
+    // ---- The fly-through. ----
+
+    const val FLY_AHEAD_MS = 4_200L
+
+    /** How far away a word is, 1 while it is sung; under [NEAREST] it has gone past. */
+    fun depth(w: Word, atMs: Long): Float = if (atMs <= w.fromMs) 1f + (w.fromMs - atMs) / 1_000f * 0.95f else 1f - (atMs - w.fromMs) / 1_000f * 0.8f / ((w.toMs - w.fromMs) / 1_000f).coerceIn(0.35f, 1.6f)
+
+    const val NEAREST = 0.12f
+    fun seen(depth: Float): Float = ((4.4f - depth) / 1.6f).coerceIn(0f, 1f) * ((depth - NEAREST) / 0.3f).coerceIn(0f, 1f)
+
+    // ---- The portrait. ----
+
+    const val CELL_WIDE = 11f
+    const val CELL_HIGH = 15f
+    private const val WRITTEN = 0.56f
+
+    /** How many of [all] letters are written: one at a time first, and faster and faster. */
+    fun written(through: Float, all: Int): Float {
+        val k = ln(all / 6f + 1f)
+        return (6f * exp(k * (through / WRITTEN).coerceIn(0f, 1f)) - 6f).coerceIn(0f, all.toFloat())
+    }
+
+    /** 0: every letter is as bright as the next; 1: each has the light of the picture under it. */
+    fun shaded(through: Float): Float = smooth((through - 0.26f) / 0.24f)
+
+    /** 0 the words, 1 the photograph. */
+    fun photo(through: Float): Float = smooth((through - 0.76f) / 0.14f)
+
+    /** The light of a picture, spread so that a dark one can be seen in letters too. */
+    fun levels(light: FloatArray): FloatArray {
+        if (light.isEmpty()) return light
+        val sorted = light.sortedArray()
+        val low = sorted[sorted.size * 3 / 100]
+        val high = maxOf(low + 0.08f, sorted[(sorted.size - 1) * 985 / 1_000])
+        return FloatArray(light.size) { 0.04f + 0.96f * ((light[it] - low) / (high - low)).coerceIn(0f, 1f).pow(0.8f) }
+    }
+
+    fun smooth(x: Float): Float = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+}

@@ -32,6 +32,9 @@ internal class StageCutout(val image: ImageBitmap?, small: FloatArray, val cols:
  */
 internal expect fun cutOut(image: Image, key: String): StageCutout?
 
+/** fork:stage-director - the light of [image], its middle cut to [aspect], in [cols] x [rows] parts, 0..1. */
+internal expect fun lightOf(image: Image, cols: Int, rows: Int, aspect: Float): FloatArray?
+
 /** Whether the model is here and there is memory for it; if it is not here, it starts to come. Until then only faces are found. */
 internal expect fun cutoutModelReady(): Boolean
 
@@ -57,6 +60,10 @@ internal object StageCutouts {
             null to true
         }
     }
+
+    /** The light of the picture at [url] as a page of [aspect] shows it, [cols] x [rows], 0..1; null when it does not come. */
+    suspend fun light(context: PlatformContext, url: String, cols: Int, rows: Int, aspect: Float): FloatArray? =
+        (SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(W, H).build()) as? SuccessResult)?.image?.let { lightOf(it, cols, rows, aspect) }
 
     /** Whether it is known who is in the picture at [url]. */
     suspend fun ready(url: String): Boolean = kept.has(url)
