@@ -28,6 +28,12 @@ internal object FanartDirector {
         Fly,
         /** fork:word-acts - the line does what it says. */
         Fall, Rise, Burn, Whisper, Turn, Shake,
+        /** fork:the-band - one word at a time, as heavy as the voice is loud, and each instrument beside it. */
+        Band,
+        /** fork:two-voices - a line two singers fight over: the slash gives the page to the one who sings. */
+        Duel,
+        /** fork:it-remembers - the line the person goes back to: it has the whole page. */
+        Loved,
     }
 
     /** The slash goes through everything at [atMs]. [whole]: scene [scene] had been sung, and falls apart until [endMs]. */
@@ -48,8 +54,15 @@ internal object FanartDirector {
     /** Between two lines that do what they say there are at least this many others. */
     private const val WISH_EVERY = 4
 
-    /** [wishes]: what some of the lines (counted from the first sung one) say they do. [kicks]: how many there are between two moments. */
-    fun plan(scenes: List<Scene>, shape: SongShape, wishes: Map<Int, Act> = emptyMap(), kicks: (Long, Long) -> Int): Show {
+    private const val BAND_LINES = 2
+    private const val BAND_WORDS = 9
+    private const val BAND_WORD_MS = 170L
+
+    /**
+     * [wishes]: what some of the lines (counted from the first sung one) say they do. [bandFrom]: from when the parts of the song are
+     * known, null while they are not. [duel] and [loved]: the scenes that are those. [kicks]: how many there are between two moments.
+     */
+    fun plan(scenes: List<Scene>, shape: SongShape, wishes: Map<Int, Act> = emptyMap(), bandFrom: Long? = null, duel: Set<Int> = emptySet(), loved: Set<Int> = emptySet(), kicks: (Long, Long) -> Int): Show {
         val acts = MutableList(scenes.size) { Act.Poster }
         val lines = scenes.indices.filter { scenes[it].kind == Kind.Line && scenes[it].words.isNotEmpty() }
         fun chorusAt(ms: Long) = shape.parts.firstOrNull { ms >= it.startMs && ms < it.endMs }?.takeIf { it.kind == SectionKind.Chorus }
@@ -62,6 +75,9 @@ internal object FanartDirector {
             val inside = lines.filter { scenes[it].words.first().fromMs >= r.first - 500L && scenes[it].words.last().toMs <= r.last + 1_500L }
             if (inside.size >= 2) inside.forEach { acts[it] = Act.Fly }
         }
+
+        for (i in duel) if (acts[i] == Act.Poster) acts[i] = Act.Duel
+        for (i in loved) if (acts[i] == Act.Poster) acts[i] = Act.Loved
 
         var window = -WINDOWS_APART_MS
         for (i in lines) {
@@ -83,6 +99,15 @@ internal object FanartDirector {
             if (wish == Act.Turn && scenes[i].words.sumOf { it.text.length + 1 } > 42) return@forEachIndexed
             acts[i] = wish
             wished = i
+        }
+
+        // Each verse begins with the band: the lines after it are the page again.
+        if (bandFrom != null) for (p in shape.parts.filter { it.kind == SectionKind.Verse }) {
+            lines.filter { scenes[it].words.first().fromMs in p.startMs until p.endMs }.take(BAND_LINES).forEach { i ->
+                val s = scenes[i]
+                // A word that is there for less than a moment cannot be read alone.
+                if (acts[i] == Act.Poster && s.inMs >= bandFrom && s.words.size in 1..BAND_WORDS && (s.words.last().toMs - s.words.first().fromMs) / s.words.size >= BAND_WORD_MS) acts[i] = Act.Band
+            }
         }
 
         var last = -WEIGHT_EVERY

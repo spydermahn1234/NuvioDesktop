@@ -85,12 +85,13 @@ class FanartDirectorTest {
 
     @Test
     fun theAnswerIsReadAndKept() {
-        val acts = WordActRules.parse("Here you are: {\"acts\": [{\"line\": 2, \"act\": \"burn\"}, {\"line\": 99, \"act\": \"fall\"}, {\"line\": 4, \"act\": \"explode\"}]}", 10)
-        assertEquals(mapOf(1 to Act.Burn), acts)
+        val acts = WordActRules.parse("Here you are: {\"acts\": [{\"line\": 2, \"act\": \"burn\"}, {\"line\": 99, \"act\": \"fall\"}, {\"line\": 4, \"act\": \"explode\"}], \"second\": [3, \"4\", 77]}", 10)
+        assertEquals(SongDirections(mapOf(1 to Act.Burn), setOf(2, 3)), acts)
         assertEquals(acts, WordActRules.decode(WordActRules.encode(acts!!)))
-        assertEquals(emptyMap(), WordActRules.parse("{\"acts\": []}", 10))
+        assertEquals(SongDirections(), WordActRules.parse("{\"acts\": []}", 10))
+        assertEquals(SongDirections(), WordActRules.decode(WordActRules.encode(SongDirections())))
         assertNull(WordActRules.parse("I cannot do that", 10))
-        assertEquals(emptyMap(), WordActRules.decode(""))
+        assertEquals(SongDirections(), WordActRules.decode(""))
         assertEquals(mapOf(1 to Act.Fall), WordActRules.plain(listOf("low water", "Rain on the harbour", "rainbow")))
     }
 

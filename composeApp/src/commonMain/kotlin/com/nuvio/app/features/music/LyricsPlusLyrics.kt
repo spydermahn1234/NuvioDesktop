@@ -65,6 +65,7 @@ internal fun lyricsPlusLyricsOf(root: JsonElement?, title: String, artist: Strin
     for (raw in (obj["lyrics"] as? JsonArray).orEmpty()) {
         val line = raw as? JsonObject ?: continue
         val lineStart = line.num("time")?.toLong()
+        val singer = (line["element"] as? JsonObject)?.text("singer")?.takeIf { it.isNotBlank() } // fork:two-voices
         val pieces = (line["syllabus"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
             .filterNot { it.flag("isBackground") }
             .mapNotNull { piece ->
@@ -79,11 +80,11 @@ internal fun lyricsPlusLyricsOf(root: JsonElement?, title: String, artist: Strin
         if (words.isEmpty()) {
             // No pieces: the line is timed as a whole. Its text may carry a background vocal in brackets; keep it as given.
             val plain = line.text("text")?.trim().orEmpty()
-            if (plain.isNotEmpty() && lineStart != null) lines += LyricLine(lineStart, plain)
+            if (plain.isNotEmpty() && lineStart != null) lines += LyricLine(lineStart, plain, singer = singer)
             continue
         }
         val text = pieces.joinToString("") { it.text }.trim()
-        lines += LyricLine(minOf(lineStart ?: words.first().startMs, words.first().startMs), text, words)
+        lines += LyricLine(minOf(lineStart ?: words.first().startMs, words.first().startMs), text, words, singer)
     }
     if (lines.isEmpty()) return null
     val ordered = withRestLines(lines.sortedBy { it.timeMs })

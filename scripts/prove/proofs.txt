@@ -191,3 +191,20 @@ then \(Prove\) saw page youtube
 then \(Prove\) saw page livetv
 only used
 says each page opened; whether your library is as before, only you can see
+
+# ---- The Band, Two voices (fork:the-band, fork:two-voices). ----
+
+check Play a song with words and drums: a verse begins with one word at a time
+since 2026-12-27 12:00
+saw \(SongParts\) .* taken apart in \d+ s
+same \(StageShow\) .*band [1-9]
+wrong \(SongParts\) .*could not be taken apart|\(SongParts\) Songs cannot be taken apart on this computer
+only used
+says a song was taken apart and the show used it; how it looks, only you can see
+
+check Stage menu > Hear > all but the voice
+since 2026-12-27 12:00
+saw hearing all but the voice \(true\)
+wrong hearing .* \(false\)
+only used
+says the player took the sound without the voice; whether it is right, only you can hear

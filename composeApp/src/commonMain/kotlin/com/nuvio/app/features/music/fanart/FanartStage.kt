@@ -139,6 +139,9 @@ import com.nuvio.app.features.music.library.MusicLibrarySettings
 import com.nuvio.app.features.music.library.MusicLikedSongs
 import com.nuvio.app.features.music.lineProgress
 import com.nuvio.app.features.music.lineWords
+import com.nuvio.app.features.music.parts.Heard
+import com.nuvio.app.features.music.parts.SongParts
+import com.nuvio.app.features.music.parts.SongPartsLive
 import com.nuvio.app.features.music.playlist.PlaylistPicker
 import com.nuvio.app.features.music.playlist.toPlaylistTrack
 import com.nuvio.app.features.music.record.RecordStage
@@ -154,7 +157,9 @@ import com.nuvio.app.features.music.VisualiserView
 import com.nuvio.app.features.music.visualiser.songShape
 import com.nuvio.app.features.tonight.rememberTonightBright
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 
 /*
@@ -193,6 +198,11 @@ internal fun FanartStage(
     note: String,
     settings: MusicLibrarySettings,
     map: LiveTrackMap?,
+    /** fork:the-band - the song taken apart, as far as that is done. */
+    parts: SongParts?,
+    /** fork:it-remembers and fork:album-film */
+    memory: SongMemory,
+    film: AlbumFilm?,
     reduced: Boolean,
     items: (toQueue: () -> Unit) -> List<MusicMenuItem>,
     onClose: () -> Unit,
@@ -358,8 +368,17 @@ internal fun FanartStage(
         }
     }
 
+    val position = rememberSmoothPositionMs(state.positionMs, state.isPlaying)
+    // fork:lyric-show - the words as a show, where they have times.
+    val showLines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines?.takeIf { settings.lyricShow && settings.lyricsOn && it.isNotEmpty() }
+        ?.let { l -> remember(l) { l.takeIf(FanartShowRules::canShow) } }
+    // fork:album-film - near its end a song of an album opens the next: that one's picture is already there, under the black page.
+    val showScenes = showLines?.let { l -> stageSongTitle(state.track?.title.orEmpty()).let { t -> remember(t, l, state.durationMs) { FanartShowRules.scenes(t, l, state.durationMs) } } }
+    val endsAt = remember(showScenes, film, state.durationMs) { if (reduced) null else showScenes?.let { FilmRules.ending(it, state.durationMs, film) } }
+    val opening by remember(endsAt, film) { derivedStateOf { endsAt != null && film?.follows == true && position.value >= endsAt + 300L } }
+
     // ---- The picture. ----
-    val song = state.track?.videoId
+    val song = if (opening && view == FanartMusicRules.View.Words) player.upNext(1).firstOrNull()?.videoId ?: state.track?.videoId else state.track?.videoId
     var pinned by remember { mutableStateOf<Pair<String?, String>?>(null) }
     // More pictures may still come in; the one on the screen stays.
     val now = pinned?.takeIf { it.first == song && it.second in arts }?.second ?: StageArts.first(arts, song)
@@ -381,9 +400,6 @@ internal fun FanartStage(
     val picture = now?.let { FanartPicture(it) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
     SideEffect { FanartStageMemory.art = picture?.takeIf { !it.blurred }?.url }
     val readable = rememberTonightBright(picture, StageAreas)
-    // fork:lyric-show - the words as a show, where they have times.
-    val showLines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines?.takeIf { settings.lyricShow && settings.lyricsOn && it.isNotEmpty() }
-        ?.let { l -> remember(l) { l.takeIf(FanartShowRules::canShow) } }
     // fork:song-shape - the parts of the song, from its words and, once it has been read, its sound.
     val timed = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
     val whole = map?.map?.takeIf { it.complete }
@@ -411,7 +427,6 @@ internal fun FanartStage(
         },
         tween(600), label = "stageBright",
     )
-    val position = rememberSmoothPositionMs(state.positionMs, state.isPlaying)
 
     @Composable
     fun fade(on: Boolean, label: String, ms: Int = FanartMotion.FADE_MS): FanartAlpha = fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(ms), label = label))
@@ -471,7 +486,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, shape, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced)
+                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced)
                     else StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo)
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
@@ -503,7 +518,7 @@ internal fun FanartStage(
 
                 // ---- The title, the views and the time: the same place on every view. ----
                 // While the title itself is what fills the page, only the artist stands over it.
-                val scenes = showLines?.let { l -> stageSongTitle(state.track?.title.orEmpty()).let { t -> remember(t, l, state.durationMs) { FanartShowRules.scenes(t, l, state.durationMs) } } }
+                val scenes = showScenes
                 val large by remember(scenes, lyrics.shown, settings.lyricsOn, settings.lyricStyle) {
                     derivedStateOf {
                         if (scenes != null) scenes.getOrNull(FanartShowRules.sceneAt(scenes, position.value))?.kind == FanartShowRules.Kind.Title
@@ -803,13 +818,24 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
         (own ?: booklet?.intro)?.let { cutAtSentence(it.replace('\n', ' '), 230) }
     } ?: listOfNotNull(state.albumTitle?.let { "From $it" }, album?.year).joinToString(", ")
     val map = TrackMapLive.state.collectAsStateWithLifecycle().value?.takeIf { it.loadId == state.loadId }
+    val live = SongPartsLive.state.collectAsStateWithLifecycle().value?.takeIf { it.loadId == state.loadId && settings.songParts }
+    val memory by produceState(SongMemory.NEW, state.loadId) {
+        value = withContext(Dispatchers.Default) { track?.let { StageMemory.of(it.title, ref?.name) } ?: SongMemory.NEW }
+    }
+    val film = remember(state.loadId, state.trackIndex, state.shuffled, state.repeat, state.mode, state.record != null, state.hasNext) {
+        album?.takeIf {
+            it.browseId.startsWith("MPRE") && !state.shuffled && state.repeat != MusicRepeat.One && state.mode == MusicPlayMode.Audio && state.record == null &&
+                it.tracks.size >= 4 && it.tracks.getOrNull(state.trackIndex)?.videoId == track?.videoId
+        }?.let { a -> AlbumFilm(state.trackIndex + 1, a.tracks.size, state.trackIndex < a.tracks.lastIndex, a.tracks.map { it.videoId to it.durationSeconds }) }
+    }
+    val heardNow by SongPartsLive.heard.collectAsStateWithLifecycle()
     val catalog = remember { defaultMusicCatalog() }
     val account by MusicAccountShelves.state.collectAsStateWithLifecycle()
     val overrides by MusicLikedSongs.overrides.collectAsStateWithLifecycle()
     fun change(edit: (MusicLibrarySettings) -> MusicLibrarySettings) = MusicLibraryRepository.updateSettings(edit(MusicLibraryRepository.state.value.settings))
 
     FanartStage(
-        state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, reduced = rememberMusicReducedMotion(),
+        state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, parts = live?.parts, memory = memory, film = film, reduced = rememberMusicReducedMotion(),
         items = { toQueue ->
             buildList {
                 val song: MusicTrack = track ?: return@buildList
@@ -855,6 +881,21 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         }
                     },
                 )
+                // fork:the-band - the voice taken out, or one part alone. A song that is not apart yet is asked for when it is chosen.
+                if (state.mode != MusicPlayMode.Video) {
+                    val heard = heardNow?.takeIf { it.first == state.loadId }?.second ?: Heard.All
+                    val word = when {
+                        !settings.songParts -> "off"
+                        heard != Heard.All && live?.audible != true -> "${heard.word}, in a moment   ‹ ›"
+                        else -> "${heard.word}   ‹ ›"
+                    }
+                    add(MusicMenuItem("Hear", word, stays = true, step = { by ->
+                        if (settings.songParts) SongPartsLive.hear(state.loadId, Heard.entries[(heard.ordinal + by + Heard.entries.size) % Heard.entries.size])
+                    }) {
+                        if (settings.songParts) SongPartsLive.hear(state.loadId, Heard.All)
+                        change { it.copy(songParts = !it.songParts) }
+                    })
+                }
                 val key = lyrics.syncKey
                 if (key != null && (lyrics.shown as? LyricsUi.Ready)?.lyrics is Lyrics.Synced) {
                     val moved = (lyrics.sync as? LyricSyncState.Offset)?.offsetMs ?: 0L

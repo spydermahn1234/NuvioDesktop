@@ -34,8 +34,9 @@ data class TimedWord(val startMs: Long, val endMs: Long, val text: String)
 /**
  * One timed line of a synced lyric. A blank [text] is an instrumental gap. [words] is filled only when the source
  * timed each word (enhanced LRC, Netease YRC); it is empty for plain line timing, and the view then estimates.
+ * [singer] is who sings it, as the source names them ("v1", "v2"); null when it does not say.
  */
-data class LyricLine(val timeMs: Long, val text: String, val words: List<TimedWord> = emptyList())
+data class LyricLine(val timeMs: Long, val text: String, val words: List<TimedWord> = emptyList(), val singer: String? = null)
 
 sealed interface Lyrics {
     /**

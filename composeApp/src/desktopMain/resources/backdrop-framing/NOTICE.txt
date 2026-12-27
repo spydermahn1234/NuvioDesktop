@@ -17,3 +17,10 @@ birefnet-lite-512.onnx (cuts the artist out of the picture, for the words on the
 depth-anything-v2-small.onnx (how near each part of a picture is, for the Music Stage; not in the app, downloaded once)
   Depth Anything V2 (small), Lihe Yang et al., https://github.com/DepthAnything/Depth-Anything-V2
   Apache License 2.0. ONNX export as distributed at https://huggingface.co/onnx-community/depth-anything-v2-small
+
+Hybrid Transformer Demucs (htdemucs), downloaded when songs are first taken apart
+  Alexandre Defossez, Simon Rouard, Meta Platforms, Inc.: MIT licence. https://github.com/facebookresearch/demucs
+  As the 21 pieces of https://huggingface.co/monteslu/htdemucs-web-onnx: MIT licence.
+
+ONNX Runtime WebGPU execution provider (onnxruntime-ep-webgpu 0.6.0), downloaded with it
+  Microsoft Corporation: MIT licence. https://github.com/microsoft/onnxruntime

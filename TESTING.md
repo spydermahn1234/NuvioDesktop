@@ -33,6 +33,18 @@ Needs the new Nuvio on the PC (build.cmd). Page: `D:\NuvioBuild\prove.html`.
 - [ ] (must) Nothing that the page calls proved is broken in truth
 - [ ] After that, `build.cmd` still pulls and builds, and TESTING.md on GitHub has the ticks
 
+## The Band, Two voices, It remembers, The Album Film (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd). Words must be "the show". The first song starts two downloads (144 MB); go on when nuvio.log says "The model that takes songs apart is here", or play another song after some minutes.
+
+- [ ] (must) Play a song with words and drums: a verse begins with one word at a time that gets heavier with the voice, and a line under it that walks with the bass
+- [ ] (must) Stage menu > Hear > all but the voice: after a moment the singer is gone and the music goes on at the same place; "everything" brings the voice back
+- [ ] (must) While a song is taken apart, the picture on the Stage moves smoothly and the sound does not break
+- [ ] (must) Hi Ren, or Stan: where two voices answer one another, the slash moves to the one who sings
+- [ ] (must) Play an album from its first song: near the end of a song the last word fills with the next picture, you go through it, and the next song begins in that picture
+- [ ] A song you have played often: marks stand behind its title, and one line gets the whole page
+- [ ] The last song of an album: at its end you see the whole album as one line
+
 ## The Director on the Stage (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd). Words must be "the show". Let the song play once from the start, so that Nuvio has read all of it.

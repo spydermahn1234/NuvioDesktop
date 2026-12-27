@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -37,6 +38,14 @@ import com.nuvio.app.features.preroll.StreamLoudnessBook
 import com.nuvio.app.features.preroll.formatDb
 import com.nuvio.app.features.preroll.loudnessAfValue
 import com.nuvio.app.features.preroll.planGainDb
+import com.nuvio.app.features.music.library.MusicLibraryRepository
+import com.nuvio.app.features.music.parts.Heard
+import com.nuvio.app.features.music.parts.LiveParts
+import com.nuvio.app.features.music.parts.PartsAudio
+import com.nuvio.app.features.music.parts.PartsBook
+import com.nuvio.app.features.music.parts.SongPartsLive
+import com.nuvio.app.features.music.parts.SongSplitter
+import com.nuvio.app.features.music.parts.songPartsReady
 import com.nuvio.app.features.music.visualiser.LiveTrackMap
 import com.nuvio.app.features.music.visualiser.TrackMapBuilder
 import com.nuvio.app.features.music.visualiser.TrackMapLive
@@ -154,6 +163,7 @@ private suspend fun decodeTrack(
     meter: LoudnessMeter?,
     map: TrackMapBuilder?,
     beats: com.nuvio.app.features.music.visualiser.BeatTracker?,
+    splitter: SongSplitter?,
     progress: DecodeProgress,
     onWindow: suspend () -> Unit,
 ): Boolean {
@@ -189,6 +199,8 @@ private suspend fun decodeTrack(
                 // fork:visualiser - the beat grid's network reads the same samples (it keeps only its spectrogram).
                 beats?.add(pcm)
             }
+            // fork:the-band - and the same samples are taken apart, beside this.
+            splitter?.add(pcm)
             if (got < length - 0.5) log.i { "track decode window at ${at.toInt()}s gave ${got.toInt()}s of ${length.toInt()}s; continuing from there" }
             at += got
             progress.at = at
@@ -463,9 +475,12 @@ actual fun MusicPlayerSurface(
     // next one's level is known (measured ahead if YouTube gave no figure), with its own gain as its own audio filter. mpv
     // opens it near the end of this one and starts it the moment this one ends. Audio only: a video, an HLS stream or a
     // separate audio stream opens as before.
-    LaunchedEffect(controller, loadId, forbiddenRetries, nextSource) {
+    // fork:the-band - while one part is heard alone the player plays a file of its own, and nothing can follow behind it.
+    val heardNow by SongPartsLive.heard.collectAsState()
+    val heard = heardNow?.takeIf { it.first == loadId }?.second ?: Heard.All
+    LaunchedEffect(controller, loadId, forbiddenRetries, nextSource, heard) {
         val next = nextSource
-        val canQueue = controller.supportsQueueing && !videoVisible && sourceAudioUrl == null && "/manifest/" !in sourceUrl
+        val canQueue = heard == Heard.All && controller.supportsQueueing && !videoVisible && sourceAudioUrl == null && "/manifest/" !in sourceUrl
         if (next == null || !canQueue) {
             if (queued != null) {
                 controller.queueNext(null, emptyMap(), emptyList())
@@ -498,7 +513,9 @@ actual fun MusicPlayerSurface(
 
     // fork:loudness - measure a track that has no kept measurement while it plays, and keep the answer for its next play.
     // fork:visualiser - the same decode builds the track's visualiser map when none is kept.
-    LaunchedEffect(controller, loadId, forbiddenRetries) {
+    // fork:the-band - and takes the song apart when that has not been done, or when a part is to be heard whose sound is gone.
+    var readAgain by remember(loadId) { mutableIntStateOf(0) }
+    LaunchedEffect(controller, loadId, forbiddenRetries, readAgain) {
         val startPlan = androidx.compose.runtime.snapshotFlow { gainPlan }.filterNotNull().first()
         val key = startPlan.key
         val keptMap = key?.let { TrackMapBook.get(it) }?.takeIf { it.complete }
@@ -512,7 +529,11 @@ actual fun MusicPlayerSurface(
         }
         // Measured ahead since the plan was made (the wait ran out just before it finished): nothing left to measure.
         val needLoudness = key != null && !startPlan.measured && TrackLoudnessBook.get(key) == null
-        if (!needLoudness && keptMap != null) return@LaunchedEffect
+        val keptParts = key?.let { withContext(Dispatchers.IO) { PartsBook.get(it) } }
+        SongPartsLive.publish(LiveParts(loadId, keptParts, audible = key != null && PartsAudio.has(key)))
+        var needParts = key != null && !videoVisible && MusicLibraryRepository.state.value.settings.songParts &&
+            (keptParts == null || SongPartsLive.heardOf(loadId) != Heard.All && !PartsAudio.has(key)) && songPartsReady()
+        if (!needLoudness && keptMap != null && !needParts) return@LaunchedEffect
         var durationMs = 0L
         var waitedMs = 0L
         while (durationMs <= 0L) {
@@ -526,6 +547,8 @@ actual fun MusicPlayerSurface(
             if (snapshot.isPlaying) durationMs = snapshot.durationMs
         }
         delay(MEASURE_START_DELAY_MS)
+        // Only the first quarter of an hour is read: a longer one is a mix, and is left whole.
+        if (durationMs > MEASURE_MAX_SECONDS * 1_000) needParts = false
         // fork:visualiser - a music video whose song's album audio already has a complete map, at the same length within
         // 2 s, is the same recording: its map is reused (and kept under the video's id too) instead of reading the video.
         // A longer or shorter video (an intro, a skit) gets its own map as before.
@@ -540,7 +563,7 @@ actual fun MusicPlayerSurface(
                 TrackMapLive.publish(LiveTrackMap(loadId, borrowed, knownLufs, analysing = false))
                 log.i { "visualiser map $key: reused the album audio's ($audioKey), same length" }
                 mapNow = borrowed
-                if (!needLoudness) return@LaunchedEffect
+                if (!needLoudness && !needParts) return@LaunchedEffect
             }
         }
         val meter = if (needLoudness) LoudnessMeter(MEASURE_SAMPLE_RATE, channels = 2) else null
@@ -582,11 +605,20 @@ actual fun MusicPlayerSurface(
         }
         // The file in use, until it runs out and the read goes on from the stream.
         var spotFile: java.io.File? = downloaded
+        val splitter = if (!needParts || key == null) null else SongSplitter(key) { parts ->
+            SongPartsLive.publish(LiveParts(loadId, parts, audible = parts.complete && PartsAudio.has(key), working = !parts.complete))
+        }
+        if (splitter != null) {
+            SongPartsLive.publish(LiveParts(loadId, keptParts, working = true))
+            launch {
+                if (!splitter.run(MEASURE_SAMPLE_RATE)) SongPartsLive.state.value?.takeIf { it.loadId == loadId }?.let { SongPartsLive.publish(it.copy(working = false)) }
+            }
+        }
         val progress = DecodeProgress()
         var resumes = 0
         var read = false
         while (true) {
-            read = decodeTrack(controller, durationMs, meter, builder, beats, progress) {
+            read = decodeTrack(controller, durationMs, meter, builder, beats, splitter, progress) {
                 if (builder != null) {
                     val partial = withContext(Dispatchers.Default) { beatGrid(builder.snapshot(), final = false) }
                     TrackMapLive.publish(LiveTrackMap(loadId, partial, knownLufs, analysing = true))
@@ -618,6 +650,7 @@ actual fun MusicPlayerSurface(
             log.i { "track decode paused at ${progress.at.toInt()}s; resuming in ${wait / 1000}s (try $resumes of $DECODE_RESUMES)" }
             delay(wait)
         }
+        if (read) splitter?.end() else splitter?.cancel()
         if (builder != null) {
             if (read) {
                 val finished = withContext(Dispatchers.Default) { beatGrid(builder.finish(), final = true) }
@@ -647,6 +680,28 @@ actual fun MusicPlayerSurface(
             "loudness $key: measured ${formatDb(lufs)} LUFS; started from " +
                 "${startPlan.lufs?.let(::formatDb) ?: "the class assumption"} (YouTube said ${startPlan.youTubeLufs?.let(::formatDb) ?: "nothing"}); " +
                 "kept for its next play, the gain does not move now"
+        }
+    }
+
+    // fork:the-band - one part of the song in place of the whole: a file on this PC, as long as the song, so it goes on where it is.
+    val partsNow by SongPartsLive.state.collectAsState()
+    val audible = partsNow?.takeIf { it.loadId == loadId }?.audible == true
+    var ownSound by remember(controller, loadId, forbiddenRetries) { mutableStateOf(false) }
+    LaunchedEffect(controller, loadId, heard, audible, revealed) {
+        val key = source.loudnessKey ?: return@LaunchedEffect
+        if (!revealed || videoVisible) return@LaunchedEffect
+        val file = if (heard == Heard.All) null else withContext(Dispatchers.IO) { PartsAudio.file(key, heard) }
+        if (ownSound) { controller.runMpvCommand(arrayOf("audio-remove")); ownSound = false }
+        if (file != null) {
+            ownSound = controller.runMpvCommand(arrayOf("audio-add", file.absolutePath, "select")) >= 0
+            log.i { "load $loadId: hearing ${heard.word} ($ownSound)" }
+        } else {
+            controller.setMpvProperty("aid", "1")
+            // Known, but its sound is gone: the song is read once more, when the reading that goes on is done.
+            if (heard != Heard.All && !audible && MusicLibraryRepository.state.value.settings.songParts) {
+                TrackMapLive.state.first { it?.loadId == loadId && !it.analysing }
+                if (partsNow?.working != true && !PartsAudio.has(key)) readAgain++
+            }
         }
     }
 

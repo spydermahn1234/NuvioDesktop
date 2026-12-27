@@ -18,6 +18,8 @@ import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.LocalFanartFont
 import com.nuvio.app.features.home.fanart.fanartFontFamily
 import com.nuvio.app.features.music.LyricLine
+import com.nuvio.app.features.music.parts.PARTS_FRAME_MS
+import com.nuvio.app.features.music.parts.SongParts
 import java.io.File
 import kotlin.math.hypot
 import kotlin.test.Test
@@ -47,7 +49,7 @@ class FanartShowRenderTest {
         val scene = ImageComposeScene(1920, 1080, Density(1f)) {
             CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
                 LaunchedEffect(Unit) { held.alpha.snapTo(1f) }
-                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartShow("Last Boat Home", "", lines, 80_000, position, null, songShape(null, lines, 80_000), held, null, ShownPlace(), { 0.3f }, { 0f }, reduced = false) }
+                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartShow("Last Boat Home", "", lines, 80_000, position, null, null, songShape(null, lines, 80_000), SongMemory.NEW, null, null, held, null, ShownPlace(), { 0.3f }, { 0f }, reduced = false) }
             }
         }
         fun shot(name: String, at: Long): Bitmap {
@@ -88,6 +90,83 @@ class FanartShowRenderTest {
             held.cut = cut
             assertTrue(!page(shot("chorus_late", 27_100)), "it turned pink halfway")
             shot("rest", 40_000)
+        } finally {
+            scene.close()
+        }
+    }
+
+    /** fork:the-band - the same line with a quiet voice and with a loud one, and the bass under it. */
+    @Test
+    fun theWordIsAsHeavyAsTheVoice() {
+        val lines = listOf(LyricLine(4_000, "Hold on to me"), LyricLine(8_000, "all the way down"), LyricLine(13_000, "Counting all the lamps along the wall"))
+        val frames = 20_000 / PARTS_FRAME_MS
+        fun part(level: (Long) -> Int) = ByteArray(frames) { level(it * PARTS_FRAME_MS.toLong()).toByte() }
+        // The voice is loud in every second word.
+        val voice = part { if (it < 4_000) 0 else if (it / 600 % 2 == 0L) 60 else 220 }
+        val parts = SongParts(frames, listOf(voice, part { 150 }, part { 180 }, part { 140 }), part { ((33 + it / 500 % 4 * 3) * 4).toInt() }, complete = true)
+        val position = mutableStateOf(0L)
+        val scene = ImageComposeScene(1920, 1080, Density(1f)) {
+            CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
+                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartShow("Last Boat Home", "", lines, 20_000, position, null, parts, songShape(null, lines, 20_000), SongMemory.NEW, null, null, ShowCutout(), null, ShownPlace(), { 0.3f }, { 0f }, reduced = false) }
+            }
+        }
+        fun lightAt(name: String, at: Long): Int {
+            position.value = at
+            repeat(20) { scene.render(it * 50_000_000L).close(); Thread.sleep(5) }
+            val image = scene.render(3_000_000_000L)
+            runCatching { File(File("build/test-screenshots").apply { mkdirs() }, "fanart_band_$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            val b = Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }
+            var n = 0
+            for (y in 150 until 640 step 4) for (x in 200 until 1700 step 4) b.getColor(x, y).let { if ((it shr 16 and 0xFF) > 225 && (it shr 8 and 0xFF) > 225) n++ }
+            return n
+        }
+        try {
+            val quiet = lightAt("quiet", 5_200)
+            val loud = lightAt("loud", 5_650)
+            assertTrue(quiet > 300, "no word: $quiet")
+            assertTrue(loud > quiet * 1.5f, "the word is not heavier: $quiet and $loud")
+            lightAt("rest", 1_000)
+        } finally {
+            scene.close()
+        }
+    }
+
+    /** fork:two-voices, fork:it-remembers, fork:album-film - the pages that are no poster, one of each. */
+    @Test
+    fun theOtherPages() {
+        fun say(at: Long, text: String, who: String) = LyricLine(at, text, singer = who)
+        val lines = listOf(
+            say(4_000, "I told you once", "v1"), say(7_000, "You never did", "v2"), say(10_000, "I kept the key", "v1"), say(13_000, "I changed the lock", "v2"), say(16_000, "Whose mouth is this", "v1000"),
+            say(24_000, "Stay a while", "v1"), say(32_000, "Stay a while", "v1"), say(40_000, "Stay a while", "v1"), say(48_000, "Leave it at the door", "v1"),
+        )
+        val film = AlbumFilm(4, 10, follows = true, songs = List(10) { "x$it" to 150 + it * 20 })
+        val shown = mutableStateOf(film)
+        val ends = 55_400L
+        val position = mutableStateOf(0L)
+        val scene = ImageComposeScene(1920, 1080, Density(1f)) {
+            CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
+                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartShow("The door", "", lines, 60_000, position, null, null, songShape(null, lines, 60_000), SongMemory(41, emptyList()), shown.value, ends, ShowCutout(), null, ShownPlace(), { 0.3f }, { 0f }, reduced = false) }
+            }
+        }
+        fun shot(name: String, at: Long): Bitmap {
+            position.value = at
+            repeat(20) { scene.render(it * 50_000_000L).close(); Thread.sleep(5) }
+            val image = scene.render(3_000_000_000L)
+            runCatching { File(File("build/test-screenshots").apply { mkdirs() }, "fanart_pages_$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            return Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }
+        }
+        fun pink(b: Bitmap, x: Int, y: Int) = b.getColor(x, y).let { (it shr 16 and 0xFF) > 240 && (it shr 8 and 0xFF) in 70..95 }
+        try {
+            shot("marks", 1_500)
+            shot("first", 5_500).let { assertTrue(pink(it, 1_300, 60) && !pink(it, 1_800, 60), "the first voice has not the page") }
+            shot("second", 8_500).let { assertTrue(pink(it, 100, 60) && !pink(it, 1_300, 60), "the second voice has not the page") }
+            shot("both", 17_500)
+            assertTrue(!pink(shot("over", 23_000), 5, 1_070), "the fight does not end")
+            shot("loved", 41_800).let { assertTrue(pink(it, 20, 20) && pink(it, 1_900, 1_060), "the line has not its page") }
+            shot("door", 57_000)
+            shot("through", 59_500)
+            shown.value = film.copy(number = 10, follows = false)
+            shot("album", 58_800)
         } finally {
             scene.close()
         }

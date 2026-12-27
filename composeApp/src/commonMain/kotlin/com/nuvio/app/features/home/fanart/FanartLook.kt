@@ -30,8 +30,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.inter_black
+import nuvio.composeapp.generated.resources.inter_bold
+import nuvio.composeapp.generated.resources.inter_extrabold
 import nuvio.composeapp.generated.resources.inter_extralight
 import nuvio.composeapp.generated.resources.inter_light
+import nuvio.composeapp.generated.resources.inter_medium
+import nuvio.composeapp.generated.resources.inter_regular
 import nuvio.composeapp.generated.resources.inter_semibold
 import org.jetbrains.compose.resources.Font
 
@@ -145,6 +149,19 @@ internal fun fanartFontFamily(): FontFamily = FontFamily(
     Font(Res.font.inter_light, FontWeight.Light),
     Font(Res.font.inter_semibold, FontWeight.SemiBold),
     Font(Res.font.inter_black, FontWeight.Black),
+)
+
+/** fork:the-band - every weight there is, for the one word that is as heavy as the voice is loud. Nothing else uses it. */
+@Composable
+internal fun fanartVoiceFamily(): FontFamily = FontFamily(
+    Font(Res.font.inter_extralight, FontWeight.W200),
+    Font(Res.font.inter_light, FontWeight.W300),
+    Font(Res.font.inter_regular, FontWeight.W400),
+    Font(Res.font.inter_medium, FontWeight.W500),
+    Font(Res.font.inter_semibold, FontWeight.W600),
+    Font(Res.font.inter_bold, FontWeight.W700),
+    Font(Res.font.inter_extrabold, FontWeight.W800),
+    Font(Res.font.inter_black, FontWeight.W900),
 )
 
 /** Lifts light words off a picture; never used on a flat page. */

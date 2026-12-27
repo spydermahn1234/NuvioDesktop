@@ -106,6 +106,7 @@ internal fun parseTtml(raw: String): TtmlLyrics {
     val spans = ArrayList<TtmlSpan>()
     var inLine = false
     var lineBegin = 0L
+    var singer: String? = null
     var skipDepth = 0
 
     fun wordBreak() {
@@ -129,10 +130,10 @@ internal fun parseTtml(raw: String): TtmlLyrics {
         if (pieces.isNotEmpty()) {
             val text = pieces.joinToString("") { it.text }.trim()
             val words = mergeTimedSyllables(pieces)
-            if (words.isNotEmpty()) lines += LyricLine(minOf(lineBegin, words.first().startMs), text, words)
+            if (words.isNotEmpty()) lines += LyricLine(minOf(lineBegin, words.first().startMs), text, words, singer)
         } else {
             val text = loose.toString().trim().replace(WHITESPACE_RUN, " ")
-            if (text.isNotEmpty()) lines += LyricLine(lineBegin, text)
+            if (text.isNotEmpty()) lines += LyricLine(lineBegin, text, singer = singer)
         }
         pieces.clear()
         loose.clear()
@@ -152,7 +153,9 @@ internal fun parseTtml(raw: String): TtmlLyrics {
             "p" -> if (!closing) {
                 if (inLine) finishLine()
                 inLine = !selfClosing
-                lineBegin = ttmlAttributes(match.groupValues[3])["begin"]?.let(::parseTtmlTime) ?: 0L
+                val attributes = ttmlAttributes(match.groupValues[3])
+                lineBegin = attributes["begin"]?.let(::parseTtmlTime) ?: 0L
+                singer = attributes["ttm:agent"]?.takeIf { it.isNotBlank() } // fork:two-voices
             } else if (inLine) {
                 finishLine()
             }

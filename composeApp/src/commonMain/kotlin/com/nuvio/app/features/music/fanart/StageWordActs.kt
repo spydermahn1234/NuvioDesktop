@@ -15,20 +15,26 @@ import kotlinx.coroutines.sync.withLock
  * says which few lines are about falling, burning, whispering and so on; the answer is kept. With no AI, or until it has
  * answered, only the plainest words count. FanartDirector decides how many of them there may be.
  */
+/** What the words of a song say about its show: [acts], line (from 0) to movement, and the lines of a [second] voice. */
+internal data class SongDirections(val acts: Map<Int, Act> = emptyMap(), val second: Set<Int> = emptySet())
+
 internal object WordActRules {
     val ACTS = listOf(Act.Fall, Act.Rise, Act.Burn, Act.Whisper, Act.Turn, Act.Shake)
     private const val MOST_LINES = 140
 
     const val SYSTEM =
         "You direct how the words of a song move on a screen. You are given its lines, numbered. Pick the few lines whose words plainly say " +
-            "or picture one of the movements you may use, and leave all other lines out. Reply with one JSON object and nothing else."
+            "or picture one of the movements you may use, and leave all other lines out. " +
+            "You also say which lines belong to a second voice, if the song has one. Reply with one JSON object and nothing else."
 
     fun prompt(title: String, artist: String, lines: List<String>): String = buildString {
         append("Song: ").append(title).append("\nArtist: ").append(artist).append("\n\nMovements:\n")
         append("fall: something drops, falls, rains or sinks\nrise: something climbs, flies, floats or lifts\nburn: fire, heat, ash, something is destroyed\n")
         append("whisper: a whisper, silence, a secret, sleep\nturn: spinning, dancing round, a wheel, time going round\nshake: shaking, thunder, fear, a crash\n\n")
         append("At most ").append((lines.size / 6).coerceIn(1, 12)).append(" lines, spread over the song, and not two next to one another. Fewer is better than a weak one.\n")
-        append("Return {\"acts\": [{\"line\": 3, \"act\": \"burn\"}]}\n\nLines:\n")
+        append("\nSecond voice: only for a duet, a featured guest, or a song in which two people speak to one another; that can also be one singer who argues with himself in two voices. ")
+        append("Then give the number of every line of the second one. For any other song, and when you are not sure, give an empty list.\n")
+        append("Return {\"acts\": [{\"line\": 3, \"act\": \"burn\"}], \"second\": [5, 6]}\n\nLines:\n")
         lines.take(MOST_LINES).forEachIndexed { i, l -> append(i + 1).append(". ").append(l.replace('\n', ' ').take(160)).append('\n') }
     }
 
@@ -37,8 +43,16 @@ internal object WordActRules {
     private val ACT = Regex(""""act"\s*:\s*"([a-zA-Z]+)"""")
 
     /** Line (from 0) to movement; null when the reply has no such list at all. */
-    fun parse(reply: String, count: Int): Map<Int, Act>? {
+    fun parse(reply: String, count: Int): SongDirections? {
         if ("\"acts\"" !in reply) return null
+        val second = SECOND.find(reply)?.groupValues?.get(1).orEmpty().split(',').mapNotNull { it.trim(' ', '"', '\n', '\r', '\t').toIntOrNull()?.minus(1) }.filter { it in 0 until count }.toSet()
+        // Nearly every line is no second voice.
+        return SongDirections(moves(reply, count), second.takeIf { it.size in 1..count * 3 / 4 }.orEmpty())
+    }
+
+    private val SECOND = Regex(""""second"\s*:\s*\[([^\]]*)]""")
+
+    private fun moves(reply: String, count: Int): Map<Int, Act> {
         return PAIR.findAll(reply.substringAfter("\"acts\"")).mapNotNull { m ->
             val line = LINE.find(m.value)?.groupValues?.get(1)?.toIntOrNull()?.minus(1)?.takeIf { it in 0 until count } ?: return@mapNotNull null
             named(ACT.find(m.value)?.groupValues?.get(1))?.let { line to it }
@@ -48,9 +62,11 @@ internal object WordActRules {
     private fun named(name: String?): Act? = ACTS.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /** Never empty: a song whose words do nothing has been asked about too. */
-    fun encode(acts: Map<Int, Act>): String = if (acts.isEmpty()) "none" else acts.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.name}" }
+    fun encode(d: SongDirections): String = (if (d.acts.isEmpty()) "none" else d.acts.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.name}" }) + "/" + d.second.sorted().joinToString(",")
 
-    fun decode(kept: String): Map<Int, Act> = kept.split(',').mapNotNull { p ->
+    fun decode(kept: String): SongDirections = SongDirections(decodeActs(kept.substringBefore('/')), kept.substringAfter('/', "").split(',').mapNotNull { it.toIntOrNull() }.toSet())
+
+    private fun decodeActs(kept: String): Map<Int, Act> = kept.split(',').mapNotNull { p ->
         val line = p.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
         named(p.substringAfter(':', ""))?.let { line to it }
     }.toMap()
@@ -72,7 +88,7 @@ internal object WordActRules {
     /** The words are part of it: other words of the same song have other numbers. */
     fun key(title: String, artist: String, lines: List<String>): String {
         fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
-        return "acts1|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}"
+        return "acts2|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}"
     }
 }
 
@@ -82,10 +98,10 @@ internal object StageWordActs {
     /** Asked in this session without an answer: not again until Nuvio starts again. */
     private val failed = HashSet<String>()
 
-    fun peek(title: String, artist: String, lines: List<String>): Map<Int, Act> =
-        CreditsStorage.get(WordActRules.key(title, artist, lines))?.let(WordActRules::decode) ?: WordActRules.plain(lines)
+    fun peek(title: String, artist: String, lines: List<String>): SongDirections =
+        CreditsStorage.get(WordActRules.key(title, artist, lines))?.let(WordActRules::decode) ?: SongDirections(WordActRules.plain(lines))
 
-    suspend fun load(title: String, artist: String, lines: List<String>): Map<Int, Act> = lock.withLock {
+    suspend fun load(title: String, artist: String, lines: List<String>): SongDirections = lock.withLock {
         val key = WordActRules.key(title, artist, lines)
         val settings = DiscoverAiSettingsRepository.snapshot()
         if (lines.size < 4 || CreditsStorage.get(key) != null || key in failed || !settings.isConfigured) return@withLock peek(title, artist, lines)
@@ -93,9 +109,9 @@ internal object StageWordActs {
             .onFailure { log.w { "Nobody said how the words of $title move: $it" } }.getOrNull()?.let { WordActRules.parse(it, lines.size) }
         if (acts == null) {
             failed += key
-            return@withLock WordActRules.plain(lines)
+            return@withLock SongDirections(WordActRules.plain(lines))
         }
-        log.i { "$title: ${acts.size} lines do what they say" }
+        log.i { "$title: ${acts.acts.size} lines do what they say, ${acts.second.size} of a second voice" }
         CreditsStorage.put(key, WordActRules.encode(acts))
         acts
     }

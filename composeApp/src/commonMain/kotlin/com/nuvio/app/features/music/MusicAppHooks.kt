@@ -92,6 +92,8 @@ fun BoxScope.MusicRootHosts(
     androidx.compose.runtime.LaunchedEffect(Unit) { com.nuvio.app.features.music.booklet.FactsFiller.run() }
     // fork:history - counts each song's plays and skips for the album page's Your history lens, for the life of the app.
     androidx.compose.runtime.LaunchedEffect(Unit) { com.nuvio.app.features.music.library.SongHistory.run() }
+    // fork:it-remembers - where somebody goes back to hear a line again, for the Stage.
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.nuvio.app.features.music.fanart.StageMemory.run(MusicPlayback.player) }
     // fork:music-radio - asks "Keep this radio going?" near the end of a radio's tracks.
     androidx.compose.runtime.LaunchedEffect(Unit) { RadioKeepGoing.watch(MusicPlayback.player) }
     RadioKeepGoingDialog()

@@ -48,7 +48,7 @@ private val cacheJson = Json { ignoreUnknownKeys = true }
 /**
  * One cache entry as text. `at` comes first so the age of an entry can be read without parsing the rest. A lyric is
  * `s` (who it came from), `d` (the length it was timed to, seconds) and `l`, its lines: `[timeMs, text, [[start, end,
- * word], ...]]`, the word list left out for a line timed only as a whole.
+ * word], ...], singer]`, the last two left out for a line timed only as a whole and with nobody named.
  */
 internal fun encodeCachedLyric(atEpochMs: Long, lyrics: Lyrics.Synced?): String = buildJsonObject {
     put("at", JsonPrimitive(atEpochMs))
@@ -60,7 +60,7 @@ internal fun encodeCachedLyric(atEpochMs: Long, lyrics: Lyrics.Synced?): String 
                 add(buildJsonArray {
                     add(JsonPrimitive(line.timeMs))
                     add(JsonPrimitive(line.text))
-                    if (line.words.isNotEmpty()) {
+                    if (line.words.isNotEmpty() || line.singer != null) {
                         add(buildJsonArray {
                             for (word in line.words) {
                                 add(buildJsonArray {
@@ -70,6 +70,7 @@ internal fun encodeCachedLyric(atEpochMs: Long, lyrics: Lyrics.Synced?): String 
                                 })
                             }
                         })
+                        line.singer?.let { add(JsonPrimitive(it)) } // fork:two-voices
                     }
                 })
             }
@@ -93,7 +94,7 @@ internal fun decodeCachedLyric(raw: String): CachedLyric? {
             val word = (triple.getOrNull(2) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
             TimedWord(start, end, word)
         }.orEmpty()
-        LyricLine(time, text, words)
+        LyricLine(time, text, words, (parts.getOrNull(3) as? JsonPrimitive)?.takeIf { it.isString }?.content)
     }
     if (lines.isEmpty()) return CachedLyric(at, null)
     val duration = (obj["d"] as? JsonPrimitive)?.doubleOrNull ?: 0.0

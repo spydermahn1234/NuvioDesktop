@@ -33,7 +33,7 @@ import kotlinx.coroutines.delay
 
 /** Where the camera is: [push] into the picture (0: the picture as it is), and off to the side in units of the page. */
 internal data class StageCamera(val push: Float, val x: Float, val y: Float) {
-    fun part(share: Float) = StageCamera(push * share, x * share, y * share)
+    fun part(share: Float) = StageCamera(push * share, x * share + 0f, y * share + 0f)
 
     companion object {
         val STILL = StageCamera(0f, 0f, 0f)

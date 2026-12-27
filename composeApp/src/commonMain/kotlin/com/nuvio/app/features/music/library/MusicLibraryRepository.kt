@@ -53,6 +53,8 @@ data class MusicLibrarySettings(
     val lyricStyle: com.nuvio.app.features.music.LyricStyle = com.nuvio.app.features.music.LyricStyle.Scroll,
     /** fork:lyric-show - the fan-art Stage sets timed words as a show (FanartShow.kt), whatever [lyricStyle] says. Off gives [lyricStyle] back. */
     val lyricShow: Boolean = true,
+    /** fork:the-band - songs are taken apart on the graphics card while they play, for the show and to hear one part alone. */
+    val songParts: Boolean = true,
     /** fork:not-this-picture - artists' pictures (their URLs) that are never shown again: "Not this picture" in the Stage's menu. */
     val leftOutPictures: Set<String> = emptySet(),
     /** fork:discover - artists turned down on Discover (by [genreKey]), and those it has shown, the last ones last: they come after new ones. */
