@@ -1155,6 +1155,7 @@ fun main(args: Array<String>) {
                     }
                 }
                 window.addWindowFocusListener(windowFocusListener)
+                com.nuvio.app.core.prove.ProveDesktop.start(window) // fork:prove-it - what TESTING.md's checks can be proved by
                 window.addWindowStateListener(windowStateListener)
                 // Home trailers hold while another application is in front, not only while minimised.
                 com.nuvio.app.features.player.desktop.DesktopForegroundWatcher.start()

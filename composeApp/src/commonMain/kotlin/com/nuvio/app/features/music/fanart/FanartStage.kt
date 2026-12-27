@@ -782,6 +782,11 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
         }
         if (answered) StageArts.keep(name, value)
     }
+    // fork:prove-it - after three seconds, so that a picture on its way out does not count.
+    LaunchedEffect(FanartStageMemory.art, leftOut) {
+        delay(3_000)
+        FanartStageMemory.art?.let { StageProof.onStage(it, allArts, leftOut) }
+    }
     val arts = remember(allArts, leftOut) { allArts - leftOut }
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
     val lyrics = rememberStageLyrics(state, realVideo)

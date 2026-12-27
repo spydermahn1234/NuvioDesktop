@@ -104,6 +104,9 @@ object FanartSettingsRepository {
             )
         }.getOrDefault(FanartSettings())
         FanartInk.Accent = FanartAccentRules.color(_state.value.accent)
+        // fork:prove-it - what was kept from the last time.
+        com.nuvio.app.core.prove.Prove.saw("start", "fanart_view ${_state.value.view.name}")
+        com.nuvio.app.core.prove.Prove.saw("start", "fanart_accent ${_state.value.accent}")
     }
 
     /** Re-read after a profile switch (the store is profile-scoped). */
@@ -129,6 +132,7 @@ object FanartSettingsRepository {
         if (next == _state.value) return
         _state.value = next
         ShelfHomeStorage.putString(key, value)
+        com.nuvio.app.core.prove.Prove.saw("set", "$key $value") // fork:prove-it
     }
 }
 

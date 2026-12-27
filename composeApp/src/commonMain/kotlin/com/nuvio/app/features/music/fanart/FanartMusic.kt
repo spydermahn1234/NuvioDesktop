@@ -312,7 +312,10 @@ internal fun FanartMusic(
     val words = remember(front, year, from) {
         front.map { if (it == FanartMusicRules.Front.Year) "Your $year" else if (it == FanartMusicRules.Front.Source) "Source: ${from.short}" else it.label }
     }
-    fun source(to: MusicFrom) = MusicLibraryRepository.updateSettings(MusicLibraryRepository.state.value.settings.withFrom(to))
+    fun source(to: MusicFrom) {
+        MusicLibraryRepository.updateSettings(MusicLibraryRepository.state.value.settings.withFrom(to))
+        com.nuvio.app.core.prove.Prove.saw("set", "music_source ${to.name}") // fork:prove-it
+    }
 
     // ---- The artist whose page is open. ----
     val artistPlace = (under as? MusicPlace.Artist)

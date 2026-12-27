@@ -123,6 +123,7 @@ internal object LyricWordSync {
             val words = kept.lyrics
             if (words == null || LyricWordRules.sameWords(words, lyrics)) {
                 publish(key, LyricWordsFound(lyrics, offsetMs, words, working = false))
+                if (words != null) com.nuvio.app.core.prove.Prove.saw("words.kept", key) // fork:prove-it
                 return
             }
         }

@@ -20,8 +20,18 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
   sessions offer them first. Tag one or two per new feature, not every line; keep the tag when recording a result.
 - The Archived heading at the bottom (a single `#`, "Archived (not testing)") holds checks set aside by Nick. Nothing below it is asked; move a line back
   up to test it again.
+- **Prove It** (Dec 27): `scripts/prove` ticks a line by itself when nuvio.log proves it (`(date): proved by the log, why`), and marks
+  it BROKEN when the log shows that. Nick can still overrule one: put the box back and say why. A new feature adds its rule to `proofs.txt`.
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
+
+## Prove It (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd). Page: `D:\NuvioBuild\prove.html`.
+
+- [ ] (must) Use Nuvio for an evening, close it and start `D:\NuvioBuild\prove.cmd`: the page opens, and what it says you did is right
+- [ ] (must) Nothing that the page calls proved is broken in truth
+- [ ] After that, `build.cmd` still pulls and builds, and TESTING.md on GitHub has the ticks
 
 ## YouTube, Discover and the start (Dec 26, evening)
 

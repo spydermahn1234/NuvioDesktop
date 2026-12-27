@@ -123,6 +123,16 @@ Since Nov 16 Nick also answers on the phone (Nuvio Remote's Checks tab), which c
 / `- [~]` lines under `##` headings as his results to record. The tab finds a line by its exact words, so reword an open
 check only when it needs it.
 
+## Prove It: the log ticks the checks it can prove (Nick, Dec 27 2026)
+
+`scripts/prove/` (`Prove.java`, `proofs.txt`, `prove.cmd`, `README.md`: read that one first) marks TESTING.md from `nuvio.log`; `build.cmd` runs it
+after its pull. In the app (`fork:prove-it`): `core/prove/Prove.kt` (`Prove.saw`/`wrong`/`that`, `ProveRules`, `SongProof`),
+`desktopMain/**/core/prove/ProveDesktop.kt` (follows the splash's window, pages, songs and the library; started in `Main.kt`),
+`streams/fanart/SourcesProof.kt`, `music/fanart/StageProof.kt`, and one-line hooks in `FanartDiscover.kt`, `FanartStage.kt`, `FanartMusic.kt`,
+`FanartLook.kt`, `FanartSourcesWiring.kt`, `LyricWordSync.kt` and `MusicLibraryRepository.kt`; tests `ProveRulesTest`, `SourcesProofTest`, `StageProofTest`.
+**Every new feature adds what it can prove**: a `Prove` line where the outcome is known, and a rule in `proofs.txt` beside its checks. A rule finds its
+check by the first words, so change both together. A development tool, like the Checks tab: leave it out of anything for other people.
+
 ## DEV ONLY: Nuvio Remote's Checks tab is not for end users
 
 The Checks tab, called Forge since Nov 28 (commit 58ba30ff, Nov 16 2026: `remote-android/**/Checks.kt`, `ChecksStore.kt`, `ChecksScreen.kt`,

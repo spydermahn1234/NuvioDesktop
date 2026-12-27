@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams.fanart
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -24,6 +25,7 @@ import com.nuvio.app.features.streams.canInspectSource
 import com.nuvio.app.features.streams.homePickerSectionOf
 import com.nuvio.app.features.streams.isSelectableForPlayback
 import com.nuvio.app.features.streams.offersSeasonPackRoute
+import kotlinx.coroutines.delay
 
 /** [FanartSources] on the app's own source search. [groups]: the list as it is ranked, sorted and narrowed to an add-on. */
 @Composable
@@ -67,6 +69,12 @@ internal fun FanartStreams(
         // What somebody shared with you stays on top.
         val top = if (shared != null) 1 else 0
         FanartSourcesRules.together(if (ownOrder) found.take(top) + FanartSourcesRules.bestFirst(found.drop(top)) else found)
+    }
+    // fork:prove-it - the list is looked at when it is whole, not while add-ons are still answering.
+    LaunchedEffect(lines, uiState.isAnyLoading) {
+        if (uiState.isAnyLoading || !ownOrder || shared != null) return@LaunchedEffect
+        delay(1_000)
+        SourcesProof.look(lines, series = actions.isEpisodeView)
     }
     // The phone still gets every one.
     PublishSources(remember(found) { found.map { it.stream } }, debridEnabled, uiState.isAnyLoading, onStreamSelected, resumePositionMs, resumeProgressFraction)

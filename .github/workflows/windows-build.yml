@@ -109,6 +109,8 @@ jobs:
           --tests "com.nuvio.app.features.preroll.*"
           --tests "com.nuvio.app.features.premiere.*"
           --tests "com.nuvio.app.core.network.*"
+          --tests "com.nuvio.app.core.prove.*"
+          --tests "com.nuvio.app.features.streams.fanart.*"
           --tests "com.nuvio.app.features.remote.*"
           --tests "com.nuvio.app.features.tonight.*"
           --tests "com.nuvio.app.features.localaddons.*"

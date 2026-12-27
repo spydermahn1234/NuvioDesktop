@@ -1,0 +1,193 @@
+# Prove It: which lines of nuvio.log prove which check of TESTING.md. Read by Prove.java; the words are explained in README.md.
+#
+#   check       the check's first words, without "(must) ": exactly as in TESTING.md, enough of them to be the only one
+#   since       when the feature reached Nick's PC (local time): older lines say nothing about it
+#   saw         a regular expression a line must fit; "5x ..." means five times in one run of Nuvio
+#   same, then, next-start, later-day    the step after it: in the same run / any time later / in the next run / on a later day
+#   without     none of these between the steps
+#   kept        a setting that was set, and was the same after the next start
+#   file        a file in Nuvio's data folder, and the least number of bytes
+#   wrong       a line that means it is broken
+#   only used   the log can say that it was used, not that it looked right: the box stays open
+#   says        the reason that is written beside the check
+#
+# Prove an outcome, never a key press. When in doubt: "only used".
+
+# ---- What the log could say already. ----
+
+check Play a song with words and leave it for a few minutes: the file
+since 2026-12-24 09:00
+file models/birefnet-lite-512.onnx 190000000
+says the file is there, whole
+
+check Settings > Voice control: download Standard; Settings > Music > Time the words on this PC: on.
+since 2026-12-24 17:00
+saw \(LyricWords\) timing the words with
+same \(LyricWords\) .* [1-9]\d* of \d+ lines timed by word
+says songs were timed word by word
+
+check Settings > Discover > AI > Provider > ChatGPT plan > Sign in with ChatGPT
+since 2026-12-25 12:00
+saw \(ChatGptPlan\) signed in
+only used
+says you signed in; whether the row names your account, only you can see
+
+check With ChatGPT plan chosen, a season's recap
+since 2026-12-25 12:00
+saw \(ChatGptPlan\) signed in
+then \(Recap\) recap .* requesting|\(Recap\) recap .*: sending
+same \(Recap\) recap .* episodes in, \d+ chars out
+says a recap was written after the sign-in
+
+check Restart Nuvio: you are still signed in, and an answer still comes the next day
+since 2026-12-25 12:00
+saw \(ChatGptPlan\) signed in
+later-day \(DiscoverAi\) request -> gpt-5\S*-luna
+same \(DiscoverAi\) reply in
+without \(ChatGptPlan\) signed in
+says an answer came on a later day, without another sign-in
+
+check Start Nuvio twice after the build: "Preparing Nuvio" may show the first time only
+since 2026-12-26 19:30
+saw \(ClassArchive\) training loaded
+next-start \(LaunchOverlay\) up (1\d{3}|2[0-3]\d\d)ms
+next-start \(LaunchOverlay\) up (1\d{3}|2[0-3]\d\d)ms
+without \(ClassArchive\) training loaded
+says after the one preparation, two starts in a row were quicker than the 2.4 seconds of before
+
+check Type a key once in Keys: AIOMetadata and AIOStreams restart by themselves
+since 2026-12-23 22:00
+saw \(KeyRoute\) .* on Settings/Keys
+same \(LocalAddons\) AIOMetadata stopped
+same \(LocalAddons\) AIOMetadata ready in
+says on the Keys page the add-ons stopped, started again and were ready, while Nuvio stayed open
+
+check Set Sleep check to 2 episodes in Settings, Playback.
+since 2026-12-23 23:00
+saw sleep check: [2-4] episodes without a key, asking
+says it asked in place of the next episode
+
+check Do not answer: after two minutes the lights go off
+since 2026-12-23 23:00
+saw sleep check: no answer, back to
+only used
+says nobody answered and it went back to your place; the lights and the black screen are for your eyes
+
+check Carry on starts the next episode
+since 2026-12-23 23:00
+saw sleep check: answer 0
+same \(BingeAdvance\) desktop attach firing
+says you chose Carry on and the next episode was opened
+
+check Back to S.. E.. starts that episode at the place of your last key
+since 2026-12-23 23:00
+saw sleep check: answer 1
+same \(BingeAdvance\) desktop attach firing
+only used
+says the episode was opened again; whether it is the right place, only you can see
+
+# ---- What Nuvio writes down for this (the lines with "(Prove)"). ----
+
+check Music > Discover > Portishead, then Missy Elliott: OK adds them
+since 2026-12-27 10:00
+saw \(Prove\) saw library.added Portishead
+says Portishead was added to the library
+
+check Music > Find > chappell roan: she is the first result as an artist
+since 2026-12-27 10:00
+saw \(Prove\) saw library.added Chappell Roan
+only used
+says she was added; whether she was the first result, only you can see
+
+check Discover, Right ten times quickly: artists keep coming
+since 2026-12-27 10:00
+saw 10x \(Prove\) saw discover.next
+only used
+says ten artists or more came in one run
+
+check Play five songs from YouTube Music, one after another
+since 2026-12-27 10:00
+saw 5x \(Prove\) saw song whole from=youtube opened=([0-4]?\d{1,3})ms
+wrong \(Prove\) saw song never-started from=youtube
+says five songs each started in under 5 seconds and were heard to the end
+
+check Discover: OK, and the slash goes over the page and "In your library" is there
+since 2026-12-27 10:00
+saw \(Prove\) saw discover.next
+same \(Prove\) saw library.added
+only used
+says an artist was added; the slash is for your eyes
+
+check Play an album, open Discover, let a song play, then Back
+since 2026-12-27 10:00
+saw \(Prove\) saw discover.back
+wrong \(Prove\) wrong discover.back
+says the album went on where it was
+
+check Discover: hold OK > Not for me, and that artist does not come again
+since 2026-12-27 10:00
+saw \(Prove\) saw discover.notforme
+then 20x \(Prove\) saw discover.next
+wrong \(Prove\) wrong discover.next
+says twenty others came after it, and never that artist
+
+check V or the Menu key goes through List, Strip, Grid and Billboard, and the choice is kept after a restart
+since 2026-12-27 10:00
+saw \(Prove\) saw set fanart_view Strip
+then \(Prove\) saw set fanart_view Grid
+then \(Prove\) saw set fanart_view Billboard
+kept fanart_view
+says each view was chosen, and the last one was still there after a restart
+
+check Music has the word Source (with your add-on's link set). OK goes through Both, YouTube Music and Add-on
+since 2026-12-27 10:00
+saw \(Prove\) saw set music_source YouTube
+then \(Prove\) saw set music_source Addon
+kept music_source
+says each source was chosen, and the last one was still there after a restart
+
+check Settings > Home screen > Look > Accent colour > Blue
+since 2026-12-27 10:00
+saw \(Prove\) saw set fanart_accent
+only used
+says you changed the colour; the slashes are for your eyes
+
+check Play the same song again: it says "timed by word" at once
+since 2026-12-27 10:00
+saw \(LyricWords\) .* lines timed by word
+then \(Prove\) saw words.kept
+says a song that was timed before had its words at once
+
+check A series > Sources: the 4K files stand over the 1080p and 720p ones
+since 2026-12-27 10:00
+saw \(Prove\) saw sources.order \d+ lines, a series, qualities .*4K.*1080p
+same \(Prove\) saw sources.best \d+ lines, a series
+wrong \(Prove\) wrong sources.(order|best) \d+ lines, a series
+says in a real list the qualities stood in order, and the best match was a 4K file
+
+check Open the sources of a film: "Best match" stands over the first line, and no two lines are the same
+since 2026-12-27 10:00
+saw 2x \(Prove\) saw sources.once \d+ lines, a film
+wrong \(Prove\) wrong sources.once \d+ lines, a film
+says in two real lists no two lines were the same
+
+check On the Stage, with the picture you do not want, hold OK > Not this picture
+since 2026-12-27 10:00
+saw \(Prove\) saw stage.leftout
+wrong \(Prove\) wrong stage.leftout
+says after a restart three other pictures of the artist came, and not the one you left out
+
+check Start Nuvio after the second repair (Dec 26): the splash fills the screen from the first moment
+since 2026-12-27 10:00
+saw \(Prove\) saw splash.window start
+only used
+says the size of the window is in the log now, for the next repair
+
+check After the Kotlin update: Home, Music, YouTube and Live TV open, a film plays
+since 2026-12-27 10:00
+saw \(Prove\) saw page (films|series|continue|Nuvio)
+then \(Prove\) saw page music
+then \(Prove\) saw page youtube
+then \(Prove\) saw page livetv
+only used
+says each page opened; whether your library is as before, only you can see

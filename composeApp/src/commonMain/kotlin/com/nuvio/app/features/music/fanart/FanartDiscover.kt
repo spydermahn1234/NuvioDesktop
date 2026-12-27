@@ -225,6 +225,7 @@ internal class DiscoverDeck {
         if (to !in l.finds.indices) return false
         l.find?.let(::saw)
         l.at = to
+        l.find?.let { com.nuvio.app.core.prove.Prove.that(it.key !in MusicLibraryRepository.state.value.settings.notForMe, "discover.next", it.name) } // fork:prove-it
         return true
     }
 
@@ -266,6 +267,7 @@ internal class DiscoverDeck {
     fun notForMe(find: DiscoverFind) {
         val s = MusicLibraryRepository.state.value.settings
         MusicLibraryRepository.updateSettings(s.copy(notForMe = s.notForMe + find.key))
+        com.nuvio.app.core.prove.Prove.saw("discover.notforme", find.name) // fork:prove-it
         drop(find)
     }
 
@@ -349,7 +351,10 @@ internal class DiscoverSound(private val player: MusicPlayer) {
         val waiting = pending != null && s.album === held?.state?.album
         val back = held
         if (!ours() && !waiting) repeat?.let(player::setRepeat)
-        else if (back != null) player.giveBack(back)
+        else if (back != null) {
+            player.giveBack(back)
+            back.state.let { was -> was.track?.let { com.nuvio.app.core.prove.Prove.goesOn(it.videoId, was.positionMs, was.playWhenReady) } } // fork:prove-it
+        }
         else {
             player.stop()
             repeat?.let(player::setRepeat)

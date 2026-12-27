@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Prove It (Dec 27)** - Nuvio now helps to test itself. While you use it, it writes in its log what really happened: the artist is in the library, the album went on where it was, the list of sources is in the right order. After a build, and whenever you start `prove.cmd`, the log is compared with the open checks in TESTING.md. What it proves is ticked with the reason, what it shows to be wrong is marked BROKEN, and a page says what is left for your eyes. The page also counts faults that no check asks about, such as lost keys and songs that failed. On the log of the last days it proved six checks. Not yet tried.
+
 - **Artists Can Be Added Again (Dec 26)** - Portishead and Missy Elliott could not be added from Discover: OK did nothing and nothing was said. YouTube had refused Nuvio's searches after too many at once, and Nuvio then stopped asking for artist pages too, although those are still answered. Searches and pages now pause apart. Discover finds an artist you have played, or saw on another artist's page, without a search, and sends at most one search for anybody else, where it sent up to a dozen. While YouTube wants a pause the page says so, and OK is kept: the artist is added when it answers. Not yet tried.
 
 - **Artists Are Found While YouTube Refuses Searches (Dec 26)** - YouTube still answers what its own search box suggests while you type, and that names the artist, their best songs and the albums. Discover, adding an artist and Find use it, so Portishead, Missy Elliott and Chappell Roan can be added during a refusal, and in Find the artist stands above the add-on's albums. Not yet tried.

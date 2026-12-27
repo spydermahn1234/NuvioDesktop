@@ -241,6 +241,7 @@ object MusicLibraryRepository {
             ?.let { if (it.barStyleChosen) it else it.copy(barStyle = com.nuvio.app.features.music.MusicBarStyle.Dock) }
             ?: MusicLibrarySettings()
         _state.value = MusicLibraryState(artists = sorted(artists.map { it.withSaneDates() }), settings = settings)
+        com.nuvio.app.core.prove.Prove.saw("start", "music_source ${settings.from.name}") // fork:prove-it
     }
 
     // The key is built once per artist, not once per comparison: a refresh sorts the whole library on every write.
