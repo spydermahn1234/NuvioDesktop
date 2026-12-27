@@ -19,7 +19,17 @@ sealed interface MusicResolution {
          * picture. [source] is audio only; the surface stays parked.
          */
         val lyricVideo: Boolean = false,
-    ) : MusicResolution
+        /** fork:video-bot-check - with [lyricVideo]: there may well be a video, but YouTube would not open it. */
+        val videoRefused: Boolean = false,
+    ) : MusicResolution {
+        /** Why the words are the picture, for the Stage; null when the video plays. */
+        val lyricVideoNotice: String?
+            get() = when {
+                !lyricVideo -> null
+                videoRefused -> "YouTube refused the video"
+                else -> "No official video, showing lyrics"
+            }
+    }
 
     /** Video mode, and neither a linked nor a searched video was good enough. */
     data class NoVideo(val track: MusicTrack) : MusicResolution

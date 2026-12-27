@@ -376,7 +376,7 @@ class MusicPlayer(
                             isLoading = true,
                             lyricVideo = result.playable.lyricVideo,
                             videoCutPlaying = false,
-                            notice = if (result.playable.lyricVideo) "No official video, showing lyrics" else null,
+                            notice = result.playable.lyricVideoNotice,
                         )
                     }
                     prefetchNext(q)

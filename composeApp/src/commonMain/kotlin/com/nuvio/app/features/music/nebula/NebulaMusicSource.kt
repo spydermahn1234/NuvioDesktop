@@ -562,6 +562,7 @@ internal object NebulaMusicSource {
         // Video mode: the addon has the album's audio only, so the song's YouTube video plays (with its own sound: a
         // video is often another cut than the album track, so the lossless audio would not line up with it). Only
         // when YouTube has no video does the addon's audio play, with the lyric view as the picture.
+        var videoRefused = false
         if (mode == MusicPlayMode.Video) {
             youTubeTracks[track.videoId]?.let { (original, originalAlbum) ->
                 val video = try {
@@ -572,6 +573,7 @@ internal object NebulaMusicSource {
                     null
                 }
                 if (video is MusicResolution.Playable && !video.lyricVideo) return video.copy(track = track)
+                videoRefused = (video as? MusicResolution.Playable)?.videoRefused == true
             }
         }
         val ref = nebulaTrackRef(track.videoId) ?: return MusicResolution.Failed(track, "That isn't a music addon track")
@@ -633,6 +635,7 @@ internal object NebulaMusicSource {
                 viaCounterpart = false,
                 // The addon gives audio only: in video mode (no YouTube video found) the lyric view is the picture.
                 lyricVideo = mode == MusicPlayMode.Video,
+                videoRefused = videoRefused,
             )
         } catch (e: CancellationException) {
             if ((streamStatus as? NebulaStreamStatus.Asking)?.trackTitle == track.title) streamStatus = null

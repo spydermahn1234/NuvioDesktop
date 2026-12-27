@@ -33,10 +33,19 @@ Needs the new Nuvio on the PC (build.cmd). Page: `D:\NuvioBuild\prove.html`.
 - [ ] (must) Nothing that the page calls proved is broken in truth
 - [ ] After that, `build.cmd` still pulls and builds, and TESTING.md on GitHub has the ticks
 
+## Songs start sooner (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd).
+
+- [ ] (must) Play "Smooth Criminal" by Michael Jackson from YouTube Music, not from the add-on: it starts within about 6 seconds (it took 41)
+- [ ] (must) Play "The A Team" by Ed Sheeran: the album's recording plays, not a live one
+- [ ] Play a few songs you never played before from the add-on: each starts within about 5 seconds, and none is much too loud or too soft
+
 ## Inside the video (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd), Words on "the show", and the download that The Band makes. Stage menu > Watch the video, then the Video view.
 
+- [ ] (must) Play "Leave Me Alone" by Michael Jackson, Stage menu > Watch the video: the official video plays (it said "No official video" on Dec 27)
 - [ ] (must) A music video with timed words: after some seconds the video fills the screen, and the words stand behind the people in it
 - [ ] (must) The picture and the singing stay together, also after holding Right to go forward
 - [ ] (must) The video moves smoothly for a whole song, and the sound does not break

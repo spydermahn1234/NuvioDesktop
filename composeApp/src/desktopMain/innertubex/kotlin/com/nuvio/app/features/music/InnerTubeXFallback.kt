@@ -192,8 +192,32 @@ internal object InnerTubeXFallback : MusicStreamFallback {
     /** The country the PC is set to, as BitChord sends; the language stays English, which the parsers read. */
     private val region: String by lazy { java.util.Locale.getDefault().country.takeIf { it.length == 2 } ?: "US" }
 
+    /**
+     * Up to [ATTEMPTS] clients, as for a song: a link can look right and be refused after its first megabyte, so each is tried
+     * before the player has it, and a client whose link was refused is left out for this video for a while.
+     */
     override suspend fun resolveVideo(videoId: String, maxShortSide: Int?, ageGated: Boolean): TrailerPlaybackSource? {
         prepareSession()
+        val skip = refusedFor(videoId).toMutableSet()
+        repeat(ATTEMPTS) {
+            val stream = videoStream(videoId, maxShortSide, ageGated, skip) ?: return null
+            val agent = stream.headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+            val verdict = listOfNotNull(stream.videoUrl, stream.audioUrl).filter(::isProbeable).distinct()
+                .map { url -> if (agent != null) StreamProbe.probe(url, userAgent = agent) else StreamProbe.probe(url) }
+                .firstOrNull { it != ProbeVerdict.Ok } ?: ProbeVerdict.Ok
+            if (verdict == ProbeVerdict.Ok) {
+                refusals.served(stream.profileId)
+                return acceptVideo(videoId, stream)
+            }
+            log.w { "$videoId: the video link from ${stream.profileId} is no good ($verdict); trying another client" }
+            skip += stream.profileId
+            if (verdict == ProbeVerdict.Refused) refuse(videoId, stream.profileId)
+        }
+        log.i { "$videoId: no client gave a video that plays" }
+        return null
+    }
+
+    private suspend fun videoStream(videoId: String, maxShortSide: Int?, ageGated: Boolean, skip: Set<String>): ExtractedStream? {
         val stream = try {
             extractor.extract(
                 videoId = videoId,
@@ -202,7 +226,7 @@ internal object InnerTubeXFallback : MusicStreamFallback {
                 // open-ended ones. HLS is fine.
                 hints = ContentHints(isAgeRestricted = ageGated, wantVideo = true, maxVideoHeight = maxShortSide)
                     .withStreamCapabilities(allowHls = true, allowSabr = false, allowBoundedRange = false),
-                excludedClients = emptySet(),
+                excludedClients = skip,
                 audioQuality = AudioQuality.AUTO,
                 clientPlaybackNonce = generateClientPlaybackNonce(),
             )
@@ -212,11 +236,15 @@ internal object InnerTubeXFallback : MusicStreamFallback {
             log.i { "no video stream for $videoId: ${error.message}" }
             return null
         } ?: return null
-        val videoUrl = stream.videoUrl
-        if (stream.sabrBootstrap != null || videoUrl == null || !videoUrl.startsWith("http")) {
+        if (stream.sabrBootstrap != null || stream.videoUrl?.startsWith("http") != true) {
             log.i { "$videoId: no video stream the player can open (SABR or audio only)" }
             return null
         }
+        return stream
+    }
+
+    private fun acceptVideo(videoId: String, stream: ExtractedStream): TrailerPlaybackSource {
+        val videoUrl = checkNotNull(stream.videoUrl)
         // An HLS manifest carries its own audio; an adaptive pair plays the audio beside the video.
         val manifest = videoUrl.contains(".m3u8") || videoUrl.contains("/manifest/hls")
         val audioUrl = stream.audioUrl.takeIf { !manifest && it.startsWith("http") && it != videoUrl }
@@ -262,16 +290,21 @@ internal object InnerTubeXFallback : MusicStreamFallback {
         fun visionOsDue() = skip.none(::isVisionOs)
         var visionOsAsked = false
         for (attempt in 0 until ATTEMPTS) {
+            // visionOS alone having nothing (it cannot pass a bot check) says nothing about the clients that were not asked yet.
+            val byName = attempt > 0 && !visionOsAsked && visionOsDue()
             val tried = when {
                 attempt == 0 -> firstAsk(videoId, skip) { visionOsAsked = true }
-                !visionOsAsked && visionOsDue() -> {
+                byName -> {
                     visionOsAsked = true
                     ask(videoId, skip, VISIONOS)
                 }
                 else -> ask(videoId, skip)
-            } ?: if (!visionOsAsked && visionOsDue()) continue else break
+            } ?: if (byName || (!visionOsAsked && visionOsDue())) continue else break
             skip += tried.alsoRefused
-            if (tried.verdict == ProbeVerdict.Ok) return accept(videoId, tried.stream)
+            if (tried.verdict == ProbeVerdict.Ok) {
+                refusals.served(tried.stream.profileId)
+                return accept(videoId, tried.stream)
+            }
             log.w { "$videoId: the link from ${tried.stream.profileId} is no good (${tried.verdict}); trying another client" }
             skip += tried.stream.profileId
             if (tried.verdict == ProbeVerdict.Refused) refuse(videoId, tried.stream.profileId)
@@ -365,14 +398,18 @@ internal object InnerTubeXFallback : MusicStreamFallback {
     /** Clients whose link was refused, by song, and until when they are left out for it. */
     private val refused = ConcurrentHashMap<String, ConcurrentHashMap<String, Long>>()
 
+    /** The same for every song: see [ClientRefusals]. */
+    private val refusals = ClientRefusals()
+
     private fun refuse(videoId: String, profileId: String) {
+        refusals.refused(profileId, System.currentTimeMillis())
         if (refused.size > REMEMBERED) refused.clear()
         refused.getOrPut(videoId) { ConcurrentHashMap() }[profileId] = System.currentTimeMillis() + REFUSED_MS
     }
 
     private fun refusedFor(videoId: String): Set<String> {
         val now = System.currentTimeMillis()
-        return refused[videoId]?.also { of -> of.entries.removeAll { it.value <= now } }?.keys?.toSet().orEmpty()
+        return refused[videoId]?.also { of -> of.entries.removeAll { it.value <= now } }?.keys?.toSet().orEmpty() + refusals.leftOut(now)
     }
 
     private fun isVisionOs(profileId: String) = profileId.startsWith(VISIONOS)
@@ -396,7 +433,7 @@ internal object InnerTubeXFallback : MusicStreamFallback {
         }
     }
 
-    private const val ATTEMPTS = 3
+    private const val ATTEMPTS = 4
     private const val HEDGE_MS = 1_500L
     private const val VISIONOS = "VISIONOS_0_1"
     private const val SIGNED_IN = "WEB_REMIX"

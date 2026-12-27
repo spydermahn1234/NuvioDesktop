@@ -17,6 +17,12 @@ private val UNWANTED = setOf(
     "lesson", "mashup", "shorts", "tiktok", "acoustic", "piano", "guitar", "behind", "making",
 )
 
+/** Words that any upload of the song itself may carry beside its name. */
+private val PLAIN_UPLOAD = ARTICLES + setOf(
+    "official", "music", "video", "audio", "mv", "hd", "hq", "4k", "uhd", "remaster", "remastered", "lyrics", "lyric", "visualizer",
+    "visualiser", "album", "version", "feat", "ft", "featuring", "and", "with", "topic", "vevo", "explicit", "upgrade",
+)
+
 /** "Get Lucky (feat. X) - 2011 Remaster" to "Get Lucky": the part a video title is sure to carry. */
 internal fun coreTrackTitle(title: String): String =
     title.replace(Regex("\\([^)]*\\)|\\[[^]]*]"), " ").substringBefore(" - ").trim()
@@ -27,7 +33,8 @@ internal fun coreTrackTitle(title: String): String =
  * its title or channel, must not be lyrics, live, a cover, a remix or just the audio, and must run
  * about as long as the track ([durationSeconds], 0 when unknown). Among those, official uploads from
  * verified or VEVO channels win, a "- Topic" channel (the audio upload) is marked down, and views
- * break ties.
+ * break ties. [sameRecording] is for a song's sound: a title with any word that is not the song's, the artist's or an ordinary
+ * upload's is another recording ("Drunk" is not "Drunk in Love", nor "The A Team | Later... with Jools Holland" the album's).
  */
 internal fun rankMusicVideoHits(
     hits: List<YouTubeSearchHit>,
@@ -35,16 +42,19 @@ internal fun rankMusicVideoHits(
     artist: String,
     durationSeconds: Int,
     limit: Int = 3,
+    sameRecording: Boolean = false,
 ): List<YouTubeSearchHit> {
     val wanted = tokens(coreTrackTitle(title)).filterNot { it in ARTICLES }.toSet()
     val artistKey = squash(artist)
     if (wanted.isEmpty() || artistKey.isEmpty()) return emptyList()
     val ownWords = tokens(title).toSet()
+    val expected = ownWords + tokens(artist) + PLAIN_UPLOAD
     return hits.withIndex().mapNotNull { (index, hit) ->
         val words = tokens(hit.title).toSet()
         if (!words.containsAll(wanted)) return@mapNotNull null
         if (artistKey !in squash(hit.title + hit.channel)) return@mapNotNull null
-        if (words.any { it in UNWANTED && it !in ownWords }) return@mapNotNull null
+        if (words.any { it in UNWANTED && it !in ownWords && !(sameRecording && it in PLAIN_UPLOAD) }) return@mapNotNull null
+        if (sameRecording && words.any { it !in expected && it.toIntOrNull() == null }) return@mapNotNull null
         if (durationSeconds > 0) {
             val allowed = maxOf(20, durationSeconds / 5)
             if (hit.durationSeconds <= 0 || abs(hit.durationSeconds - durationSeconds) > allowed) return@mapNotNull null

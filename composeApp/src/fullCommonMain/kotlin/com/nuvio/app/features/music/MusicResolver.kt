@@ -76,7 +76,7 @@ object MusicResolver {
             log.w { "alternate-upload search failed for \"${track.title}\": ${error.message}" }
             return null
         }
-        for (hit in rankMusicVideoHits(hits, track.title, artist, track.durationSeconds, limit = 4)) {
+        for (hit in rankMusicVideoHits(hits, track.title, artist, track.durationSeconds, limit = 2, sameRecording = true)) {
             if (hit.videoId in tried) continue
             open(hit.videoId, needsVideo = false)?.let {
                 log.i { "\"${track.title}\" would not open; playing the upload ${hit.videoId} (${hit.title})" }
@@ -120,25 +120,39 @@ object MusicResolver {
             }
             log.w { "picked video ${track.videoId} (\"${track.title}\") would not open; looking for its official video" }
         }
-        withTimeoutOrNull(VIDEO_LOOKUP_TIMEOUT_MS) { findVideo(track, album) }?.let { return it }
-        log.i { "no official video for \"${track.title}\"; playing it as a lyric video" }
+        val hunt = VideoHunt()
+        withTimeoutOrNull(VIDEO_LOOKUP_TIMEOUT_MS) { findVideo(track, album, hunt) }?.let { return it }
+        log.i {
+            if (hunt.refused) "YouTube refused the video of \"${track.title}\"; playing it as a lyric video"
+            else "no official video for \"${track.title}\"; playing it as a lyric video"
+        }
         val audioId = albumAudioId(track)
         val source = openAudio(track, audioId)
             ?: return MusicResolution.Failed(track, failedReason())
         return MusicResolution.Playable(
-            track, MusicPlayMode.Video, audioId, source, viaCounterpart = false, lyricVideo = true,
+            track, MusicPlayMode.Video, audioId, source, viaCounterpart = false, lyricVideo = true, videoRefused = hunt.refused,
         )
     }
 
+    /** fork:video-bot-check - [refused]: a video was found, and YouTube would not open it. */
+    private class VideoHunt { @kotlin.concurrent.Volatile var refused = false }
+
     /** The track's linked video or the best official video that opens, else null. */
-    private suspend fun findVideo(track: MusicTrack, album: MusicAlbum): MusicResolution? {
+    private suspend fun findVideo(track: MusicTrack, album: MusicAlbum, hunt: VideoHunt): MusicResolution? {
         val linked = MusicMetadataClient.counterpartOf(track.videoId)
         if (linked != null) {
+            // Until it plays: the hunt can run out of time in the middle of it.
+            hunt.refused = true
             open(linked.videoId, needsVideo = true)?.let {
                 return MusicResolution.Playable(track, MusicPlayMode.Video, linked.videoId, it, viaCounterpart = true)
             }
             if (paused()) {
                 log.w { "linked video ${linked.videoId} for \"${track.title}\" would not open; YouTube is refusing requests, so not searching" }
+                return null
+            }
+            // The check is put to the connection, so another upload would only be refused as well.
+            if (botChecked(linked.videoId)) {
+                log.w { "linked video ${linked.videoId} for \"${track.title}\": YouTube asks whether we are a bot, and no other way in worked" }
                 return null
             }
             log.w { "linked video ${linked.videoId} for \"${track.title}\" would not open; searching" }
@@ -157,9 +171,17 @@ object MusicResolver {
             open(hit.videoId, needsVideo = true)?.let {
                 return MusicResolution.Playable(track, MusicPlayMode.Video, hit.videoId, it, viaCounterpart = false)
             }
+            if (botChecked(hit.videoId)) {
+                hunt.refused = true
+                return null
+            }
         }
         return null
     }
+
+    /** YouTube asked "confirm you're not a bot" for [videoId], just now. */
+    private fun botChecked(videoId: String): Boolean =
+        com.nuvio.app.features.youtube.isBotCheckText(com.nuvio.app.features.youtube.YouTubeUnplayable.refusal(videoId)?.youTubeReason)
 
     /**
      * A stream for [videoId] that has been checked to serve bytes, or null.
@@ -217,7 +239,35 @@ object MusicResolver {
 
     private suspend fun open(videoId: String, needsVideo: Boolean): TrailerPlaybackSource? =
         // fork:loudness - kept under the video's id, which outlives the stream's URL.
-        openStream(videoId, needsVideo)?.copy(loudnessKey = "yt:$videoId")?.also { noteLoudness(videoId, it) }
+        (if (needsVideo) openPicture(videoId) else openStream(videoId, needsVideo = false))?.copy(loudnessKey = "yt:$videoId")?.also { noteLoudness(videoId, it) }
+
+    /** Until when YouTube is taken to put the bot check to every video asked for in the ordinary way. */
+    @kotlin.concurrent.Volatile
+    private var botCheckedUntilMs = 0L
+
+    /**
+     * fork:video-bot-check - a music video. What YouTube refuses to the in-app extractor (the bot check, an age gate) goes to the
+     * fallback resolver, which carries the account and a PO token, as the song's audio already does. The check is put to the
+     * connection, so for a while after one the fallback is asked first: a refusal costs two seconds and four requests a video.
+     */
+    private suspend fun openPicture(videoId: String): TrailerPlaybackSource? {
+        val tokens = MusicStreamFallbacks.active?.preferred == true
+        val first = tokens && botCheckOn()
+        if (first) otherWayIn(videoId, ageGated = false)?.let { return it }
+        openStream(videoId, needsVideo = true)?.let { return it }
+        val ageGated = com.nuvio.app.features.youtube.YouTubeUnplayable.refusal(videoId)?.ageGated == true
+        return if (ageGated || (tokens && !first && botChecked(videoId))) otherWayIn(videoId, ageGated) else null
+    }
+
+    private fun botCheckOn(): Boolean = com.nuvio.app.features.streams.epochMs() < botCheckedUntilMs
+
+    private suspend fun otherWayIn(videoId: String, ageGated: Boolean): TrailerPlaybackSource? =
+        withContext(YouTubeCaller("music", urgent = true, maxShortSide = MUSIC_VIDEO_SHORT_SIDE)) {
+            openAgeGatedVideo(videoId, ageGated)
+        }
+
+    private const val BOT_CHECK_MS = 10 * 60_000L
+    private const val MUSIC_VIDEO_SHORT_SIDE = 1080
 
     /**
      * fork:loudness - a stream that came without YouTube's loudness figure (some clients leave it out) and that has not been
@@ -244,7 +294,11 @@ object MusicResolver {
         // fork:potoken-first — the resolver that carries PO tokens goes first for audio, as in BitChord.
         // It is asked at most once per open; when it finds nothing the in-app extractor runs as before.
         val tokenFirst = !needsVideo && MusicStreamFallbacks.active?.preferred == true
-        if (tokenFirst) fallbackSource(videoId, needsVideo)?.let { return it }
+        if (tokenFirst) {
+            fallbackSource(videoId, needsVideo)?.let { return it }
+            // fork:video-bot-check - the ordinary way in is known to be shut: it would take two seconds to say so again.
+            if (botCheckOn()) return null
+        }
         repeat(OPEN_ATTEMPTS) { attempt ->
             var resolved = resolveSource(videoId) ?: return fallbackSource(videoId, needsVideo, alreadyAsked = tokenFirst)
             if (paused()) {
@@ -317,15 +371,21 @@ object MusicResolver {
             val resolution = TrailerPlaybackResolver.resolveFromYouTubeUrl("https://www.youtube.com/watch?v=$videoId")
             // fork:youtube-unplayable - what YouTube said, for the YouTube tab's message and to stop asking again.
             when (resolution) {
-                is com.nuvio.app.features.trailer.TrailerResolution.Available ->
+                is com.nuvio.app.features.trailer.TrailerResolution.Available -> {
+                    botCheckedUntilMs = 0L
                     com.nuvio.app.features.youtube.YouTubeUnplayable.clear(videoId)
-                is com.nuvio.app.features.trailer.TrailerResolution.Unavailable ->
+                }
+                is com.nuvio.app.features.trailer.TrailerResolution.Unavailable -> {
+                    if (com.nuvio.app.features.youtube.isBotCheckText(resolution.youTubeReason)) {
+                        botCheckedUntilMs = com.nuvio.app.features.streams.epochMs() + BOT_CHECK_MS
+                    }
                     com.nuvio.app.features.youtube.YouTubeUnplayable.note(
                         videoId,
                         resolution.reason,
                         resolution.youTubeReason,
                         accountTried = resolution.accountTried,
                     )
+                }
             }
             resolution.sourceOrNull()
         } catch (error: CancellationException) {

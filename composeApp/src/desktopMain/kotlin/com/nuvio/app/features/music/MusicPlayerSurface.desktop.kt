@@ -111,8 +111,11 @@ private suspend fun musicGainPlanBeforeStart(source: TrailerPlaybackSource, onWa
     return musicGainPlan(source)
 }
 
-/** The longest a track with nothing known about its loudness is held back while it is measured. */
-private const val MEASURE_FIRST_LIMIT_MS = 30_000L
+/**
+ * The longest a track with nothing known about its loudness is held back while it is measured. It was 30 s, and a slow add-on made a
+ * song wait six and more after OK (Nick, Dec 27 2026: "really long wait"); the measurement goes on, and counts from the next play on.
+ */
+private const val MEASURE_FIRST_LIMIT_MS = 3_000L
 
 /**
  * The decode the measurement reads: stereo at 48 kHz (the rate most streams are already at, so mpv does not resample, and the
