@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Into The Picture (Dec 27)** - The artist's picture behind the words is now a place. In a verse the camera goes slowly into it, and what is near moves more than what is far; in a chorus it is nearly still. A small model (27 MB) finds the depth of each picture once. It is downloaded by itself the first time. Not yet tried.
 - **Words That Act (Dec 27)** - A few lines of a song now do what they say: they fall, rise, burn, whisper, turn or shake. Your AI (ChatGPT plan or key) reads the words of a song once, chooses the lines, and the answer is kept. With no AI, only plain words such as "rain" or "fire" count. Not yet tried.
 - **The Director (Dec 27)** - The words on the Stage now do more than stand there, and each song has its own show. On a kick drum words fall onto the page. At a drop the slash cuts every letter in two. A long note turns the page black, and the picture is seen through the word. In a quiet part you fly through the words. After the last line all the words of the song write the picture of the artist, and become the photograph. Most lines stay as they were. Not yet tried.
 - **The Song Map Listens (Dec 27)** - Nuvio found a chorus only by its words. It now also uses the sound of every bar, so a chorus begins where the music changes, a hook in a quiet verse is not a chorus, and it finds drops, build-ups and quiet parts. Songs with no timed lyrics have parts too. Not yet tried.

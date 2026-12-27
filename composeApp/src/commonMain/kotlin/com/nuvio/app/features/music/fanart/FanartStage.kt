@@ -390,6 +390,8 @@ internal fun FanartStage(
     val shape = remember(timed, whole, state.durationMs) { songShape(whole, timed.orEmpty(), state.durationMs) }
     val showing = showLines != null && view == FanartMusicRules.View.Words
     val cutout = rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url)
+    // fork:stage-place - the same picture with its depth: the show's camera goes into it.
+    val place = rememberStagePlace(picture?.takeIf { showing && !it.blurred && !reduced }?.url)
     // The next picture of the gallery, while this one is looked at.
     val context = LocalPlatformContext.current
     val coming = StageArts.after(arts, now)?.takeIf { it != now }
@@ -469,7 +471,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, shape, cutout, picture?.takeIf { !it.blurred }?.url, { chrome.value }, reduced)
+                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, shape, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced)
                     else StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo)
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {

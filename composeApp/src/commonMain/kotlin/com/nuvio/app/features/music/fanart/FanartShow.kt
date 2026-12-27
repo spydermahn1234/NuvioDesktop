@@ -97,6 +97,8 @@ internal class ShowScene(val scene: FanartShowRules.Scene, val words: List<ShowW
  */
 internal class ShowCutout {
     var cut by mutableStateOf<StageCutout?>(null)
+    /** The picture they are in. */
+    var url: String? = null
     val alpha = Animatable(0f)
     val words = Animatable(1f)
 }
@@ -118,6 +120,7 @@ internal fun rememberShowCutout(url: String?): ShowCutout {
         if (found !== state.cut) {
             state.words.animateTo(0f, tween(STEP_MS))
             state.cut = found
+            state.url = url
             launch { state.words.animateTo(1f, tween(STEP_MS)) }
         }
         if (found != null) state.alpha.animateTo(1f, tween(FanartMotion.ART_FADE_MS))
@@ -138,6 +141,10 @@ internal fun FanartShow(
     cutout: ShowCutout,
     /** The artist's picture on the page; null while the cover stands in. */
     art: String?,
+    /** The same picture with its depth, once that is known. */
+    place: ShownPlace,
+    /** How bright the picture is under the words, 0..1. */
+    dimmed: () -> Float,
     /** How much of the title and the time is on the screen: on a pink page they stand on black. */
     chrome: () -> Float,
     reduced: Boolean,
@@ -233,12 +240,19 @@ internal fun FanartShow(
         val pink = turn?.takeIf { paged && (window == null || window.black < 1f) }
         val kick = if (reduced) 0f else FanartShowRules.pulse(map?.sinceLast(Onset.KICK, now, 500L))
         val drop = show.cuts.lastOrNull { now >= it.atMs }
+        // fork:stage-place - at the end the camera is back, so that the words write the picture where it is.
+        val seen = place.place?.takeIf { !reduced && place.there.value > 0f }
+        val camera = if (seen == null) StageCamera.STILL else StageCamera.at(shape.parts, now).part(place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
         // What a drop has cut does not come back whole.
         fun stands(i: Int) = show.acts.getOrNull(i) != FanartDirector.Act.Fly && !(drop != null && drop.whole && drop.scene == i)
         val drawn = last != null && mosaic != null && now >= last.inMs
         val here = listOfNotNull(scene(at - 1)?.takeIf { stands(at - 1) && FanartShowRules.gone(it.scene, now) < 1f }, scene(at)?.takeIf { stands(at) && !(drawn && written.value >= 1f) })
         val flown = (at - 2..at + 4).filter { show.acts.getOrNull(it) == FanartDirector.Act.Fly && scenes[it].inMs - now < FanartDirector.FLY_AHEAD_MS }.mapNotNull { i -> scene(i)?.let { i to it } }
         scale(unit, Offset.Zero) {
+            if (seen != null) {
+                val b = dimmed().let { it + (1f - it) * light(now) }
+                drawRect(seen.picture(camera, tall), Offset.Zero, Size(PAGE, tall), alpha = place.there.value, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(b, b, b, 1f) }))
+            }
             fun both(draw: DrawScope.(onPink: Boolean) -> Unit) = when {
                 pink == null -> draw(false)
                 pink.start <= 0f && pink.endInclusive >= 1f -> draw(true)
@@ -270,7 +284,9 @@ internal fun FanartShow(
                     val near = if (whole) 1f + 0.012f * kick else 1f
                     val (corner, area) = crop(c, tall)
                     scale(near, Offset(PAGE / 2f, tall)) {
-                        drawImage(
+                        val moved = seen?.takeIf { it.url == cutout.url }?.people(c, camera, tall)
+                        if (moved != null) drawRect(moved, Offset.Zero, Size(PAGE, tall), alpha = shown, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(bright, bright, bright, 1f) }))
+                        else drawImage(
                             image, dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize(area.width.roundToInt(), area.height.roundToInt()),
                             alpha = shown, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(bright, bright, bright, 1f) }), filterQuality = FilterQuality.Medium,
                         )

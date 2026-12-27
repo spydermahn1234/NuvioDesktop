@@ -42,6 +42,7 @@ Needs the new Nuvio on the PC (build.cmd). Words must be "the show". Let the son
 - [ ] (must) Let a song play to its end: after the last line the words write the picture, and it becomes the photograph
 - [ ] A Metallica song with a quiet start (One, or Fade to Black): when the band comes in, the slash cuts the words in two; in the quiet part the words fly past
 - [ ] (must) A song with words such as rain, fire, whisper or shake: that line does what it says, and the lines next to it are normal
+- [ ] (must) Play two songs with words, some minutes apart: in a verse the picture has depth, with the artist moving apart from the wall, and no edge tears or shakes
 - [ ] A Ren song: on a long last word the page goes black and you see the picture through the word
 
 ## Every version of an album (Dec 27)

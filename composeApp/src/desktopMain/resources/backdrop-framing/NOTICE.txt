@@ -13,3 +13,7 @@ birefnet-lite-512.onnx (cuts the artist out of the picture, for the words on the
   Bilateral Reference for High-Resolution Dichotomous Image Segmentation (BiRefNet lite), Peng Zheng et al.,
   https://github.com/ZhengPeng7/BiRefNet
   MIT License. ONNX export at 512 x 512 as distributed at https://huggingface.co/studioludens/birefnet-lite-512
+
+depth-anything-v2-small.onnx (how near each part of a picture is, for the Music Stage; not in the app, downloaded once)
+  Depth Anything V2 (small), Lihe Yang et al., https://github.com/DepthAnything/Depth-Anything-V2
+  Apache License 2.0. ONNX export as distributed at https://huggingface.co/onnx-community/depth-anything-v2-small
