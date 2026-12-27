@@ -1,6 +1,9 @@
 package com.nuvio.app.features.watchalong
 // FORK (Spyder): Nick's watch-along companion, not in UmbraProjects. See CLAUDE.md.
 
+import com.nuvio.app.core.prove.Prove
+import com.nuvio.app.features.music.fanart.PopRules
+import com.nuvio.app.features.music.fanart.PopSound
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +45,13 @@ object WatchAlongLive {
      */
     @kotlin.concurrent.Volatile
     var playerHud: ((String) -> Boolean)? = null
+
+    /** fork:along-pops - 0..1, how loud the film is: the plop goes with it, and a muted film has none. */
+    @kotlin.concurrent.Volatile
+    var loud: (() -> Double)? = null
+
+    /** The Stage's own plop; another one in tests. */
+    internal var plop: (Double) -> Unit = PopSound::play
 
     private val log = co.touchlab.kermit.Logger.withTag("WatchAlong")
     private var sentLogged = 0
@@ -96,8 +106,9 @@ object WatchAlongLive {
                     greeted = true
                     card(
                         kind = "Watch-along",
+                        icon = "Hello",
                         title = "${current.moments.size} notes, spoiler-free",
-                        text = "Each one is a point on the line, and turns up at its scene. Pause for who's who, or follow along on your phone.",
+                        text = "Each one pops up at its scene. Pause for who's who, or follow along on your phone.",
                         holdMs = 7_000L,
                     )
                 }
@@ -109,7 +120,7 @@ object WatchAlongLive {
                     }
                     due?.let { moment ->
                         shown += moment.atMs
-                        card(moment.kind.label, moment.title, moment.text, WatchAlongRules.CARD_MS)
+                        card(moment.kind.label, moment.title, moment.text, stayMs(moment), moment.kind.name, face(current, moment))
                     } ?: if (lastPlaying != playing) "window.nuvioSetAlongPanel&&window.nuvioSetAlongPanel(null)" else null
                 }
             }
@@ -125,17 +136,33 @@ object WatchAlongLive {
             publish(positionMs)
             listOfNotNull(points, next)
         }
-        script.forEach(::send)
+        script.forEach { if (send(it) && it.startsWith(CARD)) popped() }
     }
 
-    /** Sends [script] to the TV; the first few cards of a film are logged with the route they took. */
-    private fun send(script: String) {
+    private fun popped() {
+        Prove.saw("along.popup")
+        if (WatchAlongSettingsRepository.state.value.popSound) plop((loud?.invoke() ?: 1.0).coerceIn(0.0, 1.0))
+    }
+
+    /** As long as the Stage's bubbles stay for as many words, within the quiet the note was placed in. */
+    private fun stayMs(moment: AlongMoment): Long =
+        PopRules.stayMs(moment.title + " " + moment.text).coerceIn(5_000L, WatchAlongRules.CARD_MS)
+
+    /** Who a cast note is about; null when it is about nobody, or more than one. */
+    private fun face(track: AlongTrack, moment: AlongMoment): String? {
+        val who = moment.people.singleOrNull()?.takeIf { moment.kind == AlongKind.Cast } ?: return null
+        return track.people.firstOrNull { it.character.equals(who, ignoreCase = true) }?.photo
+    }
+
+    /** Sends [script] to the TV, true when it went; the first few cards of a film are logged with the route they took. */
+    private fun send(script: String): Boolean {
         val viaPlayer = runCatching { playerHud?.invoke(script) == true }.getOrDefault(false)
         val viaAll = if (viaPlayer) false else runCatching { hud?.let { it(script); true } ?: false }.getOrDefault(false)
-        if (sentLogged < LOGGED_SENDS && script.startsWith("window.nuvioShowAlongCard")) {
+        if (sentLogged < LOGGED_SENDS && script.startsWith(CARD)) {
             sentLogged++
             log.i { "card sent " + when { viaPlayer -> "to the player"; viaAll -> "to every live player"; else -> "NOWHERE (no player HUD)" } }
         }
+        return viaPlayer || viaAll
     }
 
     fun end() = synchronized(lock) {
@@ -190,6 +217,7 @@ object WatchAlongLive {
                             mapOf(
                                 "at" to JsonPrimitive(WatchAlongRules.clock(m.atMs)),
                                 "kind" to JsonPrimitive(m.kind.label),
+                                "icon" to JsonPrimitive(m.kind.name),
                                 "title" to JsonPrimitive(m.title),
                                 "text" to JsonPrimitive(m.text),
                             ),
@@ -204,18 +232,21 @@ object WatchAlongLive {
     private fun points(moments: List<AlongMoment>): String =
         "window.nuvioSetAlongPoints&&window.nuvioSetAlongPoints(${JsonArray(moments.map { JsonPrimitive(it.atMs) })})"
 
-    private fun card(kind: String, title: String, text: String, holdMs: Long): String {
+    private fun card(kind: String, title: String, text: String, holdMs: Long, icon: String, photo: String? = null): String {
         val card = JsonObject(
             mapOf(
                 "kind" to JsonPrimitive(kind),
                 "title" to JsonPrimitive(title),
                 "text" to JsonPrimitive(text),
                 "durationMs" to JsonPrimitive(holdMs),
+                "icon" to JsonPrimitive(icon),
+                "photo" to (photo?.let { JsonPrimitive(it) } ?: JsonNull),
             ),
         )
         return "window.nuvioShowAlongCard&&window.nuvioShowAlongCard($card)"
     }
 
+    private const val CARD = "window.nuvioShowAlongCard"
     private const val LOGGED_SENDS = 3
     private const val PHONE_MOMENTS = 40
     private const val PHONE_PEOPLE = 20

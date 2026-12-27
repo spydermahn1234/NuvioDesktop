@@ -133,6 +133,12 @@ is the answer, never a description of the way. A line has a time or a score at t
 and how long it lasts at the end. What a list can be narrowed by stands above its first programme, which is where the list
 opens; OK on it opens the choices as a list, on the one made.
 
+### A note over a film
+
+A note of the watch-along is the one thing that stands on a flat black shape: a film cannot be darkened for it. The shape is a slash,
+square-cornered, its lean 21% of its height; before it stands a tile in the accent with a black sign, or a face. It pops in and out like
+the Stage's bubbles, with the same plop, in the two top corners by turns.
+
 ### Choosing: the slash
 
 Where there is something to choose between (tonight's three, Three Questions, Knockout), the screen itself is cut: pictures

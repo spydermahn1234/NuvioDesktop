@@ -61,9 +61,11 @@ internal fun PlayerScreenRuntime.BindWatchAlongEffect() {
     }
     DisposableEffect(key) {
         WatchAlongLive.playerHud = { script -> runtime.playerController?.runHudScript(script) == true }
+        WatchAlongLive.loud = { runtime.playerController?.getVolume()?.let { if (it.isMuted) 0.0 else it.fraction.toDouble() } ?: 1.0 }
         onDispose {
             WatchAlongLive.end()
             WatchAlongLive.playerHud = null
+            WatchAlongLive.loud = null
         }
     }
 }

@@ -15,6 +15,8 @@ data class WatchAlongSettings(
     val enabled: Boolean = false,
     /** Cards over the film on the TV; off leaves the TV clean and the phone (and the pause panel) still have it all. */
     val tvCards: Boolean = true,
+    /** fork:along-pops - a note comes with the plop of the Stage's pop-ups. */
+    val popSound: Boolean = true,
     /** The "around now" panel beside the pause screen. */
     val pausePanel: Boolean = true,
     val density: AlongDensity = AlongDensity.Normal,
@@ -42,6 +44,7 @@ object WatchAlongSettingsRepository {
 
     fun setEnabled(value: Boolean) = change { it.copy(enabled = value) }
     fun setTvCards(value: Boolean) = change { it.copy(tvCards = value) }
+    fun setPopSound(value: Boolean) = change { it.copy(popSound = value) }
     fun setPausePanel(value: Boolean) = change { it.copy(pausePanel = value) }
     fun setDensity(value: AlongDensity) = change { it.copy(density = value) }
     fun setUseAi(value: Boolean) = change { it.copy(useAi = value) }

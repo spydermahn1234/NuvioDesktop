@@ -22,17 +22,21 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * Bump [WATCH_ALONG_PROMPT_VERSION] on any change; it is part of the cache key.
  */
-const val WATCH_ALONG_PROMPT_VERSION = 1
+const val WATCH_ALONG_PROMPT_VERSION = 2
 
 /** About 15k tokens of dialogue: a whole film, condensed. */
 private const val MAX_SUBTITLE_CHARS = 60_000
 private const val MERGE_WITHIN_MS = 4_000L
 private const val TEXT_MAX = 170
+
+/** What is asked for: a pop-up is read in a few seconds. */
+private const val TEXT_WANTED = 125
 private const val MIN_CONFIDENCE = 0.6
 
 private const val SYSTEM =
     "You write a watch-along companion for a film: short notes that pop up on a TV at the exact moment they relate " +
-        "to, like a friend who knows the film leaning over to tell you something. You are given the film's details " +
+        "to, as music television did over its videos in the nineties: short, dry and a bit funny, but always true. The joke is " +
+        "in what you choose to tell, never at the cost of the fact, and never in a scene of grief or horror. You are given the film's details " +
         "and its subtitles with timestamps, so you can place each note at the right scene.\n\n" +
         "SPOILER RULES (the most important part):\n" +
         "- The viewer is watching for the FIRST TIME. A note is shown at its timestamp and must only refer to what the " +
@@ -52,7 +56,7 @@ private const val SYSTEM =
         "- \"trivia\": anything else worth a smile.\n" +
         "- Only facts you are highly confident are true for THIS film (the year and director disambiguate). Never " +
         "invent a quote, an anecdote or a number. Fewer, true notes beat more.\n" +
-        "- Each note is at most $TEXT_MAX characters, readable across a room in a few seconds; its title is 2 to 5 " +
+        "- Each note is at most $TEXT_WANTED characters, readable across a room in a few seconds; its title is 2 to 5 " +
         "words. Spread them through the whole film, not just the start. Aim for 25 to 40.\n" +
         "- Timestamps must be ones the subtitles support (the scene the note is about), as h:mm:ss.\n\n" +
         "Reply with a single JSON object and nothing else: no markdown fence, no preamble.\n" +

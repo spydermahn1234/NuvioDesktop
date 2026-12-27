@@ -155,19 +155,25 @@ class WatchAlongRulesTest {
     @Test
     fun theLiveSessionGreetsPopsAndFillsThePausePanel() {
         val scripts = mutableListOf<String>()
+        val plops = mutableListOf<Double>()
         WatchAlongLive.hud = { scripts += it }
+        WatchAlongLive.plop = { plops += it }
+        WatchAlongLive.loud = { 0.4 }
         WatchAlongLive.begin("Film")
         WatchAlongLive.ready(track)
         WatchAlongLive.tick(500, playing = true)
         assertTrue(scripts.last().contains("spoiler-free"), "the first tick says hello")
         WatchAlongLive.tick(1_500, playing = true)
         assertTrue(scripts.last().contains("\"One\""))
+        assertEquals(listOf(0.4, 0.4), plops, "each pop-up has its plop, as loud as the film")
         WatchAlongLive.tick(5_200, playing = false)
         assertTrue(scripts.last().startsWith("window.nuvioSetAlongPanel"))
+        assertEquals(2, plops.size, "the pause panel has none")
         assertTrue(scripts.last().contains("Laura Dern"))
         assertEquals(2, WatchAlongLive.remote.value?.moments?.size)
         WatchAlongLive.end()
         assertNull(WatchAlongLive.remote.value)
         WatchAlongLive.hud = null
+        WatchAlongLive.loud = null
     }
 }

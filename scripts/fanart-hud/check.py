@@ -114,7 +114,17 @@ async def main(out: pathlib.Path):
         await shot("guide-playing", "Enter")
         await shot("guide-list", "ArrowDown", "Enter")
         print("the guide steps aside for a list:", await g.evaluate("getComputedStyle(document.querySelector('.fan-guide')).opacity") == "0")
-        await g.evaluate("push({showParentalGuide:false})")
+        # fork:along-pops - one at a time, in the other corner than the last one, and gone when it is told to go.
+        await g.evaluate("push({showParentalGuide:false});document.querySelector('.fan-guide').replaceChildren()")
+        sides = []
+        for kind in ("Trivia", "Making", "Place", "Music"):
+            await g.evaluate("icon=>nuvioShowAlongCard({kind:icon,icon,title:'One boat',text:'They only had one boat to sink, so nobody was allowed to sneeze.'})", kind)
+            await g.wait_for_timeout(900)
+            sides.append(await g.evaluate("[...document.querySelectorAll('.along-card')].map(e=>{const b=e.getBoundingClientRect();return e.classList[1]+(b.left>=0&&b.right<=innerWidth?'':' OUT')}).join()"))
+        print("the pop-ups take turns:", sides[0] != sides[1] and sides[:2] == sides[2:] and set(sides) == {"left", "right"}, sides)
+        await g.evaluate("nuvioShowAlongCard(null)")
+        await g.wait_for_timeout(300)
+        print("and leave nothing:", await g.evaluate("document.querySelectorAll('.along-card').length===0"))
         await shot("paused-again", "Escape", "Escape", "Enter")
         head = await g.evaluate("(()=>{const e=document.querySelector('.fan-head');return e.scrollHeight<=e.clientHeight})()")
         print("the head cuts nothing:", head)

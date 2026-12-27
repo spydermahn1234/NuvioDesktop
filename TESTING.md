@@ -25,6 +25,17 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Pop-ups in films and series (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd), and Settings > Pre-show > Watch-along on.
+
+- [ ] (must) Start a film with the watch-along on: "N notes, spoiler-free" pops up in a top corner with a plop, and the notes after it do the same at their scenes
+- [ ] (must) The plop of a note is right for the film: not too loud, not too soft, and none when the film is muted
+- [ ] A note about an actor shows the actor's face in the tile
+- [ ] The notes are short, true and a bit funny, and give nothing away
+- [ ] Pause a film after some notes: the people and the last notes stand at the right as leaning slabs, over nothing else
+- [ ] Settings > Pre-show > Watch-along > Plop off: the notes come without a sound
+
 ## Pop-ups on the Stage (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd) and a free Genius key: genius.com/api-clients, "Client Access Token", into Settings > Keys > Genius.
@@ -2122,8 +2133,8 @@ A team of Claude reviewers read the code, tests and CI screen pictures for each 
 - [ ] (must) Nothing shown gives away anything ahead: no note, pause panel or phone entry mentions a scene the film has not reached yet _(from Watch-along (Nov 28); Nothing before the film reaches it, unit tested; composeApp/src/commonTest/kotlin/com/nuvio/app/features/watchalong/WatchAlongRulesTest.kt:25)_
 - [ ] Pause the film: beside the pause screen on the right, "Around now" shows the people in the scene (photo, character, actor) and "So far" the last few notes; play again and it goes _(from Watch-along (Nov 28); Pause panel filled by live session, unit tested; composeApp/src/commonTest/kotlin/com/nuvio/app/features/watchalong/WatchAlongRulesTest.kt:156)_
 - [ ] Seek far ahead or back: no burst of old cards; the next note pops up when the film reaches it _(from Watch-along (Nov 28); Only normal play pops a card, tested; composeApp/src/commonTest/kotlin/com/nuvio/app/features/watchalong/WatchAlongRulesTest.kt:34)_
-- [ ] Settings > Watch-along > How many cards: A few / Some / Lots changes how often cards appear on the TV (the phone still has every note) _(from Watch-along (Nov 28); TV card thinning unit tested; composeApp/src/commonTest/kotlin/com/nuvio/app/features/watchalong/WatchAlongRulesTest.kt:42)_
-- [ ] Cards on the TV off: no cards on the film, but the pause panel and the phone still work _(from Watch-along (Nov 28); Simple setting gate on cards; panel separate; composeApp/src/commonMain/kotlin/com/nuvio/app/features/watchalong/WatchAlongSettings.kt)_
+- [ ] Settings > Watch-along > How many pop-ups: A few / Some / Lots changes how often cards appear on the TV (the phone still has every note) _(from Watch-along (Nov 28); TV card thinning unit tested; composeApp/src/commonTest/kotlin/com/nuvio/app/features/watchalong/WatchAlongRulesTest.kt:42)_
+- [ ] Pop-ups on the TV off: no cards on the film, but the pause panel and the phone still work _(from Watch-along (Nov 28); Simple setting gate on cards; panel separate; composeApp/src/commonMain/kotlin/com/nuvio/app/features/watchalong/WatchAlongSettings.kt)_
 - [ ] The same film a second time starts its notes straight away (the AI track is kept, not asked for again) _(from Watch-along (Nov 28); AI track cached and never asked twice; composeApp/src/commonMain/kotlin/com/nuvio/app/features/watchalong/WatchAlongRepository.kt:42)_
 - [ ] Nuvio Remote's Along tab: the title, "N of M so far", the people the film has reached (those around now ringed first; tap one for their note and when they were first seen) and every note so far, newest at the top, each with its time _(from Watch-along (Nov 28); Along tab payload travels as one line, tested; composeApp/src/desktopTest/kotlin/com/nuvio/app/features/remote/PhoneRemoteAlongTest.kt:15)_
 - [ ] Along tab with nothing playing (or Watch-along off) explains how to turn it on instead of an empty screen _(from Watch-along (Nov 28); Empty-state text on phone; low risk; remote-android/app/src/main/java/com/spydermahn/nuvioremote/AlongRemote.kt)_

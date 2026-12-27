@@ -8062,7 +8062,7 @@ window.nuvioShowScoreCard = card => {
 };
 
 // fork:watch-along - the film companion (WatchAlongLive). A card turns up at its scene, in a quiet gap between lines
-// of dialogue, top right where subtitles never are; one at a time, fixed width. null hides it. Never on a trailer.
+// of dialogue, at the top where subtitles never are; one at a time. null hides it. Never on a trailer.
 let alongCardEl = null;
 let alongCardTimer = null;
 const alongText = (tag, value, css) => {
@@ -8092,45 +8092,85 @@ const alongHomePlace = () => {
   const right = alongClockBottom > 0 ? Math.round(alongClockRight) : 48;
   return { top, right };
 };
+// fork:along-pops - a note pops up as the Stage's bubbles do (FanartPops.kt, Nick, Dec 27): two small ones, then the large one that
+// shoots out past its size and comes back. In the look's own shapes: a leaning tile in the accent with the note's sign or the
+// actor's face, and a flat black slash of words. In one of the two top corners by turns, never where subtitles are.
+const ALONG_SIGNS = {
+  Trivia: '<path d="M43 14h15l-4 48H46zM43 70h14v14H43z"/>',
+  Making: '<path d="M16 42h68v42H16zM15 28l65-15 3 11-65 15z"/><path class="cut" d="M31 24l9-2 5 10-9 2zM52 19l9-2 5 10-9 2z"/>',
+  Cast: '<circle cx="50" cy="33" r="18"/><path d="M16 86c0-20 14-29 34-29s34 9 34 29z"/>',
+  Music: '<path d="M38 18l42-8v14l-32 6v42a15 13 0 1 1-10-12zM70 26h10v40a15 13 0 1 1-10-12z"/>',
+  Place: '<path fill-rule="evenodd" d="M50 10a28 28 0 0 1 28 28c0 20-28 52-28 52S22 58 22 38a28 28 0 0 1 28-28zm0 17a11 11 0 1 0 0 22 11 11 0 0 0 0-22z"/>',
+  Callback: '<path d="M44 14v18c26 0 40 15 40 48-9-18-20-25-40-25v19L12 44z"/>',
+  Hello: '<path d="M32 16l50 34-50 34z"/>',
+};
+// PopRules.size in StagePops.kt: change them together.
+// One slab: the tile and the words. The lean is worked out from its height, so that it is always the slash's.
+const alongMake = (tag, className, parent) => {
+  const node = document.createElement(tag);
+  node.className = className;
+  parent.appendChild(node);
+  return node;
+};
+const alongSlab = (parent, icon, picture, first, heavy, text) => {
+  const pop = alongMake("div", "along-pop", parent);
+  const tile = alongMake("div", "along-tile", pop);
+  const sign = alongMake("div", "along-sign", tile);
+  sign.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${ALONG_SIGNS[icon] || ALONG_SIGNS.Trivia}</svg>`;
+  const url = String(picture || "").trim();
+  if (url) {
+    // The sign stays until the face is there, and when it never comes.
+    const face = alongMake("img", "along-face", tile);
+    face.alt = "";
+    face.style.visibility = "hidden";
+    face.addEventListener("load", () => { face.style.visibility = ""; sign.style.visibility = "hidden"; });
+    face.src = url;
+  }
+  const plate = alongMake("div", "along-plate", pop);
+  const head = alongMake("div", "along-head", plate);
+  alongMake("span", "", head).textContent = first || "";
+  if (heavy) {
+    alongMake("i", "", head).textContent = "/";
+    alongMake("b", "", head).textContent = heavy;
+  }
+  if (text) alongMake("div", "along-text", plate).textContent = text;
+  return { pop, tile, plate };
+};
+const alongLean = pop => pop.style.setProperty("--lean", `${Math.round(pop.offsetHeight * 0.21)}px`);
+const alongPopSize = t => (t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(t * 3 * Math.PI));
+const alongPopFrames = Array.from({ length: 27 }, (_, i) => ({ transform: `scale(${alongPopSize(i / 26).toFixed(4)})` }));
+let alongLeft = true;
 window.nuvioShowAlongCard = card => {
   if (isHeroTrailerSurface) return;
   window.clearTimeout(alongCardTimer);
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (alongCardEl) {
     const old = alongCardEl;
     alongCardEl = null;
-    old.style.opacity = "0";
-    window.setTimeout(() => old.remove(), 300);
+    old.classList.add("leaving");
+    window.setTimeout(() => old.remove(), 180);
   }
   if (!card || typeof card !== "object") return;
+  // The other corner than the last one, but not over the film's rating (left) or the offer to skip (right).
+  alongLeft = !alongLeft;
+  const rated = document.querySelector(".fan-guide");
+  if (alongLeft && rated && rated.childElementCount && window.getComputedStyle(rated).opacity !== "0") alongLeft = false;
+  if (!alongLeft && document.querySelector(".fan-skip.high.shown")) alongLeft = true;
   const el = document.createElement("div");
-  el.className = "along-card"; // fork:fanart-look
-  const home = alongHome();
-  const place = home ? alongHomePlace() : null;
-  el.style.cssText = home ? [
-    "position:fixed", `top:${place.top}px`, `right:${place.right}px`, "width:460px", "z-index:2147483000",
-    "pointer-events:none", "box-sizing:border-box", "padding:18px 22px 20px", "color:#fff", "border-radius:0",
-    "background:#000", "border:0", "box-shadow:inset 0 2px 0 #fff",
-    "font-family:var(--nuvio-ui-font,system-ui,sans-serif)", "opacity:0", "transform:translateY(-8px)",
-    "transition:opacity 320ms ease, transform 320ms ease",
-  ].join(";") : [
-    "position:fixed", "top:40px", "right:40px", "width:460px", "z-index:2147483000", "pointer-events:none",
-    "box-sizing:border-box", "padding:16px 20px 18px", "color:#fff", "border-radius:18px",
-    "background:rgba(12,12,18,0.74)", "border:1px solid rgba(255,255,255,0.14)", "border-left:4px solid #f5c84c",
-    "backdrop-filter:blur(18px)", "-webkit-backdrop-filter:blur(18px)",
-    "font-family:var(--nuvio-ui-font,system-ui,sans-serif)", "opacity:0", "transform:translateX(24px)",
-    "transition:opacity 320ms ease, transform 320ms ease",
-  ].join(";");
-  el.appendChild(alongText("div", card.kind, alongLabelCss()));
-  if (card.title) {
-    el.appendChild(alongText("div", card.title, "margin-top:6px;font-size:21px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"));
-  }
-  el.appendChild(alongText("div", card.text, `margin-top:${home ? 8 : 6}px;font-size:16px;line-height:1.38;color:${home ? "rgba(255,255,255,.82)" : "#dcdce4"};display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden`));
+  el.className = `along-card ${alongLeft ? "left" : "right"}`;
+  const beads = still ? [] : [alongMake("i", "along-bead one", el), alongMake("i", "along-bead two", el)];
+  const { pop, tile, plate } = alongSlab(el, card.icon, card.photo, card.kind, card.title, card.text);
   document.body.appendChild(el);
+  alongLean(pop);
   alongCardEl = el;
-  window.requestAnimationFrame(() => {
-    el.style.opacity = "1";
-    el.style.transform = "none";
-  });
+  if (!still) {
+    beads.forEach((bead, i) => bead.animate(
+      [...alongPopFrames, { transform: "scale(1)", offset: 0.72 }, { transform: "scale(0)" }].map((frame, at) => (at < 27 ? { ...frame, offset: at / 26 * 0.7 } : frame)),
+      { duration: 720, delay: i * 60, fill: "both" },
+    ));
+    tile.animate(alongPopFrames, { duration: 520, delay: 90, fill: "both" });
+    plate.animate(alongPopFrames, { duration: 520, delay: 170, fill: "both" });
+  }
   const hold = Number.isFinite(card.durationMs) && card.durationMs > 0 ? card.durationMs : 9000;
   alongCardTimer = window.setTimeout(() => window.nuvioShowAlongCard(null), hold);
 };
@@ -8141,7 +8181,43 @@ window.nuvioShowAlongCard = card => {
 let alongPanelEl = null;
 let alongPanelData = null;
 let alongPanelBuiltFor = null;
+// fork:along-pops - in the fan-art player the same slabs, one under another at the right: three people at most, then the last notes.
+let alongSlabsEl = null;
+const renderAlongSlabs = () => {
+  const visible = Boolean(alongPanelData) && root.classList.contains("pause-overlay-visible") && !isHeroTrailerSurface;
+  if (!visible) {
+    if (alongSlabsEl) alongSlabsEl.classList.remove("shown");
+    return;
+  }
+  // What has just popped up is the first of the notes here.
+  if (alongCardEl) window.nuvioShowAlongCard(null);
+  if (!alongSlabsEl) alongSlabsEl = alongMake("div", "along-slabs", document.body);
+  const fresh = !alongSlabsEl.classList.contains("shown");
+  alongSlabsEl.classList.add("shown");
+  if (!fresh && alongPanelBuiltFor === alongPanelData) return;
+  alongPanelBuiltFor = alongPanelData;
+  alongSlabsEl.replaceChildren();
+  const list = value => (Array.isArray(value) ? value : []);
+  const people = list(alongPanelData.people).slice(0, 3);
+  const notes = list(alongPanelData.sofar).slice(0, people.length > 2 ? 1 : 2);
+  const slabs = [
+    ...people.map(person => alongSlab(alongSlabsEl, "Cast", person.photo, person.character, person.actor,
+      person.note && person.note !== `Played by ${person.actor}.` ? person.note : "")),
+    ...notes.map(note => alongSlab(alongSlabsEl, note.icon, null, note.at, note.title || note.kind, note.text)),
+  ];
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  slabs.forEach(({ pop, tile, plate }, i) => {
+    alongLean(pop);
+    if (still) return;
+    tile.animate(alongPopFrames, { duration: 520, delay: i * 70, fill: "both" });
+    plate.animate(alongPopFrames, { duration: 520, delay: i * 70 + 80, fill: "both" });
+  });
+};
 const renderAlongPanel = () => {
+  if (window.fanartHud && document.documentElement.classList.contains("fanart")) {
+    renderAlongSlabs();
+    return;
+  }
   const visible = Boolean(alongPanelData) && root.classList.contains("pause-overlay-visible") && !isHeroTrailerSurface;
   if (!visible) {
     if (alongPanelEl) {

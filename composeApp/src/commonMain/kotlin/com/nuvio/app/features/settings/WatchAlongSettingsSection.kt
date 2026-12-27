@@ -60,8 +60,8 @@ internal fun WatchAlongSettingsGroup(isTablet: Boolean) {
             )
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(
-                title = "Cards on the TV",
-                description = "Notes pop up top right, in a quiet moment between lines. Off keeps the picture clean; " +
+                title = "Pop-ups on the TV",
+                description = "Notes pop up in a top corner, in a quiet moment between lines. Off keeps the picture clean; " +
                     "the phone and the pause panel still have everything.",
                 checked = settings.tvCards,
                 isTablet = isTablet,
@@ -70,12 +70,20 @@ internal fun WatchAlongSettingsGroup(isTablet: Boolean) {
             if (settings.tvCards) {
                 SettingsGroupDivider(isTablet)
                 SettingsChoiceRow(
-                    title = "How many cards",
+                    title = "How many pop-ups",
                     description = "The phone always gets every note; this only thins the ones on the TV.",
                     options = AlongDensity.entries.map { SettingsChoiceOption(it, it.label) },
                     selectedValue = settings.density,
                     isTablet = isTablet,
                     onSelected = WatchAlongSettingsRepository::setDensity,
+                )
+                SettingsGroupDivider(isTablet)
+                SettingsSwitchRow(
+                    title = "Plop",
+                    description = "Each note comes with the sound of the Stage's pop-ups, as loud as the film. A muted film has none.",
+                    checked = settings.popSound,
+                    isTablet = isTablet,
+                    onCheckedChange = WatchAlongSettingsRepository::setPopSound,
                 )
             }
             SettingsGroupDivider(isTablet)

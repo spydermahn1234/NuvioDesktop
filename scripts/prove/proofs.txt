@@ -223,6 +223,14 @@ wrong \(Genius\) .*status 40[13]
 only used
 says Genius answered and bubbles came; how they look and sound, only you can say
 
+check Start a film with the watch-along on: "N notes, spoiler-free" pops up
+since 2026-12-27 20:00
+saw \(WatchAlong\) card sent to
+same 2x \(Prove\) saw along.popup
+wrong \(WatchAlong\) card sent NOWHERE
+only used
+says the pop-ups were sent to the player; how they look and sound, only you can say
+
 check The words in a video: the picture moves smoothly
 since 2026-12-27 16:15
 saw \(StageFilm\) The video is drawn with \d+\.\d+ pictures a second
