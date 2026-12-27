@@ -41,7 +41,7 @@ Needs the new Nuvio on the PC (build.cmd).
 - [ ] (must) Music > Find > chappell roan: she is the first result as an artist, and Right or her page adds her to the library
 - [ ] Discover, Right ten times quickly: artists keep coming; when YouTube wants a pause the page says so, and OK still adds the artist a little later
 - [ ] (must) Play five songs from YouTube Music, one after another: each starts within a few seconds and none stops part way
-- [ ] (must) Start Nuvio twice after the build: "Preparing Nuvio" may show the first time only, and the second start is quicker than before
+- [x] (must) Start Nuvio twice after the build: "Preparing Nuvio" may show the first time only, and the second start is quicker than before (2026-12-26): proved by the log, after the one preparation, two starts in a row were quicker than the 2.4 seconds of before
 - [ ] Play an add-on album with a song of over five minutes: the visualiser works in the song after it too
 - [ ] (must) After the Kotlin update: Home, Music, YouTube and Live TV open, a film plays, and your library and Continue watching are as before
 
@@ -87,8 +87,8 @@ Needs the new Nuvio on the PC (build.cmd).
 ## AI on your ChatGPT plan (Dec 25)
 
 - [ ] (must) Settings > Discover > AI > Provider > ChatGPT plan > Sign in with ChatGPT: the browser opens, and after the sign-in the row names your account
-- [ ] (must) With ChatGPT plan chosen, a season's recap (or an AI row's Generate) gives an answer
-- [ ] Restart Nuvio: you are still signed in, and an answer still comes the next day
+- [x] (must) With ChatGPT plan chosen, a season's recap (or an AI row's Generate) gives an answer (2026-12-25): proved by the log, a recap was written after the sign-in
+- [x] Restart Nuvio: you are still signed in, and an answer still comes the next day (2026-12-26): proved by the log, an answer came on a later day, without another sign-in
 - [ ] Sign out of ChatGPT: the row says Sign in again, and Nuvio is gone from the apps in ChatGPT's settings
 
 ## Low list (Dec 25)
@@ -145,7 +145,7 @@ Needs the new Nuvio on the PC (build.cmd).
 
 ## The words timed on this PC (Dec 24)
 
-- [ ] (must) Settings > Voice control: download Standard; Settings > Music > Time the words on this PC: on. Play a song whose Words row in the Stage's menu says "timed by line": it says "timing the words…" for a while, then "timed by word"
+- [x] (must) Settings > Voice control: download Standard; Settings > Music > Time the words on this PC: on. Play a song whose Words row in the Stage's menu says "timed by line": it says "timing the words…" for a while, then "timed by word" (2026-12-24): proved by the log, songs were timed word by word
 - [ ] (must) That song: the words light up as they are sung, better than before
 - [ ] Play the same song again: it says "timed by word" at once
 - [ ] A song with loud guitars, and a fast rap song: the words are no worse than with the switch off
@@ -210,7 +210,7 @@ Needs the new Nuvio on the PC (build.cmd).
 
 ## Whole heads, or no cut-out (Dec 24)
 
-- [ ] (must) Play a song with words and leave it for a few minutes: the file `birefnet-lite-512.onnx` (192 MB) is in `models` in Nuvio's data folder
+- [x] (must) Play a song with words and leave it for a few minutes: the file `birefnet-lite-512.onnx` (192 MB) is in `models` in Nuvio's data folder (2026-12-24): proved by the log, the file is there, whole
 - [ ] (must) 2Pac, Words, in the chorus: his whole head is on the pink page, the top too
 - [ ] (must) Go through 10 pictures with Next picture and wait at each one: no cut-out has a part of a head missing (the words in front of the picture and nobody cut out is right too)
 - [ ] (must) A chorus on a picture where nobody is cut out: the picture stays, there is no empty pink page
@@ -502,7 +502,7 @@ Needs the new Nuvio on the PC (build.cmd).
 - [ ] (must) Home, Films, Live TV, Music and the player all open in the new look after the update
 - [ ] Home Layout has two short parts, The look and What is in the rows, then Continue watching and the catalogs
 - [ ] On a page that needs a key (TMDB, Lights) the key's row opens Keys on that key, and Back returns
-- [ ] Type a key once in Keys: AIOMetadata and AIOStreams restart by themselves and still answer
+- [x] Type a key once in Keys: AIOMetadata and AIOStreams restart by themselves and still answer (2026-12-23): proved by the log, on the Keys page the add-ons stopped, started again and were ready, while Nuvio stayed open
 - [ ] There is no Random Play row or page; Settings, Playback, What to watch has the bedtime and the rest
 
 ## New look: Rating, comments, lists, theme tune (Dec 23)
