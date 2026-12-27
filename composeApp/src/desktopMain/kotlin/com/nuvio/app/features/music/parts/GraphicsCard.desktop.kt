@@ -86,13 +86,16 @@ internal object GraphicsCard {
     private val FAST = setOf(0x10DE, 0x1002)
 
     /** [model] on the card. Throws when it does not run there. */
-    fun session(environment: OrtEnvironment, model: File): OrtSession {
+    fun session(environment: OrtEnvironment, model: File): OrtSession = session(environment) { environment.createSession(model.path, it) }
+    fun session(environment: OrtEnvironment, model: ByteArray): OrtSession = session(environment) { environment.createSession(model, it) }
+
+    private fun session(environment: OrtEnvironment, create: (OrtSession.SessionOptions) -> OrtSession): OrtSession {
         OnnxRuntimeNatives.install()
         val card = card(environment)
         return OrtSession.SessionOptions().use { options ->
             options.setIntraOpNumThreads(2)
             options.addExecutionProvider(listOf(card), mapOf("powerPreference" to "high-performance"))
-            environment.createSession(model.path, options)
+            create(options)
         }
     }
 }

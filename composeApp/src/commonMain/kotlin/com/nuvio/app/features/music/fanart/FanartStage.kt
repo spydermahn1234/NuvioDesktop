@@ -514,7 +514,13 @@ internal fun FanartStage(
                         )
                     }
                 }
-                if (view == FanartMusicRules.View.Video && realVideo) Box(Modifier.fillMaxSize().alpha(stageAlpha)) { StageVideo(lyrics, position) }
+                if (view == FanartMusicRules.View.Video && realVideo) Box(Modifier.fillMaxSize().alpha(stageAlpha)) {
+                    // fork:inside-the-video - the player's own picture until the Stage can draw it, and whenever it cannot.
+                    val words = remember(timed) { timed?.takeIf { it.isNotEmpty() && FanartShowRules.canShow(it) } }
+                    val drawn = rememberStageFilm(state.source, settings.lyricShow && settings.songParts && settings.lyricsOn && words != null, position)
+                    if (drawn != null && words != null) FanartVideoShow(drawn, stageSongTitle(state.track?.title.orEmpty()), words, state.durationMs, position, map?.map, parts, shape, reduced)
+                    else StageVideo(lyrics, position)
+                }
 
                 // ---- The title, the views and the time: the same place on every view. ----
                 // While the title itself is what fills the page, only the artist stands over it.

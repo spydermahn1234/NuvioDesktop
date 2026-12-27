@@ -1,0 +1,370 @@
+// FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
+package com.nuvio.app.features.music.fanart
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asComposeShader
+import co.touchlab.kermit.Logger
+import com.nuvio.app.core.build.PackagedResources
+import com.nuvio.app.features.cast.Ffmpeg
+import com.nuvio.app.features.home.components.OnnxRuntimeNatives
+import com.nuvio.app.features.music.parts.GraphicsCard
+import com.nuvio.app.features.player.ExternalProcessArgs
+import com.nuvio.app.features.trailer.TrailerPlaybackSource
+import java.io.DataInputStream
+import java.io.EOFException
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URI
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.max
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.FilterTileMode
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.RuntimeEffect
+import org.jetbrains.skia.RuntimeShaderBuilder
+import org.jetbrains.skia.SamplingMode
+
+private val log = Logger.withTag("StageFilm")
+
+internal actual fun openStageFilm(source: TrailerPlaybackSource): StageFilm? {
+    val ffmpeg = Ffmpeg.ffmpeg ?: return null.also { log.i { "No ffmpeg beside Nuvio: the video is shown as it is" } }
+    if (!GraphicsCard.ready() || !ExternalProcessArgs.isSafe(source.videoUrl)) return null
+    return DesktopStageFilm(source, ffmpeg)
+}
+
+/** The picture is read at this size, and the people are looked for at [LOOK_W] x [LOOK_H]. */
+internal const val FILM_W = 1280
+internal const val FILM_H = 720
+private const val LOOK_W = 960
+private const val LOOK_H = 540
+private const val AHEAD_MS = 1_100L
+/** Those that were on are kept a moment: one of them may be being drawn. */
+private const val BEHIND_MS = 500L
+
+/**
+ * fork:inside-the-video - Robust Video Matting (Shanchuan Lin et al., GPL-3.0; scripts/stage-film/make-people.py) says for every
+ * frame who is in it, and remembers the frames before. Its answer on this graphics card is held against the processor's once.
+ */
+internal class PeopleModel private constructor(private val environment: OrtEnvironment, private val session: OrtSession) : AutoCloseable {
+    private var kept: OrtSession.Result? = null
+    private val input: FloatBuffer = ByteBuffer.allocateDirect(3 * LOOK_W * LOOK_H * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+
+    fun forget() { kept?.close(); kept = null }
+
+    /** [rgba]: one frame of [FILM_W] x [FILM_H]. How much of each point of [LOOK_W] x [LOOK_H] is somebody. */
+    fun look(rgba: ByteArray): FloatArray {
+        val plane = LOOK_W * LOOK_H
+        for (y in 0 until LOOK_H) {
+            val row = y * FILM_H / LOOK_H * FILM_W
+            for (x in 0 until LOOK_W) {
+                val from = (row + x * FILM_W / LOOK_W) * 4
+                val at = y * LOOK_W + x
+                input.put(at, (rgba[from].toInt() and 0xFF) / 255f)
+                input.put(plane + at, (rgba[from + 1].toInt() and 0xFF) / 255f)
+                input.put(2 * plane + at, (rgba[from + 2].toInt() and 0xFF) / 255f)
+            }
+        }
+        val first = ArrayList<OnnxTensor>()
+        fun make(b: FloatBuffer, vararg shape: Long) = OnnxTensor.createTensor(environment, b, shape).also { first += it }
+        try {
+            val before = kept
+            val takes = HashMap<String, OnnxTensor>()
+            takes["src"] = make(input.duplicate().apply { rewind() }, 1, 3, LOOK_H.toLong(), LOOK_W.toLong())
+            takes["downsample_ratio"] = make(FloatBuffer.wrap(floatArrayOf(0.5f)), 1)
+            for (i in 1..4) takes["r${i}i"] = before?.let { it.get("r${i}o").get() as OnnxTensor } ?: make(FloatBuffer.wrap(floatArrayOf(0f)), 1, 1, 1, 1)
+            val answer = session.run(takes, setOf("pha", "r1o", "r2o", "r3o", "r4o"))
+            before?.close()
+            kept = answer
+            val out = (answer.get("pha").get() as OnnxTensor).floatBuffer
+            return FloatArray(out.remaining()).also(out::get)
+        } finally {
+            first.forEach { it.close() }
+        }
+    }
+
+    override fun close() { forget(); session.close() }
+
+    companion object {
+        private fun bytes() = checkNotNull(PackagedResources.open("stage-film/people.onnx")) { "Missing model resource" }.use { it.readBytes() }
+
+        fun onCard(): PeopleModel {
+            OnnxRuntimeNatives.install()
+            val environment = OrtEnvironment.getEnvironment()
+            return PeopleModel(environment, GraphicsCard.session(environment, bytes()))
+        }
+
+        fun onProcessor(): PeopleModel {
+            OnnxRuntimeNatives.install()
+            val environment = OrtEnvironment.getEnvironment()
+            return OrtSession.SessionOptions().use { o -> o.setIntraOpNumThreads(2); o.setCPUArenaAllocator(false); PeopleModel(environment, environment.createSession(bytes(), o)) }
+        }
+    }
+}
+
+private const val FILM_SKSL = """
+uniform shader picture;
+uniform shader mask;
+uniform float2 corner;
+uniform float2 toPicture;
+uniform float2 toMask;
+uniform float bright;
+uniform float people;
+
+half4 main(float2 p) {
+    float2 q = p - corner;
+    half4 c = picture.eval(q * toPicture);
+    if (people < 0.5) {
+        return half4(c.rgb * half(bright), 1.0);
+    }
+    half a = half(smoothstep(0.12, 0.92, float(mask.eval(q * toMask).r)));
+    return half4(c.rgb * a, a);
+}
+"""
+
+private val filmEffect: RuntimeEffect by lazy { RuntimeEffect.makeForShader(FILM_SKSL) }
+
+/** One frame, held by Skia outside the app's own memory. */
+internal class DesktopFilmFrame(val atMs: Long, rgba: ByteArray, who: FloatArray, whoW: Int, whoH: Int) : FilmFrame {
+    val picture = Image.makeRaster(ImageInfo(FILM_W, FILM_H, ColorType.RGBA_8888, ColorAlphaType.OPAQUE), rgba, FILM_W * 4)
+    val mask = Image.makeRaster(ImageInfo(whoW, whoH, ColorType.GRAY_8, ColorAlphaType.OPAQUE), ByteArray(whoW * whoH) { (who[it].coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte() }, whoW)
+
+    /** The same, coarse: where words can stand. */
+    val cover = FloatArray(StageFilm.COLS * StageFilm.ROWS) { i -> who[(i / StageFilm.COLS * 2 + 1) * whoH / (StageFilm.ROWS * 2) * whoW + (i % StageFilm.COLS * 2 + 1) * whoW / (StageFilm.COLS * 2)] }
+
+    override fun picture(tall: Float, bright: Float): Brush = FilmBrush(this, tall, bright, people = false)
+    override fun people(tall: Float): Brush = FilmBrush(this, tall, 1f, people = true)
+
+    /** It may be let go while a page with it is being drawn: what is drawn already holds it, and nothing else may begin with it. */
+    var closed = false
+        private set
+    @Synchronized fun close() { if (!closed) { closed = true; picture.close(); mask.close() } }
+}
+
+private data class FilmBrush(val frame: DesktopFilmFrame, val tall: Float, val bright: Float, val people: Boolean) : ShaderBrush() {
+    override fun createShader(size: Size): Shader = synchronized(frame) {
+        if (frame.closed) return org.jetbrains.skia.Shader.makeColor(0).asComposeShader()
+        val picture = frame.picture
+        val mask = frame.mask
+        val s = max(PAGE / picture.width, tall / picture.height)
+        val b = RuntimeShaderBuilder(filmEffect)
+        b.child("picture", picture.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
+        b.child("mask", mask.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
+        b.uniform("corner", (PAGE - picture.width * s) / 2f, (tall - picture.height * s) / 2f)
+        b.uniform("toPicture", 1f / s, 1f / s)
+        b.uniform("toMask", mask.width / (picture.width * s), mask.height / (picture.height * s))
+        b.uniform("bright", bright)
+        b.uniform("people", if (people) 1f else 0f)
+        b.makeShader().asComposeShader()
+    }
+}
+
+/** The last videos, as files: a video is asked for in pieces, as YouTube wants it, and once. */
+private object FilmFiles {
+    private const val PIECE = 4L * 1024 * 1024
+    private const val MOST_BYTES = 700L * 1024 * 1024
+    private const val KEEP = 2
+    private val files = LinkedHashMap<String, File>()
+
+    @Synchronized private fun kept(url: String): File? = files[url]?.takeIf { it.isFile }
+
+    @Synchronized private fun keep(url: String, file: File) {
+        file.deleteOnExit()
+        files[url] = file
+        while (files.size > KEEP) files.entries.iterator().let { all -> all.next().value.delete(); all.remove() }
+    }
+
+    suspend fun of(scope: CoroutineScope, url: String, headers: Map<String, String>): File? {
+        kept(url)?.let { return it }
+        val file = File.createTempFile("stage-", ".video", File(System.getProperty("java.io.tmpdir"), "nuvio-stage-film").apply { mkdirs() })
+        val since = System.currentTimeMillis()
+        try {
+            var at = 0L
+            var all = Long.MAX_VALUE
+            var tries = 0
+            file.outputStream().use { out ->
+                while (at < all) {
+                    scope.ensureActive()
+                    val c = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15_000
+                        readTimeout = 20_000
+                        headers.forEach { (name, value) -> setRequestProperty(name, value) }
+                        setRequestProperty("Range", "bytes=$at-${at + PIECE - 1}")
+                    }
+                    try {
+                        val code = c.responseCode
+                        if (code != 206 && code != 200) error("HTTP $code")
+                        all = if (code == 200) (if (at > 0) error("no ranges") else c.contentLengthLong) else c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: error("no length")
+                        if (all !in 1..MOST_BYTES) error("${all / 1_048_576} MB")
+                        val got = c.inputStream.use { it.copyTo(out) }
+                        if (got <= 0) error("nothing came")
+                        at += got
+                        tries = 0
+                    } catch (error: java.io.IOException) {
+                        // Whatever had come of this piece is in the file already: begin it again where the file ends.
+                        out.flush()
+                        at = file.length()
+                        if (++tries > 4) throw error
+                        delay(1_000L * tries)
+                    } finally {
+                        c.disconnect()
+                    }
+                }
+            }
+            log.i { "The video is here: ${all / 1_048_576} MB in ${(System.currentTimeMillis() - since) / 1_000} s" }
+            keep(url, file)
+            return file
+        } catch (error: Throwable) {
+            file.delete()
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            log.w { "The video did not come for the Stage: ${error.message}" }
+            return null
+        }
+    }
+}
+
+internal class DesktopStageFilm(private val source: TrailerPlaybackSource, private val ffmpeg: File, private val people: () -> PeopleModel = PeopleModel::onCard) : StageFilm {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val frames = ArrayDeque<DesktopFilmFrame>()
+    @Volatile private var wanted = 0L
+    @Volatile private var asked = false
+    @Volatile override var failed = false
+        private set
+    private var process: Process? = null
+
+    init {
+        scope.launch {
+            try {
+                read()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                log.w(error) { "The Stage cannot draw this video" }
+                failed = true
+            }
+        }.invokeOnCompletion { stop(); clear() }
+    }
+
+    override fun at(ms: Long): FilmFrame? {
+        wanted = ms
+        asked = true
+        return synchronized(frames) { frames.lastOrNull { it.atMs <= ms + 17L }?.takeIf { ms - it.atMs < 400L } }
+    }
+
+    override fun covers(fromMs: Long, toMs: Long): FloatArray? = synchronized(frames) {
+        val some = frames.filter { it.atMs in fromMs..toMs }.takeIf { it.size >= 3 } ?: return null
+        FloatArray(StageFilm.COLS * StageFilm.ROWS) { i -> some.sumOf { it.cover[i].toDouble() }.toFloat() / some.size }
+    }
+
+    override fun close() { stop(); scope.cancel() }
+
+    @Synchronized private fun stop() { process?.destroyForcibly(); process = null }
+
+    /** What may still be being drawn is let go by itself. */
+    private fun clear() = synchronized(frames) { frames.clear() }
+
+    private suspend fun read() {
+        val listed = "/manifest/" in source.videoUrl || ".m3u8" in source.videoUrl
+        val from = if (listed) null else FilmFiles.of(scope, source.videoUrl, source.headers)
+        if (from == null && !listed) { failed = true; return }
+        while (!asked) delay(20)
+        people().use { model ->
+            val rgba = ByteArray(FILM_W * FILM_H * 4)
+            var checked = false
+            var every = 1
+            while (scope.isActive) {
+                val start = wanted.coerceAtLeast(0L)
+                model.forget()
+                val sound = open(from, start)
+                var n = 0
+                var spent = 0L
+                var looked = 0
+                while (scope.isActive) {
+                    val lastAt = start + n * 1_000L / FPS
+                    val now = wanted
+                    // Somebody jumped in the song.
+                    if (now < start - 300L || now > lastAt + 1_500L) break
+                    if (lastAt - now > AHEAD_MS) { delay(8); continue }
+                    try {
+                        sound.readFully(rgba)
+                    } catch (end: EOFException) {
+                        if (n == 0 && start == 0L) error("ffmpeg gave no picture")
+                        // The video is over; a jump back opens it again.
+                        while (scope.isActive && wanted >= start - 300L) { drop(); delay(100) }
+                        break
+                    }
+                    n++
+                    // Too late to be seen: caught up with, not drawn.
+                    if (lastAt < wanted - 60L || n % every != 0) continue
+                    val since = System.nanoTime()
+                    val who = model.look(rgba)
+                    if (!checked) {
+                        checked = true
+                        check(rgba, who)
+                    }
+                    val frame = DesktopFilmFrame(lastAt, rgba, who, LOOK_W, LOOK_H)
+                    synchronized(frames) { frames.addLast(frame) }
+                    drop()
+                    spent += System.nanoTime() - since
+                    if (++looked == 60) {
+                        val ms = spent / 60 / 1_000_000
+                        log.i { "Who is in the video: $ms ms a frame, every ${if (every == 1) "" else "second "}frame" }
+                        // Half of all frames is still a moving picture; less than that is not.
+                        if (ms > 1_000 / FPS * every - 3) { if (every == 1) every = 2 else error("$ms ms a frame is too slow") }
+                        spent = 0L
+                        looked = 0
+                    }
+                }
+                stop()
+                clear()
+            }
+        }
+    }
+
+    /** The first answer of the graphics card beside the processor's: a card that counts wrongly would put holes in people. */
+    private fun check(rgba: ByteArray, who: FloatArray) {
+        val sure = PeopleModel.onProcessor().use { it.look(rgba) }
+        val off = who.indices.sumOf { abs(who[it] - sure[it]).toDouble() } / who.size
+        log.i { "The graphics card and the processor are ${"%.5f".format(Locale.ROOT, off)} apart" }
+        check(off < 0.03) { "The graphics card counts wrongly ($off)" }
+    }
+
+    private fun drop() = synchronized(frames) {
+        while (frames.size > 1 && frames[1].atMs < wanted - BEHIND_MS) frames.removeFirst().close()
+    }
+
+    private fun open(file: File?, startMs: Long): DataInputStream {
+        val command = buildList {
+            add(ffmpeg.absolutePath)
+            addAll(listOf("-hide_banner", "-nostdin", "-v", "error", "-hwaccel", "auto"))
+            if (file == null) addAll(Ffmpeg.inputHeaderArgs(source.headers))
+            if (startMs > 0) addAll(listOf("-ss", "%.3f".format(Locale.ROOT, startMs / 1_000.0)))
+            addAll(listOf("-i", file?.absolutePath ?: source.videoUrl, "-map", "0:v:0", "-an", "-sn"))
+            addAll(listOf("-vf", "fps=$FPS,scale=$FILM_W:$FILM_H:force_original_aspect_ratio=decrease,pad=$FILM_W:$FILM_H:(ow-iw)/2:(oh-ih)/2", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"))
+        }
+        val started = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        synchronized(this) { process = started }
+        return DataInputStream(started.inputStream.buffered(1 shl 20))
+    }
+
+    private companion object { const val FPS = 30 }
+}

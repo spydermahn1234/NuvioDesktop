@@ -24,3 +24,6 @@ Hybrid Transformer Demucs (htdemucs), downloaded when songs are first taken apar
 
 ONNX Runtime WebGPU execution provider (onnxruntime-ep-webgpu 0.6.0), downloaded with it
   Microsoft Corporation: MIT licence. https://github.com/microsoft/onnxruntime
+
+Robust Video Matting (rvm_mobilenetv3, as stage-film/people.onnx, changed by scripts/stage-film/make-people.py)
+  Shanchuan Lin, Linjie Yang, Imran Saleemi, Soumyadip Sengupta (ByteDance Inc.): GPL-3.0. https://github.com/PeterL1n/RobustVideoMatting

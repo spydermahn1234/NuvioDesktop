@@ -33,6 +33,16 @@ Needs the new Nuvio on the PC (build.cmd). Page: `D:\NuvioBuild\prove.html`.
 - [ ] (must) Nothing that the page calls proved is broken in truth
 - [ ] After that, `build.cmd` still pulls and builds, and TESTING.md on GitHub has the ticks
 
+## Inside the video (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd), Words on "the show", and the download that The Band makes. Stage menu > Watch the video, then the Video view.
+
+- [ ] (must) A music video with timed words: after some seconds the video fills the screen, and the words stand behind the people in it
+- [ ] (must) The picture and the singing stay together, also after holding Right to go forward
+- [ ] (must) The video moves smoothly for a whole song, and the sound does not break
+- [ ] Billie Jean's video (an old, narrow one): black at both sides, and nobody has holes or a pale rim
+- [ ] A video with no timed words: the video in its frame, as before
+
 ## The Band, Two voices, It remembers, The Album Film (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd). Words must be "the show". The first song starts two downloads (144 MB); go on when nuvio.log says "The model that takes songs apart is here", or play another song after some minutes.

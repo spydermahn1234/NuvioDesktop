@@ -208,3 +208,11 @@ saw hearing all but the voice \(true\)
 wrong hearing .* \(false\)
 only used
 says the player took the sound without the voice; whether it is right, only you can hear
+
+check A music video with timed words: after some seconds the video fills the screen
+since 2026-12-27 12:30
+saw \(StageFilm\) The graphics card and the processor are 0\.0[0-2]\d+ apart
+same \(StageFilm\) Who is in the video: \d+ ms a frame
+wrong \(StageFilm\) The Stage cannot draw this video
+only used
+says the people were cut out fast enough and rightly; how it looks, only you can see

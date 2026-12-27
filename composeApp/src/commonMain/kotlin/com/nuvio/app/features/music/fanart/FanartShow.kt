@@ -393,7 +393,7 @@ internal fun FanartShow(
 }
 
 /** One scene, the words that are [front] of the singer or those behind. */
-private fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean, onPink: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, tall: Float, parts: SongParts? = null) {
+internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean, onPink: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, tall: Float, parts: SongParts? = null) {
     val come = FanartShowRules.come(s.scene, now)
     val gone = FanartShowRules.gone(s.scene, now)
     val alpha = come * (1f - gone) * there

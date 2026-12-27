@@ -1313,6 +1313,8 @@ val externalDesktopResources = buildList {
     add("backdrop-framing/**")
     // fork:visualiser - the Beat This! beat grid models (about 11 MB).
     add("beat-tracking/**")
+    // fork:inside-the-video - the model that cuts people out of a music video (7.5 MB).
+    add("stage-film/**")
     add("anime-list-mini.json")
     // Third-party licence texts, so they ship beside the binaries they cover (<install>\resources\licenses).
     add("licenses/**")

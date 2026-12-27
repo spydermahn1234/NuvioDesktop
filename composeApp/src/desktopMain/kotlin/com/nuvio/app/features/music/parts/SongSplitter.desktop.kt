@@ -143,9 +143,22 @@ internal class SongSplitter(private val key: String, private val onParts: suspen
                     have += n
                     total += n
                 }
+                var checked = false
                 suspend fun piece(last: Boolean) {
                     currentCoroutineContext().ensureActive()
-                    val out = join.add(model.split(left.copyOf(size), right.copyOf(size)), last)
+                    val apart = model.split(left.copyOf(size), right.copyOf(size))
+                    // All parts together are the song again. When they are not, the graphics card counts wrongly.
+                    if (!checked) {
+                        var off = 0.0
+                        var all = 0.0
+                        for (i in 0 until size step 7) { off += kotlin.math.abs(apart[0][i] + apart[2][i] + apart[4][i] + apart[6][i] - left[i]); all += kotlin.math.abs(left[i]) }
+                        if (all / (size / 7) > 0.01) {
+                            checked = true
+                            log.i { "The parts together are ${"%.3f".format(java.util.Locale.ROOT, off / all)} off the song" }
+                            check(off / all < 0.35) { "The parts are not the song: ${off / all}" }
+                        }
+                    }
+                    val out = join.add(apart, last)
                     val n = minOf(out[0].size.toLong(), total - given).toInt()
                     if (n > 0) { meter.add(out, n); writer?.add(out, n); given += n }
                     val step = minOf(PartsSpectrum.STEP, have)

@@ -163,6 +163,7 @@ title its own place, and the one in focus the middle of the screen.
 - Each song starts with a different picture of the artist. The picture on the screen does not change because more came in.
 - White clothes on who is cut out are taken down to a light grey, so that the words stay the lightest thing. It is done softly over a whole
   area, never point by point, so that a hand or a nose has no patches. A word does not lose its whole last letter either, and the tail of a large letter stays off the row under it.
+- On the Video view the show stands in the video itself, behind the people in it; the video is the page, and there is no pink page over it.
 - The show's other pages: the band (one word, as heavy as the voice), a fight of two voices, a line that is loved, the way into the
   next song. Each covers the whole page or none of it, comes and goes behind the slash, and says nothing that the sound does not.
 - A pink slash goes through each word as it is sung. In the show each letter turns pink when the slash has gone past it, and
