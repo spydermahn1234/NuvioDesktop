@@ -26,6 +26,8 @@ internal object FanartDirector {
         Window,
         /** A quiet part: the words come from far away and go past you. */
         Fly,
+        /** fork:word-acts - the line does what it says. */
+        Fall, Rise, Burn, Whisper, Turn, Shake,
     }
 
     /** The slash goes through everything at [atMs]. [whole]: scene [scene] had been sung, and falls apart until [endMs]. */
@@ -43,8 +45,11 @@ internal object FanartDirector {
     private const val PORTRAIT_LEAST_MS = 7_000L
     private const val STILL_FLY_MS = 40_000L
 
-    /** [kicks]: how many there are between two moments. */
-    fun plan(scenes: List<Scene>, shape: SongShape, kicks: (Long, Long) -> Int): Show {
+    /** Between two lines that do what they say there are at least this many others. */
+    private const val WISH_EVERY = 4
+
+    /** [wishes]: what some of the lines (counted from the first sung one) say they do. [kicks]: how many there are between two moments. */
+    fun plan(scenes: List<Scene>, shape: SongShape, wishes: Map<Int, Act> = emptyMap(), kicks: (Long, Long) -> Int): Show {
         val acts = MutableList(scenes.size) { Act.Poster }
         val lines = scenes.indices.filter { scenes[it].kind == Kind.Line && scenes[it].words.isNotEmpty() }
         fun chorusAt(ms: Long) = shape.parts.firstOrNull { ms >= it.startMs && ms < it.endMs }?.takeIf { it.kind == SectionKind.Chorus }
@@ -70,10 +75,21 @@ internal object FanartDirector {
             window = w.fromMs
         }
 
+        var wished = -WISH_EVERY
+        lines.forEachIndexed { n, i ->
+            val wish = wishes[n] ?: return@forEachIndexed
+            if (acts[i] != Act.Poster || i - wished < WISH_EVERY) return@forEachIndexed
+            // Letters round a circle can be read only when there are not too many.
+            if (wish == Act.Turn && scenes[i].words.sumOf { it.text.length + 1 } > 42) return@forEachIndexed
+            acts[i] = wish
+            wished = i
+        }
+
         var last = -WEIGHT_EVERY
         for (i in lines) {
             val s = scenes[i]
-            if (acts[i] != Act.Poster || s.words.size !in 2..WEIGHT_WORDS) continue
+            // Not beside a line that has something of its own to do.
+            if (acts[i] != Act.Poster || s.words.size !in 2..WEIGHT_WORDS || acts.getOrNull(i - 1)?.let { it != Act.Poster && it != Act.Weight } == true) continue
             val from = s.words.first().fromMs
             val to = s.words.last().toMs
             val leadsUp = shape.builds.any { from < it.last && to > it.first }
@@ -85,7 +101,7 @@ internal object FanartDirector {
         val cuts = shape.drops.map { d ->
             val i = FanartShowRules.sceneAt(scenes, d - 80L)
             val s = scenes[i]
-            val whole = s.kind != Kind.Rest && s.words.isNotEmpty() && acts[i] in listOf(Act.Poster, Act.Weight) && s.words.none { it.toMs > d + 250L }
+            val whole = s.kind != Kind.Rest && s.words.isNotEmpty() && acts[i] in listOf(Act.Poster, Act.Weight, Act.Shake) && s.words.none { it.toMs > d + 250L }
             val next = scenes.getOrNull(i + 1)?.inMs ?: Long.MAX_VALUE
             Cut(d, d + (next - d).coerceIn(CUT_LEAST_MS, CUT_MOST_MS), i, whole)
         }

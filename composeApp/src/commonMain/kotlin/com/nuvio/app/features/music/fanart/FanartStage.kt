@@ -469,7 +469,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), showLines, state.durationMs, position, map?.map, shape, cutout, picture?.takeIf { !it.blurred }?.url, { chrome.value }, reduced)
+                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, shape, cutout, picture?.takeIf { !it.blurred }?.url, { chrome.value }, reduced)
                     else StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo)
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {

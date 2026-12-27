@@ -47,7 +47,7 @@ class FanartShowRenderTest {
         val scene = ImageComposeScene(1920, 1080, Density(1f)) {
             CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
                 LaunchedEffect(Unit) { held.alpha.snapTo(1f) }
-                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartShow("Last Boat Home", lines, 80_000, position, null, songShape(null, lines, 80_000), held, null, { 0f }, reduced = false) }
+                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) { FanartShow("Last Boat Home", "", lines, 80_000, position, null, songShape(null, lines, 80_000), held, null, { 0f }, reduced = false) }
             }
         }
         fun shot(name: String, at: Long): Bitmap {

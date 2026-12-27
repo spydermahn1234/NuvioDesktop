@@ -13,6 +13,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -127,6 +128,7 @@ internal fun rememberShowCutout(url: String?): ShowCutout {
 @Composable
 internal fun FanartShow(
     title: String,
+    artist: String,
     lines: List<LyricLine>,
     durationMs: Long,
     position: State<Long>,
@@ -149,9 +151,14 @@ internal fun FanartShow(
     val choruses = remember(shape, durationMs) { FanartShowRules.choruses(shape.parts, durationMs) }
     val at by remember(scenes) { derivedStateOf { FanartShowRules.sceneAt(scenes, position.value) } }
     // fork:stage-director
-    val show = remember(scenes, shape, map, reduced) {
+    val sung = remember(lines) { lines.map { it.text }.filter { it.isNotBlank() } }
+    val wishes by produceState(remember(title, artist, sung) { StageWordActs.peek(title, artist, sung) }, title, artist, sung) {
+        value = StageWordActs.peek(title, artist, sung)
+        value = StageWordActs.load(title, artist, sung)
+    }
+    val show = remember(scenes, shape, map, reduced, wishes) {
         if (reduced) FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
-        else FanartDirector.plan(scenes, shape) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
+        else FanartDirector.plan(scenes, shape, wishes) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
     }
     LaunchedEffect(shape, show) { if (map?.complete == true) log.i { "$title: ${shape.describe()}. ${show.describe()}" } }
     val last = show.portrait?.let { scenes[it] }
@@ -196,12 +203,15 @@ internal fun FanartShow(
     DisposableEffect(Unit) { onDispose { FanartStageMemory.pink = false; FanartStageMemory.light = null } }
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
 
+    val thin = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Light, fontSize = SET.sp, letterSpacing = (SET * 0.03f).sp) }
+
     val ready = remember(scenes, show, map, cut, high, heavy, measurer) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
-            val laid = s.words.map { measurer.measure(it.text, heavy, softWrap = false, maxLines = 1) }
+            val whisper = show.acts.getOrNull(i) == FanartDirector.Act.Whisper
+            val laid = s.words.map { measurer.measure(it.text, if (whisper) thin else heavy, softWrap = false, maxLines = 1) }
             val firsts = s.words.mapIndexed { n, w -> if (w.text.isEmpty()) 0f else laid[n].getBoundingBox(0).width / SET }
-            val cells = FanartShowRules.poster(laid.map { it.size.width / SET }, firsts, cut?.let { singer(it, high) }, s.words.map { FanartShowRules.hasTail(it.text) })
+            val cells = if (whisper) whisperCells(laid.map { it.size.width / SET }) else FanartShowRules.poster(laid.map { it.size.width / SET }, firsts, cut?.let { singer(it, high) }, s.words.map { FanartShowRules.hasTail(it.text) })
             ShowScene(
                 s,
                 s.words.mapIndexed { n, w -> ShowWord(w, cells[n], laid[n], landing(w, map)) },
@@ -306,7 +316,22 @@ private fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean,
                 withTransform({ translate(0f, 16f * kick) }) {
                     s.words.forEachIndexed { n, w -> if (w.cell.front == front) heavy(w, now, alpha, if (front && onPink) FanartInk.Light else ink, onPink, n) }
                 }
-            } else for (w in s.words) if (w.cell.front == front) word(w, now, alpha, if (front && onPink) FanartInk.Light else ink, onPink, front, kick, map, reduced, FanartShowRules.drift(w.cell.row, through))
+            } else {
+                val here = if (front && onPink) FanartInk.Light else ink
+                val sungInk = if (onPink) here else FanartInk.Accent
+                fun DrawScope.line(color: Color, sung: Boolean) {
+                    for (w in s.words) if (w.cell.front == front) word(w, if (sung) Long.MAX_VALUE else now, alpha, color, onPink, front, kick, map, reduced, FanartShowRules.drift(w.cell.row, through))
+                }
+                when (s.act) {
+                    FanartDirector.Act.Fall -> falling(s, now, come * there * (1f - gone * gone), here, sungInk, front, 1, tall)
+                    FanartDirector.Act.Rise -> falling(s, now, come * there * (1f - gone * gone), here, sungInk, front, -1, tall)
+                    FanartDirector.Act.Turn -> if (front) turning(s, now, alpha, here, sungInk, tall)
+                    FanartDirector.Act.Whisper -> if (front) whispered(s, now, alpha, here, onPink, tall)
+                    FanartDirector.Act.Burn -> burning(s, now, alpha, front, sungInk, tall, words = { line(here, sung = false) }, embers = { line(if (onPink) FanartInk.Light else here, sung = true) })
+                    FanartDirector.Act.Shake -> shaken(now, kick).let { off -> withTransform({ translate(off.x, off.y) }) { line(here, sung = false) } }
+                    else -> line(here, sung = false)
+                }
+            }
         }
     }
 }

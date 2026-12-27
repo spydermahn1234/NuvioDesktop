@@ -78,6 +78,30 @@ class FanartDirectorTest {
     }
 
     @Test
+    fun aLineDoesWhatItSaysButNotEveryLine() {
+        val show = FanartDirector.plan(song(20), verse, mapOf(1 to Act.Burn, 2 to Act.Fall, 9 to Act.Whisper)) { _, _ -> 0 }
+        assertEquals(mapOf(1 to Act.Burn, 9 to Act.Whisper), show.acts.withIndex().filter { it.value != Act.Poster }.associate { it.index to it.value })
+    }
+
+    @Test
+    fun theAnswerIsReadAndKept() {
+        val acts = WordActRules.parse("Here you are: {\"acts\": [{\"line\": 2, \"act\": \"burn\"}, {\"line\": 99, \"act\": \"fall\"}, {\"line\": 4, \"act\": \"explode\"}]}", 10)
+        assertEquals(mapOf(1 to Act.Burn), acts)
+        assertEquals(acts, WordActRules.decode(WordActRules.encode(acts!!)))
+        assertEquals(emptyMap(), WordActRules.parse("{\"acts\": []}", 10))
+        assertNull(WordActRules.parse("I cannot do that", 10))
+        assertEquals(emptyMap(), WordActRules.decode(""))
+        assertEquals(mapOf(1 to Act.Fall), WordActRules.plain(listOf("low water", "Rain on the harbour", "rainbow")))
+    }
+
+    @Test
+    fun aWhisperStaysOnThePage() {
+        val cells = whisperCells(List(14) { 1.5f + it % 3 })
+        assertTrue(cells.all { it.x >= 0f && it.x + it.width <= 1_920f })
+        cells.groupBy { it.row }.values.forEach { row -> row.zipWithNext().forEach { (a, b) -> assertTrue(a.x + a.width < b.x) } }
+    }
+
+    @Test
     fun aDarkPictureIsSpreadOut() {
         val l = FanartDirector.levels(FloatArray(100) { 0.05f + it * 0.001f })
         assertTrue(l.first() < 0.06f && l.last() > 0.98f)
