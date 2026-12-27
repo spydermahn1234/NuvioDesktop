@@ -74,3 +74,21 @@ internal fun rankMusicVideoHits(
         .take(limit)
         .map { it.third }
 }
+
+/** Words that say a sharp upload was made sharp by a machine, or is not the video at all. */
+private val NOT_THE_VIDEO = setOf("ai", "upscaled", "upscale", "enhanced", "interpolated", "60fps", "50fps", "edit", "dance", "part", "teaser", "trailer")
+private val SHARP_UPLOAD = setOf("1080p", "720p", "1440p", "2160p", "full", "short", "shortened", "film", "clip", "original", "restored", "edition")
+private val SAYS_VIDEO = setOf("video", "mv", "clip", "film")
+
+/**
+ * fork:sharper-video - uploads that may stand in for a song's coarse video: those of [rankMusicVideoHits] whose title says nothing
+ * unexpected, and that are a video by their own words or come from the artist's channel (many a "HD" upload is one still picture).
+ */
+internal fun sharpVideoHits(hits: List<YouTubeSearchHit>, title: String, artist: String, durationSeconds: Int): List<YouTubeSearchHit> {
+    val expected = tokens(title).toSet() + tokens(artist) + PLAIN_UPLOAD + SHARP_UPLOAD
+    return rankMusicVideoHits(hits, title, artist, durationSeconds, limit = 10).filter { hit ->
+        val words = tokens(hit.title)
+        words.none { it in NOT_THE_VIDEO && it !in tokens(title) } && words.all { it in expected || it.toIntOrNull() != null } &&
+            (words.any { it in SAYS_VIDEO } || hit.verified || hit.channel.lowercase().endsWith("vevo"))
+    }.take(2)
+}

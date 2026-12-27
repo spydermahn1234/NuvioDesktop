@@ -64,7 +64,7 @@ data class MusicPlayerState(
      * of reloading the song, and the next song loads as audio. Switching back to Video on this song is then instant.
      */
     val videoCutPlaying: Boolean = false,
-    /** A short line for the bar ("No video for this track"). Cleared by the next track change. */
+    /** A short line for the bar ("The video would not open"). Cleared by the next track change. */
     val notice: String? = null,
     /** The YouTube id behind [source]: the song's audio, or its video in Video mode. Its SponsorBlock segments are skipped. */
     val videoId: String? = null,
@@ -384,7 +384,7 @@ class MusicPlayer(
                 }
                 MusicModeSwitch.Unavailable -> _state.update {
                     it.copy(
-                        notice = if (newMode == MusicPlayMode.Video) "No video for this track" else "Couldn't switch to audio",
+                        notice = if (newMode == MusicPlayMode.Video) "The video would not open" else "Couldn't switch to audio",
                     )
                 }
             }

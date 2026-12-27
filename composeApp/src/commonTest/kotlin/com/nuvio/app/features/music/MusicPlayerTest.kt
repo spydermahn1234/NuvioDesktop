@@ -189,7 +189,7 @@ class MusicPlayerTest {
         assertEquals(MusicPlayMode.Audio, s.mode)
         assertEquals(before.loadId, s.loadId)
         assertEquals(before.source, s.source)
-        assertEquals("No video for this track", s.notice)
+        assertEquals("The video would not open", s.notice)
     }
 
     @Test

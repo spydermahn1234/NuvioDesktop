@@ -30,6 +30,9 @@ actual object TrailerPlaybackResolver {
     actual suspend fun searchYouTube(query: String): List<YouTubeSearchHit> =
         extractor.searchVideos(query)
 
+    /** fork:sharper-video - only uploads with 720 lines or more. */
+    internal suspend fun searchSharpVideos(query: String): List<YouTubeSearchHit> = extractor.searchVideos(query, sharp = true)
+
     // fork:trailer-probe — the music resolver's BitChord-style probe, reused for trailers.
     actual suspend fun streamRefused(source: TrailerPlaybackSource): Boolean = kotlinx.coroutines.coroutineScope {
         com.nuvio.app.features.music.urlsToVerify(source, needsVideo = true)

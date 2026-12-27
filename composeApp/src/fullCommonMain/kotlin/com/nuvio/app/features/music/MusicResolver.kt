@@ -16,7 +16,7 @@ private val log = Logger.withTag("MusicResolver")
  * The hunt for a video (linked video, search, then each search hit in turn) is bounded, so a slow
  * or throttled YouTube leaves the player on the lyric video rather than loading for good.
  */
-private const val VIDEO_LOOKUP_TIMEOUT_MS = 15_000L
+private const val VIDEO_LOOKUP_TIMEOUT_MS = 28_000L
 
 /**
  * Turns an album track into something the player can open.
@@ -121,7 +121,12 @@ object MusicResolver {
             log.w { "picked video ${track.videoId} (\"${track.title}\") would not open; looking for its official video" }
         }
         val hunt = VideoHunt()
-        withTimeoutOrNull(VIDEO_LOOKUP_TIMEOUT_MS) { findVideo(track, album, hunt) }?.let { return it }
+        withTimeoutOrNull(VIDEO_LOOKUP_TIMEOUT_MS) {
+            val found = findVideo(track, album, hunt)
+            hunt.found = found
+            found?.let { sharper(track, album, it) }?.let { hunt.found = it }
+        }
+        hunt.found?.let { return it }
         log.i {
             if (hunt.refused) "YouTube refused the video of \"${track.title}\"; playing it as a lyric video"
             else "no official video for \"${track.title}\"; playing it as a lyric video"
@@ -135,10 +140,49 @@ object MusicResolver {
     }
 
     /** fork:video-bot-check - [refused]: a video was found, and YouTube would not open it. */
-    private class VideoHunt { @kotlin.concurrent.Volatile var refused = false }
+    private class VideoHunt {
+        @kotlin.concurrent.Volatile var refused = false
+        /** What plays, even when the time ran out while a sharper one was looked for. */
+        @kotlin.concurrent.Volatile var found: MusicResolution.Playable? = null
+    }
+
+    /** By a coarse video's id: the sharper upload, or "" when there was none. For this session. */
+    private val sharperIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * fork:sharper-video - YouTube Music often links a song to an old upload of 360 or 480 lines, which is poor over a whole screen
+     * (Nick, Dec 27 2026). Then an upload of the same video with 720 or more is looked for. Null: the one that is there stays.
+     */
+    private suspend fun sharper(track: MusicTrack, album: MusicAlbum, coarse: MusicResolution.Playable): MusicResolution.Playable? {
+        val height = coarse.source.heightPx
+        if (height <= 0 || height >= SHARP_HEIGHT || paused()) return null
+        val known = sharperIds[coarse.videoId]
+        if (known == "") return null
+        val artist = (track.artists.firstOrNull() ?: album.artists.firstOrNull())?.name.orEmpty()
+        val ids = known?.let(::listOf) ?: try {
+            sharpVideoHits(TrailerPlaybackResolver.searchSharpVideos("$artist ${coreTrackTitle(track.title)} official video"), track.title, artist, track.durationSeconds)
+                .map { it.videoId }.filter { it != coarse.videoId }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            return null
+        }
+        for (id in ids) {
+            val source = open(id, needsVideo = true) ?: continue
+            if (source.heightPx < SHARP_HEIGHT) continue
+            log.i { "\"${track.title}\": $id has ${source.heightPx} lines, ${coarse.videoId} only $height; playing the sharper one" }
+            sharperIds[coarse.videoId] = id
+            return coarse.copy(videoId = id, source = source, viaCounterpart = false)
+        }
+        log.i { "\"${track.title}\": no sharper video than ${coarse.videoId} with $height lines (${ids.size} tried)" }
+        if (ids.isEmpty()) sharperIds[coarse.videoId] = ""
+        return null
+    }
+
+    private const val SHARP_HEIGHT = 680
 
     /** The track's linked video or the best official video that opens, else null. */
-    private suspend fun findVideo(track: MusicTrack, album: MusicAlbum, hunt: VideoHunt): MusicResolution? {
+    private suspend fun findVideo(track: MusicTrack, album: MusicAlbum, hunt: VideoHunt): MusicResolution.Playable? {
         val linked = MusicMetadataClient.counterpartOf(track.videoId)
         if (linked != null) {
             // Until it plays: the hunt can run out of time in the middle of it.
@@ -148,11 +192,6 @@ object MusicResolver {
             }
             if (paused()) {
                 log.w { "linked video ${linked.videoId} for \"${track.title}\" would not open; YouTube is refusing requests, so not searching" }
-                return null
-            }
-            // The check is put to the connection, so another upload would only be refused as well.
-            if (botChecked(linked.videoId)) {
-                log.w { "linked video ${linked.videoId} for \"${track.title}\": YouTube asks whether we are a bot, and no other way in worked" }
                 return null
             }
             log.w { "linked video ${linked.videoId} for \"${track.title}\" would not open; searching" }
@@ -171,10 +210,8 @@ object MusicResolver {
             open(hit.videoId, needsVideo = true)?.let {
                 return MusicResolution.Playable(track, MusicPlayMode.Video, hit.videoId, it, viaCounterpart = false)
             }
-            if (botChecked(hit.videoId)) {
-                hunt.refused = true
-                return null
-            }
+            // YouTube refuses links by chance, not by connection: "Lego House" was refused under one id and served under the next.
+            if (botCheckOn() || botChecked(hit.videoId)) hunt.refused = true
         }
         return null
     }
@@ -253,10 +290,10 @@ object MusicResolver {
     private suspend fun openPicture(videoId: String): TrailerPlaybackSource? {
         val tokens = MusicStreamFallbacks.active?.preferred == true
         val first = tokens && botCheckOn()
-        if (first) otherWayIn(videoId, ageGated = false)?.let { return it }
+        if (first) return otherWayIn(videoId, ageGated = false)
         openStream(videoId, needsVideo = true)?.let { return it }
         val ageGated = com.nuvio.app.features.youtube.YouTubeUnplayable.refusal(videoId)?.ageGated == true
-        return if (ageGated || (tokens && !first && botChecked(videoId))) otherWayIn(videoId, ageGated) else null
+        return if (ageGated || (tokens && botChecked(videoId))) otherWayIn(videoId, ageGated) else null
     }
 
     private fun botCheckOn(): Boolean = com.nuvio.app.features.streams.epochMs() < botCheckedUntilMs

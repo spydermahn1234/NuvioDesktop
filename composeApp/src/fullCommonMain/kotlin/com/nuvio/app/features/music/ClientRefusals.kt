@@ -33,3 +33,14 @@ internal class ClientRefusals {
         const val LEFT_OUT_MS = 30 * 60_000L
     }
 }
+
+/**
+ * fork:client-refusals - who a cookie line belongs to. YouTube renews some of its cookies with every answer; taken for another
+ * account each time, that cost every song a page and a new BotGuard run, two seconds in all, and made each song a new visitor.
+ */
+internal fun youTubeAccountKey(cookie: String): String {
+    val pairs = cookie.split(';').map { it.trim() }
+    return pairs.filter { it.substringBefore('=') in ACCOUNT_COOKIES }.sorted().joinToString(";").ifEmpty { cookie }
+}
+
+private val ACCOUNT_COOKIES = setOf("SID", "HSID", "SSID", "APISID", "SAPISID")

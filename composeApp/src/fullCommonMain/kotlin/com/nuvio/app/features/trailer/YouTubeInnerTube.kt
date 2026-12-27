@@ -57,7 +57,7 @@ private val innerTubeLog = Logger.withTag(TRAILER_EXTRACTOR_TAG)
  * trailer still plays from the listed uploads when search is unavailable. Quality is not in search
  * results; callers resolve the hits they care about and compare heights.
  */
-internal suspend fun InAppYouTubeExtractor.searchVideos(query: String): List<YouTubeSearchHit> =
+internal suspend fun InAppYouTubeExtractor.searchVideos(query: String, sharp: Boolean = false): List<YouTubeSearchHit> =
     withContext(Dispatchers.Default) {
         runCatching {
             // fork:youtube-pause - a search is only worth sending while YouTube is answering us, or when someone waits on it.
@@ -82,7 +82,8 @@ internal suspend fun InAppYouTubeExtractor.searchVideos(query: String): List<You
                     mapOf(
                         "query" to query,
                         // Restricts results to videos (no channels, playlists or shorts shelves).
-                        "params" to "EgIQAQ==",
+                        // [sharp]: only those with 720 lines or more.
+                        "params" to if (sharp) "EgQQASAB" else "EgIQAQ==",
                     ),
                     clientName = "WEB",
                     clientVersion = WEB_CLIENT_VERSION,

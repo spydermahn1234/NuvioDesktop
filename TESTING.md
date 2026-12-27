@@ -45,6 +45,9 @@ Needs the new Nuvio on the PC (build.cmd).
 
 Needs the new Nuvio on the PC (build.cmd), Words on "the show", and the download that The Band makes. Stage menu > Watch the video, then the Video view.
 
+- [ ] (must) "Lego House" by Ed Sheeran, Stage menu > Watch the video: the video plays (it said "No video for this track" on Dec 27)
+- [ ] (must) Watch the video of "Smooth Criminal": it is sharper than before, or nuvio.log says "no sharper video"
+- [ ] A new song's video, some minutes in: people move smoothly (every frame is drawn, not every second one)
 - [ ] (must) Play "Leave Me Alone" by Michael Jackson, Stage menu > Watch the video: the official video plays (it said "No official video" on Dec 27)
 - [ ] (must) A music video with timed words: after some seconds the video fills the screen, and the words stand behind the people in it
 - [ ] (must) The picture and the singing stay together, also after holding Right to go forward

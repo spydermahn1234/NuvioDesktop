@@ -28,6 +28,14 @@ class ClientRefusalsTest {
     }
 
     @Test
+    fun aRenewedCookieIsNotAnotherAccount() {
+        val before = "SID=a; HSID=b; SAPISID=c; __Secure-YEC=1; SIDCC=x"
+        assertEquals(youTubeAccountKey(before), youTubeAccountKey("__Secure-YEC=2; SAPISID=c; SIDCC=y; SID=a; HSID=b"))
+        assertEquals(false, youTubeAccountKey(before) == youTubeAccountKey("SID=other; HSID=b; SAPISID=c"))
+        assertEquals("PREF=1", youTubeAccountKey("PREF=1"))
+    }
+
+    @Test
     fun aLinkThatServesClearsItsClient() {
         val r = ClientRefusals()
         repeat(2) { r.refused("WEB_REMIX", 0) }

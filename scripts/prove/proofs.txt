@@ -215,6 +215,11 @@ wrong hearing .* \(false\)
 only used
 says the player took the sound without the voice; whether it is right, only you can hear
 
+check Watch the video of "Smooth Criminal": it is sharper than before
+since 2026-12-27 14:30
+saw \(MusicResolver\) "Smooth Criminal.*playing the sharper one
+only used
+
 check Play "Leave Me Alone" by Michael Jackson, Stage menu > Watch the video
 since 2026-12-27 14:00
 saw \(MusicResolver\) crbFmpezO4A \(bot-checked\) opened through

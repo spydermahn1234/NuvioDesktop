@@ -131,7 +131,7 @@ internal object InnerTubeXFallback : MusicStreamFallback {
         logger = logger,
     )
 
-    private class AccountSession(val cookie: String, val visitorData: String?, val loggedIn: Boolean, val atMs: Long)
+    private class AccountSession(val key: String, val visitorData: String?, val loggedIn: Boolean, val atMs: Long)
 
     @Volatile
     private var account: AccountSession? = null
@@ -143,7 +143,8 @@ internal object InnerTubeXFallback : MusicStreamFallback {
      * page. The same fetch tells the log whether the saved cookies are still a live session.
      */
     private suspend fun accountSession(cookie: String): AccountSession {
-        account?.takeIf { it.cookie == cookie && System.currentTimeMillis() - it.atMs < SESSION_TTL_MS }?.let { return it }
+        val key = youTubeAccountKey(cookie)
+        account?.takeIf { it.key == key && System.currentTimeMillis() - it.atMs < SESSION_TTL_MS }?.let { return it }
         val names = cookie.split(';').map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }
         val session = try {
             val response = http.get("https://www.youtube.com/") {
@@ -157,12 +158,12 @@ internal object InnerTubeXFallback : MusicStreamFallback {
             val loggedIn = Regex(""""LOGGED_IN":\s*(true|false)""").find(html)?.groupValues?.get(1) == "true"
             val visitor = Regex(""""VISITOR_DATA":\s*"([^"]+)"""").find(html)?.groupValues?.get(1)
             log.i { "account check: loggedIn=$loggedIn visitorData=${visitor != null} cookies=${names.sorted()}" }
-            AccountSession(cookie, visitor, loggedIn, System.currentTimeMillis())
+            AccountSession(key, visitor, loggedIn, System.currentTimeMillis())
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
             log.i { "account check failed: ${error.message}" }
-            AccountSession(cookie, null, false, System.currentTimeMillis())
+            AccountSession(key, null, false, System.currentTimeMillis())
         }
         account = session
         return session
@@ -199,6 +200,23 @@ internal object InnerTubeXFallback : MusicStreamFallback {
     override suspend fun resolveVideo(videoId: String, maxShortSide: Int?, ageGated: Boolean): TrailerPlaybackSource? {
         prepareSession()
         val skip = refusedFor(videoId).toMutableSet()
+        return videoRound(videoId, maxShortSide, ageGated, skip)
+            ?: if (skip.isEmpty()) null else { startAfresh(videoId); videoRound(videoId, maxShortSide, ageGated, HashSet()) }
+    }
+
+    /**
+     * googlevideo refuses a link now and serves the next one for the same video a moment later (Dec 27 2026), so when every client
+     * was refused they are asked once more, as a new visitor.
+     */
+    private suspend fun startAfresh(videoId: String) {
+        log.i { "$videoId: every link was refused; asking all clients once more" }
+        refused.remove(videoId)
+        account = null
+        kotlinx.coroutines.delay(AFRESH_MS)
+        prepareSession()
+    }
+
+    private suspend fun videoRound(videoId: String, maxShortSide: Int?, ageGated: Boolean, skip: MutableSet<String>): TrailerPlaybackSource? {
         repeat(ATTEMPTS) {
             val stream = videoStream(videoId, maxShortSide, ageGated, skip) ?: return null
             val agent = stream.headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
@@ -287,6 +305,10 @@ internal object InnerTubeXFallback : MusicStreamFallback {
     private suspend fun find(videoId: String): TrailerPlaybackSource? {
         prepareSession()
         val skip = refusedFor(videoId).toMutableSet()
+        return round(videoId, skip) ?: if (skip.isEmpty()) null else { startAfresh(videoId); round(videoId, HashSet()) }
+    }
+
+    private suspend fun round(videoId: String, skip: MutableSet<String>): TrailerPlaybackSource? {
         fun visionOsDue() = skip.none(::isVisionOs)
         var visionOsAsked = false
         for (attempt in 0 until ATTEMPTS) {
@@ -439,6 +461,7 @@ internal object InnerTubeXFallback : MusicStreamFallback {
     private const val SIGNED_IN = "WEB_REMIX"
     private const val SIGNED_IN_FAILURES = 3
     private const val SIGNED_IN_PAUSE_MS = 30 * 60_000L
-    private const val REFUSED_MS = 10 * 60_000L
+    private const val REFUSED_MS = 60_000L
+    private const val AFRESH_MS = 400L
     private const val REMEMBERED = 64
 }

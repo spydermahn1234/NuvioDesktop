@@ -29,6 +29,22 @@ class SameRecordingTest {
     }
 
     @Test
+    fun aSharperVideoIsTheVideo() {
+        fun sharp(vararg hits: YouTubeSearchHit) = sharpVideoHits(hits.toList(), "Smooth Criminal (2012 Remaster)", "Michael Jackson", 258).map { it.title }
+        assertEquals(
+            listOf("Michael Jackson - Smooth Criminal (Official Video - Shortened Version)"),
+            sharp(
+                hit("Michael Jackson - Smooth Criminal (Official Video)", "Michael Jackson", 565),
+                hit("Michael Jackson - Smooth Criminal (Official Video - Shortened Version)", "Michael Jackson", 257),
+                hit("Michael Jackson - Smooth Criminal 4K AI Upscaled Video", "x", 258),
+                hit("Michael Jackson - Smooth Criminal HD", "x", 258),
+                hit("Michael Jackson - Smooth Criminal Dance Tutorial Video", "x", 250),
+            ),
+        )
+        assertEquals(1, sharp(hit("Michael Jackson - Smooth Criminal | Full Video HD 1080p", "x", 260)).size)
+    }
+
+    @Test
     fun ordinaryUploadsStay() {
         assertEquals(1, kept("Paranoid Android", "Radiohead", 384, hit("Paranoid Android", "Radiohead - Topic", 387)).size)
         assertEquals(1, kept("Bad (2012 Remaster)", "Michael Jackson", 247, hit("Michael Jackson - Bad (Audio) HQ", "x", 248)).size)

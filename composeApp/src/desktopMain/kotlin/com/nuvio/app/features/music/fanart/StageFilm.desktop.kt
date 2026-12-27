@@ -52,9 +52,11 @@ internal actual fun openStageFilm(source: TrailerPlaybackSource): StageFilm? {
     return DesktopStageFilm(source, ffmpeg)
 }
 
-/** The picture is read at this size, and the people are looked for at [LOOK_W] x [LOOK_H]. */
+/** The picture is read at this size, or at [SHARP_W] x [SHARP_H] when it has that much; the people are looked for at [LOOK_W] x [LOOK_H]. */
 internal const val FILM_W = 1280
 internal const val FILM_H = 720
+private const val SHARP_W = 1920
+private const val SHARP_H = 1080
 private const val LOOK_W = 960
 private const val LOOK_H = 540
 private const val AHEAD_MS = 1_100L
@@ -71,13 +73,13 @@ internal class PeopleModel private constructor(private val environment: OrtEnvir
 
     fun forget() { kept?.close(); kept = null }
 
-    /** [rgba]: one frame of [FILM_W] x [FILM_H]. How much of each point of [LOOK_W] x [LOOK_H] is somebody. */
-    fun look(rgba: ByteArray): FloatArray {
+    /** [rgba]: one frame of [w] x [h]. How much of each point of [LOOK_W] x [LOOK_H] is somebody. */
+    fun look(rgba: ByteArray, w: Int = FILM_W, h: Int = FILM_H): FloatArray {
         val plane = LOOK_W * LOOK_H
         for (y in 0 until LOOK_H) {
-            val row = y * FILM_H / LOOK_H * FILM_W
+            val row = y * h / LOOK_H * w
             for (x in 0 until LOOK_W) {
-                val from = (row + x * FILM_W / LOOK_W) * 4
+                val from = (row + x * w / LOOK_W) * 4
                 val at = y * LOOK_W + x
                 input.put(at, (rgba[from].toInt() and 0xFF) / 255f)
                 input.put(plane + at, (rgba[from + 1].toInt() and 0xFF) / 255f)
@@ -144,8 +146,8 @@ half4 main(float2 p) {
 private val filmEffect: RuntimeEffect by lazy { RuntimeEffect.makeForShader(FILM_SKSL) }
 
 /** One frame, held by Skia outside the app's own memory. */
-internal class DesktopFilmFrame(val atMs: Long, rgba: ByteArray, who: FloatArray, whoW: Int, whoH: Int) : FilmFrame {
-    val picture = Image.makeRaster(ImageInfo(FILM_W, FILM_H, ColorType.RGBA_8888, ColorAlphaType.OPAQUE), rgba, FILM_W * 4)
+internal class DesktopFilmFrame(val atMs: Long, rgba: ByteArray, who: FloatArray, whoW: Int, whoH: Int, w: Int = FILM_W, h: Int = FILM_H) : FilmFrame {
+    val picture = Image.makeRaster(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.OPAQUE), rgba, w * 4)
     val mask = Image.makeRaster(ImageInfo(whoW, whoH, ColorType.GRAY_8, ColorAlphaType.OPAQUE), ByteArray(whoW * whoH) { (who[it].coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte() }, whoW)
 
     /** The same, coarse: where words can stand. */
@@ -167,7 +169,7 @@ private data class FilmBrush(val frame: DesktopFilmFrame, val tall: Float, val b
         val mask = frame.mask
         val s = max(PAGE / picture.width, tall / picture.height)
         val b = RuntimeShaderBuilder(filmEffect)
-        b.child("picture", picture.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
+        b.child("picture", picture.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.MITCHELL, null))
         b.child("mask", mask.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
         b.uniform("corner", (PAGE - picture.width * s) / 2f, (tall - picture.height * s) / 2f)
         b.uniform("toPicture", 1f / s, 1f / s)
@@ -250,6 +252,8 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
     @Volatile override var failed = false
         private set
     private var process: Process? = null
+    private val w = if (source.heightPx >= 780) SHARP_W else FILM_W
+    private val h = if (source.heightPx >= 780) SHARP_H else FILM_H
 
     init {
         scope.launch {
@@ -288,9 +292,12 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
         if (from == null && !listed) { failed = true; return }
         while (!asked) delay(20)
         people().use { model ->
-            val rgba = ByteArray(FILM_W * FILM_H * 4)
+            log.i { "The video has ${source.heightPx} lines, drawn from ${w}x$h" }
+            val rgba = ByteArray(w * h * 4)
             var checked = false
             var every = 1
+            var easy = 0
+            var tries = 0
             while (scope.isActive) {
                 val start = wanted.coerceAtLeast(0L)
                 model.forget()
@@ -316,12 +323,12 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                     // Too late to be seen: caught up with, not drawn.
                     if (lastAt < wanted - 60L || n % every != 0) continue
                     val since = System.nanoTime()
-                    val who = model.look(rgba)
+                    val who = model.look(rgba, w, h)
                     if (!checked) {
                         checked = true
                         check(rgba, who)
                     }
-                    val frame = DesktopFilmFrame(lastAt, rgba, who, LOOK_W, LOOK_H)
+                    val frame = DesktopFilmFrame(lastAt, rgba, who, LOOK_W, LOOK_H, w, h)
                     synchronized(frames) { frames.addLast(frame) }
                     drop()
                     spent += System.nanoTime() - since
@@ -330,6 +337,8 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                         log.i { "Who is in the video: $ms ms a frame, every ${if (every == 1) "" else "second "}frame" }
                         // Half of all frames is still a moving picture; less than that is not.
                         if (ms > 1_000 / FPS * every - 3) { if (every == 1) every = 2 else error("$ms ms a frame is too slow") }
+                        // The card may only have been busy with taking the song apart: every frame is tried again, twice at most.
+                        else if (every == 2 && ms <= EASY_MS) { if (++easy >= 3 && tries < 2) { every = 1; easy = 0; tries++ } } else easy = 0
                         spent = 0L
                         looked = 0
                     }
@@ -342,7 +351,7 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
 
     /** The first answer of the graphics card beside the processor's: a card that counts wrongly would put holes in people. */
     private fun check(rgba: ByteArray, who: FloatArray) {
-        val sure = PeopleModel.onProcessor().use { it.look(rgba) }
+        val sure = PeopleModel.onProcessor().use { it.look(rgba, w, h) }
         val off = who.indices.sumOf { abs(who[it] - sure[it]).toDouble() } / who.size
         log.i { "The graphics card and the processor are ${"%.5f".format(Locale.ROOT, off)} apart" }
         check(off < 0.03) { "The graphics card counts wrongly ($off)" }
@@ -360,12 +369,12 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
             if (file == null) addAll(Ffmpeg.inputHeaderArgs(source.headers))
             if (startMs > 0) addAll(listOf("-ss", "%.3f".format(Locale.ROOT, startMs / 1_000.0)))
             addAll(listOf("-i", file?.absolutePath ?: source.videoUrl, "-map", "0:v:0", "-an", "-sn"))
-            addAll(listOf("-vf", "fps=$FPS,scale=$FILM_W:$FILM_H:force_original_aspect_ratio=decrease,pad=$FILM_W:$FILM_H:(ow-iw)/2:(oh-ih)/2", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"))
+            addAll(listOf("-vf", "fps=$FPS,scale=$w:$h:force_original_aspect_ratio=decrease:flags=lanczos,pad=$w:$h:(ow-iw)/2:(oh-ih)/2", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"))
         }
         val started = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         synchronized(this) { process = started }
         return DataInputStream(started.inputStream.buffered(1 shl 20))
     }
 
-    private companion object { const val FPS = 30 }
+    private companion object { const val FPS = 30; const val EASY_MS = 27 }
 }
