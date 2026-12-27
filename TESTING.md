@@ -59,7 +59,7 @@ Needs the new Nuvio on the PC (build.cmd), Words on "the show", and the download
 
 Needs the new Nuvio on the PC (build.cmd). Words must be "the show". The first song starts two downloads (140 MB); go on when nuvio.log says "The model that takes songs apart is here", or play another song after some minutes.
 
-- [ ] (must) Play a song with "the show" on: Nuvio stays open while the song is taken apart (it closed by itself on Dec 27)
+- [x] (must) Play a song with "the show" on: Nuvio stays open while the song is taken apart (it closed by itself on Dec 27) (2026-12-27): proved by the log, a song was taken apart to its end
 - [ ] (must) Play a song with words and drums: a verse begins with one word at a time that gets heavier with the voice, and a line under it that walks with the bass
 - [ ] (must) Stage menu > Hear > all but the voice: after a moment the singer is gone and the music goes on at the same place; "everything" brings the voice back
 - [ ] (must) While a song is taken apart, the picture on the Stage moves smoothly and the sound does not break
@@ -201,7 +201,7 @@ Needs the new Nuvio on the PC (build.cmd).
 
 - [x] (must) Settings > Voice control: download Standard; Settings > Music > Time the words on this PC: on. Play a song whose Words row in the Stage's menu says "timed by line": it says "timing the words…" for a while, then "timed by word" (2026-12-24): proved by the log, songs were timed word by word
 - [ ] (must) That song: the words light up as they are sung, better than before
-- [ ] Play the same song again: it says "timed by word" at once
+- [x] Play the same song again: it says "timed by word" at once (2026-12-27): proved by the log, a song that was timed before had its words at once
 - [ ] A song with loud guitars, and a fast rap song: the words are no worse than with the switch off
 - [ ] While the words are being timed, the music does not stop or crackle and the Stage stays smooth
 - [ ] Skip to another song while the words are being timed: the new song gets its own words
