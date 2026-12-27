@@ -301,6 +301,23 @@ class MusicLibraryMergeTest {
     }
 
     @Test
+    fun anInstrumentalVersionDoesNotTakeTheAlbumsPlace() {
+        val merged = mergeReleases(
+            ReleaseSources(
+                musicBrainz = listOf(MbReleaseGroup("g1", "Shock Value", "Album", emptyList(), "2007-03-30")),
+                youTubeMusic = listOf(
+                    yt("MPREb_i", "Shock Value (Instrumental Version)", "Album", "2007"),
+                    yt("MPREb_a", "Shock Value", "Album", "2007"),
+                ),
+            ),
+        )
+        assertEquals("MPREb_a", merged.single { it.musicBrainzId == "g1" }.ytBrowseId)
+        assertEquals("MPREb_i", merged.single { it.musicBrainzId == null }.ytBrowseId)
+        assertTrue(looseTitleKey("Fearless (Taylor's Version)") != looseTitleKey("Fearless"))
+        assertEquals(looseTitleKey("Ocean (Deluxe Edition + Instrumentals)"), looseTitleKey("Ocean"))
+    }
+
+    @Test
     fun aDeluxeEditionStaysItsOwnReleaseWhenTheAlbumTookTheSlot() {
         val merged = mergeReleases(
             ReleaseSources(

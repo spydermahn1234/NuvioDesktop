@@ -15,6 +15,7 @@ import com.nuvio.app.features.music.library.ReleaseKind
 import com.nuvio.app.features.music.library.dedupeKey
 import com.nuvio.app.features.music.library.enlargeYtThumbnail
 import com.nuvio.app.features.music.library.isDemo
+import com.nuvio.app.features.music.library.strictTitleKey
 import com.nuvio.app.features.music.library.recentPlays
 import com.nuvio.app.features.music.lineProgress
 import com.nuvio.app.features.music.lineWords
@@ -179,10 +180,16 @@ internal object FanartMusicRules {
     }
 
     /** An artist's row: what can play, one of each record, albums then EPs, live, compilations and singles; newest first in each. */
-    fun releases(artist: LibraryArtist): List<MusicCoverAlbum> {
+    fun releases(artist: LibraryArtist): List<MusicCoverAlbum> = releases(artist) { it.dedupeKey() }
+
+    /** fork:album-versions - the row on the artist's own page: also every edition with a name of its own (a deluxe one beside the album). */
+    fun everyVersion(artist: LibraryArtist): List<MusicCoverAlbum> =
+        releases(artist) { "${it.kind.name}|${strictTitleKey(it.title)}|${it.year.orEmpty()}" }
+
+    private fun releases(artist: LibraryArtist, sameAs: (LibraryRelease) -> String): List<MusicCoverAlbum> {
         val order = listOf(ReleaseKind.Album, ReleaseKind.EP, ReleaseKind.Live, ReleaseKind.Compilation, ReleaseKind.Other, ReleaseKind.Single)
         return artist.releases.filter { it.isPlayable && !it.isDemo() }
-            .distinctBy { it.dedupeKey() }
+            .distinctBy(sameAs)
             .sortedWith(compareBy<LibraryRelease> { order.indexOf(kindOf(it)) }.thenByDescending { it.releaseDate ?: it.year ?: "" })
             .mapNotNull { album(artist, it) }
     }

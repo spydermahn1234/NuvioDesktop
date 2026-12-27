@@ -15,6 +15,23 @@ private val EDITION_WORDS = Regex(
 )
 private val BRACKETS = Regex("[(\\[][^)\\]]*[)\\]]")
 
+/** Words that make a bracket note another recording, although it also says "version" or "edition". */
+private val OTHER_RECORDING = Regex(
+    """\b(instrumentals?|acoustic|a ?cappella|karaoke|remix(es)?|demos?|stripped|reimagined|orchestral|piano|sped up|slowed|""" +
+        """re-?recorded|live version|taylor['’]?s version)\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** A fuller edition: it has the album itself, whatever else comes with it ("(Deluxe + Instrumentals)"). */
+private val FULLER_EDITION = Regex("""\b(deluxe|expanded|anniversary|bonus)\b""", RegexOption.IGNORE_CASE)
+
+/**
+ * fork:album-versions - whether the bracket note [note] names another recording and not another edition. "Shock Value
+ * (Instrumental Version)" was taken for "Shock Value" because of the word "version", and the album itself was then not shown.
+ */
+internal fun namesOtherRecording(note: String): Boolean =
+    OTHER_RECORDING.containsMatchIn(note) && !FULLER_EDITION.containsMatchIn(note)
+
 /** Letters and digits only, lower-cased, accents folded for the common Latin cases. */
 internal fun strictTitleKey(title: String): String =
     title.lowercase().map(::foldAccent).filter { it.isLetterOrDigit() }.joinToString("")
@@ -35,7 +52,7 @@ private fun spelledOut(title: String): String =
 /** [strictTitleKey] after dropping bracketed edition notes and edition words, so a deluxe edition meets its album. */
 internal fun looseTitleKey(title: String): String {
     val withoutBrackets = spelledOut(title).replace(BRACKETS) { m ->
-        if (EDITION_WORDS.containsMatchIn(m.value)) " " else m.value
+        if (EDITION_WORDS.containsMatchIn(m.value) && !namesOtherRecording(m.value)) " " else m.value
     }
     val withoutWords = withoutBrackets.replace(EDITION_WORDS, " ")
     val key = strictTitleKey(withoutWords)

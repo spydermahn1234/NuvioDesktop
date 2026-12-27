@@ -45,6 +45,19 @@ class FanartMusicRulesTest {
     }
 
     @Test
+    fun theArtistsPageHasTheAlbumBesideItsInstrumentalAndDeluxeOnes() {
+        val artist = LibraryArtist("UC3", "Timbaland", releases = listOf(
+            release("Shock Value (Instrumental Version)", "2007"), release("Shock Value", "2007"), release("Shock Value (Deluxe Version)", "2007"),
+            release("Shock Value", "2007", id = "MPREb_clean"),
+        ))
+        assertEquals(
+            listOf("Shock Value (Instrumental Version)", "Shock Value", "Shock Value (Deluxe Version)"),
+            FanartMusicRules.everyVersion(artist).map { it.title },
+        )
+        assertEquals(listOf("Shock Value (Instrumental Version)", "Shock Value"), FanartMusicRules.releases(artist).map { it.title }, "elsewhere one of each record")
+    }
+
+    @Test
     fun listenAgainHasEachThingOnce() {
         val entries = listOf(
             PlayEntry(9, "a", "A", "Slow Harbour", "UC1", "MPREb_1", "Low Water"),

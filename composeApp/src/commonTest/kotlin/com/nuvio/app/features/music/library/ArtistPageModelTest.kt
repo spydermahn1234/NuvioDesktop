@@ -44,6 +44,13 @@ class ArtistPageModelTest {
     }
 
     @Test
+    fun anInstrumentalVersionIsNotTheAlbum() {
+        val album = release("a", "Shock Value", year = "2007").dedupeKey()
+        assertTrue(album != release("b", "Shock Value (Instrumental Version)", year = "2007").dedupeKey())
+        assertEquals(album, release("c", "Shock Value (Deluxe Version)", year = "2007").dedupeKey())
+    }
+
+    @Test
     fun differentVolumesStaySeparate() {
         assertTrue(release("a", "Sick Sick Soul (Vol. 1)").dedupeKey() != release("b", "Sick Sick Soul (Vol. 2)").dedupeKey())
     }

@@ -33,6 +33,13 @@ Needs the new Nuvio on the PC (build.cmd). Page: `D:\NuvioBuild\prove.html`.
 - [ ] (must) Nothing that the page calls proved is broken in truth
 - [ ] After that, `build.cmd` still pulls and builds, and TESTING.md on GitHub has the ticks
 
+## Every version of an album (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd).
+
+- [ ] (must) Music > Timbaland > Details > About > Read it all again, then back to his page: "Shock Value" is there as well as "Shock Value (Instrumental Version)", and each one opens and plays its own songs
+- [ ] An artist with a deluxe edition of an album: their page shows the album and the deluxe edition
+
 ## YouTube, Discover and the start (Dec 26, evening)
 
 Needs the new Nuvio on the PC (build.cmd).

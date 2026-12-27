@@ -67,7 +67,7 @@ internal fun LibraryRelease.isDemo(): Boolean =
 
 /** Two releases with the same key are the same record listed twice by different sources. */
 internal fun LibraryRelease.dedupeKey(): String {
-    val cleanTitle = editionNoise.replace(title, "").lowercase().filter { it.isLetterOrDigit() }
+    val cleanTitle = editionNoise.replace(title) { if (namesOtherRecording(it.value)) it.value else "" }.lowercase().filter { it.isLetterOrDigit() }
     return "${kind.name}|$cleanTitle|${year.orEmpty()}"
 }
 

@@ -321,7 +321,7 @@ internal fun FanartMusic(
     val artistPlace = (under as? MusicPlace.Artist)
     LaunchedEffect(artistPlace?.id) { artistPlace?.let { MusicLibraryRepository.openPreview(it.id, catalog) } }
     val openArtist = artistPlace?.let { library.artistOrPreview(it.id) }
-    val shelf = remember(openArtist) { openArtist?.let(FanartMusicRules::releases).orEmpty() }
+    val shelf = remember(openArtist) { openArtist?.let(FanartMusicRules::everyVersion).orEmpty() }
 
     /** In the library, or on the way into it. */
     fun saved(id: String): Boolean = library.contains(id) || library.working.containsKey(id) && DiscoverMemory.deck.kept[id] == true
