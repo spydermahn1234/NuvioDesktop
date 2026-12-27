@@ -346,6 +346,7 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
         val off = who.indices.sumOf { abs(who[it] - sure[it]).toDouble() } / who.size
         log.i { "The graphics card and the processor are ${"%.5f".format(Locale.ROOT, off)} apart" }
         check(off < 0.03) { "The graphics card counts wrongly ($off)" }
+        GraphicsCard.worked()
     }
 
     private fun drop() = synchronized(frames) {

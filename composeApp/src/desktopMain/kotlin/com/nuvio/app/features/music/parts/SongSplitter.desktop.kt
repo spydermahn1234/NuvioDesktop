@@ -156,6 +156,7 @@ internal class SongSplitter(private val key: String, private val onParts: suspen
                             checked = true
                             log.i { "The parts together are ${"%.3f".format(java.util.Locale.ROOT, off / all)} off the song" }
                             check(off / all < 0.35) { "The parts are not the song: ${off / all}" }
+                            GraphicsCard.worked()
                         }
                     }
                     val out = join.add(apart, last)

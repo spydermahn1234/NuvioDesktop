@@ -45,8 +45,9 @@ Needs the new Nuvio on the PC (build.cmd), Words on "the show", and the download
 
 ## The Band, Two voices, It remembers, The Album Film (Dec 27)
 
-Needs the new Nuvio on the PC (build.cmd). Words must be "the show". The first song starts two downloads (144 MB); go on when nuvio.log says "The model that takes songs apart is here", or play another song after some minutes.
+Needs the new Nuvio on the PC (build.cmd). Words must be "the show". The first song starts two downloads (140 MB); go on when nuvio.log says "The model that takes songs apart is here", or play another song after some minutes.
 
+- [ ] (must) Play a song with "the show" on: Nuvio stays open while the song is taken apart (it closed by itself on Dec 27)
 - [ ] (must) Play a song with words and drums: a verse begins with one word at a time that gets heavier with the voice, and a line under it that walks with the bass
 - [ ] (must) Stage menu > Hear > all but the voice: after a moment the singer is gone and the music goes on at the same place; "everything" brings the voice back
 - [ ] (must) While a song is taken apart, the picture on the Stage moves smoothly and the sound does not break
