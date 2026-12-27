@@ -279,7 +279,7 @@ Needs the new Nuvio on the PC (build.cmd).
 
 ## Not this picture (Dec 23)
 
-- [ ] (must) On the Stage, with the picture you do not want, hold OK > Not this picture: another picture of the artist comes, and the bad one does not come back, also after a restart
+- [x] (must) On the Stage, with the picture you do not want, hold OK > Not this picture: another picture of the artist comes, and the bad one does not come back, also after a restart (2026-12-27): proved by the log, after a restart three other pictures of the artist came, and not the one you left out
 - [ ] The picture does not change by itself while the menu is open
 - [ ] Hold OK > Bring pictures back: the picture comes round again
 - [ ] The picture you left out is not behind the artist in Music > Artists either
