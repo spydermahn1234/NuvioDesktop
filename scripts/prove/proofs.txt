@@ -215,6 +215,14 @@ wrong hearing .* \(false\)
 only used
 says the player took the sound without the voice; whether it is right, only you can hear
 
+check With the Genius key set, play "Hi Ren" by Ren
+since 2026-12-27 15:30
+saw \(Genius\) .*: [1-9]\d* explained lines
+same 3x \(Prove\) saw stage.popup
+wrong \(Genius\) .*status 40[13]
+only used
+says Genius answered and bubbles came; how they look and sound, only you can say
+
 check Watch the video of "Smooth Criminal": it is sharper than before
 since 2026-12-27 14:30
 saw \(MusicResolver\) "Smooth Criminal.*playing the sharper one

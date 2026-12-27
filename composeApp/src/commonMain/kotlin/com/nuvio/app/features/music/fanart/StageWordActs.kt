@@ -6,6 +6,8 @@ import com.nuvio.app.features.discover.DiscoverAiClient
 import com.nuvio.app.features.discover.DiscoverAiPromptText
 import com.nuvio.app.features.discover.DiscoverAiSettingsRepository
 import com.nuvio.app.features.music.fanart.FanartDirector.Act
+import com.nuvio.app.features.music.genius.GeniusLines
+import com.nuvio.app.features.music.genius.GeniusNotes
 import com.nuvio.app.features.music.library.CreditsStorage
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,13 +29,19 @@ internal object WordActRules {
             "or picture one of the movements you may use, and leave all other lines out. " +
             "You also say which lines belong to a second voice, if the song has one. Reply with one JSON object and nothing else."
 
-    fun prompt(title: String, artist: String, lines: List<String>): String = buildString {
+    /** [means], line (from 0) to what it means (fork:pop-ups, from Genius): a line can say one thing and mean another. */
+    fun prompt(title: String, artist: String, lines: List<String>, means: Map<Int, String> = emptyMap()): String = buildString {
         append("Song: ").append(title).append("\nArtist: ").append(artist).append("\n\nMovements:\n")
         append("fall: something drops, falls, rains or sinks\nrise: something climbs, flies, floats or lifts\nburn: fire, heat, ash, something is destroyed\n")
         append("whisper: a whisper, silence, a secret, sleep\nturn: spinning, dancing round, a wheel, time going round\nshake: shaking, thunder, fear, a crash\n\n")
         append("At most ").append((lines.size / 6).coerceIn(1, 12)).append(" lines, spread over the song, and not two next to one another. Fewer is better than a weak one.\n")
         append("\nSecond voice: only for a duet, a featured guest, or a song in which two people speak to one another; that can also be one singer who argues with himself in two voices. ")
         append("Then give the number of every line of the second one. For any other song, and when you are not sure, give an empty list.\n")
+        if (means.isNotEmpty()) {
+            append("\nWhat people say some lines mean. Trust it over the bare words: it tells who speaks, and whether a line is a threat, a joke or meant as it stands.\n")
+            means.entries.sortedBy { it.key }.take(24).forEach { (i, m) -> append(i + 1).append(": ").append(m.replace('\n', ' ').take(220)).append('\n') }
+            append('\n')
+        }
         append("Return {\"acts\": [{\"line\": 3, \"act\": \"burn\"}], \"second\": [5, 6]}\n\nLines:\n")
         lines.take(MOST_LINES).forEachIndexed { i, l -> append(i + 1).append(". ").append(l.replace('\n', ' ').take(160)).append('\n') }
     }
@@ -86,9 +94,9 @@ internal object WordActRules {
     }.toMap()
 
     /** The words are part of it: other words of the same song have other numbers. */
-    fun key(title: String, artist: String, lines: List<String>): String {
+    fun key(title: String, artist: String, lines: List<String>, explained: Boolean = false): String {
         fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
-        return "acts2|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}"
+        return "acts2|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}" + if (explained) "|explained" else ""
     }
 }
 
@@ -99,19 +107,21 @@ internal object StageWordActs {
     private val failed = HashSet<String>()
 
     fun peek(title: String, artist: String, lines: List<String>): SongDirections =
-        CreditsStorage.get(WordActRules.key(title, artist, lines))?.let(WordActRules::decode) ?: SongDirections(WordActRules.plain(lines))
+        (CreditsStorage.get(WordActRules.key(title, artist, lines, explained = true)) ?: CreditsStorage.get(WordActRules.key(title, artist, lines)))?.let(WordActRules::decode) ?: SongDirections(WordActRules.plain(lines))
 
     suspend fun load(title: String, artist: String, lines: List<String>): SongDirections = lock.withLock {
-        val key = WordActRules.key(title, artist, lines)
         val settings = DiscoverAiSettingsRepository.snapshot()
+        // fork:pop-ups - where Genius explains the song, the AI reads that first. Without its key this is no question at all.
+        val means = if (lines.size < 4 || !settings.isConfigured) emptyMap() else GeniusNotes.load(title, artist)?.let { GeniusLines.explained(it, lines) }.orEmpty().associate { it.first to it.second.text }
+        val key = WordActRules.key(title, artist, lines, explained = means.isNotEmpty())
         if (lines.size < 4 || CreditsStorage.get(key) != null || key in failed || !settings.isConfigured) return@withLock peek(title, artist, lines)
-        val acts = DiscoverAiClient.complete(settings, DiscoverAiPromptText(WordActRules.SYSTEM, WordActRules.prompt(title, artist, lines)))
+        val acts = DiscoverAiClient.complete(settings, DiscoverAiPromptText(WordActRules.SYSTEM, WordActRules.prompt(title, artist, lines, means)))
             .onFailure { log.w { "Nobody said how the words of $title move: $it" } }.getOrNull()?.let { WordActRules.parse(it, lines.size) }
         if (acts == null) {
             failed += key
-            return@withLock SongDirections(WordActRules.plain(lines))
+            return@withLock peek(title, artist, lines)
         }
-        log.i { "$title: ${acts.acts.size} lines do what they say, ${acts.second.size} of a second voice" }
+        log.i { "$title: ${acts.acts.size} lines do what they say, ${acts.second.size} of a second voice" + if (means.isEmpty()) "" else ", with ${means.size} explained lines" }
         CreditsStorage.put(key, WordActRules.encode(acts))
         acts
     }

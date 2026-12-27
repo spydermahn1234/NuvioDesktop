@@ -55,6 +55,11 @@ data class MusicLibrarySettings(
     val lyricShow: Boolean = true,
     /** fork:the-band - songs are taken apart on the graphics card while they play, for the show and to hear one part alone. */
     val songParts: Boolean = true,
+    /** fork:pop-ups - facts about the song pop up on the Stage, from Genius, with a plop or without a sound. */
+    val popUps: Boolean = true,
+    val popSound: Boolean = true,
+    /** A free access token from genius.com/api-clients. */
+    val geniusApiKey: String = "",
     /** fork:not-this-picture - artists' pictures (their URLs) that are never shown again: "Not this picture" in the Stage's menu. */
     val leftOutPictures: Set<String> = emptySet(),
     /** fork:discover - artists turned down on Discover (by [genreKey]), and those it has shown, the last ones last: they come after new ones. */

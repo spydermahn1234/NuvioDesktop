@@ -37,6 +37,7 @@ internal enum class SettingsKey(val anchor: String, val title: String, val about
     FanartTv("key-fanart", "Fanart.tv", "Logos and backgrounds for films, series and artists. Free at fanart.tv."),
     Ai("key-ai", "AI", "The rows made for you, The Map, Just ask and the facts in Music. From the AI service you chose on the Discover page; a ChatGPT plan needs none."),
     Gemini("key-gemini", "Gemini", "A song's story, and AI search in AIOMetadata. Free at aistudio.google.com."),
+    Genius("key-genius", "Genius", "What the lines of a song mean, and the facts that pop up on the Stage. The client access token, free at genius.com/api-clients."),
     LastFm("key-lastfm", "Last.fm", "Artist tags and similar artists. Free at last.fm/api."),
     AudioDb("key-audiodb", "TheAudioDB", "Artist life stories, logos and backgrounds."),
     Seekr("key-seekr", "Seekr", "Pictures on the timeline for debrid streams. Free at seekr.tv."),
@@ -133,6 +134,7 @@ private fun KeysSection(isTablet: Boolean) {
                     SettingsKey.FanartTv -> SettingsKeysRules.shown(music.fanartApiKey, addons.keys.fanart)
                     SettingsKey.Ai -> ai.apiKey
                     SettingsKey.Gemini -> SettingsKeysRules.shown(music.geminiApiKey, addons.keys.gemini)
+                    SettingsKey.Genius -> music.geniusApiKey
                     SettingsKey.LastFm -> music.lastFmApiKey
                     SettingsKey.AudioDb -> music.audioDbKey
                     SettingsKey.Seekr -> player.seekrApiKey
@@ -190,6 +192,7 @@ private fun save(key: SettingsKey, value: String) {
         SettingsKey.FanartTv -> { saveMusic { it.copy(fanartApiKey = value) }; saveAddonKeys { it.copy(fanart = value) } }
         SettingsKey.Ai -> DiscoverAiSettingsRepository.setApiKey(value)
         SettingsKey.Gemini -> { saveMusic { it.copy(geminiApiKey = value) }; saveAddonKeys { it.copy(gemini = value) } }
+        SettingsKey.Genius -> saveMusic { it.copy(geniusApiKey = value) }
         SettingsKey.LastFm -> saveMusic { it.copy(lastFmApiKey = value) }
         SettingsKey.AudioDb -> saveMusic { it.copy(audioDbKey = value) }
         SettingsKey.Seekr -> PlayerSettingsRepository.setSeekrApiKey(value)

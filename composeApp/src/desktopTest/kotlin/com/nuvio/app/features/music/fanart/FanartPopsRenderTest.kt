@@ -1,0 +1,74 @@
+// FORK UI (Spyder): Nick's pop-ups on the Stage, not in UmbraProjects. See CLAUDE.md.
+package com.nuvio.app.features.music.fanart
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.home.fanart.LocalFanartFont
+import com.nuvio.app.features.home.fanart.fanartFontFamily
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.EncodedImageFormat
+
+/** fork:pop-ups - the bubbles at 1920x1080, into build/test-screenshots (fanart_pops_*.png). */
+class FanartPopsRenderTest {
+    @Test
+    fun oneInEachCornerAndNoneBetween() {
+        val texts = listOf(
+            "The lamps are the years he lost. He counts them so that he does not have to count the bottles." to PopKind.Meaning, "The band wrote it on a ferry, in one night." to PopKind.Story,
+            "Samples “Old Tide” by Kelp." to PopKind.Sample, "I counted them from my window. Forty-one. My mother said that I had made up at least six of them, honestly." to PopKind.Artist, "Written by Ada and Bo." to PopKind.Credit,
+        )
+        val pops = texts.mapIndexed { i, (t, k) -> TimedPop(StagePop(t, k), 10_000L * (i + 1), 10_000L * (i + 1) + 6_000L, i % PopRules.CORNERS) }
+        val position = mutableStateOf(0L)
+        val chrome = mutableFloatStateOf(0f)
+        val scene = ImageComposeScene(1920, 1080, Density(1f)) {
+            CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF274B56))) {
+                    FanartPops(pops, position, playing = true, gain = 0f, chrome = { chrome.floatValue }, reduced = false, height = 1080.dp)
+                    if (position.value > 90_000L) Bubble(PopKind.Meaning, "The lamps are the years he lost. ".repeat(14), Modifier.offset(140.dp, 660.dp), width = 1640, rows = 7)
+                }
+            }
+        }
+        fun shot(name: String, at: Long): Bitmap {
+            position.value = at
+            repeat(12) { scene.render(it * 50_000_000L).close(); Thread.sleep(5) }
+            val image = scene.render(2_000_000_000L)
+            File(File("build/test-screenshots").apply { mkdirs() }, "fanart_pops_$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            return Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }
+        }
+        /** The light of a bubble, by quarter of the page: left high, right high, left low, right low. */
+        fun light(b: Bitmap): List<Int> = List(4) { q ->
+            var n = 0
+            for (y in 0 until 540 step 4) for (x in 0 until 960 step 4) b.getColor(x + q % 2 * 960, y + q / 2 * 540).let { if ((it and 0xFF) > 225 && (it shr 16 and 0xFF) > 225) n++ }
+            n
+        }
+        try {
+            assertEquals(listOf(0, 0, 0, 0), light(shot("none", 5_000)))
+            val where = listOf(2, 1, 3, 0, 2)
+            pops.forEachIndexed { i, p ->
+                val l = light(shot("$i", p.fromMs + 2_000))
+                assertTrue(l[where[i]] > 1_000 && l.filterIndexed { q, _ -> q != where[i] }.all { it == 0 }, "bubble $i is not in its corner: $l")
+            }
+            assertTrue(light(shot("beads", 10_120)).sum() in 1..2_500)
+            assertEquals(0, light(shot("gone", 16_500)).sum())
+            chrome.floatValue = 1f
+            val b = shot("chrome", 12_000)
+            assertTrue((60 until 900 step 4).none { x -> b.getColor(x, 932).let { (it and 0xFF) > 225 } }, "it is over the time")
+            shot("story", 100_000)
+        } finally {
+            scene.close()
+        }
+    }
+}

@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -97,6 +98,7 @@ import com.nuvio.app.features.home.fanart.fanartAlpha
 import com.nuvio.app.features.home.fanart.FanartAlpha
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartList
+import com.nuvio.app.features.home.fanart.FanartListPlace
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.FanartPicture
 import com.nuvio.app.features.home.fanart.FanartRow
@@ -132,6 +134,9 @@ import com.nuvio.app.features.music.booklet.cutAtSentence
 import com.nuvio.app.features.music.coverUrl
 import com.nuvio.app.features.music.defaultMusicCatalog
 import com.nuvio.app.features.music.gapProgress
+import com.nuvio.app.features.music.genius.GeniusLink
+import com.nuvio.app.features.music.genius.GeniusNotes
+import com.nuvio.app.features.music.genius.GeniusParse
 import com.nuvio.app.features.music.identity.playingArtist
 import com.nuvio.app.features.music.library.MusicAccountShelves
 import com.nuvio.app.features.music.library.MusicLibraryRepository
@@ -159,6 +164,7 @@ import com.nuvio.app.features.tonight.rememberTonightBright
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 
@@ -183,7 +189,7 @@ internal object FanartStageMemory {
     var light by mutableStateOf<(() -> Float)?>(null)
 }
 
-private enum class StagePage { Stage, Menu, Queue }
+private enum class StagePage { Stage, Menu, Queue, /** fork:pop-ups */ Story }
 
 private val StageAreas = listOf(ShelfToneArea(0.03f, 0.2f, 0.97f, 0.75f, 0f), ShelfToneArea(0.03f, 0.86f, 0.97f, 0.97f, 0f))
 
@@ -204,7 +210,10 @@ internal fun FanartStage(
     memory: SongMemory,
     film: AlbumFilm?,
     reduced: Boolean,
-    items: (toQueue: () -> Unit) -> List<MusicMenuItem>,
+    /** fork:pop-ups */
+    facts: StageFacts,
+    onLink: (GeniusLink) -> Unit,
+    items: (toQueue: () -> Unit, toStory: () -> Unit) -> List<MusicMenuItem>,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -224,10 +233,10 @@ internal fun FanartStage(
     DisposableEffect(Unit) { onDispose { MusicPlayback.stageMenuOpen.value = false } }
 
     var at by remember { mutableIntStateOf(0) }
-    val menu = if (page == StagePage.Menu) items { page = StagePage.Queue } else emptyList()
+    val menu = if (page == StagePage.Menu) items({ page = StagePage.Queue }, { page = StagePage.Story }) else emptyList()
     val queue: Pair<List<MusicQueueEntry>, Int> = remember(page, state.loadId, state.shuffled) { if (page == StagePage.Queue) player.queueView() else emptyList<MusicQueueEntry>() to -1 }
     LaunchedEffect(page) { at = if (page == StagePage.Queue) queue.second.coerceAtLeast(0) else 0 }
-    val size = if (page == StagePage.Queue) queue.first.size else menu.size
+    val size = when (page) { StagePage.Queue -> queue.first.size; StagePage.Story -> facts.story.size; else -> menu.size }
     val index = FanartRules.clamp(at, size)
 
     // ---- Left alone, only the art and what is sung are left. ----
@@ -258,6 +267,13 @@ internal fun FanartStage(
         item.run()
         if (!item.stays && page == was) page = StagePage.Stage
     }
+    /** A line of the story: the song goes there, or the other song plays. */
+    fun tell(i: Int) {
+        val row = facts.story.getOrNull(i) ?: return
+        if (row.atMs != null) player.seekTo((row.atMs - 400L).coerceAtLeast(0L)) else onLink(row.link ?: return)
+        page = StagePage.Stage
+    }
+    fun chosen(i: Int) = when (page) { StagePage.Queue -> jump(i); StagePage.Story -> tell(i); else -> run(i) }
     val root = remember { FocusRequester() }
     var enterAt by remember { mutableLongStateOf(0L) }
     var held by remember { mutableStateOf(false) }
@@ -302,8 +318,7 @@ internal fun FanartStage(
                 val long = now - enterAt >= FanartMotion.HOLD_MS
                 enterAt = 0L
                 if (!held) when {
-                    page == StagePage.Queue -> jump(index)
-                    page == StagePage.Menu -> run(index)
+                    page != StagePage.Stage -> chosen(index)
                     long -> page = StagePage.Menu
                     else -> ok()
                 }
@@ -349,8 +364,8 @@ internal fun FanartStage(
         val act: () -> Unit = when (nav) {
             Key.DirectionUp -> { { if (page == StagePage.Stage) { if (!repeat) look(-1) } else at = if (repeat) FanartRules.clamp(index - 1, size) else FanartRules.wrap(index - 1, size) } }
             Key.DirectionDown -> { { if (page == StagePage.Stage) { if (!repeat) look(1) } else at = if (repeat) FanartRules.clamp(index + 1, size) else FanartRules.wrap(index + 1, size) } }
-            Key.PageUp -> { { if (page == StagePage.Queue) at = FanartRules.clamp(index - 7, size) } }
-            Key.PageDown -> { { if (page == StagePage.Queue) at = FanartRules.clamp(index + 7, size) } }
+            Key.PageUp -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index - 7, size) } }
+            Key.PageDown -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index + 7, size) } }
             Key.Spacebar -> { { if (!repeat) ok() } }
             Key.Menu -> { { if (!repeat) page = if (page == StagePage.Stage) StagePage.Menu else StagePage.Stage } }
             Key.Equals, Key.Plus, Key.NumPadAdd -> { { player.setVolume((player.state.value.volume + 5).coerceAtMost(100)) } }
@@ -569,6 +584,13 @@ internal fun FanartStage(
                     }
                 }
 
+                // fork:pop-ups - over all of it, and under the menu.
+                if (settings.popUps && facts.pops.isNotEmpty() && stageAlpha > 0f) Box(Modifier.fillMaxSize().alpha(stageAlpha)) {
+                    FanartPops(facts.pops, position, state.isPlaying && stageOn, if (settings.popSound) state.volume / 100f else 0f,
+                        // The player's own picture is over everything drawn here: beside it they stay at the edge.
+                        { if (MusicPlayback.inlineVideoFrame.value != null) 0f else chrome.value }, reduced, height)
+                }
+
                 // ---- The menu and the queue, over the art. ----
                 if (listAlpha > 0f) {
                     var last by remember { mutableStateOf("" to emptyList<FanartRow>()) }
@@ -576,11 +598,24 @@ internal fun FanartStage(
                     if (page == StagePage.Queue) last = "Queue" to queue.first.mapIndexed { i, e ->
                         FanartRow("$i:${e.track.videoId}", e.track.title, listOfNotNull(if (i == queue.second) "now" else e.track.artists.firstOrNull()?.name ?: state.album?.artists?.firstOrNull()?.name))
                     }
+                    if (page == StagePage.Story) last = stageSongTitle(state.track?.title.orEmpty()) to facts.story.mapIndexed { i, it -> FanartRow("$i", it.title, listOfNotNull(it.fact.takeIf { f -> f.isNotBlank() })) }
+                    var told by remember { mutableStateOf<StoryRow?>(null) }
+                    if (page != StagePage.Stage) told = facts.story.getOrNull(index)?.takeIf { page == StagePage.Story }
                     Box(Modifier.fillMaxSize().alpha(listAlpha)) {
-                        MusicHead(last.first, listOfNotNull(FanartMusicRules.count(queue.first.size, "song").takeIf { page == StagePage.Queue }), FanartInk.Light, shadow = true)
+                        MusicHead(last.first, listOfNotNull(if (page == StagePage.Queue) FanartMusicRules.count(queue.first.size, "song") else "the story, from Genius".takeIf { page == StagePage.Story }), FanartInk.Light, shadow = true)
                         FanartList(
-                            last.second, rememberFanartPosition(index, page), onRow = { i -> if (i != index) at = i else if (page == StagePage.Queue) jump(i) else run(i) }, onRowSecondary = {}, modifier = Modifier.fillMaxSize(),
+                            last.second, rememberFanartPosition(index, page), onRow = { i -> if (i != index) at = i else chosen(i) }, onRowSecondary = {}, modifier = Modifier.fillMaxSize(),
+                            place = if (told != null) StoryList else FanartListPlace.Middle,
                         )
+                        // All that is said about the line in focus, always in the same place.
+                        told?.let { row ->
+                            Box(Modifier.offset(140.dp, 660.dp).size(1640.dp, 370.dp)) {
+                                Bubble(
+                                    when { row.link != null -> PopKind.Sample; row.fact == "by the artist" -> PopKind.Artist; row.atMs != null -> PopKind.Meaning; else -> PopKind.Story },
+                                    cutAtSentence(row.text, 560), width = 1640, rows = 7,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -588,6 +623,8 @@ internal fun FanartStage(
     }
 }
 
+/** Over the bubble that tells the line in focus. */
+private val StoryList = FanartListPlace(420.dp, 3, 2)
 private const val SEEK_MS = 5_000L
 private const val SEEK_EVERY_MS = 150L
 private const val PAD_REPEAT_MS = 200L
@@ -834,15 +871,36 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 it.tracks.size >= 4 && it.tracks.getOrNull(state.trackIndex)?.videoId == track?.videoId
         }?.let { a -> AlbumFilm(state.trackIndex + 1, a.tracks.size, state.trackIndex < a.tracks.lastIndex, a.tracks.map { it.videoId to it.durationSeconds }) }
     }
+    // fork:pop-ups
+    val timedLines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
+    val facts = rememberStageFacts(stageSongTitle(track?.title.orEmpty()), ref?.name.orEmpty(), timedLines, state.durationMs, settings.popUps, settings.geniusApiKey) { player.state.value.positionMs }
+    val refusedKey by GeniusNotes.refusedKey.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val heardNow by SongPartsLive.heard.collectAsStateWithLifecycle()
     val catalog = remember { defaultMusicCatalog() }
     val account by MusicAccountShelves.state.collectAsStateWithLifecycle()
     val overrides by MusicLikedSongs.overrides.collectAsStateWithLifecycle()
     fun change(edit: (MusicLibrarySettings) -> MusicLibrarySettings) = MusicLibraryRepository.updateSettings(edit(MusicLibraryRepository.state.value.settings))
 
+    /** Another song of the story: looked for by its name, and the queue goes on after it. */
+    fun playLink(link: GeniusLink) {
+        NuvioToastController.show("Looking for “${link.title}”…")
+        scope.launch {
+            val hits = runCatching { catalog.searchSongs("${link.title} ${link.artist}") }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(emptyList())
+            val wanted = GeniusParse.squash(stageSongTitle(link.title))
+            val found = hits.firstOrNull { t -> t.isAvailable && GeniusParse.squash(stageSongTitle(t.title)).let { it == wanted || it.startsWith(wanted) } && t.artists.any { a -> GeniusParse.squash(a.name).let { it.isNotEmpty() && it in GeniusParse.squash(link.artist) } } }
+            if (found == null) NuvioToastController.show("“${link.title}” was not found")
+            else {
+                player.playTrackNext(found)
+                player.playUpNext(found)
+            }
+        }
+    }
+
     FanartStage(
         state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, parts = live?.parts, memory = memory, film = film, reduced = rememberMusicReducedMotion(),
-        items = { toQueue ->
+        facts = facts, onLink = ::playLink,
+        items = { toQueue, toStory ->
             buildList {
                 val song: MusicTrack = track ?: return@buildList
                 if (account.signedIn) {
@@ -883,6 +941,29 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                                 s.lyricShow -> s.copy(lyricShow = false, lyricStyle = LyricStyle.Scroll)
                                 s.lyricStyle == LyricStyle.entries.last() -> s.copy(lyricsOn = false)
                                 else -> s.copy(lyricStyle = s.lyricStyle.next())
+                            }
+                        }
+                    },
+                )
+                // fork:pop-ups
+                if (facts.story.isNotEmpty()) add(MusicMenuItem("The story", "what the lines mean, and other songs", stays = true) { toStory() })
+                add(
+                    MusicMenuItem(
+                        "Pop-ups",
+                        when {
+                            settings.geniusApiKey.isBlank() -> "need a Genius key: Settings, Keys"
+                            settings.geniusApiKey.trim().removePrefix("Bearer ").trim() == refusedKey -> "Genius did not accept the key"
+                            !settings.popUps -> "off"
+                            settings.popSound -> "with a plop"
+                            else -> "without a sound"
+                        },
+                        stays = true,
+                    ) {
+                        change { s ->
+                            when {
+                                !s.popUps -> s.copy(popUps = true, popSound = true)
+                                s.popSound -> s.copy(popSound = false)
+                                else -> s.copy(popUps = false)
                             }
                         }
                     },

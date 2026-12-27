@@ -25,6 +25,19 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Pop-ups on the Stage (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd) and a free Genius key: genius.com/api-clients, "Client Access Token", into Settings > Keys > Genius.
+
+- [ ] (must) With the Genius key set, play "Hi Ren" by Ren and open the Stage: bubbles with facts pop up in the corners, one at a time, each with a plop
+- [ ] (must) A bubble with a question mark is about the line that is sung at that moment
+- [ ] The bubbles are good to read: long enough on the screen, short enough, and true
+- [ ] Press a key while a low bubble is there: it moves up, off the time
+- [ ] The bubbles also come over a music video
+- [ ] Stage menu > The story: the explained lines are there, and OK on one goes to it in the song
+- [ ] Stage menu > The story, a song that samples another one: OK on the other song plays it
+- [ ] Stage menu > Pop-ups: "without a sound" and "off" do what they say
+
 ## Prove It (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd). Page: `D:\NuvioBuild\prove.html`.
