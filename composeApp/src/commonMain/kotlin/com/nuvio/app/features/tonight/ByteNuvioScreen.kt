@@ -131,7 +131,7 @@ internal fun ByteNuvioScreen(
         // Pairing and sharing changes require confirmation on the TV.
         settings && action in listOf(RemoteTonightAction.Ok, RemoteTonightAction.Play)
     }
-    TonightArt(title, emptyList(), bright = if (settings || title == null) 0f else 0.32f)
+    ByteArtwork(item, titles, view.profile, view.identity, view.target)
     TonightPane(focus, Modifier.tonightKeysWithHold(onHoldOk = {
         if (title != null && !pickMenu) details(title)
     }, handle = handle)) {

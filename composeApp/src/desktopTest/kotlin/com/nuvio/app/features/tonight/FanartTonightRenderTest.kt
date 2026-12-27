@@ -70,6 +70,23 @@ class FanartTonightRenderTest {
     }
 
     @Test
+    fun byteMissingArtworkCoversPreviousPicture() {
+        // Simulate the shared Tonight stage currently holding an unrelated programme's bright art.
+        // Byte must fully mask it on the same frame for a ref-less guide, without network access.
+        val shot = render("byte_missing_art") {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Magenta)) {
+                ByteArtwork(
+                    BytePage(ByteSection.recap, "Planet Earth", "series", "", "Recap"),
+                    emptyList(), 1, "profile", "target",
+                )
+            }
+        }
+        for (x in listOf(10, 960, 1910)) for (y in listOf(10, 540, 1070)) {
+            assertTrue((shot.getColor(x, y) and 0xFFFFFF) == 0, "previous art visible at $x,$y")
+        }
+    }
+
+    @Test
     fun theEveningIsPinkWhileTheFilmRuns() {
         val film = TonightTitle("movie", "a", "A", TonightKind.Film, runtimeMinutes = 90)
         val clock = TonightClock(20 * 60, "2026-12-22", "2026-12-21", "TUESDAY", 2026)
