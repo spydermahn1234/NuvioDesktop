@@ -205,8 +205,9 @@ internal fun LazyListScope.preshowSettingsContent(isTablet: Boolean) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
                     title = "Previously on cards",
-                    description = "Before an episode, cards recap the last episode you watched, then a short quiz. " +
-                        "With your AI key they are written from the episode's overview; without one you get the overview itself, with no quiz.",
+                    description = "Before an episode, short memories of what you watched, and never of anything after the first episode you have not. " +
+                        "Your ChatGPT plan picks them from the episodes' overviews, one request when the episode starts. " +
+                        "With another AI service's key you get cards about the last episode and a short quiz.",
                     checked = enabled,
                     isTablet = isTablet,
                     onCheckedChange = { wanted ->

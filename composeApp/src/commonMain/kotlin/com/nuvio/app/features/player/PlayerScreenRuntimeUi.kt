@@ -133,7 +133,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi() {
             scope?.let { PostShowController.Film(parentMetaType, parentMetaId, postShowTitle, skipIntervals, it) },
         )
     }
-    DisposableEffect(Unit) { onDispose { PostShowController.setFilm(null) } }
+    DisposableEffect(Unit) { onDispose { PostShowController.leavePlayer() } }
     val playbackFailedToast = stringResource(Res.string.player_error_playback_failed)
     val unableToPlayStreamMessage = stringResource(Res.string.player_error_unable_to_play_stream)
     val debridRateLimitedToast = stringResource(Res.string.player_error_debrid_rate_limited)

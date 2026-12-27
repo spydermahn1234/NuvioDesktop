@@ -25,6 +25,25 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Explore ending and the Director's notebook (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd), the ChatGPT plan, Settings > Pre-show > Post-show cards on, and a film that has no cards yet.
+
+- [ ] (must) Watch a film to its credits: the card about the ending has "Explore ending" under it; Down and OK open it, and Back returns to the same card
+- [ ] The film stays in its corner on every page of the guide, and no word goes under it
+- [ ] A card about how the film was made has "Director's notebook": each detail is true for the film, and Next detail ends on Done
+- [ ] Left and Right on a page of the guide never move the cards under it, also with the pad and the remote
+- [ ] Read an ending until the credits are over: the page stays, and leaving it goes where the film always goes afterwards
+
+## Catch-up before an episode (Dec 27)
+
+Needs the new Nuvio on the PC (build.cmd), and Settings > Pre-show > Previously on cards on.
+
+- [ ] (must) Start the next episode of a series after more than your break: memories of watched episodes only, "Through" names the last one before a gap, and the episode starts once
+- [ ] The episode or its first memory is there within about two seconds, also the first time
+- [ ] Characters stops the time, OK says what was last known of somebody, and Back goes on with the same memory
+- [ ] Resume a half-watched episode after a long break: the last word is "Resume", and it goes on where you stopped
+
 ## Pop-ups in films and series (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd), and Settings > Pre-show > Watch-along on.

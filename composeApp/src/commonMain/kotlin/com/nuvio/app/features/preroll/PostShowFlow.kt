@@ -79,7 +79,14 @@ data class PostShowView(
     val stage: PreShowStage,
     val cursor: Int = 0,
     val held: Boolean = false,
-)
+    /** fork:film-guide - which of the card's own words (Explore ending, the notebook) has the keys; null: the card itself. */
+    val door: Int? = null,
+    /** fork:film-guide - the page that is open over the card. */
+    val guide: GuideView? = null,
+) {
+    /** Somebody is reading or choosing, so the card's time stands still. */
+    val waits: Boolean get() = held || door != null || guide != null
+}
 
 /**
  * One key press against the cards, mirroring the pre-show's keys: Select / Right advance (or pick
@@ -92,7 +99,21 @@ fun PostShowView.press(
     cardCount: Int,
     questionCount: Int,
     optionCount: Int,
+    /** fork:film-guide - what the card in sight offers. */
+    doors: List<GuideDoor> = emptyList(),
 ): PostShowView {
+    if (doors.isNotEmpty() && stage is PreShowStage.Slide) {
+        val at = door?.coerceAtMost(doors.lastIndex)
+        // Down goes to the card's own words and stops its time, as holding it does; Up comes back. There Left, Right and OK are theirs.
+        if (at == null && key == PostShowKey.Down && !held) return copy(door = 0)
+        if (at != null) when (key) {
+            PostShowKey.Left -> return copy(door = (at - 1).coerceAtLeast(0))
+            PostShowKey.Right -> return copy(door = (at + 1).coerceAtMost(doors.lastIndex))
+            PostShowKey.Up -> return copy(door = null)
+            PostShowKey.Select -> return copy(door = at, guide = doors[at].opened())
+            else -> return this
+        }
+    }
     val unanswered = stage is PreShowStage.Question && stage.picked == null
     val next: PreShowStage = when (key) {
         PostShowKey.Back -> stage
@@ -115,4 +136,9 @@ fun PostShowView.press(
         }
         else -> this
     }
+}
+
+internal fun GuideDoor.opened(): GuideView = when (this) {
+    is GuideDoor.Ending -> GuideView(GuidePage.Ending, itemId)
+    is GuideDoor.Notebook -> GuideView(GuidePage.Notebook, itemId)
 }

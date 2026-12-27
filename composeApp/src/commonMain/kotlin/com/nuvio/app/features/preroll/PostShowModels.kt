@@ -12,6 +12,8 @@ data class PostShowPack(
     val cards: List<PostShowCard> = emptyList(),
     val questions: List<TriviaQuestion> = emptyList(),
     val theme: TriviaTheme? = null,
+    /** fork:film-guide - readings of the ending and the notebook; null in a pack from before, from Wikipedia, or of a finale. */
+    val guide: FilmGuide? = null,
 ) {
     val isEmpty: Boolean get() = cards.isEmpty() && questions.isEmpty()
 }

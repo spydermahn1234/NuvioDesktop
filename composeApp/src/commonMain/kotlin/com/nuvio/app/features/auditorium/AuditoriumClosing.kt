@@ -96,6 +96,15 @@ object AuditoriumClosingController {
         _request.value = value
     }
 
+    /** fork:film-guide - whether [startFor] would close the hall and have something to say after it; changes nothing. */
+    fun whatNextFollows(launchId: Long, launch: PlayerLaunch): Boolean = AuditoriumRules.closesFor(
+        settings = AuditoriumSettingsRepository.state.value,
+        premiere = Premiere.isOne(launchId.toString()),
+        metaType = launch.parentMetaType,
+        endedNaturally = true,
+        isPlaylist = launch.autoPlayMode == PlayerAutoPlayMode.Playlist,
+    ) && nextAfter(launch).isNotEmpty()
+
     /**
      * From the natural-end path (App.kt's onPlaybackCompleted): starts the closing for [launch] and returns true when
      * [AuditoriumRules.closesFor] says it closes; false (and nothing changes) otherwise, the feature off included.

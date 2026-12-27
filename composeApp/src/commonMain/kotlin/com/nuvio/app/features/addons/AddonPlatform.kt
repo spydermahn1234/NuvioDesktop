@@ -90,6 +90,8 @@ expect suspend fun httpRequestRaw(
      * could otherwise drive the app's own loopback services and anything else listening locally.
      */
     publicNetworkOnly: Boolean = false,
+    /** Never sends the request again by itself after a lost connection: for a request that costs something each time (fork:film-guide). */
+    sendOnce: Boolean = false,
 ): RawHttpResponse
 
 /** True when this body was cut short by the response size cap; see [RAW_HTTP_TRUNCATION_MARKER]. */

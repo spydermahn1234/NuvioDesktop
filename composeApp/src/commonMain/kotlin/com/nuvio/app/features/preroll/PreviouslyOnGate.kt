@@ -6,6 +6,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,11 +120,24 @@ fun previouslyOnGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
     var pack by remember(launchKey) { mutableStateOf<TriviaPack?>(null) }
     var artwork by remember(launchKey) { mutableStateOf(TriviaArtwork()) }
     var showWaiting by remember(launchKey) { mutableStateOf(false) }
+    // fork:catch-up - decided once per launch, so that a change in Settings cannot put one recap after the other.
+    val catchUp = remember(launchKey) { eligible && CatchUpRepository.takes() }
+    var deck by remember(launchKey) { mutableStateOf<CatchUpDeck?>(null) }
     val focus = remember { FocusRequester() }
 
     if (cleared) return true
 
+    // Gone before it was sent, not sent; the deck of a gate that is gone has nowhere to come up.
+    if (catchUp) DisposableEffect(launchKey) { onDispose { CatchUpRepository.leave(launchKey) } }
     LaunchedEffect(launchKey) {
+        if (catchUp) {
+            val found = runCatching { CatchUpRepository.deckFor(launchKey, launch) }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                log.w { "catch-up failed: ${it::class.simpleName}" }
+            }.getOrNull()
+            if (found == null) cleared = true else deck = found
+            return@LaunchedEffect
+        }
         val ready = runCatching {
             val meta = MetaDetailsRepository.peekAny(launch.parentMetaType, launch.parentMetaId)
                 ?: withTimeoutOrNull(DETAILS_WAIT_MS) {
@@ -147,15 +161,16 @@ fun previouslyOnGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
         } ?: TriviaArtwork()
         pack = ready
     }
-    LaunchedEffect(pack) {
-        if (pack == null) {
+    val up = pack != null || deck != null
+    LaunchedEffect(up) {
+        if (!up) {
             delay(WAITING_INDICATOR_DELAY_MS)
             showWaiting = true
         } else {
             showWaiting = false
         }
     }
-    LaunchedEffect(pack) { focus.requestFocusLogged() }
+    LaunchedEffect(up) { focus.requestFocusLogged() }
 
     Box(
         modifier = Modifier
@@ -165,13 +180,23 @@ fun previouslyOnGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
             .focusable()
             .onPreviewKeyEvent { event ->
                 // While the cards are up they take the keys themselves; before that, Back lets the episode start.
-                if (event.type != KeyEventType.KeyDown || pack != null) return@onPreviewKeyEvent false
+                if (event.type != KeyEventType.KeyDown || up) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.Escape, Key.ButtonB, Key.Back -> { cleared = true; true }
                     else -> false
                 }
             },
     ) {
+        deck?.let { shown ->
+            CatchUpScreen(
+                deck = shown,
+                title = launch.title,
+                // The series' own picture, as its page has it: a later season's never stands here.
+                art = launch.background?.takeIf { it.isNotBlank() } ?: launch.poster,
+                onFinished = { cleared = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         pack?.let { shown ->
             TriviaPreShow(
                 pack = shown,
@@ -182,7 +207,7 @@ fun previouslyOnGateCleared(launchKey: String, launch: PlayerLaunch): Boolean {
                 onSkipAll = { cleared = true },
             )
         }
-        if (pack == null && showWaiting) {
+        if (!up && showWaiting) {
             PremiereWaiting(stringResource(Res.string.preshow_starting), stringResource(Res.string.preshow_starting_hint), Modifier.fillMaxSize())
         }
     }

@@ -3,10 +3,15 @@ package com.nuvio.app.features.preroll
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.discover.AiOneSubmission
+import com.nuvio.app.features.discover.AiSingleRequest
 import com.nuvio.app.features.discover.DiscoverAiClient
 import com.nuvio.app.features.discover.DiscoverAiError
 import com.nuvio.app.features.discover.DiscoverAiException
+import com.nuvio.app.features.discover.DiscoverAiProvider
+import com.nuvio.app.features.discover.DiscoverAiSettings
 import com.nuvio.app.features.discover.DiscoverAiSettingsRepository
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -35,6 +40,23 @@ object PostShowRepository {
 
     private val inFlight = mutableMapOf<String, Deferred<Result<PostShowPack>>>()
     private val inFlightLock = Mutex()
+
+    /** fork:film-guide - films on the ChatGPT plan: one submission per playback, whatever becomes of it. */
+    private val filmPacks = AiOneSubmission<PostShowPack>(workScope)
+
+    private fun onPlan(scope: PostShowScope, settings: DiscoverAiSettings): Boolean =
+        scope == PostShowScope.Film && settings.provider == DiscoverAiProvider.ChatGpt
+
+    private fun filmKeyFor(meta: MetaDetails, settings: DiscoverAiSettings, profile: Int): String = filmGuideCacheKey(
+        profile = profile,
+        metaId = meta.id,
+        model = settings.effectiveModel,
+        languageTag = ThemeSettingsRepository.selectedAppLanguage.value.code,
+        fingerprint = meta.toTriviaSource().fingerprint(),
+    )
+
+    /** The player of [metaId] has gone: what is not sent yet never is, and the next playback has an attempt of its own. */
+    fun leave(metaId: String) = filmPacks.leave(metaId, again = true)
 
     /** The post-show has its own switch. Writing cards with AI also needs a key and consent. */
     private fun enabled(): Boolean = PreshowSettings.postShowEnabled.value
@@ -73,6 +95,11 @@ object PostShowRepository {
         if (!isReady(scope)) return null
         val (key, source) = keyFor(meta, scope)
         if (!source.isUsable) return null
+        // A pack from before the guide is served as it is; it is never written again for the guide's sake.
+        val settings = DiscoverAiSettingsRepository.snapshot()
+        if (aiReady() && onPlan(scope, settings)) {
+            PostShowCache.get(filmKeyFor(meta, settings, ProfileRepository.activeProfileId))?.pack?.takeUnless { it.isEmpty }?.let { return it }
+        }
         if (aiReady()) PostShowCache.get(key)?.pack?.takeUnless { it.isEmpty }?.let { return it }
         return if (scope == PostShowScope.Film) peekWiki(meta) else null
     }
@@ -138,9 +165,46 @@ object PostShowRepository {
             return wikipedia(meta)?.let { Result.success(it) }
                 ?: Result.failure(TriviaUnavailableException(TriviaUnavailable.NotEnoughMetadata))
         }
-        val aiResult = aiPack(meta, scope, forceRefresh)
+        val settings = DiscoverAiSettingsRepository.snapshot()
+        val aiResult = if (onPlan(scope, settings)) filmPack(meta, settings) else aiPack(meta, scope, forceRefresh)
         if (aiResult.isSuccess || !isFilm) return aiResult
         return wikipedia(meta)?.let { Result.success(it) } ?: aiResult
+    }
+
+    /** Cards, quiz and guide in one request; the same job for whoever asks while it runs, and no second one after it. */
+    private suspend fun filmPack(meta: MetaDetails, settings: DiscoverAiSettings): Result<PostShowPack> {
+        val profile = ProfileRepository.activeProfileId
+        val key = filmKeyFor(meta, settings, profile)
+        peek(meta, PostShowScope.Film)?.takeIf { PostShowCache.get(wikiKeyFor(meta))?.pack !== it }?.let { return Result.success(it) }
+        val job = filmPacks.begin(
+            launch = meta.id,
+            key = key,
+            wanted = {
+                val now = DiscoverAiSettingsRepository.snapshot()
+                aiReady() && now.provider == settings.provider && now.chatGptAccount == settings.chatGptAccount &&
+                    now.effectiveModel == settings.effectiveModel && ProfileRepository.activeProfileId == profile
+            },
+        ) { single -> writeFilmPack(meta, settings, key, single) }
+        return job?.await()?.let { Result.success(it) } ?: Result.failure(TriviaUnavailableException(TriviaUnavailable.TimedOut))
+    }
+
+    private suspend fun writeFilmPack(meta: MetaDetails, settings: DiscoverAiSettings, key: String, single: AiSingleRequest): PostShowPack? {
+        val source = meta.toTriviaSource()
+        val prompt = buildPostShowPrompt(source, ThemeSettingsRepository.selectedAppLanguage.value.code, PostShowScope.Film, guide = true)
+        val outcome = DiscoverAiClient.complete(settings, prompt, single = single)
+        val text = outcome.getOrNull()
+        if (text == null) {
+            log.w { "film pack: no answer (${outcome.exceptionOrNull()?.let { (it as? DiscoverAiException)?.error?.let { e -> e::class.simpleName } ?: it::class.simpleName }}), sent=${single.sent}" }
+            return null
+        }
+        val pack = parseFilmPack(
+            text,
+            FilmGuideContext(title = source.title, directors = source.directors, otherFilms = meta.collectionItems.filter { it.id != meta.id }.map { it.name }),
+        )
+        log.i { "film pack: ${pack.cards.size} cards, ${pack.questions.size} questions, ${pack.guide?.readings?.size ?: 0} readings, ${pack.guide?.craft?.size ?: 0} details" }
+        if (pack.isEmpty) return null
+        PostShowCache.put(key, PostShowCacheEntry(pack = pack, builtAtEpochMs = System.currentTimeMillis(), model = settings.effectiveModel))
+        return pack
     }
 
     private suspend fun aiPack(

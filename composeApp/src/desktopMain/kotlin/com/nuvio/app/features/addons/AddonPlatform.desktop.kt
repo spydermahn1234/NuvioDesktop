@@ -119,8 +119,9 @@ actual suspend fun httpRequestRaw(
     requestBodyBytes: ByteArray?,
     keepResponseBytes: Boolean,
     publicNetworkOnly: Boolean,
+    sendOnce: Boolean,
 ): RawHttpResponse = withContext(Dispatchers.IO) {
-    val needsOwnClient = !followRedirects || callTimeoutMs > 0 || connectTimeoutMs > 0 || publicNetworkOnly
+    val needsOwnClient = !followRedirects || callTimeoutMs > 0 || connectTimeoutMs > 0 || publicNetworkOnly || sendOnce
     val client = if (!needsOwnClient) {
         desktopHttpClient
     } else {
@@ -139,6 +140,7 @@ actual suspend fun httpRequestRaw(
                 if (connectTimeoutMs > 0) connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
                 // A different socket factory also keeps OkHttp from reusing a pooled loopback
                 // connection the app opened itself: the pool matches on it.
+                if (sendOnce) retryOnConnectionFailure(false) // fork:film-guide
                 if (publicNetworkOnly) socketFactory(com.nuvio.app.core.network.PublicNetworkSocketFactory)
             }
             .build()

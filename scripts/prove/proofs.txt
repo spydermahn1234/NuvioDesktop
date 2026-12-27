@@ -255,3 +255,22 @@ same \(StageFilm\) Who is in the video: \d+ ms a frame
 wrong \(StageFilm\) The Stage cannot draw this video
 only used
 says the people were cut out fast enough and rightly; how it looks, only you can see
+
+check Start the next episode of a series after more than your break: memories of watched episodes only
+since 2026-12-27 22:00
+saw \(CatchUp\) catch-up S\d+E\d+: \d+ memories
+wrong \(PreviouslyOn\) catch-up failed
+only used
+says the recap was shown; whether it gives nothing away, only you can say
+
+check The episode or its first memory is there within about two seconds
+since 2026-12-27 22:00
+saw 5x \(CatchUp\) catch-up S\d+E\d+: .* (in|after) (\d{1,3}|1\d{3}|2[0-2]\d\d) ms
+wrong \(CatchUp\) catch-up S\d+E\d+: .* (in|after) (2[5-9]\d\d|[3-9]\d{3}|\d{5,}) ms
+says five recaps were ready, or given up, in time
+
+check Watch a film to its credits: the card about the ending has "Explore ending" under it
+since 2026-12-27 22:00
+saw \(PostShow\) film pack: \d+ cards, \d+ questions, [1-9] readings
+only used
+says the readings were written; how they read, only you can say

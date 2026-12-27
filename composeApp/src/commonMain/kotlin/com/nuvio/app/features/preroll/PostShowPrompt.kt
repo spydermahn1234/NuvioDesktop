@@ -8,7 +8,27 @@ import com.nuvio.app.features.discover.DiscoverAiPromptText
  */
 const val POST_SHOW_PROMPT_VERSION = 2
 
+/**
+ * fork:film-guide - the version of [FILM_GUIDE_RULES]. Only films asked for on the ChatGPT plan get them, under a key of their own,
+ * so what was written before, and what the other services write, keeps its place in the cache.
+ */
+const val FILM_GUIDE_PROMPT_VERSION = 1
+
 private const val CARD_MAX_CHARS = 200
+
+private const val FILM_GUIDE_RULES =
+    "\n\nPut three more fields in the same JSON object, beside \"cards\" and \"quiz\":\n" +
+        "\"guideVersion\": 1,\n" +
+        "\"readings\": [ { \"id\": string, \"heading\": string, \"claim\": string, \"evidence\": string } ],\n" +
+        "\"craft\": [ { \"id\": string, \"topic\": \"Camera\"|\"Sound\"|\"Editing\"|\"Design\"|\"Effects\"|\"Performance\", " +
+        "\"heading\": string, \"observation\": string, \"effect\": string, \"cue\": string } ]\n" +
+        "\"readings\": up to 2 readings of the ending that really differ. \"evidence\" is what is seen or heard last, " +
+        "\"claim\" is what it might mean, worded as one possible reading. What the film leaves open stays open. " +
+        "\"craft\": up to 4 distinct choices, of mixed topics. \"observation\" is what can be seen or heard, \"effect\" how it may " +
+        "work on the viewer, \"cue\" a few words to know the moment by. " +
+        "Leave out anything doubtful, quotes, interviews, links, timecodes, what the makers intended, how a shot was made, and " +
+        "anything from another film or a sequel. Plain text. \"id\": up to 32 letters, digits, - or _. \"heading\": up to 48 characters. " +
+        "\"cue\": up to 90. The other texts: about 90 characters, never over 150."
 
 private const val RULES =
         "Rules:\n" +
@@ -74,6 +94,8 @@ fun buildPostShowPrompt(
     source: TriviaSource,
     languageTag: String,
     scope: PostShowScope = PostShowScope.Film,
+    /** fork:film-guide - ask for the readings and the notebook in the same answer. Films only. */
+    guide: Boolean = false,
 ): DiscoverAiPromptText {
     val user = buildString {
         val label = if (scope is PostShowScope.Film) "Film" else "Series"
@@ -96,7 +118,7 @@ fun buildPostShowPrompt(
         append("Write the cards and quiz in the language with tag \"$languageTag\".")
     }
     val system = when (scope) {
-        PostShowScope.Film -> SYSTEM_FILM
+        PostShowScope.Film -> if (guide) SYSTEM_FILM + FILM_GUIDE_RULES else SYSTEM_FILM
         is PostShowScope.SeasonFinale, is PostShowScope.SeriesFinale -> systemForSeries(scope)
     }
     return DiscoverAiPromptText(system = system, user = user)

@@ -37,12 +37,18 @@ import com.nuvio.app.features.home.fanart.FanartCutLines
 import com.nuvio.app.features.home.fanart.FanartCutter
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartText
+import com.nuvio.app.features.premiere.PremiereArt
 import com.nuvio.app.features.premiere.PremiereCanvas
 import com.nuvio.app.features.premiere.PremiereFact
 import com.nuvio.app.features.premiere.PremiereLine
 import com.nuvio.app.features.premiere.PremiereQuiz
 import com.nuvio.app.features.premiere.PremiereWord
+import com.nuvio.app.features.premiere.StoryTop
 import com.nuvio.app.features.premiere.rememberCardClock
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.guide_explainers
+import nuvio.composeapp.generated.resources.guide_post_show
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The post-show cards, drawn around the corner box the video has shrunk into.
@@ -76,8 +82,9 @@ fun PostShowScreen(
         ?.let { pack.cards.getOrNull(it.index) }
         ?.let { slideReadingTimeMs(it.text, TRIVIA_SLIDE_DURATION_MS) }
         ?: TRIVIA_SLIDE_DURATION_MS
-    LaunchedEffect(stage, view.held) {
-        if (stage !is PreShowStage.Slide || view.held) return@LaunchedEffect
+    // fork:film-guide - nor while a page is read or a word of the card is chosen.
+    LaunchedEffect(stage, view.waits) {
+        if (stage !is PreShowStage.Slide || view.waits) return@LaunchedEffect
         var last = withFrameMillis { it }
         while (elapsedMs < readingMs) {
             val now = withFrameMillis { it }
@@ -94,10 +101,16 @@ fun PostShowScreen(
     }
 
     // The controller moves on by itself, so the slash is asked for as the card changes.
+    val guideContext = PostShowController.guideContext()
+    val page = view.guide?.takeIf { guideContext != null }
     val shownIndex = remember { intArrayOf(imageIndex) }
-    if (shownIndex[0] != imageIndex) {
-        cutter.start(scope, FanartCutKind.Slash, if (imageIndex > shownIndex[0]) 1 else -1)
+    val shownPage = remember { arrayOf(page?.key) }
+    if (shownIndex[0] != imageIndex || shownPage[0] != page?.key) {
+        // Out of a page is the way back; into one, and on to the next of its entries, is on.
+        val back = if (shownPage[0] != page?.key) page == null || page.parent == null && page.page == GuidePage.Ending && shownPage[0]?.startsWith("Notebook") == true else imageIndex < shownIndex[0]
+        cutter.start(scope, FanartCutKind.Slash, if (back) -1 else 1)
         shownIndex[0] = imageIndex
+        shownPage[0] = page?.key
     }
 
     Box(
@@ -125,12 +138,18 @@ fun PostShowScreen(
                 true
             },
     ) {
-        FanartCutHost(stage, "$imageIndex", cutter, Modifier.fillMaxSize()) { shown ->
+        // The film's own picture under an open page, evenly dark; the film goes on in its corner over it.
+        if (page != null) PremiereArt(PostShowController.art, dark = 0.7f)
+        FanartCutHost(stage to page, page?.key ?: "$imageIndex", cutter, Modifier.fillMaxSize()) { (shown, open) ->
+            if (open != null) {
+                PremiereCanvas(Modifier.fillMaxSize()) { pack.guide?.let { GuideWords(open, it) } }
+                return@FanartCutHost
+            }
             PremiereCanvas(
                 Modifier.fillMaxSize().then(
                     // A click on a card moves on; a question has its own answers.
                     if (shown is PreShowStage.Slide) {
-                        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { PostShowController.press(PostShowKey.Right) }
+                        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (PostShowController.view.guide == null) PostShowController.press(PostShowKey.Right) }
                     } else {
                         Modifier
                     },
@@ -155,12 +174,19 @@ fun PostShowScreen(
         }
         FanartCutLines(cutter)
         PremiereCanvas(Modifier.fillMaxSize()) {
-            Row(Modifier.offset(60.dp, 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                FanartText(PostShowController.title, 40, FontWeight.Black, FanartInk.Light)
-                if (view.held) FanartText("/", 40, FontWeight.SemiBold, FanartInk.Accent)
-                if (view.held) FanartText("Held", 40, FontWeight.ExtraLight, FanartInk.Light)
+            if (page != null && guideContext != null) {
+                StoryTop(stringResource(if (page.page == GuidePage.Ending) Res.string.guide_post_show else Res.string.guide_explainers), PostShowController.title)
+                if (!page.previewing) GuideActions(page, guideContext)
+            } else {
+                Row(Modifier.offset(60.dp, 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    FanartText(PostShowController.title, 40, FontWeight.Black, FanartInk.Light)
+                    if (view.held) FanartText("/", 40, FontWeight.SemiBold, FanartInk.Accent)
+                    if (view.held) FanartText("Held", 40, FontWeight.ExtraLight, FanartInk.Light)
+                }
+                PremiereWord("Close", Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 60.dp)) { PostShowController.press(PostShowKey.Back) }
+                val doors = PostShowController.doors
+                if (doors.isNotEmpty()) GuideDoors(doors, view.door)
             }
-            PremiereWord("Close", Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 60.dp)) { PostShowController.press(PostShowKey.Back) }
             if (skipLabel != null) {
                 Row(Modifier.offset(60.dp, 980.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     PremiereWord(skipLabel, size = 44, weight = FontWeight.Black, onClick = onSkip)
@@ -170,10 +196,13 @@ fun PostShowScreen(
                     }
                 }
             }
-            if (stage is PreShowStage.Slide) PremiereLine({ elapsedMs.toFloat() / readingMs })
+            if (stage is PreShowStage.Slide && page == null) PremiereLine({ elapsedMs.toFloat() / readingMs })
         }
     }
 }
+
+/** What makes it another page to the eye; showing the clue does not. */
+private val GuideView.key: String get() = "$page:$itemId"
 
 private fun optionKey(index: Int): PostShowKey = when (index) {
     0 -> PostShowKey.Option1

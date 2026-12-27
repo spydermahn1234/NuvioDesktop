@@ -6,7 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.player.skip.SkipInterval
+import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,6 +38,20 @@ object PostShowController {
     )
 
     private val tracker = PostShowTracker()
+
+    /** fork:film-guide - which showing this is. An answer for an earlier one is not shown and takes no keys. */
+    private var session = 0L
+    private var profile = 0
+
+    /** fork:film-guide - the credits have run out under the cards. */
+    var ended by mutableStateOf(false)
+        private set
+
+    /** fork:film-guide - whether something follows this film by itself (App.kt sets it for the player's route). */
+    var whatNext: (() -> Boolean)? = null
+
+    /** fork:film-guide - null while no player can show a clip and leave no trace, see [FilmReplayHost]. */
+    var replayHost: FilmReplayHost? by mutableStateOf(null)
     private var nowPlaying by mutableStateOf<Film?>(null)
     private var job: Job? = null
 
@@ -64,6 +80,9 @@ object PostShowController {
 
     val title: String get() = nowPlaying?.title.orEmpty()
 
+    /** fork:film-guide - the film's picture as its page has it; nothing is looked up for it. */
+    val art: String? get() = nowPlaying?.let { MetaDetailsRepository.peekAny(it.type, it.id)?.background }
+
     /** The cards are about a season or series finale, not a film. */
     val isFinale: Boolean get() = nowPlaying?.scope.let { it != null && it != PostShowScope.Film }
 
@@ -79,17 +98,22 @@ object PostShowController {
         nowPlaying = value
     }
 
+    /** fork:film-guide - the player's screen goes: what was not sent for this film yet stays unsent. */
+    fun leavePlayer() {
+        nowPlaying?.takeIf { it.scope == PostShowScope.Film }?.let { PostShowRepository.leave(it.id) }
+        setFilm(null)
+    }
+
     /** A new playback attempt, or the player leaving. Forgets everything. */
     fun reset() {
-        job?.cancel()
-        job = null
-        loading = false
-        pack = null
+        clear()
         spent = false
+        ended = false
         tracker.reset()
     }
 
     fun onTick(positionMs: Long, durationMs: Long) {
+        if (showing && profile != ProfileRepository.activeProfileId) return close()
         val current = nowPlaying ?: return
         if (!PreshowSettings.postShowEnabled.value) return
         tracker.onTick(positionMs, durationMs, current.intervals, showing = loading || pack != null).forEach {
@@ -107,12 +131,15 @@ object PostShowController {
             return
         }
         loading = true
+        ended = false
+        profile = ProfileRepository.activeProfileId
+        val mine = ++session
         job?.cancel()
         job = scope.launch {
             val result = PostShowRepository.packFor(current.type, current.id, current.scope)
             val ready = result.getOrNull()?.takeUnless { it.isEmpty }
             // Closed (or reset) while the request was out: the answer is cached, but nobody wants it now.
-            if (!loading) return@launch
+            if (!loading || mine != session) return@launch
             if (ready == null) {
                 log.i { "post-show ${current.title}: nothing to show (${result.exceptionOrNull()})" }
                 loading = false
@@ -136,11 +163,73 @@ object PostShowController {
     }
 
     fun close() {
+        clear()
+        spent = true
+    }
+
+    private fun clear() {
+        if (view.guide?.previewing == true) replayHost?.stop()
+        session++
         job?.cancel()
         job = null
         loading = false
         pack = null
-        spent = true
+        view = PostShowView(PreShowStage.Finished)
+    }
+
+    /** fork:film-guide - the file is over; the player holds its end while the cards are up ([showing]), so a page stays readable. */
+    fun onEnded() {
+        if (pack != null) ended = true
+    }
+
+    /** What the card in sight offers besides itself. */
+    val doors: List<GuideDoor>
+        get() {
+            val shown = pack ?: return emptyList()
+            val card = (view.stage as? PreShowStage.Slide)?.let { shown.cards.getOrNull(it.index) } ?: return emptyList()
+            return if (isFinale) emptyList() else FilmGuideRules.offers(shown.cards, card, shown.guide)
+        }
+
+    fun guideContext(): GuideContext? = pack?.guide?.let { guide ->
+        GuideContext(guide, ended = ended, whatNext = ended && whatNext?.invoke() == true, replay = { id -> replayHost?.clipFor(id) != null })
+    }
+
+    /** A word of a card, clicked. */
+    fun open(door: GuideDoor) {
+        val at = doors.indexOf(door)
+        if (at >= 0 && view.guide == null) view = view.copy(door = at, guide = door.opened())
+    }
+
+    /** A word at the foot of a page, clicked. */
+    fun act(action: GuideAction) {
+        val open = view.guide ?: return
+        val context = guideContext() ?: return
+        follow(GuideViewRules.act(open.copy(focus = action), action, context), open)
+    }
+
+    private fun follow(step: GuideStep, open: GuideView) {
+        when (step) {
+            is GuideStep.Stay -> view = view.copy(guide = step.view)
+            GuideStep.Up -> view = view.copy(guide = open.parent)
+            GuideStep.Leave -> close()
+            is GuideStep.Replay -> replay(step.itemId, open)
+            GuideStep.StopReplay -> {
+                replayHost?.stop()
+                view = view.copy(guide = open.copy(previewing = false))
+            }
+        }
+    }
+
+    private fun replay(itemId: String, open: GuideView) {
+        val host = replayHost ?: return
+        val clip = host.clipFor(itemId) ?: return
+        val mine = session
+        view = view.copy(guide = open.copy(previewing = true))
+        val over = {
+            // Once, and only on the page it was started from.
+            if (mine == session && view.guide?.previewing == true) view = view.copy(guide = open.copy(previewing = false))
+        }
+        if (!host.play(clip, over)) over()
     }
 
     fun press(code: Int) {
@@ -149,16 +238,21 @@ object PostShowController {
 
     fun press(key: PostShowKey) {
         val shown = pack ?: return
+        view.guide?.let { open ->
+            guideContext()?.let { return follow(GuideViewRules.press(open, key, it), open) }
+        }
         if (key == PostShowKey.Back) {
             close()
             return
         }
         val stage = view.stage
         val options = (stage as? PreShowStage.Question)?.let { questions.getOrNull(it.index)?.options?.size } ?: 0
-        view = view.press(key, shown.cards.size, questions.size, options)
+        view = view.press(key, shown.cards.size, questions.size, options, doors)
         if (view.stage == PreShowStage.Finished) close()
     }
 
     /** The card's reading time is up: same as pressing Right. */
-    fun autoAdvance() = press(PostShowKey.Right)
+    fun autoAdvance() {
+        if (!view.waits) press(PostShowKey.Right)
+    }
 }

@@ -59,6 +59,8 @@ internal object PreviouslyOnRepository {
     fun prefetchUpNext(requests: List<PreviouslyOnRequest>) {
         if (!PreshowSettings.previouslyOnEnabled.value) return
         if (!DiscoverAiSettingsRepository.snapshot().isConfigured) return
+        // fork:catch-up - on the ChatGPT plan nothing is written while browsing; the recap asks when its episode starts.
+        if (CatchUpRepository.takes()) return
         val fresh = requests.distinct().filter { synchronized(seen) { seen.add(it.key) } }.take(MAX_PREFETCH)
         if (fresh.isEmpty()) return
         workScope.launch {

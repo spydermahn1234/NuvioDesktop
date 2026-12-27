@@ -3,7 +3,7 @@ package com.nuvio.app.features.preroll
 import com.nuvio.app.features.discover.DiscoverAiPromptText
 
 /** Part of the cache key: answers written under an older prompt are not served as the new one's. */
-const val PREVIOUSLY_ON_PROMPT_VERSION = 1
+const val PREVIOUSLY_ON_PROMPT_VERSION = 2
 
 private const val CARD_MAX_CHARS = 200
 

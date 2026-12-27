@@ -1669,6 +1669,8 @@ private fun NativePlayerSurface(
                 lastKnownPositionMs.value = snapshot.positionMs
                 if (snapshot.durationMs > 0L) lastKnownDurationMs.value = snapshot.durationMs
                 PostShowController.onTick(snapshot.positionMs, lastKnownDurationMs.value)
+            } else if (snapshot.isEnded) {
+                PostShowController.onEnded() // fork:film-guide
             }
             latestOnSnapshot.value(snapshot)
             delay(500L)

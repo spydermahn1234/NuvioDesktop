@@ -17,6 +17,8 @@ internal data class TriviaCacheEntry(
     val builtAtEpochMs: Long = 0L,
     val model: String = "",
     val mode: String = TriviaMode.ModelKnowledge.name,
+    /** fork:catch-up - which sentences the plan picked for a recap (their numbers only), under keys of its own. */
+    val catchUp: CatchUpPicks? = null,
 )
 
 /**

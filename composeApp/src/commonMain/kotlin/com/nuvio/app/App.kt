@@ -3857,6 +3857,12 @@ private fun MainAppContent(
                         SideEffect { if (hosted != null && hostedPlayer === hosted) hostedPlayer = null }
                         return@composable
                     }
+                    // fork:film-guide - whether Premiere's What next comes after this film, for the words of an ending that is read past the credits.
+                    SideEffect {
+                        com.nuvio.app.features.preroll.PostShowController.whatNext = {
+                            com.nuvio.app.features.auditorium.AuditoriumClosingController.whatNextFollows(route.launchId, launch)
+                        }
+                    }
                     // fork:pip-browse - drawn here, or handed to PlayerHostLayer (see `hosted` above).
                     val playerContent: @Composable (Modifier) -> Unit = { playerModifier ->
                     PlayerScreen(

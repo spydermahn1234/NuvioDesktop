@@ -14,6 +14,10 @@ private const val MAX_CARD_CHARS = 200
  */
 const val POST_SHOW_MIN_CONFIDENCE = 0.8
 
+/** fork:film-guide - the same with the guide, which is dropped alone when it does not hold. */
+internal fun parseFilmPack(raw: String, context: FilmGuideContext): PostShowPack =
+    parsePostShowPack(raw).copy(guide = extractJsonObject(raw)?.let { FilmGuideRules.parse(it, context) })
+
 /**
  * Parses the model's reply into a [PostShowPack]. Like [parseTriviaPack] it never throws: an
  * unparseable reply is an empty pack, and an unusable item is dropped without costing its

@@ -35,6 +35,11 @@ internal fun postShowCacheKey(
 ): String = listOf("postshow", "p$POST_SHOW_PROMPT_VERSION", metaId, scope.cacheKey, model, languageTag, fingerprint)
     .joinToString("|")
 
+/** fork:film-guide - a film's pack with its guide, as the ChatGPT plan writes it. Each profile has its own. */
+internal fun filmGuideCacheKey(profile: Int, metaId: String, model: String, languageTag: String, fingerprint: String): String =
+    listOf("filmpack", "p$POST_SHOW_PROMPT_VERSION", "g${FilmGuide.VERSION}.$FILM_GUIDE_PROMPT_VERSION", "u$profile", metaId, model, languageTag, fingerprint)
+        .joinToString("|")
+
 internal object PostShowCache {
     private val log = Logger.withTag("PostShow")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }

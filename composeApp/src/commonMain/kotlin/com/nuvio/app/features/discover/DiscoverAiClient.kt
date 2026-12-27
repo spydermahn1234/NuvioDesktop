@@ -1,6 +1,7 @@
 package com.nuvio.app.features.discover
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpRequestRaw
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -127,6 +128,8 @@ object DiscoverAiClient {
         prompt: DiscoverAiPromptText,
         /** fork:story - let the model search the web first (see [canSearchWeb]); ignored where it cannot. The reply then holds the pages' snippets before the answer. */
         webSearch: Boolean = false,
+        /** fork:film-guide - at most one model request for this call, and only while it is still wanted (see [AiSingleRequest]). ChatGPT plan only. */
+        single: AiSingleRequest? = null,
     ): Result<String> {
         // `isConfigured`, not `isReady`: this checks that a request *can* be made, and leaves
         // "should this feature make one" to the caller. Recaps and Discover rows share the
@@ -159,7 +162,7 @@ object DiscoverAiClient {
                 runCatching {
                     when (settings.provider) {
                         DiscoverAiProvider.Anthropic -> callAnthropic(settings, prompt)
-                        DiscoverAiProvider.ChatGpt -> callChatGpt(settings, prompt, webSearch)
+                        DiscoverAiProvider.ChatGpt -> callChatGpt(settings, prompt, webSearch, single)
                         DiscoverAiProvider.OpenAiCompat,
                         DiscoverAiProvider.Groq -> callOpenAiCompat(settings, prompt, webSearch && canSearchWeb(settings))
                     }
@@ -265,7 +268,7 @@ object DiscoverAiClient {
     }
 
     /** fork:chatgpt-plan - OpenAI's Responses API with the sign-in in place of a key; the answer comes as a stream and is read when it is over. */
-    private suspend fun callChatGpt(settings: DiscoverAiSettings, prompt: DiscoverAiPromptText, webSearch: Boolean): String {
+    private suspend fun callChatGpt(settings: DiscoverAiSettings, prompt: DiscoverAiPromptText, webSearch: Boolean, single: AiSingleRequest?): String {
         val model = ChatGptRules.pick(settings.effectiveModel, ChatGptPlan.loadModels())
         suspend fun ask(token: String, lowEffort: Boolean) = httpRequestRaw(
             method = "POST",
@@ -274,15 +277,36 @@ object DiscoverAiClient {
             body = ChatGptRules.request(model, prompt, webSearch, lowEffort),
             allowLargeResponse = true,
             callTimeoutMs = TIMEOUT_MS,
+            sendOnce = single != null,
         )
         var token = ChatGptAccount.accessToken().getOrThrow()
-        var response = ask(token, lowEffort = true)
+        if (single != null) {
+            val response = single.ask(
+                token = token,
+                lowEffort = model !in noEffortModels.value,
+                renew = { refused -> ChatGptAccount.accessToken(refused).getOrThrow() },
+                noEffort = { noEffortModels.update { it + model } },
+                send = ::ask,
+            )
+            return readChatGpt(settings, response)
+        }
+        var response = ask(token, lowEffort = model !in noEffortModels.value)
         if (response.status == 401) {
             token = ChatGptAccount.accessToken(refused = token).getOrThrow()
-            response = ask(token, lowEffort = true)
+            response = ask(token, lowEffort = model !in noEffortModels.value)
         }
         // A model that cannot be told how long to think says so.
-        if (response.status == 400 && "reasoning" in response.body) response = ask(token, lowEffort = false)
+        if (response.status == 400 && "reasoning" in response.body) {
+            noEffortModels.update { it + model }
+            response = ask(token, lowEffort = false)
+        }
+        return readChatGpt(settings, response)
+    }
+
+    /** Models that refused to be told how long to think, learned this session, so that the next request to one is right the first time. */
+    private val noEffortModels = MutableStateFlow<Set<String>>(emptySet())
+
+    private fun readChatGpt(settings: DiscoverAiSettings, response: RawHttpResponse): String {
         if (response.status !in 200..299) throw ChatGptRules.failure(response.status, response.body)
         val answer = ChatGptRules.answer(response.body)
         answer.tokens?.let { used ->

@@ -139,6 +139,14 @@ A note of the watch-along is the one thing that stands on a flat black shape: a 
 square-cornered, its lean 21% of its height; before it stands a tile in the accent with a black sign, or a face. It pops in and out like
 the Stage's bubbles, with the same plop, in the two top corners by turns.
 
+### A page to read: an ending, the notebook, a recap
+
+- Where you are at the top left, the small line (40), one large heavy thing (124, smaller by length, two lines at most), the words (36 to
+  52, light), and what can be done as a line of words at the foot. The top of the words never moves.
+- Beside a playing film nothing goes further right than 1120. A line of words that is too long goes on two lines.
+- What a card offers besides itself stands under it, thin, behind an arrow down; Down goes to it.
+- What is a reading says so ("One interpretation"), always.
+
 ### Choosing: the slash
 
 Where there is something to choose between (tonight's three, Three Questions, Knockout), the screen itself is cut: pictures
