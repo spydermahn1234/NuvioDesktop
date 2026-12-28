@@ -58,8 +58,9 @@ internal const val FILM_W = 1280
 internal const val FILM_H = 720
 private const val SHARP_W = 1920
 private const val SHARP_H = 1080
-private const val LOOK_W = 960
-private const val LOOK_H = 540
+/** fork:smooth-film - was 960 x 540: 32 ms on an RTX 3060 Ti, longer than the screen has for two pictures. This is 0.4 of the work for nearly the same shape. */
+private const val LOOK_W = 640
+private const val LOOK_H = 360
 private const val AHEAD_MS = 1_100L
 /** Those that were on are kept a moment: one of them may be being drawn. */
 private const val BEHIND_MS = 500L
@@ -137,6 +138,12 @@ uniform float sharp;
 half4 main(float2 p) {
     float2 q = p - corner;
     float2 at = q * toPicture;
+    half a = 1.0;
+    if (people > 0.5) {
+        a = half(smoothstep(0.12, 0.92, float(mask.eval(q * toMask).r)));
+        // Nobody here, as on most of the page: the picture is not worked out a second time.
+        if (a <= 0.0) return half4(0.0);
+    }
     half4 c = picture.eval(at);
     if (sharp > 0.0) {
         half3 n = picture.eval(at + float2(0, -1)).rgb;
@@ -147,11 +154,7 @@ half4 main(float2 p) {
         half3 high = max(c.rgb, max(max(n, s), max(w, e)));
         c.rgb = clamp(c.rgb + (4.0 * c.rgb - n - s - w - e) * half(sharp), low, high);
     }
-    if (people < 0.5) {
-        return half4(c.rgb * half(bright), 1.0);
-    }
-    half a = half(smoothstep(0.12, 0.92, float(mask.eval(q * toMask).r)));
-    return half4(c.rgb * a, a);
+    return people < 0.5 ? half4(c.rgb * half(bright), 1.0) : half4(c.rgb * a, a);
 }
 """
 
@@ -329,12 +332,10 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
             log.i { "The video has ${source.heightPx} lines, drawn from ${w}x$h" }
             val rgba = ByteArray(w * h * 4)
             var checked = false
-            var every = 1
             val rate = from?.let(::rateOf) ?: FPS.toDouble()
             log.i { "The video is drawn with ${"%.2f".format(Locale.ROOT, rate)} pictures a second" }
+            val pace = FilmPace(1_000 / rate)
             var who = FloatArray(0)
-            var easy = 0
-            var tries = 0
             while (scope.isActive) {
                 val start = wanted.coerceAtLeast(0L)
                 model.forget()
@@ -342,6 +343,7 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                 val sound = open(from, start, rate)
                 var n = 0
                 var spent = 0L
+                var onCard = 0L
                 var looked = 0
                 while (scope.isActive) {
                     val lastAt = start + (n * 1_000L / rate).toLong()
@@ -362,9 +364,9 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                     if (lastAt < wanted - 60L) continue
                     // fork:sharper-video - every picture is shown. Where the card is too slow to look for people in each, the
                     // next one goes with where they were a moment ago.
-                    val looks = who.isEmpty() || n % every == 0
+                    val looks = who.isEmpty() || n % pace.every == 0
                     val since = System.nanoTime()
-                    if (looks) who = model.look(rgba, w, h)
+                    if (looks) { who = model.look(rgba, w, h); onCard += System.nanoTime() - since }
                     if (!checked) {
                         checked = true
                         check(rgba, who)
@@ -376,12 +378,10 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                     spent += System.nanoTime() - since
                     if (++looked == 60) {
                         val ms = spent / 60 / 1_000_000
-                        log.i { "Who is in the video: $ms ms a frame, every ${if (every == 1) "" else "$every. "}frame" }
-                        val room = 1_000 / rate * every - 4
-                        // Every third is still where they are; less than that is not.
-                        if (ms > room) { if (every < 3) every++ else error("$ms ms a frame is too slow") }
-                        // The card may only have been busy with taking the song apart: more of them are tried again, three times at most.
-                        else if (every > 1 && ms <= 1_000 / rate * (every - 1) - 7) { if (++easy >= 3 && tries < 3) { every--; easy = 0; tries++ } } else easy = 0
+                        val card = onCard / 60 / 1_000_000
+                        log.i { "Who is in the video: $ms ms a frame, every ${if (pace.every == 1) "" else "${pace.every}. "}frame; $card ms of it the model" }
+                        if (!pace.took(card, ms)) error("$ms ms a frame is too slow")
+                        onCard = 0L
                         spent = 0L
                         looked = 0
                     }
@@ -426,6 +426,33 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
     }
 
     private companion object { const val FPS = 30 }
+}
+
+/**
+ * fork:smooth-film - in how many pictures people are looked for. The card draws the page as well, and does not leave a model half
+ * way: with 32 of every 40 ms taken by it, the whole of Nuvio went at 37 pictures a second in place of 60. So the model gets [SHARE]
+ * of the card at most. The pictures between go with where the people were a moment ago.
+ */
+internal class FilmPace(private val pictureMs: Double) {
+    var every = 2
+        private set
+    private var easy = 0
+    private var tries = 0
+
+    /** [card]: what one look took of the card, [all]: with what is done around it. False: it is too slow for this video. */
+    fun took(card: Long, all: Long): Boolean {
+        val needed = (1..MOST).firstOrNull { card <= pictureMs * it * SHARE } ?: MOST
+        when {
+            needed > every -> { every = needed; easy = 0 }
+            // The card may only have been busy with taking the song apart: more are tried again, three times at most.
+            every > 1 && card <= pictureMs * (every - 1) * EASY -> if (++easy >= 3 && tries < 3) { every--; easy = 0; tries++ }
+            else -> easy = 0
+        }
+        // Every third is still where they are; less than that is not.
+        return every < MOST || all <= pictureMs * MOST - 4
+    }
+
+    private companion object { const val MOST = 3; const val SHARE = 0.4; const val EASY = 0.33 }
 }
 
 internal object FilmRate {

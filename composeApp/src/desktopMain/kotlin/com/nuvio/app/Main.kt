@@ -1679,6 +1679,7 @@ private fun applyDarkDesktopWindowBackgrounds(window: java.awt.Window) {
         }
     }
     darkenChildren(rootPane)
+    com.nuvio.app.core.ui.stopSlowPanelFill(rootPane)
 }
 
 // Selects the Compose/Skiko UI graphics backend from the persisted renderer setting. Skiko

@@ -25,6 +25,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Stutter with music videos (Dec 28)
+
+- [ ] (must) Play a song with Watch the video and the words in the video, for two minutes: the picture and the words move smoothly
+- [ ] (must) Go through five songs with the video on: the screen does not hitch as each video comes, and nothing flashes
+- [ ] In the same video: the words are still behind the people, with no pieces of them missing
+
 ## Repairs from the logs (Dec 28)
 
 - [ ] (must) Close Nuvio in the first minute of a new song with the Stage open, three times: no new nuvio_hs_err file is in the logs folder

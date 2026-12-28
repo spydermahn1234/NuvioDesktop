@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix: Stutter With Music Videos (Dec 28)** - Not yet tried on the TV.
+  - **"Inside the video" is smoother:** the model that finds the people took the graphics card for 32 of every 40 ms, so the whole screen went at 37 pictures a second in place of 60. It now works on a smaller picture and gets two fifths of the card at most. The edge of a person can be a little softer.
+  - **No hitch when a video comes or goes:** each change of song with a video stopped the screen for 50 to 100 ms, once or twice. Compose painted a colour nobody can see over all of a 4K screen, slowly. It no longer does.
 - **Fix: Five Things From The Logs (Dec 28)** - Not yet tried on the TV.
   - **No crash on closing:** Nuvio crashed as it closed while a song was being taken apart or "inside the video" was on. It now lets the graphics card finish first.
   - **A film leaves the music alone:** when a film had the sound device to itself, Music took that for a bad song and went through the queue, one song after another. The song now waits where it was, and goes on from there.
