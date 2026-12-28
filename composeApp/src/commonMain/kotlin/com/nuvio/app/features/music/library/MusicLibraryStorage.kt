@@ -37,4 +37,8 @@ internal expect object MusicLibraryStorage {
     /** fork:shelf - what was played (the play log), one JSON payload per profile. */
     fun loadPlayLog(profileId: Int): String?
     fun savePlayLog(profileId: Int, payload: String)
+
+    /** fork:small-writes - the plays since the log was last written whole, in a small file of their own. */
+    fun loadPlayTail(profileId: Int): String?
+    fun savePlayTail(profileId: Int, payload: String)
 }

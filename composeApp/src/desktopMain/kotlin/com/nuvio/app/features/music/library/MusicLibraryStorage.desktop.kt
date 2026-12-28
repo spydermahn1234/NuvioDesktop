@@ -3,7 +3,10 @@ package com.nuvio.app.features.music.library
 import com.nuvio.app.core.storage.DesktopStorage
 
 internal actual object MusicLibraryStorage {
+    private const val PLAYS = "nuvio_music_plays"
     private val store = DesktopStorage.store("nuvio_music_library")
+    private val plays = DesktopStorage.store(PLAYS)
+    private val tail = DesktopStorage.store("nuvio_music_play_tail")
 
     actual fun loadLibrary(profileId: Int): String? = store.getString("library_$profileId")
 
@@ -59,9 +62,28 @@ internal actual object MusicLibraryStorage {
         store.putString("playlists_$profileId", payload)
     }
 
-    actual fun loadPlayLog(profileId: Int): String? = store.getString("play_log_$profileId")
+    /**
+     * fork:small-writes - a year of plays is about 17 MB. In the same file as the settings, every setting and every song wrote all of
+     * it again. A log from before is moved: it leaves the old file only once it is on the disk in the new one.
+     */
+    actual fun loadPlayLog(profileId: Int): String? {
+        val key = "play_log_$profileId"
+        plays.getString(key)?.let { return it }
+        val before = store.getString(key) ?: return null
+        plays.putString(key, before)
+        plays.flush()
+        val there = runCatching { java.nio.file.Files.size(DesktopStorage.storeFile(PLAYS)) }.getOrDefault(0L)
+        if (there >= before.length) store.remove(key)
+        return before
+    }
 
     actual fun savePlayLog(profileId: Int, payload: String) {
-        store.putString("play_log_$profileId", payload)
+        plays.putString("play_log_$profileId", payload)
+    }
+
+    actual fun loadPlayTail(profileId: Int): String? = tail.getString("play_tail_$profileId")
+
+    actual fun savePlayTail(profileId: Int, payload: String) {
+        tail.putString("play_tail_$profileId", payload)
     }
 }

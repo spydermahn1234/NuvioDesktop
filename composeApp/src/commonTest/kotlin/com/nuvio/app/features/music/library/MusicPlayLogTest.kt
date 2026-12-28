@@ -139,6 +139,15 @@ class MusicPlayLogTest {
         assertEquals(1, historyEntries(listOf(item("October", "f")), now, listOf(nuvio.copy(atMs = noon(2026, 9, 28)))).size)
     }
 
+    @Test
+    fun aPlayInBothFilesCountsOnceAndTheNewestIsFirst() {
+        fun play(at: Long, id: String) = PlayEntry(atMs = at, videoId = id, title = id)
+        val whole = listOf(play(30, "c"), play(20, "b"), play(10, "a"))
+        assertEquals(whole, playLogJoined(emptyList(), whole))
+        assertEquals(listOf(50L, 40L, 30L, 20L, 10L), playLogJoined(listOf(play(50, "a"), play(40, "d"), play(30, "c")), whole).map { it.atMs })
+        assertEquals(listOf("a"), playLogJoined(listOf(play(50, "a")), emptyList()).map { it.videoId })
+    }
+
     // fork:your-year: when a load counts, and the year story's clips never do.
 
     @Test

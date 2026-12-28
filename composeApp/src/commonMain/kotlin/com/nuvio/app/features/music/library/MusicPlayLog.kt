@@ -70,6 +70,9 @@ internal object MusicPlayLog {
     private var loadedProfile: Int? = null
     private var watching = false
 
+    /** fork:small-writes - the plays that are not in the whole log on the disk yet, newest first. */
+    private var tail: List<PlayEntry> = emptyList()
+
     /** Every play kept for the active profile, newest first. */
     val entries: StateFlow<List<PlayEntry>>
         get() {
@@ -83,9 +86,11 @@ internal object MusicPlayLog {
         synchronized(this) {
             if (loadedProfile == profile) return
             loadedProfile = profile
-            _entries.value = runCatching { MusicLibraryStorage.loadPlayLog(profile)?.let { json.decodeFromString<List<PlayEntry>>(it) } }
+            fun read(raw: () -> String?) = runCatching { raw()?.let { json.decodeFromString<List<PlayEntry>>(it) } }
                 .onFailure { log.w { "could not read the play log: ${it.message}" } }
                 .getOrNull().orEmpty()
+            tail = read { MusicLibraryStorage.loadPlayTail(profile) }
+            _entries.value = playLogJoined(tail, read { MusicLibraryStorage.loadPlayLog(profile) })
         }
     }
 
@@ -139,7 +144,7 @@ internal object MusicPlayLog {
         ensureLoaded()
         val profile = loadedProfile ?: return
         _entries.value = emptyList()
-        runCatching { MusicLibraryStorage.savePlayLog(profile, "[]") }
+        runCatching { keepWhole(profile, emptyList()) }
             .onFailure { log.w { "could not clear the play log: ${it.message}" } }
     }
 
@@ -163,7 +168,7 @@ internal object MusicPlayLog {
         val profile = loadedProfile ?: return 0
         val next = (added + _entries.value).sortedByDescending { it.atMs }.take(PLAY_LOG_MAX)
         _entries.value = next
-        runCatching { MusicLibraryStorage.savePlayLog(profile, json.encodeToString(next)) }
+        runCatching { keepWhole(profile, next) }
             .onFailure { log.w { "could not keep the play log: ${it.message}" } }
         return added.size
     }
@@ -173,9 +178,27 @@ internal object MusicPlayLog {
         val profile = loadedProfile ?: return
         val next = (listOf(entry) + _entries.value).take(PLAY_LOG_MAX)
         _entries.value = next
-        runCatching { MusicLibraryStorage.savePlayLog(profile, json.encodeToString(next)) }
-            .onFailure { log.w { "could not keep the play log: ${it.message}" } }
+        runCatching {
+            tail = listOf(entry) + tail
+            if (tail.size > PLAY_TAIL_MAX) keepWhole(profile, next) else MusicLibraryStorage.savePlayTail(profile, json.encodeToString(tail))
+        }.onFailure { log.w { "could not keep the play log: ${it.message}" } }
     }
+
+    private fun keepWhole(profile: Int, all: List<PlayEntry>) {
+        MusicLibraryStorage.savePlayLog(profile, json.encodeToString(all))
+        tail = emptyList()
+        MusicLibraryStorage.savePlayTail(profile, "[]")
+    }
+}
+
+/** fork:small-writes - so many plays are kept beside the whole log before it is written again: 40 KB for a song in place of 17 MB. */
+private const val PLAY_TAIL_MAX = 100
+
+/** The log from its two files. A play can be in both, when Nuvio ended between the two writes: it counts once. */
+internal fun playLogJoined(tail: List<PlayEntry>, whole: List<PlayEntry>): List<PlayEntry> {
+    if (tail.isEmpty()) return whole
+    val there = tail.mapTo(HashSet()) { it.atMs to it.videoId }
+    return (tail + whole.filter { it.atMs to it.videoId !in there }).sortedByDescending { it.atMs }.take(PLAY_LOG_MAX)
 }
 
 /** fork:your-year: what the play log does with the player's state: wait, count this load, or never count it. */

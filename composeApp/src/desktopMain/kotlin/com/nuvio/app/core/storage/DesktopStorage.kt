@@ -60,12 +60,13 @@ internal object DesktopStorage {
      */
     val accountDir: Path by lazy { DesktopAccountSlots.activeSlotDir() }
 
-    fun store(name: String): Store {
+    /** [flushDelayMs]: for a big store that is written to often and can be made again, longer than the usual second and a half. */
+    fun store(name: String, flushDelayMs: Long = FLUSH_DELAY_MS): Store {
         // Resolve storeFile (and therefore accountDir) outside the stores lock so another thread
         // resolving accountDir -> activeSlotDir() -> store(REGISTRY_STORE) cannot invert locks.
         val file = storeFile(name)
         return synchronized(stores) {
-            stores.getOrPut(name) { Store(file) }
+            stores.getOrPut(name) { Store(file, flushDelayMs) }
         }
     }
 
@@ -172,6 +173,7 @@ internal object DesktopStorage {
         "nuvio_simkl_calendar_cache",
         "nuvio_music_lyric_cache",
         "nuvio_music_library",
+        "nuvio_music_plays", // fork:small-writes
         "nuvio_local_library",
         "nuvio_stream_link_cache",
         "nuvio_downloads",
