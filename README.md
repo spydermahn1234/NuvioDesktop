@@ -1,218 +1,146 @@
 <div align="center">
 
-  <img src="https://github.com/tapframe/NuvioTV/blob/main/assets/brand/app_logo_wordmark.png" alt="Nuvio" width="300" />
-  <br />
-  <br />
+# Nuvio HTPC: Spyder
 
-  [![License][license-shield]][license-url]
+A Windows media centre for the big screen: films, series, live TV, YouTube and music, in one look.
 
-  <p>
-    Nuvio HTPC (Home Theatre PC) is a feature rich Windows media client for either desk or couch.
-  </p> 
+[Download](https://github.com/spydermahn1234/NuvioDesktop/releases/tag/Nightly) · [What is new](CHANGELOG.md) · [Phone remote](remote-android/README.md) · [Design rules](DESIGN.md)
+
 </div>
 
-[![Nuvio HTPC Showcase](assets/showcase.webp)](https://www.youtube.com/watch?v=KusiujkkP0Y)
+This is the `Spyder` branch: Nick's own version of [Nuvio HTPC](https://github.com/UmbraProjects/Nuvio-HTPC) by UmbraProjects,
+which is built on [Nuvio](https://github.com/NuvioMedia/NuvioDesktop). It has its own look and many features that the original
+does not have. It is not affiliated with the Nuvio team. If you want the original, get it from
+[UmbraProjects](https://github.com/UmbraProjects/Nuvio-HTPC/releases/latest).
 
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=KusiujkkP0Y">▶ Watch the full video showcase on YouTube</a>
-</p>
+Many features are off until you turn them on in Settings, and some are not yet tested on a TV. [CHANGELOG.md](CHANGELOG.md) says which.
 
-This fork is unaffiliated with the Nuvio team. If you're a Linux user check out [Slokker's Linux Fork.](https://github.com/iamSlokker/NuvioDesktop-Linux) It supports appimage, flatpack or debian. It's based on the nightly releases of this project.
+## The look
 
-# Key Features
+One picture fills the screen, and the words sit on it. There are no boxes, no panels and no gradients. Every page uses the same
+type, the same slash and one accent colour, which you can change. The whole app works with a remote, a gamepad, a keyboard, a mouse
+or your phone. There is an OLED black page and a light page, and Home has several views.
 
-* Adaptive and TV display modes. They feature a focused content hero displaying cast, award info, trailers within the hero/detail page, ambient background, quick jump dot navigation and a quality display. 
+## Watch
 
-* New custom discovery panel to filter all of TMDB, suggestions from your watch history, AI suggestions and a content suggestion system with eight modes you can choose from. There's also a customizable random play content or random episode feature.
+- **Films and series** from the add-ons that you install, with Trakt, SIMKL, MDBList and Nuvio Sync for your history.
+- **Play or Premiere.** Play goes straight to the film. Premiere makes an evening of it: a cinema with an audience, trailers,
+  trivia and a quiz, then a ticket and "What next" at the end.
+- **What to watch** helps you to choose: three questions, a coin toss, a knockout, "ends by" and more. *Read the Room* plans a
+  whole evening around your finish time.
+- **Discover** has your own search as a sentence, *The Curator* (a magazine of films, series and albums) and *The Underground*
+  (how little known the results are to be).
+- **Extras while you watch:** notes that pop up, a catch-up before an episode, an explanation of the ending, an intermission and a
+  sleep check.
 
-* Full YouTube support, IPTV via either of the three main methods with many discovery options and a detailed music player.
+## Live TV
 
-* Extensive playback features including SVP, anime shaders, color profiles, HDR mode toggle, automatic failover, stream scoring based on quality, binge mode, seek thumbnails, automatic subtitle sync, external player handoff with tracking, css override and the option to completely replace the MPV config with your own setup.  
+- M3U, Xtream and XMLTV guides, with a full guide, favourites and catch-up where your provider has it.
+- **Pick for me** answers "what is on?" from the guide, and the *Intelligent guide* plans an evening of whole programmes.
+- **Fewer channels** cuts a list of thousands to the countries, languages and kinds that you want.
+- Live scores, reminders, and subtitles for films on live channels.
+- In development: *Matchday* and *The Morning After*, pages for Manchester United matches.
 
-* Multiple custom player UIs, detailed right click menu and lots of subtitle choices.
+## Music
 
-* Built in Usenet support refined from a test build of Nuvio TV, it works great and avoids having to host your own server. I highly suggest you enable failover, as well as ideally stream scoring.
+- Your library, albums, artists and radio from YouTube Music, and from a music add-on if you have one.
+- **The Stage** turns the lyrics into a show. The words fill the screen, the singer stands among them, and drops, long notes and
+  quiet parts each have their own effect.
+- **Inside the video:** the words stand in the music video itself, behind the people who move in it.
+- **Lyrics that follow the video,** also when it has a longer intro or a scene that the song does not have.
+- **The band:** each song is split into voice, drums, bass and the rest while it plays.
+- Pop-up facts about the song, *Discover* for new artists, vinyl mode with sides to turn, and your year in review.
 
-* Use mouse, keyboard, gamepad or turn your phone into a controller with the android companion app. There's also a ring interface to access all the panels with one key, no need to remember binds. Click [here](remote-android/README.md) for info on the android application.
+## The player
 
-* Completely redesigned PC native settings menu with full hotkey remapping for keyboard and gamepad with more options than you need, and hand-picked defaults.
+- mpv with HDR, audio passthrough, SVP, anime shaders and colour profiles, or your own mpv configuration.
+- Stream scoring, automatic failover to the next source, and built-in Usenet.
+- Automatic subtitle sync, seek thumbnails and skip for intros and credits.
 
-* Automated/batch downloading via integrated local library, HTPC can become a highly configurable front-end for your own local files populating artwork and metadata automatically.
+## The room
 
-* Home theatre ready with automatic control of smart lights, pre-show feature, screensaver, casting, audio passthrough, voice control and sleep mode.
+- **Phone remote:** an [Android app](remote-android/README.md) with a touchpad, your library, lyrics and the queue. It can also wake
+  the PC.
+- **Lights:** WiZ and Govee lights can dim for a film, move with the music and flash for a goal.
+- Voice control, a screensaver, casting and watch parties.
 
-# Other Features
+## Install
 
-* New user startup wizard that walks you through the basic options to get you setup quickly.
+You need 64-bit Windows.
 
-* A large amount of time has been spent on optimization, it has alot of features yet starts quickly and keeps RAM usage in check. It's also very easy to hide features you don't use, to avoid them taking up visual space.
+1. Open the [Nightly release](https://github.com/spydermahn1234/NuvioDesktop/releases/tag/Nightly) and download
+   `NuvioHTPC-portable.zip`.
+2. Extract it to any folder.
+3. Start `Nuvio.exe`. A setup guide opens the first time.
 
-* Calendar support for Nuvio Sync, SIMKL, Trakt and Mdblist, and a History row in the Library built from the same watch history.
+There is no installer. Copies on the Nightly channel update themselves. The Nightly can be older than this branch: its title shows the
+commit that it was built from. To get the newest code, build it yourself.
 
-* Fusion badge packs for streams and the player, including Kingsize's V2 packs with any addon, not only AIOStreams.
+**For the music show:** a graphics card is needed for *The band* and *Inside the video*. The models download by themselves the first
+time. The two were made and measured on an RTX 3060 Ti at 4K.
 
-* Translated into 20 languages, with optional browsing sound effects (official or your own files).
+## Optional accounts and keys
 
-* Support for self-hosted Floppy.
+Nuvio works without these. Add them in **Settings > Keys**, or on the page that the table names.
 
-* Built in anime ID mapper through Fribb's mapping database.
+| For | You need |
+|---|---|
+| More artwork and details | A TMDB key |
+| Scores from IMDb, Rotten Tomatoes and others | An MDBList key |
+| Pop-up facts about songs | A free [Genius](https://genius.com/api-clients) client access token |
+| More artist pictures | A fanart.tv key |
+| Recaps, trivia, The Curator and other AI features | A ChatGPT Plus or Pro plan, or an API key (**Settings > Discover > AI**) |
 
-* Filename only resolution for debrid/cloud libaries, turning file names into identified titles with artwork.
+## Build it yourself
 
-* Custom hero discovery rules and metadata badges without modifying source. 
+You need Windows, Git and JDK 21. The player also needs native parts (libmpv, WebView2 and others).
+[windows-build.yml](.github/workflows/windows-build.yml) has every
+step in order, and the options for the last one, `gradlew.bat :composeApp:createReleaseDistributable`.
 
-* Use your own font for the application and player.
+## Your own studios and directors
 
-* HUD scaling to configure the UI for your setup.
-
-* VRR toggle, refresh rate change on startup of media option, player zone feature for power users to have various functions based on their mouse pointer, diagnostic box on playback, nuvio engine ported from mobile, stream preloading, artwork/metadata preloading and others that didn't make the list.
-
-# Installation
-
-HTPC is distributed as a zip file, there's no installer however it has seemless automatic updating without an installer. 
-
-Choose one of these two:
-
-1. [Main](https://github.com/UmbraProjects/Nuvio-HTPC/releases/latest) - new releases 1-2x per month, all of the changes on nightly within that period in a polished state. 
-2. [Nightly](https://github.com/UmbraProjects/Nuvio-HTPC/releases/tag/Nightly) - releases every 1-3 days, UI might be lacking polish, new features might not be completely finished. If you want to watch the development in "real time", submit bug reports and get new features ASAP this is for you.
-
-After choosing your version, scroll to the bottom and click nuvio.zip. Once downloaded, extract it wherever you'd like and run nuvio.exe to start HTPC.
-
-HTPC shares a [Discord](https://discord.gg/wEgTPNXUMU) with PostersPlus, my other project. Feel free to join to chat, report bugs or request features.
-
-# Contributors
-
-* Deigue, for several useful pull requests, feedback, advice and a huge amount of testing.
-
-* Slokker, who's GoatTV project is the basis for the IPTV implementation, translations, pull requests and the [Linux port](https://github.com/iamSlokker/NuvioDesktop-Linux).
-
-* Spyder, who contributed the music feature, expanded IPTV, added the "what to watch" and pre-show features among many other PRs. 
-
-* Allesc the developer of Stremio Kai gave his blessing to use his color presets and anime shaders, Stremio Kai's row by row layout was also a major inspiration for the TV mode found in this project.
-
-* Everyone who works on upstream Nuvio of course, without them the project wouldn't exist.
-
-## Custom Hero Discovery Config & Badges
-
-Nuvio HTPC can show hero info badges for awards, festivals, critic signals, release status, language, notable studios/directors, trending/cult/true-story metadata, short films, mini series, binge-ready shows, and new releases.
-
-You can extend the studio/director list and override the bundled badge images without touching the code. Create this folder first:
-
-```text
-%LOCALAPPDATA%\NuvioHTPC\Badges
-```
-
-For most Windows users this expands to:
-
-```text
-C:\Users\<you>\AppData\Local\NuvioHTPC\Badges
-```
-
-### Custom `hero_discovery.json`
-
-Place a file named `hero_discovery.json` in `%LOCALAPPDATA%\NuvioHTPC\Badges`.
-
-Example:
+Nuvio marks titles from well-known studios and directors. To add your own, put a file named `hero_discovery.json` in
+`%LOCALAPPDATA%\NuvioHTPC\Badges`, and start Nuvio again. In portable mode the `Badges` folder goes in the `data` folder beside
+`Nuvio.exe`.
 
 ```json
 {
   "version": 1,
   "mergeWithDefaults": true,
-  "studios": {
-    "Janus Films": "Janus Films",
-    "Toho": "Toho"
-  },
-  "directors": {
-    "Akira Kurosawa": "A. Kurosawa",
-    "Kelly Reichardt": "Kelly Reichardt"
-  }
+  "studios": { "Janus Films": "Janus Films" },
+  "directors": { "Akira Kurosawa": "A. Kurosawa" }
 }
 ```
 
-- `mergeWithDefaults: true` keeps the built-in studios/directors and adds yours.
-- `mergeWithDefaults: false` replaces the built-in studio/director lists with only your entries.
-- The left side must match the studio or director name from the title metadata.
-- The right side is the short label shown in the hero badge/tooltip.
-- Restart Nuvio after changing this file.
+The left side is the name as the title's details give it. The right side is the short name that Nuvio shows. Set
+`mergeWithDefaults` to `false` to use only your own list.
 
-### Custom Badge Images
+## Problems
 
-Put image files directly in `%LOCALAPPDATA%\NuvioHTPC\Badges`. Supported formats:
+This is a personal version. Please do not report its problems to UmbraProjects or to the Nuvio team: they did not make these
+changes. The log is `nuvio.log`, in `%LOCALAPPDATA%\NuvioHTPC\logs` (portable mode: `data\logs`). Read it before you share it. It can hold
+the names of titles and the addresses of streams.
 
-```text
-.png
-.jpg
-.jpeg
-.webp
-```
+## Credits
 
-Custom badge filenames are matched case-insensitively and ignore spaces/punctuation. For example, all of these can match the Metacritic badge:
+- [UmbraProjects](https://github.com/UmbraProjects/Nuvio-HTPC), who makes Nuvio HTPC, the base of this branch.
+- Everyone who works on [Nuvio](https://github.com/NuvioMedia/NuvioDesktop).
+- [Copacetic](https://github.com/realcopacetic/skin.copacetic), a Kodi skin by realcopacetic, which the look follows. Its designs are
+  under CC BY-NC-SA 4.0, and none of its code or image files are used here.
+- Deigue, for pull requests, advice and a large amount of testing.
+- Slokker, whose GoatTV is the basis of live TV, and who makes the [Linux version](https://github.com/iamSlokker/NuvioDesktop-Linux) of Nuvio HTPC.
+- Allesc, developer of Stremio Kai, for the colour presets and anime shaders.
+- The models in the music show: [Beat This!](https://github.com/CPJKU/beat_this),
+  [Demucs](https://github.com/adefossez/demucs), [Robust Video Matting](https://github.com/PeterL1n/RobustVideoMatting),
+  [BiRefNet](https://github.com/ZhengPeng7/BiRefNet), [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) and
+  [Whisper](https://github.com/ggml-org/whisper.cpp).
 
-```text
-Metacritic.png
-Must See.webp
-must-see.jpg
-```
+See [LICENSE](LICENSE) and [licenses](licenses) for the terms.
 
-Useful badge names/categories include:
-
-```text
-Best Picture.png
-Best Picture Nominee.png
-Golden Globe.png
-Golden Globe Nominee.png
-Emmy Winner.png
-Emmy Nominee.png
-Palme dOr.png
-Golden Lion.png
-Golden Bear.png
-Peoples Choice.png
-Metacritic.png
-Must See.png
-Cult Classic.png
-Trending.png
-Short Film.png
-Mini Series.png
-Binge Ready.png
-True Story.png
-New Release.png
-Director.png
-Studio.png
-```
-
-For director badges, you can also use the director name itself, such as:
-
-```text
-David Fincher.png
-Christopher Nolan.webp
-```
-
-The custom image wins over the bundled default whenever its filename matches the badge label or category. Restart Nuvio after adding or replacing custom badge files.
-
-## Upstream - Legal & DMCA
+## Legal
 
 Nuvio functions solely as a client-side interface for browsing metadata and playing media provided by user-installed extensions and/or user-provided sources. It is intended for content the user owns or is otherwise authorized to access.
 
 Nuvio is not affiliated with any third-party extensions, catalogs, sources, or content providers. It does not host, store, or distribute any media content.
 
 For comprehensive legal information, including our full disclaimer, third-party extension policy, and DMCA/Copyright information, please visit our [Legal & Disclaimer Page](https://nuvioapp.space/legal).
-
-## Upstream - Built With
-
-- Kotlin Multiplatform
-- Compose Multiplatform
-- Kotlin
-- Compose Desktop packaging
-- Native desktop player integrations
-
-<!-- MARKDOWN LINKS & IMAGES -->
-[contributors-shield]: https://img.shields.io/github/contributors/NuvioMedia/NuvioDesktop.svg?style=for-the-badge
-[contributors-url]: https://github.com/NuvioMedia/NuvioDesktop/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/NuvioMedia/NuvioDesktop.svg?style=for-the-badge
-[forks-url]: https://github.com/NuvioMedia/NuvioDesktop/network/members
-[stars-shield]: https://img.shields.io/github/stars/NuvioMedia/NuvioDesktop.svg?style=for-the-badge
-[stars-url]: https://github.com/NuvioMedia/NuvioDesktop/stargazers
-[issues-shield]: https://img.shields.io/github/issues/NuvioMedia/NuvioDesktop.svg?style=for-the-badge
-[issues-url]: https://github.com/NuvioMedia/NuvioDesktop/issues
-[license-shield]: https://img.shields.io/github/license/NuvioMedia/NuvioDesktop.svg?style=for-the-badge
-[license-url]: https://github.com/NuvioMedia/NuvioDesktop/blob/main/LICENSE
