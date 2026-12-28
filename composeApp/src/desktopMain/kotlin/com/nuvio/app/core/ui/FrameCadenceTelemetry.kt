@@ -43,6 +43,7 @@ private object FrameCadence {
     }
 
     fun onFrame(nowNanos: Long) {
+        LongStops.frame()
         if (lastFrameNanos != 0L) {
             val gap = nowNanos - lastFrameNanos
             frames++
@@ -102,8 +103,13 @@ internal fun FrameCadenceTelemetry() {
     LaunchedEffect(enabled) {
         FrameCadence.reset()
         if (!enabled) return@LaunchedEffect
-        while (true) {
-            withFrameNanos { FrameCadence.onFrame(it) }
+        LongStops.start()
+        try {
+            while (true) {
+                withFrameNanos { FrameCadence.onFrame(it) }
+            }
+        } finally {
+            LongStops.pause()
         }
     }
 }

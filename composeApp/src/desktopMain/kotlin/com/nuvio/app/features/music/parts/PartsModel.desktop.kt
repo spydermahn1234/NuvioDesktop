@@ -112,7 +112,7 @@ p20 30725 b7acdfcda80ca8d1f23768af12ec8b93d5b46d5f3918629859380ee5d864777e /Unsq
                 }
                 PIECES.forEachIndexed { i, p ->
                     // What it answers stays where it is until the last piece that needs it has run.
-                    ModelGate.card.run {
+                    ModelGate.card.run("parts $i") {
                         val answer = sessions[i].run(p.takes.associateWith { held.getValue(it) }, p.gives.toSet())
                         for (name in p.gives) held[name] = answer.get(name).get() as OnnxTensor
                         for (name in p.takes) if (lastUse[name] == i) held.remove(name)?.close()

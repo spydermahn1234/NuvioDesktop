@@ -14,13 +14,23 @@ internal class ModelGate {
     private val lock = ReentrantReadWriteLock()
     @Volatile private var shut = false
 
-    /** [work] with a model. Cancelled, as any other work, when Nuvio is closing. */
-    fun <T> run(work: () -> T): T {
+    private class Turn(val what: String, val from: Long, @Volatile var to: Long = 0L)
+    private val turns = ArrayDeque<Turn>()
+
+    /** fork:long-stops - what had its turn between two moments of [System.nanoTime], and for how long of it: "people 31 ms, parts 3 12 ms". */
+    fun during(from: Long, to: Long): String = synchronized(turns) { turns.toList() }
+        .mapNotNull { t -> (minOf(if (t.to == 0L) to else t.to, to) - maxOf(t.from, from)).takeIf { it > 0 }?.let { t.what to it } }
+        .joinToString { (what, ns) -> "$what ${ns / 1_000_000} ms" }
+
+    /** [work] with a model, called [what] in the log. Cancelled, as any other work, when Nuvio is closing. */
+    fun <T> run(what: String = "a model", work: () -> T): T {
         val inside = lock.readLock()
         inside.lock()
         try {
             if (shut) throw CancellationException("Nuvio is closing")
-            return work()
+            val turn = Turn(what, System.nanoTime())
+            synchronized(turns) { turns.addLast(turn); if (turns.size > TURNS) turns.removeFirst() }
+            try { return work() } finally { turn.to = System.nanoTime() }
         } finally {
             inside.unlock()
         }
@@ -53,6 +63,7 @@ internal class ModelGate {
         /** The one of the graphics card. */
         val card = ModelGate()
         private const val WAIT_MS = 2_500L
+        private const val TURNS = 128
 
         /** The last thing before the program ends: safe for ONNX Runtime's own hook afterwards, or the end without any hooks. */
         fun beforeExit(essentials: () -> Unit) {

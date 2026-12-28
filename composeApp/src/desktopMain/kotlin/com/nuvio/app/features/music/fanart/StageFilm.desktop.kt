@@ -76,7 +76,7 @@ internal class PeopleModel private constructor(private val environment: OrtEnvir
     fun forget() { ModelGate.card.free { kept?.close() }; kept = null }
 
     /** [rgba]: one frame of [w] x [h]. How much of each point of [LOOK_W] x [LOOK_H] is somebody. */
-    fun look(rgba: ByteArray, w: Int = FILM_W, h: Int = FILM_H): FloatArray = ModelGate.card.run {
+    fun look(rgba: ByteArray, w: Int = FILM_W, h: Int = FILM_H): FloatArray = ModelGate.card.run("people") {
         val plane = LOOK_W * LOOK_H
         for (y in 0 until LOOK_H) {
             val row = y * h / LOOK_H * w

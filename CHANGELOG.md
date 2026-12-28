@@ -5,6 +5,7 @@
 - **Fix: Stutter With Music Videos (Dec 28)** - Not yet tried on the TV.
   - **"Inside the video" is smoother:** the model that finds the people took the graphics card for 32 of every 40 ms, so the whole screen went at 37 pictures a second in place of 60. It now works on a smaller picture and gets two fifths of the card at most. The edge of a person can be a little softer.
   - **No hitch when a video comes or goes:** each change of song with a video stopped the screen for 50 to 100 ms, once or twice. Compose painted a colour nobody can see over all of a 4K screen, slowly. It no longer does.
+- **The Log Says What Stopped The Screen (Dec 28)** - With Performance logging on, each stop of the screen of 0.2 s or more now has a "LongStop" line in nuvio.log: what Nuvio was doing, and which model was on the graphics card. Nothing else changes.
 - **Less Writing To The Disk With Music (Dec 28)** - Each song wrote your whole play history again (17 MB), and the kept lyrics up to five times (8 MB each). The history now has a file of its own, new plays go into a small one beside it, and the lyrics are written once a minute at most. Your history moves over by itself. Not yet tried.
 - **Fix: Five Things From The Logs (Dec 28)** - Not yet tried on the TV.
   - **No crash on closing:** Nuvio crashed as it closed while a song was being taken apart or "inside the video" was on. It now lets the graphics card finish first.

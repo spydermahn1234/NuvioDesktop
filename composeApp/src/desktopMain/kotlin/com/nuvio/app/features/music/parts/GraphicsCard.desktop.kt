@@ -104,7 +104,7 @@ internal object GraphicsCard {
     fun session(environment: OrtEnvironment, model: File): OrtSession = session(environment) { environment.createSession(model.path, it) }
     fun session(environment: OrtEnvironment, model: ByteArray): OrtSession = session(environment) { environment.createSession(model, it) }
 
-    private fun session(environment: OrtEnvironment, create: (OrtSession.SessionOptions) -> OrtSession): OrtSession = ModelGate.card.run {
+    private fun session(environment: OrtEnvironment, create: (OrtSession.SessionOptions) -> OrtSession): OrtSession = ModelGate.card.run("loading a model") {
         OnnxRuntimeNatives.install()
         trial.begin()
         val card = card(environment)
