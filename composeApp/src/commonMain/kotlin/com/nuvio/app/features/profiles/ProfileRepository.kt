@@ -324,6 +324,7 @@ object ProfileRepository {
         com.nuvio.app.features.curator.Curator.onProfileChanged() // fork:curator
         com.nuvio.app.features.tonight.room.Room.onProfileChanged() // fork:read-the-room
         com.nuvio.app.features.iptv.smart.SmartGuide.onProfileChanged() // fork:smart-guide
+        com.nuvio.app.features.iptv.matchday.Matchday.onProfileChanged() // fork:matchday
         com.nuvio.app.features.home.shelves.ShelfPresentationRepository.reload() // fork:shelf-home
         com.nuvio.app.features.underground.UndergroundMemory.reload() // fork:underground
         com.nuvio.app.features.home.shelves.ShelfMixRepository.reload() // fork:shelf-home

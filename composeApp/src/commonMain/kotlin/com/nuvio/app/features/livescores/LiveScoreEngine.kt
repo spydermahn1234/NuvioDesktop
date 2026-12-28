@@ -64,6 +64,13 @@ object LiveScoreEngine {
     /** fork:live-tv-on-now - the followed matches as of the last round (empty while off), for the Live TV wall. */
     val followed: StateFlow<List<LiveMatch>> = _followed.asStateFlow()
 
+    private val _observed = MutableStateFlow<Map<String, Long>>(emptyMap())
+    /** fork:matchday - when each match was last answered for, by its id: an unchanged score counts too. */
+    val observed: StateFlow<Map<String, Long>> = _observed.asStateFlow()
+
+    /** fork:matchday - ESPN has said no: nobody asks it before this moment. */
+    val espnRestUntil: Long get() = espnAgainAtMs
+
     private val queue = Channel<ScoreEvent>(capacity = 8)
 
     private val matches = mutableMapOf<String, LiveMatch>()
@@ -71,7 +78,7 @@ object LiveScoreEngine {
     private var lastDiscoveryMs = 0L
     private var espnFootballFailures = 0
     private var espnRefusals = 0
-    private var espnAgainAtMs = 0L
+    @Volatile private var espnAgainAtMs = 0L
     private var apiFootballDay = ""
     private var apiFootballCalls = 0
     private var lastApiFootballMs = 0L
@@ -331,6 +338,7 @@ object LiveScoreEngine {
         val followed = isFollowedMatch(current, settings.favourites, settings.followed)
         matches[current.id] = current
         if (!followed) return
+        _observed.value += current.id to System.currentTimeMillis() // fork:matchday
         val favourite = isFavouriteTeam(current.home, settings.favourites) || isFavouriteTeam(current.away, settings.favourites)
         val result = detectScoreEvents(previous, current, favourite, seen)
         seen = result.seen.toMutableSet()
@@ -352,6 +360,7 @@ object LiveScoreEngine {
         }.map { it.id }.toSet()
         if (stale.isEmpty()) return
         stale.forEach(matches::remove)
+        _observed.value -= stale // fork:matchday
         seen.removeAll { key -> key.substringBefore('|') in stale }
     }
 

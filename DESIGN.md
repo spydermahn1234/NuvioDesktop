@@ -266,6 +266,13 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - The word that is Remind me before the start is Watch after it, in the same place. What does something says so; being on it does nothing.
 - The picture is that of the programme in focus. Pages of values, of a question and of a change are flat black.
 
+### Matchday
+
+- One match, under "Sport / <the page>": the score stands beside the clock on every page, one large thing (150, or 124 with more under it), light words, lines of two parts, and a line of words at the foot.
+- The first page follows the match by itself; every other page stays where the viewer put it. The word in focus is kept by name.
+- An eleven is circles with numbers on thin pitch lines, attacking upwards, and the same names stand in the list at the left. The keeper is a ring. A statistic is one line cut where one side ends: accent, a gap, and light at 0.4, so that it is right with a white accent.
+- Whose facts these are stands at the bottom right, small, with the time. A late score has its time in place of the minute.
+
 ### Read the Room
 
 - The page is where you are, one large thing (124 to 150 on one line, or two smaller ones), light words (40) in a column of 1010, rows from 60, and a line of words at the foot.

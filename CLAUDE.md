@@ -178,6 +178,19 @@ check by the first words, so change both together. A development tool, like the 
 - Tests: `EpgRulesTest`, `EpgPlannerTest` (against every other way there is), `EpgNotesTest` (counts requests), `EpgScreenTest` (all pages, with keys; its `room_epg_*.png`), `EpgHostTest`
   (a real list and guide: no stream is asked for by looking). `EpgFixture.kt` is the brief's invented evening, for tests only.
 
+## Matchday (Nick, Dec 28 2026)
+
+`fork:matchday`, all in `features/iptv/matchday/`: pages for one Manchester United match, over Pick for me's Sport and Matches, off until `IptvSettings.matchday` is switched on. Fork-only, in development.
+- `MatchdayModels`, `MatchdayRules` (who it is for, what replaces what, every headline: pure, times are epoch ms), `MatchdaySource` (`MatchdaySource` the interface, `MatchdayEspn`, `MatchdayParsers`, `MatchdayLoader`), `MatchdayDesk` (where the viewer is, in memory),
+  `MatchdayNotes` (the one request), `MatchdayScreen` (every page as a `RoomPage`, owns the keys), `MatchdayShell` (draws it), `MatchdayWiring` (`Matchday`, `MatchdayHost`). Hooks: `openMatchday` in `FanartPickWiring.kt`, `observed`/`espnRestUntil` in `LiveScoreEngine.kt`, `ProfileRepository.kt`.
+- **It never asks for a score.** The score is `LiveScoreEngine.followed` or `IptvSportFixtures`, whichever has it; the list under the pages stays composed (covered) and keeps the day fresh. `MatchdayLoader` asks for the optional parts once a phase, and has no clock.
+- **Whose match it is goes by the feed's own team id** (`MatchdayRules.ids`), never by a part of a name. Another feed's record of the same game is another record.
+- A goal list never makes a score. Where the two do not agree nobody is named. An own goal has a side only when the score leaves no other. Statistics, ratings and the table count only for the phase and the score they came with (`fits`).
+- ESPN does not say that an eleven is confirmed, so the page says "As listed by ESPN". It has no ratings, injuries or scouting: those parts are drawn only for a source that has them, and today none has.
+- A word that goes gives the keys to its neighbour, never to Watch (`MatchdayRules.word`). A maybe is only played or reminded of from Choose channel.
+- `composeResources/files/matchday/` are the three pictures of the design handoff with the words taken off. No person or real club picture is fetched.
+- Tests: `MatchdayRulesTest`, `MatchdayParsersTest` (ESPN's own answers, cut down), `MatchdayNotesTest` (counts requests), `MatchdayScreenTest` (all pages, with keys; its `matchday_*.png`), `MatchdayHostTest` (a real list and guide). `match.json` is the brief's invented evening, for tests only.
+
 ## DEV ONLY: Nuvio Remote's Checks tab is not for end users
 
 The Checks tab, called Forge since Nov 28 (commit 58ba30ff, Nov 16 2026: `remote-android/**/Checks.kt`, `ChecksStore.kt`, `ChecksScreen.kt`,

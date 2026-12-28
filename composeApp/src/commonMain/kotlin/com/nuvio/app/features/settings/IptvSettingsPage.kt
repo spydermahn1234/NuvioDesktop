@@ -284,6 +284,26 @@ internal fun LazyListScope.iptvSettingsContent(
                     modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-smart-guide")),
                     onCheckedChange = IptvRepository::setSmartGuide,
                 )
+                // fork:matchday
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Matchday (in development)",
+                    description = "Adds “Matchday” to a Manchester United match in Pick for me, under Sport and Matches: the programme, where to watch, the match, half-time and the report. It never starts a channel by itself. Off leaves Sport as it was.",
+                    checked = settings.matchday,
+                    isTablet = isTablet,
+                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-matchday")),
+                    onCheckedChange = IptvRepository::setMatchday,
+                )
+                if (settings.matchday) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "Matchday analysis",
+                        description = "Adds “Analysis” before and after a match. Each press sends the public facts on those pages to OpenAI once, on your own ChatGPT plan, and nothing about you or your channels.",
+                        checked = settings.matchdayNotes,
+                        isTablet = isTablet,
+                        onCheckedChange = IptvRepository::setMatchdayNotes,
+                    )
+                }
                 // fork:live-tv-ask-ai
                 var askConsentFor by remember { mutableStateOf<AiConsentTarget?>(null) }
                 SettingsGroupDivider(isTablet = isTablet)

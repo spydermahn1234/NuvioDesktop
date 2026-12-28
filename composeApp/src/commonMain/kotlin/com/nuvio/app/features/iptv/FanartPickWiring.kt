@@ -3,11 +3,18 @@ package com.nuvio.app.features.iptv
 
 import com.nuvio.app.features.iptv.smart.EpgHost
 import com.nuvio.app.features.iptv.smart.SmartGuide
+import com.nuvio.app.features.iptv.matchday.Matchday
+import com.nuvio.app.features.iptv.matchday.MatchdayHost
+import com.nuvio.app.features.iptv.matchday.MatchdayLinks
+import com.nuvio.app.features.iptv.matchday.MatchdayRules
 import com.nuvio.app.features.home.fanart.FanartRules
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -19,8 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalScreenCovered
 import com.nuvio.app.core.ui.NuvioAlertDialog
 import com.nuvio.app.core.ui.NuvioTextField
 import com.nuvio.app.core.ui.TextButton
@@ -32,6 +41,8 @@ import com.nuvio.app.features.livescores.LiveScoreEngine
 import com.nuvio.app.features.livescores.LiveScoreSettingsRepository
 import com.nuvio.app.features.livescores.LiveScoreTeams
 import com.nuvio.app.features.livescores.LiveTeam
+import com.nuvio.app.core.prove.Prove
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tonight.TonightSettingsRepository
 import java.time.Instant
 import java.time.LocalDate
@@ -100,6 +111,7 @@ internal fun FanartPickScreen(
         FanartPickMemory.way = PickWay.entries.firstOrNull { it.name == stage.name } ?: PickWay.One
         FanartPickMemory.inside = true
         SmartGuide.desk.open = false
+        Matchday.desk.close()
         IptvStageNav.consume()
     }
     // Typing in the search line at the top looks through the channels.
@@ -165,7 +177,12 @@ internal fun FanartPickScreen(
     }
     val wall = rememberIptvWall(playlist, content, merged, settings, now, guideVersion, keptCategories)
     val inMatches = FanartPickMemory.inside && FanartPickMemory.way == PickWay.Fixtures
-    val matchDays = if (inMatches) rememberIptvSportsRows(playlist, merged, settings, PickChoices.matchDay, now, guideVersion) else null
+    // fork:matchday - its pages lie over the list they were opened from, which stays as it is under them and goes on keeping the day's matches fresh.
+    remember(playlist.id, ProfileRepository.activeProfileId) { Matchday.desk.enter(ProfileRepository.activeProfileId, playlist.id) }
+    val reading = settings.matchday && Matchday.desk.open
+    val readDay = if (reading && !inMatches) Matchday.desk.item?.let { MatchdayLinks.day(it.match, ZoneId.systemDefault()) } else null
+    val dayRows = if (inMatches || readDay != null) rememberIptvSportsRows(playlist, merged, settings, if (inMatches) PickChoices.matchDay else readDay, now, guideVersion) else null
+    val matchDays = dayRows.takeIf { inMatches }
 
     // One thing holds for a quarter of an hour; Something else skips it.
     val pick = remember(m, PickChoices.skipped, now / 60_000L) { IptvDoorRules.choose(m.doorCandidates, PickChoices.skipped, PickChoices.held, PickChoices.heldAt, now) }
@@ -252,6 +269,12 @@ internal fun FanartPickScreen(
             PickOptions("Day", IptvSportFixtureRules.days(today).map { d -> option(IptvSportsPage.dayLabel(d, today), IptvSportsPage.daySubLabel(d, today), d == (PickChoices.matchDay ?: today)) { PickChoices.matchDay = d.takeUnless { it == today } } })
         }
     }
+    fun openMatchday(item: IptvWallItem.Match) {
+        close()
+        Matchday.desk.show(item)
+        MatchdayLinks.known(item.match)?.let(Matchday.desk::see)
+        Prove.saw("matchday.open", item.match.phase.name)
+    }
     /** A match's channels, and what to do when the one found is wrong. */
     fun fix(item: IptvWallItem.Match): PickOptions {
         val match = item.match
@@ -261,6 +284,8 @@ internal fun FanartPickScreen(
         val best = item.programme?.channel
         return PickOptions(
             label, buildList {
+                // fork:matchday
+                if (settings.matchday && MatchdayRules.eligible(match)) add(option("Matchday", "the programme, the match and the report") { openMatchday(item) })
                 item.channels.take(6).forEachIndexed { i, c ->
                     val ch = c.programme.channel
                     add(option("Watch on ${deeds.nameOf(ch)}", if (c.level == IptvSportMatch.Level.Maybe) "maybe" else c.programme.entry.title) {
@@ -286,7 +311,7 @@ internal fun FanartPickScreen(
                         })
                     }
                 }
-                if (isEmpty()) add(option("No channel has it in the guide", "OK goes back") {})
+                if (item.channels.isEmpty()) add(option("No channel has it in the guide", "OK goes back") {})
             },
         )
     }
@@ -358,20 +383,48 @@ internal fun FanartPickScreen(
         }
         // Starting in a few minutes: the channel goes on now, so it is seen from the first minute.
         val first = if (way == PickWay.One && pick?.reason == IptvDoorReason.StartsSoon) listOf(FanartTvAction("Watch") { IptvBrakeEngine.chose(p.entry.title, p.entry.endMs); IptvPlaybackRequests.play(playlist, p.channel.primary, zapList = zap.map { it.primary }, alternates = alternates) }) else emptyList()
-        val main = first + all.filter { a -> first.isEmpty() || a.label != "Watch the channel now" }
+        // fork:matchday - on the page of a match's programme, after what OK does already.
+        val game = if (!settings.matchday) null else pages.firstOrNull { it.way == way }?.rows?.firstNotNullOfOrNull { r -> (r.act as? PickAct.Match)?.item?.takeIf { it.programme == p && MatchdayRules.eligible(it.match) } }
+        val main = (first + all.filter { a -> first.isEmpty() || a.label != "Watch the channel now" }).let { l -> if (game == null) l else l.take(1) + FanartTvAction("Matchday") { openMatchday(game) } + l.drop(1) }
         return if (own == null) main else main.take(1) + own + main.drop(1)
     }
 
-    FanartPick(
-        pages = pages, now = now,
-        // Lambdas, never references to local functions: a reference can keep old settings.
-        onAct = { way, row -> act(way, row) }, onHold = { _, row -> hold(row) }, actions = { way, p -> actions(way, p) },
-        nextOf = { p -> guide(p.channel).firstOrNull { it.startMs >= p.entry.endMs - 60_000L && it.startMs > p.entry.startMs } },
-        looksOf = { p -> FanartTvRules.looks(p.entry, IptvChannelNow(p.channel, emptyList(), content.categoryNames[p.channel.primary.categoryId].orEmpty())) },
-        options = options, onCloseOptions = { close() }, onBackOut = onBackOut, modifier = modifier,
-        asks = { p -> settings.onDemand && p.onNow(System.currentTimeMillis()) && IptvOnDemandRules.worth(p.entry, System.currentTimeMillis()) },
-        onPage = { pageOf = it }, busy = writing != null, onEnter = { way -> (way == PickWay.Guide).also { if (it) { FanartPickMemory.way = way; SmartGuide.desk.open = true } } },
-    )
+    Box(modifier) {
+        CompositionLocalProvider(LocalScreenCovered provides (LocalScreenCovered.current || reading)) {
+            FanartPick(
+                pages = pages, now = now,
+                // Lambdas, never references to local functions: a reference can keep old settings.
+                onAct = { way, row -> act(way, row) }, onHold = { _, row -> hold(row) }, actions = { way, p -> actions(way, p) },
+                nextOf = { p -> guide(p.channel).firstOrNull { it.startMs >= p.entry.endMs - 60_000L && it.startMs > p.entry.startMs } },
+                looksOf = { p -> FanartTvRules.looks(p.entry, IptvChannelNow(p.channel, emptyList(), content.categoryNames[p.channel.primary.categoryId].orEmpty())) },
+                options = options, onCloseOptions = { close() }, onBackOut = onBackOut,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (reading) 0f else 1f },
+                asks = { p -> settings.onDemand && p.onNow(System.currentTimeMillis()) && IptvOnDemandRules.worth(p.entry, System.currentTimeMillis()) },
+                onPage = { pageOf = it }, busy = writing != null, onEnter = { way -> (way == PickWay.Guide).also { if (it) { FanartPickMemory.way = way; SmartGuide.desk.open = true } } },
+            )
+        }
+        // fork:matchday
+        val item = Matchday.desk.item
+        if (reading && item != null) {
+            val here = dayRows?.firstNotNullOfOrNull { r -> r.items.firstNotNullOfOrNull { i -> (i as? IptvWallItem.Match)?.takeIf { it.match.id == item.match.id } } }
+            val onWall = wall?.sport?.firstNotNullOfOrNull { i -> (i as? IptvWallItem.Match)?.takeIf { it.match.id == item.match.id } }
+            fun leave() {
+                Matchday.desk.close()
+                Matchday.loader.drop()
+            }
+            MatchdayHost(
+                playlist, settings, (here ?: onWall ?: item).channels, guide, deeds, zap,
+                onWeek = { day ->
+                    leave()
+                    val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+                    PickChoices.matchDay = day?.plusDays(1)?.takeIf { it in IptvSportFixtureRules.days(today) && it != today }
+                    FanartPickMemory.way = PickWay.Fixtures
+                    FanartPickMemory.inside = true
+                },
+                onOpen = { openMatchday(it) }, onLeave = { leave() }, modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
     writing?.let { of ->
         PickWriting(
             title = if (of == PickAct.WriteAsk) "What do you want to watch?" else "What do you want to follow?",

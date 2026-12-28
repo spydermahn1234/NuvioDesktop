@@ -97,6 +97,19 @@ Needs the new Nuvio on the PC (build.cmd), and Settings > Pre-show > Watch-along
 - [ ] Pause a film after some notes: the people and the last notes stand at the right as leaning slabs, over nothing else
 - [ ] Settings > Pre-show > Watch-along > Plop off: the notes come without a sound
 
+## Matchday (Dec 28)
+
+Needs the new Nuvio on the PC. Settings > Live TV > Matchday (in development): On. Then Live TV > Pick for me > Matches, a Manchester United match, hold OK > Matchday. The next one is on 30 December, 19:30.
+
+- [ ] (must) Verify scores stay visible throughout Sport and no navigation starts playback
+- [ ] (must) During a match: a goal changes the score and never moves the focus, and Back gives the exact row it was opened from
+- [ ] Traverse every reachable Matchday page with the TV remote at 1080p and 4K: good to read from the sofa, and every key does something
+- [ ] Where to watch > Remind me, twice: one card two minutes before it starts, and no channel changes by itself
+- [ ] An hour before kick-off, Team news: both elevens stand in the right places, with ESPN's name under them
+- [ ] After the match: the report names the right scorer, and League table and Next fixture are right
+- [ ] Change the profile, the playlist and the ChatGPT account: nothing of the last match or its analysis is left
+- [ ] Switch Matchday off: Sport, Matches, Pick for me and the score pop-ups are as before
+
 ## Intelligent guide (Dec 28)
 
 Needs the new Nuvio on the PC (build.cmd). Settings > Live TV > Intelligent guide: On. Then Live TV > Groups > Pick for me > For you. For the week ahead, load the guide again once.

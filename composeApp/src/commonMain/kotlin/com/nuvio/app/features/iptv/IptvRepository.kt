@@ -138,6 +138,10 @@ data class IptvSettings(
     val hidden: Map<String, IptvHidden> = emptyMap(),
     /** fork:smart-guide - Settings > Live TV > Intelligent guide: "For you" in Pick for me. Off until it is switched on. */
     val smartGuide: Boolean = false,
+    /** fork:matchday - Settings > Live TV > Matchday: pages of their own for a Manchester United match. In development, off until it is switched on. */
+    val matchday: Boolean = false,
+    /** fork:matchday - "Analysis" on those pages: a paragraph by ChatGPT, one press for each. Off until it is switched on. */
+    val matchdayNotes: Boolean = false,
     /** fork:smart-guide - by playlist id: what was chosen on its Preferences page. */
     val guidePrefs: Map<String, com.nuvio.app.features.iptv.smart.EpgPrefs> = emptyMap(),
     /** fork:smart-guide - by playlist id: the line-up that was saved, and which reminders are its own. */
@@ -483,6 +487,16 @@ object IptvRepository {
     fun setSmartGuide(enabled: Boolean) {
         ensureLoaded()
         mutate { it.copy(smartGuide = enabled) }
+    }
+
+    fun setMatchday(enabled: Boolean) {
+        ensureLoaded()
+        mutate { it.copy(matchday = enabled) }
+    }
+
+    fun setMatchdayNotes(enabled: Boolean) {
+        ensureLoaded()
+        mutate { it.copy(matchdayNotes = enabled) }
     }
 
     fun setGuidePrefs(playlistId: String, prefs: com.nuvio.app.features.iptv.smart.EpgPrefs) {
