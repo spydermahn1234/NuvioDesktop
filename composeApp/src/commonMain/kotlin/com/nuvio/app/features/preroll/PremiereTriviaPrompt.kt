@@ -4,6 +4,7 @@ package com.nuvio.app.features.preroll
 import com.nuvio.app.features.discover.DiscoverAiPromptText
 import com.nuvio.app.features.premiere.PremiereRules
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -73,25 +74,81 @@ internal fun buildPremiereTriviaPrompt(source: TriviaSource, languageTag: String
     return DiscoverAiPromptText(system = SYSTEM, user = "Film data: $film")
 }
 
+/** What was read of an answer. [dropped]: why items were left out and how often, in words of this file and never of the answer. */
+internal class PremiereReading(val pack: TriviaPack, val dropped: Map<String, Int> = emptyMap(), val mended: Boolean = false) {
+    /** For the log. */
+    fun left(): String = listOfNotNull(
+        "the answer was not whole JSON, read item by item".takeIf { mended },
+        dropped.takeIf { it.isNotEmpty() }?.entries?.joinToString(", ", prefix = "left out: ") { (why, times) -> "$why x$times" },
+    ).joinToString("; ")
+}
+
 /** The good items of [raw]; an empty pack when there are none, or when the answer is too large or of another version. Never throws. */
-internal fun parsePremiereTrivia(raw: String, year: String?): TriviaPack {
-    if (raw.length > PremiereTriviaLimits.REPLY_BYTES || raw.encodeToByteArray().size > PremiereTriviaLimits.REPLY_BYTES) return TriviaPack()
-    val root = extractJsonObject(raw) ?: return TriviaPack()
-    val version = root["version"]
-    if (version != null && (version as? JsonPrimitive)?.contentOrNull != PREMIERE_TRIVIA_VERSION.toString()) return TriviaPack()
+internal fun parsePremiereTrivia(raw: String, year: String?): TriviaPack = readPremiereTrivia(raw, year).pack
+
+internal fun readPremiereTrivia(raw: String, year: String?): PremiereReading {
+    fun nothing(why: String) = PremiereReading(TriviaPack(), mapOf(why to 1))
+    if (raw.length > PremiereTriviaLimits.REPLY_BYTES || raw.encodeToByteArray().size > PremiereTriviaLimits.REPLY_BYTES) return nothing("too large")
+    val root = extractJsonObject(raw)
+    val version = if (root != null) (root["version"]?.let { (it as? JsonPrimitive)?.contentOrNull ?: "?" }) else VERSION.find(raw)?.groupValues?.get(1)
+    if (version != null && version.trim().toDoubleOrNull() != PREMIERE_TRIVIA_VERSION.toDouble()) return nothing("another version")
+
+    val dropped = LinkedHashMap<String, Int>()
+    fun drop(why: String) { dropped[why] = (dropped[why] ?: 0) + 1 }
+    val whole = root?.get("items") as? JsonArray
+    // One wrong quote makes the whole answer unreadable, and it is paid for: then each item is read for itself.
+    val items: List<JsonElement?> = whole ?: PremiereTriviaMend.items(raw)
+
     val facts = mutableListOf<TriviaSlide>()
     val questions = mutableListOf<TriviaQuestion>()
     val said = mutableSetOf<String>()
-    for (item in (root["items"] as? JsonArray).orEmpty()) {
+    for (item in items) {
         if (facts.size + questions.size >= PremiereTriviaLimits.ENTRIES) break
-        if (item !is JsonObject || item.isSpoilerRisky() || item.isLowConfidence()) continue
-        when (item.string("kind")?.trim()?.lowercase()) {
-            "fact" -> item.fact()?.takeIf { said.add(PremiereTriviaRules.plain(it.text)) }?.let(facts::add)
-            "reveal" -> item.reveal(year)?.takeIf { said.add(PremiereTriviaRules.plain(it.question)) }?.let(questions::add)
-            "choice" -> item.choice()?.takeIf { said.add(PremiereTriviaRules.plain(it.question)) }?.let(questions::add)
+        if (item !is JsonObject) { drop("not readable"); continue }
+        if (item.isSpoilerRisky()) { drop("spoiler"); continue }
+        if (item.isLowConfidence()) { drop("not sure"); continue }
+        val kind = (item.string("kind") ?: item.string("type"))?.trim()?.lowercase()
+        val fact = if (kind == "fact") item.fact() else null
+        val question = when (kind) {
+            "reveal" -> item.reveal(year)
+            "choice" -> item.choice()
+            else -> null
+        }
+        val words = fact?.text ?: question?.question
+        when {
+            words == null -> drop(item.whyNot(kind))
+            !said.add(PremiereTriviaRules.plain(words)) -> drop("twice")
+            fact != null -> facts += fact
+            question != null -> questions += question
         }
     }
-    return TriviaPack(slides = facts, questions = questions)
+    if (items.isEmpty()) drop("no items")
+    return PremiereReading(TriviaPack(slides = facts, questions = questions), dropped, mended = whole == null && items.isNotEmpty())
+}
+
+private val VERSION = Regex(""""version"\s*:\s*"?([^\s",}]+)""")
+
+/** Why an item of [kind] was not taken: the first thing that is wrong with it. */
+private fun JsonObject.whyNot(kind: String?): String {
+    val texts = when (kind) {
+        "fact" -> listOf("heading" to PremiereTriviaLimits.HEADING, "body" to PremiereTriviaLimits.BODY)
+        "reveal" -> listOf(
+            "question" to PremiereTriviaLimits.BODY, "answer" to PremiereTriviaLimits.ANSWER,
+            "detail" to PremiereTriviaLimits.DETAIL, "heading" to PremiereTriviaLimits.HEADING,
+        )
+        "choice" -> listOf("question" to PremiereTriviaLimits.BODY, "detail" to PremiereTriviaLimits.DETAIL)
+        else -> return "unknown kind"
+    }
+    for ((key, most) in texts) {
+        val text = (this[key] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        when {
+            text.isEmpty() -> if (key != "detail" && !(kind == "reveal" && key == "heading") || this[key] is JsonObject || this[key] is JsonArray) return "no $key"
+            text.length > most -> return "$key too long"
+            UNSAFE.containsMatchIn(text) || text.any { it.isISOControl() } -> return "$key not plain"
+            SPOILER.containsMatchIn(text) -> return "spoiler"
+        }
+    }
+    return "options"
 }
 
 /** A text of an item: what is not there is [None], and what must not be shown is [Bad] and takes its whole item with it. */

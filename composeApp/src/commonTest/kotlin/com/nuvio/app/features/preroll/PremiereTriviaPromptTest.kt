@@ -51,6 +51,41 @@ class PremiereTriviaPromptTest {
     }
 
     @Test
+    fun oneSlipInTheAnswerDoesNotCostTheOthers() {
+        val quoted = """{"kind":"fact","topic":"craft","heading":"Two words","body":"The name "Jurassic Park", as on the gate, was painted by hand."}"""
+        // Quotes inside a sentence.
+        readPremiereTrivia(reply(rex, quoted, choice), "1993").let {
+            assertTrue(it.mended)
+            assertEquals("The name \"Jurassic Park\", as on the gate, was painted by hand.", it.pack.slides.single().text)
+            assertEquals(2, it.pack.questions.size)
+            assertEquals("John Williams", it.pack.questions.last().let { quiz -> quiz.options[quiz.answerIndex] })
+        }
+        // No comma between two items, an ending that is missing, a list without its object.
+        assertEquals(1 to 1, readPremiereTrivia("""{"version":2,"items":[$rex $fact]}""", null).pack.let { it.slides.size to it.questions.size })
+        assertEquals(1 to 1, readPremiereTrivia("""{"version":2,"items":[$rex,$fact""", null).pack.let { it.slides.size to it.questions.size })
+        assertEquals(1 to 1, readPremiereTrivia("[$rex,$fact]", null).pack.let { it.slides.size to it.questions.size })
+        // One that nothing helps leaves its neighbours, and another version stays refused.
+        readPremiereTrivia("""{"version":2,"items":[{"kind":"fact","heading":,,"body" "x"},$rex]}""", null).let {
+            assertEquals(1, it.pack.questions.size)
+            assertEquals(mapOf("not readable" to 1), it.dropped)
+        }
+        assertTrue(readPremiereTrivia("""{"version":3,"items":[$rex $fact]}""", null).pack.isEmpty)
+    }
+
+    @Test
+    fun theLogSaysWhyAndNeverWhat() {
+        val reading = readPremiereTrivia(
+            reply(rex, rex, fact.replace("Built for real", "h".repeat(41)), fact.replace("The largest", "In the final scene the largest"), """{"kind":"song"}""", """{"kind":"reveal","question":"Secret?"}"""),
+            "1993",
+        )
+        assertEquals(mapOf("twice" to 1, "heading too long" to 1, "spoiler" to 1, "unknown kind" to 1, "no answer" to 1), reading.dropped)
+        assertFalse(reading.mended)
+        assertEquals("left out: twice x1, heading too long x1, spoiler x1, unknown kind x1, no answer x1", reading.left())
+        assertEquals("", readPremiereTrivia(reply(rex, fact, choice), "1993").left())
+        assertEquals(mapOf("no items" to 1), readPremiereTrivia("Sorry, no.", null).dropped)
+    }
+
+    @Test
     fun longDoubleAndUnsafeOnesAreDroppedAndNothingIsCut() {
         val long = "x".repeat(151)
         assertTrue(read(fact.replace("The largest", long)).isEmpty)

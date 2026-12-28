@@ -51,6 +51,7 @@ Needs the new Nuvio on the PC (build.cmd), Settings > Discover > AI > Provider o
 - [ ] (must) Premiere of a well-known film that you have not tried yet: two facts and two questions come in the hall, true and with no spoiler, and the film starts after them
 - [ ] (must) Start the same Premiere again: other facts and questions come, and nothing is asked of ChatGPT
 - [ ] (must) Play (not Premiere) on another film: no pre-show, and "What Nuvio used" on ChatGPT's page does not go up
+- [ ] Start a Premiere of Liar Liar again: it has its own facts and questions, not Wikipedia's (Dec 28 repair)
 - [ ] On a question with Reveal answer: Left and Right move, OK shows the answer in its place, and Start film goes to the film
 - [ ] Touch nothing through a whole Premiere: the trivia goes on by itself and the film starts once
 - [ ] Every word of the trivia can be read from the sofa, in the hall and with the hall off; the clock is there only with the hall off

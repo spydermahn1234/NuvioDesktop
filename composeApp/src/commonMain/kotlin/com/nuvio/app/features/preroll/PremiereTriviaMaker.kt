@@ -169,11 +169,13 @@ internal class PremiereTriviaMaker(
             return Result.failure(failure)
         }
         note(null)
-        val pack = parsePremiereTrivia(raw, source.year)
+        val reading = readPremiereTrivia(raw, source.year)
+        val pack = reading.pack
         say(
             "an answer after ${nowMs() - started} ms: ${pack.slides.size} facts, ${pack.questions.size} questions, " +
                 "${single.tokens?.let { "$it tokens" } ?: "tokens not said"}; ${counts.sent} asked and ${counts.fromCache} from this PC since the start",
         )
+        reading.left().takeIf { it.isNotEmpty() }?.let(::say)
         if (pack.isEmpty) return Result.failure(DiscoverAiException(DiscoverAiError.Unreadable))
         val whole = pack.withFallbackTheme(source.genres)
         // The profile may have changed meanwhile, and the pack is still its own; after a sign-out nothing is kept.
