@@ -37,7 +37,7 @@ internal interface MatchdaySource {
     /** Whether it can say anything about [match] at all. */
     fun knows(match: LiveMatch): Boolean
     suspend fun report(match: LiveMatch): MatchdayReport?
-    suspend fun calendar(match: LiveMatch, teamId: String): MatchdayCalendar?
+    suspend fun calendar(teamId: String): MatchdayCalendar?
     /** Nothing is asked before this moment: the source has said no. */
     fun restUntil(): Long = 0L
 }
@@ -57,7 +57,7 @@ internal object MatchdayEspn : MatchdaySource {
         withContext(Dispatchers.Default) { MatchdayParsers.report(text, match.id, System.currentTimeMillis()) }
     }
 
-    override suspend fun calendar(match: LiveMatch, teamId: String): MatchdayCalendar? {
+    override suspend fun calendar(teamId: String): MatchdayCalendar? {
         if (!teamId.all(Char::isDigit)) return null
         val past = get("$SITE/teams/$teamId/schedule") ?: return null
         val next = get("$SITE/teams/$teamId/schedule?fixture=true") ?: return null
@@ -100,6 +100,7 @@ internal object MatchdayParsers {
             stats = stats(root, m.home.id, m.away.id),
             table = table(root, m.home.id, m.away.id),
             shootout = pens("home")?.let { h -> pens("away")?.let { a -> h to a } },
+            match = m,
         )
     }
 
@@ -204,13 +205,16 @@ internal class MatchdayLoader(private val scope: CoroutineScope, private val sou
     }
 
     fun wantCalendar(m: LiveMatch) {
-        if (!source.knows(m)) return
-        val team = MatchdayRules.ourTeam(m).id
+        if (source.knows(m)) wantDates(MatchdayRules.ourTeam(m).id)
+    }
+
+    /** The team's own schedule, whichever match it is asked for. Once in three hours at the most. */
+    fun wantDates(team: String) {
         synchronized(lock) {
             if (dates?.isActive == true || (_calendar.value?.let { it.first == team && nowMs() - it.second.at < CALENDAR_MS } == true)) return
             if (nowMs() < maxOf(againAt[DATES] ?: 0L, source.restUntil())) return
             dates = scope.launch {
-                val answer = source.calendar(m, team)
+                val answer = source.calendar(team)
                 synchronized(lock) {
                     val n = if (answer == null) (misses[DATES] ?: 0) + 1 else 0
                     misses[DATES] = n

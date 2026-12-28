@@ -273,6 +273,14 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - An eleven is circles with numbers on thin pitch lines, attacking upwards, and the same names stand in the list at the left. The keeper is a ring. A statistic is one line cut where one side ends: accent, a gap, and light at 0.4, so that it is right with a white accent.
 - Whose facts these are stands at the bottom right, small, with the time. A late score has its time in place of the minute.
 
+### The Morning After
+
+- A magazine on the look: one picture evenly darkened, light words in a column of 1010, facts with slashes, the clock top right and the issue beside it. No gradient, although its design studies have one.
+- **Its large words are Playfair Display, and nothing else in Nuvio is**: 110 to 150, a minute 270. All other words are Inter, also in it.
+- A locked page is empty seats, the fixture and the words to choose from. No picture in the magazine shows a person or an outcome.
+- Reading: Left and Right turn the page, Up is Contents, OK is More, Down goes into a list where there is one. The words at the foot say so and are never heavy then. Where something is chosen (locked, More) they are.
+- What stands at the bottom right is the page and whose facts these are, with the time.
+
 ### Read the Room
 
 - The page is where you are, one large thing (124 to 150 on one line, or two smaller ones), light words (40) in a column of 1010, rows from 60, and a line of words at the foot.

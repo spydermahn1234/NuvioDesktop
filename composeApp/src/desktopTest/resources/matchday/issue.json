@@ -1,0 +1,314 @@
+{
+  "fictional": true,
+  "source": "Demo Sport",
+  "zone": "Europe/London",
+  "id": "demo-28",
+  "competition": "League",
+  "venue": "Old Trafford",
+  "home": "Manchester United",
+  "away": "Northbridge Rovers",
+  "kickoff": "2026-12-28T20:00:00Z",
+  "coverage": [
+    [
+      "Arena One",
+      "19:30",
+      "Showing"
+    ],
+    [
+      "Sport Extra",
+      "19:45",
+      "Maybe"
+    ]
+  ],
+  "events": [
+    [
+      "g1",
+      18,
+      "Goal",
+      "home",
+      "Marsh"
+    ],
+    [
+      "c1",
+      26,
+      "YellowCard",
+      "away",
+      "Vale"
+    ],
+    [
+      "g2",
+      43,
+      "Goal",
+      "away",
+      "Vale"
+    ],
+    [
+      "g3",
+      82,
+      "Goal",
+      "home",
+      "Aaron Cole"
+    ]
+  ],
+  "snapshots": [
+    [
+      "19:15",
+      "Before",
+      null,
+      null,
+      []
+    ],
+    [
+      "20:32",
+      "Live",
+      "32′",
+      [
+        1,
+        0
+      ],
+      [
+        "g1",
+        "c1"
+      ]
+    ],
+    [
+      "20:48",
+      "HalfTime",
+      "HT",
+      [
+        1,
+        1
+      ],
+      [
+        "g1",
+        "c1",
+        "g2"
+      ]
+    ],
+    [
+      "21:10",
+      "Live",
+      "52′",
+      [
+        1,
+        1
+      ],
+      [
+        "g1",
+        "c1",
+        "g2"
+      ]
+    ],
+    [
+      "21:54",
+      "Finished",
+      "FT",
+      [
+        2,
+        1
+      ],
+      [
+        "g1",
+        "c1",
+        "g2",
+        "g3"
+      ]
+    ]
+  ],
+  "optional": {
+    "formNewestFirst": [
+      [
+        "Eastford",
+        "home",
+        2,
+        0
+      ],
+      [
+        "Kingsport",
+        "away",
+        1,
+        1
+      ],
+      [
+        "Westmere",
+        "home",
+        3,
+        1
+      ]
+    ],
+    "confirmedHome": {
+      "formation": "4-2-3-1",
+      "players": {
+        "1": "Shaw",
+        "3": "Reid",
+        "5": "Moss",
+        "4": "Bell",
+        "2": "Lane",
+        "6": "Ellis",
+        "8": "Dunn",
+        "11": "Hart",
+        "10": "Shawcross",
+        "7": "Aaron Cole",
+        "9": "Marsh"
+      }
+    },
+    "confirmedAway": {
+      "formation": "4-3-3",
+      "players": {
+        "1": "Poole",
+        "3": "Vale",
+        "4": "Lewis",
+        "5": "Coleman",
+        "2": "Jones",
+        "8": "Penn",
+        "6": "Wood",
+        "10": "Lyons",
+        "11": "Barlow",
+        "9": "Rich",
+        "7": "Loft"
+      }
+    },
+    "scouting": "Cole starts on the right. Vale is a left-back who often moves forward.",
+    "halfTime": {
+      "possession": [
+        57,
+        43
+      ],
+      "shots": [
+        8,
+        4
+      ],
+      "onTarget": [
+        3,
+        2
+      ],
+      "corners": [
+        5,
+        1
+      ]
+    },
+    "ratingsOutOfTen": {
+      "Aaron Cole": 8.4,
+      "Marsh": 7.8,
+      "Dunn": 7.5
+    },
+    "tableBefore": [
+      [
+        3,
+        "Eastford",
+        37
+      ],
+      [
+        4,
+        "Kingsport",
+        34
+      ],
+      [
+        5,
+        "Manchester United",
+        32
+      ]
+    ],
+    "tableAfter": [
+      [
+        3,
+        "Eastford",
+        37
+      ],
+      [
+        4,
+        "Manchester United",
+        35
+      ],
+      [
+        5,
+        "Kingsport",
+        34
+      ]
+    ],
+    "next": [
+      "2027-01-02T15:00:00Z",
+      "Southbank",
+      "away",
+      "Riverside Ground"
+    ],
+    "fullTime": {
+      "possession": [
+        54,
+        46
+      ],
+      "shots": [
+        15,
+        10
+      ],
+      "onTarget": [
+        6,
+        4
+      ],
+      "xG": [
+        1.8,
+        1.1
+      ]
+    },
+    "interview": {
+      "source": "Demo Sport",
+      "speaker": "United manager",
+      "observedAt": "2026-12-28T22:20Z",
+      "paraphrase": "The manager praised Cole’s patience and said he was asked to stay wide after half-time."
+    },
+    "supporters": {
+      "source": "Fictional post-match panel",
+      "window": "2026-12-28 22:00–23:00 GMT",
+      "count": 6,
+      "themes": {
+        "praised width": 3,
+        "wanted change": 2,
+        "equaliser": 1
+      }
+    }
+  },
+  "archive": [
+    [
+      "demo-07",
+      "2026-12-07",
+      "Westmere",
+      "home",
+      3,
+      1
+    ],
+    [
+      "demo-14",
+      "2026-12-14",
+      "Kingsport",
+      "away",
+      1,
+      1
+    ],
+    [
+      "demo-21",
+      "2026-12-21",
+      "Eastford",
+      "home",
+      2,
+      0
+    ],
+    [
+      "demo-28",
+      "2026-12-28",
+      "Northbridge Rovers",
+      "home",
+      2,
+      1
+    ]
+  ],
+  "issue": {
+    "number": 4,
+    "season": "2026–27",
+    "asOf": "2026-12-29T08:00:00Z",
+    "unlockedInitially": [
+      "demo-07",
+      "demo-14",
+      "demo-21"
+    ]
+  }
+}

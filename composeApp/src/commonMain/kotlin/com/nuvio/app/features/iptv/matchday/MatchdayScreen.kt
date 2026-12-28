@@ -70,6 +70,8 @@ internal class MatchdayDo(
     val week: () -> Unit,
     val analyse: () -> Unit,
     val leave: () -> Unit,
+    /** fork:morning-after - its issue in the magazine; null while there is none. */
+    val morning: (() -> Unit)? = null,
 )
 
 /** A page and what is drawn beside its words. */
@@ -185,7 +187,7 @@ internal fun MatchdayScreen(desk: MatchdayDesk, here: MatchdayHere, act: Matchda
             over = listOfNotNull("Full time", r?.venue), big = MatchdayRules.resultHeadline(m, r),
             facts = listOfNotNull(MatchdayRules.score(m)?.let { "${MatchdayRules.said(m, true)} $it ${MatchdayRules.said(m, false)}" }), text = MatchdayRules.resultText(m, r),
             lines = MatchdayRules.goalLines(m),
-            words = words(ratingsWord ?: eventsWord, tableWord, nextWord, statsWord, eventsWord, analysis, programme),
+            words = words(ratingsWord ?: eventsWord, tableWord, nextWord, statsWord, eventsWord, act.morning?.let { RoomWord("morning", "The Morning After", it) }, analysis, programme),
         ),
         MatchdayArt.Player,
     )

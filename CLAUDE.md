@@ -191,6 +191,21 @@ check by the first words, so change both together. A development tool, like the 
 - `composeResources/files/matchday/` are the three pictures of the design handoff with the words taken off. No person or real club picture is fetched.
 - Tests: `MatchdayRulesTest`, `MatchdayParsersTest` (ESPN's own answers, cut down), `MatchdayNotesTest` (counts requests), `MatchdayScreenTest` (all pages, with keys; its `matchday_*.png`), `MatchdayHostTest` (a real list and guide). `match.json` is the brief's invented evening, for tests only.
 
+## The Morning After (Nick, Dec 28 2026)
+
+`fork:morning-after`, all in `features/iptv/matchday/morning/`: a magazine about each finished Manchester United match, built on Matchday, off until `IptvSettings.morningAfter` is switched on. Fork-only, in development.
+- `MorningModels` (the records on the disk), `MorningRules` (what becomes an issue, what replaces what, the chapters, the season: pure, times are epoch ms), `MorningPages` (every sentence, from the record alone), `MorningStore` (issues once for all profiles, what each opened apart;
+  the store `nuvio_morning_after`), `MorningNotes` (the one request), `MorningDesk` (where the reader is, in memory), `MorningScreen` (which page, every key), `MorningShell` (draws it), `MorningWiring` (`Morning`, `MorningLinks`, `MorningHost`). Hooks: `Morning.start()` in `Main.kt`, `FanartWord.Morning`
+  in `FanartRules.kt`, `FanartMenuArt.kt` and `FanartHome.kt`, `HomeScreen.kt` (it lies in Home's place), `MatchdayDo.morning` and `MatchdayHost`, `MatchdayReport.match`, `wantDates`, `matchdayPicture`, `ProfileRepository.kt` (changed and removed).
+- **It polls nothing.** An issue is made from what the live scores or the Sport pages have in memory. The team's schedule and one match report are asked for only while the magazine is open, through Matchday's own loader, and a report only once the issue is open.
+- **`MorningScreen` decides in one place whether an issue may be shown** (`open`); all else gets a `MorningSafe`. The desk may ask for any page: a locked one is drawn as the guard. Never hand the record itself to a new page before that line. The archive's lines stay safe for open issues too.
+- A number is given once and never changes. A newer answer replaces the older one, removals too; a changed score takes the report, the table and the verdict by ChatGPT with it. An older answer does nothing. The team's schedule only adds matches and corrects none.
+- The table and the next match are kept only when they were asked for within 36 hours of the match: later ones would be today's.
+- ESPN has no ratings, interviews, supporters or scouting, and does not call an eleven confirmed. Those chapters are written and tested, and no source fills them today. `MorningQuote` needs its evidence.
+- The season's chapter is the league matches this profile opened without a hole; one that is hidden again takes the sums away.
+- `composeResources/files/morning/` are two pictures of the design handoff with the words taken off. The handoff's pictures with players and supporters are left out on purpose.
+- Tests: `MorningRulesTest`, `MorningStoreTest`, `MorningNotesTest` (counts requests), `MorningScreenTest` (all pages, with keys and what a screen reader gets; its `morning_*.png`). `issue.json` is the handoff's invented match, for tests only.
+
 ## DEV ONLY: Nuvio Remote's Checks tab is not for end users
 
 The Checks tab, called Forge since Nov 28 (commit 58ba30ff, Nov 16 2026: `remote-android/**/Checks.kt`, `ChecksStore.kt`, `ChecksScreen.kt`,

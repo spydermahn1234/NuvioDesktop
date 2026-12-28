@@ -567,6 +567,7 @@ private fun settingsSearchEntries(
         PlaybackSearchRow("iptv-weed", resolve(Res.string.iptv_settings_weed), withoutCounts(resolve(Res.string.iptv_settings_weed_description)), resolve(Res.string.iptv_settings_section_general)),
         // fork:live-tv-evening
         PlaybackSearchRow("iptv-matchday", "Matchday", "The programme, the match and the report of a Manchester United match", resolve(Res.string.iptv_settings_section_general)),
+        PlaybackSearchRow("iptv-morning-after", "The Morning After", "A magazine about each finished Manchester United match, with the result hidden first", resolve(Res.string.iptv_settings_section_general)),
         PlaybackSearchRow("iptv-smart-guide", "Intelligent guide", "For you, the week ahead and an evening of your own in Pick for me", resolve(Res.string.iptv_settings_section_general)),
         PlaybackSearchRow("iptv-evening", resolve(Res.string.iptv_settings_evening), resolve(Res.string.iptv_settings_evening_description), resolve(Res.string.iptv_settings_section_general)),
         // fork:live-tv-subtitles

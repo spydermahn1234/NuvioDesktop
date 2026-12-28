@@ -1173,6 +1173,8 @@ fun main(args: Array<String>) {
                 com.nuvio.app.features.tonight.ByteDesktop.start() // fork:byte - idle until paired
                 // fork:live-scores - polls only while Settings > Live TV > Live scores is on.
                 com.nuvio.app.features.livescores.LiveScoreEngine.start()
+                // fork:morning-after - keeps the final score of a match that others have; it asks nobody, and does nothing while its switch is off.
+                com.nuvio.app.features.iptv.matchday.morning.Morning.start()
                 // fork:beat-lights - flashes a WiZ bulb on the music's kicks; idle unless Settings > Lights out > Beat lights is on.
                 com.nuvio.app.features.music.beatlights.BeatLightsEngine.start()
                 // fork:watch-along - the film companion's settings and its cards on the player's HUD.

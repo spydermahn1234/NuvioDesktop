@@ -352,3 +352,9 @@ since 2026-12-28 16:00
 saw \(Prove\) saw matchday.remind one
 only used
 says a reminder was asked for there; that its card came and no channel changed, only you can say
+
+check The morning after a match that Nuvio followed
+since 2026-12-28 18:00
+saw \(Prove\) saw morning.issue kept
+only used
+says an issue was made of a match that ended; that it is there and names the right scorers, only you can say

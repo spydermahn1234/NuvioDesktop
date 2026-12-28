@@ -19,7 +19,8 @@ internal object MatchdayRules {
     // ---- Whose match it is. ----
 
     /** Manchester United's senior men, by each feed's own id. A feed that is not here has no Matchday. */
-    private val ids = mapOf(LiveFeed.Espn to "360", LiveFeed.ApiFootball to "33")
+    const val ESPN_TEAM = "360"
+    private val ids = mapOf(LiveFeed.Espn to ESPN_TEAM, LiveFeed.ApiFootball to "33")
     private val name = teamNameKey("Manchester United")
     private val women = Regex("""\b(?:women|women's|womens|wsl)\b""", RegexOption.IGNORE_CASE)
 

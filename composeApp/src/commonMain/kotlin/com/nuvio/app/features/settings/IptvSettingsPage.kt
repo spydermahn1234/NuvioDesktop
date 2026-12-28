@@ -294,11 +294,21 @@ internal fun LazyListScope.iptvSettingsContent(
                     modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-matchday")),
                     onCheckedChange = IptvRepository::setMatchday,
                 )
-                if (settings.matchday) {
+                // fork:morning-after
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "The Morning After (in development)",
+                    description = "Puts “The Morning After” on the Home line: an issue about each finished Manchester United match. The result is hidden until you reveal it, for your profile only. Off takes the word away and leaves Sport and Matchday as they were.",
+                    checked = settings.morningAfter,
+                    isTablet = isTablet,
+                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-morning-after")),
+                    onCheckedChange = IptvRepository::setMorningAfter,
+                )
+                if (settings.matchday || settings.morningAfter) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = "Matchday analysis",
-                        description = "Adds “Analysis” before and after a match. Each press sends the public facts on those pages to OpenAI once, on your own ChatGPT plan, and nothing about you or your channels.",
+                        description = "Adds “Analysis” before and after a match, and “Editorial verdict” in The Morning After. Each press sends the public facts on those pages to OpenAI once, on your own ChatGPT plan, and nothing about you or your channels.",
                         checked = settings.matchdayNotes,
                         isTablet = isTablet,
                         onCheckedChange = IptvRepository::setMatchdayNotes,

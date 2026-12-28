@@ -134,6 +134,10 @@ import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.navbar.NavBarEntry
 import com.nuvio.app.features.navbar.NavBarNavigation
 import com.nuvio.app.features.navbar.rememberNavBarEntries
+import com.nuvio.app.features.iptv.IptvRepository
+import com.nuvio.app.features.iptv.matchday.morning.Morning
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.nuvio.app.features.panelring.PanelRingController
 import com.nuvio.app.features.panelring.PanelRingSlot
 import com.nuvio.app.features.remote.RemoteShelfHome
@@ -292,7 +296,9 @@ internal fun FanartHome(
     }
 
     // ---- Where we are. ----
-    val words = setting.words ?: FanartRules.words(rememberNavBarEntries())
+    // fork:morning-after - its word is there while its switch is on.
+    val morning = remember { IptvRepository.ensureLoaded(); IptvRepository.settings.map { it.morningAfter }.distinctUntilChanged() }.collectAsStateWithLifecycle(IptvRepository.settings.value.morningAfter).value
+    val words = setting.words ?: FanartRules.words(rememberNavBarEntries(), morning)
     val single = setting.page
     var place by remember { mutableStateOf(if (single != null) FanartPlace.Browse else memory.place) }
     var word by remember { mutableStateOf(memory.word) }
@@ -1324,5 +1330,6 @@ internal fun openFanartWord(word: FanartWord) {
     when {
         entry != null -> NavBarNavigation.request(entry)
         word == FanartWord.Settings -> PanelRingController.go(PanelRingSlot.Settings)
+        word == FanartWord.Morning -> Morning.openFront()
     }
 }

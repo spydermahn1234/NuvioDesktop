@@ -40,7 +40,7 @@ internal object FanartMenuRules {
     const val MOST = 8
 
     /** The words whose part of the app has pictures of its own. No film or series ever stands in for them. */
-    val OWN = setOf(FanartWord.Music, FanartWord.YouTube, FanartWord.LiveTv)
+    val OWN = setOf(FanartWord.Music, FanartWord.YouTube, FanartWord.LiveTv, FanartWord.Morning)
 
     /** The films and series behind [word], of [pool]. What to watch and Discover are for what was not started yet. */
     fun cards(word: FanartWord, pool: Map<FanartKind, List<ShelfCard>>): List<ShelfCard> {
@@ -96,6 +96,8 @@ internal object FanartMenuArt {
         FanartWord.Music -> music
         FanartWord.YouTube -> youTube
         FanartWord.LiveTv -> liveTv
+        // No picture at all: one would have to be of a match.
+        FanartWord.Morning -> emptyList()
         else -> null
     }
 

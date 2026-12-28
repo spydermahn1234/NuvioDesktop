@@ -1205,6 +1205,13 @@ fun HomeScreen(
                 evening = shelfEveningOn,
             )
         }
+        // fork:morning-after - the magazine lies in Home's place while it is open; Home remembers its own word.
+        val morningAfter by com.nuvio.app.features.iptv.IptvRepository.settings.collectAsStateWithLifecycle()
+        val morningDesk = com.nuvio.app.features.iptv.matchday.morning.Morning.desk
+        if (morningAfter.morningAfter && morningDesk.from == com.nuvio.app.features.iptv.matchday.morning.MorningFrom.Home) {
+            com.nuvio.app.features.iptv.matchday.morning.MorningHost(com.nuvio.app.features.iptv.matchday.morning.MorningFrom.Home, onLeave = { morningDesk.close() }, modifier = modifier)
+            return
+        }
         // fork:fanart-look - the new look's home in place of the shelf home (Nick, Dec 22): same rows, same actions.
         com.nuvio.app.features.home.fanart.FanartHome(
             model = shelfModel,

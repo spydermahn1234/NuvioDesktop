@@ -325,6 +325,7 @@ object ProfileRepository {
         com.nuvio.app.features.tonight.room.Room.onProfileChanged() // fork:read-the-room
         com.nuvio.app.features.iptv.smart.SmartGuide.onProfileChanged() // fork:smart-guide
         com.nuvio.app.features.iptv.matchday.Matchday.onProfileChanged() // fork:matchday
+        com.nuvio.app.features.iptv.matchday.morning.Morning.onProfileChanged() // fork:morning-after
         com.nuvio.app.features.home.shelves.ShelfPresentationRepository.reload() // fork:shelf-home
         com.nuvio.app.features.underground.UndergroundMemory.reload() // fork:underground
         com.nuvio.app.features.home.shelves.ShelfMixRepository.reload() // fork:shelf-home
@@ -464,6 +465,7 @@ object ProfileRepository {
             val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
             ProfilePinCacheStorage.removePayload(profileIndex)
             com.nuvio.app.features.servers.ServerRepository.removeProfile(profileIndex)
+            com.nuvio.app.features.iptv.matchday.morning.Morning.onProfileRemoved(profileIndex) // fork:morning-after
             _state.value = _state.value.copy(
                 profiles = remaining,
                 activeProfile = if (_state.value.activeProfile?.profileIndex == profileIndex) remaining.firstOrNull() else _state.value.activeProfile,
@@ -478,6 +480,7 @@ object ProfileRepository {
             val params = buildJsonObject { put("p_profile_id", profileIndex) }
             SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
             com.nuvio.app.features.servers.ServerRepository.removeProfile(profileIndex)
+            com.nuvio.app.features.iptv.matchday.morning.Morning.onProfileRemoved(profileIndex) // fork:morning-after
             pullProfiles()
         }.onFailure { e ->
             log.e(e) { "Failed to delete profile $profileIndex" }

@@ -7,6 +7,8 @@ import com.nuvio.app.features.iptv.matchday.Matchday
 import com.nuvio.app.features.iptv.matchday.MatchdayHost
 import com.nuvio.app.features.iptv.matchday.MatchdayLinks
 import com.nuvio.app.features.iptv.matchday.MatchdayRules
+import com.nuvio.app.features.iptv.matchday.morning.Morning
+import com.nuvio.app.features.iptv.matchday.morning.MorningFrom
 import com.nuvio.app.features.home.fanart.FanartRules
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -271,6 +273,8 @@ internal fun FanartPickScreen(
     }
     fun openMatchday(item: IptvWallItem.Match) {
         close()
+        // fork:morning-after - what was left open over another match does not come up over this one.
+        if (Morning.desk.from == MorningFrom.Matchday) Morning.desk.close()
         Matchday.desk.show(item)
         MatchdayLinks.known(item.match)?.let(Matchday.desk::see)
         Prove.saw("matchday.open", item.match.phase.name)

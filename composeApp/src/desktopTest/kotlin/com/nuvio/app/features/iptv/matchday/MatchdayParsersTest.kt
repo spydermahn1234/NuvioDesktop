@@ -53,7 +53,7 @@ class MatchdayParsersTest {
         val asked = AtomicInteger()
         override fun knows(match: LiveMatch) = true
         override suspend fun report(match: LiveMatch): MatchdayReport? { asked.incrementAndGet(); return answer(match) }
-        override suspend fun calendar(match: LiveMatch, teamId: String) = Demo.calendar
+        override suspend fun calendar(teamId: String) = Demo.calendar
     }
 
     /** Time that is set by hand: a wait is over when [to] has passed it. */

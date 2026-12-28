@@ -11,5 +11,9 @@ The fan-art look (DESIGN.md) uses:
 
 - inter_extralight.ttf, inter_light.ttf, inter_semibold.ttf, inter_black.ttf  Inter, SIL Open Font License 1.1 (Inter-OFL.txt)
 
-Its design follows the Kodi skin Copacetic by realcopacetic (github.com/realcopacetic/skin.copacetic), whose designs are
+The Morning After (its large words only) uses:
+
+- playfair_extrabold.ttf  Playfair Display at weight 800, Latin letters only, SIL Open Font License 1.1 (PlayfairDisplay-OFL.txt)
+
+The fan-art look's design follows the Kodi skin Copacetic by realcopacetic (github.com/realcopacetic/skin.copacetic), whose designs are
 CC BY-NC-SA 4.0. None of the skin's code or image files are included.

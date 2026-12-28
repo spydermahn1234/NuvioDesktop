@@ -88,13 +88,16 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 internal enum class MatchdayArt(private val file: String, val level: Float) {
     Stadium("stadium", 0.013f), Player("player", 0.017f), Duel("duel", 0.087f);
 
-    suspend fun load(): ImageBitmap? = try {
-        withContext(Dispatchers.Default) { Res.readBytes("files/matchday/$file.jpg").decodeToImageBitmap() }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (error: Throwable) {
-        null
-    }
+    suspend fun load(): ImageBitmap? = matchdayPicture("matchday/$file")
+}
+
+/** One of the app's own pictures, by its name under files/. Also The Morning After's. */
+internal suspend fun matchdayPicture(name: String): ImageBitmap? = try {
+    withContext(Dispatchers.Default) { Res.readBytes("files/$name.jpg").decodeToImageBitmap() }
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: Throwable) {
+    null
 }
 
 /** How far down the first line of a page with rows stands. */
@@ -165,8 +168,8 @@ internal fun MatchdayShell(
                     val seen = ((height.value.toInt() - 262 - ROWS_TOP) / 88).coerceIn(2, 9)
                     RoomRows(page.rows, row, if (still) jump else glide, lit = !foot, titles = false, seen = seen, resetKey = place, still = still, onRow = onRow, onHold = onRow, modifier = Modifier.offset(y = ROWS_TOP.dp))
                 }
-                shown.pitch?.let { Pitch(it, Modifier.offset(1230.dp, 190.dp).size(590.dp, 650.dp)) }
-                if (shown.pitch == null && shown.stats.isNotEmpty()) Stats(shown.stats, shown.statSides, Modifier.offset(1160.dp, 280.dp).width(640.dp))
+                shown.pitch?.let { MatchdayPitch(it, Modifier.offset(1230.dp, 190.dp).size(590.dp, 650.dp)) }
+                if (shown.pitch == null && shown.stats.isNotEmpty()) MatchdayStats(shown.stats, shown.statSides, Modifier.offset(1160.dp, 280.dp).width(640.dp))
 
                 if (help.isNotEmpty()) FanartText(help, 34, FontWeight.Light, FanartInk.Light, Modifier.offset(CURATOR_X.dp, height - 246.dp).width(1_700.dp), shadow = true, maxLines = 2, lineHeight = 1.2f)
                 CuratorWords(page.words.map { it.label }, word, foot, onWord, Modifier.offset(CURATOR_X.dp, height - 142.dp))
@@ -184,7 +187,7 @@ internal fun MatchdayShell(
 
 /** The eleven from above, attacking upwards. The names are in the list at the left. */
 @Composable
-private fun Pitch(lines: List<List<MatchdayPlayer>>, modifier: Modifier) {
+internal fun MatchdayPitch(lines: List<List<MatchdayPlayer>>, modifier: Modifier) {
     Box(modifier) {
         val ink = FanartInk.Light.copy(alpha = 0.55f)
         Canvas(Modifier.fillMaxSize()) {
@@ -212,7 +215,7 @@ private fun Pitch(lines: List<List<MatchdayPlayer>>, modifier: Modifier) {
 
 /** The two sides of each number, and a line cut where one ends. */
 @Composable
-private fun Stats(stats: List<MatchdayStat>, sides: Pair<String, String>?, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(38.dp)) {
+internal fun MatchdayStats(stats: List<MatchdayStat>, sides: Pair<String, String>?, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(38.dp)) {
     sides?.let { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { FanartText(it.first, 36, FontWeight.SemiBold, FanartInk.Light, shadow = true); FanartText(it.second, 36, FontWeight.SemiBold, FanartInk.Light, shadow = true) } }
     stats.forEach { s ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

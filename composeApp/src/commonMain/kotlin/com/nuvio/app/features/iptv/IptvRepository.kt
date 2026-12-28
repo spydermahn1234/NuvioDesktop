@@ -142,6 +142,8 @@ data class IptvSettings(
     val matchday: Boolean = false,
     /** fork:matchday - "Analysis" on those pages: a paragraph by ChatGPT, one press for each. Off until it is switched on. */
     val matchdayNotes: Boolean = false,
+    /** fork:morning-after - Settings > Live TV > The Morning After: a word on Home, and the magazine behind it. In development, off until it is switched on. */
+    val morningAfter: Boolean = false,
     /** fork:smart-guide - by playlist id: what was chosen on its Preferences page. */
     val guidePrefs: Map<String, com.nuvio.app.features.iptv.smart.EpgPrefs> = emptyMap(),
     /** fork:smart-guide - by playlist id: the line-up that was saved, and which reminders are its own. */
@@ -492,6 +494,11 @@ object IptvRepository {
     fun setMatchday(enabled: Boolean) {
         ensureLoaded()
         mutate { it.copy(matchday = enabled) }
+    }
+
+    fun setMorningAfter(enabled: Boolean) {
+        ensureLoaded()
+        mutate { it.copy(morningAfter = enabled) }
     }
 
     fun setMatchdayNotes(enabled: Boolean) {

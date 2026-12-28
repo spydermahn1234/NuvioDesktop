@@ -55,6 +55,7 @@ class MatchdayScreenTest {
         var report by mutableStateOf<((LiveMatch) -> MatchdayReport?)?>({ Demo.report(it, now) })
         var next by mutableStateOf(true)
         var gone = false
+        var morning by mutableStateOf<(() -> Unit)?>(null)
         private val turns = Turns()
         private val began = System.nanoTime()
         private val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }.also { it.lifecycle.currentState = Lifecycle.State.RESUMED }
@@ -72,7 +73,7 @@ class MatchdayScreenTest {
                     ),
                     MatchdayDo(
                         watch = { did += "watch ${it.name}"; it in channels }, remind = { did += "remind ${it.name}"; reminded = reminded + it.key; true }, forget = { id -> did += "forget $id"; reminders = reminders.filterNot { it.first == id } },
-                        retry = { did += "retry" }, more = {}, dates = {}, openNext = { did += "open ${it.id}" }, week = { did += "week" }, analyse = { did += "analyse" }, leave = { gone = true },
+                        retry = { did += "retry" }, more = {}, dates = {}, openNext = { did += "open ${it.id}" }, week = { did += "week" }, analyse = { did += "analyse" }, leave = { gone = true }, morning = morning,
                     ),
                 )
             }
@@ -195,6 +196,14 @@ class MatchdayScreenTest {
         assertEquals("All square", phone.heading)
         assertFalse(labels.any { it == "Player ratings" || it == "League table" })
         shot("09_corrected")
+    }
+
+    @Test
+    fun `the magazine is a word of the report, only while there is an issue`() = stage(4) {
+        assertFalse("The Morning After" in labels)
+        morning = { did += "morning" }; run(60)
+        assertTrue("The Morning After" in labels)
+        open("morning"); assertEquals(listOf("morning"), did)
     }
 
     @Test

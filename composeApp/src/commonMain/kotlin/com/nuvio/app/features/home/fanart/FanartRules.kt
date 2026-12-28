@@ -37,6 +37,8 @@ enum class FanartWord(val label: String, val entry: NavBarEntry? = null, val kin
     Underground("The Underground"),
     /** Discover's own as well: the magazine (fork:curator). */
     Curator("The Curator"),
+    /** On the Home line only while its switch is on, before Settings (fork:morning-after). */
+    Morning("The Morning After"),
 }
 
 /** A place on the 1920 x 1080 design, in its units. */
@@ -68,8 +70,9 @@ internal object FanartRules {
     )
 
     /** The Home line: Films, Series and Settings always; the rest while the navigation shows them. */
-    fun words(entries: List<NavBarEntry>): List<FanartWord> =
-        FanartWord.entries.filter { it != FanartWord.MakeYourOwn && it != FanartWord.Underground && it != FanartWord.Curator && (it.entry == null || it.entry in entries) }
+    fun words(entries: List<NavBarEntry>, morning: Boolean = false): List<FanartWord> =
+        FanartWord.entries.filter { it != FanartWord.MakeYourOwn && it != FanartWord.Underground && it != FanartWord.Curator && it != FanartWord.Morning && (it.entry == null || it.entry in entries) }
+            .flatMap { if (morning && it == FanartWord.Settings) listOf(FanartWord.Morning, it) else listOf(it) }
 
     /** Films or series; null when the card says neither (a folder, a live channel), which both lists may show. */
     fun kindOf(card: ShelfCard): FanartKind? = when (card) {

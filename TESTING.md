@@ -97,6 +97,19 @@ Needs the new Nuvio on the PC (build.cmd), and Settings > Pre-show > Watch-along
 - [ ] Pause a film after some notes: the people and the last notes stand at the right as leaning slabs, over nothing else
 - [ ] Settings > Pre-show > Watch-along > Plop off: the notes come without a sound
 
+## The Morning After (Dec 28)
+
+Needs the new Nuvio on the PC. Settings > Live TV > The Morning After (in development): On. Then the word stands on the Home line, before Settings.
+
+- [ ] (must) Home > The Morning After: the page names the match and tells nothing of the result, on the TV and on the phone
+- [ ] (must) Reveal result, read some pages, Back to Home; change the profile: there the same issue is hidden
+- [ ] Verify remote-only navigation at 1080p and 4K, long text and reduced motion
+- [ ] Verify playback is untouched through entry, page changes and exit
+- [ ] Inspect the locked screen and archive after account changes and process restart
+- [ ] Confirm turning off the feature restores existing Sport and Matchday navigation
+- [ ] The morning after a match that Nuvio followed: a new issue is there, with the right scorers
+- [ ] The archive has this season's matches, newest first, and none of the lines tells a result
+
 ## Matchday (Dec 28)
 
 Needs the new Nuvio on the PC. Settings > Live TV > Matchday (in development): On. Then Live TV > Pick for me > Matches, a Manchester United match, hold OK > Matchday. The next one is on 30 December, 19:30.

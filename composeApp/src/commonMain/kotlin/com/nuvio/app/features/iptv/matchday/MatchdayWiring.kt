@@ -30,6 +30,9 @@ import com.nuvio.app.features.iptv.IptvSportFixtureRules
 import com.nuvio.app.features.iptv.IptvSportFixtures
 import com.nuvio.app.features.iptv.IptvSportMatch
 import com.nuvio.app.features.iptv.IptvWallItem
+import com.nuvio.app.features.iptv.matchday.morning.Morning
+import com.nuvio.app.features.iptv.matchday.morning.MorningFrom
+import com.nuvio.app.features.iptv.matchday.morning.MorningHost
 import com.nuvio.app.features.livescores.LiveMatch
 import com.nuvio.app.features.livescores.LiveScoreEngine
 import com.nuvio.app.features.livescores.LiveScoreSettingsRepository
@@ -151,6 +154,13 @@ internal fun MatchdayHost(
     val written = notes?.notes?.collectAsStateWithLifecycle()?.value.orEmpty()
     val facts = remember(m, report, form, writes) { if (writes) MatchdayNotesRules.facts(m, report, form) else emptyList() }
 
+    // fork:morning-after - over the report it was opened from, which is as it was when Back comes to it.
+    if (settings.morningAfter && Morning.desk.from == MorningFrom.Matchday) {
+        MorningHost(MorningFrom.Matchday, onLeave = { Morning.desk.close() }, modifier = modifier)
+        return
+    }
+    val kept by Morning.store.state.collectAsStateWithLifecycle()
+
     MatchdayScreen(
         desk,
         MatchdayHere(
@@ -181,6 +191,7 @@ internal fun MatchdayHost(
             openNext = { n -> IptvSportFixtures.loaded.value.values.firstNotNullOfOrNull { l -> l.matches.firstOrNull { it.id == n.id && MatchdayRules.eligible(it) } }?.let { onOpen(IptvWallItem.Match(it)) } },
             week = { onWeek(MatchdayLinks.day(m, zone)) },
             analyse = { notes?.add(m, facts) }, leave = onLeave,
+            morning = if (settings.morningAfter && kept.issues.any { it.id == m.id && it.feed == m.feed.name }) ({ Morning.openMatch(m) }) else null,
         ),
         modifier,
     )
