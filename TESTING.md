@@ -188,7 +188,7 @@ Needs the new Nuvio on the PC (build.cmd).
 - [ ] (must) Music > Discover > Portishead, then Missy Elliott: OK adds them, and they are in Artists
 - [ ] (must) Music > Find > chappell roan: she is the first result as an artist, and Right or her page adds her to the library
 - [ ] Discover, Right ten times quickly: artists keep coming; when YouTube wants a pause the page says so, and OK still adds the artist a little later
-- [ ] (must) Play five songs from YouTube Music, one after another: each starts within a few seconds and none stops part way
+- [ ] **BROKEN** (must) Play five songs from YouTube Music, one after another: each starts within a few seconds and none stops part way (2026-12-28 11:49): the log says Info: (Prove) saw song never-started from=youtube
 - [x] (must) Start Nuvio twice after the build: "Preparing Nuvio" may show the first time only, and the second start is quicker than before (2026-12-26): proved by the log, after the one preparation, two starts in a row were quicker than the 2.4 seconds of before
 - [ ] Play an add-on album with a song of over five minutes: the visualiser works in the song after it too
 - [ ] (must) After the Kotlin update: Home, Music, YouTube and Live TV open, a film plays, and your library and Continue watching are as before
