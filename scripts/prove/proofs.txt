@@ -358,3 +358,17 @@ since 2026-12-28 18:00
 saw \(Prove\) saw morning.issue kept
 only used
 says an issue was made of a match that ended; that it is there and names the right scorers, only you can say
+
+# ---- Lyrics that follow the music video (Dec 28). ----
+
+check Play "Numb" by Linkin Park, Watch the video
+since 2026-12-28 19:00
+saw \(Prove\) saw video.captions
+only used
+says lyrics were laid on a video by its captions; whether they are with the singer, only you can see
+
+check A video with a longer intro than the song and no captions
+since 2026-12-28 19:00
+saw \(Prove\) saw video.heard
+only used
+says lyrics were laid on a video by listening; whether they are with the singer, only you can see

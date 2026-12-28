@@ -178,21 +178,38 @@ internal fun rememberStageLyrics(state: MusicPlayerState, realVideo: Boolean): S
     // The video is often another cut than the album track the lyrics were timed to: find how far
     // apart they are once the stream's length is known, and shift the lines by it.
     val videoStream = realVideo || state.videoCutPlaying
-    val syncKey = track?.let { lyricSyncKey(it, videoStream, state.videoId) }
-    val legacySyncKey = track?.let { lyricSyncKey(it, videoStream) }?.takeIf { it != syncKey }
+    val streamKey = track?.let { lyricSyncKey(it, videoStream, state.videoId) }
+    val streamLegacyKey = track?.let { lyricSyncKey(it, videoStream) }?.takeIf { it != streamKey }
     val syncStates by MusicLyricSync.states.collectAsStateWithLifecycle()
-    val syncState = syncKey?.let { syncStates[it] } ?: LyricSyncState.Idle
     val streamKnown = state.durationMs > 0L && !state.isLoading
     // LRCLIB often holds a version timed to this very stream (the video's cut): use it when there is one.
     val baseSynced = (baseLyrics as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced
     val streamLyrics = rememberStreamLyrics(track, album, baseSynced, state.loadId, state.durationMs, streamKnown)
-    val streamSynced = streamLyrics.lyrics
+    val recordSynced = streamLyrics.lyrics
+    val wordsHere = MusicLibraryRepository.state.collectAsStateWithLifecycle().value.settings.lyricWordsHere
+    // fork:video-words - a video's lines are laid on it by the words that are sung in it, each part of the song where it is. An
+    // offset that the person set for this video before is their word, and stays.
+    val byHand = remember(syncStates, streamKey, streamLegacyKey) { listOfNotNull(streamKey, streamLegacyKey).any { MusicLyricSync.savedOffsetOf(it) != null } }
+    val videoId = state.videoId.takeIf { videoStream && !byHand }
+    LaunchedEffect(streamKey, videoId, recordSynced, state.loadId, state.durationMs, streamKnown, streamLyrics.resolved, wordsHere) {
+        if (streamKey == null || videoId == null || recordSynced == null || !streamKnown || !streamLyrics.resolved) return@LaunchedEffect
+        VideoLyricSync.ask(streamKey, videoId, recordSynced, state.loadId, state.durationMs, listen = wordsHere)
+    }
+    val videoFound by VideoLyricSync.found.collectAsStateWithLifecycle()
+    val onVideo = videoFound[streamKey]?.takeIf { videoId != null && it.basis == recordSynced }
+    val videoLaid = onVideo?.lyrics
+    // They are at the video's own time: their offset is only what the person adds, and is kept apart.
+    val syncKey = if (videoLaid != null) "$streamKey:placed" else streamKey
+    val legacySyncKey = streamLegacyKey.takeIf { videoLaid == null }
+    val syncState = syncKey?.let { syncStates[it] } ?: LyricSyncState.Idle
+    val streamSynced = videoLaid ?: recordSynced
+    val askingVideo = videoId != null && recordSynced != null && onVideo == null
     val lyrics: LyricsUi = if (baseSynced != null && streamSynced != null) LyricsUi.Ready(streamSynced) else baseLyrics
     val syncLines = streamSynced?.lines
     // The length of the recording the lines were timed to: the lyrics' own when LRCLIB gives it, else the album track's.
     val trackDurationMs = streamSynced?.durationMs?.takeIf { it > 0L } ?: ((track?.durationSeconds ?: 0) * 1_000L)
-    LaunchedEffect(syncKey, syncLines, state.loadId, streamKnown, streamLyrics.resolved) {
-        if (syncKey == null || syncLines == null || !streamKnown || !streamLyrics.resolved) return@LaunchedEffect
+    LaunchedEffect(syncKey, syncLines, state.loadId, streamKnown, streamLyrics.resolved, askingVideo) {
+        if (syncKey == null || syncLines == null || !streamKnown || !streamLyrics.resolved || askingVideo) return@LaunchedEffect
         // A video's non-music intro, for when the analysis cannot hear the vocals (see introFallbackOffsetMs).
         val introEndMs = state.videoId?.takeIf { videoStream }
             ?.let { id -> musicIntroSegment(MusicSponsorBlock.segments(id), state.durationMs)?.endMs }
@@ -205,13 +222,12 @@ internal fun rememberStageLyrics(state: MusicPlayerState, realVideo: Boolean): S
     val syncOffsetMs = syncState.offsetMs()
     // fork:lyric-words - no source timed the words: they are found in the sound itself, once it is known where the lines fall on
     // this stream (not while that is still being worked out, and not when it could not be told).
-    val wordsHere = MusicLibraryRepository.state.collectAsStateWithLifecycle().value.settings.lyricWordsHere
     val wordsFound by LyricWordSync.found.collectAsStateWithLifecycle()
     val placed = streamKnown && streamLyrics.resolved && syncState is LyricSyncState.Offset
     val lyricsSynced = (lyrics as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced
-    LaunchedEffect(wordsHere, syncKey, lyricsSynced, placed, syncOffsetMs, state.loadId) {
+    LaunchedEffect(wordsHere, syncKey, lyricsSynced, placed, syncOffsetMs, state.loadId, onVideo?.working) {
         if (!wordsHere) { LyricWordSync.stop(); return@LaunchedEffect }
-        if (syncKey == null || lyricsSynced == null || !placed) return@LaunchedEffect
+        if (syncKey == null || lyricsSynced == null || !placed || onVideo?.working == true) return@LaunchedEffect
         // The person may still be moving the lyrics.
         delay(LYRIC_WORDS_SETTLE_MS)
         LyricWordSync.ask(syncKey, lyricsSynced, syncOffsetMs, state.loadId, state.durationMs, state.positionMs)
@@ -221,7 +237,7 @@ internal fun rememberStageLyrics(state: MusicPlayerState, realVideo: Boolean): S
         val timed = if (wordsHere && ready is Lyrics.Synced) LyricWordSync.wordsFor(wordsFound, syncKey, ready, syncOffsetMs) else ready
         LyricsUi.Ready(timed.shiftedBy(syncOffsetMs))
     }
-    return StageLyrics(lyrics, shownLyrics, syncKey, syncState, listening = wordsHere && LyricWordSync.isWorking(wordsFound, syncKey))
+    return StageLyrics(lyrics, shownLyrics, syncKey, syncState, listening = wordsHere && (LyricWordSync.isWorking(wordsFound, syncKey) || onVideo?.working == true))
 }
 
 @Composable

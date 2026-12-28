@@ -2,6 +2,7 @@ package com.nuvio.app.features.music
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.voice.WhisperAligner
+import com.nuvio.app.features.voice.WhisperTranscriber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -12,11 +13,22 @@ import kotlinx.coroutines.withContext
  */
 internal class DesktopLyricWordFinder private constructor(
     private val aligner: WhisperAligner,
+    private val model: java.io.File,
     private val durationMs: Long,
     private val stillPlaying: () -> Boolean,
     private val decode: (startMs: Long, lengthMs: Long) -> FloatArray?,
-) : LyricWordFinder {
+) : VideoEar {
     private val pieces = HashMap<Long, FloatArray?>()
+    private var writer: WhisperTranscriber? = null
+
+    /** fork:video-words - what whisper itself hears; its times are rough, [find] puts them right. */
+    override suspend fun listen(fromMs: Long, toMs: Long): List<SungWord>? {
+        val sound = sound(fromMs, toMs) ?: return null
+        return withContext(Dispatchers.IO) {
+            val writer = writer ?: WhisperTranscriber.open(model).onFailure { log.w { "cannot listen: ${it.message}" } }.getOrNull()?.also { writer = it }
+            writer?.words(sound)?.flatMap { word -> VideoLyricRules.tokens(word.text).map { SungWord(fromMs + word.startMs, it, exact = false) } }
+        }
+    }
 
     override suspend fun find(window: LyricWordWindow): List<HeardWord?>? {
         val sound = sound(window.fromMs, window.toMs) ?: return null
@@ -67,7 +79,11 @@ internal class DesktopLyricWordFinder private constructor(
         return got.takeIf { it.isNotEmpty() }
     }
 
-    override fun close() = aligner.close()
+    override fun close() {
+        aligner.close()
+        writer?.close()
+        writer = null
+    }
 
     companion object {
         private val log = Logger.withTag("LyricWords")
@@ -80,7 +96,7 @@ internal class DesktopLyricWordFinder private constructor(
         /** Playback gets this long to settle before another connection opens. */
         private const val START_DELAY_MS = 1_500L
 
-        suspend fun open(durationMs: Long, stillPlaying: () -> Boolean, decode: (Long, Long) -> FloatArray?): LyricWordFinder? {
+        suspend fun open(durationMs: Long, stillPlaying: () -> Boolean, decode: (Long, Long) -> FloatArray?): DesktopLyricWordFinder? {
             val model = WhisperAligner.modelFile() ?: run {
                 log.i { "words not timed here: the Standard speech model is not downloaded (Settings > Voice control)" }
                 return null
@@ -91,7 +107,7 @@ internal class DesktopLyricWordFinder private constructor(
             val aligner = withContext(Dispatchers.IO) { WhisperAligner.open(model) }
                 .onFailure { log.w { "words not timed here: ${it.message}" } }
                 .getOrNull() ?: return null
-            return DesktopLyricWordFinder(aligner, durationMs, stillPlaying, decode)
+            return DesktopLyricWordFinder(aligner, model, durationMs, stillPlaying, decode)
         }
     }
 }

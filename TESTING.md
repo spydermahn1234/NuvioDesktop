@@ -25,6 +25,16 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Lyrics that follow the music video (Dec 28)
+
+Needs the new Nuvio on the PC (build.cmd) and "Time the words on this PC" on.
+
+- [ ] (must) Play "Numb" by Linkin Park, Watch the video: the words are with the singer from the first line to the last
+- [ ] (must) Play "Thriller", Watch the video: no lyrics run during the story, and the words come in with the singing, also after the long middle
+- [ ] A video with a longer intro than the song and no captions: within about a minute the Words row says "timing the words…", then the lines are right
+- [ ] On such a video, Words earlier or later still moves the lines, and the next time the video plays they are where you put them
+- [ ] A song played without its video: the lyrics are as they were before
+
 ## The Underground (Dec 28)
 
 Needs the new Nuvio on the PC (build.cmd) and your TMDB key in Settings > Keys. It is a word in Discover.

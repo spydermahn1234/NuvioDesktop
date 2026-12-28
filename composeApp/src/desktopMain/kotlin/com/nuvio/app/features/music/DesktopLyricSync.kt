@@ -49,6 +49,12 @@ internal object DesktopLyricSync {
             val active = sampler?.takeIf { it.loadId == load } ?: return@finder null
             DesktopLyricWordFinder.open(durationMs, { sampler === active }, active.decode)
         }
+        // fork:video-words - the same sound again, and the captions YouTube has.
+        VideoLyricSync.ear = finder@{ load, durationMs ->
+            val active = sampler?.takeIf { it.loadId == load } ?: return@finder null
+            DesktopLyricWordFinder.open(durationMs, { sampler === active }, active.decode)
+        }
+        VideoLyricSync.captions = { videoId -> com.nuvio.app.features.youtube.youTubeCaptionTexts(videoId) }
     }
 
     fun detach(loadId: Long) {
