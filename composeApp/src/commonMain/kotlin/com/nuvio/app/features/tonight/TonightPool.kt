@@ -91,11 +91,12 @@ object TonightPool {
         if (!force && fresh && (current.withLibrary || !libraryLoaded)) return
         _state.value = current.copy(loading = true)
         runningWithLibrary = libraryLoaded
+        val mine = turn
         job = scope.launch {
             val titles = runCatching {
                 build(
                     publishIntermediate = { partial ->
-                        if (partial.isNotEmpty() && (_state.value.titles.isEmpty() || partial.size > _state.value.titles.size)) {
+                        if (mine == turn && partial.isNotEmpty() && (_state.value.titles.isEmpty() || partial.size > _state.value.titles.size)) {
                             _state.value = _state.value.copy(titles = partial, loading = true)
                         }
                     },
@@ -103,6 +104,7 @@ object TonightPool {
             }
                 .onFailure { log.w { "Tonight: could not gather titles: ${it.message}" } }
                 .getOrDefault(current.titles)
+            if (mine != turn) return@launch
             log.i { "Tonight: pool of ${titles.size} (" + titles.groupingBy { it.kind }.eachCount() + ")" }
             _state.value = TonightPoolState(
                 titles = titles,
@@ -115,7 +117,7 @@ object TonightPool {
             // Its own job, so it never holds back a rebuild either.
             scope.launch {
                 runCatching { finishes(titles) }
-                    .onSuccess { finished -> _state.update { it.copy(finished = finished) } }
+                    .onSuccess { finished -> if (mine == turn) _state.update { it.copy(finished = finished) } }
                     .onFailure { log.w { "Tonight: could not gather what was finished: ${it.message}" } }
             }
         }.also { started ->
@@ -131,6 +133,10 @@ object TonightPool {
     @Volatile
     private var runningWithLibrary = false
 
+    /** Goes up with each change of profile: what was still being gathered for the last one is thrown away. */
+    @Volatile
+    private var turn = 0
+
     @Volatile
     private var rebuildWithLibrary = false
 
@@ -142,6 +148,15 @@ object TonightPool {
     /** Gathers again on the next visit (a source was turned on or off). */
     fun markStale() {
         _state.value = _state.value.copy(loadedAtEpochMs = 0L)
+    }
+
+    /** fork:read-the-room - another profile is in use: what was watched and kept by the last one is not shown to it. */
+    fun onProfileChanged() {
+        turn++
+        rebuildWithLibrary = false
+        job?.cancel()
+        job = null
+        _state.value = TonightPoolState()
     }
 
     /** Drops a title the user said they never want to see (it is already in Not interested). */

@@ -31,6 +31,8 @@ import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
+import com.nuvio.app.features.tonight.room.RoomHost
+import com.nuvio.app.features.tonight.room.rememberRoomDoor
 import androidx.compose.runtime.rememberCoroutineScope
 
 /*
@@ -85,7 +87,8 @@ fun TonightHost(
         }
     }
     // The library usually finishes loading after the app opens: gather again once it has (see TonightPool.refresh).
-    LaunchedEffect(library.isLoaded) { TonightPool.refresh(System.currentTimeMillis(), libraryLoaded = library.isLoaded) }
+    // And again when another profile's titles were thrown away (fork:read-the-room).
+    LaunchedEffect(library.isLoaded, poolState.loadedAtEpochMs == 0L && !poolState.loading) { TonightPool.refresh(System.currentTimeMillis(), libraryLoaded = library.isLoaded) }
 
     val minutesUntilBed = tonightMinutesUntilBed(clock.minuteOfDay, settings.bedMinuteOfDay)
     // With bedtime (nearly) here, the filter would leave nothing; it simply stops filtering.
@@ -196,7 +199,9 @@ fun TonightHost(
     val remoteOwner = remember { Any() }
     val loadingTitles = poolState.loading && poolState.titles.isEmpty()
     var byteOpen by remember { mutableStateOf(false) }
-    val remoteScreen = if (byteOpen) null else when (view) {
+    // fork:read-the-room - a child of this page, with an evening of its own (tonight/room). It is behind its own switch.
+    val room = rememberRoomDoor(clock)
+    val remoteScreen = if (byteOpen || room.open) null else when (view) {
         TonightView.Launcher -> RemoteTonightScreen(
             RemoteTonightScreen.LAUNCHER,
             mode = settings.lastMode.name,
@@ -273,7 +278,9 @@ fun TonightHost(
     val openTitle: (TonightTitle) -> Unit = { openDetails(it.type, it.id) }
     val leave: () -> Unit = { view = TonightView.Launcher }
     FanartTonightFrame(clock, modifier) {
-        if (byteOpen) {
+        if (room.open) {
+            RoomHost(clock, settings, poolState, taste, reshuffleLeft, { TonightSettingsRepository.markReshuffleUsed(clock.night) }, playTitle, openTitle) { room.close() }
+        } else if (byteOpen) {
             ByteNuvioScreen(clock, poolState.titles, playTitle, openTitle, onClose) { byteOpen = false }
         } else when (view) {
             TonightView.Launcher, TonightView.Cards -> FanartTonightHome(
@@ -282,6 +289,7 @@ fun TonightHost(
                 loading = poolState.loading && (poolState.titles.isEmpty() || hand.isEmpty()), reshuffleLeft = reshuffleLeft,
                 modes = Tiles.map { it.mode to it.title }, onOpenMode = { openMode(it) }, onReshuffle = { reshuffle() },
                 onPlay = playTitle, onDetails = openTitle, onClose = onClose, onByte = { byteOpen = true },
+                onRoom = { room.enter() }.takeIf { room.offered },
             )
             TonightView.Questions -> {
                 val sides = remember(current, question) {
@@ -301,7 +309,9 @@ fun TonightHost(
     // An empty hand is dealt again whenever there is something to deal: a hand dealt before the pool arrived, or one
     // that came out empty any other way. Keyed on the view and the pool too, not only on the pool landing: Three Cards
     // showed "Nothing fits tonight yet" with a 246-title pool loaded (user, Nov 23).
-    LaunchedEffect(view, hand.isEmpty(), pool.size, poolState.loadedAtEpochMs) {
+    LaunchedEffect(view, hand.isEmpty(), pool.size, poolState.loadedAtEpochMs, room.open) {
+        // Behind Read the Room nothing is dealt, so nothing is noted down as shown.
+        if (room.open) return@LaunchedEffect
         // It opens on the cards, so it deals as soon as there is a pool.
         val showsHand = view == TonightView.Cards || view == TonightView.Launcher
         if (showsHand && hand.isEmpty() && pool.isNotEmpty()) {

@@ -310,3 +310,21 @@ saw \(Curator\) an issue: Done, one request
 wrong \(Curator\) an issue: (Answer|Disk), 
 only used
 says one request made an issue; whether its titles and words are right, only you can say
+
+check Read the Room > Three picks > Play: the film starts
+since 2026-12-28 13:00
+saw \(Prove\) saw room.play play
+only used
+says Play was pressed there; that the film came, only you can say
+
+check Build my evening > Preview plan > Accept
+since 2026-12-28 13:00
+saw \(Prove\) saw room.plan [2-9] slots
+only used
+says a plan was accepted; whether its times are right, only you can say
+
+check Start the film from the plan, then Back to What to watch
+since 2026-12-28 13:00
+saw \(Prove\) saw room.playing Film
+only used
+says the plan knew that its film was playing; what the page showed, only you can say

@@ -148,6 +148,20 @@ check by the first words, so change both together. A development tool, like the 
 - Nuvio has no age limit of a profile; `CuratorCatalog.allowed` leaves out "Not interested". If such a limit ever comes, it goes there.
 - Tests: `CuratorRulesTest`, `CuratorNavTest`, `CuratorMakerTest` (counts requests), `CuratorRenderTest` (all pages, with keys; `-Dnuvio.test.art=<folder>` gives them pictures).
 
+## Read the Room (Nick, Dec 28 2026)
+
+`fork:read-the-room`, all in `features/tonight/room/`: a child of What to watch, off until it is switched on. Fork-only.
+- `RoomRules` (which titles qualify, scores, two people), `EveningPlanner` (the plan, moving it, the clock; pure, times are epoch ms), `RoomStore` (what is kept, under
+  `room.v1.*` in `TonightStorage`; `RoomInsights`), `RoomNotes` (the one request), `RoomSources`, `Room.kt` (`RoomDesk`: the evening and where the viewer is; `Room`: the one
+  of the app), `RoomScreen` (every page as a `RoomPage`), `RoomParts` (drawing), `RoomWiring` (`RoomHost`, `RoomDoor`). Hooks: `TonightScreen.kt`, `FanartTonight.kt`
+  (`onRoom`), `TonightDeal.kt` (`tonightDraw`, shared with Three Cards), `TonightPool.onProfileChanged`, `ProfileRepository.kt`, `TonightSettingsSection.kt`.
+- **Nothing starts by itself.** `Room.watch` only reads `RemotePlayerHub.film`. A plan is guidance; a slot says "Playing now" only when the player does.
+- **Without the history permission** the picks see `RoomRules.neutral(pool)`: no started, watched, next episode or Continue watching. Do not hand them the raw pool.
+- Moods, reasons, guests and blocked times stay in memory. A page that is `hidden` tells the phone nothing but its name; one that is `bare` has no picture.
+- Not there, and said so on the Privacy page: free/busy times from Spyder's Brain (`RoomContextRules` is the shape one would need; only its test calls it), a second
+  profile in Watching together (its taste cannot be read without opening it, so the other person is a guest), music that a plan could start.
+- Tests: `RoomRulesTest`, `EveningPlannerTest` (the handoff's golden evening), `RoomDeskTest` (counts requests), `RoomRenderTest` (all pages, with keys).
+
 ## DEV ONLY: Nuvio Remote's Checks tab is not for end users
 
 The Checks tab, called Forge since Nov 28 (commit 58ba30ff, Nov 16 2026: `remote-android/**/Checks.kt`, `ChecksStore.kt`, `ChecksScreen.kt`,

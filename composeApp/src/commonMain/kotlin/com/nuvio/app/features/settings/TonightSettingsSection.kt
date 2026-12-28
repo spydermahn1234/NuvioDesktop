@@ -7,10 +7,14 @@ import androidx.compose.runtime.setValue
 import com.nuvio.app.features.discover.DiscoverAiSettingsRepository
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.tonight.TonightClock
 import com.nuvio.app.features.tonight.TonightDiscoverSource
 import com.nuvio.app.features.tonight.TonightPickFromTopRange
 import com.nuvio.app.features.tonight.TonightSettingsRepository
 import com.nuvio.app.features.tonight.clockLabel
+import com.nuvio.app.features.tonight.room.Room
+import com.nuvio.app.features.tonight.room.RoomConsent
+import com.nuvio.app.features.tonight.room.RoomSource
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -108,6 +112,68 @@ internal fun LazyListScope.tonightSettingsContent(isTablet: Boolean) {
                 )
             }
             AiConsentDialog(target = consentPromptFor, onDismiss = { consentPromptFor = null })
+        }
+    }
+    // fork:read-the-room - its switch, and all it may use: also there while it is off.
+    item {
+        remember { Room.store.load() }
+        val room by Room.store.state.collectAsStateWithLifecycle()
+        val night = TonightClock.now().night
+        SettingsSection(title = "Read the Room", isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = "Read the Room",
+                    description = "A word in What to watch: three picks that end in time, just one, or a whole evening planned around when you want to finish. Off, What to watch is as it was.",
+                    checked = room.switch.on, isTablet = isTablet,
+                    onCheckedChange = { on ->
+                        Room.store.switch { it.copy(on = on, last = false, quiet = "") }
+                        if (!on) Room.off()
+                    },
+                )
+                if (room.switch.on && room.switch.quiet == night) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "Leave me alone tonight", description = "You asked Read the Room to stay away for this evening. Turn this off to have it back.",
+                        checked = true, isTablet = isTablet, onCheckedChange = { Room.store.switch { it.copy(quiet = "") } },
+                    )
+                }
+                val allowed = listOf<Triple<RoomSource, Boolean, (RoomConsent, Boolean) -> RoomConsent>>(
+                    Triple(RoomSource.Name, room.consent.name) { c, on -> c.copy(name = on) },
+                    Triple(RoomSource.History, room.consent.history) { c, on -> c.copy(history = on, learn = c.learn && on) },
+                    Triple(RoomSource.Learn, room.consent.learn) { c, on -> c.copy(learn = on) },
+                    Triple(RoomSource.Byte, room.consent.byte) { c, on -> c.copy(byte = on) },
+                    Triple(RoomSource.Notes, room.consent.notes) { c, on -> c.copy(notes = on) },
+                )
+                for ((source, on, change) in allowed) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "Read the Room: ${source.label.replaceFirstChar { if (source == RoomSource.Byte || source == RoomSource.Notes) it else it.lowercaseChar() }}",
+                        description = source.use, checked = on, isTablet = isTablet,
+                        enabled = on || source != RoomSource.Learn || room.consent.history,
+                        onCheckedChange = { next ->
+                            Room.store.consent { change(it, next) }
+                            if (source == RoomSource.Notes && !next) Room.notes.drop()
+                            Room.desk.rulesChanged()
+                        },
+                    )
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                var sure by remember { mutableStateOf(false) }
+                SettingsNavigationRow(
+                    title = if (sure) "Clear Read the Room: sure? Press OK again" else "Clear Read the Room",
+                    description = "Removes its plan, notes, counted evenings and preferences for this profile. Your library and what you watched stay.",
+                    isTablet = isTablet,
+                    onClick = {
+                        if (sure) {
+                            Room.notes.drop()
+                            Room.desk.endPlan()
+                            Room.store.clear()
+                            Room.desk.rulesChanged()
+                        }
+                        sure = !sure
+                    },
+                )
+            }
         }
     }
 }

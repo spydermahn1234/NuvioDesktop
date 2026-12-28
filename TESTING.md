@@ -97,6 +97,24 @@ Needs the new Nuvio on the PC (build.cmd), and Settings > Pre-show > Watch-along
 - [ ] Pause a film after some notes: the people and the last notes stand at the right as leaning slabs, over nothing else
 - [ ] Settings > Pre-show > Watch-along > Plop off: the notes come without a sound
 
+## Read the Room (Dec 28)
+
+Needs the new Nuvio on the PC (build.cmd). Settings > What to watch > Read the Room: On. Then What to watch > Read the Room.
+
+- [ ] (must) Read the Room > Three picks > Play: the film starts, two presses after the first page
+- [ ] (must) Every one of the three ends before the finish time, and Back and in again shows the same three
+- [ ] (must) Build my evening > Preview plan > Accept: the times are right, and nothing starts by itself
+- [ ] (must) Let the film's time go by for ten minutes, then Adjust: the film stays whole, and it says what is left out
+- [ ] Start the film from the plan, then Back to What to watch: the plan says "Playing now" and the minutes that are left
+- [ ] Just one > Something else > Too long: the next one is shorter, and Undo brings the first one back
+- [ ] Hold OK on a pick: its page opens and nothing plays
+- [ ] More > Watching together > Guest mode: two people choose, and Finish forgets it
+- [ ] The phone, on Mood, Watching together and Privacy: it shows no title and no name, and its arrows still work
+- [ ] More > Change mood > Leave me alone: the word is gone from What to watch, and Settings brings it back
+- [ ] Turn Read the Room off in Settings: What to watch is as it was, with its bedtime and its Deal again
+- [ ] Privacy > ChatGPT notes on, then Three picks > More > Add notes > Send once: a line under each title, from one request
+- [ ] The words are good to read from the sofa, also over a bright picture
+
 ## Pop-ups on the Stage (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd) and a free Genius key: genius.com/api-clients, "Client Access Token", into Settings > Keys > Genius.

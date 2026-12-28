@@ -9,6 +9,17 @@ import kotlin.random.Random
  */
 
 /**
+ * One of [open], drawn from the best [topCount] by [score]. A genre that is not on the table yet comes first, so that the three read as
+ * three different evenings. Three Cards and Read the Room (fork:read-the-room) share it.
+ */
+internal fun tonightDraw(open: List<TonightTitle>, usedGenres: Set<String>, random: Random, topCount: Int, score: (TonightTitle) -> Float): TonightTitle? {
+    if (open.isEmpty()) return null
+    val varied = open.filter { t -> t.genres.firstOrNull()?.genreKey()?.let { it !in usedGenres } ?: true }.ifEmpty { open }
+    val top = varied.sortedByDescending(score).take(topCount)
+    return top[random.nextInt(top.size)]
+}
+
+/**
  * Deals up to three cards from [pool], never one of [exclude] (keys of cards already dealt
  * tonight). [seed] makes a deal repeatable: the same seed and pool give the same cards.
  * Each card is drawn at random from the best [pickFrom] of its kind (Settings, 1 to 20; 5 by
@@ -29,16 +40,10 @@ fun tonightDeal(
     val usedGenres = linkedSetOf<String>()
 
     fun TonightTitle.free() = key !in taken
-    fun TonightTitle.freshGenre() = genres.firstOrNull()?.genreKey()?.let { it !in usedGenres } ?: true
     fun rating10(t: TonightTitle) = ((t.rating ?: 6.5) / 10.0).toFloat()
 
     fun pick(list: List<TonightTitle>, score: (TonightTitle) -> Float): TonightTitle? {
-        val open = list.filter { it.free() }
-        if (open.isEmpty()) return null
-        // Prefer a genre not on the table yet, so the three read as three different evenings.
-        val varied = open.filter { it.freshGenre() }.ifEmpty { open }
-        val top = varied.sortedByDescending(score).take(topCount)
-        return top[random.nextInt(top.size)]
+        return tonightDraw(list.filter { it.free() }, usedGenres, random, topCount, score)
     }
 
     fun take(t: TonightTitle?): TonightTitle? = t?.also {

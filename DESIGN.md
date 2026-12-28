@@ -259,6 +259,13 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - What the form says about a request (preparing, too few titles, the plan's limit) stands in the place of its large line; the form itself never moves.
 - Between its pages goes the slash; Up and Down on a pick are Depth. With Music's "less motion" on, pictures only fade.
 
+### Read the Room
+
+- The page is where you are, one large thing (124 to 150 on one line, or two smaller ones), light words (40) in a column of 1010, rows from 60, and a line of words at the foot.
+- On a page of titles the one in focus is open (its name 124, its facts 38, one line 34): Up and Down are the titles, Left and Right the words, OK does the heavy word.
+- On a page of values Left and Right change the value, and Down from the last one goes to the words. What a value does stands once, over the words (34).
+- Pages about people, moods and permissions are flat black, with no title's picture.
+
 ### Search, and a sentence to turn
 
 - A line that is typed into is the heaviest thing on the page (170, 116 or 80 by length) with a pink caret; the letters under

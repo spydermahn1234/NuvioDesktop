@@ -105,6 +105,8 @@ internal fun FanartTonightHome(
     onDetails: (TonightTitle) -> Unit,
     onClose: () -> Unit,
     onByte: (() -> Unit)? = null,
+    /** fork:read-the-room - null while it is off, or was asked to stay away tonight. */
+    onRoom: (() -> Unit)? = null,
 ) {
     val timed = rememberTonightLengths(dealt.map { it.title })
     val hand = dealt.mapIndexed { i, c -> c.copy(title = timed[i]) }
@@ -116,19 +118,13 @@ internal fun FanartTonightHome(
     val focus = rememberScreenFocus(Unit)
     val lit = hand.getOrNull(card)
     // The ways to choose. The cards themselves are Three Cards, so dealing again stands in its place.
-    val ways: List<Pair<TonightMode?, String>> = (if (reshuffleLeft) listOf(null to "Deal again") else emptyList()) + modes.filter { it.first in FanartTonightRules.FOOT_WAYS } + listOfNotNull(onByte?.let { null to "Byte" })
+    val ways: List<Pair<String, () -> Unit>> = listOfNotNull<Pair<String, () -> Unit>>(
+        ("Deal again" to { row = HomeRow.Cards; onReshuffle() }).takeIf { reshuffleLeft },
+        onRoom?.let { "Read the Room" to it },
+    ) + modes.filter { it.first in FanartTonightRules.FOOT_WAYS }.map { (mode, word) -> word to { onOpenMode(mode) } } + listOfNotNull(onByte?.let { "Byte" to it })
     if (way > ways.lastIndex) way = ways.lastIndex
 
-    fun openWay(i: Int) {
-        if (onByte != null && i == ways.lastIndex) return onByte()
-        val (mode, _) = ways.getOrNull(i) ?: return
-        if (mode == null) {
-            row = HomeRow.Cards
-            onReshuffle()
-        } else {
-            onOpenMode(mode)
-        }
-    }
+    fun openWay(i: Int) { ways.getOrNull(i)?.second?.invoke() }
 
     TonightPlainArt(hand.map { it.title })
     TonightArt(lit?.title, FootArea)
@@ -216,7 +212,7 @@ internal fun FanartTonightHome(
         Box(Modifier.offset(y = LocalTonightStage.current.height - FOOT_H.dp).size(1920.dp, FOOT_H.dp).background(FanartInk.Dark))
         val linePlace = rememberFanartPosition(if (row == HomeRow.Ways) way else -10, row == HomeRow.Ways)
         FanartWordLine(
-            ways.map { it.second }, linePlace,
+            ways.map { it.first }, linePlace,
             onWord = { i -> if (row == HomeRow.Ways && i == way) openWay(i) else { way = i; row = HomeRow.Ways } },
             modifier = Modifier.offset(y = LocalTonightStage.current.height - FOOT_H.dp).size(1920.dp, FOOT_H.dp).graphicsLayer { alpha = if (row == HomeRow.Ways) 1f else 0.75f },
             thinSize = 35, heavySize = 60,
