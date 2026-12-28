@@ -32,6 +32,14 @@ internal object FanartDirector {
         Heart, Forever, Rainbow, Spiral,
         /** fork:word-signs - and more that it does where it stands. */
         Wave, Blow, Break, Grow, Echo, Swing, Jump, Blink, Run,
+        /** fork:third-act - what the words say: rain runs down them, ice, the light goes out, an old film, everything stands still, two halves, a countdown. */
+        Wet, Freeze, Night, Old, Stop, Mirror, Count,
+        /** fork:third-act - with whoever is in the picture: round them, out of their mouth, and their own shape. */
+        Orbit, Mouth, Fill,
+        /** fork:third-act - rap: four lines with their rhymes, and one syllable at a time. */
+        Rhyme, Rapid,
+        /** fork:third-act - as large and as heavy as each word is loud. */
+        Force,
         /** fork:the-band - one word at a time, as heavy as the voice is loud, and each instrument beside it. */
         Band,
         /** fork:two-voices - a line two singers fight over: the slash gives the page to the one who sings. */
@@ -52,7 +60,7 @@ internal object FanartDirector {
     private const val WINDOWS_APART_MS = 35_000L
     private const val WEIGHT_EVERY = 4
     private const val WEIGHT_WORDS = 8
-    private const val PORTRAIT_LEAST_MS = 7_000L
+    private const val PORTRAIT_LEAST_MS = 5_000L
     private const val STILL_FLY_MS = 40_000L
 
     /** Between two lines that do what they say there are at least this many others. */
@@ -70,7 +78,7 @@ internal object FanartDirector {
      * [wishes]: what some of the lines (counted from the first sung one) say they do. [bandFrom]: from when the parts of the song are
      * known, null while they are not. [duel] and [loved]: the scenes that are those. [kicks]: how many there are between two moments.
      */
-    fun plan(scenes: List<Scene>, shape: SongShape, wishes: Map<Int, Act> = emptyMap(), bandFrom: Long? = null, duel: Set<Int> = emptySet(), loved: Set<Int> = emptySet(), kicks: (Long, Long) -> Int): Show {
+    fun plan(scenes: List<Scene>, shape: SongShape, wishes: Map<Int, Act> = emptyMap(), bandFrom: Long? = null, duel: Set<Int> = emptySet(), loved: Set<Int> = emptySet(), extras: StageExtras? = null, kicks: (Long, Long) -> Int): Show {
         val acts = MutableList(scenes.size) { Act.Poster }
         val lines = scenes.indices.filter { scenes[it].kind == Kind.Line && scenes[it].words.isNotEmpty() }
         fun chorusAt(ms: Long) = shape.parts.firstOrNull { ms >= it.startMs && ms < it.endMs }?.takeIf { it.kind == SectionKind.Chorus }
@@ -111,6 +119,8 @@ internal object FanartDirector {
             same[wish] = i
         }
 
+        if (extras != null) third(scenes, shape, lines, acts, extras, bandFrom)
+
         // Each verse begins with the band: the lines after it are the page again.
         if (bandFrom != null) for (p in shape.parts.filter { it.kind == SectionKind.Verse }) {
             lines.filter { scenes[it].words.first().fromMs in p.startMs until p.endMs }.take(BAND_LINES).forEach { i ->
@@ -143,6 +153,51 @@ internal object FanartDirector {
         val end = scenes.lastIndex.takeIf { it > 0 && scenes[it].kind == Kind.Title && scenes[it].outMs - scenes[it].inMs >= PORTRAIT_LEAST_MS && lines.isNotEmpty() }
         return Show(acts, cuts, end)
     }
+
+    /** fork:third-act - rap has its own pages, the last chorus does everything, and between them there is somebody in the picture. */
+    private fun third(scenes: List<Scene>, shape: SongShape, lines: List<Int>, acts: MutableList<Act>, extras: StageExtras, bandFrom: Long?) {
+        fun chorus(i: Int) = Growth.at(extras.choruses, scenes[i].words.first().fromMs)
+        fun free(i: Int) = acts[i] == Act.Poster && shape.drops.none { it in scenes[i].inMs - 400L..scenes[i].outMs + 400L }
+        // Four lines of rap that rhyme are one page; after it at least as many go by as before.
+        var k = 0
+        while (k + RapRules.PAGE_LINES <= lines.size) {
+            val page = lines.subList(k, k + RapRules.PAGE_LINES)
+            val together = page.zipWithNext().all { (a, b) -> b == a + 1 } && page.all { free(it) && chorus(it).of < 2 }
+            if (together && RapRules.isRap(scenes, page) && RapRules.rhymes(scenes, page) != null) {
+                page.forEach { acts[it] = Act.Rhyme }
+                k += RapRules.PAGE_LINES * 2
+            } else k++
+        }
+        var fast = -3
+        for (i in lines) if (free(i) && i - fast >= 3 && scenes[i].words.size >= 4 && RapRules.speed(scenes[i]) >= RapRules.FAST) { acts[i] = Act.Rapid; fast = i }
+
+        // The last chorus: one thing after another. In the ones before it a single line fills whoever stands there.
+        val end = lines.filter { chorus(it).last }
+        end.filter(::free).forEachIndexed { n, i ->
+            val all = StageExtras.FINALE.filter { extras.person || it !in PERSON }
+            acts[i] = all[n % all.size]
+        }
+        if (extras.person) for ((_, own) in lines.filter { chorus(it).let { c -> c.of >= 2 && !c.last } }.groupBy { chorus(it).number }) own.drop(1).firstOrNull(::free)?.let { acts[it] = Act.Fill }
+
+        var person = -StageExtras.PERSON_EVERY / 2
+        var round = 0
+        var force = -StageExtras.FORCE_EVERY / 2
+        for (i in lines) {
+            if (!free(i) || chorus(i).of >= 2 || acts.getOrNull(i - 1)?.let { it != Act.Poster && it != Act.Weight } == true) continue
+            val s = scenes[i]
+            val long = s.words.last().toMs - s.words.first().fromMs
+            if (extras.person && i - person >= StageExtras.PERSON_EVERY && s.words.size in 3..10 && long >= 1_300L) {
+                acts[i] = if (round++ % 2 == 0) Act.Orbit else Act.Mouth
+                person = i
+            } else if (bandFrom != null && s.inMs >= bandFrom && i - force >= StageExtras.FORCE_EVERY && s.words.size in 3..9 && long >= 1_200L) {
+                acts[i] = Act.Force
+                force = i
+            }
+        }
+    }
+
+    /** These need somebody who can be cut out of the picture. */
+    val PERSON = setOf(Act.Orbit, Act.Mouth, Act.Fill)
 
     // ---- The drop. ----
 

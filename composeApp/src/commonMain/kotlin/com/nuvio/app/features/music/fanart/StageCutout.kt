@@ -21,6 +21,8 @@ import kotlinx.coroutines.sync.withLock
  * the picture; they are looked for in a picture nobody can be cut out of as well.
  */
 internal class StageCutout(val image: ImageBitmap?, small: FloatArray, val cols: Int, val rows: Int, val faces: List<FanartShowRules.Box>, val width: Int, val height: Int) {
+    /** fork:third-act - the mouth of the first of the [faces], as shares of the picture; null when it is not known. */
+    var mouth: androidx.compose.ui.geometry.Offset? = null
     private val sums = CutoutRules.sums(small, cols, rows)
 
     /** How much of a part of the picture they hide. */

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **The Stage's Third Act (Dec 28)** - Not yet tried on the TV. Fifteen new things the words can do.
+  - **With whoever is in the picture:** a line goes round them on a ring, behind them and in front; words come out of their mouth; and in a chorus their shape is filled with the words of the line. Without somebody in the picture the line is a poster as before.
+  - **What the words say:** drops run down the letters with "rain" and "tears", ice climbs them with "cold", the light goes out with "dark" but for a lamp on the sung word, an old film with "remember" and "yesterday", everything stands still for a beat with "stop", two halves that come together with "you and me", and a countdown with "one, two, three".
+  - **Rap:** four lines on one page with their rhymes in the same colour and a line between them; and in the fastest lines one word at a time, a hit for each syllable.
+  - **Two voices:** the second of two people has letters of their own, and near a change each has a side of the page. As before this needs lyrics that say who sings, or your AI.
+  - **The pile:** in the time before a drop each sung word falls to the foot of the screen and stays; at the drop the pile bursts. A song without a drop uses its choruses.
+  - **Loud and quiet:** in some lines each word is as large and as heavy as the voice is loud (once the song has been taken apart).
+  - **The chorus grows:** each is larger than the one before, and the last does one thing after another.
+  - **The last picture, to keep:** the Stage's menu > Save the word picture writes the artist's picture, made of all the words of the song, to Pictures, Nuvio (3840 x 2400).
+  - Your AI reads each song once more for this, the next time it plays. Without an AI the plain words count.
 - **Many More Pictures Of Every Artist (Dec 28)** - Not yet tried on the TV.
   - **The Music pages go through them all:** they showed one picture of an artist and stayed with it. Leave the keys alone and, as on the Stage, another one comes every 20 seconds.
   - **Apple Music, a new source without a key:** the large picture the artist's label chose, and a still of each music video that has somebody's face in it. Title cards and covers are left out. Which page is theirs comes from MusicBrainz, or from the songs on it, never from the name alone: there are sixteen artists called Ren.

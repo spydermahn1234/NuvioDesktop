@@ -25,12 +25,23 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The Stage's third act (Dec 28)
+
+- [ ] (must) Play a rap song by 2Pac on the Stage: four lines stand on one page, their rhymes have the same colour, and the colours are on words that do rhyme
+- [ ] (must) Play a song with a picture of the artist's face on the Stage: a line goes round them, behind and in front, and words come out of the mouth and not beside it
+- [ ] (must) A song with a drop: words pile up at the foot of the screen before it, and burst at the drop, without a stutter
+- [ ] The last chorus of a song: it is larger than the first, and each line does something else
+- [ ] A line with "rain", "cold", "dark", "remember" or "stop": it does what it says, and the words can still be read
+- [ ] "Hi Ren": the two voices have different letters and a side each
+- [ ] The Stage's menu > Save the word picture: the file is in Pictures, Nuvio, and you can see the artist in it
+
 ## Many more pictures of every artist (Dec 28)
 
 - [ ] (must) Open 2Pac in Music and leave the keys alone for a minute: the picture changes every 20 seconds
 - [ ] (must) Play a song by Ren on the Stage and press Next picture ten times: there are new pictures of him, and none of another Ren
 - [ ] Three more artists you know, on the Stage: more pictures than before, and the right people
 - [ ] A picture that is a title card or a cover: Not this picture takes it away
+
 ## Live videos on an artist's page (Dec 28)
 
 - [ ] (must) Music > Ren > Up to the words over the name > Live videos: a list comes, and the live "Chalk Outlines" is in it

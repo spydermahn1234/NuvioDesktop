@@ -28,6 +28,9 @@ internal class HeroBackdropFace(
     val top: Float,
     val right: Float,
     val bottom: Float,
+    /** Where their mouth is; null where nobody looked. */
+    val mouthX: Float? = null,
+    val mouthY: Float? = null,
 )
 
 /**

@@ -146,6 +146,15 @@ internal fun StageRehearsalPage(part: StageRehearsalPart, film: StageFilm?, plac
                 scale(unit, Offset.Zero) {
                     // They come and go, so half seen is drawn too: that is a program of its own.
                     if (brush != null) for (alpha in if (people) listOf(0.5f, 1f) else listOf(1f)) drawRect(brush, Offset.Zero, Size(PAGE, tall), alpha = alpha, colorFilter = filter)
+                    // fork:third-act - their shape filled with words, the old film and the page without colour: each is a program of its own.
+                    if (people && brush != null) {
+                        drawContext.canvas.saveLayer(Rect(0f, 0f, PAGE, tall), Paint())
+                        drawRect(androidx.compose.ui.graphics.Color.Black, Offset.Zero, Size(PAGE, tall))
+                        drawRect(brush, Offset.Zero, Size(PAGE, tall), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                        drawContext.canvas.restore()
+                        drawRect(androidx.compose.ui.graphics.Color.Gray, Offset.Zero, Size(PAGE, tall), blendMode = androidx.compose.ui.graphics.BlendMode.Color)
+                        drawRect(androidx.compose.ui.graphics.Color.Gray, Offset.Zero, Size(PAGE, tall), blendMode = androidx.compose.ui.graphics.BlendMode.Saturation)
+                    }
                 }
             }
         }

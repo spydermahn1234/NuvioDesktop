@@ -169,7 +169,7 @@ internal class StageMosaic(val url: String, val shaded: ImageBitmap, val flat: I
 private const val MOSAIC_SCALE = 1.3334f
 
 /** Null when the picture could not be read. Takes a moment: made before it is wanted, never while drawing. */
-internal suspend fun makeMosaic(context: PlatformContext, url: String, text: String, tall: Float, resolver: FontFamily.Resolver, font: FontFamily, accent: Color): StageMosaic? = withContext(Dispatchers.Default) {
+internal suspend fun makeMosaic(context: PlatformContext, url: String, text: String, tall: Float, resolver: FontFamily.Resolver, font: FontFamily, accent: Color, sharp: Float = MOSAIC_SCALE, both: Boolean = true): StageMosaic? = withContext(Dispatchers.Default) {
     val cols = ceil(PAGE / FanartDirector.CELL_WIDE).toInt()
     val rows = ceil(tall / FanartDirector.CELL_HIGH).toInt()
     val words = text.uppercase().trim().ifEmpty { return@withContext null } + " "
@@ -178,9 +178,9 @@ internal suspend fun makeMosaic(context: PlatformContext, url: String, text: Str
     val style = TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = 15.sp)
     val set = words.toSet().filter { !it.isWhitespace() }.associateWith { measurer.measure(it.toString(), style, softWrap = false, maxLines = 1) }
     fun page(alike: Boolean): ImageBitmap {
-        val image = ImageBitmap((PAGE * MOSAIC_SCALE).toInt(), (tall * MOSAIC_SCALE).toInt())
+        val image = ImageBitmap((PAGE * sharp).toInt(), (tall * sharp).toInt())
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(image.width.toFloat(), image.height.toFloat())) {
-            scale(MOSAIC_SCALE, Offset.Zero) {
+            scale(sharp, Offset.Zero) {
                 for (r in 0 until rows) for (c in 0 until cols) {
                     val i = r * cols + c
                     val letter = set[words[i % words.length]] ?: continue
@@ -192,7 +192,8 @@ internal suspend fun makeMosaic(context: PlatformContext, url: String, text: Str
         }
         return image
     }
-    StageMosaic(url, page(alike = false), page(alike = true), cols, rows, words.take(cols).map { set[it] } + List((cols - words.length).coerceAtLeast(0)) { null })
+    val shaded = page(alike = false)
+    StageMosaic(url, shaded, if (both) page(alike = true) else shaded, cols, rows, words.take(cols).map { set[it] } + List((cols - words.length).coerceAtLeast(0)) { null })
 }
 
 private fun corner(letter: TextLayoutResult, col: Int, row: Int) =

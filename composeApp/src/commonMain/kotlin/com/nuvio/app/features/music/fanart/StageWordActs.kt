@@ -24,6 +24,7 @@ internal object WordActRules {
     val ACTS = listOf(
         Act.Fall, Act.Rise, Act.Burn, Act.Whisper, Act.Turn, Act.Shake, Act.Heart, Act.Forever, Act.Rainbow, Act.Spiral,
         Act.Wave, Act.Blow, Act.Break, Act.Grow, Act.Echo, Act.Swing, Act.Jump, Act.Blink, Act.Run,
+        Act.Wet, Act.Freeze, Act.Night, Act.Old, Act.Stop, Act.Mirror, Act.Count,
     )
     private const val MOST_LINES = 140
 
@@ -35,11 +36,13 @@ internal object WordActRules {
     /** [means], line (from 0) to what it means (fork:pop-ups, from Genius): a line can say one thing and mean another. */
     fun prompt(title: String, artist: String, lines: List<String>, means: Map<Int, String> = emptyMap()): String = buildString {
         append("Song: ").append(title).append("\nArtist: ").append(artist).append("\n\nMovements:\n")
-        append("fall: something drops, falls, rains or sinks\nrise: something climbs, flies, floats or lifts\nburn: fire, heat, ash, something is destroyed\n")
+        append("fall: something drops, falls or sinks\nrise: something climbs, flies, floats or lifts\nburn: fire, heat, ash, something is destroyed\n")
         append("whisper: a whisper, silence, a secret, sleep\nturn: spinning, dancing round, a wheel, time going round\nshake: shaking, thunder, fear, a crash\n")
         append("heart: the line is a declaration of love; its letters form a heart\nforever: always, eternity, never ending; its letters form an infinity sign\nrainbow: a bridge, an arch, over the sky\nspiral: dizzy, drunk, going mad, down the drain\n")
         append("wave: the sea, floating on water, swaying\nblow: wind, being blown or carried away, letting go\nbreak: something breaks, shatters or is torn\ngrow: getting bigger or louder, shouting, pride\n")
-        append("echo: an echo, calling out, loneliness, again and again\nswing: hanging, rocking, a swing, a pendulum\njump: jumping, bouncing, joy, a party\nblink: neon, city lights, electricity, a flicker\nrun: running, speed, a chase, escape\n\n")
+        append("echo: an echo, calling out, loneliness, again and again\nswing: hanging, rocking, a swing, a pendulum\njump: jumping, bouncing, joy, a party\nblink: neon, city lights, electricity, a flicker\nrun: running, speed, a chase, escape\n")
+        append("wet: rain, tears, sweat, being soaked\nfreeze: cold, ice, snow, winter, a cold person\nnight: darkness, the lights go out, being blind or lost\nold: a memory, the past, childhood, a photograph\nstop: only where the line says stop, halt, pause or wait\n")
+        append("mirror: two people face to face, you and me, a mirror, a reflection\ncount: only where the line counts out loud: one, two, three\n\n")
         append("At most ").append((lines.size / 4).coerceIn(1, 18)).append(" lines, spread over the song, and not two next to one another. Use many different movements, and the same one twice only for a line that comes back. Fewer is better than a weak one.\n")
         append("\nSmall pictures: ").append(Sign.entries.joinToString(", ") { it.name.lowercase() }).append(".\n")
         append("Plain words such as love or moon already have theirs. Add up to ").append((lines.size / 5).coerceIn(1, 16)).append(" more, where a word of a line means or pictures one of these without naming it, and copy that word exactly as it stands in the line.\n")
@@ -102,7 +105,12 @@ internal object WordActRules {
     }.toMap()
 
     private val PLAIN = listOf(
-        Act.Fall to setOf("fall", "falls", "falling", "rain", "rains", "raining", "drowning", "sinking"),
+        Act.Stop to setOf("stop", "halt", "pause"),
+        Act.Wet to setOf("rain", "rains", "raining", "rainy", "tears", "crying", "soaked"),
+        Act.Freeze to setOf("cold", "ice", "icy", "freeze", "freezing", "frozen", "snow", "winter"),
+        Act.Night to setOf("dark", "darkness", "blind", "blackout"),
+        Act.Old to setOf("remember", "yesterday", "memories", "memory", "childhood", "nostalgia"),
+        Act.Fall to setOf("fall", "falls", "falling", "drowning", "sinking"),
         Act.Rise to setOf("rise", "rises", "rising", "fly", "flying", "climbing", "floating"),
         Act.Burn to setOf("burn", "burns", "burning", "fire", "flames", "ashes"),
         Act.Whisper to setOf("whisper", "whispers", "whispering", "silence", "hush"),
@@ -123,15 +131,19 @@ internal object WordActRules {
         Act.Heart to setOf("love", "loved", "heart"),
     )
 
+    private val TWO = Regex("""\b(you and me|me and you|you and i|both of us|two of us|mirror|reflection)\b""")
+
     fun plain(lines: List<String>): Map<Int, Act> = lines.withIndex().mapNotNull { (i, l) ->
         val words = l.lowercase().split(Regex("[^a-z]+")).toSet()
+        if (NumberRules.counts(l.split(' ').filter { it.isNotBlank() })) return@mapNotNull i to Act.Count
+        if (TWO.containsMatchIn(l.lowercase())) return@mapNotNull i to Act.Mirror
         PLAIN.firstOrNull { (_, any) -> any.any { it in words } }?.let { i to it.first }
     }.toMap()
 
     /** The words are part of it: other words of the same song have other numbers. */
     fun key(title: String, artist: String, lines: List<String>, explained: Boolean = false): String {
         fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
-        return "acts3|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}" + if (explained) "|explained" else ""
+        return "acts4|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}" + if (explained) "|explained" else ""
     }
 }
 

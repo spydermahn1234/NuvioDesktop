@@ -396,6 +396,7 @@ private class FramingModels private constructor(
                     val cls = output("cls_$stride")
                     val obj = output("obj_$stride")
                     val box = output("bbox_$stride")
+                    val marks = output("kps_$stride")
                     val anchors = cls.remaining()
                     for (index in 0 until anchors) {
                         val score = sqrt(cls.get(index).coerceIn(0f, 1f) * obj.get(index).coerceIn(0f, 1f))
@@ -412,6 +413,9 @@ private class FramingModels private constructor(
                             centerY - boxHeight / 2f,
                             boxWidth,
                             boxHeight,
+                            // fork:third-act - the middle between the corners of the mouth, its last two marks.
+                            (column + (marks.get(index * 10 + 6) + marks.get(index * 10 + 8)) / 2f) * stride,
+                            (row + (marks.get(index * 10 + 7) + marks.get(index * 10 + 9)) / 2f) * stride,
                         )
                     }
                 }
@@ -429,6 +433,8 @@ private class FramingModels private constructor(
                 top = it.y / scaledHeight,
                 right = (it.x + it.width) / scaledWidth,
                 bottom = (it.y + it.height) / scaledHeight,
+                mouthX = it.mouthX / scaledWidth,
+                mouthY = it.mouthY / scaledHeight,
             )
         }
     }
@@ -556,7 +562,7 @@ private class FramingModels private constructor(
     }
 }
 
-private class FaceCandidate(val score: Float, val x: Float, val y: Float, val width: Float, val height: Float) {
+private class FaceCandidate(val score: Float, val x: Float, val y: Float, val width: Float, val height: Float, val mouthX: Float, val mouthY: Float) {
     fun iou(other: FaceCandidate): Float {
         val overlapWidth = (min(x + width, other.x + other.width) - max(x, other.x)).coerceAtLeast(0f)
         val overlapHeight = (min(y + height, other.y + other.height) - max(y, other.y)).coerceAtLeast(0f)

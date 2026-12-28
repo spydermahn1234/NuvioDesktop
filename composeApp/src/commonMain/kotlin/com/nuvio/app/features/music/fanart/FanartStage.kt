@@ -829,6 +829,10 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val artist = remember(track, album, library.artists, library.preview) { playingArtist(track, album, library) }
     val ref = track?.artists?.firstOrNull() ?: album?.artists?.firstOrNull()
     val leftOut = settings.leftOutPictures
+    val posterScope = androidx.compose.runtime.rememberCoroutineScope()
+    val posterContext = LocalPlatformContext.current
+    val posterResolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+    val posterFont = com.nuvio.app.features.home.fanart.LocalFanartFont.current
     // All there are, the ones left out too: the menu can bring those back.
     val allArts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name, ref?.browseId, leftOut) {
         val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
@@ -1001,6 +1005,19 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             change { it.copy(leftOutPictures = it.leftOutPictures + art) }
                         },
                     )
+                }
+                // fork:third-act - the words of the whole song as its picture, to keep.
+                val said = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines?.map { it.text }?.filter { it.isNotBlank() }.orEmpty()
+                FanartStageMemory.art?.takeIf { said.isNotEmpty() }?.let { art ->
+                    add(MusicMenuItem("Save the word picture", "this picture, made of the words of the song") {
+                        val name = stageSongTitle(song.title)
+                        val by = ref?.name.orEmpty()
+                        NuvioToastController.show("Writing the picture…")
+                        posterScope.launch {
+                            val file = runCatching { StagePoster.make(posterContext, art, said.joinToString(" "), name, by, posterResolver, posterFont, com.nuvio.app.features.home.fanart.FanartInk.Accent)?.let { savePicture(it, StagePoster.fileName(name, by)) } }.getOrNull()
+                            NuvioToastController.show(if (file == null) "The picture could not be made" else "Saved in Pictures, Nuvio")
+                        }
+                    })
                 }
                 val out = allArts.count { it in leftOut }
                 if (out > 0) add(MusicMenuItem("Bring pictures back", if (out == 1) "1 left out" else "$out left out") { change { it.copy(leftOutPictures = it.leftOutPictures - allArts.toSet()) } })

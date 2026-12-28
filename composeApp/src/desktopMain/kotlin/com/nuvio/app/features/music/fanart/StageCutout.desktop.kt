@@ -31,11 +31,14 @@ internal actual fun lightOf(image: Image, cols: Int, rows: Int, aspect: Float): 
 internal actual fun cutOut(image: Image, key: String): StageCutout? {
     val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return null
     val sample = HeroBackdropFramer.readRgbaForFraming(bitmap) ?: return null
-    val faces = HeroBackdropFramer.facesIn(sample, FACE_SCORE).map { FanartShowRules.Box(it.left, it.top, it.right, it.bottom) }.filter { it.bottom - it.top >= SMALLEST_FACE }.let(CutoutPeople::main).sortedByDescending { it.area }.take(MOST_FACES)
+    val found = HeroBackdropFramer.facesIn(sample, FACE_SCORE)
+    val faces = found.map { FanartShowRules.Box(it.left, it.top, it.right, it.bottom) }.filter { it.bottom - it.top >= SMALLEST_FACE }.let(CutoutPeople::main).sortedByDescending { it.area }.take(MOST_FACES)
     val h = GRID
     val w = (GRID * bitmap.width.toFloat() / bitmap.height).roundToInt().coerceIn(GRID / 3, GRID * 3)
     val somebody = shapeOf(bitmap, key, w, h, faces)?.let { map -> cutOut(bitmap, w, h, FloatArray(map.size) { CutoutRules.firm(map[it]) }, faces) }
-    return somebody ?: if (faces.isEmpty()) null else StageCutout(null, FloatArray(SMALL_COLS * SMALL_ROWS), SMALL_COLS, SMALL_ROWS, faces, bitmap.width, bitmap.height)
+    // fork:third-act - the mouth of the largest face, for the words that come out of it.
+    val mouth = faces.firstOrNull()?.let { f -> found.firstOrNull { it.left == f.left && it.top == f.top } }?.let { m -> m.mouthX?.let { x -> m.mouthY?.let { y -> androidx.compose.ui.geometry.Offset(x, y) } } }
+    return (somebody ?: if (faces.isEmpty()) null else StageCutout(null, FloatArray(SMALL_COLS * SMALL_ROWS), SMALL_COLS, SMALL_ROWS, faces, bitmap.width, bitmap.height))?.also { it.mouth = mouth }
 }
 
 /** fork:promo-pictures - a title card, a cover or a view has nobody in it. */
