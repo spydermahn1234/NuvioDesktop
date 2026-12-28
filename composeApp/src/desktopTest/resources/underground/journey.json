@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "fixtureOnly": true,
+  "title": "Trip-hop after dark",
+  "nodes": [
+    {
+      "id": "a",
+      "parent": null,
+      "name": "Portishead",
+      "kind": "artist",
+      "target": 55,
+      "observedDepth": null,
+      "mode": "personal"
+    },
+    {
+      "id": "b",
+      "parent": "a",
+      "name": "Bowery Electric",
+      "kind": "artist",
+      "target": 65,
+      "observedDepth": null,
+      "mode": "personal"
+    },
+    {
+      "id": "c",
+      "parent": "b",
+      "name": "Seefeel",
+      "kind": "artist",
+      "target": 75,
+      "observedDepth": null,
+      "mode": "personal"
+    },
+    {
+      "id": "d",
+      "parent": "b",
+      "name": "Labradford",
+      "kind": "artist",
+      "target": 75,
+      "observedDepth": null,
+      "mode": "personal"
+    }
+  ],
+  "active": "c",
+  "expectedPath": [
+    "a",
+    "b",
+    "c"
+  ],
+  "expectedAlternate": [
+    "a",
+    "b",
+    "d"
+  ]
+}

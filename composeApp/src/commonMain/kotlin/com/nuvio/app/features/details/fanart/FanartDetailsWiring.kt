@@ -481,6 +481,8 @@ private class DetailWiring(private val scope: CoroutineScope) : DetailActions {
             now.shelf.playRandom?.takeIf { count > 1 }?.let { play -> MusicMenuItem("Any episode", "one of $count, by chance") { play() } },
             now.start?.let { storyItem(RecapBoundary(it.episode.season, it.episode.number)) },
             now.extras?.ratingItem(),
+            // fork:underground - the start of a journey from here.
+            com.nuvio.app.features.underground.UndergroundMemory.refOf(meta)?.let { ref -> MusicMenuItem("Go deeper", "in The Underground") { com.nuvio.app.features.underground.UndergroundMemory.startFrom(ref) } },
             if (film) MusicMenuItem(if (data.watched) "Not watched" else "Watched") { now.shelf.toggleWatched() }
             else if (count > 0) MusicMenuItem(if (data.watched) "Nothing watched" else "All watched", if (count == 1) "1 episode" else "$count episodes", sure = "sure? press OK again") { now.shelf.toggleWatched() } else null,
             if (data.inList) null else MusicMenuItem("Add to library") { now.shelf.toggleList() },

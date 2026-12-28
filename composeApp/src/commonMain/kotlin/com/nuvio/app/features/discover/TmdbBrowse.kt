@@ -608,6 +608,12 @@ object TmdbBrowse {
         return TmdbBrowsePage(items = rows.map { it.toMetaPreview(media) }, nextPage = null, total = rows.size)
     }
 
+    // ---- fork:underground - one page of titles, or one title, as TMDB gives them (features/underground). ----
+
+    internal suspend fun undergroundPage(path: String, params: Map<String, String>): List<TmdbBrowseItem>? = get<TmdbBrowseResponse>(path, params)?.results
+
+    internal suspend fun undergroundItem(path: String): TmdbBrowseItem? = get<TmdbBrowseItem>(path, emptyMap())
+
     // ---- HTTP ----
 
     private suspend inline fun <reified T> get(endpoint: String, query: Map<String, String>): T? {
@@ -670,6 +676,8 @@ internal data class TmdbBrowseItem(
     @SerialName("vote_count") val voteCount: Int = 0,
     @SerialName("original_language") val originalLanguage: String? = null,
     val adult: Boolean = false,
+    /** fork:underground - TMDB says it for series only. */
+    @SerialName("origin_country") val originCountry: List<String> = emptyList(),
 )
 
 @Serializable

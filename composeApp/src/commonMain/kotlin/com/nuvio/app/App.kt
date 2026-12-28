@@ -1996,6 +1996,22 @@ private fun MainAppContent(
             }
         }
     }
+    // fork:underground - "Go deeper" on a title's page goes to Discover, and an artist found there has a page of their own.
+    LaunchedEffect(navController) {
+        com.nuvio.app.features.underground.UndergroundMemory.goes.collect { to ->
+            if (navController.currentDestination?.hasRoute<PlayerRoute>() == true) return@collect
+            when (to) {
+                is com.nuvio.app.features.underground.UndergroundGo.Artist -> navController.navigate(com.nuvio.app.features.music.MusicArtistRoute(to.browseId))
+                com.nuvio.app.features.underground.UndergroundGo.Here -> {
+                    navController.navigate(TabsRoute) {
+                        popUpTo<TabsRoute> { inclusive = false }
+                        launchSingleTop = true
+                    }
+                    if (selectedTab != AppScreenTab.Discover) latestRootTabClick.value(AppScreenTab.Discover)
+                }
+            }
+        }
+    }
     // fork:phone-remote pad - one of the phone's six places. Unlike the shortcuts, pressing it again never leads away from it.
     LaunchedEffect(navController) {
         com.nuvio.app.features.remote.RemotePlaces.requests.collect { place ->

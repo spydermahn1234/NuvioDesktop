@@ -1,0 +1,35 @@
+{
+  "request": {
+    "seed": "Example film",
+    "candidates": [
+      {
+        "key": "k1",
+        "title": "Glass Street",
+        "evidence": [
+          "shared theme of mistaken identity",
+          "one location"
+        ]
+      }
+    ]
+  },
+  "expectedResponse": {
+    "version": 1,
+    "items": [
+      {
+        "key": "k1",
+        "reason": "Both films turn on mistaken identity. This one holds the puzzle in a single location.",
+        "caveat": "The setting stays the same."
+      }
+    ]
+  },
+  "invalidResponse": {
+    "version": 1,
+    "items": [
+      {
+        "key": "unknown",
+        "reason": "Unrequested suggestion"
+      }
+    ]
+  },
+  "onInvalid": "Use the local reason"
+}

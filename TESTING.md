@@ -25,6 +25,22 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The Underground (Dec 28)
+
+Needs the new Nuvio on the PC (build.cmd) and your TMDB key in Settings > Keys. It is a word in Discover.
+
+- [ ] (must) Discover > The Underground > Explore > Films: a list comes within a few seconds, and none of the titles is one you have watched
+- [ ] (must) Set depth to 20% and then to 95%, Show picks: the first list has films you know, the second has films you do not
+- [ ] (must) Go deeper, Follow three times, My journey, Save journey; close Nuvio, start it, The Vault > Continue: the same stops, on the same one
+- [ ] Explore > Music: artists near to one that you play, "Play album" plays the record it names, and what played before goes on until then
+- [ ] On a journey go up to an earlier stop, Branch here, Follow: the first way is still there under "Another route from"
+- [ ] Play a film from the list and come back: the same title and the same word are in focus
+- [ ] Surprise me: nothing on the TV or on the phone names the film before "Reveal title", and Start Premiere starts that film
+- [ ] M on a list > Discovery controls: seven out of ten and one country, Apply: every title fits, and Back without Apply changes nothing
+- [ ] On a film's own page, hold OK > Go deeper: The Underground opens on that film
+- [ ] M on a list > Add editorial notes > Ask once: the notes come in under Why this?, and "What Nuvio used" on ChatGPT's page goes up once
+- [ ] Every page can be read from the sofa, also over a bright picture
+
 ## Explore ending and the Director's notebook (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd), the ChatGPT plan, Settings > Pre-show > Post-show cards on, and a film that has no cards yet.

@@ -317,6 +317,17 @@ internal object DeezerClient {
         return parseDeezerArtistSearch(related)
     }
 
+    /** fork:underground - the hits for [name] as they come, each with its number of fans; null when Deezer could not be reached. */
+    suspend fun artistsLike(name: String): List<DeezerArtistHit>? =
+        pacedFetch("$BASE/search/artist?q=${name.encodeURLParameter()}&limit=12")?.let(::parseDeezerArtistSearch)
+
+    /** fork:underground - the artist with exactly that name; of several the one with the most fans. */
+    suspend fun artistNamed(name: String): DeezerArtistHit? = artistsLike(name)?.filter { sameArtistName(it.name, name) }?.maxByOrNull { it.fans ?: 0L }
+
+    /** fork:underground - [relatedByName] for an artist whose number is known. */
+    suspend fun relatedTo(artistId: Long): List<DeezerArtistHit>? =
+        pacedFetch("$BASE/artist/$artistId/related?limit=$RELATED_LIMIT")?.let(::parseDeezerArtistSearch)
+
     suspend fun albumDetail(albumId: Long): DeezerAlbumDetail? =
         pacedFetch("$BASE/album/$albumId")?.let(::parseDeezerAlbumDetail)
 

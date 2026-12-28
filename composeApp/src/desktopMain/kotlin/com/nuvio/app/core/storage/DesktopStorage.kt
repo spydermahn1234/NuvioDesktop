@@ -178,6 +178,7 @@ internal object DesktopStorage {
         "nuvio_discover_rows_cache",
         "nuvio_trivia_cache",
         "nuvio_premiere_trivia", // fork:premiere-trivia
+        "nuvio_underground", // fork:underground
         "nuvio_trakt_library",
         "nuvio_library_title_facts",
         "nuvio_library",

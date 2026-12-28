@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "description": "Fictional film catalogue. Reference set fixed before exclusions.",
+  "defaults": {
+    "affinity": 0.5,
+    "novelty": 0.5,
+    "availability": 0.5,
+    "similarityPreference": 75,
+    "experimentationPreference": 40
+  },
+  "rows": [
+    {
+      "id": "f00",
+      "popularity": 1050
+    },
+    {
+      "id": "f01",
+      "popularity": 1000
+    },
+    {
+      "id": "f02",
+      "popularity": 950
+    },
+    {
+      "id": "f03",
+      "popularity": 900
+    },
+    {
+      "id": "f04",
+      "popularity": 850
+    },
+    {
+      "id": "f05",
+      "popularity": 800
+    },
+    {
+      "id": "f06",
+      "popularity": 750
+    },
+    {
+      "id": "f07",
+      "popularity": 700
+    },
+    {
+      "id": "f08",
+      "popularity": 650
+    },
+    {
+      "id": "f09",
+      "popularity": 600
+    },
+    {
+      "id": "f10",
+      "popularity": 550
+    },
+    {
+      "id": "f11",
+      "popularity": 500
+    },
+    {
+      "id": "f12",
+      "popularity": 450
+    },
+    {
+      "id": "f13",
+      "popularity": 400
+    },
+    {
+      "id": "f14",
+      "popularity": 350
+    },
+    {
+      "id": "f15",
+      "popularity": 300
+    },
+    {
+      "id": "f16",
+      "popularity": 250
+    },
+    {
+      "id": "f17",
+      "popularity": 200
+    },
+    {
+      "id": "f18",
+      "popularity": 150
+    },
+    {
+      "id": "f19",
+      "popularity": 100
+    },
+    {
+      "id": "f20",
+      "popularity": 50
+    },
+    {
+      "id": "unknown1",
+      "popularity": null
+    },
+    {
+      "id": "unknown2",
+      "popularity": null
+    }
+  ],
+  "cases": [
+    {
+      "target": 0,
+      "exclude": [],
+      "expectedFirst": "f00"
+    },
+    {
+      "target": 65,
+      "exclude": [],
+      "expectedFirst": "f13"
+    },
+    {
+      "target": 75,
+      "exclude": [],
+      "expectedFirst": "f15"
+    },
+    {
+      "target": 65,
+      "exclude": [
+        "f13"
+      ],
+      "expectedFirst": "f12"
+    },
+    {
+      "target": 100,
+      "exclude": [],
+      "expectedFirst": "f20"
+    }
+  ]
+}

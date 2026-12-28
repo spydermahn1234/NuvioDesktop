@@ -198,6 +198,17 @@ title its own place, and the one in focus the middle of the screen.
   and never goes away as a gallery does. Whoever is added gets one slash in the accent colour over the whole page.
 - On the page of an artist who is not in the library, "Add to the library" is in focus first. In Find, Right adds whoever made the row.
 
+### The Underground
+
+- One picture over the whole screen, the words at the left, and what can be done as a line of words at the foot (58, smaller for a long line).
+  In a list the title in focus is a heading (120, smaller by length) with its facts under it; the others are 52, light.
+- The depth is one number, 320 heavy, with a line under it. A mark stands where the name of the depth changes, and the pink slash is the depth.
+- A depth is always said with what it was measured against ("Relative to 298 films by votes on TMDB"). Where it was not measured the page says
+  so, and gives no number for it. A reason says what ties a title to the one before, never that somebody liked it.
+- Left and Right are the words at the foot, OK does the heavy one. On a page of values they change the value, and Down goes to the foot.
+- A surprise shows no name, no picture and no hint until "Reveal title": in its place a flat curtain with the slash. It never starts before its
+  name was there, because OK never starts what is not named (6. Keys).
+
 ### Music: the player outside Music
 
 - At rest it is a pink line on the bottom edge (8 px, the rest of the song 3 px at 40%), at half strength while the music

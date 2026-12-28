@@ -28,6 +28,8 @@ import com.nuvio.app.features.home.shelves.fanartUrl
 import com.nuvio.app.features.home.shelves.stableId
 import com.nuvio.app.features.search.SearchHistoryRepository
 import com.nuvio.app.features.search.SearchRepository
+import com.nuvio.app.features.underground.Underground
+import com.nuvio.app.features.underground.UndergroundMemory
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
@@ -158,13 +160,13 @@ private fun FanartMixScreen(onPosterClick: ((MetaPreview) -> Unit)?, onPosterLon
 /** Discover's own place on the shared screen: its words, its rows and where the user was. */
 private val DiscoverSetting = FanartSetting(
     memory = FanartPlaceMemory(),
-    words = listOf(FanartWord.Films, FanartWord.Series, FanartWord.MakeYourOwn),
+    words = listOf(FanartWord.Films, FanartWord.Series, FanartWord.Underground, FanartWord.MakeYourOwn),
     tab = ShelfDiscoverRules.DISCOVER_TAB,
     library = false,
     empty = { "No ${it.title.lowercase()} for you yet" },
 )
 
-/** Discover: Films / Series / Make your own. [sections] are Discover's rows, [browser] the key of the browser's own. */
+/** Discover: Films / Series / The Underground / Make your own. [sections] are Discover's rows, [browser] the key of the browser's own. */
 @Composable
 internal fun FanartDiscover(
     sections: List<HomeCatalogSection>,
@@ -175,6 +177,11 @@ internal fun FanartDiscover(
     infoActions: ShelfInfoActions,
     modifier: Modifier = Modifier,
 ) {
+    // fork:underground - before the others: nothing of Discover's own is up while it is open.
+    if (UndergroundMemory.open) {
+        Underground(sections, onPosterClick, infoActions, modifier) { UndergroundMemory.open = false }
+        return
+    }
     if (FanartSeekMemory.making) {
         FanartMixScreen(onPosterClick, onPosterLongClick, modifier) { FanartSeekMemory.making = false }
         return
@@ -190,7 +197,13 @@ internal fun FanartDiscover(
         onPosterLongClick = onPosterLongClick,
         onLoadMoreCatalog = { if (it.key == browser) SearchRepository.loadMoreDiscover() else onLoadMoreCatalog?.invoke(it) },
         actions = infoActions,
-        onWord = { if (it == FanartWord.MakeYourOwn) FanartSeekMemory.making = true else openFanartWord(it) },
+        onWord = {
+            when (it) {
+                FanartWord.MakeYourOwn -> FanartSeekMemory.making = true
+                FanartWord.Underground -> UndergroundMemory.open = true
+                else -> openFanartWord(it)
+            }
+        },
         setting = DiscoverSetting,
     )
 }

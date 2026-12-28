@@ -281,3 +281,25 @@ saw \(Trivia\) premiere trivia: an answer after \d+ ms: [1-9]
 then \(Trivia\) premiere trivia: from this PC, no request
 only used
 says a second Premiere took its trivia from the PC, without a request; whether the cards were others, only you can say
+
+check Set depth to 20% and then to 95%, Show picks
+since 2026-12-28 12:00
+saw \(Prove\) saw underground.depth 20
+then \(Prove\) saw underground.depth 95
+wrong \(Prove\) wrong underground.depth
+only used
+says both depths were kept and used; whether you know the films, only you can say
+
+check Go deeper, Follow three times, My journey, Save journey
+since 2026-12-28 12:00
+saw 2x \(Prove\) saw underground.deeper
+next-start \(Prove\) saw underground.continue [2-9] stops
+wrong \(Prove\) wrong underground.(deeper|continue)
+says each stop was less known than the last, and the journey went on after a start
+
+check Surprise me: nothing on the TV or on the phone names the film
+since 2026-12-28 12:00
+saw \(Prove\) saw underground.named
+wrong \(Prove\) wrong underground.named
+only used
+says the film started after its name was shown; whether anything named it before, only you can see
