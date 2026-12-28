@@ -213,7 +213,7 @@ fun MusicPlayerHost(
             modifier = surfaceModifier,
             onSnapshot = { id, snapshot -> if (id == player.state.value.loadId) player.onSnapshot(snapshot) },
             onEnded = { id -> if (id == player.state.value.loadId) player.onSurfaceEnded() },
-            onError = { id -> if (id == player.state.value.loadId) player.onSurfaceError() },
+            onError = { id, noSoundDevice -> if (id == player.state.value.loadId) { if (noSoundDevice) player.onSoundDeviceLost() else player.onSurfaceError() } },
             nextSource = state.gaplessNext,
             continued = state.continuedLoadId == state.loadId,
             onNextStarted = player::onGaplessStarted,

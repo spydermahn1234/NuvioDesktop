@@ -108,17 +108,17 @@ class VideoLyricRulesTest {
             WEBVTT
             Kind: captions
 
-            00:00:10.650 --> 00:00:12.000 align:start position:0%
+            00:00:10.300 --> 00:00:11.660 align:start position:0%
              
-            copper<00:00:11.150><c> kettles</c><00:00:11.650><c> whistle</c>
+            copper<00:00:10.800><c> kettles</c><00:00:11.300><c> whistle</c>
 
-            00:00:12.000 --> 00:00:12.010 align:start position:0%
+            00:00:11.650 --> 00:00:11.660 align:start position:0%
             copper kettles whistle
              
 
-            00:00:12.010 --> 00:00:13.000 align:start position:0%
+            00:00:11.660 --> 00:00:12.650 align:start position:0%
             copper kettles whistle
-            on<00:00:12.650><c> the</c>
+            on<00:00:12.300><c> the</c>
         """.trimIndent()
         assertEquals(
             listOf(SungWord(10_000, "copper", true), SungWord(10_500, "kettles", true), SungWord(11_000, "whistle", true), SungWord(11_360, "on", true), SungWord(12_000, "the", true)),

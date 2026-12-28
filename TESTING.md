@@ -25,6 +25,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Repairs from the logs (Dec 28)
+
+- [ ] (must) Close Nuvio in the first minute of a new song with the Stage open, three times: no new nuvio_hs_err file is in the logs folder
+- [ ] (must) Play a song, then start a film with Dolby or DTS sound, and close it after a minute: the same song goes on from where it was
+- [ ] Run build.cmd twice with no change in between and start Nuvio twice: the second start is as quick as always
+
 ## Lyrics that follow the music video (Dec 28)
 
 Needs the new Nuvio on the PC (build.cmd) and "Time the words on this PC" on.

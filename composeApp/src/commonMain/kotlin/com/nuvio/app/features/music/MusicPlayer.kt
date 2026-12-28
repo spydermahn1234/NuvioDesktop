@@ -479,6 +479,19 @@ class MusicPlayer(
             flip()
             return
         }
+        val lost = soundLost?.takeIf { it.first == _state.value.loadId }
+        soundLost = null
+        if (lost != null) {
+            // fork:sound-device - opened again where it was when another took the device.
+            dropGapless()
+            _state.update {
+                it.copy(
+                    source = it.source?.forOpeningAt(lost.second), startPositionMs = lost.second, positionMs = lost.second, loadId = ++loadCounter,
+                    playWhenReady = true, isLoading = true, notice = null,
+                )
+            }
+            return
+        }
         _state.update { if (it.isActive) it.copy(playWhenReady = true) else it }
     }
 
@@ -659,6 +672,7 @@ class MusicPlayer(
     val seekRequests: StateFlow<SeekRequest?> = _seekRequests.asStateFlow()
 
     fun onSnapshot(snapshot: PlayerPlaybackSnapshot) {
+        if (soundIsLost()) return
         _state.update { current ->
             if (!current.isActive) return@update current
             current.copy(
@@ -748,6 +762,7 @@ class MusicPlayer(
 
     /** The track reached its end, or the stream stopped serving partway. */
     fun onSurfaceEnded() {
+        if (soundIsLost()) return
         val current = _state.value
         val q = queue ?: return
         val track = current.track ?: return
@@ -775,8 +790,26 @@ class MusicPlayer(
         }
     }
 
+    /** fork:sound-device - the load whose sound device was taken, and where the song was; [resume] opens it again. */
+    private var soundLost: Pair<Long, Long>? = null
+
+    private fun soundIsLost(): Boolean = soundLost?.first == _state.value.loadId
+
+    /**
+     * The sound device is not to be had: a film that sends its sound straight to the amplifier has it to itself. That says nothing
+     * about the song, so it waits where it is. Every song of the queue used to be tried and skipped instead, one after another.
+     */
+    fun onSoundDeviceLost() {
+        val current = _state.value
+        if (current.track == null || soundIsLost()) return
+        log.i { "the sound device is in use: the song waits at ${current.positionMs}ms" }
+        soundLost = current.loadId to maxOf(current.positionMs, if (current.isLoading) current.startPositionMs else 0L)
+        _state.update { it.copy(isLoading = false, playWhenReady = false, notice = if (it.playWhenReady) "Something else is using the sound" else it.notice) }
+    }
+
     /** The surface could not open [MusicPlayerState.source]: try its fallback, else skip the track. */
     fun onSurfaceError() {
+        if (soundIsLost()) return
         val current = _state.value
         val q = queue ?: return
         // YouTube's chain is separate streams -> HLS manifest -> progressive. The HLS rung is passed over when there is a

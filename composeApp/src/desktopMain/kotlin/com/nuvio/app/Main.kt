@@ -722,6 +722,7 @@ fun main(args: Array<String>) {
         val osShuttingDown = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
         val exitDesktopApplication = {
             DesktopSingleInstance.markExiting()
+            com.nuvio.app.features.music.parts.ModelGate.card.close() // fork:clean-close - no model begins now
             flushWindowGeometry()
             runCatching { P2pStreamingEngine.shutdown() }
             runCatching { com.nuvio.app.features.usenet.UsenetEngine.shutdown() }
@@ -1634,6 +1635,12 @@ fun main(args: Array<String>) {
     // Allow a brief grace period for background coroutines (e.g., scrobble network requests
     // triggered by UI teardown) to complete before hard-terminating the JVM.
     Thread.sleep(400)
+    // fork:clean-close - the models on the graphics card stop first: exitProcess takes their libraries away.
+    com.nuvio.app.features.music.parts.ModelGate.beforeExit {
+        runCatching { com.nuvio.app.features.player.desktop.DisplayRefreshSwitcher.restoreNow() }
+        runCatching { com.nuvio.app.features.music.potoken.BotGuardBrowser.stopAllAtExit() }
+        runCatching { com.nuvio.app.core.storage.DesktopStorage.flushAll() }
+    }
     kotlin.system.exitProcess(0)
 }
 

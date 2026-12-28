@@ -104,11 +104,11 @@ internal object GraphicsCard {
     fun session(environment: OrtEnvironment, model: File): OrtSession = session(environment) { environment.createSession(model.path, it) }
     fun session(environment: OrtEnvironment, model: ByteArray): OrtSession = session(environment) { environment.createSession(model, it) }
 
-    private fun session(environment: OrtEnvironment, create: (OrtSession.SessionOptions) -> OrtSession): OrtSession {
+    private fun session(environment: OrtEnvironment, create: (OrtSession.SessionOptions) -> OrtSession): OrtSession = ModelGate.card.run {
         OnnxRuntimeNatives.install()
         trial.begin()
         val card = card(environment)
-        return OrtSession.SessionOptions().use { options ->
+        OrtSession.SessionOptions().use { options ->
             options.setIntraOpNumThreads(2)
             options.addExecutionProvider(listOf(card), mapOf("powerPreference" to "high-performance"))
             create(options)

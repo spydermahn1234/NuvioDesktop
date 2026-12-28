@@ -207,6 +207,37 @@ class MusicPlayerTest {
     }
 
     @Test
+    fun aSoundDeviceInUseKeepsTheSongAndThePlace() {
+        val p = player(Fake(fallbackFor = setOf("id1")))
+        p.play(album(3))
+        p.playing(positionMs = 94_000L)
+        // A film took it: paused by the film, then the device is gone. What the dead player still says changes nothing.
+        p.pause()
+        val load = p.state.value.loadId
+        p.onSoundDeviceLost()
+        p.playing(positionMs = 0L)
+        p.onSurfaceEnded()
+        p.onSurfaceError()
+        assertEquals("id1", p.state.value.track?.videoId)
+        assertEquals(load, p.state.value.loadId)
+        assertEquals(94_000L, p.state.value.positionMs)
+        p.resume()
+        val s = p.state.value
+        assertEquals("id1", s.track?.videoId)
+        assertEquals(94_000L, s.startPositionMs)
+        assertEquals(true, s.playWhenReady)
+        assertEquals(true, s.loadId > load)
+        // Still not to be had: it waits again, and says so.
+        p.onSoundDeviceLost()
+        assertEquals("id1", p.state.value.track?.videoId)
+        assertEquals(false, p.state.value.playWhenReady)
+        assertNotNull(p.state.value.notice)
+        // Another song can be picked meanwhile.
+        p.next()
+        assertEquals("id2", p.state.value.track?.videoId)
+    }
+
+    @Test
     fun aStreamCutOffEarlyContinuesOnItsFallbackFromTheSamePlace() {
         val p = player(Fake(fallbackFor = setOf("id1")))
         p.play(album(3))

@@ -97,7 +97,7 @@ internal object VideoLyricSync {
             source = listOfNotNull(lyrics.source, by).joinToString(", "),
         )
         fun say(fit: VideoLyricFit, by: String) = log.i {
-            "$videoId: ${lyrics.source} $by at ${fit.offsetsMs.joinToString { formatLyricOffset(it) }}; ${fit.matched} of ${fit.heard} words are lyrics, " +
+            "$videoId: ${lyrics.source ?: "lyrics"} $by at ${fit.offsetsMs.joinToString { formatLyricOffset(it) }}; ${fit.matched} of ${fit.heard} words are lyrics, " +
                 "${fit.lines.count { it.words.isNotEmpty() }} of ${fit.lines.count { isSungLyric(it.text) }} lines timed by word"
         }
 

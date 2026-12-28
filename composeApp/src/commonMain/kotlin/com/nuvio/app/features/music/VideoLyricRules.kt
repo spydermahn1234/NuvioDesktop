@@ -55,8 +55,11 @@ internal object VideoLyricRules {
     private const val TUNE_FIT = -4.0
     private const val TUNE_MOST_MS = 2_500L
     private const val TUNE_LEAD_MS = 1_500L
-    /** YouTube gives the words it heard itself this much after they are sung (measured against captions made by hand and LRCLIB). */
-    private const val AUTO_LATE_MS = 650L
+    /**
+     * YouTube gives the words it heard itself somewhat after they are sung: by 0 to 0.7 s, another amount in every video (Nick's log of
+     * Dec 28 2026, against whisper). This is the middle; [tuned] finds the rest.
+     */
+    private const val AUTO_LATE_MS = 300L
 
     fun tokens(text: String): List<String> = text.replace(Regex("""\[[^]]*]|\([^)]*\)|♪"""), " ").let(::plain)
 

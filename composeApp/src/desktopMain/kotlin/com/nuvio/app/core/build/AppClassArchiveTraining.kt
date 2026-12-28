@@ -23,7 +23,7 @@ import javax.swing.SwingUtilities
  * list on every spare core, exits (the JVM writes the archive while exiting) and starts Nuvio
  * again, which then opens on the archive.
  *
- * Tried once per build. If the next launch still finds no usable archive (the install folder is
+ * Tried once per build, and once more whenever an archive that worked is gone. If the next launch still finds no usable archive (the install folder is
  * not writable, the write failed), it runs as an ordinary launch rather than training again, so
  * this can never loop.
  */
@@ -54,6 +54,12 @@ internal object AppClassArchiveTraining {
 
     /** Never returns when it trains: the process exits and Nuvio is started again. */
     fun runIfNeeded() {
+        if (AppClassArchive.inUse) {
+            // It worked for this build. Should the archive go (the same build put in place again: the jars keep their names and
+            // sizes, the archive does not survive), it is made again; with the marker left, every start of that build took 12 s.
+            runCatching { Files.deleteIfExists(DesktopStorage.rootDir.resolve(MarkerName)) }
+            return
+        }
         if (!AppClassArchive.building) return
         val archiveDir = AppClassArchive.archiveFile?.parent ?: return
         if (!Files.isWritable(archiveDir)) {

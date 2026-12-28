@@ -14,6 +14,7 @@ import com.nuvio.app.core.build.PackagedResources
 import com.nuvio.app.features.cast.Ffmpeg
 import com.nuvio.app.features.home.components.OnnxRuntimeNatives
 import com.nuvio.app.features.music.parts.GraphicsCard
+import com.nuvio.app.features.music.parts.ModelGate
 import com.nuvio.app.features.player.ExternalProcessArgs
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import java.io.DataInputStream
@@ -71,10 +72,10 @@ internal class PeopleModel private constructor(private val environment: OrtEnvir
     private var kept: OrtSession.Result? = null
     private val input: FloatBuffer = ByteBuffer.allocateDirect(3 * LOOK_W * LOOK_H * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
 
-    fun forget() { kept?.close(); kept = null }
+    fun forget() { ModelGate.card.free { kept?.close() }; kept = null }
 
     /** [rgba]: one frame of [w] x [h]. How much of each point of [LOOK_W] x [LOOK_H] is somebody. */
-    fun look(rgba: ByteArray, w: Int = FILM_W, h: Int = FILM_H): FloatArray {
+    fun look(rgba: ByteArray, w: Int = FILM_W, h: Int = FILM_H): FloatArray = ModelGate.card.run {
         val plane = LOOK_W * LOOK_H
         for (y in 0 until LOOK_H) {
             val row = y * h / LOOK_H * w
@@ -98,13 +99,13 @@ internal class PeopleModel private constructor(private val environment: OrtEnvir
             before?.close()
             kept = answer
             val out = (answer.get("pha").get() as OnnxTensor).floatBuffer
-            return FloatArray(out.remaining()).also(out::get)
+            FloatArray(out.remaining()).also(out::get)
         } finally {
             first.forEach { it.close() }
         }
     }
 
-    override fun close() { forget(); session.close() }
+    override fun close() { forget(); ModelGate.card.free { session.close() } }
 
     companion object {
         private fun bytes() = checkNotNull(PackagedResources.open("stage-film/people.onnx")) { "Missing model resource" }.use { it.readBytes() }
@@ -286,7 +287,13 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
     override fun at(ms: Long): FilmFrame? {
         wanted = ms
         asked = true
-        return synchronized(frames) { frames.lastOrNull { it.atMs <= ms + 17L }?.takeIf { ms - it.atMs < 400L } }
+        return synchronized(frames) {
+            frames.lastOrNull { it.atMs <= ms + 17L }?.takeIf { ms - it.atMs < 400L }?.also { now ->
+                // There is a new picture: the one that stood since the jump is not needed any more.
+                if (left !== now) { left?.close(); left = null }
+                shown = now
+            }
+        }
     }
 
     override fun covers(fromMs: Long, toMs: Long): FloatArray? = synchronized(frames) {
@@ -298,8 +305,20 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
 
     @Synchronized private fun stop() { process?.destroyForcibly(); process = null }
 
-    /** What may still be being drawn is let go by itself. */
-    private fun clear() = synchronized(frames) { frames.clear() }
+    /** The picture on the page, and the one that stands there after a jump until the next has come. */
+    private var shown: DesktopFilmFrame? = null
+    private var left: DesktopFilmFrame? = null
+
+    /**
+     * fork:film-memory - every picture is let go here: a second and a half of them are 400 MB, which Java does not see, so left to it
+     * they stayed for minutes. Only the one on the page is kept, until [at] has another.
+     */
+    private fun clear() = synchronized(frames) {
+        if (left !== shown) left?.close()
+        left = shown
+        frames.forEach { if (it !== shown) it.close() }
+        frames.clear()
+    }
 
     private suspend fun read() {
         val listed = "/manifest/" in source.videoUrl || ".m3u8" in source.videoUrl

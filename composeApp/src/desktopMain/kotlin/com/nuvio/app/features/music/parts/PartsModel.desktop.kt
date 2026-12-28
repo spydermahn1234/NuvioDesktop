@@ -106,16 +106,20 @@ p20 30725 b7acdfcda80ca8d1f23768af12ec8b93d5b46d5f3918629859380ee5d864777e /Unsq
             val spec = FloatArray(4 * PartsSpectrum.BINS * PartsSpectrum.FRAMES).also { spectrum.forward(left, right, it) }
             val held = HashMap<String, OnnxTensorLike>()
             try {
+                ModelGate.card.run {
                 held["mix"] = OnnxTensor.createTensor(environment, FloatBuffer.wrap(left + right), longArrayOf(1, 2, size.toLong()))
                 held["mag"] = OnnxTensor.createTensor(environment, FloatBuffer.wrap(spec), longArrayOf(1, 4, PartsSpectrum.BINS.toLong(), PartsSpectrum.FRAMES.toLong()))
+                }
                 PIECES.forEachIndexed { i, p ->
                     // What it answers stays where it is until the last piece that needs it has run.
-                    val answer = sessions[i].run(p.takes.associateWith { held.getValue(it) }, p.gives.toSet())
-                    for (name in p.gives) held[name] = answer.get(name).get() as OnnxTensor
-                    for (name in p.takes) if (lastUse[name] == i) held.remove(name)?.close()
+                    ModelGate.card.run {
+                        val answer = sessions[i].run(p.takes.associateWith { held.getValue(it) }, p.gives.toSet())
+                        for (name in p.gives) held[name] = answer.get(name).get() as OnnxTensor
+                        for (name in p.takes) if (lastUse[name] == i) held.remove(name)?.close()
+                    }
                     if (i > 0) Thread.sleep(BREATH_MS)
                 }
-                fun read(name: String): FloatArray = (held.getValue(name) as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) }
+                fun read(name: String): FloatArray = ModelGate.card.run { (held.getValue(name) as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) } }
                 val freq = read("x")
                 val time = read("xt")
                 val out = Array(8) { FloatArray(size) }
@@ -128,11 +132,11 @@ p20 30725 b7acdfcda80ca8d1f23768af12ec8b93d5b46d5f3918629859380ee5d864777e /Unsq
                 }
                 return out
             } finally {
-                held.values.forEach { runCatching { it.close() } }
+                ModelGate.card.free { held.values.forEach { runCatching { it.close() } } }
             }
         }
 
-        override fun close() { sessions.forEach { runCatching { it.close() } } }
+        override fun close() = ModelGate.card.free { sessions.forEach { runCatching { it.close() } } }
     }
 
     /** The model's own order. */
@@ -152,7 +156,8 @@ p20 30725 b7acdfcda80ca8d1f23768af12ec8b93d5b46d5f3918629859380ee5d864777e /Unsq
             log.i { "The model that takes songs apart was loaded in ${System.currentTimeMillis() - since} ms" }
             Loaded(environment, open)
         } catch (error: Throwable) {
-            open.forEach { runCatching { it.close() } }
+            ModelGate.card.free { open.forEach { runCatching { it.close() } } }
+            if (error is kotlinx.coroutines.CancellationException) throw error
             log.w(error) { "Songs cannot be taken apart on this computer" }
             GraphicsCard.failed()
             null

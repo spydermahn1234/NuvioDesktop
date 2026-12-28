@@ -119,6 +119,10 @@ internal fun exitSoon(delayMs: Long = 800L, threadName: String = "nuvio-restart-
             runCatching { Thread.sleep(8_000L) }
         }
         runCatching { DesktopStorage.flushAll() }
+        com.nuvio.app.features.music.parts.ModelGate.beforeExit { // fork:clean-close
+            runCatching { com.nuvio.app.features.player.desktop.DisplayRefreshSwitcher.restoreNow() }
+            runCatching { com.nuvio.app.features.music.potoken.BotGuardBrowser.stopAllAtExit() }
+        }
         exitProcess(0)
     }.apply {
         isDaemon = true

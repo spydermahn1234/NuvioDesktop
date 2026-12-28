@@ -32,7 +32,7 @@ expect fun MusicPlayerSurface(
     modifier: Modifier,
     onSnapshot: (loadId: Long, snapshot: PlayerPlaybackSnapshot) -> Unit,
     onEnded: (loadId: Long) -> Unit,
-    onError: (loadId: Long) -> Unit,
+    onError: (loadId: Long, noSoundDevice: Boolean) -> Unit,
     /**
      * fork:gapless - the next track's stream, to queue behind [source] so it follows with no gap, or null for nothing
      * queued. When the player moves on to it, [onNextStarted] reports it with the [loadId] it followed; the caller then

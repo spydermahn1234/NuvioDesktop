@@ -243,7 +243,7 @@ actual fun MusicPlayerSurface(
     modifier: Modifier,
     onSnapshot: (loadId: Long, snapshot: PlayerPlaybackSnapshot) -> Unit,
     onEnded: (loadId: Long) -> Unit,
-    onError: (loadId: Long) -> Unit,
+    onError: (loadId: Long, noSoundDevice: Boolean) -> Unit,
     nextSource: TrailerPlaybackSource?,
     continued: Boolean,
     onNextStarted: (loadId: Long) -> Unit,
@@ -261,7 +261,7 @@ actual fun MusicPlayerSurface(
     if (!supported) {
         LaunchedEffect(loadId) {
             log.w { "unsupported host ${DesktopHostOs.current}; cannot play music" }
-            latestOnError.value(loadId)
+            latestOnError.value(loadId, false)
         }
         return
     }
@@ -375,7 +375,7 @@ actual fun MusicPlayerSurface(
                         forbiddenRetries++
                     }
                 } else {
-                    latestOnError.value(loadId)
+                    latestOnError.value(loadId, isNoSoundDevice(message))
                 }
             },
             controlsPageUrlSuffix = "?heroTrailer=1&chromeless=1",
@@ -769,7 +769,7 @@ actual fun MusicPlayerSurface(
             }
             stallWatchdog.poll(snapshot.positionMs, latestPlayWhenReady.value, readyReported, endedReported)?.let { stuckMs ->
                 log.w { "load $loadId stalled for ${stuckMs}ms at ${snapshot.positionMs}ms" }
-                latestOnError.value(loadId)
+                latestOnError.value(loadId, false)
             }
             // How long an open part way in takes to play, for comparing against the old jump in the log.
             // Near the target only: the first polls can still read the previous track's position.
@@ -824,3 +824,6 @@ private const val OPEN_AT_SLACK_MS = 10_000L
 
 /** mpv's start option in seconds, with a decimal point whatever the locale. */
 private fun formatMpvSeconds(ms: Long): String = "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
+
+/** fork:sound-device - mpv's words when it cannot open the sound device; the stream itself was fine. */
+internal fun isNoSoundDevice(message: String?): Boolean = message != null && "audio output initialization failed" in message.lowercase()
