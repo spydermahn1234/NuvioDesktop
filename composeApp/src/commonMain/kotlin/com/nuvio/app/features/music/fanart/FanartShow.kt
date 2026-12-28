@@ -381,6 +381,9 @@ internal fun FanartShow(
             }
             if (chapter != null && at == 0 && scenes.first().kind == FanartShowRules.Kind.Title && scenes.first().outMs > 1_500L)
                 drawText(chapter, FanartInk.Light, Offset((PAGE - chapter.size.width) / 2f, 874f), 1f - FanartShowRules.gone(scenes.first(), now), Shadow(FanartInk.Dark.copy(alpha = 0.75f), Offset.Zero, 14f))
+            if (window != null) com.nuvio.app.core.ui.FirstDraws.saw("the page seen through a word")
+            if (drawn) com.nuvio.app.core.ui.FirstDraws.saw("the portrait")
+            if (pink != null) com.nuvio.app.core.ui.FirstDraws.saw("the page in colour")
             if (window != null) scene(at)?.words?.lastOrNull()?.let { seenThrough(it, window, tall) }
             if (drawn) mosaic?.let { portrait(it, FanartShowRules.through(last!!, now), written.value, tall) }
             // fork:album-film
@@ -398,6 +401,7 @@ internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean
     val gone = FanartShowRules.gone(s.scene, now)
     val alpha = come * (1f - gone) * there
     if (alpha <= 0.004f) return
+    com.nuvio.app.core.ui.FirstDraws.saw(s.act) // fork:stage-rehearsal
     val ink = if (onPink) FanartInk.Dark else FanartInk.Light
     if (s.scene.kind == FanartShowRules.Kind.Rest) {
         if (!front) rest(FanartShowRules.through(s.scene, now), alpha, kick, if (onPink) FanartInk.Light else FanartInk.Accent, tall)

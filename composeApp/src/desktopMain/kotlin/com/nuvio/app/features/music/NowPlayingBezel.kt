@@ -115,6 +115,11 @@ internal object NowPlayingBezel {
     private var pixels: IntArray? = null
     private var hideTimer: Timer? = null
 
+    /** fork:stage-rehearsal - the glass that is being drawn, and the window it is for. Drawing it at 4K takes a third of a second. */
+    private var drawing: BezelSpec? = null
+    private var waiting: NativePlayerHost? = null
+    private val painter = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "nuvio-bezel").apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 1 } }
+
     /** True while the bezel is up, so the page leaves out the rim it draws without one ([MusicPlayback.inlineBezel]). */
     private var active: Boolean
         get() = MusicPlayback.inlineBezel.value
@@ -135,14 +140,37 @@ internal object NowPlayingBezel {
             lip = (BEZEL_LIP_DP * density).toInt().coerceAtLeast(2),
             radius = (BEZEL_RADIUS_DP * density).toInt(),
         )
+        if (spec != lastSpec || pixels == null) {
+            // Off this thread, which draws the page as well; what was shown stays until it is there.
+            waiting = host
+            if (drawing == spec) return
+            drawing = spec
+            painter.execute {
+                val drawn = runCatching { renderBezel(spec) }.onFailure { log.w(it) { "the bezel was not drawn" } }.getOrNull()
+                SwingUtilities.invokeLater {
+                    // A later size is on its way.
+                    if (drawing != spec) return@invokeLater
+                    drawing = null
+                    val to = waiting
+                    waiting = null
+                    if (drawn == null) return@invokeLater
+                    pixels = drawn
+                    lastSpec = spec
+                    if (to != null) put(to, spec, fresh = true)
+                }
+            }
+            return
+        }
+        drawing = null
+        waiting = null
+        put(host, spec, fresh = false)
+    }
+
+    private fun put(host: NativePlayerHost, spec: BezelSpec, fresh: Boolean) {
         val pointer = runCatching { AwtNativeViewResolver.resolveNativeViewPointer(host) }.getOrDefault(0L)
         if (pointer == 0L) return
         try {
-            if (spec != lastSpec || pixels == null) {
-                pixels = renderBezel(spec)
-                lastSpec = spec
-                NativePlayerBridge.bezelShow(pointer, pixels!!, spec.width, spec.height, spec.margin)
-            } else if (current !== host) {
+            if (fresh || current !== host) {
                 NativePlayerBridge.bezelShow(pointer, pixels!!, spec.width, spec.height, spec.margin)
             } else {
                 NativePlayerBridge.bezelMove(pointer)
@@ -171,6 +199,8 @@ internal object NowPlayingBezel {
      * when the page itself closed (or the picture left it), so the bezel does not hang over the page underneath for the grace.
      */
     fun release(host: NativePlayerHost, immediate: Boolean = false) {
+        // Still being drawn for it: kept for the next video, and not shown.
+        if (waiting === host) waiting = null
         if (current !== host) return
         hideTimer?.stop()
         if (immediate) {

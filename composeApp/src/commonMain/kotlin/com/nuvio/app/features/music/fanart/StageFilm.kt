@@ -161,6 +161,7 @@ internal fun FanartVideoShow(
         scale(unit, Offset.Zero) {
             val drop = if (reduced) null else shape.drops.lastOrNull { now >= it }?.takeIf { now - it < CUT_MS }
             if (drop == null) whole() else {
+                com.nuvio.app.core.ui.FirstDraws.saw("the slash through the video") // fork:stage-rehearsal
                 val since = now - drop
                 val apart = 150f * (1f - FanartDirector.smooth((since - 250L) / 650f)) * (since / 60f).coerceAtMost(1f)
                 val lean = SLASH_LEAN * tall / 2f

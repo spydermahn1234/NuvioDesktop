@@ -97,6 +97,7 @@ fun BoxScope.MusicRootHosts(
     // fork:music-radio - asks "Keep this radio going?" near the end of a radio's tracks.
     androidx.compose.runtime.LaunchedEffect(Unit) { RadioKeepGoing.watch(MusicPlayback.player) }
     RadioKeepGoingDialog()
+    com.nuvio.app.features.music.fanart.StageRehearsal(hidden) // fork:stage-rehearsal
     MusicNowPlayingHost(
         hidden = hidden,
         onOpenArtist = onOpenArtist,

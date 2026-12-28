@@ -25,6 +25,12 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Single stops on the Stage (Dec 28)
+
+- [ ] (must) Start Nuvio, wait half a minute on Home, then play three songs with their video: no stop at the first line or at a drop
+- [ ] While Nuvio is on Home after its start: nothing flashes or shows for a moment
+- [ ] Open a song's video on the Stage: the frame round it comes as before
+
 ## The log says what stopped the screen (Dec 28)
 
 - [ ] With Performance logging on, play music with the video on for ten minutes and tell Claude: nuvio.log has a LongStop line for each hitch

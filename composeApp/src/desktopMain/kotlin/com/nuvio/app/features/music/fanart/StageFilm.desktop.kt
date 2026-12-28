@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asComposeShader
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.ui.FirstDraws
 import com.nuvio.app.core.build.PackagedResources
 import com.nuvio.app.features.cast.Ffmpeg
 import com.nuvio.app.features.home.components.OnnxRuntimeNatives
@@ -179,12 +180,24 @@ internal class DesktopFilmFrame(val atMs: Long, rgba: ByteArray, who: FloatArray
     @Synchronized fun close() { if (!closed) { closed = true; picture.close(); mask.close() } }
 }
 
+/** fork:stage-rehearsal - half grey, half clear, with somebody in the middle. */
+internal actual fun rehearsalFilm(): StageFilm? = runCatching {
+    val frame = DesktopFilmFrame(0, ByteArray(FILM_W * FILM_H * 4) { 90 }, FloatArray(LOOK_W * LOOK_H) { if (it % LOOK_W in LOOK_W / 3..LOOK_W * 2 / 3) 1f else 0f }, LOOK_W, LOOK_H)
+    object : StageFilm {
+        override fun at(ms: Long) = frame
+        override fun covers(fromMs: Long, toMs: Long) = frame.cover
+        override val failed = false
+        override fun close() = frame.close()
+    }
+}.getOrNull()
+
 private data class FilmBrush(val frame: DesktopFilmFrame, val tall: Float, val bright: Float, val people: Boolean) : ShaderBrush() {
     override fun createShader(size: Size): Shader = synchronized(frame) {
         if (frame.closed) return org.jetbrains.skia.Shader.makeColor(0).asComposeShader()
         val picture = frame.picture
         val mask = frame.mask
         val s = max(PAGE / picture.width, tall / picture.height)
+        FirstDraws.saw(if (people) "the people in the video" else "the video")
         val b = RuntimeShaderBuilder(filmEffect)
         b.child("picture", picture.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.MITCHELL, null))
         b.child("mask", mask.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))

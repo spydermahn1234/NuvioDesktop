@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fix: Single Stops On The Stage (Dec 28)** - Not yet tried on the TV.
+  - **At the first drop and the first line:** the first time the Stage made one of its large drawings, such as the slash through a video, Windows built a program for the graphics card and the picture stood still for 0.3 to 0.8 s. Nuvio now makes these drawings once, unseen, after the start and while you touch nothing.
+  - **When the first video opens:** the glass round the video was drawn on the thread that draws the page, which took 0.3 s. It is drawn beside it now.
+  - **The log names them:** a "LongStop" line now also says what was drawn for the first time.
 - **Fix: Stutter With Music Videos (Dec 28)** - Not yet tried on the TV.
   - **"Inside the video" is smoother:** the model that finds the people took the graphics card for 32 of every 40 ms, so the whole screen went at 37 pictures a second in place of 60. It now works on a smaller picture and gets two fifths of the card at most. The edge of a person can be a little softer.
   - **No hitch when a video comes or goes:** each change of song with a video stopped the screen for 50 to 100 ms, once or twice. Compose painted a colour nobody can see over all of a 4K screen, slowly. It no longer does.

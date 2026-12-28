@@ -6,9 +6,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asComposeShader
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import coil3.BitmapImage
 import coil3.Image
+import com.nuvio.app.core.ui.FirstDraws
 import kotlin.math.max
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
@@ -112,12 +114,24 @@ private class DesktopStagePlace(override val url: String, private val picture: S
     }
 }
 
+/** fork:stage-rehearsal */
+internal actual fun rehearsalPlace(): Pair<StagePlace, StageCutout>? = runCatching {
+    fun picture(argb: Int) = Bitmap().apply { allocN32Pixels(W, H); erase(argb); setImmutable() }
+    val near = Bitmap().apply { installPixels(ImageInfo(W, H, ColorType.GRAY_8, ColorAlphaType.OPAQUE), ByteArray(W * H) { (it % W).toByte() }, W); setImmutable() }
+    val cut = StageCutout(picture(0xC0808080.toInt()).asComposeImageBitmap(), FloatArray(1) { 1f }, 1, 1, emptyList(), W, H)
+    DesktopStagePlace("rehearsal", SkiaImage.makeFromBitmap(picture(0xFF606060.toInt())), SkiaImage.makeFromBitmap(near)) to cut
+}.getOrNull()
+
+private const val W = 256
+private const val H = 144
+
 /** On the page's units: it fills it as FanartArt's picture does. */
 private data class PlaceBrush(val image: SkiaImage, val near: SkiaImage, val camera: StageCamera, val tall: Float) : ShaderBrush() {
     override fun createShader(size: Size): Shader {
         val s = max(PAGE / image.width, tall / image.height)
         val wide = image.width * s
         val high = image.height * s
+        FirstDraws.saw("the picture with its depth")
         val b = RuntimeShaderBuilder(placeEffect)
         b.child("picture", image.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
         b.child("depthMap", near.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))

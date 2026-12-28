@@ -55,7 +55,7 @@ internal object LongStops {
         }
         val to = lastFrame
         if (to == 0L || to - from < REPORT_MS * 1_000_000) return
-        log.i { LongStopRules.said((to - from) / 1_000_000, ui, others, ModelGate.card.during(from, to)) }
+        log.i { LongStopRules.said((to - from) / 1_000_000, ui, others, ModelGate.card.during(from, to), FirstDraws.lately((System.nanoTime() - from) / 1_000_000)) }
     }
 }
 
@@ -74,10 +74,11 @@ internal object LongStopRules {
         return stack.take(frames).joinToString(" < ", transform = ::name) + (own?.let { " < ... ${name(it)}" } ?: "")
     }
 
-    fun said(ms: Long, ui: List<String>, others: List<String>, card: String): String = buildString {
+    fun said(ms: Long, ui: List<String>, others: List<String>, card: String, new: List<String> = emptyList()): String = buildString {
         fun most(of: List<String>, n: Int) = of.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(n).joinToString(" || ") { "${it.value}x ${it.key}" }
         append("$ms ms | UI: ${most(ui, 3).ifEmpty { "not seen" }}")
         append(" | others: ${most(others, 6).ifEmpty { "none at work" }}")
         append(" | graphics card: ${card.ifEmpty { "no model" }}")
+        if (new.isNotEmpty()) append(" | drawn for the first time: ${new.joinToString(", ")}")
     }
 }
