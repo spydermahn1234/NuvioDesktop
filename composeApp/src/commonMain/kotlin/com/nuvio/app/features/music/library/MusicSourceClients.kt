@@ -249,6 +249,10 @@ internal object MusicBrainzClient {
         offline { it.artist(mbid) }?.let(::parseMbArtist)
             ?: paced("$BASE/artist/$mbid?inc=url-rels+tags+genres+ratings&fmt=json")?.let(::parseMbArtist)
 
+    /** fork:promo-pictures - the artist's other names and their page on Apple Music; null when MusicBrainz did not answer. */
+    suspend fun identity(mbid: String): com.nuvio.app.features.music.fanart.ArtistIdentity? =
+        paced("$BASE/artist/$mbid?inc=url-rels+aliases&fmt=json")?.let(com.nuvio.app.features.music.fanart.ArtistPhotoRules::parseIdentity)
+
     /** Every release group of the artist, paged 100 at a time. */
     suspend fun releaseGroups(mbid: String): List<MbReleaseGroup> {
         offline { it.releaseGroups(mbid) }?.let { return parseMbReleaseGroups(it).first }

@@ -31,7 +31,7 @@ internal object MusicScreenRules {
     private const val TITLES = 14
     /** Of one title; twice as many of one that has the artist in its name. */
     private const val EACH = 5
-    const val MOST = 80
+    const val MOST = 300
     private val SELF = Regex("""\b(self|himself|herself|themselves)\b""", RegexOption.IGNORE_CASE)
     /** Somebody else plays the artist, or sings the songs. */
     private val OTHERS = Regex("""\b(story|tribute|unauthori[sz]ed|biopic|karaoke|impersonator)\b""", RegexOption.IGNORE_CASE)
@@ -87,6 +87,13 @@ internal object MusicScreenRules {
 
     fun parseCredits(body: String?): List<ScreenTitle> = root(body)?.list("cast").orEmpty().mapNotNull { title(it, it.text("media_type") == "tv") }
 
+    /** fork:promo-pictures - the pictures of films and series somebody is marked in: wide ones without words. */
+    fun parseTagged(body: String?): List<String> = root(body)?.list("results").orEmpty().filter {
+        it.text("image_type") == "backdrop" && it.text("iso_639_1") == null && (it.int("width") ?: 0) >= 1280 && (it.text("aspect_ratio")?.toFloatOrNull() ?: 0f) in 1.5f..2.4f
+    }.mapNotNull { it.text("file_path") }.map { "https://image.tmdb.org/t/p/original$it" }.distinct()
+
+    fun pages(body: String?): Int = (root(body)?.get("meta") as? JsonObject)?.int("last_page") ?: 1
+
     /** Wallhaven's tag for one of [names] in the details of a picture: its id, when it is one of a person or a band. */
     fun parseTag(body: String?, names: List<String>): Int? = (root(body)?.get("data") as? JsonObject)?.list("tags").orEmpty()
         .firstOrNull { t -> t.text("name")?.substringBefore(" (")?.let { n -> names.any { sameArtistName(it, n) } } == true && t.text("category").orEmpty().let { c -> PEOPLE.any { it in c } } }?.int("id")
@@ -124,24 +131,41 @@ internal object MusicScreenArt {
         val parts = async {
             for (n in asked) for (p in TmdbService.searchPeople(n).filter { p -> names.any { sameArtistName(it, p.name) } }.take(2)) {
                 val roles = MusicScreenRules.parseCredits(ask("person/${p.id}/combined_credits"))
-                if (MusicScreenRules.isArtist(p.name, p.knownForDepartment, roles, names)) return@async MusicScreenRules.byPart(roles, names)
+                if (MusicScreenRules.isArtist(p.name, p.knownForDepartment, roles, names)) {
+                    return@async MusicScreenRules.byPart(roles, names) to MusicScreenRules.parseTagged(ask("person/${p.id}/tagged_images"))
+                }
             }
-            emptyList()
+            emptyList<ScreenTitle>() to emptyList<String>()
         }
-        val titles = MusicScreenRules.best(films.flatMap { it.await() } + parts.await(), names)
+        val titles = MusicScreenRules.best(films.flatMap { it.await() } + parts.await().first, names)
         val art = titles.map { t -> async { runCatching { TmdbService.fetchBackdropUrls(t.id, if (t.show) "tv" else "movie", "original", MusicScreenRules.share(t, names), textlessOnly = true) }.getOrDefault(emptyList()) } }.map { it.await() }
-        log.i { "TMDB: ${names.first()}: ${titles.size} titles, ${art.sumOf { it.size }} pictures" }
-        MusicScreenRules.mixed(art)
+        val tagged = parts.await().second
+        log.i { "TMDB: ${names.first()}: ${titles.size} titles, ${art.sumOf { it.size }} pictures, ${tagged.size} marked with them" }
+        MusicScreenRules.mixed(art + listOf(tagged))
     }
 
-    /** From Wallhaven, which needs no key: the photographs it has tagged with the artist's name. */
+    /** From Wallhaven, which needs no key: the photographs it has tagged with one of the artist's names ("2Pac" there, "Tupac Shakur" elsewhere). */
     suspend fun photos(names: List<String>): List<String> {
         val base = "https://wallhaven.cc/api/v1"
-        val name = names.firstOrNull { it.length >= 3 } ?: return emptyList()
-        // A word can mean anything ("oasis" is a desert): the tag of the band is looked up first, on a picture that has it.
-        val first = MusicScreenRules.parseIds(get("$base/search?q=${"\"$name\"".encodeURLParameter()}&categories=001&purity=100&sorting=relevance"))
-        val tag = first.take(3).firstNotNullOfOrNull { id -> MusicScreenRules.parseTag(get("$base/w/$id"), names) } ?: return emptyList()
-        return MusicScreenRules.parsePhotos(get("$base/search?q=${"id:$tag".encodeURLParameter()}&categories=001&purity=100&atleast=1920x1080&sorting=favorites"))
-            .also { found -> log.i { "Wallhaven: $name: ${found.size} pictures" } }
+        /** No answer is not "nothing there": it is asked again another time. */
+        suspend fun ask(url: String): String = get(url) ?: error("no answer")
+        for (name in names.filter { it.length >= 3 }.take(3)) {
+            // A word can mean anything ("oasis" is a desert): the tag of the band is looked up first, on a picture that has it.
+            val first = MusicScreenRules.parseIds(ask("$base/search?q=${"\"$name\"".encodeURLParameter()}&categories=001&purity=100&sorting=relevance"))
+            val tag = first.take(3).firstNotNullOfOrNull { id -> MusicScreenRules.parseTag(get("$base/w/$id"), names) } ?: continue
+            val found = ArrayList<String>()
+            var page = 1
+            while (page <= WALL_PAGES) {
+                val body = ask("$base/search?q=${"id:$tag".encodeURLParameter()}&categories=001&purity=100&atleast=1920x1080&sorting=favorites&page=$page")
+                found += MusicScreenRules.parsePhotos(body)
+                if (page++ >= MusicScreenRules.pages(body)) break
+            }
+            log.i { "Wallhaven: $name: ${found.size} pictures" }
+            return found
+        }
+        return emptyList()
     }
+
+    /** Of 24 each. */
+    private const val WALL_PAGES = 4
 }

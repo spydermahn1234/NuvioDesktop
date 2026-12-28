@@ -10,21 +10,34 @@ internal object StageArts {
 
     fun after(arts: List<String>, now: String?): String? = if (arts.isEmpty()) null else arts[(arts.indexOf(now) + 1) % arts.size]
 
-    private val whole = LinkedHashMap<String, List<String>>()
+    private val kept = LinkedHashMap<String, List<String>>()
+    private val complete = HashSet<String>()
 
-    /** All there are of [name], once they are known; the Stage then does not begin with the few that came first. */
-    fun known(name: String?): List<String>? = synchronized(whole) { whole[name?.trim()?.lowercase()] }
+    private fun key(name: String?) = name?.trim()?.lowercase().orEmpty()
 
-    fun keep(name: String, arts: List<String>) = synchronized(whole) {
-        whole.remove(name.trim().lowercase())
-        whole[name.trim().lowercase()] = arts
-        while (whole.size > 60) whole.remove(whole.keys.first())
+    /** All that has been found of [name], so that the Stage does not begin with the few that came first. */
+    fun known(name: String?): List<String>? = synchronized(kept) { kept[key(name)] }
+
+    /** fork:promo-pictures - whether that is all: with a source that did not answer it is not, and is asked for again. */
+    fun whole(name: String?): Boolean = synchronized(kept) { key(name) in complete }
+
+    fun keep(name: String, arts: List<String>, whole: Boolean = true) = synchronized(kept) {
+        val k = key(name)
+        kept.remove(k)
+        kept[k] = arts
+        if (whole) complete += k else complete -= k
+        while (kept.size > 60) kept.keys.first().let { kept.remove(it); complete -= it }
     }
 
-    /** All pictures of [name], those the library has ([own]) first. Null when TheAudioDB did not answer. */
+    /** All pictures of [name], those the library has ([own]) first. Null when there is none and TheAudioDB did not answer. */
     suspend fun load(name: String, browseId: String?, own: List<String>): List<String>? {
-        known(name)?.let { return it }
-        val wide = if (own.isEmpty()) (ArtistFanartRepository.lookup(name) ?: return null).wide else emptyList()
-        return (own + wide + ArtistFanartRepository.more(name, browseId)).distinct().also { keep(name, it) }
+        val before = known(name)
+        if (before != null && whole(name)) return before
+        val wide = ArtistFanartRepository.lookup(name)
+        val more = ArtistFanartRepository.more(name, browseId)
+        val all = (before.orEmpty() + own + wide?.wide.orEmpty() + more).distinct()
+        if (all.isEmpty() && wide == null) return null
+        keep(name, all, whole = wide != null && ArtistFanartRepository.whole(name))
+        return all
     }
 }

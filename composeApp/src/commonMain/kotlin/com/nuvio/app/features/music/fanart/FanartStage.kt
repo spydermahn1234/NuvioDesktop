@@ -832,20 +832,16 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     // All there are, the ones left out too: the menu can bring those back.
     val allArts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name, ref?.browseId, leftOut) {
         val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
-        value = StageArts.known(ref?.name) ?: known
-        if (StageArts.known(ref?.name) != null) return@produceState
-        val name = ref?.name?.takeIf { it.isNotBlank() } ?: return@produceState
+        val name = ref?.name?.takeIf { it.isNotBlank() }
+        value = StageArts.known(name) ?: known
+        if (name == null || StageArts.whole(name)) return@produceState
         // What comes later goes behind what is there, so that the picture on the screen stays.
-        var answered = (known - leftOut).isNotEmpty()
-        for ((i, wait) in ArtistFanartRepository.TRIES_MS.withIndex()) {
-            if (!answered) {
-                delay(wait)
-                ArtistFanartRepository.lookup(name)?.let { value = (value + it.wide).distinct(); answered = true }
-            }
-            if (i == 0) value = (value + ArtistFanartRepository.more(name, ref.browseId)).distinct()
-            if (answered) break
+        if (value.isEmpty()) ArtistFanartRepository.lookup(name)?.let { value = it.wide }
+        for (wait in ArtistFanartRepository.TRIES_MS) {
+            delay(wait)
+            StageArts.load(name, ref.browseId, known)?.let { value = (value + it).distinct() }
+            if (StageArts.whole(name)) break
         }
-        if (answered) StageArts.keep(name, value)
     }
     // fork:prove-it - after three seconds, so that a picture on its way out does not count.
     LaunchedEffect(FanartStageMemory.art, leftOut) {

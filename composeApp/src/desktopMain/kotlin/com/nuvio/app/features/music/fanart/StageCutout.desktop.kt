@@ -38,6 +38,13 @@ internal actual fun cutOut(image: Image, key: String): StageCutout? {
     return somebody ?: if (faces.isEmpty()) null else StageCutout(null, FloatArray(SMALL_COLS * SMALL_ROWS), SMALL_COLS, SMALL_ROWS, faces, bitmap.width, bitmap.height)
 }
 
+/** fork:promo-pictures - a title card, a cover or a view has nobody in it. */
+internal actual fun somebodyIn(image: Image): Boolean {
+    val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return false
+    val sample = HeroBackdropFramer.readRgbaForFraming(bitmap) ?: return false
+    return HeroBackdropFramer.facesIn(sample, 0.6f).any { it.bottom - it.top >= 0.1f }
+}
+
 /** Surer than this it is a face. Home asks for more, but a profile gets no more than this. */
 private const val FACE_SCORE = 0.5f
 /** Of the picture's height: a crowd's faces are not in anybody's way. */

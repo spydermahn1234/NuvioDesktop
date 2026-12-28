@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Many More Pictures Of Every Artist (Dec 28)** - Not yet tried on the TV.
+  - **The Music pages go through them all:** they showed one picture of an artist and stayed with it. Leave the keys alone and, as on the Stage, another one comes every 20 seconds.
+  - **Apple Music, a new source without a key:** the large picture the artist's label chose, and a still of each music video that has somebody's face in it. Title cards and covers are left out. Which page is theirs comes from MusicBrainz, or from the songs on it, never from the name alone: there are sixteen artists called Ren.
+  - **All their names:** Wallhaven and TMDB are also asked for "Tupac Shakur" when the artist is "2Pac". TMDB also gives the pictures of films that are marked with the artist, and Wallhaven up to four pages in place of one.
+  - **Fix: a source that did not answer** counted as one without pictures until Nuvio was started again. Only that one is asked again now. And TheAudioDB's pictures are used beside those the library has, not only in place of them.
 - **Live Videos On An Artist's Page (Dec 28)** - Not yet tried on the TV. Some live versions are only on YouTube as a video, such as "Chalk Outlines" by Ren and Chinchilla. The line of words over an artist's name has a new last word, **Live videos**. It searches normal YouTube, leaves out reactions, covers by others, lyric videos and lessons, and lists the rest: the artist's own channel first, then the most watched. OK plays that very video on the Stage, and the list goes on after it. The search is done once for each artist until Nuvio is closed.
 - **Words Bring Pictures On The Stage (Dec 28)** - Not yet tried on the TV.
   - **Word pictures:** when a word names a thing, its picture springs up behind the word as it is sung, with small ones round it: a heart with "love", a moon with "midnight", rain, stars, a crown, a key, a clock, a gear and more, 40 in all. They stand behind whoever is in the picture, also inside a music video. With an AI, words that only mean one of these bring it too ("empire" a crown). The Stage's menu has **Word pictures** to switch them off.

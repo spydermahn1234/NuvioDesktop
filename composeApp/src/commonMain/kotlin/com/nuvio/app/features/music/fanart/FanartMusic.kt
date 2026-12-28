@@ -275,6 +275,7 @@ internal fun FanartMusic(
     onExit: (() -> Unit)? = null,
     year: Int? = null,
     artOf: suspend (String, LibraryArtist?, Set<String>) -> ArtistPictures? = ::musicArtOf,
+    allArtOf: suspend (String, LibraryArtist?) -> List<String> = ::allMusicArtOf,
 ) {
     remember { FanartSettingsRepository.ensureLoaded() }
     val settings by FanartSettingsRepository.state.collectAsStateWithLifecycle()
@@ -714,6 +715,15 @@ internal fun FanartMusic(
         if (!canIdle || idle) return@LaunchedEffect
         delay(FanartMotion.IDLE_AFTER_MS)
         idle = true
+    }
+    // fork:promo-pictures - then it goes on through all there are of the artist, as on the Stage.
+    LaunchedEffect(idle, about, refused, leftOut) {
+        val name = about.first?.takeIf { idle && it.isNotBlank() } ?: return@LaunchedEffect
+        val arts = allArtOf(name, libraryByName[name.lowercase()]) - refused - leftOut
+        while (arts.size > 1) {
+            delay(FanartMotion.GALLERY_STEP_MS)
+            StageArts.after(arts, picture?.url)?.let { picture = FanartPicture(it) }
+        }
     }
     fun wake() {
         idle = false
@@ -1467,6 +1477,10 @@ internal suspend fun musicArtOf(name: String, artist: LibraryArtist?, refused: S
     val more = ArtistFanartRepository.more(name, artist?.id)
     return if (more.isEmpty()) found else ArtistPictures(found?.wide.orEmpty() + more, found?.portrait)
 }
+
+/** fork:promo-pictures - every picture there is of an artist, for the gallery of the Music pages. */
+internal suspend fun allMusicArtOf(name: String, artist: LibraryArtist?): List<String> =
+    StageArts.load(name, artist?.id, artist?.art?.let { a -> a.backgrounds.ifEmpty { listOfNotNull(a.wideThumb) } }.orEmpty()).orEmpty()
 
 /** [FanartMusic] with the app's library, play log, account and player. [state] is the tab's, or a page's of its own. */
 @Composable
