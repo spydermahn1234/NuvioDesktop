@@ -102,6 +102,7 @@ import com.nuvio.app.features.home.shelves.ShelfToneRules
 import com.nuvio.app.features.music.ArtistFanartRepository
 import com.nuvio.app.features.music.ArtistPictures
 import com.nuvio.app.features.music.MusicAlbum
+import com.nuvio.app.features.music.MusicPlayMode
 import com.nuvio.app.features.music.MusicCatalog
 import com.nuvio.app.features.music.MusicPlayback
 import com.nuvio.app.features.music.MusicPlayer
@@ -407,6 +408,7 @@ internal fun FanartMusic(
         val read = when (source.kind) {
             MusicSourceList.Kind.Local -> playlists.firstOrNull { it.id == source.id }?.asAlbum()
             MusicSourceList.Kind.Account -> if (value?.second != null) return@produceState else loadPlaylistQueue(catalog, source.id, source.title, source.cover)
+            MusicSourceList.Kind.Live -> if (value?.second != null) return@produceState else LiveVideos.load(catalog, source)
             else -> null
         }
         value = source.id to read
@@ -538,6 +540,7 @@ internal fun FanartMusic(
             MusicSourceList.Kind.Account -> runner.playlist(source.id, source.title, how, source.cover)
             MusicSourceList.Kind.Artist -> runner.artistRadio(source.id, source.title.removeSuffix(" radio"), how)
             MusicSourceList.Kind.Song -> runner.songRadio(MusicTrack(source.id, source.title.removeSuffix(" radio"), emptyList(), 0, 1, isAvailable = true), how)
+            MusicSourceList.Kind.Live -> state.go(MusicPlace.Songs(source))
         }
     }
     fun playAlbum(album: MusicCoverAlbum, how: PlayHow) {
@@ -562,7 +565,8 @@ internal fun FanartMusic(
             is MusicRow.Does.Song -> playTrack(does.track, PlayHow.Now)
             is MusicRow.Does.InList -> listQueue?.second?.let { queue ->
                 stageWhenPlaying()
-                player.play(queue, trackIndex = does.index)
+                // A live video is there to be seen, whatever the last song played as.
+                if (does.track.isVideo) player.play(queue, trackIndex = does.index, mode = MusicPlayMode.Video) else player.play(queue, trackIndex = does.index)
             }
             is MusicRow.Does.Search -> { state.search(does.text); state.findOnLetters = false; state.findByKeys = false }
             MusicRow.Does.NewPlaylist -> onEditPlaylist(MusicPlaylistRepository.create().id)
@@ -796,7 +800,7 @@ internal fun FanartMusic(
             }
             MusicPlace.Albums -> FanartMusicRules.wallMove(index, dx, dy, count)?.let { state.set(it) }
             is MusicPlace.Artist -> when {
-                artistWord >= 0 && dx != 0 -> state.setArtistWord(under, (artistWord + dx).coerceIn(0, 2))
+                artistWord >= 0 && dx != 0 -> state.setArtistWord(under, (artistWord + dx).coerceIn(FanartMusicRules.artistWords(true).indices))
                 artistWord >= 0 -> if (dy > 0 && shelf.isNotEmpty()) state.setArtistWord(under, -1)
                 dx != 0 -> moveTo(index + dx, wraps = !repeat)
                 dy < 0 && !repeat -> state.setArtistWord(under, if (saved(under.id)) 1 else 0)
@@ -846,7 +850,8 @@ internal fun FanartMusic(
         when (word) {
             0 -> if (saved(place.id)) state.go(MusicPlace.Menu(MusicMenuTarget.Artist(place.id, name))) else { addArtist(place.id, name); state.setArtistWord(place, 0) }
             1 -> deeper(name)
-            else -> play(MusicSourceList(place.id, name, MusicSourceList.Kind.Artist, null), PlayHow.Now)
+            2 -> play(MusicSourceList(place.id, name, MusicSourceList.Kind.Artist, null), PlayHow.Now)
+            else -> state.go(MusicPlace.Songs(LiveVideos.list(place.id, name)))
         }
     }
     fun enter() {
@@ -1224,7 +1229,8 @@ internal fun FanartMusic(
                             modifier = listRoom,
                         )
                         if (shown.isEmpty()) MusicNote(
-                            if (lastList is MusicPlace.Songs) { if (listQueue == null) "Reading the songs" else if (listQueue.second == null) "Couldn’t read this list. Press Back and try again." else "No songs in it yet" }
+                            if ((lastList as? MusicPlace.Songs)?.source?.kind == MusicSourceList.Kind.Live) { if (listQueue == null) "Looking for live videos" else if (listQueue.second == null) "YouTube gave no answer. Press Back and try again." else "No live videos found" }
+                            else if (lastList is MusicPlace.Songs) { if (listQueue == null) "Reading the songs" else if (listQueue.second == null) "Couldn’t read this list. Press Back and try again." else "No songs in it yet" }
                             else if (lastList == MusicPlace.Artists) { if (artists == null) "" else "No artists yet. Type a name to find one." } else "Nothing played yet. Type a name to find music.",
                             FanartInk.Light, shadow = true,
                         )

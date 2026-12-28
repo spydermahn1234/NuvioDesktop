@@ -372,3 +372,9 @@ since 2026-12-28 19:00
 saw \(Prove\) saw video.heard
 only used
 says lyrics were laid on a video by listening; whether they are with the singer, only you can see
+
+check Music > Ren > Up to the words over the name > Live videos: a list comes
+since 2026-12-28 22:00
+saw \(Prove\) saw live_videos [1-9]\d* of \d+ for Ren
+only used
+says live videos of Ren were found; whether "Chalk Outlines" is one of them, only you can see

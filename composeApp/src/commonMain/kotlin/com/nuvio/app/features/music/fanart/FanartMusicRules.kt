@@ -102,8 +102,8 @@ internal data class MusicSourceList(
     val songs: Int? = null,
     val note: String? = null,
 ) {
-    /** [Local]: made or imported here. [Account]: a YouTube Music list or mix. [Song], [Artist]: a radio from one. */
-    enum class Kind { Local, Account, Song, Artist }
+    /** [Local]: made or imported here. [Account]: a YouTube Music list or mix. [Song], [Artist]: a radio from one. [Live]: an artist's live videos (fork:live-videos). */
+    enum class Kind { Local, Account, Song, Artist, Live }
 
     val radio: Boolean get() = kind == Kind.Song || kind == Kind.Artist || (kind == Kind.Account && com.nuvio.app.features.music.isRadioPlaylistId(id))
 }
@@ -262,7 +262,7 @@ internal object FanartMusicRules {
     }?.takeIf { it.first.startsWith("UC") && it.second.isNotBlank() }
 
     /** The words over an artist's name. The first one adds them, and says so once they are in. */
-    fun artistWords(saved: Boolean): List<String> = listOf(if (saved) "In your library" else "Add to the library", "More like them", "Radio")
+    fun artistWords(saved: Boolean): List<String> = listOf(if (saved) "In your library" else "Add to the library", "More like them", "Radio", "Live videos")
 
     // ---- Find. ----
 

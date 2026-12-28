@@ -196,7 +196,7 @@ title its own place, and the one in focus the middle of the screen.
 - The page is heard. The chorus of the best known song starts by itself, and what played before goes on where it was afterwards.
 - OK adds them, Right is the next, Down goes on with artists like this one, Up plays another song. The page says so at its foot,
   and never goes away as a gallery does. Whoever is added gets one slash in the accent colour over the whole page.
-- On the page of an artist who is not in the library, "Add to the library" is in focus first. In Find, Right adds whoever made the row.
+- On the page of an artist who is not in the library, "Add to the library" is in focus first. "Live videos" is the last of those words and opens a list. In Find, Right adds whoever made the row.
 
 ### The Underground
 

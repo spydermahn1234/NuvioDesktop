@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Live Videos On An Artist's Page (Dec 28)** - Not yet tried on the TV. Some live versions are only on YouTube as a video, such as "Chalk Outlines" by Ren and Chinchilla. The line of words over an artist's name has a new last word, **Live videos**. It searches normal YouTube, leaves out reactions, covers by others, lyric videos and lessons, and lists the rest: the artist's own channel first, then the most watched. OK plays that very video on the Stage, and the list goes on after it. The search is done once for each artist until Nuvio is closed.
 - **Words Bring Pictures On The Stage (Dec 28)** - Not yet tried on the TV.
   - **Word pictures:** when a word names a thing, its picture springs up behind the word as it is sung, with small ones round it: a heart with "love", a moon with "midnight", rain, stars, a crown, a key, a clock, a gear and more, 40 in all. They stand behind whoever is in the picture, also inside a music video. With an AI, words that only mean one of these bring it too ("empire" a crown). The Stage's menu has **Word pictures** to switch them off.
   - **Thirteen more lines that do what they say:** beside the turning circle a line can now form a heart, an infinity sign, an arch or a spiral; and it can ride a wave, blow away, break in two, grow, echo, swing, hop, flicker like neon or run past. The same one does not come again for some lines.
