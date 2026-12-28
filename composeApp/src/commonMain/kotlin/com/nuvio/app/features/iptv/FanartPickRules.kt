@@ -26,6 +26,8 @@ internal enum class PickWay(val label: String) {
     Following("Following"),
     Ask("Just ask"),
     Week("Your week"),
+    /** fork:smart-guide - pages of its own (smart/EpgScreen.kt), only with its switch on. */
+    Guide("For you"),
 }
 
 /** What OK on a line does. */

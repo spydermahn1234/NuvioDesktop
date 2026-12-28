@@ -162,6 +162,22 @@ check by the first words, so change both together. A development tool, like the 
   profile in Watching together (its taste cannot be read without opening it, so the other person is a guest), music that a plan could start.
 - Tests: `RoomRulesTest`, `EveningPlannerTest` (the handoff's golden evening), `RoomDeskTest` (counts requests), `RoomRenderTest` (all pages, with keys).
 
+## The Intelligent EPG (Nick, Dec 28 2026)
+
+`fork:smart-guide`, all in `features/iptv/smart/`: "For you" in Live TV's Pick for me, off until `IptvSettings.smartGuide` is switched on. Fork-only.
+- `EpgModels` (`Airing`: one showing, known by channel and start; `EpgTopic`), `EpgRules` (scores, reasons and every list), `EpgPlanner` (My channel, swaps, what became of a
+  saved line-up, what saving does): pure, times are epoch ms. `EpgSources` (`EpgIndex`: the guide as airings; `EpgView`: every list worked out at once, off the UI thread),
+  `EpgDesk` (where the viewer is, in memory), `EpgNotes` (the one request), `EpgScreen` (every page as a `RoomPage`), `EpgShell` (draws it, owns the keys), `EpgWiring`
+  (`EpgHost`, `SmartGuide`). Hooks: `PickWay.Guide` and `onEnter` in `FanartPick*.kt`, `FanartTvMemory.jump` (the guide at a time, Back comes back), `guidePrefs`/`guidePlans`/
+  `setGuidePlan`/`weekChannels` in `IptvRepository.kt`, `week` in `XmltvGuide.build`, `catchupOnly` in `IptvPlayback.kt`, `big`/`helpWide` in `RoomParts.kt`, `ProfileRepository.kt`.
+- **Being on a line does nothing.** Only a word plays, reminds or keeps, and what it is about is looked up in the guide again right then.
+- **A line-up is reminders that only alert.** Its slots say which reminders are its own (`ours`); only those are ever removed, and none that has become a switch since. Do not send
+  `PickAct.Take` or `Approve` from here: they switch. Switching by itself is left out on purpose: `IptvReminderEngine` fires without looking at the guide again, so a stale one could not be stopped.
+- Never say repeat, watchlist or moved from a name alone: a film needs its name and year, a series its name and S/E number (`EpgRules.contentId`). A series in the library is therefore never matched.
+- Look things up in `EpgIndex` (`at`, `same`): a walk through the guide for each line is seconds on a large list.
+- Tests: `EpgRulesTest`, `EpgPlannerTest` (against every other way there is), `EpgNotesTest` (counts requests), `EpgScreenTest` (all pages, with keys; its `room_epg_*.png`), `EpgHostTest`
+  (a real list and guide: no stream is asked for by looking). `EpgFixture.kt` is the brief's invented evening, for tests only.
+
 ## DEV ONLY: Nuvio Remote's Checks tab is not for end users
 
 The Checks tab, called Forge since Nov 28 (commit 58ba30ff, Nov 16 2026: `remote-android/**/Checks.kt`, `ChecksStore.kt`, `ChecksScreen.kt`,

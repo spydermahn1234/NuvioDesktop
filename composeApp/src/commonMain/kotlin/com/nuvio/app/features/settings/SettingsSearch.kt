@@ -566,6 +566,7 @@ private fun settingsSearchEntries(
         // fork:live-tv-weed
         PlaybackSearchRow("iptv-weed", resolve(Res.string.iptv_settings_weed), withoutCounts(resolve(Res.string.iptv_settings_weed_description)), resolve(Res.string.iptv_settings_section_general)),
         // fork:live-tv-evening
+        PlaybackSearchRow("iptv-smart-guide", "Intelligent guide", "For you, the week ahead and an evening of your own in Pick for me", resolve(Res.string.iptv_settings_section_general)),
         PlaybackSearchRow("iptv-evening", resolve(Res.string.iptv_settings_evening), resolve(Res.string.iptv_settings_evening_description), resolve(Res.string.iptv_settings_section_general)),
         // fork:live-tv-subtitles
         PlaybackSearchRow("iptv-live-subtitles", resolve(Res.string.iptv_settings_live_subtitles), resolve(Res.string.iptv_settings_live_subtitles_description), resolve(Res.string.iptv_settings_section_general)),

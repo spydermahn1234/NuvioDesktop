@@ -62,6 +62,8 @@ class XmltvGuide(
         /** Past programmes kept, for the guide grid (and catch-up later). */
         const val WINDOW_BEFORE_MS = 24 * 3600_000L
         const val WINDOW_AFTER_MS = 36 * 3600_000L
+        /** fork:smart-guide - the same for the few channels that Week ahead is about. */
+        const val WEEK_AFTER_MS = 7 * 24 * 3600_000L
 
         private val PREFIX = Regex("""^[a-z]{2,3}\s*[:|]\s*""")
         private val COUNTRY_SUFFIX = Regex("""\.([a-z]{2,3})(?:@[^\s]+)?$""")
@@ -145,6 +147,9 @@ class XmltvGuide(
             fromMs: Long,
             toMs: Long,
             fetchedAt: Long,
+            /** fork:smart-guide - [week]'s programmes are kept up to [weekTo]. */
+            week: List<IptvChannel> = emptyList(),
+            weekTo: Long = toMs,
             parse: (XmltvParser) -> Unit,
         ): XmltvGuide {
             val wantedIds = channels.flatMapTo(HashSet()) { epgIdCandidates(it.epgId) }
@@ -156,6 +161,10 @@ class XmltvGuide(
             val looseIds = channels.mapNotNullTo(HashSet()) { c -> c.epgId?.takeIf { it.isNotBlank() }?.let(::looseId) }.apply { remove("") }
             val looseNames = channels.mapTo(HashSet()) { looseName(it.name) }.apply { remove("") }
             val loose = HashMap<String, String>()
+            val weekIds = week.flatMapTo(HashSet()) { epgIdCandidates(it.epgId) }
+            val weekNames = week.mapTo(HashSet()) { normalizeName(it.name) }.apply { remove("") }
+            val weekLoose = week.mapTo(HashSet()) { looseName(it.name) }.apply { remove("") }
+            val weekLooseIds = week.mapNotNullTo(HashSet()) { c -> c.epgId?.takeIf { it.isNotBlank() }?.let(::looseId) }.apply { remove("") }
             val programmes = HashMap<String, ArrayList<IptvEpgEntry>>()
             val titles = HashMap<String, String>() // titles repeat a lot: one String per title
             var kind: String? = null // of the programme being read, from its categories
@@ -198,6 +207,7 @@ class XmltvGuide(
                         }
                     }
                     val nearId = looseId(id)
+                    if (week.isNotEmpty() && (nearId in weekLooseIds || displayNames.any { normalizeName(it) in weekNames || looseName(it) in weekLoose })) weekIds += lower
                     if (nearId in looseIds && "i:$nearId" !in loose) {
                         loose["i:$nearId"] = lower
                         nameIds += lower
@@ -210,7 +220,7 @@ class XmltvGuide(
                     image = null
                     year = null
                     flags = 0
-                    end > fromMs && start < toMs && ch.lowercase().let { it in wantedIds || it in nameIds }
+                    end > fromMs && ch.lowercase().let { (start < toMs || start < weekTo && it in weekIds) && (it in wantedIds || it in nameIds) }
                 },
                 onProgramme = { ch, start, end, title ->
                     val clean = IptvGuideText.clean(title)

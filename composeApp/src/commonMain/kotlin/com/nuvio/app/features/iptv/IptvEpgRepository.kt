@@ -158,7 +158,7 @@ object IptvEpgRepository {
             state.update { it.copy(loading = true, failed = false, error = null) }
             var failure: IptvSourceException? = null
             val fresh = try {
-                IptvSources.loadGuide(url, content.channels).takeIf { it.programmes.isNotEmpty() }
+                IptvSources.loadGuide(url, content.channels, IptvRepository.weekChannels(content)).takeIf { it.programmes.isNotEmpty() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

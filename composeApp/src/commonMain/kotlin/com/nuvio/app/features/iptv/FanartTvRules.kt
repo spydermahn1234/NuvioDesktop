@@ -183,6 +183,8 @@ internal object FanartTvRules {
     const val WIDTH = WINDOW_MIN * PX
     /** How far ahead the guide goes. */
     private const val AHEAD_MS = 36 * 60 * MINUTE
+    /** fork:smart-guide - where the guide has a channel's whole week, it goes on for as long as there are programmes. */
+    private const val WEEK_MS = 8 * 24 * 60 * MINUTE
 
     /** The half hour [now] is in: where the guide opens. */
     fun base(now: Long): Long = now - Math.floorMod(now, HALF)
@@ -197,7 +199,7 @@ internal object FanartTvRules {
         var at = from
         for (entry in entries) {
             if (entry.endMs <= now || entry.endMs <= entry.startMs) continue
-            if (entry.startMs > now + AHEAD_MS) break
+            if (entry.startMs > now + WEEK_MS) break
             if (entry.startMs - at > MINUTE && !(out.isEmpty() && entry.startMs <= now)) out += FanartTvSlot(at, entry.startMs, null)
             out += FanartTvSlot(entry.startMs, entry.endMs, entry)
             at = max(at, entry.endMs)

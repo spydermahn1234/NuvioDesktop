@@ -97,6 +97,27 @@ Needs the new Nuvio on the PC (build.cmd), and Settings > Pre-show > Watch-along
 - [ ] Pause a film after some notes: the people and the last notes stand at the right as leaning slabs, over nothing else
 - [ ] Settings > Pre-show > Watch-along > Plop off: the notes come without a sound
 
+## Intelligent guide (Dec 28)
+
+Needs the new Nuvio on the PC (build.cmd). Settings > Live TV > Intelligent guide: On. Then Live TV > Groups > Pick for me > For you. For the week ahead, load the guide again once.
+
+- [ ] (must) For you > Remind me on a pick: the card comes two minutes before it starts, and no channel changes by itself
+- [ ] (must) Go through every page of For you with the arrows for a few minutes: no sound, no video, nothing starts
+- [ ] (must) My channel > Preview > Save plan > Add reminders, twice: each programme has one reminder, and one that you set yourself is still there
+- [ ] (must) You'd have missed this > Play replay: the recording plays; when it cannot, the page stays and no live channel comes
+- [ ] The three picks and their reasons are right for you after you chose interests in Preferences
+- [ ] Remind me becomes Watch at the minute the programme starts, on the same line
+- [ ] For you > Guide: the guide opens on that programme, and Back comes to the same page again
+- [ ] Watch a pick, then Back: the page is on the same line
+- [ ] On your watchlist: a film from your library that is on television is there, and no other film of that name
+- [ ] Week ahead: your favourites go more than two days ahead after the guide was loaded again; Open day and Back keep the line
+- [ ] Week ahead: Manchester United's own match is marked, and none of the women's, youth or reserve sides
+- [ ] Preferences > Hide scores: no score in these pages, and the Sport pages still have theirs
+- [ ] Preferences > ChatGPT notes on > Done, then Generate notes: a line on the picks, from one request
+- [ ] With the network off: the pages, the reasons and the line-up work, and the pictures may be missing
+- [ ] The ten pages are good to read from the sofa, also with a long name and over a bright picture
+- [ ] Switch it off: Pick for me is as it was, and the reminders that were set stay
+
 ## Read the Room (Dec 28)
 
 Needs the new Nuvio on the PC (build.cmd). Settings > What to watch > Read the Room: On. Then What to watch > Read the Room.

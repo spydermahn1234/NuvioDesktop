@@ -134,6 +134,8 @@ internal object FanartTvMemory {
     var place = FanartTvPlace.Channels
     var group: String? = null
     val channelByGroup = HashMap<String, String>()
+    /** fork:smart-guide - open the guide at this time (0: now), once; Back goes to Pick for me again. */
+    var jump: Long? = null
 
     fun open(playlistId: String) {
         if (playlist == playlistId) return
@@ -141,6 +143,7 @@ internal object FanartTvMemory {
         place = FanartTvPlace.Channels
         group = null
         channelByGroup.clear()
+        jump = null
     }
 }
 
@@ -198,11 +201,13 @@ internal fun FanartTv(
     }
 
     // ---- Where we are. ----
-    var place by remember { mutableStateOf(FanartTvMemory.place) }
+    val jump = remember { FanartTvMemory.jump.also { FanartTvMemory.jump = null } }
+    var place by remember { mutableStateOf(if (jump != null) FanartTvPlace.Guide else FanartTvMemory.place) }
     var groupId by remember { mutableStateOf(FanartTvMemory.group) }
     val channelByGroup = remember { mutableStateMapOf<String, String>().apply { putAll(FanartTvMemory.channelByGroup) } }
     // The time the guide's focus is at: going up and down keeps it. 0 is now.
-    var guideAt by remember { mutableLongStateOf(0L) }
+    var guideAt by remember { mutableLongStateOf(jump ?: 0L) }
+    var fromPick by remember { mutableStateOf(jump != null) }
     var cameFrom by remember { mutableStateOf(FanartTvPlace.Channels) }
     var action by remember { mutableIntStateOf(0) }
     var typed by remember { mutableStateOf("") }
@@ -235,7 +240,7 @@ internal fun FanartTv(
         // The three lists lie beside each other; a programme's page is over them.
         if (from >= 0 && at >= 0 && from != at) cuts.start(scope, FanartCutKind.Slash, if (at > from) 1 else -1, quick = true)
         place = to
-        if (to == FanartTvPlace.Groups || to == FanartTvPlace.Channels) FanartTvMemory.place = to
+        if (to == FanartTvPlace.Groups || to == FanartTvPlace.Channels) { FanartTvMemory.place = to; fromPick = false }
     }
     fun setChannel(of: IptvMergedChannel, inId: String? = group?.id) {
         val id = inId ?: return
@@ -431,7 +436,7 @@ internal fun FanartTv(
     fun back(): Boolean {
         when (place) {
             FanartTvPlace.Page -> goPlace(cameFrom)
-            FanartTvPlace.Guide -> goPlace(FanartTvPlace.Channels)
+            FanartTvPlace.Guide -> if (fromPick) onDoor(FanartTvDoor.PickForMe) else goPlace(FanartTvPlace.Channels)
             FanartTvPlace.Channels -> if (!onBackOut()) goPlace(FanartTvPlace.Groups)
             else -> return false
         }

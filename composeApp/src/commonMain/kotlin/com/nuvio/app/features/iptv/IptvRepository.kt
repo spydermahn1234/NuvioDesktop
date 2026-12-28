@@ -136,6 +136,12 @@ data class IptvSettings(
     val lastPlaylistId: String? = null,
     /** fork:live-tv-hide - by playlist id: the groups and channels hidden from every Live TV list ([IptvHideRules]). */
     val hidden: Map<String, IptvHidden> = emptyMap(),
+    /** fork:smart-guide - Settings > Live TV > Intelligent guide: "For you" in Pick for me. Off until it is switched on. */
+    val smartGuide: Boolean = false,
+    /** fork:smart-guide - by playlist id: what was chosen on its Preferences page. */
+    val guidePrefs: Map<String, com.nuvio.app.features.iptv.smart.EpgPrefs> = emptyMap(),
+    /** fork:smart-guide - by playlist id: the line-up that was saved, and which reminders are its own. */
+    val guidePlans: Map<String, com.nuvio.app.features.iptv.smart.EpgPlan> = emptyMap(),
 ) {
     /** Whether the Live TV entry belongs in the navigation. */
     val tabShown: Boolean
@@ -312,6 +318,8 @@ object IptvRepository {
                 weeds = s.weeds - id,
                 reminders = s.reminders.filterNot { it.playlistId == id },
                 hidden = s.hidden - id,
+                guidePrefs = s.guidePrefs - id,
+                guidePlans = s.guidePlans - id,
             )
         }
         contentStates.remove(id)
@@ -470,6 +478,38 @@ object IptvRepository {
     fun setEvening(enabled: Boolean) {
         ensureLoaded()
         mutate { it.copy(evening = enabled) }
+    }
+
+    fun setSmartGuide(enabled: Boolean) {
+        ensureLoaded()
+        mutate { it.copy(smartGuide = enabled) }
+    }
+
+    fun setGuidePrefs(playlistId: String, prefs: com.nuvio.app.features.iptv.smart.EpgPrefs) {
+        ensureLoaded()
+        mutate { it.copy(guidePrefs = it.guidePrefs + (playlistId to prefs)) }
+    }
+
+    /** fork:smart-guide - the line-up and its reminders are kept together or not at all. A reminder that is there already is left as it is. */
+    fun setGuidePlan(playlistId: String, plan: com.nuvio.app.features.iptv.smart.EpgPlan?, add: List<IptvReminder>, remove: List<String>) {
+        ensureLoaded()
+        mutate { s ->
+            val left = s.reminders.filterNot { it.id in remove }
+            val known = left.mapTo(HashSet()) { it.id }
+            s.copy(
+                reminders = add.filter { it.id !in known }.fold(left) { all, r -> IptvReminderRules.add(all, r) },
+                guidePlans = if (plan == null) s.guidePlans - playlistId else s.guidePlans + (playlistId to plan),
+            )
+        }
+    }
+
+    /** fork:smart-guide - the channels whose guide is kept for a week and not for a day and a half: favourites and Your 40, so that it stays small. */
+    fun weekChannels(content: IptvPlaylistContent): List<IptvChannel> {
+        val s = settings.value
+        if (!s.smartGuide) return emptyList()
+        val id = content.playlist.id
+        val keys = s.lineup[id].orEmpty() + s.favourites.filter { it.startsWith("$id:") }.map { it.removePrefix("$id:") }
+        return keys.distinct().mapNotNull { content.byKey[it] }
     }
 
     fun setAskAi(enabled: Boolean) {

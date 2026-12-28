@@ -119,6 +119,19 @@ class IptvMergedPlaybackTest {
     }
 
     @Test
+    fun `a replay that was asked for by itself never becomes live`() {
+        val start = 1_800_000_000_000L
+        val launch = assertNotNull(IptvPlaybackSession.launchCatchup(playlist, merged, IptvEpgEntry("News", start, start + 30 * 60_000L), resume = false, only = true))
+        assertNull(IptvPlaybackSession.nextCandidateAfter(launch.sourceUrl))
+        assertNull(IptvPlaybackSession.finishCatchup())
+        assertEquals("News", IptvPlaybackSession.active.value?.catchup?.title)
+        assertEquals(false, IptvPlaybackSession.hasAlternates())
+        // Go live, said by the viewer, still does.
+        assertNotNull(IptvPlaybackSession.finishCatchup(asked = true))
+        assertNull(IptvPlaybackSession.active.value?.catchup)
+    }
+
+    @Test
     fun `no recording, no start over`() {
         assertNull(IptvPlaybackSession.launchCatchup(playlist, IptvMergedChannel(listOf(sd)), IptvEpgEntry("News", 1L, 2L)))
         assertNull(IptvPlaybackSession.launchCatchup(playlist.copy(type = IptvPlaylistType.M3u), merged, IptvEpgEntry("News", 1L, 2L)))

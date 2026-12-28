@@ -259,6 +259,13 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - What the form says about a request (preparing, too few titles, the plan's limit) stands in the place of its large line; the form itself never moves.
 - Between its pages goes the slash; Up and Down on a pick are Depth. With Music's "less motion" on, pictures only fade.
 
+### The Intelligent guide
+
+- The pages of Read the Room again (one large thing, rows from 60, a line of words), under "Live TV / <the page>". Titles and times are the guide's own, never drawn into a picture.
+- A line that has nothing to change lets Left and Right go to the words at once; Down from the last line does too, and Up comes back to the same line.
+- The word that is Remind me before the start is Watch after it, in the same place. What does something says so; being on it does nothing.
+- The picture is that of the programme in focus. Pages of values, of a question and of a change are flat black.
+
 ### Read the Room
 
 - The page is where you are, one large thing (124 to 150 on one line, or two smaller ones), light words (40) in a column of 1010, rows from 60, and a line of words at the foot.

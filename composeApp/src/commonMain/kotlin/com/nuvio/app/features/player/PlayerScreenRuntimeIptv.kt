@@ -79,9 +79,14 @@ internal fun PlayerScreenRuntime.BindIptvLiveEffects() {
             IptvRepository.saveCatchupPosition(active.playlist.id, active.channel.key, entry, entry.endMs - entry.startMs)
         }
         if (IptvPlaybackSession.active.value?.catchup != null) {
-            IptvPlaybackSession.finishCatchup()?.let { live ->
+            val live = IptvPlaybackSession.finishCatchup()
+            if (live != null) {
                 IptvPlaybackLog.i { "recording ended; joining the channel live" }
                 reopenIptvSource(live)
+            } else if (IptvPlaybackSession.active.value?.catchupOnly == true) {
+                // fork:smart-guide - Play replay was the recording and nothing else: back to the page it came from.
+                IptvPlaybackLog.i { "recording ended; closing" }
+                args.onBack()
             }
             return@LaunchedEffect
         }
@@ -675,7 +680,7 @@ private fun PlayerScreenRuntime.saveIptvRecordingPosition() {
 /** Catch-up's Go live: leaves the recording for the channel as it is now. */
 private fun PlayerScreenRuntime.joinLiveFromRecording() {
     saveIptvRecordingPosition()
-    val live = IptvPlaybackSession.finishCatchup() ?: return
+    val live = IptvPlaybackSession.finishCatchup(asked = true) ?: return
     IptvPlaybackLog.i { "go live from a recording" }
     iptvRecordingSeekMs = -1L
     iptvReconnectTimesMs.clear()

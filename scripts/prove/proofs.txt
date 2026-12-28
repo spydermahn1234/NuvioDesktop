@@ -328,3 +328,21 @@ since 2026-12-28 13:00
 saw \(Prove\) saw room.playing Film
 only used
 says the plan knew that its film was playing; what the page showed, only you can say
+
+check For you > Remind me on a pick: the card comes
+since 2026-12-28 15:00
+saw \(Prove\) saw guide.remind one
+only used
+says a reminder was set there; that its card came and no channel changed, only you can say
+
+check My channel > Preview > Save plan > Add reminders, twice
+since 2026-12-28 15:00
+saw \(Prove\) saw guide.plan 0 reminders
+only used
+says a line-up was saved again and added no second reminder; that yours is still there, only you can say
+
+check You'd have missed this > Play replay
+since 2026-12-28 15:00
+saw \(Prove\) saw guide.replay started
+only used
+says the recording was asked for; that it played, only you can say

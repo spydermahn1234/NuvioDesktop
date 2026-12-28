@@ -45,6 +45,8 @@ internal class RoomRow(
     /** Said at the foot of the page while the row is in focus; under the title on a page of titles. */
     val help: String = "",
     val faint: Boolean = false,
+    /** On a page of titles: what is large in focus where that is not the name. The label is not said over it then. */
+    val big: String? = null,
     /** Left and Right change it. */
     val step: ((Int) -> Unit)? = null,
     val ok: (() -> Unit)? = null,
@@ -113,6 +115,8 @@ internal fun RoomBig(text: String, large: Int, modifier: Modifier = Modifier) {
 internal fun RoomRows(
     rows: List<RoomRow>, index: Int, position: State<Float>, lit: Boolean, titles: Boolean, seen: Int, resetKey: Any?, still: Boolean,
     onRow: (Int) -> Unit, onHold: (Int) -> Unit, modifier: Modifier = Modifier,
+    /** How wide the words under a title may be. */
+    helpWide: Int = CURATOR_COLUMN,
 ) {
     val click by rememberUpdatedState(onRow)
     val second by rememberUpdatedState(onHold)
@@ -139,10 +143,10 @@ internal fun RoomRows(
                         RoomLine(row.label, row.title?.name ?: row.value, 52, FontWeight.Light)
                     }
                     if (titles) Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).graphicsLayer { alpha = FanartRules.swap(f()) }) {
-                        FanartText(row.label, 44, FontWeight.Light, FanartInk.Light, shadow = true)
-                        RoomBig(row.title?.name ?: row.value.orEmpty(), 124, Modifier.offset(y = (-4).dp))
+                        FanartText(if (row.big == null) row.label else "", 44, FontWeight.Light, FanartInk.Light, shadow = true)
+                        RoomBig(row.big ?: row.title?.name ?: row.value.orEmpty(), 124, Modifier.offset(y = (-4).dp))
                         FanartFacts(row.facts, 38, FontWeight.SemiBold, FanartInk.Light, shadow = true)
-                        if (row.help.isNotEmpty()) FanartText(row.help, 34, FontWeight.Light, FanartInk.Light, Modifier.offset(y = 6.dp).width(CURATOR_COLUMN.dp), shadow = true)
+                        if (row.help.isNotEmpty()) FanartText(row.help, 34, FontWeight.Light, FanartInk.Light, Modifier.offset(y = 6.dp).width(helpWide.dp), shadow = true)
                     } else Row(Modifier.offset(y = (-12).dp).graphicsLayer { alpha = FanartRules.swap(f()) }, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         FanartText(row.label, if (row.label.length <= 19) 72 else 60, FontWeight.Black, FanartInk.Light, Modifier.alignByBaseline(), shadow = true)
                         if (row.value != null) {

@@ -31,13 +31,13 @@ internal object IptvSources {
     }
 
     /** Downloads and reads an XMLTV guide (`.xml` or `.xml.gz`), or an add-on's native EPG. */
-    suspend fun loadGuide(url: String, channels: List<IptvChannel>): XmltvGuide {
+    suspend fun loadGuide(url: String, channels: List<IptvChannel>, /** fork:smart-guide - those kept for a week. */ week: List<IptvChannel> = emptyList()): XmltvGuide {
         if (IptvAddonUrls.isEpgUrl(url)) return IptvAddonClient.loadGuide(url, channels)
         if (!isHttpUrl(url)) throw IptvSourceException(IptvSourceException.Kind.BadUrl, "Bad guide URL")
         val context = coroutineContext
         return IptvHttp.get(url, IPTV_DEFAULT_HEADERS) { input ->
             val now = System.currentTimeMillis()
-            XmltvGuide.build(url, channels, now - XmltvGuide.WINDOW_BEFORE_MS, now + XmltvGuide.WINDOW_AFTER_MS, now) { parser ->
+            XmltvGuide.build(url, channels, now - XmltvGuide.WINDOW_BEFORE_MS, now + XmltvGuide.WINDOW_AFTER_MS, now, week, now + XmltvGuide.WEEK_AFTER_MS) { parser ->
                 // Parsing a big guide takes seconds; stop promptly when the caller is cancelled.
                 val reader = CancellableReader(input.gunzipIfNeeded().reader(Charsets.UTF_8)) { context.ensureActive() }
                 parser.parse(reader.buffered(64 * 1024))

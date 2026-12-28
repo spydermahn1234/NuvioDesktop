@@ -1,6 +1,8 @@
 // FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.iptv.smart.EpgHost
+import com.nuvio.app.features.iptv.smart.SmartGuide
 import com.nuvio.app.features.home.fanart.FanartRules
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,6 +99,7 @@ internal fun FanartPickScreen(
         val stage = requested ?: return@LaunchedEffect
         FanartPickMemory.way = PickWay.entries.firstOrNull { it.name == stage.name } ?: PickWay.One
         FanartPickMemory.inside = true
+        SmartGuide.desk.open = false
         IptvStageNav.consume()
     }
     // Typing in the search line at the top looks through the channels.
@@ -117,6 +120,12 @@ internal fun FanartPickScreen(
         read
     }
     val deeds = remember(playlist, content, settings, alternates, guide) { FanartTvDeeds(playlist, content, settings, alternates, guide) }
+
+    // fork:smart-guide - its pages, over the ways.
+    if (settings.smartGuide && SmartGuide.desk.open) {
+        EpgHost(playlist, content, merged, lineup, settings, alternates, keptCategories, guide, deeds, onBackOut, modifier)
+        return
+    }
 
     // ---- The picks: worked out off the screen's thread, once a minute and whenever an answer to them changes. ----
     val ask = PickChoices.ask
@@ -174,6 +183,7 @@ internal fun FanartPickScreen(
         val days = IptvStageRules.byDay(m.earlier, now)
         val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
         listOfNotNull(
+            if (settings.smartGuide) PickPage(PickWay.Guide, "Three picks with a reason, the week, and an evening of your own", listOf(PickRow("guide", "For you", act = PickAct.None)), "") else null,
             rules.one(pick, pick?.let { p ->
                 val number = m.lineup.firstOrNull { it.channel.primary.uid == p.programme.channel.primary.uid }?.number
                 IptvDoorRules.why(p, now, number, IptvTasteRules.finishText(IptvTasteRules.statOf(m.taste, p.programme.entry.title)))
@@ -360,7 +370,7 @@ internal fun FanartPickScreen(
         looksOf = { p -> FanartTvRules.looks(p.entry, IptvChannelNow(p.channel, emptyList(), content.categoryNames[p.channel.primary.categoryId].orEmpty())) },
         options = options, onCloseOptions = { close() }, onBackOut = onBackOut, modifier = modifier,
         asks = { p -> settings.onDemand && p.onNow(System.currentTimeMillis()) && IptvOnDemandRules.worth(p.entry, System.currentTimeMillis()) },
-        onPage = { pageOf = it }, busy = writing != null,
+        onPage = { pageOf = it }, busy = writing != null, onEnter = { way -> (way == PickWay.Guide).also { if (it) { FanartPickMemory.way = way; SmartGuide.desk.open = true } } },
     )
     writing?.let { of ->
         PickWriting(

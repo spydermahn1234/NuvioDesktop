@@ -274,6 +274,16 @@ internal fun LazyListScope.iptvSettingsContent(
                     modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-evening")),
                     onCheckedChange = IptvRepository::setEvening,
                 )
+                // fork:smart-guide
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Intelligent guide",
+                    description = "Adds “For you” to Pick for me: picks from the guide with a reason, films from your library that are on, the week ahead, and an evening of whole programmes with reminders. Works on this PC, without an account. Off takes the word away and leaves everything else as it was.",
+                    checked = settings.smartGuide,
+                    isTablet = isTablet,
+                    modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("iptv-smart-guide")),
+                    onCheckedChange = IptvRepository::setSmartGuide,
+                )
                 // fork:live-tv-ask-ai
                 var askConsentFor by remember { mutableStateOf<AiConsentTarget?>(null) }
                 SettingsGroupDivider(isTablet = isTablet)

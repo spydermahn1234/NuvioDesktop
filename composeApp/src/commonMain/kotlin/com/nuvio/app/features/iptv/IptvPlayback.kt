@@ -116,6 +116,8 @@ object IptvPlaybackSession {
         val catchupSource: IptvChannel? = null,
         /** Where in [catchup] the recording's link starts, from the programme's start; a seek moves it. */
         val catchupOffsetMs: Long = 0L,
+        /** fork:smart-guide - the channel does not come in the recording's place by itself; Go live still does it. */
+        val catchupOnly: Boolean = false,
         /** The copy currently supplying [candidates] (may belong to another playlist after cross-playlist failover). */
         val activeSource: IptvChannelSource = IptvChannelSource(playlist, channel),
         /**
@@ -163,12 +165,14 @@ object IptvPlaybackSession {
 
     /** Whether the playing channel has another copy to hand over to. */
     fun hasAlternates(): Boolean = _active.value?.let { active ->
-        active.alternates[active.channel.uid].orEmpty().isNotEmpty() || hasPendingAlternateSources(active)
+        !stays(active) && (active.alternates[active.channel.uid].orEmpty().isNotEmpty() || hasPendingAlternateSources(active))
     } == true
+
+    private fun stays(active: Active) = active.catchupOnly && active.catchup != null
 
     /** Whether there is an untried copy for lazy failover, or other playlists still to look for one in. */
     fun hasPendingAlternateSources(active: Active? = _active.value): Boolean =
-        active != null && (active.alternateSources.any { it.sourceKey !in active.triedSourceKeys } || canSearchOtherPlaylists(active))
+        active != null && !stays(active) && (active.alternateSources.any { it.sourceKey !in active.triedSourceKeys } || canSearchOtherPlaylists(active))
 
     private fun canSearchOtherPlaylists(active: Active): Boolean =
         !active.otherPlaylistsSearched && active.catchup == null && searchesOtherPlaylists()
@@ -394,6 +398,8 @@ object IptvPlaybackSession {
          * through carries on.
          */
         resume: Boolean = true,
+        /** fork:smart-guide - the recording and nothing else: when it will not open, or runs out, the channel does not come in its place. */
+        only: Boolean = false,
     ): PlayerLaunch? {
         val source = IptvCatchup.source(playlist, channel) ?: return null
         // A few seconds back, so the resumed picture picks up a moment before where it was left.
@@ -405,7 +411,7 @@ object IptvPlaybackSession {
         }
         val live = withAlternates(playlist, channel.primary, candidatesFor(playlist, channel.primary), alternates)
         val launch = launchFor(playlist, channel.primary, zapList, listOf(IptvStreamCandidate(link.url, link.format)) + live, alternates) ?: return null
-        _active.update { it?.copy(catchup = entry, catchupSource = source, catchupOffsetMs = link.startMs - entry.startMs) }
+        _active.update { it?.copy(catchup = entry, catchupSource = source, catchupOffsetMs = link.startMs - entry.startMs, catchupOnly = only) }
         return launch.copy(title = entry.title, streamTitle = channel.primary.name.ifBlank { launch.streamTitle })
     }
 
@@ -430,8 +436,9 @@ object IptvPlaybackSession {
     }
 
     /** The recording ran out: the URL that joins the channel live, or null when nothing was being caught up. */
-    fun finishCatchup(): String? {
+    fun finishCatchup(/** The viewer said so. */ asked: Boolean = false): String? {
         val current = _active.value ?: return null
+        if (stays(current) && !asked) return null
         if (current.catchup == null) return null
         val next = (current.index + 1).takeIf { it < current.candidates.size } ?: return null
         _active.value = current.copy(index = next, catchup = null)
@@ -571,6 +578,7 @@ object IptvPlaybackSession {
     fun nextCandidateAfter(failedUrl: String): IptvStreamCandidate? {
         val current = _active.value ?: return null
         val failedIndex = current.candidates.indexOfFirst { it.url == failedUrl }.takeIf { it >= 0 } ?: return null
+        if (stays(current)) return null
         val next = failedIndex + 1
         // Past the streams failover tries on its own, the rest are only for the Sources panel.
         if (next >= current.candidates.size || !current.candidates[next].autoTry) return null
@@ -747,9 +755,10 @@ object IptvPlaybackRequests {
         alternates: Map<Int, List<IptvChannel>> = emptyMap(),
         /** See [IptvPlaybackSession.launchCatchup]. */
         resume: Boolean = true,
+        only: Boolean = false,
     ): Boolean {
         linkJob?.cancel()
-        val launch = IptvPlaybackSession.launchCatchup(playlist, channel, entry, zapList, alternates, resume) ?: return false
+        val launch = IptvPlaybackSession.launchCatchup(playlist, channel, entry, zapList, alternates, resume, only) ?: return false
         return _requests.tryEmit(launch)
     }
 }

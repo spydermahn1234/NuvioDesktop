@@ -147,6 +147,8 @@ internal fun FanartPick(
     /** The programme whose page OK opens instead of taking it: one that can also be played from its start. */
     asks: (IptvWallProgramme) -> Boolean = { false },
     onPage: (IptvWallProgramme) -> Unit = {},
+    /** fork:smart-guide - true: the way has pages of its own and has opened them. */
+    onEnter: (PickWay) -> Boolean = { false },
     /** Another window (typing) has the keyboard. */
     busy: Boolean = false,
     logoOf: (IptvMergedChannel) -> String? = { IptvLogos.good(it.primary.logo) },
@@ -181,6 +183,7 @@ internal fun FanartPick(
     fun setWay(to: Int) { pages.getOrNull(to)?.let { memory.way = it.way } }
     fun enterWay() {
         opened = null
+        if (onEnter(way)) return
         if (page.rows.isEmpty()) return
         cuts.start(scope, FanartCutKind.Slash, 1, quick = true)
         memory.inside = true
@@ -405,7 +408,7 @@ internal fun FanartPick(
     val onPhone = rememberUpdatedState<(RemoteLiveTvDo) -> Unit>({ asked ->
         wake()
         when (asked) {
-            is RemoteLiveTvDo.Stage -> pages.firstOrNull { "p${it.way.name}" == asked.name }?.let { onCloseOptions(); opened = null; memory.way = it.way; memory.inside = it.rows.isNotEmpty() }
+            is RemoteLiveTvDo.Stage -> pages.firstOrNull { "p${it.way.name}" == asked.name }?.let { onCloseOptions(); opened = null; if (onEnter(it.way)) return@let; memory.way = it.way; memory.inside = it.rows.isNotEmpty() }
             is RemoteLiveTvDo.Item -> page.rows.getOrNull(asked.index)?.let { setRow(asked.index); onAct(way, it) }
             RemoteLiveTvDo.All -> onBackOut()
         }
