@@ -250,6 +250,15 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 - What is compared is in columns, on every line (Sources: size first and largest, because it differs most, then quality, where it comes from, sound, language). What is only about the one in
   focus is at the foot. A source that cannot start now is at half strength and comes last.
 
+### The Curator
+
+- A page is where you are, one small line, one very large thing (150 at most, on two lines, as large as fits without a broken word), light words (36 to 50) in a column
+  of 900, and what can be done as a line of words at the foot (62 heavy in focus, 50 light). The foot scrolls, so the word in focus is always whole.
+- Its list has four rows in sight. The one in focus is open: the title heavy, its hook or its facts under it. Up and Down are the rows, Left and Right the words at the foot.
+- The Newsstand is a flat page: three covers with 30 between them and square corners, the one in focus the widest. Down goes to the words at the foot, Up back.
+- What the form says about a request (preparing, too few titles, the plan's limit) stands in the place of its large line; the form itself never moves.
+- Between its pages goes the slash; Up and Down on a pick are Depth. With Music's "less motion" on, pictures only fade.
+
 ### Search, and a sentence to turn
 
 - A line that is typed into is the heaviest thing on the page (170, 116 or 80 by length) with a pink caret; the letters under

@@ -48,7 +48,7 @@ internal object FanartMenuRules {
         word.kind?.let { return pool[it].orEmpty() }
         val all = pool.values.flatten()
         return when (word) {
-            FanartWord.Tonight, FanartWord.Discover, FanartWord.MakeYourOwn, FanartWord.Underground -> all.filter { it !is ShelfCard.Progress }.ifEmpty { all }
+            FanartWord.Tonight, FanartWord.Discover, FanartWord.MakeYourOwn, FanartWord.Underground, FanartWord.Curator -> all.filter { it !is ShelfCard.Progress }.ifEmpty { all }
             else -> all
         }
     }

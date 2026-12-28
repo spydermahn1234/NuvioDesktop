@@ -4,8 +4,8 @@ package com.nuvio.app.features.underground
 import kotlin.random.Random
 
 /**
- * fork:underground - the way to The Curator. The Curator is a part of its own: when it is in this Nuvio it puts itself here at
- * its start, and until then an issue can only be kept as a draft. It makes its issues itself; nothing is asked of an AI here.
+ * fork:underground - the way to The Curator (CuratorReader, fork:curator). It makes its issues itself; nothing is asked of an AI here.
+ * Without a reader an issue can only be kept as a draft.
  */
 internal interface UgReader {
     /** The fewest stops it takes. */
@@ -19,7 +19,7 @@ internal interface UgReader {
 }
 
 internal object UndergroundCurator {
-    @Volatile var reader: UgReader? = null
+    @Volatile var reader: UgReader? = com.nuvio.app.features.curator.CuratorReader
 }
 
 internal object UgIssueRules {

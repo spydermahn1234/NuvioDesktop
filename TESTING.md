@@ -39,7 +39,20 @@ Needs the new Nuvio on the PC (build.cmd) and your TMDB key in Settings > Keys. 
 - [ ] M on a list > Discovery controls: seven out of ten and one country, Apply: every title fits, and Back without Apply changes nothing
 - [ ] On a film's own page, hold OK > Go deeper: The Underground opens on that film
 - [ ] M on a list > Add editorial notes > Ask once: the notes come in under Why this?, and "What Nuvio used" on ChatGPT's page goes up once
+- [ ] A journey of four or more stops > My journey > Create issue > Continue to The Curator > Create: the issue has exactly your stops, in your order
 - [ ] Every page can be read from the sofa, also over a bright picture
+
+## The Curator (Dec 28)
+
+Needs the new Nuvio on the PC (build.cmd). For a new issue: the ChatGPT plan, chosen and signed in under Settings > Discover.
+
+- [ ] (must) Discover > The Curator > Open issue > Browse six picks > Memento > Connections, and Back all the way: every page is as you left it
+- [ ] (must) Commission an issue on a subject of your own: it opens by itself, each title is a real one, and Play starts the right film
+- [ ] In "Bristol after midnight", Play album on Mezzanine starts the whole album; Dummy is Portishead's
+- [ ] Premiere on a pick opens the hall; a plain Play afterwards does not
+- [ ] Save an issue after reading two picks and start Nuvio again: Saved > Continue opens the third
+- [ ] The words are easy to read over the real pictures, also over a bright one, on the TV
+- [ ] The Curator with the phone remote and the pad: arrows, OK, OK held and Back
 
 ## Explore ending and the Director's notebook (Dec 27)
 

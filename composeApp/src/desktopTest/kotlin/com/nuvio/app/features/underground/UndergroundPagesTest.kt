@@ -123,7 +123,7 @@ class UndergroundPagesTest {
     }
 
     @AfterTest
-    fun noReader() { UndergroundCurator.reader = null }
+    fun theReaderOfTheApp() { UndergroundCurator.reader = com.nuvio.app.features.curator.CuratorReader }
 
     @Test
     fun theFilmRoute() {
@@ -341,6 +341,8 @@ class UndergroundPagesTest {
             override val asksItself = true
             override fun open(draft: UgDraft): Boolean { got = draft; return true }
         }
+        // First as if there were no Curator.
+        UndergroundCurator.reader = null
         val d = Desk()
         d.does("Explore"); d.does("Music"); d.does("Go deeper"); d.does("Follow"); d.does("My journey"); d.does("Create issue")
         assertEquals("The Curator is needed to publish this issue", d.c.view().small)
