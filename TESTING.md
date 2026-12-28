@@ -536,7 +536,7 @@ Needs the new Nuvio on the PC (build.cmd).
 
 - [ ] (must) Start Nuvio: Nuvio / Home Theatre stands on a flat page, then the slash grows to the top and the foot and the screen opens along it, smoothly, on a finished Home
 - [ ] The splash is the light page when the look is set to Light, and it also comes when you change profile
-- [ ] (must) Music has the word Source (with your add-on's link set). OK goes through Both, YouTube Music and Add-on, and it is still the same after a restart
+- [x] (must) Music has the word Source (with your add-on's link set). OK goes through Both, YouTube Music and Add-on, and it is still the same after a restart (2026-12-28): proved by the log, each source was chosen, and the last one was still there after a restart
 - [ ] Source on YouTube Music: start an album the add-on has. It never changes to lossless, also not at the next songs
 - [ ] Source on Add-on: start an album from Listen again. The first song is lossless, or plays from YouTube Music when the add-on does not have it
 - [ ] (must) Find: type an album the add-on has. After a second or two it says lossless, and an album or song that only the add-on has opens and plays
