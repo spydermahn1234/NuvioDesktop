@@ -281,3 +281,10 @@ saw \(Trivia\) premiere trivia: an answer after \d+ ms: [1-9]
 then \(Trivia\) premiere trivia: from this PC, no request
 only used
 says a second Premiere took its trivia from the PC, without a request; whether the cards were others, only you can say
+
+check Commission an issue on a subject of your own: it opens by itself
+since 2026-12-28 09:00
+saw \(Curator\) an issue: Done, one request
+wrong \(Curator\) an issue: (Answer|Disk), 
+only used
+says one request made an issue; whether its titles and words are right, only you can say

@@ -133,6 +133,19 @@ after its pull. In the app (`fork:prove-it`): `core/prove/Prove.kt` (`Prove.saw`
 **Every new feature adds what it can prove**: a `Prove` line where the outcome is known, and a rule in `proofs.txt` beside its checks. A rule finds its
 check by the first words, so change both together. A development tool, like the Checks tab: leave it out of anything for other people.
 
+## The Curator (Nick, Dec 28 2026)
+
+`fork:curator`, all in `features/curator/`: an editorial magazine inside Discover, on the fan-art look. Fork-only, like the rest of the look.
+- `CuratorRules` (pure: ordering, links, the week, candidates, the prompt, reading the answer), `CuratorNav` (pages, Back, the words at a foot), `CuratorArchive`
+  (one partition for each profile in the store `nuvio_curator`; an issue never changes), `CuratorCatalog` (real works from what is loaded, TMDB and YouTube Music),
+  `CuratorMaker` (the one request), `CuratorScreen`/`CuratorParts` (drawing and keys), `CuratorWiring` (the app's own Play, Premiere, album and title page),
+  `CuratorBundled` (the two issues that come with it). Hooks elsewhere: `FanartWord.Curator`, `FanartSeekWiring.kt`, `FanartMenuArt.kt`, `ProfileRepository.kt`.
+- **One confirmation is one model request at the most.** It is written to the disk first (`reserve`), never repeated, never mended, and never sent to another service.
+  Opening, saving, reading and links ask nothing. Weekly is off until it is chosen, and a week has one attempt whatever becomes of it.
+- The model picks keys and writes words. Titles, years, artists, ids and pictures come from Nuvio's catalogues only. The bundled works have no ids on purpose.
+- Nuvio has no age limit of a profile; `CuratorCatalog.allowed` leaves out "Not interested". If such a limit ever comes, it goes there.
+- Tests: `CuratorRulesTest`, `CuratorNavTest`, `CuratorMakerTest` (counts requests), `CuratorRenderTest` (all pages, with keys; `-Dnuvio.test.art=<folder>` gives them pictures).
+
 ## DEV ONLY: Nuvio Remote's Checks tab is not for end users
 
 The Checks tab, called Forge since Nov 28 (commit 58ba30ff, Nov 16 2026: `remote-android/**/Checks.kt`, `ChecksStore.kt`, `ChecksScreen.kt`,

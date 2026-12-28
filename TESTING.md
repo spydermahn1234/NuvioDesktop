@@ -25,6 +25,18 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The Curator (Dec 28)
+
+Needs the new Nuvio on the PC (build.cmd). For a new issue: the ChatGPT plan, chosen and signed in under Settings > Discover.
+
+- [ ] (must) Discover > The Curator > Open issue > Browse six picks > Memento > Connections, and Back all the way: every page is as you left it
+- [ ] (must) Commission an issue on a subject of your own: it opens by itself, each title is a real one, and Play starts the right film
+- [ ] In "Bristol after midnight", Play album on Mezzanine starts the whole album; Dummy is Portishead's
+- [ ] Premiere on a pick opens the hall; a plain Play afterwards does not
+- [ ] Save an issue after reading two picks and start Nuvio again: Saved > Continue opens the third
+- [ ] The words are easy to read over the real pictures, also over a bright one, on the TV
+- [ ] The Curator with the phone remote and the pad: arrows, OK, OK held and Back
+
 ## Explore ending and the Director's notebook (Dec 27)
 
 Needs the new Nuvio on the PC (build.cmd), the ChatGPT plan, Settings > Pre-show > Post-show cards on, and a film that has no cards yet.

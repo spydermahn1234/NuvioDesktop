@@ -9,6 +9,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.curator.Curator
+import com.nuvio.app.features.curator.CuratorPage
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
@@ -158,13 +160,13 @@ private fun FanartMixScreen(onPosterClick: ((MetaPreview) -> Unit)?, onPosterLon
 /** Discover's own place on the shared screen: its words, its rows and where the user was. */
 private val DiscoverSetting = FanartSetting(
     memory = FanartPlaceMemory(),
-    words = listOf(FanartWord.Films, FanartWord.Series, FanartWord.MakeYourOwn),
+    words = listOf(FanartWord.Films, FanartWord.Series, FanartWord.MakeYourOwn, FanartWord.Curator),
     tab = ShelfDiscoverRules.DISCOVER_TAB,
     library = false,
     empty = { "No ${it.title.lowercase()} for you yet" },
 )
 
-/** Discover: Films / Series / Make your own. [sections] are Discover's rows, [browser] the key of the browser's own. */
+/** Discover: Films / Series / Make your own / The Curator. [sections] are Discover's rows, [browser] the key of the browser's own. */
 @Composable
 internal fun FanartDiscover(
     sections: List<HomeCatalogSection>,
@@ -179,6 +181,11 @@ internal fun FanartDiscover(
         FanartMixScreen(onPosterClick, onPosterLongClick, modifier) { FanartSeekMemory.making = false }
         return
     }
+    // fork:curator - the magazine; never at the same time as the browser.
+    if (Curator.open) {
+        CuratorPage(onPosterClick, infoActions, modifier) { Curator.open = false }
+        return
+    }
     // The browser is "Make your own"; it is only a row while there is no other.
     val rows = remember(sections) { sections.filter { it.items.isNotEmpty() }.let { all -> all.filterNot { it.key == browser }.ifEmpty { all } } }
     FanartHome(
@@ -190,7 +197,13 @@ internal fun FanartDiscover(
         onPosterLongClick = onPosterLongClick,
         onLoadMoreCatalog = { if (it.key == browser) SearchRepository.loadMoreDiscover() else onLoadMoreCatalog?.invoke(it) },
         actions = infoActions,
-        onWord = { if (it == FanartWord.MakeYourOwn) FanartSeekMemory.making = true else openFanartWord(it) },
+        onWord = {
+            when (it) {
+                FanartWord.MakeYourOwn -> { Curator.open = false; FanartSeekMemory.making = true }
+                FanartWord.Curator -> { FanartSeekMemory.making = false; Curator.open = true }
+                else -> openFanartWord(it)
+            }
+        },
         setting = DiscoverSetting,
     )
 }

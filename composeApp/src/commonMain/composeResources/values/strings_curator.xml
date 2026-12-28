@@ -1,0 +1,132 @@
+<resources>
+    <!-- fork:curator  Strings of The Curator (kept out of strings.xml so upstream merges never touch them). -->
+    <string name="curator_name">The Curator</string>
+    <string name="curator_discover">Discover</string>
+    <string name="curator_issue">Issue %1$s</string>
+    <string name="curator_open">Open issue</string>
+    <string name="curator_others">Other issues</string>
+    <string name="curator_saved">Saved</string>
+    <string name="curator_browse">Browse %1$s picks</string>
+    <string name="curator_first">Read first pick</string>
+    <string name="curator_introduction">Editor’s introduction</string>
+    <string name="curator_read">Read pick</string>
+    <string name="curator_play">Play</string>
+    <string name="curator_resume">Resume</string>
+    <string name="curator_episodes">Episodes</string>
+    <string name="curator_play_album">Play album</string>
+    <string name="curator_premiere">Premiere</string>
+    <string name="curator_save_issue">Save issue</string>
+    <string name="curator_issue_saved">Issue saved</string>
+    <string name="curator_save">Save</string>
+    <string name="curator_pick_saved">Saved</string>
+    <string name="curator_next">Next pick</string>
+    <string name="curator_all">All picks</string>
+    <string name="curator_links">Connections</string>
+    <string name="curator_find">Find title</string>
+    <string name="curator_newsstand">Newsstand</string>
+    <string name="curator_commission">Commission</string>
+    <string name="curator_commission_title">Commission an issue</string>
+    <string name="curator_position">%1$s of %2$s</string>
+    <string name="curator_link_position">%1$s to %2$s</string>
+    <string name="curator_open_title">Open %1$s</string>
+    <string name="curator_next_link">Next link</string>
+    <string name="curator_kind_film">Film</string>
+    <string name="curator_kind_series">Series</string>
+    <string name="curator_kind_documentary">Documentary</string>
+    <string name="curator_kind_album">Album</string>
+    <string name="curator_mix_film">films</string>
+    <string name="curator_mix_series">series</string>
+    <string name="curator_mix_documentary">documentaries</string>
+    <string name="curator_mix_album">albums</string>
+    <string name="curator_mix_and">%1$s and %2$s</string>
+    <string name="curator_saved_issues">Saved issues</string>
+    <string name="curator_saved_picks">Saved picks</string>
+    <string name="curator_progress">%1$d of %2$d read</string>
+    <string name="curator_up_next">Next: %1$s</string>
+    <string name="curator_all_read">All read</string>
+    <string name="curator_continue_reading">Continue</string>
+    <string name="curator_read_again">Read again</string>
+    <string name="curator_remove">Remove</string>
+    <string name="curator_undo">Undo</string>
+    <string name="curator_nothing_saved">Nothing saved yet</string>
+    <string name="curator_browse_issues">Browse issues</string>
+    <string name="curator_subject">Subject</string>
+    <string name="curator_include">Include</string>
+    <string name="curator_length">Length</string>
+    <string name="curator_picks">%1$s picks</string>
+    <string name="curator_no_subject">Choose a subject</string>
+    <string name="curator_create">Create issue</string>
+    <string name="curator_create_another">Create another</string>
+    <string name="curator_edit_subject">Edit subject</string>
+    <string name="curator_cancel">Cancel</string>
+    <string name="curator_keep_short">Keep %1$s picks</string>
+    <string name="curator_settings">Settings</string>
+    <string name="curator_form_ready">Your next issue</string>
+    <string name="curator_form_ready_note">Creating an issue uses your ChatGPT plan. Your subject and the titles to choose from go to ChatGPT.</string>
+    <string name="curator_form_preparing">Choosing the picks</string>
+    <string name="curator_form_preparing_note">Nuvio looks for titles that fit. Nothing has gone to ChatGPT yet.</string>
+    <string name="curator_form_writing">Writing the issue</string>
+    <string name="curator_form_writing_note">You can leave this page. The issue will be on the Newsstand when it is ready.</string>
+    <string name="curator_form_done">Your issue is ready</string>
+    <string name="curator_form_done_note">It is on the Newsstand.</string>
+    <string name="curator_form_known">You have this issue</string>
+    <string name="curator_form_known_note">Create another to have a new one written. That uses your ChatGPT plan again.</string>
+    <string name="curator_form_short">Only %1$s picks</string>
+    <string name="curator_form_short_note">ChatGPT found fewer good picks than you asked for. Keep the shorter issue, or leave it.</string>
+    <string name="curator_form_cancelled">Cancelled</string>
+    <string name="curator_form_cancelled_note">Nothing was sent.</string>
+    <string name="curator_form_cancelled_sent">The request had gone out already. If it is answered, the issue will be on the Newsstand.</string>
+    <string name="curator_fail_few">Too few titles</string>
+    <string name="curator_fail_few_note">Try a broader subject or another mix. Nothing was sent to ChatGPT.</string>
+    <string name="curator_fail_busy">Still writing</string>
+    <string name="curator_fail_busy_note">Another issue is being written. Try again when it is on the Newsstand.</string>
+    <string name="curator_fail_offline">No connection</string>
+    <string name="curator_fail_offline_note">Your request is kept. Your issues can still be read.</string>
+    <string name="curator_fail_service">ChatGPT is not chosen</string>
+    <string name="curator_fail_service_note">New issues are written on a ChatGPT plan. Choose ChatGPT in Settings, Discover. Your other settings stay as they are.</string>
+    <string name="curator_fail_sign_in">Sign in to ChatGPT</string>
+    <string name="curator_fail_sign_in_note">Sign in, and agree to the use of AI, in Settings, Discover. Your issues can still be read.</string>
+    <string name="curator_fail_allowed">Not on this plan</string>
+    <string name="curator_fail_allowed_note">OpenAI does not let this account use its plan here. See Settings, Discover.</string>
+    <string name="curator_fail_limit">Plan limit reached</string>
+    <string name="curator_fail_limit_note">Nuvio leaves your plan alone for ten minutes. OpenAI decides when the limit itself ends.</string>
+    <string name="curator_fail_timeout">No answer in time</string>
+    <string name="curator_fail_timeout_note">The request may still have counted. Nothing is sent again by itself.</string>
+    <string name="curator_fail_answer">No usable answer</string>
+    <string name="curator_fail_answer_note">The issue could not be used, and it is not asked for again by itself. Your last issues are as they were.</string>
+    <string name="curator_fail_disk">Could not save</string>
+    <string name="curator_fail_disk_note">Nuvio could not write to the disk. Your last issues are as they were.</string>
+    <string name="curator_menu_weekly">A new issue every week</string>
+    <string name="curator_menu_weekly_on">On, from your ChatGPT plan</string>
+    <string name="curator_menu_weekly_off">Off</string>
+    <string name="curator_menu_save_pick">Save pick</string>
+    <string name="curator_menu_unsave_pick">Remove from saved picks</string>
+    <string name="curator_menu_hide">Hide pick</string>
+    <string name="curator_menu_unhide">Show hidden picks</string>
+    <string name="curator_menu_details">Title details</string>
+    <string name="curator_menu_personal">Choose with my library in mind</string>
+    <string name="curator_menu_on">On</string>
+    <string name="curator_menu_off">Off</string>
+    <string name="curator_menu_usage">ChatGPT usage</string>
+    <string name="curator_menu_usage_note">credits and limits are set there</string>
+    <string name="curator_hidden_note">Hidden. The menu brings it back.</string>
+    <string name="curator_title_blocked">This title is marked Not interested</string>
+    <string name="curator_find_looking">Looking for it</string>
+    <string name="curator_find_none">Nothing found</string>
+    <string name="curator_find_note">Choose the right one. Nothing starts to play.</string>
+    <string name="curator_use_title">Use this title</string>
+    <string name="curator_none_of_these">None of these</string>
+    <string name="curator_suggestions">Or one of these</string>
+    <string name="curator_use_subject">Down to use it, or one of these</string>
+    <string-array name="curator_numbers">
+        <item>no</item>
+        <item>one</item>
+        <item>two</item>
+        <item>three</item>
+        <item>four</item>
+        <item>five</item>
+        <item>six</item>
+        <item>seven</item>
+        <item>eight</item>
+    </string-array>
+</resources>
