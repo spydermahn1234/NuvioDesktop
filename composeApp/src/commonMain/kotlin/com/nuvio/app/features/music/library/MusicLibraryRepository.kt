@@ -55,6 +55,8 @@ data class MusicLibrarySettings(
     val lyricShow: Boolean = true,
     /** fork:the-band - songs are taken apart on the graphics card while they play, for the show and to hear one part alone. */
     val songParts: Boolean = true,
+    /** fork:word-signs - on the Stage a word that names a thing brings a picture of it. */
+    val wordSigns: Boolean = true,
     /** fork:pop-ups - facts about the song pop up on the Stage, from Genius, with a plop or without a sound. */
     val popUps: Boolean = true,
     val popSound: Boolean = true,

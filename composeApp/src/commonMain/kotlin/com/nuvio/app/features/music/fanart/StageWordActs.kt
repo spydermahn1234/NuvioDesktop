@@ -17,24 +17,32 @@ import kotlinx.coroutines.sync.withLock
  * says which few lines are about falling, burning, whispering and so on; the answer is kept. With no AI, or until it has
  * answered, only the plainest words count. FanartDirector decides how many of them there may be.
  */
-/** What the words of a song say about its show: [acts], line (from 0) to movement, and the lines of a [second] voice. */
-internal data class SongDirections(val acts: Map<Int, Act> = emptyMap(), val second: Set<Int> = emptySet())
+/** What the words of a song say about its show: [acts], line (from 0) to movement, the lines of a [second] voice, and the [signs] for a word of a line. */
+internal data class SongDirections(val acts: Map<Int, Act> = emptyMap(), val second: Set<Int> = emptySet(), val signs: Map<Int, Pair<String, Sign>> = emptyMap())
 
 internal object WordActRules {
-    val ACTS = listOf(Act.Fall, Act.Rise, Act.Burn, Act.Whisper, Act.Turn, Act.Shake)
+    val ACTS = listOf(
+        Act.Fall, Act.Rise, Act.Burn, Act.Whisper, Act.Turn, Act.Shake, Act.Heart, Act.Forever, Act.Rainbow, Act.Spiral,
+        Act.Wave, Act.Blow, Act.Break, Act.Grow, Act.Echo, Act.Swing, Act.Jump, Act.Blink, Act.Run,
+    )
     private const val MOST_LINES = 140
 
     const val SYSTEM =
         "You direct how the words of a song move on a screen. You are given its lines, numbered. Pick the few lines whose words plainly say " +
-            "or picture one of the movements you may use, and leave all other lines out. " +
+            "or picture one of the movements you may use, and leave all other lines out. You also pick words that call for a small picture. " +
             "You also say which lines belong to a second voice, if the song has one. Reply with one JSON object and nothing else."
 
     /** [means], line (from 0) to what it means (fork:pop-ups, from Genius): a line can say one thing and mean another. */
     fun prompt(title: String, artist: String, lines: List<String>, means: Map<Int, String> = emptyMap()): String = buildString {
         append("Song: ").append(title).append("\nArtist: ").append(artist).append("\n\nMovements:\n")
         append("fall: something drops, falls, rains or sinks\nrise: something climbs, flies, floats or lifts\nburn: fire, heat, ash, something is destroyed\n")
-        append("whisper: a whisper, silence, a secret, sleep\nturn: spinning, dancing round, a wheel, time going round\nshake: shaking, thunder, fear, a crash\n\n")
-        append("At most ").append((lines.size / 6).coerceIn(1, 12)).append(" lines, spread over the song, and not two next to one another. Fewer is better than a weak one.\n")
+        append("whisper: a whisper, silence, a secret, sleep\nturn: spinning, dancing round, a wheel, time going round\nshake: shaking, thunder, fear, a crash\n")
+        append("heart: the line is a declaration of love; its letters form a heart\nforever: always, eternity, never ending; its letters form an infinity sign\nrainbow: a bridge, an arch, over the sky\nspiral: dizzy, drunk, going mad, down the drain\n")
+        append("wave: the sea, floating on water, swaying\nblow: wind, being blown or carried away, letting go\nbreak: something breaks, shatters or is torn\ngrow: getting bigger or louder, shouting, pride\n")
+        append("echo: an echo, calling out, loneliness, again and again\nswing: hanging, rocking, a swing, a pendulum\njump: jumping, bouncing, joy, a party\nblink: neon, city lights, electricity, a flicker\nrun: running, speed, a chase, escape\n\n")
+        append("At most ").append((lines.size / 4).coerceIn(1, 18)).append(" lines, spread over the song, and not two next to one another. Use many different movements, and the same one twice only for a line that comes back. Fewer is better than a weak one.\n")
+        append("\nSmall pictures: ").append(Sign.entries.joinToString(", ") { it.name.lowercase() }).append(".\n")
+        append("Plain words such as love or moon already have theirs. Add up to ").append((lines.size / 5).coerceIn(1, 16)).append(" more, where a word of a line means or pictures one of these without naming it, and copy that word exactly as it stands in the line.\n")
         append("\nSecond voice: only for a duet, a featured guest, or a song in which two people speak to one another; that can also be one singer who argues with himself in two voices. ")
         append("Then give the number of every line of the second one. For any other song, and when you are not sure, give an empty list.\n")
         if (means.isNotEmpty()) {
@@ -42,7 +50,7 @@ internal object WordActRules {
             means.entries.sortedBy { it.key }.take(24).forEach { (i, m) -> append(i + 1).append(": ").append(m.replace('\n', ' ').take(220)).append('\n') }
             append('\n')
         }
-        append("Return {\"acts\": [{\"line\": 3, \"act\": \"burn\"}], \"second\": [5, 6]}\n\nLines:\n")
+        append("Return {\"acts\": [{\"line\": 3, \"act\": \"burn\"}], \"signs\": [{\"line\": 7, \"word\": \"empire\", \"sign\": \"crown\"}], \"second\": [5, 6]}\n\nLines:\n")
         lines.take(MOST_LINES).forEachIndexed { i, l -> append(i + 1).append(". ").append(l.replace('\n', ' ').take(160)).append('\n') }
     }
 
@@ -55,10 +63,19 @@ internal object WordActRules {
         if ("\"acts\"" !in reply) return null
         val second = SECOND.find(reply)?.groupValues?.get(1).orEmpty().split(',').mapNotNull { it.trim(' ', '"', '\n', '\r', '\t').toIntOrNull()?.minus(1) }.filter { it in 0 until count }.toSet()
         // Nearly every line is no second voice.
-        return SongDirections(moves(reply, count), second.takeIf { it.size in 1..count * 3 / 4 }.orEmpty())
+        return SongDirections(moves(reply, count), second.takeIf { it.size in 1..count * 3 / 4 }.orEmpty(), signs(reply, count))
     }
 
     private val SECOND = Regex(""""second"\s*:\s*\[([^\]]*)]""")
+
+    private val WORD = Regex(""""word"\s*:\s*"([^"/,:]{1,24})"""")
+    private val SIGN = Regex(""""sign"\s*:\s*"([a-zA-Z _]+)"""")
+
+    private fun signs(reply: String, count: Int): Map<Int, Pair<String, Sign>> = PAIR.findAll(reply).mapNotNull { m ->
+        val line = LINE.find(m.value)?.groupValues?.get(1)?.toIntOrNull()?.minus(1)?.takeIf { it in 0 until count } ?: return@mapNotNull null
+        val word = WORD.find(m.value)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        Sign.named(SIGN.find(m.value)?.groupValues?.get(1))?.let { line to (word to it) }
+    }.toMap()
 
     private fun moves(reply: String, count: Int): Map<Int, Act> {
         return PAIR.findAll(reply.substringAfter("\"acts\"")).mapNotNull { m ->
@@ -70,9 +87,14 @@ internal object WordActRules {
     private fun named(name: String?): Act? = ACTS.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /** Never empty: a song whose words do nothing has been asked about too. */
-    fun encode(d: SongDirections): String = (if (d.acts.isEmpty()) "none" else d.acts.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.name}" }) + "/" + d.second.sorted().joinToString(",")
+    fun encode(d: SongDirections): String = (if (d.acts.isEmpty()) "none" else d.acts.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.name}" }) + "/" + d.second.sorted().joinToString(",") + if (d.signs.isEmpty()) "" else "/" + d.signs.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.first}:${it.value.second.name}" }
 
-    fun decode(kept: String): SongDirections = SongDirections(decodeActs(kept.substringBefore('/')), kept.substringAfter('/', "").split(',').mapNotNull { it.toIntOrNull() }.toSet())
+    fun decode(kept: String): SongDirections = kept.split('/').let { p ->
+        SongDirections(decodeActs(p[0]), p.getOrElse(1) { "" }.split(',').mapNotNull { it.toIntOrNull() }.toSet(), p.getOrElse(2) { "" }.split(',').mapNotNull { s ->
+            val (line, word, sign) = s.split(':').takeIf { it.size == 3 } ?: return@mapNotNull null
+            Sign.named(sign)?.let { (line.toIntOrNull() ?: return@mapNotNull null) to (word to it) }
+        }.toMap())
+    }
 
     private fun decodeActs(kept: String): Map<Int, Act> = kept.split(',').mapNotNull { p ->
         val line = p.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
@@ -86,6 +108,19 @@ internal object WordActRules {
         Act.Whisper to setOf("whisper", "whispers", "whispering", "silence", "hush"),
         Act.Turn to setOf("spin", "spins", "spinning", "turning", "twirl"),
         Act.Shake to setOf("shake", "shakes", "shaking", "thunder", "trembling", "earthquake"),
+        Act.Break to setOf("break", "breaks", "breaking", "broke", "broken", "shatter", "shattered", "torn", "pieces"),
+        Act.Forever to setOf("forever", "eternity", "eternal", "infinity", "infinite", "endless", "always"),
+        Act.Spiral to setOf("dizzy", "spiral", "drain", "crazy", "insane", "whirlpool", "hypnotized"),
+        Act.Rainbow to setOf("rainbow", "rainbows", "bridge", "horizon"),
+        Act.Wave to setOf("wave", "waves", "ocean", "sea", "swim", "swimming", "river", "tide"),
+        Act.Blow to setOf("wind", "winds", "blow", "blows", "blowing", "breeze", "hurricane", "dust"),
+        Act.Run to setOf("run", "runs", "running", "chase", "chasing", "race", "racing", "faster", "speed"),
+        Act.Jump to setOf("jump", "jumping", "bounce", "bouncing", "party", "hop"),
+        Act.Swing to setOf("swing", "swinging", "sway", "swaying", "hang", "hanging", "pendulum"),
+        Act.Blink to setOf("neon", "electric", "lights", "flicker", "flashing", "blinking"),
+        Act.Echo to setOf("echo", "echoes", "echoing", "calling"),
+        Act.Grow to setOf("grow", "grows", "growing", "bigger", "louder", "loud", "scream", "screaming", "shout"),
+        Act.Heart to setOf("love", "loved", "heart"),
     )
 
     fun plain(lines: List<String>): Map<Int, Act> = lines.withIndex().mapNotNull { (i, l) ->
@@ -96,7 +131,7 @@ internal object WordActRules {
     /** The words are part of it: other words of the same song have other numbers. */
     fun key(title: String, artist: String, lines: List<String>, explained: Boolean = false): String {
         fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
-        return "acts2|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}" + if (explained) "|explained" else ""
+        return "acts3|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}" + if (explained) "|explained" else ""
     }
 }
 

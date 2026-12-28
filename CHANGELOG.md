@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Words Bring Pictures On The Stage (Dec 28)** - Not yet tried on the TV.
+  - **Word pictures:** when a word names a thing, its picture springs up behind the word as it is sung, with small ones round it: a heart with "love", a moon with "midnight", rain, stars, a crown, a key, a clock, a gear and more, 40 in all. They stand behind whoever is in the picture, also inside a music video. With an AI, words that only mean one of these bring it too ("empire" a crown). The Stage's menu has **Word pictures** to switch them off.
+  - **Thirteen more lines that do what they say:** beside the turning circle a line can now form a heart, an infinity sign, an arch or a spiral; and it can ride a wave, blow away, break in two, grow, echo, swing, hop, flicker like neon or run past. The same one does not come again for some lines.
+  - Your AI reads each song once more for this, the next time it plays. Without an AI the plain words count.
 - **Fix: Single Stops On The Stage (Dec 28)** - Not yet tried on the TV.
   - **At the first drop and the first line:** the first time the Stage made one of its large drawings, such as the slash through a video, Windows built a program for the graphics card and the picture stood still for 0.3 to 0.8 s. Nuvio now makes these drawings once, unseen, after the start and while you touch nothing.
   - **When the first video opens:** the glass round the video was drawn on the thread that draws the page, which took 0.3 s. It is drawn beside it now.

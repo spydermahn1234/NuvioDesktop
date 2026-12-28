@@ -28,7 +28,7 @@ private const val LETTER_MS = 38L
 private const val DROP_MS = 300L
 
 /** One letter of [w], where the line has it, on the word's own units. */
-private fun DrawScope.letter(w: ShowWord, i: Int, ink: Color, alpha: Float) {
+internal fun DrawScope.letter(w: ShowWord, i: Int, ink: Color, alpha: Float) {
     val box = w.layout.getBoundingBox(i)
     if (box.width <= 0f) return
     clipRect(box.left - SET * 0.01f, -UP, box.right + SET * 0.01f, DOWN) { drawText(w.layout, ink, Offset(0f, -w.layout.firstBaseline), alpha) }

@@ -28,6 +28,10 @@ internal object FanartDirector {
         Fly,
         /** fork:word-acts - the line does what it says. */
         Fall, Rise, Burn, Whisper, Turn, Shake,
+        /** fork:word-signs - the line writes a shape: a heart, what never ends, an arch, a spiral. */
+        Heart, Forever, Rainbow, Spiral,
+        /** fork:word-signs - and more that it does where it stands. */
+        Wave, Blow, Break, Grow, Echo, Swing, Jump, Blink, Run,
         /** fork:the-band - one word at a time, as heavy as the voice is loud, and each instrument beside it. */
         Band,
         /** fork:two-voices - a line two singers fight over: the slash gives the page to the one who sings. */
@@ -52,7 +56,11 @@ internal object FanartDirector {
     private const val STILL_FLY_MS = 40_000L
 
     /** Between two lines that do what they say there are at least this many others. */
-    private const val WISH_EVERY = 4
+    private const val WISH_EVERY = 3
+    /** And before a line does the same thing again, this many. */
+    private const val SAME_WISH_EVERY = 9
+    /** Letters along a shape can be read only when there are not too many. */
+    private val SHAPED = setOf(Act.Turn, Act.Heart, Act.Forever, Act.Rainbow, Act.Spiral)
 
     private const val BAND_LINES = 2
     private const val BAND_WORDS = 9
@@ -92,13 +100,15 @@ internal object FanartDirector {
         }
 
         var wished = -WISH_EVERY
+        val same = HashMap<Act, Int>()
         lines.forEachIndexed { n, i ->
             val wish = wishes[n] ?: return@forEachIndexed
+            if (i - (same[wish] ?: -SAME_WISH_EVERY) < SAME_WISH_EVERY) return@forEachIndexed
             if (acts[i] != Act.Poster || i - wished < WISH_EVERY) return@forEachIndexed
-            // Letters round a circle can be read only when there are not too many.
-            if (wish == Act.Turn && scenes[i].words.sumOf { it.text.length + 1 } > 42) return@forEachIndexed
+            if (wish in SHAPED && scenes[i].words.sumOf { it.text.length + 1 } > 42) return@forEachIndexed
             acts[i] = wish
             wished = i
+            same[wish] = i
         }
 
         // Each verse begins with the band: the lines after it are the page again.

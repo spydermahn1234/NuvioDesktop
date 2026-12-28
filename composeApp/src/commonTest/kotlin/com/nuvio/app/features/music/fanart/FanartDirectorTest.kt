@@ -92,7 +92,7 @@ class FanartDirectorTest {
         assertEquals(SongDirections(), WordActRules.decode(WordActRules.encode(SongDirections())))
         assertNull(WordActRules.parse("I cannot do that", 10))
         assertEquals(SongDirections(), WordActRules.decode(""))
-        assertEquals(mapOf(1 to Act.Fall), WordActRules.plain(listOf("low water", "Rain on the harbour", "rainbow")))
+        assertEquals(mapOf(1 to Act.Fall, 2 to Act.Rainbow), WordActRules.plain(listOf("low water", "Rain on the harbour", "rainbow", "brainwave")))
     }
 
     @Test

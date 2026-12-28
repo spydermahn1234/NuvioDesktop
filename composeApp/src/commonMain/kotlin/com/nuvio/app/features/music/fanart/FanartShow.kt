@@ -167,6 +167,8 @@ internal fun FanartShow(
     chrome: () -> Float,
     reduced: Boolean,
     modifier: Modifier = Modifier,
+    /** fork:word-signs */
+    wordSigns: Boolean = true,
 ) {
     val font = LocalFanartFont.current
     val resolver = LocalFontFamilyResolver.current
@@ -191,7 +193,11 @@ internal fun FanartShow(
         if (reduced) FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
         else FanartDirector.plan(scenes, shape, directions.acts, bandFrom, fights, memory.loved(scenes)) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
     }
-    LaunchedEffect(shape, show) { if (map?.complete == true) log.i { "$title: ${shape.describe()}. ${show.describe()}" } }
+    // fork:word-signs - a word that names a thing brings a picture of it.
+    val signs = remember(scenes, show, directions, wordSigns, reduced) {
+        if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts, directions.signs.mapNotNull { (n, s) -> sceneLines.getOrNull(n)?.let { it to s } }.toMap())
+    }
+    LaunchedEffect(shape, show) { if (map?.complete == true) log.i { "$title: ${shape.describe()}. ${show.describe()}, signs ${signs.size}" } }
     fun voiceOf(i: Int) = voices?.getOrNull(sceneLines.indexOf(i)) ?: 0
     val duels = remember(show, voices) { DuelRules.moves(scenes, show.acts, ::voiceOf) }
     // Where the album goes on, the portrait is done before that, or there is none.
@@ -324,8 +330,11 @@ internal fun FanartShow(
             }
             // fork:it-remembers - behind the title the song begins with.
             if (at <= 1 && scenes.first().kind == FanartShowRules.Kind.Title && !reduced) marks(memory.plays + 1, now, (1f - FanartShowRules.gone(scenes.first(), now)) * (1f - light(now)), tall)
+            fun DrawScope.named(onPink: Boolean, over: Boolean) = here.forEach { h -> signs[scenes.indexOf(h.scene)]?.let { sign(it, h, now, cutout.words.value, onPink, kick, tall, over) } }
             both { onPink ->
+                named(onPink, over = false)
                 here.forEach { act(it, now, cutout.words.value, front = false, onPink, kick, map, reduced, tall, parts) }
+                named(onPink, over = true)
                 if (flown.isNotEmpty()) flight(flown, now, 1f, front = false, onPink, tall)
             }
             cut?.image?.let { image ->
@@ -427,6 +436,10 @@ internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean
                     FanartDirector.Act.Turn -> if (front) turning(s, now, alpha, here, sungInk, tall)
                     FanartDirector.Act.Whisper -> if (front) whispered(s, now, alpha, here, onPink, tall)
                     FanartDirector.Act.Burn -> burning(s, now, alpha, front, sungInk, tall, words = { line(here, sung = false) }, embers = { line(if (onPink) FanartInk.Light else here, sung = true) })
+                    FanartDirector.Act.Heart, FanartDirector.Act.Forever, FanartDirector.Act.Rainbow, FanartDirector.Act.Spiral -> if (front) written(s, lineOf(s.act)!!, now, alpha, here, sungInk, kick, tall)
+                    FanartDirector.Act.Wave, FanartDirector.Act.Blow, FanartDirector.Act.Break, FanartDirector.Act.Grow, FanartDirector.Act.Echo,
+                    FanartDirector.Act.Swing, FanartDirector.Act.Jump, FanartDirector.Act.Blink, FanartDirector.Act.Run ->
+                        moving(s.act, s, now, alpha, front, here, sungInk, if (front) UNSUNG_FRONT else UNSUNG, kick, tall)
                     FanartDirector.Act.Shake -> shaken(now, kick).let { off -> withTransform({ translate(off.x, off.y) }) { line(here, sung = false) } }
                     else -> line(here, sung = false)
                 }

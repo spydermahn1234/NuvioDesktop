@@ -501,7 +501,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced)
+                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns)
                     else StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo)
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
@@ -533,7 +533,7 @@ internal fun FanartStage(
                     // fork:inside-the-video - the player's own picture until the Stage can draw it, and whenever it cannot.
                     val words = remember(timed) { timed?.takeIf { it.isNotEmpty() && FanartShowRules.canShow(it) } }
                     val drawn = rememberStageFilm(state.source, settings.lyricShow && settings.songParts && settings.lyricsOn && words != null, position)
-                    if (drawn != null && words != null) FanartVideoShow(drawn, stageSongTitle(state.track?.title.orEmpty()), words, state.durationMs, position, map?.map, parts, shape, reduced)
+                    if (drawn != null && words != null) FanartVideoShow(drawn, stageSongTitle(state.track?.title.orEmpty()), words, state.durationMs, position, map?.map, parts, shape, reduced, wordSigns = settings.wordSigns)
                     else StageVideo(lyrics, position)
                 }
 
@@ -947,6 +947,8 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 )
                 // fork:pop-ups
                 if (facts.story.isNotEmpty()) add(MusicMenuItem("The story", "what the lines mean, and other songs", stays = true) { toStory() })
+                // fork:word-signs
+                if (settings.lyricShow) add(MusicMenuItem("Word pictures", if (settings.wordSigns) "on: a heart with love, a moon with midnight" else "off", stays = true) { change { it.copy(wordSigns = !it.wordSigns) } })
                 add(
                     MusicMenuItem(
                         "Pop-ups",

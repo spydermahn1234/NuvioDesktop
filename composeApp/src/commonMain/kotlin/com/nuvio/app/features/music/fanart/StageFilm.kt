@@ -117,6 +117,7 @@ internal fun FanartVideoShow(
     shape: SongShape,
     reduced: Boolean,
     modifier: Modifier = Modifier,
+    wordSigns: Boolean = true,
 ) {
     val font = LocalFanartFont.current
     val resolver = LocalFontFamilyResolver.current
@@ -124,6 +125,7 @@ internal fun FanartVideoShow(
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -0.035f).sp) }
     val scenes = remember(title, lines, durationMs) { FanartShowRules.scenes(title, lines, durationMs) }
     val show = remember(scenes, shape, map, reduced) { FanartDirector.plan(scenes, shape) { from, to -> if (reduced) 0 else map?.count(Onset.KICK, from, to) ?: 0 } }
+    val signed = remember(scenes, show, wordSigns, reduced) { if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts) }
     val at by remember(scenes) { derivedStateOf { FanartShowRules.sceneAt(scenes, position.value) } }
     val set = remember(film, scenes, show, heavy, measurer) { HashMap<Int, ShowScene>() }
     val last = remember(film) { arrayOfNulls<FilmFrame>(1) }
@@ -154,7 +156,11 @@ internal fun FanartVideoShow(
             drawRect(FanartInk.Dark, Offset.Zero, Size(PAGE, tall))
             val bright = if (here.isEmpty()) 1f else 1f - (1f - DARK) * here.maxOf { FanartShowRules.come(it.scene, now) * (1f - FanartShowRules.gone(it.scene, now)) }
             frame?.let { drawRect(it.picture(tall, bright), Offset.Zero, Size(PAGE, tall)) }
+            // fork:word-signs
+            fun named(over: Boolean) = here.forEach { h -> signed[scenes.indexOf(h.scene)]?.let { sign(it, h, now, 1f, onPink = false, kick, tall, over) } }
+            named(over = false)
             here.forEach { act(it, now, 1f, front = false, onPink = false, kick, map, reduced, tall, parts) }
+            named(over = true)
             if (here.isNotEmpty()) frame?.let { drawRect(it.people(tall), Offset.Zero, Size(PAGE, tall)) }
             here.forEach { act(it, now, 1f, front = true, onPink = false, kick, map, reduced, tall, parts) }
         }

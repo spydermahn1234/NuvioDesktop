@@ -25,6 +25,14 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Words bring pictures on the Stage (Dec 28)
+
+- [ ] (must) Play a song with "love" in its words on the Stage: a heart comes with the word, or the line forms a heart, and the words can still be read
+- [ ] (must) The same in a music video with the words in it: the picture is behind the people
+- [ ] Play three songs you know well: the pictures fit the words, and there are not too many
+- [ ] The Stage's menu > Word pictures: off, and no picture comes; on, and they are back
+- [ ] A line with "forever", "wind", "broken" or "run": it does what it says
+
 ## Single stops on the Stage (Dec 28)
 
 - [ ] (must) Start Nuvio, wait half a minute on Home, then play three songs with their video: no stop at the first line or at a drop
