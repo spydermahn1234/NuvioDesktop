@@ -1,6 +1,10 @@
 // FORK UI (Spyder): Nick's fan-art look, not in UmbraProjects. See CLAUDE.md.
 package com.nuvio.app.features.music.fanart
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.discover.DiscoverAiClient
 import com.nuvio.app.features.discover.DiscoverAiPromptText
@@ -173,3 +177,11 @@ internal object StageWordActs {
         acts
     }
 }
+
+/** What the words of a song say about its show: the plain words at once, the AI's answer when it comes. */
+@Composable
+internal fun rememberDirections(title: String, artist: String, sung: List<String>): State<SongDirections> =
+    produceState(remember(title, artist, sung) { StageWordActs.peek(title, artist, sung) }, title, artist, sung) {
+        value = StageWordActs.peek(title, artist, sung)
+        value = StageWordActs.load(title, artist, sung)
+    }

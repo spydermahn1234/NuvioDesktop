@@ -351,7 +351,22 @@ internal class StageExtras(
     /** Somebody may be cut out of the picture. A line for them is a poster while nobody is. */
     val person: Boolean = false,
     val choruses: List<LongRange> = emptyList(),
+    /** fork:shot-list - which picture is there when, and what is in each. Null or not in [looks]: only [person] is known. */
+    val shots: ShotList? = null,
+    val looks: Map<String, PictureFacts> = emptyMap(),
 ) {
+    /** When the picture changes. */
+    val changes: List<Long> = shots?.shots.orEmpty().drop(1).map { it.fromMs }
+
+    /** Whether the picture that is there at [ms] can do [act]; just after a change nobody stands there yet. */
+    fun allows(act: Act, ms: Long): Boolean {
+        if (act !in FanartDirector.PERSON) return true
+        if (!person) return false
+        val shot = shots?.at(ms) ?: return true
+        if (shot.fromMs > 0L && ms - shot.fromMs < ShotRules.SETTLED_MS) return false
+        return looks[shot.url]?.allows(act) != false
+    }
+
     companion object {
         /** What the lines of the last chorus do, one after another. */
         val FINALE = listOf(Act.Grow, Act.Orbit, Act.Jump, Act.Fill, Act.Echo, Act.Mouth, Act.Wave, Act.Weight, Act.Swing)

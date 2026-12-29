@@ -2,6 +2,7 @@
 package com.nuvio.app.features.music.fanart
 
 import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import coil3.BitmapImage
 import coil3.Image
 import com.nuvio.app.features.home.components.HeroBackdropFramer
@@ -16,6 +17,9 @@ private const val SMALL_COLS = 96
 private const val SMALL_ROWS = 54
 /** How far round a point its own colour and the wall's are looked for. */
 private const val EDGE = 6
+
+/** Java does not see how large a picture is, so one that nobody will draw is closed by hand. */
+internal actual fun letGo(cut: StageCutout) { cut.image?.asSkiaBitmap()?.close() }
 
 internal actual fun cutoutModelReady(): Boolean = CutoutModel.ready() && CutoutModel.enoughMemory()
 

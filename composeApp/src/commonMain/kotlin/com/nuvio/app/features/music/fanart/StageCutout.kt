@@ -37,6 +37,9 @@ internal expect fun cutOut(image: Image, key: String): StageCutout?
 /** fork:stage-director - the light of [image], its middle cut to [aspect], in [cols] x [rows] parts, 0..1. */
 internal expect fun lightOf(image: Image, cols: Int, rows: Int, aspect: Float): FloatArray?
 
+/** fork:shot-list - nobody will draw [cut]. */
+internal expect fun letGo(cut: StageCutout)
+
 /** Whether the model is here and there is memory for it; if it is not here, it starts to come. Until then only faces are found. */
 internal expect fun cutoutModelReady(): Boolean
 
@@ -49,7 +52,7 @@ internal object StageCutouts {
     private const val W = 1600
     private const val H = 900
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val kept = WarmStore<StageCutout?>(6, scope)
+    private val kept = WarmStore<StageCutout?>(8, scope)
 
     suspend fun of(context: PlatformContext, url: String): StageCutout? = kept.of(url) {
         val result = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(W, H).build())
@@ -62,6 +65,20 @@ internal object StageCutouts {
             null to true
         }
     }
+
+    /**
+     * fork:shot-list - what is in the picture at [url], and whether that is sure. Whoever is in it is not kept in memory: their shape
+     * is on the disk after this, so that [of] is quick. Null: the picture did not come.
+     */
+    suspend fun look(context: PlatformContext, url: String): Pair<PictureFacts, Boolean>? = scope.async {
+        runCatching {
+            val image = (SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(W, H).build()) as? SuccessResult)?.image ?: return@async null
+            val ready = cutoutModelReady()
+            val cut = cutOut(image, url)
+            val light = lightOf(image, 32, 18, 16f / 9f)?.average()?.toFloat() ?: return@async null
+            PictureFacts(cut?.image != null, cut?.faces.orEmpty(), light, if (cut?.image == null) 0f else cut.cover(FanartShowRules.Box(0f, 0f, 1f, 1f)), image.width, image.height).also { cut?.let(::letGo) } to ready
+        }.getOrNull()
+    }.await()
 
     /** The light of the picture at [url] as a page of [aspect] shows it, [cols] x [rows], 0..1; null when it does not come. */
     suspend fun light(context: PlatformContext, url: String, cols: Int, rows: Int, aspect: Float): FloatArray? =

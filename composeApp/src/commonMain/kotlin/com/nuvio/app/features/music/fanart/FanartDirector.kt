@@ -158,12 +158,14 @@ internal object FanartDirector {
     private fun third(scenes: List<Scene>, shape: SongShape, lines: List<Int>, acts: MutableList<Act>, extras: StageExtras, bandFrom: Long?) {
         fun chorus(i: Int) = Growth.at(extras.choruses, scenes[i].words.first().fromMs)
         fun free(i: Int) = acts[i] == Act.Poster && shape.drops.none { it in scenes[i].inMs - 400L..scenes[i].outMs + 400L }
+        fun allows(act: Act, i: Int) = extras.allows(act, scenes[i].inMs)
         // Four lines of rap that rhyme are one page; after it at least as many go by as before.
         var k = 0
         while (k + RapRules.PAGE_LINES <= lines.size) {
             val page = lines.subList(k, k + RapRules.PAGE_LINES)
             val together = page.zipWithNext().all { (a, b) -> b == a + 1 } && page.all { free(it) && chorus(it).of < 2 }
-            if (together && RapRules.isRap(scenes, page) && RapRules.rhymes(scenes, page) != null) {
+            // A page of four lines keeps its picture.
+            if (together && extras.changes.none { it > scenes[page.first()].inMs && it < scenes[page.last()].outMs } && RapRules.isRap(scenes, page) && RapRules.rhymes(scenes, page) != null) {
                 page.forEach { acts[it] = Act.Rhyme }
                 k += RapRules.PAGE_LINES * 2
             } else k++
@@ -173,11 +175,12 @@ internal object FanartDirector {
 
         // The last chorus: one thing after another. In the ones before it a single line fills whoever stands there.
         val end = lines.filter { chorus(it).last }
-        end.filter(::free).forEachIndexed { n, i ->
-            val all = StageExtras.FINALE.filter { extras.person || it !in PERSON }
-            acts[i] = all[n % all.size]
+        var n = 0
+        for (i in end.filter(::free)) {
+            while (!allows(StageExtras.FINALE[n % StageExtras.FINALE.size], i)) n++
+            acts[i] = StageExtras.FINALE[n++ % StageExtras.FINALE.size]
         }
-        if (extras.person) for ((_, own) in lines.filter { chorus(it).let { c -> c.of >= 2 && !c.last } }.groupBy { chorus(it).number }) own.drop(1).firstOrNull(::free)?.let { acts[it] = Act.Fill }
+        for ((_, own) in lines.filter { chorus(it).let { c -> c.of >= 2 && !c.last } }.groupBy { chorus(it).number }) own.drop(1).firstOrNull { free(it) && allows(Act.Fill, it) }?.let { acts[it] = Act.Fill }
 
         var person = -StageExtras.PERSON_EVERY / 2
         var round = 0
@@ -186,8 +189,12 @@ internal object FanartDirector {
             if (!free(i) || chorus(i).of >= 2 || acts.getOrNull(i - 1)?.let { it != Act.Poster && it != Act.Weight } == true) continue
             val s = scenes[i]
             val long = s.words.last().toMs - s.words.first().fromMs
-            if (extras.person && i - person >= StageExtras.PERSON_EVERY && s.words.size in 3..10 && long >= 1_300L) {
-                acts[i] = if (round++ % 2 == 0) Act.Orbit else Act.Mouth
+            // By turns, but only what the picture of this line can do.
+            val turn = if (round % 2 == 0) listOf(Act.Orbit, Act.Mouth) else listOf(Act.Mouth, Act.Orbit)
+            val with = if (i - person >= StageExtras.PERSON_EVERY && s.words.size in 3..10 && long >= 1_300L) turn.firstOrNull { allows(it, i) } else null
+            if (with != null) {
+                acts[i] = with
+                round = if (with == Act.Orbit) 1 else 2
                 person = i
             } else if (bandFrom != null && s.inMs >= bandFrom && i - force >= StageExtras.FORCE_EVERY && s.words.size in 3..9 && long >= 1_200L) {
                 acts[i] = Act.Force

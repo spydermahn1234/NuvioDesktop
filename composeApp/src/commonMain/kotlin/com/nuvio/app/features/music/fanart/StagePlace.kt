@@ -31,9 +31,12 @@ import kotlinx.coroutines.delay
  * far. Where the camera is comes from the place in the song alone, like everything in the show.
  */
 
-/** Where the camera is: [push] into the picture (0: the picture as it is), and off to the side in units of the page. */
-internal data class StageCamera(val push: Float, val x: Float, val y: Float) {
-    fun part(share: Float) = StageCamera(push * share, x * share + 0f, y * share + 0f)
+/**
+ * Where the camera is: [push] into the picture (0: the picture as it is), and off to the side in units of the page. It goes towards a point
+ * [toX], [toY] beside the middle of the page (fork:director-camera): what is there stays where it is.
+ */
+internal data class StageCamera(val push: Float, val x: Float, val y: Float, val toX: Float = 0f, val toY: Float = 0f) {
+    fun part(share: Float) = copy(push = push * share, x = x * share + 0f, y = y * share + 0f)
 
     companion object {
         val STILL = StageCamera(0f, 0f, 0f)
@@ -80,7 +83,7 @@ internal expect fun placeOf(image: Image, url: String): StagePlace?
 
 internal object StagePlaces {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val kept = WarmStore<StagePlace?>(3, scope)
+    private val kept = WarmStore<StagePlace?>(4, scope)
 
     suspend fun of(context: PlatformContext, url: String): StagePlace? = kept.of(url) {
         val image = (SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(1920, 1080).build()) as? SuccessResult)?.image

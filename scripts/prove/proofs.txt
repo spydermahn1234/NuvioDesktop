@@ -192,6 +192,15 @@ then \(Prove\) saw page livetv
 only used
 says each page opened; whether your library is as before, only you can see
 
+# ---- The Director knows the pictures (fork:shot-list). ----
+
+check Let two songs play one after another: the second one has its pictures
+since 2026-12-29 08:00
+saw \(StageShow\) Rehearsed .*: [1-9]\d* lines, .* pictures, [2-9]\d* of them planned
+same \(StageShow\) .*: pictures 0:00 #\d+ opening \((face|person|nobody)
+only used
+says the next song was prepared and its pictures were known; how it looks, only you can see
+
 # ---- The Band, Two voices (fork:the-band, fork:two-voices). ----
 
 check Play a song with "the show" on: Nuvio stays open while the song is taken apart

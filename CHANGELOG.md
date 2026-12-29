@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **The Director Knows The Pictures (Dec 29)** - Not yet tried on the TV. Until now the Director planned the words only, and a clock changed the picture every 20 seconds.
+  - **Pictures by the song:** each part of a song gets a picture that suits it, and the picture changes between two lines: at a new verse, before a chorus, at a drop, and in a long part every 20 seconds or so. A quiet part and dark words get a dark picture, bright words a bright one, a chorus somebody who can stand on the page, and the last chorus the best close-up.
+  - **Only what the picture can do:** Nuvio looks at each picture once and keeps what it saw: somebody or nobody, how large the face is and where, how bright it is. Words go round somebody, or come out of their mouth, only where that somebody is.
+  - **A rehearsal for each song:** while a song plays, the next one is prepared: its words, what your AI says of them (only while the Stage is open), its pictures, and the first two cut out and with their depth.
+  - **The plan stays:** when something better is known in the middle of a song, it begins with the next part. The line you are reading does not change.
+  - **The camera acts:** it goes in towards the face on a long note and before a drop, and is thrown back when everything comes in. In a verse it goes towards the face too, not the middle of the page.
+  - Next picture in the Stage's menu still works; the picture you choose stays until the next change. The other views keep the 20 seconds.
+  - The first songs of an artist teach it: up to 14 new pictures are looked at in one song, for some seconds each.
 - **The Stage's Third Act (Dec 28)** - Not yet tried on the TV. Fifteen new things the words can do.
   - **With whoever is in the picture:** a line goes round them on a ring, behind them and in front; words come out of their mouth; and in a chorus their shape is filled with the words of the line. Without somebody in the picture the line is a poster as before.
   - **What the words say:** drops run down the letters with "rain" and "tears", ice climbs them with "cold", the light goes out with "dark" but for a lamp on the sung word, an old film with "remember" and "yesterday", everything stands still for a beat with "stop", two halves that come together with "you and me", and a countdown with "one, two, three".

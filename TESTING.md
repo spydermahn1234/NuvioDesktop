@@ -25,6 +25,18 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The Director knows the pictures (Dec 29)
+
+Needs the new Nuvio on the PC (build.cmd). Words must be "the show". Keep the Stage open for two songs of the same artist first, so that Nuvio can look at the pictures.
+
+- [ ] (must) Play a song with a verse and a chorus on the Stage: the picture changes between two lines, never in the middle of one
+- [ ] (must) A chorus of an artist with good photos: somebody stands on the coloured page, and the last chorus has a large face
+- [ ] (must) Let two songs play one after another: the second one has its pictures and its moving words from the first line, without a stutter
+- [ ] A song with a long last word on a line: the camera goes slowly in towards the face, and back
+- [ ] A Metallica song with a drop: the camera goes in before it, and is thrown back when the band comes in
+- [ ] A line that goes round somebody or comes out of a mouth: there is always somebody in the picture
+- [ ] Stage menu > Next picture: your picture comes, and stays until the song changes it
+
 ## The Stage's third act (Dec 28)
 
 - [ ] (must) Play a rap song by 2Pac on the Stage: four lines stand on one page, their rhymes have the same colour, and the colours are on words that do rhyme

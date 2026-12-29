@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -120,12 +121,28 @@ internal class ShowCutout {
 }
 
 @Composable
-internal fun rememberShowCutout(url: String?): ShowCutout {
+internal fun rememberShowCutout(url: String?, /** fork:shot-list - the change was planned, between two lines. */ planned: Boolean = false): ShowCutout {
     val state = remember { ShowCutout() }
     val context = LocalPlatformContext.current
     LaunchedEffect(url) {
         val since = System.currentTimeMillis()
         launch { state.words.animateTo(1f, tween(STEP_MS)) }
+        if (planned && url != null && StageCutouts.ready(url)) {
+            // Whoever was there goes while the line before ends; the new line is set for the new picture before it is there.
+            if (state.alpha.value > 0f) state.alpha.animateTo(0f, tween(ShotRules.LEAD_MS.toInt()))
+            val found = StageCutouts.of(context, url)
+            delay(ShotRules.LEAD_MS - (System.currentTimeMillis() - since))
+            state.words.snapTo(0f)
+            state.cut = found
+            state.url = url
+            launch { state.words.animateTo(1f, tween(STEP_MS)) }
+            if (found != null) {
+                // Not before the picture they are in.
+                delay(FanartMotion.ART_FADE_MS - (System.currentTimeMillis() - since))
+                state.alpha.animateTo(1f, tween(FanartMotion.FADE_MS))
+            }
+            return@LaunchedEffect
+        }
         if (state.alpha.value > 0f) state.alpha.animateTo(0f, tween(FanartMotion.FADE_MS))
         // Known beforehand, they come as soon as the picture has faded in.
         val wait = if (url != null && StageCutouts.ready(url)) CUT_READY_MS else CUT_WAIT_MS
@@ -174,6 +191,9 @@ internal fun FanartShow(
     modifier: Modifier = Modifier,
     /** fork:word-signs */
     wordSigns: Boolean = true,
+    /** fork:shot-list - which picture is there when, and what is in each of them. */
+    shots: ShotList? = null,
+    looks: Map<String, PictureFacts> = emptyMap(),
 ) {
     val font = LocalFanartFont.current
     val resolver = LocalFontFamilyResolver.current
@@ -184,10 +204,7 @@ internal fun FanartShow(
     val at by remember(scenes) { derivedStateOf { FanartShowRules.sceneAt(scenes, position.value) } }
     // fork:stage-director
     val sung = remember(lines) { lines.map { it.text }.filter { it.isNotBlank() } }
-    val directions by produceState(remember(title, artist, sung) { StageWordActs.peek(title, artist, sung) }, title, artist, sung) {
-        value = StageWordActs.peek(title, artist, sung)
-        value = StageWordActs.load(title, artist, sung)
-    }
+    val directions by rememberDirections(title, artist, sung)
     // Lines already on their way stay as they are when the parts become known.
     val bandFrom = remember(title, lines, parts != null) { if (parts == null) null else if (parts.complete) 0L else position.value + 2_000L }
     val bass = remember(parts) { parts?.let(::BassLine) }
@@ -196,11 +213,21 @@ internal fun FanartShow(
     val fights = remember(voices, scenes) { voices?.let { DuelRules.lines(scenes, sceneLines, it) }.orEmpty() }
     // fork:third-act
     val hooks = remember(shape) { Growth.of(shape) }
-    val extras = remember(hooks, art != null) { StageExtras(person = art != null, choruses = hooks) }
+    val extras = remember(hooks, art != null, shots, looks) { StageExtras(person = art != null, choruses = hooks, shots = shots, looks = looks) }
+    // fork:shot-list - a better plan begins with the next part of the song: the line you are reading does not change.
+    val plans = remember(scenes, reduced) { arrayOfNulls<FanartDirector.Show>(1) }
     val show = remember(scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras) {
         if (reduced) FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
-        else FanartDirector.plan(scenes, shape, directions.acts, bandFrom, fights, memory.loved(scenes), extras) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
+        else {
+            val fresh = FanartDirector.plan(scenes, shape, directions.acts, bandFrom, fights, memory.loved(scenes), extras) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
+            val from = Snapshot.withoutReadObservation { PlanRules.from(scenes, shape, position.value) }
+            (plans[0]?.let { PlanRules.join(it, fresh, scenes, from) } ?: fresh).also { plans[0] = it }
+        }
     }
+    // fork:director-camera
+    val moves = remember(scenes, shape) { CameraRules.moves(scenes, shape) }
+    // The face the camera goes to: known when the place comes, and the same for as long as it is there.
+    val towards = remember(place.place) { place.place?.let { looks[it.url] }?.takeIf { it.whole }?.face?.let { Offset((it.left + it.right) / 2f - PAGE / 2f, (it.top + it.bottom) / 2f - 540f) } ?: Offset.Zero }
     // fork:word-signs - a word that names a thing brings a picture of it.
     val signs = remember(scenes, show, directions, wordSigns, reduced) {
         if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts, directions.signs.mapNotNull { (n, s) -> sceneLines.getOrNull(n)?.let { it to s } }.toMap())
@@ -376,7 +403,7 @@ internal fun FanartShow(
         val drop = show.cuts.lastOrNull { now >= it.atMs }
         // fork:stage-place - at the end the camera is back, so that the words write the picture where it is.
         val seen = place.place?.takeIf { !reduced && place.there.value > 0f }
-        val camera = if (seen == null) StageCamera.STILL else StageCamera.at(shape.parts, now).part(place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
+        val camera = if (seen == null) StageCamera.STILL else CameraRules.at(StageCamera.at(shape.parts, now), moves, shape.drops, now, towards.x, towards.y).part(place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
         // What a drop has cut does not come back whole.
         // And under the page of the way into the next song nothing stands.
         val closed = film != null && endsAt != null && now >= endsAt + FanartDirector.OPEN_MS

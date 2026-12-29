@@ -135,7 +135,7 @@ private data class PlaceBrush(val image: SkiaImage, val near: SkiaImage, val cam
         val b = RuntimeShaderBuilder(placeEffect)
         b.child("picture", image.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
         b.child("depthMap", near.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
-        b.uniform("middle", PAGE / 2f, tall / 2f)
+        b.uniform("middle", PAGE / 2f + camera.toX, tall / 2f + camera.toY)
         b.uniform("corner", (PAGE - wide) / 2f, (tall - high) / 2f)
         b.uniform("toPicture", 1f / s, 1f / s)
         b.uniform("toNear", near.width / wide, near.height / high)

@@ -174,6 +174,8 @@ title its own place, and the one in focus the middle of the screen.
 - The Director (`FanartDirector.kt`) gives a few lines more to do: they fall on the kick, open a window, fly past, or are cut by the slash at a drop. Most lines stay
   the poster, a window is never within 35 seconds of another, and one song always has the same show. All of it is worked out from the place in the song. Only there may a word pass over a face.
 - A held note makes the whole word larger, never one letter. Nobody is cut out when it is not sure where they end: half a head is worse than words in front of the picture.
+- In the show the picture belongs to the song (`StageShots.kt`): it changes between two lines, where the song changes, never under a line and never inside a chorus. Quiet or dark words have
+  a dark picture, the last chorus the best close-up. A plan that gets better begins with the next part of the song. The camera goes in towards the face on a long note and before a drop, and back at the drop.
 - Each song starts with a different picture of the artist. The picture on the screen does not change because more came in.
 - White clothes on who is cut out are taken down to a light grey, so that the words stay the lightest thing. It is done softly over a whole
   area, never point by point, so that a hand or a nose has no patches. A word does not lose its whole last letter either, and the tail of a large letter stays off the row under it.
