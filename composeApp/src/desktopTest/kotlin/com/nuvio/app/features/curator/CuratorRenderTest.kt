@@ -15,6 +15,10 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import com.nuvio.app.features.home.fanart.FanartPicture
 import java.io.File
+import java.awt.Color
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+import kotlin.io.path.createTempDirectory
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
@@ -39,7 +43,7 @@ class CuratorRenderTest {
         fun drain() { while (true) (queue.poll() ?: return).run() }
     }
 
-    private val art: List<String> = System.getProperty("nuvio.test.art")?.let { dir -> File(dir).listFiles { f -> f.name.startsWith("c-") }?.map { "file://${it.path}" }?.sorted() }.orEmpty()
+    private val art: List<String> = System.getProperty("nuvio.test.art")?.let { dir -> File(dir).listFiles { f -> f.name.startsWith("c-") }?.map { it.toPath().toUri().toASCIIString() }?.sorted() }.orEmpty()
     private val minutes = mapOf("The Conversation" to 113, "Memento" to 113, "The Machinist" to 101, "Shutter Island" to 138, "Enemy" to 91, "Mulholland Drive" to 147, "The Third Man" to 104)
     private val film = CuratorBundled.FILM
     private val mixed = CuratorBundled.MIXED
@@ -48,7 +52,7 @@ class CuratorRenderTest {
         text = film.text.copy(title = "Beautifully uncomfortable", coverKey = "p5"),
     )
 
-    private inner class Stage(val disk: FakeDisk = FakeDisk(), found: Boolean = true, val high: Int = 1080, wide: Int = 1920, issues: List<CuratorIssue> = emptyList()) {
+    private inner class Stage(val disk: FakeDisk = FakeDisk(), found: Boolean = true, val high: Int = 1080, wide: Int = 1920, issues: List<CuratorIssue> = emptyList(), val pictures: List<String> = art) {
         val done = ArrayList<String>()
         val nav = CuratorNav()
         val archive = CuratorArchive(disk)
@@ -88,7 +92,7 @@ class CuratorRenderTest {
 
         private fun real(ref: CuratorRef) = ref.copy(
             mediaId = "test-${ref.title}", type = if (ref.kind == CuratorKind.Album) "album" else "movie", provider = "meta",
-            art = art.getOrNull(kotlin.math.abs(ref.title.hashCode()) % maxOf(art.size, 1)),
+            art = pictures.getOrNull((ref.title.hashCode() and Int.MAX_VALUE) % maxOf(pictures.size, 1)),
         )
         fun sync() { model = CuratorModel(archive.state.value, work, blocked) }
         fun now(next: CuratorWork) { work = next; sync() }
@@ -121,8 +125,8 @@ class CuratorRenderTest {
         fun close() = scene.close()
     }
 
-    private fun stage(disk: FakeDisk = FakeDisk(), found: Boolean = true, high: Int = 1080, wide: Int = 1920, issues: List<CuratorIssue> = emptyList(), test: Stage.() -> Unit) {
-        val stage = Stage(disk, found, high, wide, issues)
+    private fun stage(disk: FakeDisk = FakeDisk(), found: Boolean = true, high: Int = 1080, wide: Int = 1920, issues: List<CuratorIssue> = emptyList(), pictures: List<String> = art, test: Stage.() -> Unit) {
+        val stage = Stage(disk, found, high, wide, issues, pictures)
         try {
             // The page takes the keys a moment after it is there.
             stage.run(600)
@@ -384,13 +388,36 @@ class CuratorRenderTest {
     }
 
     @Test
-    fun aKeyOnlyWakesTheGallery() = stage {
-        press(ok, ok, right)
-        run(15_200)
-        press(ok)
-        assertTrue(done.isEmpty(), "OK over the gallery started $done")
-        press(ok)
-        assertEquals(listOf("play The Conversation"), done)
+    fun aKeyOnlyWakesTheGallery() {
+        // CI does not set nuvio.test.art. The gallery only idles when it has a picture.
+        val dir = createTempDirectory("curator-gallery").toFile()
+        try {
+            val image = BufferedImage(960, 540, BufferedImage.TYPE_INT_RGB)
+            image.createGraphics().apply {
+                color = Color(60, 90, 130)
+                fillRect(0, 0, image.width, image.height)
+                dispose()
+            }
+            val file = File(dir, "gallery.png")
+            assertTrue(ImageIO.write(image, "png", file))
+            stage(pictures = listOf(file.toPath().toUri().toASCIIString())) {
+                press(ok, ok, right)
+                run(16_500)
+                // First press only wakes the gallery, including repeated down events.
+                down(ok)
+                run(100)
+                down(ok)
+                run(900)
+                down(ok)
+                up(ok)
+                run(100)
+                assertTrue(done.isEmpty(), "Held OK over the gallery started $done")
+                press(ok)
+                assertEquals(listOf("play The Conversation"), done)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test

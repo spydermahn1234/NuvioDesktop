@@ -177,8 +177,8 @@ internal class FanartPlaceMemory {
     var kind = FanartKind.Films
     val rowByKind = HashMap<FanartKind, String>()
 
-    /** The title in focus in each row, by kind and row key. */
-    val cardByRow = HashMap<String, Int>()
+    /** The title in focus in each row, by kind and row key. Retain identity across catalog refreshes. */
+    val cardByRow = HashMap<String, FanartSelection>()
 
     fun rowId(kind: FanartKind, key: String?) = "${kind.name}|${key.orEmpty()}"
 }
@@ -304,7 +304,7 @@ internal fun FanartHome(
     var word by remember { mutableStateOf(memory.word) }
     var kind by remember { mutableStateOf(memory.kind) }
     var rowKey by remember { mutableStateOf(memory.rowByKind[memory.kind]) }
-    val cardByRow = remember { mutableStateMapOf<String, Int>().apply { putAll(memory.cardByRow) } }
+    val cardByRow = remember(memory) { mutableStateMapOf<String, FanartSelection>().apply { putAll(memory.cardByRow) } }
     val wordIndex = words.indexOf(word).coerceAtLeast(0)
     var action by remember { mutableIntStateOf(0) }
     var stepDir by remember { mutableIntStateOf(1) }
@@ -371,12 +371,19 @@ internal fun FanartHome(
     /** Who the page is about is in focus, not a title. */
     val about = single?.about?.takeIf { shelf?.key == FanartPageRules.ABOUT_KEY }
     val aboutScroll = rememberScrollState()
-    val index = FanartRules.clamp(cardByRow[rowId] ?: 0, cards.size)
+    val cardIds = remember(cards) { cards.map { it.stableId() } }
+    val index = FanartSelection.resolve(cardByRow[rowId], cardIds)
     val card = cards.getOrNull(index)
 
     fun setIndex(i: Int) {
-        cardByRow[rowId] = i
-        memory.cardByRow[rowId] = i
+        val selected = FanartSelection.at(cardIds, i) ?: return
+        cardByRow[rowId] = selected
+        memory.cardByRow[rowId] = selected
+    }
+    // Remember the initial selection as well as explicit key presses. A transient empty or
+    // filtered row must not overwrite a previously remembered identity.
+    SideEffect {
+        if (place != FanartPlace.Menu && cardByRow[rowId] == null && card != null) setIndex(index)
     }
     fun goRow(key: String?) {
         rowKey = key
@@ -542,7 +549,9 @@ internal fun FanartHome(
         }
         val rowsBeside = if (rows.size < 2) emptyList() else listOf(1, -1).mapNotNull { by ->
             val next = rows[FanartRules.wrap(rowIndex + by, rows.size)]
-            loadedCards(next).let { if (single != null) it else FanartRules.cardsOf(kind, it) }.let { it.getOrNull(cardByRow[memory.rowId(kind, next.key)] ?: 0) }
+            loadedCards(next).let { if (single != null) it else FanartRules.cardsOf(kind, it) }.let { rowCards ->
+                rowCards.getOrNull(FanartSelection.resolve(cardByRow[memory.rowId(kind, next.key)], rowCards.map { it.stableId() }))
+            }
         }
         val order = listOfNotNull(beside.getOrNull(0), rowsBeside.getOrNull(0), beside.getOrNull(1), rowsBeside.getOrNull(1))
         val urls = order.mapNotNull { of -> of.artSet(ShelfArtSets.cached(of).orEmpty().takeIf { extras.textlessArt }.orEmpty(), extras.textlessArt).takeUnless { it.fallback }?.urls?.firstOrNull() }
@@ -691,6 +700,7 @@ internal fun FanartHome(
     }
     fun openPage() {
         val of = card ?: return
+        setIndex(index)
         if (of is ShelfCard.Folder || FanartRules.isPlaylist(of)) {
             openDetails(of)
             return
@@ -699,6 +709,8 @@ internal fun FanartHome(
         goPlace(FanartPlace.Page)
     }
     fun openCard(of: ShelfCard) {
+        // Committing a fallback selection makes it the new anchor.
+        if (of.stableId() == card?.stableId()) setIndex(index)
         // Something started is played at once; anything else shows its page first. A page of rows is one step on already.
         if (single != null) openDetails(of) else if (of is ShelfCard.Progress) onContinueWatchingClick?.invoke(of.item) else openPage()
     }
@@ -718,6 +730,7 @@ internal fun FanartHome(
     }
     fun act() {
         val of = card ?: return
+        setIndex(index)
         when (pageActions.getOrNull(actionIndex)) {
             FanartAction.Premiere -> {
                 if (of is ShelfCard.Meta) Premiere.ask(of.item.id, of.item.name)
@@ -817,7 +830,7 @@ internal fun FanartHome(
     var enterAt by remember { mutableStateOf(0L) }
     var held by remember { mutableStateOf(false) }
     var backDown by remember { mutableStateOf(false) }
-    var swallowUp by remember { mutableStateOf<Key?>(null) }
+    val wakePress = remember { FanartWakePress<Key>() }
     // OK is held: a line under the title fills until what holding does happens.
     val holding = remember { Animatable(0f) }
     LaunchedEffect(enterAt != 0L && !held) {
@@ -841,13 +854,23 @@ internal fun FanartHome(
     fun onKey(event: KeyEvent): Boolean {
         val nav = event.navigationKey()
         val down = event.type == KeyEventType.KeyDown
+        // A held wake-only key can generate repeated down events. Consume the entire
+        // press, not just its release, so it cannot accidentally open/play a title.
+        if (wakePress.consume(event.key, down)) {
+            if (!down) {
+                enterAt = 0L
+                held = false
+                backDown = false
+            }
+            return true
+        }
         if (idle || trailer.showing) {
             // An arrow brings the words back and does its work at once (Nick, Dec 26). Any other key only wakes: OK must not start
             // what is not named on the screen. Over a trailer every key only takes it away.
             val moves = !trailer.showing && nav in FanartArrows
             if (down) {
                 wake()
-                if (!moves) swallowUp = event.key
+                if (!moves) wakePress.begin(event.key)
             }
             if (!moves || !down) return true
         }
@@ -856,10 +879,6 @@ internal fun FanartHome(
             typed++
             // At once, so that they leave with the words they had.
             pointing = false
-        }
-        if (!down && swallowUp == event.key) {
-            swallowUp = null
-            return true
         }
         if (event.key == Key.Back || nav == Key.Backspace || nav == Key.Escape) {
             if (down) {
@@ -910,7 +929,7 @@ internal fun FanartHome(
         enterAt = 0L
         held = false
         backDown = false
-        swallowUp = null
+        wakePress.clear()
         if (covered) return@LaunchedEffect
         repeat(FOCUS_TRIES) {
             delay(40)

@@ -43,7 +43,7 @@ class FanartMenuArtRenderTest {
         image.createGraphics().apply { this.color = color; fillRect(0, 0, 1280, 720); dispose() }
         val file = File(folder, "menu-$name.png")
         ImageIO.write(image, "png", file)
-        return "file://${file.absolutePath}"
+        return file.toPath().toUri().toASCIIString()
     }
 
     @Test
@@ -84,7 +84,7 @@ class FanartMenuArtRenderTest {
             assertEquals("red", shown(), "Films")
             press(Key.DirectionRight)
             assertEquals("dark", shown(), "Music with no pictures yet")
-            FanartMenuArt.music = listOf(listOf(FanartPicture("file://${folder.absolutePath}/gone.png"), FanartPicture(picture("music", Color(0, 200, 0)))))
+            FanartMenuArt.music = listOf(listOf(FanartPicture(File(folder, "gone.png").toPath().toUri().toASCIIString()), FanartPicture(picture("music", Color(0, 200, 0)))))
             assertEquals("green", shown(), "Music, whose first picture is missing")
             press(Key.DirectionRight)
             assertEquals("blue", shown(), "Series")

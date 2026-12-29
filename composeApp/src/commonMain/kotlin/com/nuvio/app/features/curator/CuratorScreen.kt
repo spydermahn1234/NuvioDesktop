@@ -72,6 +72,7 @@ import com.nuvio.app.core.ui.navigationKey
 import com.nuvio.app.core.ui.requestFocusLogged
 import com.nuvio.app.core.ui.unclaimedSecondaryClick
 import com.nuvio.app.features.home.fanart.FanartArrows
+import com.nuvio.app.features.home.fanart.FanartWakePress
 import com.nuvio.app.features.home.fanart.FanartArt
 import com.nuvio.app.features.home.fanart.FanartClock
 import com.nuvio.app.features.home.fanart.FanartCutHost
@@ -609,16 +610,23 @@ internal fun CuratorScreen(nav: CuratorNav, model: CuratorModel, host: CuratorHo
     var held by remember { mutableStateOf(false) }
     var backDown by remember { mutableStateOf(false) }
     var swallowUp by remember { mutableStateOf<Key?>(null) }
+    val wakePress = remember { FanartWakePress<Key>() }
     fun onKey(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown && event.type != KeyEventType.KeyUp) return false
         val key = event.navigationKey()
         val down = event.type == KeyEventType.KeyDown
+        if (wakePress.consume(event.key, down)) return true
         if (idle) {
             // An arrow brings the words back and does its work; any other key only wakes the page.
             val moves = key in FanartArrows
             if (down) {
                 wake()
-                if (!moves) swallowUp = event.key
+                if (!moves) {
+                    wakePress.begin(event.key)
+                    enterAt = 0L
+                    held = false
+                    backDown = false
+                }
             }
             if (!moves || !down) return true
         }
@@ -691,6 +699,7 @@ internal fun CuratorScreen(nav: CuratorNav, model: CuratorModel, host: CuratorHo
         held = false
         backDown = false
         swallowUp = null
+        wakePress.clear()
         if (covered) return@LaunchedEffect
         repeat(FOCUS_TRIES) {
             delay(40)
