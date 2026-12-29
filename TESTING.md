@@ -25,6 +25,20 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The show: new features and the first setup (Dec 29)
+
+Needs the new Nuvio on the PC (build.cmd). Mockup: the page "Nuvio: the new features show".
+
+- [ ] (must) Start the new Nuvio: no setup opens, and the Home line begins with New, with the number of new things under it
+- [ ] (must) OK on New: the trailer runs, its cuts are on the beat of the music, and it does not stutter
+- [ ] (must) Switch on a feature in the show: the picture gets its colours, the scene plays, and the next one comes through the letters
+- [ ] The end of the show: the number is right, and the doors open into Home with the keys working at once
+- [ ] Play music, then open New: the music comes back after the trailer, at the same place
+- [ ] Go through the show once, then go Home: New is gone from the line
+- [ ] Settings > Account > First-time setup: every line of "What Nuvio needs" says what you really have
+- [ ] In that setup, OK on Add-ons: the page opens, and going back Home shows the setup where you left it
+- [ ] The show with a click, the wheel and the phone's pad: each does what it does elsewhere
+
 ## The Stage's fourth act (Dec 29)
 
 Needs the new Nuvio on the PC (build.cmd). Words must be "the show". Mockup: the page "Nuvio Stage: fourth act".

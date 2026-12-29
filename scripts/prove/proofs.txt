@@ -395,3 +395,18 @@ since 2026-12-28 22:00
 saw \(Prove\) saw live_videos [1-9]\d* of \d+ for Ren
 only used
 says live videos of Ren were found; whether "Chalk Outlines" is one of them, only you can see
+
+# ---- The show (Dec 29). ----
+
+check OK on New: the trailer runs, its cuts are on the beat
+since 2026-12-29 12:00
+saw \(Prove\) saw show.news opened
+same \(Prove\) saw show.trailer own song
+only used
+says the trailer ran to a song of yours; whether the cuts are on its beat, only you can see
+
+check Switch on a feature in the show: the picture gets its colours
+since 2026-12-29 12:00
+saw \(Prove\) saw show.switch \w+ on
+only used
+says a feature was switched on in the show; how it looked, only you can say

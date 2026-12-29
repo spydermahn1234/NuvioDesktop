@@ -918,6 +918,16 @@ private fun settingsSearchEntries(
     if (isDesktop) {
         addRow(
             page = SettingsPage.Account,
+            key = "new-features",
+            title = resolve(Res.string.settings_account_new_features),
+            description = resolve(Res.string.settings_account_new_features_description),
+            pageLabel = accountPage,
+            section = resolve(Res.string.settings_account_setup),
+            category = accountCategory,
+            icon = Icons.Rounded.AccountCircle,
+        )
+        addRow(
+            page = SettingsPage.Account,
             key = "setup-wizard",
             title = resolve(Res.string.settings_account_run_wizard),
             description = resolve(Res.string.settings_account_run_wizard_description),

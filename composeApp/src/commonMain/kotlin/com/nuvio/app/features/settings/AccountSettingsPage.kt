@@ -31,7 +31,6 @@ import com.nuvio.app.core.auth.ReauthenticationTrigger
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.SynchronizationPreferencesRepository
 import com.nuvio.app.core.ui.NuvioActionLabel
-import com.nuvio.app.features.setup.FirstRunWizardController
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.storage.PortableMode
@@ -54,6 +53,8 @@ import nuvio.composeapp.generated.resources.settings_portable_mode_enable_messag
 import nuvio.composeapp.generated.resources.settings_portable_mode_enable_title
 import nuvio.composeapp.generated.resources.settings_portable_mode_failed
 import nuvio.composeapp.generated.resources.settings_portable_mode_restart
+import nuvio.composeapp.generated.resources.settings_account_new_features
+import nuvio.composeapp.generated.resources.settings_account_new_features_description
 import nuvio.composeapp.generated.resources.settings_account_run_wizard
 import nuvio.composeapp.generated.resources.settings_account_run_wizard_description
 import nuvio.composeapp.generated.resources.settings_account_setup
@@ -148,41 +149,24 @@ private fun AccountSettingsBody(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (isDesktop) {
-            // The settings glass, like the section cards below it, with the button beside the
-            // text at the control column's width, as an action on any other settings row.
-            Row(
-                modifier = Modifier
-                    .settingsScrollAnchor(SettingsScrollAnchor.searchKey("setup-wizard"))
-                    .fillMaxWidth()
-                    .ditheredBackground(SettingsSectionGlassFill, SettingsSectionGlassShape)
-                    .border(1.dp, SettingsSectionGlassEdge, SettingsSectionGlassShape)
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SettingsRowTextGap),
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.settings_account_setup),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
+            // fork:the-show - both can be seen again whenever the user likes; they open over Home.
+            SettingsSection(title = stringResource(Res.string.settings_account_setup), isTablet = isTablet) {
+                SettingsGroup(isTablet = isTablet) {
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.settings_account_new_features),
+                        description = stringResource(Res.string.settings_account_new_features_description),
+                        isTablet = isTablet,
+                        modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("new-features")),
+                        onClick = { com.nuvio.app.features.show.Show.openNews(all = true) },
                     )
-                    Text(
-                        text = stringResource(Res.string.settings_account_run_wizard_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.settings_account_run_wizard),
+                        description = stringResource(Res.string.settings_account_run_wizard_description),
+                        isTablet = isTablet,
+                        modifier = Modifier.settingsScrollAnchor(SettingsScrollAnchor.searchKey("setup-wizard")),
+                        onClick = { com.nuvio.app.features.show.Show.openSetup(asked = true) },
                     )
                 }
-                SettingsGlassButton(
-                    text = stringResource(Res.string.settings_account_run_wizard),
-                    // The wizard is hosted globally, so it opens above Settings rather than being a
-                    // navigation destination of its own.
-                    onClick = FirstRunWizardController::openManually,
-                    accent = true,
-                )
             }
         }
 

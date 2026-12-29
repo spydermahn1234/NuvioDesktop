@@ -399,6 +399,11 @@ here is grey, and OK looks for it. A text that does not fit is cut at a sentence
 7. The gallery drifts slowly, and changes title every 20 seconds.
 8. Nothing moves or resizes because of content: a missing line keeps its place.
 
+## 8. The show (`features/show`)
+
+New features and the first setup are the one place where the look may show off. The rules above still hold: four inks, no gradient, Inter, the slash. What is its own:
+a feature that is off has a picture without colour, and gets it with the switch; the way to the next page goes through the letters of its name; the accent may fill the page for a moment.
+
 ## Check before you finish a screen
 
 1. Only the four inks, no gradient, no box, no rounded corner.

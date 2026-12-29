@@ -245,6 +245,9 @@ object IptvRepository {
      * states hold the filtered one; this is for the guide, Settings' group list and bringing a group back.
      */
     private val allContent = ConcurrentHashMap<String, IptvPlaylistContent>()
+
+    /** How many channels are loaded now; asks for none (fork:the-show). */
+    internal val channelsLoaded: Int get() = allContent.values.sumOf { it.channels.size }
     private val loadLocks = ConcurrentHashMap<String, Mutex>()
     private val lastFailureAt = ConcurrentHashMap<String, Long>()
     private val checkedThisLaunch: MutableSet<String> = ConcurrentHashMap.newKeySet()

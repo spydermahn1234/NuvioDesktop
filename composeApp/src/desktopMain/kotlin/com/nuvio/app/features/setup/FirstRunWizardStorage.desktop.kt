@@ -37,4 +37,8 @@ internal actual object FirstRunWizardStorage {
         // whatever the user has already changed by the next launch.
         store.putBoolean(defaultsAppliedKey, true)
     }
+
+    actual fun text(key: String): String? = store.getString(key)
+
+    actual fun setText(key: String, value: String) = store.putString(key, value)
 }

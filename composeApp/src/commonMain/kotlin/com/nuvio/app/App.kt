@@ -301,9 +301,6 @@ import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.ProfileSwitcherTab
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.features.settings.ApiKeysOnboardingHost
-import com.nuvio.app.features.setup.FirstRunWizardController
-import com.nuvio.app.features.setup.FirstRunWizardHost
-import com.nuvio.app.features.setup.FirstRunWizardPanel
 import com.nuvio.app.features.settings.SettingsScreen
 import com.nuvio.app.features.settings.SettingsSearchIndex
 import com.nuvio.app.features.settings.ThemeSettingsRepository
@@ -2012,6 +2009,13 @@ private fun MainAppContent(
             }
         }
     }
+    // fork:the-show - a word of the show leads to a page of Settings; the show waits over Home.
+    LaunchedEffect(Unit) {
+        com.nuvio.app.features.show.Show.goes.collect { page ->
+            requestedSettingsPageName = page
+            selectedTab = AppScreenTab.Settings
+        }
+    }
     // fork:phone-remote pad - one of the phone's six places. Unlike the shortcuts, pressing it again never leads away from it.
     LaunchedEffect(navController) {
         com.nuvio.app.features.remote.RemotePlaces.requests.collect { place ->
@@ -3500,14 +3504,14 @@ private fun MainAppContent(
                 .fillMaxSize()
                 .background(MaterialTheme.nuvio.colors.background)
                 .onPreviewKeyEvent { event ->
-                    // Not while the setup panel is open: Tab is how a keyboard user moves through it.
+                    // Not while the show is open (fork:the-show): it owns every key.
                     val canOpenDiscovery =
                         discoverTabVisible &&
                             currentBackStackEntry?.destination?.hasRoute<TabsRoute>() == true &&
                             selectedTab != AppScreenTab.Settings &&
                             // fork:navbar-search - in search, Tab completes the top prediction (TabletFloatingTopBar).
                             !searchOverlayActive && selectedTab != AppScreenTab.Search &&
-                            !FirstRunWizardController.uiState.value.visible
+                            !com.nuvio.app.features.show.Show.desk.open
                     if (event.key != Key.Tab || !canOpenDiscovery) return@onPreviewKeyEvent false
                     if (event.type == KeyEventType.KeyDown) {
                         // Tab used to open the search overlay parked on its catalog picker. Discover
@@ -4387,35 +4391,7 @@ private fun MainAppContent(
                                             onSearchSubmit = { searchOverlayActive = false },
                                         )
                                     }
-                                    val setupPanelOpen by remember {
-                                        FirstRunWizardController.uiState.map { it.visible }.distinctUntilChanged()
-                                    }.collectAsStateWithLifecycle(initialValue = false)
-                                    if (
-                                        setupPanelOpen &&
-                                        selectedTab == AppScreenTab.Home &&
-                                        !searchOverlayActive
-                                    ) {
-                                        // Top right: the emptiest area of Home in every display mode.
-                                        // Level with the floating top bar's top edge: the bar is a
-                                        // narrow centred pill, so it never reaches this corner.
-                                        FirstRunWizardPanel(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(
-                                                    top = WindowInsets.statusBars.asPaddingValues()
-                                                        .calculateTopPadding() + 17.dp,
-                                                    end = 20.dp,
-                                                    bottom = 20.dp,
-                                                )
-                                                .zIndex(NuvioTokens.Z.navigation + 2f),
-                                            onOpenKeyboardShortcuts = {
-                                                requestedSettingsPageName = "KeyboardShortcuts"
-                                                selectedTab = AppScreenTab.Settings
-                                            },
-                                        )
-                                    }
-                                    // It shares the corner the setup panel sits in.
-                                    if (isDesktop && !(setupPanelOpen && selectedTab == AppScreenTab.Home)) {
+                                    if (isDesktop) {
                                         DesktopFullscreenHoverButton(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
@@ -6073,10 +6049,8 @@ private fun MainAppContent(
                     .zIndex(26f),
             )
 
-            // Ahead of the other startup overlays in StartupOverlayCoordinator. The panel itself is
-            // drawn over Home (FirstRunWizardPanel, in the tabs scaffold), since its choices are
-            // previewed live on Home; this only decides whether setup runs and brings Home forward.
-            FirstRunWizardHost(
+            // fork:the-show - it is drawn over Home (HomeScreen.kt); this starts the first setup of a new installation, and brings Home forward.
+            com.nuvio.app.features.show.ShowStart(
                 onShowHome = {
                     if (navController.currentDestination?.hasRoute<TabsRoute>() != true) {
                         navController.navigate(TabsRoute) {

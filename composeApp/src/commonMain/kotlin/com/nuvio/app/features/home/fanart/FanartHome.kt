@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -154,7 +156,9 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -298,7 +302,15 @@ internal fun FanartHome(
     // ---- Where we are. ----
     // fork:morning-after - its word is there while its switch is on.
     val morning = remember { IptvRepository.ensureLoaded(); IptvRepository.settings.map { it.morningAfter }.distinctUntilChanged() }.collectAsStateWithLifecycle(IptvRepository.settings.value.morningAfter).value
-    val words = setting.words ?: FanartRules.words(rememberNavBarEntries(), morning)
+    // fork:the-show - new features, or the first setup, have a word of their own at the front until they were seen.
+    val atHome = setting.words == null && setting.page == null
+    val showNews = com.nuvio.app.features.show.Show.news.collectAsStateWithLifecycle().value
+    val showOpen = com.nuvio.app.features.show.Show.desk.open
+    if (atHome) LaunchedEffect(covered, showOpen) {
+        // What the user has (playlists, add-ons) is still coming in for a while after the start.
+        repeat(4) { withContext(Dispatchers.Default) { com.nuvio.app.features.show.Show.refresh() }; delay(4_000) }
+    }
+    val words = setting.words ?: FanartRules.words(rememberNavBarEntries(), morning, if (showNews.setup) FanartWord.Setup else if (showNews.any) FanartWord.New else null)
     val single = setting.page
     var place by remember { mutableStateOf(if (single != null) FanartPlace.Browse else memory.place) }
     var word by remember { mutableStateOf(memory.word) }
@@ -321,6 +333,11 @@ internal fun FanartHome(
         if (words.isEmpty()) return
         word = words[FanartRules.wrap(i, words.size)]
         memory.word = word
+    }
+    // Once for each lot of new things the line begins on their word.
+    if (atHome) LaunchedEffect(showNews, covered) {
+        if (covered || place != FanartPlace.Menu || !showNews.any || words.firstOrNull() !in setOf(FanartWord.New, FanartWord.Setup)) return@LaunchedEffect
+        if (com.nuvio.app.features.show.Show.desk.announce(showNews)) { cuts.plan(FanartCutKind.Slash, -1); setWord(0) }
     }
 
     // ---- The rows: Home's own, one kind at a time. ----
@@ -1223,8 +1240,12 @@ internal fun FanartHome(
 
                 if (menuAlpha > 0f) {
                     val at = rememberFanartPosition(wordIndex, Unit)
+                    val middle = remember { mutableFloatStateOf(0f) }
+                    if (word == FanartWord.New || word == FanartWord.Setup) FanartUnderWord(middle, Modifier.align(Alignment.CenterStart).offset(y = 92.dp).fillMaxWidth().alpha(menuAlpha)) {
+                        FanartText(if (word == FanartWord.Setup) "Add-ons, Live TV, the cinema and your colour" else com.nuvio.app.features.show.ShowRules.count(showNews.count), 40, FontWeight.Light, FanartInk.Light, shadow = true)
+                    }
                     FanartHomeLine(
-                        words, at,
+                        words, at, middle = middle,
                         onWord = { i -> if (i == wordIndex) openWord(words[i]) else { cuts.plan(FanartCutKind.Slash, if (i > wordIndex) 1 else -1); setWord(i) } },
                         modifier = Modifier.fillMaxSize().graphicsLayer {
                             // Gone before the row shows: the two stand in the same place.
@@ -1350,5 +1371,7 @@ internal fun openFanartWord(word: FanartWord) {
         entry != null -> NavBarNavigation.request(entry)
         word == FanartWord.Settings -> PanelRingController.go(PanelRingSlot.Settings)
         word == FanartWord.Morning -> Morning.openFront()
+        word == FanartWord.New -> com.nuvio.app.features.show.Show.openNews()
+        word == FanartWord.Setup -> com.nuvio.app.features.show.Show.openSetup()
     }
 }

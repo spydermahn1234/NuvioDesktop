@@ -1,6 +1,6 @@
 package com.nuvio.app.features.setup
 
-/** Current wizard revision. Bump when a later version adds a step existing users should be shown. */
+/** Current revision of the first setup (features/show). Bump it only when everybody new since then has to see it again. */
 internal const val FIRST_RUN_WIZARD_VERSION = 1
 
 internal expect object FirstRunWizardStorage {
@@ -22,4 +22,8 @@ internal expect object FirstRunWizardStorage {
     fun defaultsApplied(): Boolean
 
     fun markDefaultsApplied()
+
+    /** fork:the-show - the few short words the show remembers (features/show). */
+    fun text(key: String): String?
+    fun setText(key: String, value: String)
 }

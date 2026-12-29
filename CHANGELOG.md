@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **The Show: New Features, And A First Setup (Dec 29)** - Not yet tried on the TV. From the mockup page "Nuvio: the new features show". The old setup panel is gone.
+  - **New features:** when a new build brings something, the Home line begins with **New**. OK opens a full-screen show: a trailer, then a scene for each feature. Nothing starts by itself.
+  - **The trailer** is cut to a song you play a lot, from the place where it gets loud. When Nuvio has no such song it plays a beat of its own. Any key goes on; Back leaves. Music that was playing comes back afterwards.
+  - **Live scenes:** each feature shows what it does, with your own films, channels, bedtime and colour. **Switch on** gives the picture its colours, plays the scene, and goes on to the next one through the letters of its name. **Not now** goes on without it.
+  - **At the end** all you switched on stands side by side, and doors open into Home.
+  - **Only what is new for you:** what you use already, what you saw already, and what cannot work here (Matchday without Live TV, Goal lights without lights) is left out.
+  - **First-time setup,** for a new installation only: how titles look, your colour, your places on the Home line, what Nuvio needs (add-ons, Live TV, keys, debrid, watch history, YouTube, an AI), the cinema and the film extras, Home and music, then the scenes. Each line says what is there already. A line that needs a page of Settings opens it, and the setup waits.
+  - **Somebody who knows Nuvio never gets it:** an installation from before, or a new one whose account brings a watch history, or two of add-ons, playlists, keys and accounts.
+  - Both are in Settings > Account, whenever you like.
 - **The Stage's Fourth Act (Dec 29)** - Not yet tried on the TV. Seven new things, from the mockup page "Nuvio Stage: fourth act".
   - **Stage light:** a light goes slowly round the artist and throws real shadows, from the depth of the picture. In a chorus a second light in your accent colour comes from the other side with the drum.
   - **Match cut:** all the faces of an artist's pictures stand in one place and at one size, as far as each picture allows, so the face stays when the picture changes. A picture is made at most 1.4 times larger for it.

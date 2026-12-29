@@ -97,8 +97,7 @@ version and drop upstream's change to them.** Upstream fixes under the hood (pla
   picture, hiding a category. An upstream merge that calls one of them: take the look's branch.
 - New with it: `core/ui/FanartBarSearch.kt` (Search on Live TV), `settings/FanartEditorPage.kt` (the page for changing a collection or a
   playlist), `FanartTvSays`, `FanartTvDoor.Vod`/`Refresh`, `FanartBarClock` on every menu and dialog.
-- Still in the look of before: the pages before Home (sign-in, Who's watching, Add profile) and the first-run wizard, whose first steps
-  set things that nothing reads any more. Still there on purpose: the old control layouts inside `controls.js` (nothing can choose them), and
+- Still in the look of before: the pages before Home (sign-in, Who's watching, Add profile). The first-run wizard is gone (The show). Still there on purpose: the old control layouts inside `controls.js` (nothing can choose them), and
   `AuditoriumTheme` (old tickets name it).
 - A file with `operator` imports (`home.fanart.minus`): a tool that prunes imports by name takes them out; put them back.
 - How it is done: take out the look's switch, then only what became unused by that. What was unused before stays.
@@ -205,6 +204,19 @@ check by the first words, so change both together. A development tool, like the 
 - The season's chapter is the league matches this profile opened without a hole; one that is hidden again takes the sums away.
 - `composeResources/files/morning/` are two pictures of the design handoff with the words taken off. The handoff's pictures with players and supporters are left out on purpose.
 - Tests: `MorningRulesTest`, `MorningStoreTest`, `MorningNotesTest` (counts requests), `MorningScreenTest` (all pages, with keys and what a screen reader gets; its `morning_*.png`). `issue.json` is the handoff's invented match, for tests only.
+
+## The show: new features and the first setup (Nick, Dec 29 2026)
+
+`fork:the-show`, all in `features/show/`: one full-screen show for both, in place of the old first-run wizard (its five files are gone; an upstream merge brings them back: drop them). Fork-only.
+- `ShowRules` (pure: `ShowItem`, the features with a scene; `ShowFacts` and `seasoned`: who knows Nuvio; which pages; `ShowCuts` and `ShowSong`: where the trailer cuts), `ShowDesk` (which page, every key, what is remembered; its time comes from outside),
+  `ShowPen` (drawing), `ShowScenes` (what each feature shows), `ShowTrailer`, `ShowDraw` (pages, and the ways between them), `ShowTune` (every sound, worked out, no file), `ShowScreen` (`ShowOverHome`, `ShowHost`: one canvas; `ShowStart`: once after the start), `ShowWiring` (`Show`, the
+  real switches, `ShowTrailerSound`), desktop `ShowDesktop.kt` (sound lines, the beats of songs from `TrackMapBook`), pictures in `composeResources/files/show/` (drawn for this, a back and a front each). Hooks: `FanartWord.New`/`Setup` in `FanartRules.kt` and `FanartHome.kt`, the
+  `ShowOverHome` in `HomeScreen.kt` (Home stays alive under it, the last doors open into it), `ShowStart` and `Show.goes` in `App.kt`, `AccountSettingsPage.kt`, `text`/`setText` in `FirstRunWizardStorage.kt`, `channelsLoaded` in `IptvRepository.kt`.
+- **A new feature with a switch gets a `ShowItem`** (last in the enum, or where it belongs in the show), a branch in `AppHands` in `ShowWiring.kt` and its scene in `ShowScenes.kt`. That is all: the word on Home comes by itself. The name of an item is what is kept as seen: never change it. When the show gets long, take out old ones.
+- **Nothing starts by itself but the first setup**, and that only for `fresh && !seasoned`. Never offer the setup to an installation from before. News are offered on the Home line only.
+- It switches through the same repositories as Settings, and says what is there from them. Never write that something is connected without asking its repository.
+- Pictures change less than three times a second in the trailer, whatever the song (`ShowCuts.quick`); with reduced motion everything only fades.
+- Tests: `ShowRulesTest`, `ShowDeskTest` (every way through with keys, on `ShowFixture`), `ShowRenderTest` (its `show_*.png`: look at them after a change), `ShowHostTest` (the real Home and switches, from the word on the line and back).
 
 ## DEV ONLY: Nuvio Remote's Checks tab is not for end users
 

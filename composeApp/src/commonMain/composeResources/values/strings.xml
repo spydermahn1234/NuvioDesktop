@@ -4225,8 +4225,10 @@
     <string name="setup_wizard_panels_games">A game mode for launching your PC games from the couch.</string>
     <string name="setup_wizard_panels_later">Any of these can be switched back on in Settings, where each one also has its own options.</string>
     <string name="settings_account_setup">Setup</string>
-    <string name="settings_account_run_wizard">Run setup wizard</string>
-    <string name="settings_account_run_wizard_description">Review your display mode, sources, trailers, controls, and metadata keys.</string>
+    <string name="settings_account_run_wizard">First-time setup</string>
+    <string name="settings_account_run_wizard_description">Every step of it: how titles look, your colour and places, add-ons, Live TV and keys, the cinema, and the rest.</string>
+    <string name="settings_account_new_features">See the new features</string>
+    <string name="settings_account_new_features_description">The trailer, and a scene for each feature that can work here, with its switch.</string>
 
     <!-- Self-hosted backend connection (ported from upstream) -->
     <string name="server_menu_content_description">Server options</string>

@@ -39,6 +39,9 @@ enum class FanartWord(val label: String, val entry: NavBarEntry? = null, val kin
     Curator("The Curator"),
     /** On the Home line only while its switch is on, before Settings (fork:morning-after). */
     Morning("The Morning After"),
+    /** Before all others while there is something to show: the first setup, or new features (fork:the-show). */
+    Setup("Set up"),
+    New("New"),
 }
 
 /** A place on the 1920 x 1080 design, in its units. */
@@ -56,6 +59,8 @@ internal object FanartRules {
         return if (m < 60) rest else if (left == 0) "${m / 60} h" else "${m / 60} h $rest"
     }
 
+    /** Words of other lines, and those that are there only at times. */
+    private val NOT_THERE = setOf(FanartWord.MakeYourOwn, FanartWord.Underground, FanartWord.Curator, FanartWord.Morning, FanartWord.Setup, FanartWord.New)
     const val LIBRARY_KEY = "fanart:library"
     private val seriesTypes = setOf("series", "tv", "show")
     private val filmForms = setOf("movie", "film")
@@ -70,8 +75,8 @@ internal object FanartRules {
     )
 
     /** The Home line: Films, Series and Settings always; the rest while the navigation shows them. */
-    fun words(entries: List<NavBarEntry>, morning: Boolean = false): List<FanartWord> =
-        FanartWord.entries.filter { it != FanartWord.MakeYourOwn && it != FanartWord.Underground && it != FanartWord.Curator && it != FanartWord.Morning && (it.entry == null || it.entry in entries) }
+    fun words(entries: List<NavBarEntry>, morning: Boolean = false, first: FanartWord? = null): List<FanartWord> =
+        listOfNotNull(first) + FanartWord.entries.filter { it !in NOT_THERE && (it.entry == null || it.entry in entries) }
             .flatMap { if (morning && it == FanartWord.Settings) listOf(FanartWord.Morning, it) else listOf(it) }
 
     /** Films or series; null when the card says neither (a folder, a live channel), which both lists may show. */

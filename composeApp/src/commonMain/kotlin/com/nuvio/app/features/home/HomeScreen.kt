@@ -11,6 +11,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1212,30 +1213,33 @@ fun HomeScreen(
             com.nuvio.app.features.iptv.matchday.morning.MorningHost(com.nuvio.app.features.iptv.matchday.morning.MorningFrom.Home, onLeave = { morningDesk.close() }, modifier = modifier)
             return
         }
-        // fork:fanart-look - the new look's home in place of the shelf home (Nick, Dec 22): same rows, same actions.
-        com.nuvio.app.features.home.fanart.FanartHome(
-            model = shelfModel,
-            sections = sectionsMap,
-            collections = collectionsMap,
-            continueWatching = if (cwVisible) continueWatchingRowItems else emptyList(),
-            upNext = if (cwVisible) nextUpRowItems else emptyList(),
-            upcoming = if (cwVisible) upcomingRowItems else emptyList(),
-            modifier = modifier,
-            onPosterClick = onPosterClick,
-            onPosterLongClick = onPosterLongClick,
-            onContinueWatchingClick = onContinueWatchingClick,
-            onContinueWatchingLongPress = onContinueWatchingLongPress,
-            onFolderClick = onFolderClick,
-            onLoadMoreCatalog = onLoadMoreCatalog,
-            actions = com.nuvio.app.features.home.shelves.rememberShelfInfoActions(
+        // fork:the-show - the show lies over Home, which stays alive under it: its last doors open into it.
+        com.nuvio.app.features.show.ShowOverHome(modifier) {
+            // fork:fanart-look - the new look's home in place of the shelf home (Nick, Dec 22): same rows, same actions.
+            com.nuvio.app.features.home.fanart.FanartHome(
+                model = shelfModel,
+                sections = sectionsMap,
+                collections = collectionsMap,
+                continueWatching = if (cwVisible) continueWatchingRowItems else emptyList(),
+                upNext = if (cwVisible) nextUpRowItems else emptyList(),
+                upcoming = if (cwVisible) upcomingRowItems else emptyList(),
+                modifier = Modifier.fillMaxSize(),
                 onPosterClick = onPosterClick,
+                onPosterLongClick = onPosterLongClick,
                 onContinueWatchingClick = onContinueWatchingClick,
-                onContinueWatchingPlay = onContinueWatchingPlay,
+                onContinueWatchingLongPress = onContinueWatchingLongPress,
                 onFolderClick = onFolderClick,
-                onContinueWatchingSourceShortcut = onContinueWatchingSourceShortcut,
-                onCastClick = onCastClick,
-            ),
-        )
+                onLoadMoreCatalog = onLoadMoreCatalog,
+                actions = com.nuvio.app.features.home.shelves.rememberShelfInfoActions(
+                    onPosterClick = onPosterClick,
+                    onContinueWatchingClick = onContinueWatchingClick,
+                    onContinueWatchingPlay = onContinueWatchingPlay,
+                    onFolderClick = onFolderClick,
+                    onContinueWatchingSourceShortcut = onContinueWatchingSourceShortcut,
+                    onCastClick = onCastClick,
+                ),
+            )
+        }
         return
     }
 

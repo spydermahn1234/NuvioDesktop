@@ -1188,6 +1188,7 @@ fun main(args: Array<String>) {
                 com.nuvio.app.features.preroll.intermission.IntermissionDesktop.start() // fork:intermission
                 com.nuvio.app.features.seenpeople.SeenPeopleDesktop.start() // fork:seen-people
                 com.nuvio.app.features.sleepcheck.SleepCheckDesktop.start() // fork:sleep-check
+                com.nuvio.app.features.show.ShowDesktop.start() // fork:the-show
                 com.nuvio.app.features.music.record.RecordDesktop.start() // fork:side-a-side-b
                 com.nuvio.app.features.music.year.YearDesktop.start() // fork:your-year
                 // fork:live-tv-departure - reminders ("Tune in at"); over a playing video the HUD's pill says it.

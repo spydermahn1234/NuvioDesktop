@@ -81,8 +81,8 @@ private const val LINE_HEAVY = 86
  * than its own ends: with the first word in focus nothing stands empty before it (Nick, Dec 25).
  */
 @Composable
-internal fun FanartHomeLine(words: List<FanartWord>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier) =
-    FanartWordLine(words.map { it.label }, position, onWord, modifier)
+internal fun FanartHomeLine(words: List<FanartWord>, position: State<Float>, onWord: (Int) -> Unit, modifier: Modifier = Modifier, middle: MutableFloatState? = null) =
+    FanartWordLine(words.map { it.label }, position, onWord, modifier, middle = middle)
 
 /** What is said under a [FanartWordLine]: under its word in focus, and inside the margins. */
 @Composable
