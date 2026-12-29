@@ -1,0 +1,272 @@
+# fork:the-show - every on/off switch of Settings, and what the new features show does with it. Read by ShowSwitchesTest, which fails for a switch that is not here.
+#
+#   show <ShowItem> <switch>    it has a scene in the show
+#   small <switch> | <why>      new, and too small for a scene
+#   before <switch>             it was there before the show (Dec 29 2026). Never add one.
+#
+# <switch> is its text, or the key of its text in strings.xml. The test says it as it has to stand here.
+
+show Matchday Matchday (in development)
+show Morning The Morning After (in development)
+show Guide Intelligent guide
+show Room Read the Room
+show Goal settings_goal_lights_enable
+
+before All languages
+before Allow the Nuvio Remote app
+before An audience
+before Around now on pause
+before Choose your seat
+before Closing at the end
+before Crackle
+before Crowd murmur
+before CustomPosterSettingsPage.kt: stringResource(screen.titleRes())
+before DeArrow titles and thumbnails
+before DiscoverSettingsPage.kt: genre
+before Era ident
+before Favourites on Home
+before Grain on the whole pre-show
+before Intermission
+before IptvHiddenDialog.kt: label(group.id, group.name, other)
+before IptvHiddenDialog.kt: name.ifBlank { key }
+before Leave me alone tonight
+before Live score pop-ups
+before Matchday analysis
+before MdbListLibraryListsSection.kt: list.name
+before MdbListSettingsPage.kt: stringResource(providerLabelRes)
+before MediaServerSettingsPage.kt: library.name
+before MetaScreenSettingsPage.kt: com.nuvio.app.features.seenpeople.CAREER_TITLE
+before Notify the phone remote
+before Only after a break
+before PartyDetails.kt: title
+before Play albums as records
+before PlaybackSettingsPage.kt: com.nuvio.app.features.seenpeople.SEEN_PEOPLE_TITLE
+before Plop
+before Pop-ups on the TV
+before Post-show cards
+before Pre-show on the hall's screen
+before Previously on cards
+before QualiCacheSettingsPage.kt: title
+before Room lights follow the screen
+before Run them inside Nuvio
+before Show YouTube tab
+before Show in navigation
+before Skip sponsors
+before Someone tall in front
+before Surround crowd
+before The audience reacts to the trailers
+before The hall
+before The screen lights the hall
+before Tickets
+before TmdbSettingsPage.kt: title
+before TonightSettingsSection.kt: "Read the Room: ${source.label.replaceFirstChar { if (source == RoomSource.Byte || source == RoomSource.Notes) it else it.lowercaseChar() }}"
+before TonightSettingsSection.kt: stringResource( when (source) { TonightDiscoverSource.TopPicks -> Res.string.tonight_source_top_picks TonightDiscoverSource.BecauseYouWatched -> Res.string.tonight_source_because TonightDiscoverSource.Favourites -> Res.string.tonight_source_favourites }, )
+before Voice commands
+before Wake word
+before Watch-along
+before Write it with AI
+before Your Year in Nuvio
+before collections_editor_hide_title
+before collections_editor_pin_above
+before collections_editor_show_all_tab
+before collections_editor_show_gif_when_configured
+before gamepad_cursor_default
+before gamepad_cursor_hint
+before gamepad_player_light
+before iptv_settings_ask_ai
+before iptv_settings_brakes
+before iptv_settings_decide
+before iptv_settings_departure
+before iptv_settings_direct_hls
+before iptv_settings_evening
+before iptv_settings_lineup
+before iptv_settings_live_subtitle_words
+before iptv_settings_live_subtitles
+before iptv_settings_on_demand
+before iptv_settings_other_playlists
+before iptv_settings_show_in_navigation
+before iptv_settings_vod
+before iptv_settings_weed
+before layout_hide_unreleased
+before layout_hide_watched
+before library_downloads_check_on_start_title
+before library_downloads_enabled_title
+before library_downloads_expand_packs_title
+before library_downloads_pause_playback_title
+before panel_ring_close_app
+before panel_ring_mouse
+before servers_catalog_metadata
+before servers_enabled
+before servers_import_watch_state
+before servers_show_in_local_library
+before settings_advanced_image_prewarm
+before settings_advanced_image_prewarm_backdrops
+before settings_advanced_image_prewarm_collection_contents
+before settings_advanced_image_prewarm_logos
+before settings_advanced_image_prewarm_posters
+before settings_advanced_memory_overlay
+before settings_advanced_performance_logging
+before settings_advanced_remember_last_profile
+before settings_ai_recap_enabled
+before settings_ai_recap_model_knowledge
+before settings_appearance_amoled_black
+before settings_appearance_close_to_tray
+before settings_appearance_desktop_discover_tab
+before settings_appearance_liquid_glass
+before settings_appearance_nav_sounds_keyboard_only
+before settings_appearance_start_windowed
+before settings_art_lights_enable
+before settings_beat_lights_enable
+before settings_confident_search
+before settings_continue_watching_relative_countdown_title
+before settings_continue_watching_resume_prompt_title
+before settings_continue_watching_separate_next_up_title
+before settings_continue_watching_separate_upcoming_title
+before settings_continue_watching_show_title
+before settings_continue_watching_show_unaired_next_up_title
+before settings_continue_watching_up_next_title
+before settings_cw_seed_nuvio_title
+before settings_debrid_cloud_library
+before settings_debrid_enable
+before settings_debrid_prepare_instant_playback
+before settings_discover_ai_enabled
+before settings_discover_custom_match_all
+before settings_discover_hide_watched
+before settings_film_hooks_enable
+before settings_goal_lights_films
+before settings_home_shelf_evening
+before settings_home_shelf_textless_art
+before settings_home_shelf_theme_tunes
+before settings_lights_enable
+before settings_lights_external_players
+before settings_lights_per_content
+before settings_lights_per_content_music
+before settings_lights_schedule
+before settings_mdb_enable_ratings
+before settings_mdb_enable_tracking
+before settings_meta_anime_filler_badges
+before settings_meta_discovery_badges
+before settings_music_album_notes
+before settings_music_facts_switch
+before settings_music_keep_audio_alive
+before settings_music_lyrics_amll
+before settings_music_lyrics_here
+before settings_music_lyrics_lrcmux
+before settings_music_lyrics_lyricsplus
+before settings_music_lyrics_netease
+before settings_music_lyrics_unison
+before settings_music_pause_for_trailers
+before settings_music_prefer_addon
+before settings_music_reduced_motion
+before settings_music_resume_after_playback
+before settings_music_show_tab
+before settings_music_skip_non_music
+before settings_notifications_episode_release_alerts
+before settings_p2p_hide_stats_title
+before settings_p2p_ram_only_title
+before settings_p2p_title
+before settings_p2p_upload_title
+before settings_playback_always_show_clock
+before settings_playback_anime_skip
+before settings_playback_auto_play_next_episode
+before settings_playback_automatic_subtitle_sync
+before settings_playback_cw_stream_cache
+before settings_playback_desktop_anime_auto
+before settings_playback_desktop_anime_include_western
+before settings_playback_desktop_anime_skip_uhd
+before settings_playback_desktop_anime_svp
+before settings_playback_desktop_anime_svp_overlay
+before settings_playback_desktop_audio_passthrough
+before settings_playback_desktop_hdr_ui_compensation
+before settings_playback_desktop_headphone_surround
+before settings_playback_desktop_inverse_tone_mapping
+before settings_playback_desktop_match_refresh_rate
+before settings_playback_desktop_steady_frame_pacing
+before settings_playback_desktop_svp_all_content
+before settings_playback_desktop_verbose_mpv_logging
+before settings_playback_dual_subtitles
+before settings_playback_enable_libass
+before settings_playback_external_player_forward_subtitles
+before settings_playback_fine_speed_increments
+before settings_playback_intro_submit_enabled
+before settings_playback_ios_display_color_hint
+before settings_playback_ios_extended_dynamic_range
+before settings_playback_mouse_move_reveals_controls
+before settings_playback_nvidia_rtx_hdr
+before settings_playback_nvidia_rtx_hdr_anime
+before settings_playback_nvidia_rtx_hdr_anime_shaders
+before settings_playback_nvidia_rtx_super_resolution
+before settings_playback_pause_overlay
+before settings_playback_pause_overlay_source
+before settings_playback_prefer_addon_subtitles
+before settings_playback_prefetch_resolve_links
+before settings_playback_preload_next_episode
+before settings_playback_reuse_last_link
+before settings_playback_show_loading_overlay
+before settings_playback_skip_anime_filler
+before settings_playback_skip_auto_accept_outros
+before settings_playback_skip_intro_outro_recap
+before settings_playback_skip_movie_credits_to_post_credits
+before settings_playback_skip_next_episode_countdown
+before settings_playback_stream_failover
+before settings_playback_strip_sdh
+before settings_playback_subtitle_bold
+before settings_playback_subtitle_italic
+before settings_playback_subtitle_outline
+before settings_playback_subtitle_shadow
+before settings_playback_subtitle_show_preferred_only
+before settings_portable_mode
+before settings_poster_service_title
+before settings_preshow_keep_audio_alive
+before settings_qualicache_show_badges
+before settings_rating_prompt_title
+before settings_screensaver_during_playback
+before settings_screensaver_enable
+before settings_screensaver_shutdown_enable
+before settings_shortcuts_esc_windowed_first
+before settings_shortcuts_gamepad_control
+before settings_shortcuts_hold_to_select
+before settings_shortcuts_osk_show_for_mouse
+before settings_showcase_enable
+before settings_showcase_sound
+before settings_simkl_daily_visit
+before settings_simkl_track_rewatches
+before settings_stream_scoring_apply_auto_download
+before settings_stream_scoring_apply_failover
+before settings_stream_scoring_enabled_title
+before settings_stream_scoring_htpc_tab_title
+before settings_stream_scoring_merge_sources_title
+before settings_stream_scoring_minimum_title
+before settings_stream_scoring_show_on_streams_title
+before settings_stream_scoring_size_band_title
+before settings_stream_scoring_sort_list_title
+before settings_sync_appearance
+before settings_sync_content_preferences
+before settings_sync_debrid
+before settings_sync_home_catalogs
+before settings_sync_metadata
+before settings_sync_notifications
+before settings_sync_stream_display
+before settings_sync_trakt
+before settings_theme_song_details
+before settings_theme_song_trivia
+before settings_tmdb_enable_enrichment
+before settings_tmdb_filename_catalogs
+before settings_trakt_comments
+before settings_updates_auto_install
+before settings_yamtrack_enable
+before tonight_enable
+before tonight_map_ai
+before tonight_twelve_hour
+before usenet_cache_nzb
+before usenet_check_failover
+before usenet_enabled
+before usenet_exclude_full_disc
+before usenet_exclude_low_quality
+before usenet_field_enabled
+before usenet_field_tls
+before usenet_hide_duplicates
+before usenet_hide_passworded
+before usenet_indexer_allow_prefetch
+before usenet_indexer_fallback
+before usenet_show_release_names
