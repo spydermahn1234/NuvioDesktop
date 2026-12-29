@@ -47,7 +47,7 @@ import kotlinx.coroutines.withContext
  */
 
 /** What is drawn, one after another. */
-internal enum class StageRehearsalPart(val atMs: Long) { Video(2_600), Flash(3_030), Cut(3_150), Rest(12_000), Place(0), PlacePeople(0) }
+internal enum class StageRehearsalPart(val atMs: Long) { Video(2_600), Flash(3_030), Cut(3_150), Rest(12_000), Place(0), PlacePeople(0), /** fork:words-inside */ PlaceWords(0) }
 
 internal object StageRehearsalRules {
     /** So long nobody has touched anything: a key would have to wait for the drawing. */
@@ -135,17 +135,22 @@ internal fun StageRehearsalPage(part: StageRehearsalPart, film: StageFilm?, plac
                 val position = remember(part) { mutableStateOf(part.atMs) }
                 CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) { FanartVideoShow(film, "Nuvio", LINES, 60_000, position, null, null, SHAPE, reduced = false) }
             }
-            StageRehearsalPart.Place, StageRehearsalPart.PlacePeople -> if (place != null) Canvas(Modifier.fillMaxSize()) {
+            StageRehearsalPart.Place, StageRehearsalPart.PlacePeople, StageRehearsalPart.PlaceWords -> if (place != null) Canvas(Modifier.fillMaxSize()) {
                 val unit = size.width / PAGE
                 if (unit <= 0f) return@Canvas
                 val tall = size.height / unit
                 val camera = StageCamera(0.05f, 6f, 3f)
-                val filter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(0.5f, 0.5f, 0.5f, 1f) })
+                val look = PlaceLook(0.5f, 0.2f, StageLight(500f, 200f, 1.6f, 1f, 1_400f, 400f, 0.4f), listOf(0.5f), 1f)
                 val people = part == StageRehearsalPart.PlacePeople
-                val brush = if (people) place.first.people(place.second, camera, tall) else place.first.picture(camera, tall)
+                val brush = if (people) place.first.people(place.second, camera, tall, PictureFrame.NONE, look) else place.first.picture(camera, tall, PictureFrame.NONE, look)
                 scale(unit, Offset.Zero) {
                     // They come and go, so half seen is drawn too: that is a program of its own.
-                    if (brush != null) for (alpha in if (people) listOf(0.5f, 1f) else listOf(1f)) drawRect(brush, Offset.Zero, Size(PAGE, tall), alpha = alpha, colorFilter = filter)
+                    if (part == StageRehearsalPart.PlaceWords) for (kind in PlaceMask.entries) {
+                        drawContext.canvas.saveLayer(Rect(0f, 0f, PAGE, tall), Paint())
+                        drawRect(androidx.compose.ui.graphics.Color.Gray, Offset(200f, 200f), Size(600f, 300f))
+                        drawRect(place.first.mask(camera, tall, PictureFrame.NONE, 0.5f, kind), Offset.Zero, Size(PAGE, tall), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                        drawContext.canvas.restore()
+                    } else if (brush != null) for (alpha in if (people) listOf(0.5f, 1f) else listOf(1f)) drawRect(brush, Offset.Zero, Size(PAGE, tall), alpha = alpha)
                     // fork:third-act - their shape filled with words, the old film and the page without colour: each is a program of its own.
                     if (people && brush != null) {
                         drawContext.canvas.saveLayer(Rect(0f, 0f, PAGE, tall), Paint())

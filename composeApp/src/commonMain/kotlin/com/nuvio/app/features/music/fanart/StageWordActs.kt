@@ -22,7 +22,7 @@ import kotlinx.coroutines.sync.withLock
  * answered, only the plainest words count. FanartDirector decides how many of them there may be.
  */
 /** What the words of a song say about its show: [acts], line (from 0) to movement, the lines of a [second] voice, and the [signs] for a word of a line. */
-internal data class SongDirections(val acts: Map<Int, Act> = emptyMap(), val second: Set<Int> = emptySet(), val signs: Map<Int, Pair<String, Sign>> = emptyMap())
+internal data class SongDirections(val acts: Map<Int, Act> = emptyMap(), val second: Set<Int> = emptySet(), val signs: Map<Int, Pair<String, Sign>> = emptyMap(), /** fork:song-idea */ val idea: SongIdea? = null)
 
 internal object WordActRules {
     val ACTS = listOf(
@@ -50,6 +50,9 @@ internal object WordActRules {
         append("At most ").append((lines.size / 4).coerceIn(1, 18)).append(" lines, spread over the song, and not two next to one another. Use many different movements, and the same one twice only for a line that comes back. Fewer is better than a weak one.\n")
         append("\nSmall pictures: ").append(Sign.entries.joinToString(", ") { it.name.lowercase() }).append(".\n")
         append("Plain words such as love or moon already have theirs. Add up to ").append((lines.size / 5).coerceIn(1, 16)).append(" more, where a word of a line means or pictures one of these without naming it, and copy that word exactly as it stands in the line.\n")
+        append("\nIdea: one picture for the whole song, which comes back larger in every chorus. ")
+        SongIdea.entries.forEach { append(it.name.lowercase()).append(": ").append(it.about).append("; ") }
+        append("or none. Choose one only where the song as a whole is about it or keeps coming back to it, in its words or as its picture for something else; most songs have none.\n")
         append("\nSecond voice: only for a duet, a featured guest, or a song in which two people speak to one another; that can also be one singer who argues with himself in two voices. ")
         append("Then give the number of every line of the second one. For any other song, and when you are not sure, give an empty list.\n")
         if (means.isNotEmpty()) {
@@ -57,7 +60,7 @@ internal object WordActRules {
             means.entries.sortedBy { it.key }.take(24).forEach { (i, m) -> append(i + 1).append(": ").append(m.replace('\n', ' ').take(220)).append('\n') }
             append('\n')
         }
-        append("Return {\"acts\": [{\"line\": 3, \"act\": \"burn\"}], \"signs\": [{\"line\": 7, \"word\": \"empire\", \"sign\": \"crown\"}], \"second\": [5, 6]}\n\nLines:\n")
+        append("Return {\"acts\": [{\"line\": 3, \"act\": \"burn\"}], \"signs\": [{\"line\": 7, \"word\": \"empire\", \"sign\": \"crown\"}], \"second\": [5, 6], \"idea\": \"none\"}\n\nLines:\n")
         lines.take(MOST_LINES).forEachIndexed { i, l -> append(i + 1).append(". ").append(l.replace('\n', ' ').take(160)).append('\n') }
     }
 
@@ -70,10 +73,12 @@ internal object WordActRules {
         if ("\"acts\"" !in reply) return null
         val second = SECOND.find(reply)?.groupValues?.get(1).orEmpty().split(',').mapNotNull { it.trim(' ', '"', '\n', '\r', '\t').toIntOrNull()?.minus(1) }.filter { it in 0 until count }.toSet()
         // Nearly every line is no second voice.
-        return SongDirections(moves(reply, count), second.takeIf { it.size in 1..count * 3 / 4 }.orEmpty(), signs(reply, count))
+        return SongDirections(moves(reply, count), second.takeIf { it.size in 1..count * 3 / 4 }.orEmpty(), signs(reply, count), SongIdea.named(IDEA.find(reply)?.groupValues?.get(1)))
     }
 
     private val SECOND = Regex(""""second"\s*:\s*\[([^\]]*)]""")
+
+    private val IDEA = Regex(""""idea"\s*:\s*"([a-zA-Z]+)"""")
 
     private val WORD = Regex(""""word"\s*:\s*"([^"/,:]{1,24})"""")
     private val SIGN = Regex(""""sign"\s*:\s*"([a-zA-Z _]+)"""")
@@ -94,13 +99,14 @@ internal object WordActRules {
     private fun named(name: String?): Act? = ACTS.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /** Never empty: a song whose words do nothing has been asked about too. */
-    fun encode(d: SongDirections): String = (if (d.acts.isEmpty()) "none" else d.acts.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.name}" }) + "/" + d.second.sorted().joinToString(",") + if (d.signs.isEmpty()) "" else "/" + d.signs.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.first}:${it.value.second.name}" }
+    fun encode(d: SongDirections): String = (if (d.acts.isEmpty()) "none" else d.acts.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.name}" }) + "/" + d.second.sorted().joinToString(",") +
+        (if (d.signs.isEmpty() && d.idea == null) "" else "/" + d.signs.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.first}:${it.value.second.name}" }) + if (d.idea == null) "" else "/" + d.idea.name
 
     fun decode(kept: String): SongDirections = kept.split('/').let { p ->
         SongDirections(decodeActs(p[0]), p.getOrElse(1) { "" }.split(',').mapNotNull { it.toIntOrNull() }.toSet(), p.getOrElse(2) { "" }.split(',').mapNotNull { s ->
             val (line, word, sign) = s.split(':').takeIf { it.size == 3 } ?: return@mapNotNull null
             Sign.named(sign)?.let { (line.toIntOrNull() ?: return@mapNotNull null) to (word to it) }
-        }.toMap())
+        }.toMap(), SongIdea.named(p.getOrNull(3)))
     }
 
     private fun decodeActs(kept: String): Map<Int, Act> = kept.split(',').mapNotNull { p ->
@@ -147,7 +153,7 @@ internal object WordActRules {
     /** The words are part of it: other words of the same song have other numbers. */
     fun key(title: String, artist: String, lines: List<String>, explained: Boolean = false): String {
         fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
-        return "acts4|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}" + if (explained) "|explained" else ""
+        return "acts5|${norm(artist)}|${norm(title)}|${lines.joinToString("\n").hashCode()}" + if (explained) "|explained" else ""
     }
 }
 
@@ -158,7 +164,7 @@ internal object StageWordActs {
     private val failed = HashSet<String>()
 
     fun peek(title: String, artist: String, lines: List<String>): SongDirections =
-        (CreditsStorage.get(WordActRules.key(title, artist, lines, explained = true)) ?: CreditsStorage.get(WordActRules.key(title, artist, lines)))?.let(WordActRules::decode) ?: SongDirections(WordActRules.plain(lines))
+        (CreditsStorage.get(WordActRules.key(title, artist, lines, explained = true)) ?: CreditsStorage.get(WordActRules.key(title, artist, lines)))?.let(WordActRules::decode) ?: SongDirections(WordActRules.plain(lines), idea = SongIdea.plain(lines))
 
     suspend fun load(title: String, artist: String, lines: List<String>): SongDirections = lock.withLock {
         val settings = DiscoverAiSettingsRepository.snapshot()
@@ -172,7 +178,7 @@ internal object StageWordActs {
             failed += key
             return@withLock peek(title, artist, lines)
         }
-        log.i { "$title: ${acts.acts.size} lines do what they say, ${acts.second.size} of a second voice" + if (means.isEmpty()) "" else ", with ${means.size} explained lines" }
+        log.i { "$title: ${acts.acts.size} lines do what they say, ${acts.second.size} of a second voice, idea ${acts.idea?.name?.lowercase() ?: "none"}" + if (means.isEmpty()) "" else ", with ${means.size} explained lines" }
         CreditsStorage.put(key, WordActRules.encode(acts))
         acts
     }

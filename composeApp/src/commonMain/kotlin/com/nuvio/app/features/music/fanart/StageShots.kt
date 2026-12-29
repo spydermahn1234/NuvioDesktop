@@ -42,6 +42,7 @@ internal data class PictureFacts(val person: Boolean, val faces: List<Box>, val 
     fun allows(act: Act): Boolean = when (act) {
         Act.Orbit -> person && whole
         Act.Fill -> person
+        Act.Inside -> whole
         Act.Mouth -> whole && (face!!.bottom - face.top >= FACE_NEAR)
         else -> true
     }

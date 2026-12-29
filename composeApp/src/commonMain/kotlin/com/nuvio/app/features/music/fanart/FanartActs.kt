@@ -169,11 +169,16 @@ internal class StageMosaic(val url: String, val shaded: ImageBitmap, val flat: I
 private const val MOSAIC_SCALE = 1.3334f
 
 /** Null when the picture could not be read. Takes a moment: made before it is wanted, never while drawing. */
-internal suspend fun makeMosaic(context: PlatformContext, url: String, text: String, tall: Float, resolver: FontFamily.Resolver, font: FontFamily, accent: Color, sharp: Float = MOSAIC_SCALE, both: Boolean = true): StageMosaic? = withContext(Dispatchers.Default) {
+internal suspend fun makeMosaic(context: PlatformContext, url: String, text: String, tall: Float, resolver: FontFamily.Resolver, font: FontFamily, accent: Color, sharp: Float = MOSAIC_SCALE, both: Boolean = true, frame: PictureFrame = PictureFrame.NONE): StageMosaic? = withContext(Dispatchers.Default) {
     val cols = ceil(PAGE / FanartDirector.CELL_WIDE).toInt()
     val rows = ceil(tall / FanartDirector.CELL_HIGH).toInt()
     val words = text.uppercase().trim().ifEmpty { return@withContext null } + " "
-    val light = StageCutouts.light(context, url, cols, rows, PAGE / tall)?.let(FanartDirector::levels) ?: return@withContext null
+    val whole = StageCutouts.light(context, url, cols, rows, PAGE / tall)?.let(FanartDirector::levels) ?: return@withContext null
+    // fork:match-cut - as the picture lies on the page.
+    val light = if (frame == PictureFrame.NONE) whole else FloatArray(whole.size) { i ->
+        val (x, y) = frame.from((i % cols + 0.5f) / cols * PAGE, (i / cols + 0.5f) / rows * tall, tall)
+        whole[(y / tall * rows).toInt().coerceIn(0, rows - 1) * cols + (x / PAGE * cols).toInt().coerceIn(0, cols - 1)]
+    }
     val measurer = TextMeasurer(resolver, Density(1f), LayoutDirection.Ltr, 128)
     val style = TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = 15.sp)
     val set = words.toSet().filter { !it.isWhitespace() }.associateWith { measurer.measure(it.toString(), style, softWrap = false, maxLines = 1) }

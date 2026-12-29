@@ -65,7 +65,11 @@ internal object FanartMotion {
 }
 
 /** One picture. [blurred]: a poster standing in for a title with no fan-art. */
-internal data class FanartPicture(val url: String, val blurred: Boolean = false)
+internal data class FanartPicture(
+    val url: String, val blurred: Boolean = false,
+    /** fork:match-cut - so much larger, and moved by so much of the page's own units. */
+    val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f,
+)
 
 private class FanartArtItem(val picture: FanartPicture) {
     val settle = Animatable(0f)
@@ -155,10 +159,10 @@ internal fun FanartArt(
                             val settling = if (item.run?.kind == FanartCutKind.Settle) 1f - item.settle.value else 0f
                             val grown = 1f + FanartMotion.SETTLE * settling + FanartMotion.DRIFT * d + FanartMotion.NEAR * near() +
                                 if (item.picture.blurred) 0.2f else 0f
-                            scaleX = grown
-                            scaleY = grown
-                            translationX = -28.dp.toPx() * d
-                            translationY = -12.dp.toPx() * d
+                            scaleX = grown * item.picture.scale
+                            scaleY = grown * item.picture.scale
+                            translationX = -28.dp.toPx() * d + item.picture.x.dp.toPx() * grown
+                            translationY = -12.dp.toPx() * d + item.picture.y.dp.toPx() * grown
                         }
                         .then(if (item.picture.blurred) Modifier.blur(48.dp, BlurredEdgeTreatment.Rectangle) else Modifier),
                     onSuccess = { state ->

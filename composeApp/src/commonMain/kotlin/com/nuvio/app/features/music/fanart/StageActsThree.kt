@@ -354,6 +354,9 @@ internal class StageExtras(
     /** fork:shot-list - which picture is there when, and what is in each. Null or not in [looks]: only [person] is known. */
     val shots: ShotList? = null,
     val looks: Map<String, PictureFacts> = emptyMap(),
+    /** fork:big-moment, fork:stage-taste */
+    val moment: StageMoment? = null,
+    val taste: StageTaste = StageTaste(),
 ) {
     /** When the picture changes. */
     val changes: List<Long> = shots?.shots.orEmpty().drop(1).map { it.fromMs }

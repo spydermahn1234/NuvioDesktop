@@ -40,6 +40,8 @@ internal object FanartDirector {
         Rhyme, Rapid,
         /** fork:third-act - as large and as heavy as each word is loud. */
         Force,
+        /** fork:words-inside - the line stands in the picture: behind what is held up, before whoever holds it, with its shadow on the wall. */
+        Inside,
         /** fork:the-band - one word at a time, as heavy as the voice is loud, and each instrument beside it. */
         Band,
         /** fork:two-voices - a line two singers fight over: the slash gives the page to the one who sings. */
@@ -92,6 +94,10 @@ internal object FanartDirector {
             if (inside.size >= 2) inside.forEach { acts[it] = Act.Fly }
         }
 
+        // fork:big-moment - before the great moment the words are small.
+        val calm = extras?.moment?.takeIf { it.calmFrom < it.atMs }
+        if (calm != null) for (i in lines) if (scenes[i].inMs >= calm.calmFrom - 600L && scenes[i].words.last().toMs <= calm.atMs + 300L) acts[i] = Act.Whisper
+
         for (i in duel) if (acts[i] == Act.Poster) acts[i] = Act.Duel
         for (i in loved) if (acts[i] == Act.Poster) acts[i] = Act.Loved
 
@@ -111,8 +117,9 @@ internal object FanartDirector {
         val same = HashMap<Act, Int>()
         lines.forEachIndexed { n, i ->
             val wish = wishes[n] ?: return@forEachIndexed
-            if (i - (same[wish] ?: -SAME_WISH_EVERY) < SAME_WISH_EVERY) return@forEachIndexed
-            if (acts[i] != Act.Poster || i - wished < WISH_EVERY) return@forEachIndexed
+            val liked = (extras?.taste?.score(wish) ?: 0).coerceAtLeast(0)
+            if (i - (same[wish] ?: -SAME_WISH_EVERY) < SAME_WISH_EVERY - 2 * liked) return@forEachIndexed
+            if (acts[i] != Act.Poster || i - wished < if (liked > 0) 1 else WISH_EVERY) return@forEachIndexed
             if (wish in SHAPED && scenes[i].words.sumOf { it.text.length + 1 } > 42) return@forEachIndexed
             acts[i] = wish
             wished = i
@@ -130,8 +137,13 @@ internal object FanartDirector {
             }
         }
 
+        // fork:stage-taste - what somebody wants less of is a poster again.
+        val taste = extras?.taste
+        if (taste != null) for (i in lines) if (!taste.takes(acts[i], i) && calm?.let { scenes[i].inMs in it.calmFrom - 600L until it.atMs } != true) acts[i] = Act.Poster
+
         var last = -WEIGHT_EVERY
         for (i in lines) {
+            if (taste?.takes(Act.Weight, i) == false) continue
             val s = scenes[i]
             // Not beside a line that has something of its own to do.
             if (acts[i] != Act.Poster || s.words.size !in 2..WEIGHT_WORDS || acts.getOrNull(i - 1)?.let { it != Act.Poster && it != Act.Weight } == true) continue
@@ -190,13 +202,13 @@ internal object FanartDirector {
             val s = scenes[i]
             val long = s.words.last().toMs - s.words.first().fromMs
             // By turns, but only what the picture of this line can do.
-            val turn = if (round % 2 == 0) listOf(Act.Orbit, Act.Mouth) else listOf(Act.Mouth, Act.Orbit)
-            val with = if (i - person >= StageExtras.PERSON_EVERY && s.words.size in 3..10 && long >= 1_300L) turn.firstOrNull { allows(it, i) } else null
+            val turn = TURNS.indices.map { TURNS[(round + it) % TURNS.size] }.filter { extras.taste.takes(it, i) }.sortedByDescending { extras.taste.score(it) }
+            val with = if (i - person >= StageExtras.PERSON_EVERY - 2 * TURNS.maxOf { extras.taste.score(it) }.coerceAtLeast(0) && s.words.size in 3..10 && long >= 1_300L) turn.firstOrNull { allows(it, i) } else null
             if (with != null) {
                 acts[i] = with
-                round = if (with == Act.Orbit) 1 else 2
+                round = TURNS.indexOf(with) + 1
                 person = i
-            } else if (bandFrom != null && s.inMs >= bandFrom && i - force >= StageExtras.FORCE_EVERY && s.words.size in 3..9 && long >= 1_200L) {
+            } else if (bandFrom != null && s.inMs >= bandFrom && i - force >= StageExtras.FORCE_EVERY - extras.taste.score(Act.Force).coerceAtLeast(0) && s.words.size in 3..9 && long >= 1_200L) {
                 acts[i] = Act.Force
                 force = i
             }
@@ -204,7 +216,8 @@ internal object FanartDirector {
     }
 
     /** These need somebody who can be cut out of the picture. */
-    val PERSON = setOf(Act.Orbit, Act.Mouth, Act.Fill)
+    val PERSON = setOf(Act.Orbit, Act.Mouth, Act.Fill, Act.Inside)
+    private val TURNS = listOf(Act.Orbit, Act.Mouth, Act.Inside)
 
     // ---- The drop. ----
 

@@ -171,6 +171,8 @@ title its own place, and the one in focus the middle of the screen.
 - In the show the singer is cut out of the picture and stands among the words: some words behind, some in front. A word is
   never on a face, and never loses its first letter: it is smaller or stands to the side instead. A line is read down, and
   does not jump from one side of the page to the other. Only the line being sung is there: the next one is not shown. With nobody clear in the picture, all words are in front of it.
+- The Stage's fourth act (`StageActsFour.kt`, `FanartActsFour.kt`, the shader in `StagePlace.desktop.kt`): the light on a picture comes from its depth, with a grain of one step in 255 so that no shade shows bands;
+  everything drawn over it (water, fire, rings) is one flat colour. One great moment for each song: before it everything is less, and nothing else may be as large.
 - The Director (`FanartDirector.kt`) gives a few lines more to do: they fall on the kick, open a window, fly past, or are cut by the slash at a drop. Most lines stay
   the poster, a window is never within 35 seconds of another, and one song always has the same show. All of it is worked out from the place in the song. Only there may a word pass over a face.
 - A held note makes the whole word larger, never one letter. Nobody is cut out when it is not sure where they end: half a head is worse than words in front of the picture.

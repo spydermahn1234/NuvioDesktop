@@ -57,6 +57,8 @@ data class MusicLibrarySettings(
     val songParts: Boolean = true,
     /** fork:word-signs - on the Stage a word that names a thing brings a picture of it. */
     val wordSigns: Boolean = true,
+    /** fork:stage-taste - what the Stage does more or less of (StageTaste): -3 never to 3 often. */
+    val stageTaste: Map<String, Int> = emptyMap(),
     /** fork:pop-ups - facts about the song pop up on the Stage, from Genius, with a plop or without a sound. */
     val popUps: Boolean = true,
     val popSound: Boolean = true,

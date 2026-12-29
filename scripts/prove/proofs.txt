@@ -192,6 +192,14 @@ then \(Prove\) saw page livetv
 only used
 says each page opened; whether your library is as before, only you can see
 
+# ---- The Stage's fourth act (fork:fourth-act). ----
+
+check A song about water, fire, a road, stars or rain: the picture of it is larger
+since 2026-12-29 10:00
+saw \(StageShow\) .*, idea (water|fire|road|stars|rain), moment
+only used
+says the song had an idea and it was planned for its choruses; how it looks, only you can see
+
 # ---- The Director knows the pictures (fork:shot-list). ----
 
 check Let two songs play one after another: the second one has its pictures

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **The Stage's Fourth Act (Dec 29)** - Not yet tried on the TV. Seven new things, from the mockup page "Nuvio Stage: fourth act".
+  - **Stage light:** a light goes slowly round the artist and throws real shadows, from the depth of the picture. In a chorus a second light in your accent colour comes from the other side with the drum.
+  - **Match cut:** all the faces of an artist's pictures stand in one place and at one size, as far as each picture allows, so the face stays when the picture changes. A picture is made at most 1.4 times larger for it.
+  - **Words inside the photo:** some lines stand in the picture: behind a guitar or microphone and in front of whoever holds it, or beside the singer. They have a shadow on what is behind them and give light to what is near.
+  - **One idea for each song:** your AI says whether a song is about water, fire, a road, stars or rain. That picture comes back in every chorus and is larger each time; in the last one the whole page is under water. Most songs have none.
+  - **Solo page:** where nobody sings for 6 seconds or more, each kick sends a ring through the depth of the picture, the bass moves the wall and the drums the singer. The slashes only count the last seconds to the voice.
+  - **One big moment:** Nuvio finds the most important second of the song (the last chorus, at its drop). For up to 8 seconds before it the Stage is dark, grey and small. Then the faces go by on the beats, and everything comes at once.
+  - **Teach the Director:** Page Up is "more of this" and Page Down "less of this", for what the Stage does at that moment. They are in the Stage's menu too, with **Forget what I like**. It counts for every song.
+  - Your AI reads each song once more for this, the next time it plays.
 - **The Director Knows The Pictures (Dec 29)** - Not yet tried on the TV. Until now the Director planned the words only, and a clock changed the picture every 20 seconds.
   - **Pictures by the song:** each part of a song gets a picture that suits it, and the picture changes between two lines: at a new verse, before a chorus, at a drop, and in a long part every 20 seconds or so. A quiet part and dark words get a dark picture, bright words a bright one, a chorus somebody who can stand on the page, and the last chorus the best close-up.
   - **Only what the picture can do:** Nuvio looks at each picture once and keeps what it saw: somebody or nobody, how large the face is and where, how bright it is. Words go round somebody, or come out of their mouth, only where that somebody is.

@@ -25,6 +25,18 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## The Stage's fourth act (Dec 29)
+
+Needs the new Nuvio on the PC (build.cmd). Words must be "the show". Mockup: the page "Nuvio Stage: fourth act".
+
+- [ ] (must) Play a song on the Stage and look at the artist's face for 20 seconds: a light goes slowly round it, its shadows are soft, and nothing stutters
+- [ ] (must) Wait until the picture changes three times: the face comes to nearly the same place each time
+- [ ] (must) A song with a big last chorus: the Stage goes dark and grey before it, then faces go by on the beats
+- [ ] A part where nobody sings for a while: rings come out from behind the artist with the kick
+- [ ] A line that stands in the photo: it is behind the guitar or the microphone, or partly behind the shoulder, and never on the face
+- [ ] A song about water, fire, a road, stars or rain: the picture of it is larger in each chorus
+- [ ] Press Page Down while a line goes round the singer, three times on three such lines: it does not come again
+
 ## The Director knows the pictures (Dec 29)
 
 Needs the new Nuvio on the PC (build.cmd). Words must be "the show". Keep the Stage open for two songs of the same artist first, so that Nuvio can look at the pictures.

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import coil3.Image
 import coil3.PlatformContext
 import coil3.compose.LocalPlatformContext
@@ -35,7 +36,9 @@ import kotlinx.coroutines.delay
  * Where the camera is: [push] into the picture (0: the picture as it is), and off to the side in units of the page. It goes towards a point
  * [toX], [toY] beside the middle of the page (fork:director-camera): what is there stays where it is.
  */
-internal data class StageCamera(val push: Float, val x: Float, val y: Float, val toX: Float = 0f, val toY: Float = 0f) {
+internal data class StageCamera(val push: Float, val x: Float, val y: Float, val toX: Float = 0f, val toY: Float = 0f,
+    /** fork:solo-page - how much the wall and whoever stands in front of it come nearer by themselves: the bass and the drums. */
+    val far: Float = 0f, val near: Float = 0f) {
     fun part(share: Float) = copy(push = push * share, x = x * share + 0f, y = y * share + 0f)
 
     companion object {
@@ -71,12 +74,26 @@ internal data class StageCamera(val push: Float, val x: Float, val y: Float, val
 internal interface StagePlace {
     val url: String
 
-    /** The page of [tall] filled with the picture, seen from [camera]. */
-    fun picture(camera: StageCamera, tall: Float): Brush
+    /** The page of [tall] filled with the picture, which lies on it in [frame], seen from [camera]. */
+    fun picture(camera: StageCamera, tall: Float, frame: PictureFrame, look: PlaceLook): Brush
 
     /** The same for whoever was cut out of it, so that they stay on themselves. */
-    fun people(cut: StageCutout, camera: StageCamera, tall: Float): Brush?
+    fun people(cut: StageCutout, camera: StageCamera, tall: Float, frame: PictureFrame, look: PlaceLook): Brush?
+
+    /** fork:words-inside - for something that stands at [depth] in the picture: where it is seen, where its shadow falls, where its light does. */
+    fun mask(camera: StageCamera, tall: Float, frame: PictureFrame, depth: Float, kind: PlaceMask): Brush
+
+    /** The middle depth of a part of the picture (as shares of it), 0 the furthest and 1 the nearest. */
+    fun depth(part: FanartShowRules.Box): Float
+
+    /** How much of a part is nearer than [than], 0..1. */
+    fun nearer(part: FanartShowRules.Box, than: Float): Float
 }
+
+internal enum class PlaceMask { Seen, Shadow, Glow }
+
+/** fork:stage-light - how bright the picture is, how much of its colour is gone, the light on it and the rings that go through it in [accent]. */
+internal data class PlaceLook(val bright: Float = 1f, val gray: Float = 0f, val light: StageLight? = null, val rings: List<Float> = emptyList(), val ringed: Float = 0f, val accent: Color = Color.White)
 
 /** Slow the first time; the depth is kept on the disk. Null: the model is not here yet, or the picture could not be read. */
 internal expect fun placeOf(image: Image, url: String): StagePlace?
@@ -96,6 +113,8 @@ internal object StagePlaces {
 /** The place on the Stage: [there] how much of it is seen over the flat picture, [moves] how far the camera may go. */
 internal class ShownPlace {
     var place by mutableStateOf<StagePlace?>(null)
+    /** How the picture lies on the page. */
+    var frame: PictureFrame = PictureFrame.NONE
     val there = Animatable(0f)
     val moves = Animatable(0f)
 }
@@ -105,7 +124,7 @@ private const val SETTLED_MS = 2_600L
 private const val AGAIN_MS = 20_000L
 
 @Composable
-internal fun rememberStagePlace(url: String?): ShownPlace {
+internal fun rememberStagePlace(url: String?, frame: PictureFrame = PictureFrame.NONE): ShownPlace {
     val state = remember { ShownPlace() }
     val context = LocalPlatformContext.current
     LaunchedEffect(url) {
@@ -126,6 +145,7 @@ internal fun rememberStagePlace(url: String?): ShownPlace {
         }
         delay(SETTLED_MS - (System.currentTimeMillis() - since))
         // Seen from where the camera stands still it is the same picture, so nothing shows when it comes.
+        state.frame = frame
         state.place = found
         state.there.snapTo(1f)
         state.moves.animateTo(1f, tween(4_000))

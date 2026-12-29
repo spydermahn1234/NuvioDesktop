@@ -51,6 +51,8 @@ internal class SceneMore(
     /** The same line small, at the foot of the page. */
     val foot: List<Cell> = emptyList(),
     val still: LongRange? = null,
+    /** fork:words-inside - how deep in the picture the line stands. */
+    val inside: InsidePlace? = null,
 ) {
     companion object { val NONE = SceneMore() }
 }

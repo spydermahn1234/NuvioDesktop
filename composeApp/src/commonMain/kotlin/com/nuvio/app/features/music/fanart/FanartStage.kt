@@ -190,6 +190,19 @@ internal object FanartStageMemory {
     var pink by mutableStateOf(false)
     /** fork:stage-director - how much of the dark over the picture the show takes away now, 0..1; read while drawing. */
     var light by mutableStateOf<(() -> Float)?>(null)
+    /** fork:stage-taste - what the show does now, by its name in [StageTaste]; and what it did when the menu was opened. */
+    var doing: (() -> String?)? = null
+    var did by mutableStateOf<String?>(null)
+}
+
+/** fork:stage-taste - [what] comes more or less often from now on, in every song. */
+private fun teachStage(what: String?, by: Int) {
+    if (what == null) return NuvioToastController.show("Nothing special is on the page now")
+    val settings = MusicLibraryRepository.state.value.settings
+    val next = StageTaste.changed(settings.stageTaste, what, by)
+    MusicLibraryRepository.updateSettings(settings.copy(stageTaste = next))
+    val score = next[what] ?: 0
+    NuvioToastController.show(when { score <= -StageTaste.MOST -> "Never again: "; by > 0 -> "More: "; else -> "Less: " } + StageTaste.label(what))
 }
 
 private val stageLog = Logger.withTag("StageShow")
@@ -234,7 +247,10 @@ internal fun FanartStage(
     val record = state.record
     LaunchedEffect(record != null) { if (record != null) FanartStageMemory.view = FanartMusicRules.View.Record }
     // The native picture is over everything Compose draws, so it steps aside for the menu.
-    LaunchedEffect(page) { MusicPlayback.stageMenuOpen.value = page != StagePage.Stage }
+    LaunchedEffect(page) {
+        MusicPlayback.stageMenuOpen.value = page != StagePage.Stage
+        if (page == StagePage.Menu) FanartStageMemory.did = FanartStageMemory.doing?.invoke()
+    }
     DisposableEffect(Unit) { onDispose { MusicPlayback.stageMenuOpen.value = false } }
 
     var at by remember { mutableIntStateOf(0) }
@@ -369,8 +385,8 @@ internal fun FanartStage(
         val act: () -> Unit = when (nav) {
             Key.DirectionUp -> { { if (page == StagePage.Stage) { if (!repeat) look(-1) } else at = if (repeat) FanartRules.clamp(index - 1, size) else FanartRules.wrap(index - 1, size) } }
             Key.DirectionDown -> { { if (page == StagePage.Stage) { if (!repeat) look(1) } else at = if (repeat) FanartRules.clamp(index + 1, size) else FanartRules.wrap(index + 1, size) } }
-            Key.PageUp -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index - 7, size) } }
-            Key.PageDown -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index + 7, size) } }
+            Key.PageUp -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index - 7, size) else if (page == StagePage.Stage && !repeat) teachStage(FanartStageMemory.doing?.invoke(), 1) } }
+            Key.PageDown -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index + 7, size) else if (page == StagePage.Stage && !repeat) teachStage(FanartStageMemory.doing?.invoke(), -1) } }
             Key.Spacebar -> { { if (!repeat) ok() } }
             Key.Menu -> { { if (!repeat) page = if (page == StagePage.Stage) StagePage.Menu else StagePage.Stage } }
             Key.Equals, Key.Plus, Key.NumPadAdd -> { { player.setVolume((player.state.value.volume + 5).coerceAtMost(100)) } }
@@ -451,12 +467,15 @@ internal fun FanartStage(
         nextPicture()
     }
     val cover = state.coverUrl
-    val picture = now?.let { FanartPicture(it) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
+    // fork:match-cut - a picture keeps the place it came in, also when more is known of the others by then.
+    val frames = remember(looks) { MatchRules.frames(looks) }
+    val frame = remember(song, now, showLines != null) { now?.takeIf { showLines != null }?.let { frames[it] } ?: PictureFrame.NONE }
+    val picture = now?.let { FanartPicture(it, scale = frame.scale, x = frame.x, y = frame.y) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
     SideEffect { FanartStageMemory.art = picture?.takeIf { !it.blurred }?.url }
     val readable = rememberTonightBright(picture, StageAreas)
-    val cutout = rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url, planned = directing)
+    val cutout = rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url, planned = directing, frame = frame)
     // fork:stage-place - the same picture with its depth: the show's camera goes into it.
-    val place = rememberStagePlace(picture?.takeIf { showing && !it.blurred && !reduced }?.url)
+    val place = rememberStagePlace(picture?.takeIf { showing && !it.blurred && !reduced }?.url, frame)
     // The next picture of the gallery, while this one is looked at.
     val context = LocalPlatformContext.current
     val nextShot by remember(shots) { derivedStateOf { shots?.after(position.value)?.url } }
@@ -537,7 +556,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks)
+                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) })
                     else StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo)
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
@@ -983,6 +1002,14 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 )
                 // fork:pop-ups
                 if (facts.story.isNotEmpty()) add(MusicMenuItem("The story", "what the lines mean, and other songs", stays = true) { toStory() })
+                // fork:stage-taste
+                if (settings.lyricShow) {
+                    FanartStageMemory.did?.let { what ->
+                        add(MusicMenuItem("More of this", "${StageTaste.label(what)}, also Page Up", stays = true) { teachStage(what, 1) })
+                        add(MusicMenuItem("Less of this", "${StageTaste.label(what)}, also Page Down", stays = true) { teachStage(what, -1) })
+                    }
+                    if (settings.stageTaste.isNotEmpty()) add(MusicMenuItem("Forget what I like", "the Stage does everything again") { change { it.copy(stageTaste = emptyMap()) } })
+                }
                 // fork:word-signs
                 if (settings.lyricShow) add(MusicMenuItem("Word pictures", if (settings.wordSigns) "on: a heart with love, a moon with midnight" else "off", stays = true) { change { it.copy(wordSigns = !it.wordSigns) } })
                 add(

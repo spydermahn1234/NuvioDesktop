@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import co.touchlab.kermit.Logger
 import coil3.compose.LocalPlatformContext
+import coil3.compose.asPainter
 import com.nuvio.app.features.home.fanart.FanartInk
 import com.nuvio.app.features.home.fanart.FanartMotion
 import com.nuvio.app.features.home.fanart.LocalFanartFont
@@ -94,6 +95,14 @@ private const val RHYME_LEAD = 1.24f
 private const val FILL_SIZE = 96f
 /** A song that was opened by the one before it begins with the picture as bright as it was seen there. */
 private const val OPENED_MS = 1_100f
+/** The pictures of the great moment are read this long before it. */
+private const val PASSING_BEFORE_MS = 25_000L
+
+/** The picture at [url] to be drawn at once; null when it does not come. */
+private suspend fun loadPainter(context: coil3.PlatformContext, url: String): androidx.compose.ui.graphics.painter.Painter? = runCatching {
+    (coil3.SingletonImageLoader.get(context).execute(coil3.request.ImageRequest.Builder(context).data(url).size(1920, 1080).build()) as? coil3.request.SuccessResult)?.image?.asPainter(context)
+}.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+
 private val log = Logger.withTag("StageShow")
 
 /** What does not stand on the page as a poster does: drawn on its own. */
@@ -116,12 +125,14 @@ internal class ShowCutout {
     var cut by mutableStateOf<StageCutout?>(null)
     /** The picture they are in. */
     var url: String? = null
+    /** fork:match-cut - how that picture lies on the page. */
+    var frame: PictureFrame = PictureFrame.NONE
     val alpha = Animatable(0f)
     val words = Animatable(1f)
 }
 
 @Composable
-internal fun rememberShowCutout(url: String?, /** fork:shot-list - the change was planned, between two lines. */ planned: Boolean = false): ShowCutout {
+internal fun rememberShowCutout(url: String?, /** fork:shot-list - the change was planned, between two lines. */ planned: Boolean = false, frame: PictureFrame = PictureFrame.NONE): ShowCutout {
     val state = remember { ShowCutout() }
     val context = LocalPlatformContext.current
     LaunchedEffect(url) {
@@ -133,6 +144,7 @@ internal fun rememberShowCutout(url: String?, /** fork:shot-list - the change wa
             val found = StageCutouts.of(context, url)
             delay(ShotRules.LEAD_MS - (System.currentTimeMillis() - since))
             state.words.snapTo(0f)
+            state.frame = frame
             state.cut = found
             state.url = url
             launch { state.words.animateTo(1f, tween(STEP_MS)) }
@@ -152,6 +164,7 @@ internal fun rememberShowCutout(url: String?, /** fork:shot-list - the change wa
         if (found != null) delay(wait - (System.currentTimeMillis() - since))
         if (found !== state.cut) {
             state.words.animateTo(0f, tween(STEP_MS))
+            state.frame = frame
             state.cut = found
             state.url = url
             launch { state.words.animateTo(1f, tween(STEP_MS)) }
@@ -194,7 +207,13 @@ internal fun FanartShow(
     /** fork:shot-list - which picture is there when, and what is in each of them. */
     shots: ShotList? = null,
     looks: Map<String, PictureFacts> = emptyMap(),
+    /** fork:fourth-act - how [art] lies on the page, and all the [arts] there are, each with its own place. */
+    frame: PictureFrame = PictureFrame.NONE,
+    arts: List<String> = emptyList(),
+    frames: Map<String, PictureFrame> = emptyMap(),
+    taste: StageTaste = StageTaste(),
 ) {
+    val context = LocalPlatformContext.current
     val font = LocalFanartFont.current
     val resolver = LocalFontFamilyResolver.current
     // On the page's own units, so a layout does not depend on the window.
@@ -213,7 +232,9 @@ internal fun FanartShow(
     val fights = remember(voices, scenes) { voices?.let { DuelRules.lines(scenes, sceneLines, it) }.orEmpty() }
     // fork:third-act
     val hooks = remember(shape) { Growth.of(shape) }
-    val extras = remember(hooks, art != null, shots, looks) { StageExtras(person = art != null, choruses = hooks, shots = shots, looks = looks) }
+    // fork:big-moment - once the song has been heard whole: a moment that wanders is none.
+    val moment = remember(shape, durationMs, map?.complete, taste, reduced) { if (reduced || map?.complete != true || taste.share(StageTaste.MOMENT) == 0f) null else MomentRules.of(shape, durationMs) }
+    val extras = remember(hooks, art != null, shots, looks, moment, taste) { StageExtras(person = art != null, choruses = hooks, shots = shots, looks = looks, moment = moment, taste = taste) }
     // fork:shot-list - a better plan begins with the next part of the song: the line you are reading does not change.
     val plans = remember(scenes, reduced) { arrayOfNulls<FanartDirector.Show>(1) }
     val show = remember(scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras) {
@@ -227,10 +248,22 @@ internal fun FanartShow(
     // fork:director-camera
     val moves = remember(scenes, shape) { CameraRules.moves(scenes, shape) }
     // The face the camera goes to: known when the place comes, and the same for as long as it is there.
-    val towards = remember(place.place) { place.place?.let { looks[it.url] }?.takeIf { it.whole }?.face?.let { Offset((it.left + it.right) / 2f - PAGE / 2f, (it.top + it.bottom) / 2f - 540f) } ?: Offset.Zero }
+    val towards = remember(place.place) { place.place?.let { looks[it.url] }?.takeIf { it.whole }?.face?.let { place.frame.of((it.left + it.right) / 2f, (it.top + it.bottom) / 2f, 1080f).let { (x, y) -> Offset(x - PAGE / 2f, y - 540f) } } ?: Offset.Zero }
     // fork:word-signs - a word that names a thing brings a picture of it.
     val signs = remember(scenes, show, directions, wordSigns, reduced) {
         if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts, directions.signs.mapNotNull { (n, s) -> sceneLines.getOrNull(n)?.let { it to s } }.toMap())
+    }
+    // fork:song-idea
+    val idea = directions.idea?.takeIf { !reduced && taste.share(StageTaste.IDEA) > 0f }
+    // fork:big-moment - the faces that go by, read before they are wanted.
+    val passing = remember(moment, map, arts, looks, shots) {
+        moment?.let { m -> MomentRules.faces(m, map?.beat?.beatsMs?.toList().orEmpty(), arts, looks, shots?.at(m.atMs + 1_500L)?.url ?: art) }.orEmpty()
+    }
+    val painted = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.painter.Painter>() }
+    val nearIt by remember(moment) { derivedStateOf { moment != null && position.value in moment.atMs - PASSING_BEFORE_MS..moment.endMs } }
+    LaunchedEffect(nearIt, passing) {
+        if (!nearIt) { painted.clear(); return@LaunchedEffect }
+        for (s in passing.filter { it.url.isNotEmpty() }) if (s.url !in painted) loadPainter(context, s.url)?.let { painted[s.url] = it }
     }
     val stills = remember(scenes, show, map) {
         scenes.indices.filter { show.acts[it] == FanartDirector.Act.Stop }.mapNotNull { i ->
@@ -239,7 +272,7 @@ internal fun FanartShow(
             StopRules.still(scenes[i], scenes.getOrNull(i + 1), if (beats != null && b != null && b in 0 until beats.size - 1) (beats[b + 1] - beats[b]).toLong() else null)
         }
     }
-    LaunchedEffect(shape, show) { if (map?.complete == true) log.i { "$title: ${shape.describe()}. ${show.describe()}, signs ${signs.size}" } }
+    LaunchedEffect(shape, show) { if (map?.complete == true) log.i { "$title: ${shape.describe()}. ${show.describe()}, signs ${signs.size}, idea ${idea?.name?.lowercase() ?: "none"}, moment ${moment?.let { "${it.atMs / 60_000}:${(it.atMs / 1_000 % 60).toString().padStart(2, '0')}" } ?: "none"}" } }
     fun voiceOf(i: Int) = voices?.getOrNull(sceneLines.indexOf(i)) ?: 0
     val duels = remember(show, voices) { DuelRules.moves(scenes, show.acts, ::voiceOf) }
     // Where the album goes on, the portrait is done before that, or there is none.
@@ -247,10 +280,9 @@ internal fun FanartShow(
     fun windowed(i: Int) = scenes.getOrNull(i)?.takeIf { show.acts.getOrNull(i) == FanartDirector.Act.Window }
     var mosaic by remember { mutableStateOf<StageMosaic?>(null) }
     val written = remember { Animatable(0f) }
-    val context = LocalPlatformContext.current
     val soon by remember(last) { derivedStateOf { last != null && position.value > last.inMs - PORTRAIT_BEFORE_MS } }
     var high by remember { mutableStateOf(1080f) }
-    LaunchedEffect(art, soon, scenes, high, FanartInk.Accent) {
+    LaunchedEffect(art, soon, scenes, high, FanartInk.Accent, frame) {
         if (!soon || art == null) {
             written.snapTo(0f)
             mosaic = null
@@ -258,7 +290,7 @@ internal fun FanartShow(
         }
         if (mosaic?.url != art) written.snapTo(0f)
         val text = scenes.filter { it.kind == FanartShowRules.Kind.Line }.joinToString(" ") { s -> s.words.joinToString(" ") { it.text } }
-        val made = runCatching { makeMosaic(context, art, text, high, resolver, font, FanartInk.Accent) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull() ?: return@LaunchedEffect
+        val made = runCatching { makeMosaic(context, art, text, high, resolver, font, FanartInk.Accent, frame = frame) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull() ?: return@LaunchedEffect
         mosaic = made
         written.animateTo(1f, tween(FanartMotion.FADE_MS))
     }
@@ -272,7 +304,24 @@ internal fun FanartShow(
     }
     // Nothing else may change the picture while it is looked at itself.
     val looking by remember(scenes, show) { derivedStateOf { windowed(at)?.let { position.value >= it.words.last().fromMs } == true || last != null && mosaic != null && position.value >= last.inMs } }
-    SideEffect { FanartStageMemory.light = { light(position.value) } }
+    SideEffect {
+        FanartStageMemory.light = { light(position.value) }
+        // fork:stage-taste - what "More of this" is about: the greatest thing on the page now, or a moment ago.
+        FanartStageMemory.doing = {
+            val now = position.value
+            val i = FanartShowRules.sceneAt(scenes, now)
+            fun own(n: Int) = show.acts.getOrNull(n)?.takeIf { it != FanartDirector.Act.Poster && scenes[n].kind == FanartShowRules.Kind.Line }?.name
+            when {
+                moment != null && now in moment.calmFrom..moment.endMs + 1_500L -> StageTaste.MOMENT
+                own(i) != null -> own(i)
+                place.place != null && SoloRules.there(scenes.getOrNull(i), now) > 0f -> StageTaste.SOLO
+                now - (scenes.getOrNull(i)?.inMs ?: 0L) < 2_500L && own(i - 1) != null -> own(i - 1)
+                idea != null && IdeaRules.level(hooks, now) > 0.05f -> StageTaste.IDEA
+                place.place != null -> StageTaste.LIGHT
+                else -> null
+            }
+        }
+    }
     val cut = cutout.cut
     // A chorus is pink only with somebody on the page: without them the picture stays, and only the slash goes over it. It
     // does not turn pink halfway either, when they are found later.
@@ -284,7 +333,7 @@ internal fun FanartShow(
         if (cut?.image == null) turns.value = false
         FanartStageMemory.pink = paged && held || looking
     }
-    DisposableEffect(Unit) { onDispose { FanartStageMemory.pink = false; FanartStageMemory.light = null } }
+    DisposableEffect(Unit) { onDispose { FanartStageMemory.pink = false; FanartStageMemory.light = null; FanartStageMemory.doing = null } }
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
 
     val thin = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Light, fontSize = SET.sp, letterSpacing = (SET * 0.03f).sp) }
@@ -296,16 +345,23 @@ internal fun FanartShow(
     val ready = remember(scenes, show, map, cut, high, heavy, measurer) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
-            val who = cut?.let { singer(it, high) }
+            val who = cut?.let { singer(it, high, cutout.frame) }
             val face = who?.faces?.firstOrNull()?.takeIf { it.left > 120f && it.right < PAGE - 120f && it.right - it.left < 900f }
-            val mouth = cut?.let { c -> c.mouth?.let { m -> crop(c, high).let { (corner, area) -> Offset(corner.x + m.x * area.width, corner.y + m.y * area.height) } } }
+            val mouth = cut?.let { c -> c.mouth?.let { m -> crop(c, high, cutout.frame).let { (corner, area) -> Offset(corner.x + m.x * area.width, corner.y + m.y * area.height) } } }
                 ?: face?.let { Offset((it.left + it.right) / 2f, it.top + (it.bottom - it.top) * 0.78f) }
             val planned = show.acts.getOrElse(i) { FanartDirector.Act.Poster }
             // Without somebody a line for them is a poster, and only a face that is near speaks.
             val near = face != null && face.bottom - face.top >= FACE_NEAR
+            // fork:words-inside - only where the depth of this picture is known by now.
+            val inside = if (planned != FanartDirector.Act.Inside || face == null || s.words.isEmpty()) null else place.place?.takeIf { it.url == cutout.url }?.let { p ->
+                val (corner, area) = crop(cut, high, cutout.frame)
+                fun share(b: FanartShowRules.Box) = FanartShowRules.Box((b.left - corner.x) / area.width, (b.top - corner.y) / area.height, (b.right - corner.x) / area.width, (b.bottom - corner.y) / area.height)
+                InsideRules.of(face, who.faces, high, { p.depth(share(it)) }, { b, than -> p.nearer(share(b), than) })
+            }
             val held = when {
                 planned == FanartDirector.Act.Mouth && !near && face != null && cut.image != null -> FanartDirector.Act.Orbit
                 planned == FanartDirector.Act.Mouth && !near || planned == FanartDirector.Act.Orbit && (face == null || cut.image == null) || planned == FanartDirector.Act.Fill && cut?.image == null -> FanartDirector.Act.Poster
+                planned == FanartDirector.Act.Inside && inside == null -> FanartDirector.Act.Poster
                 planned == FanartDirector.Act.Count && s.words.none { NumberRules.of(it.text) != null } || planned == FanartDirector.Act.Mirror && s.words.size < 2 -> FanartDirector.Act.Poster
                 else -> planned
             }
@@ -323,6 +379,7 @@ internal fun FanartShow(
             } else if (held == FanartDirector.Act.Mirror) RoomRules.mirror(widths, who?.faces.orEmpty())
             else if (held == FanartDirector.Act.Rapid) widths.map { w -> RoomRules.best(who?.faces.orEmpty(), w, 1f, 430f).let { (box, _) -> RoomRules.cells(listOf(w), box.copy(bottom = minOf(box.bottom, 760f)), 0.5f, 430f).single() } }
             else if (talks) RoomRules.cells(widths, RoomRules.side(voice == 1, who?.faces.orEmpty()), if (voice == 1) 1f else 0f)
+            else if (held == FanartDirector.Act.Inside) RoomRules.cells(widths, inside!!.box, 0.5f, 380f)
             // In front of everybody, and beside the face.
             else if (held == FanartDirector.Act.Mouth) FanartShowRules.poster(widths, firsts, FanartShowRules.Singer(who!!.faces, null), s.words.map { FanartShowRules.hasTail(it.text) })
             else FanartShowRules.poster(widths, firsts, who, s.words.map { FanartShowRules.hasTail(it.text) }).map { it.grown(growth.size) }
@@ -335,6 +392,7 @@ internal fun FanartShow(
                     digits = if (held == FanartDirector.Act.Count) s.words.map { w -> NumberRules.of(w.text)?.let { measurer.measure(it, heavy, softWrap = false, maxLines = 1) } } else emptyList(),
                     hits = if (held == FanartDirector.Act.Rapid) RapRules.hits(s.words) else emptyList(),
                     foot = if (held == FanartDirector.Act.Count || held == FanartDirector.Act.Rapid) whisperCells(widths, 70f, 880f, 1_640f) else emptyList(),
+                    inside = inside,
                 ),
             )
         }
@@ -362,7 +420,7 @@ internal fun FanartShow(
             val rhymes = RapRules.rhymes(scenes, List(RapRules.PAGE_LINES) { from + it }) ?: return@getOrPut null
             val laid = rhymes.scenes.map { l -> scenes[l].words.map { measurer.measure(it.text, heavy, softWrap = false, maxLines = 1) } }
             val widest = laid.maxOf { l -> l.sumOf { it.size.width.toDouble() }.toFloat() / SET + FanartShowRules.GAP * 1.2f * (l.size - 1) }
-            val (box, size) = RoomRules.best(cut?.let { singer(it, high).faces }.orEmpty(), widest, RHYME_LEAD * RapRules.PAGE_LINES, 170f, foot = 1_010f)
+            val (box, size) = RoomRules.best(cut?.let { singer(it, high, cutout.frame).faces }.orEmpty(), widest, RHYME_LEAD * RapRules.PAGE_LINES, 170f, foot = 1_010f)
             val top = (box.top + box.bottom) / 2f - size * RHYME_LEAD * RapRules.PAGE_LINES / 2f
             RhymePage(
                 rhymes,
@@ -398,12 +456,22 @@ internal fun FanartShow(
         val now = StopRules.shown(stills, position.value)
         val turn = FanartShowRules.pink(choruses, now)
         val window = windowed(at)?.let { s -> FanartDirector.window(s.words.last(), s.outMs, now) }
-        val pink = turn?.takeIf { paged && (window == null || window.black < 1f) }
+        // fork:big-moment - the faces go by before the page turns.
+        val face = passing.indexOfLast { now >= it.fromMs }.takeIf { it in 0 until passing.lastIndex }?.let { passing[it] }?.takeIf { it.url in painted }
+        val calm = moment?.calm(now) ?: 0f
+        val pink = turn?.takeIf { paged && face == null && (window == null || window.black < 1f) }
         val kick = if (reduced) 0f else FanartShowRules.pulse(map?.sinceLast(Onset.KICK, now, 500L))
         val drop = show.cuts.lastOrNull { now >= it.atMs }
         // fork:stage-place - at the end the camera is back, so that the words write the picture where it is.
         val seen = place.place?.takeIf { !reduced && place.there.value > 0f }
-        val camera = if (seen == null) StageCamera.STILL else CameraRules.at(StageCamera.at(shape.parts, now), moves, shape.drops, now, towards.x, towards.y).part(place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
+        // fork:solo-page
+        val solo = if (seen == null) 0f else SoloRules.there(scenes.getOrNull(at), now) * taste.share(StageTaste.SOLO).coerceAtMost(1f)
+        val ringed = if (seen == null) 0f else maxOf(solo, moment?.burst(now) ?: 0f)
+        val rings = if (ringed <= 0f) emptyList() else SoloRules.rings(now) { map?.sinceLast(Onset.KICK, it, SoloRules.RING_MS) }
+        val lamp = if (seen == null) null else LightRules.at(now, shape.parts, kick, taste.share(StageTaste.LIGHT) * place.moves.value * (1f - light(now)))
+        val still = if (seen == null) StageCamera.STILL else CameraRules.at(StageCamera.at(shape.parts, now), moves, shape.drops, now, towards.x, towards.y).part(place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
+        val camera = if (solo <= 0f) still else still.copy(far = 0.07f * solo * (parts?.takeIf { it.has(now) }?.level(Part.Bass, now) ?: (kick * 0.6f)), near = 0.045f * solo * kick)
+        val water = idea?.let { IdeaRules.level(hooks, now) * taste.share(StageTaste.IDEA).coerceAtMost(1f) * (1f - calm) * (1f - light(now)) } ?: 0f
         // What a drop has cut does not come back whole.
         // And under the page of the way into the next song nothing stands.
         val closed = film != null && endsAt != null && now >= endsAt + FanartDirector.OPEN_MS
@@ -414,8 +482,9 @@ internal fun FanartShow(
         scale(unit, Offset.Zero) {
             if (seen != null) {
                 val b = dimmed().let { it + (1f - it) * light(now) }
-                drawRect(seen.picture(camera, tall), Offset.Zero, Size(PAGE, tall), alpha = place.there.value, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(b, b, b, 1f) }))
-            }
+                drawRect(seen.picture(camera, tall, place.frame, PlaceLook(b * (1f - 0.55f * calm), calm, lamp, rings, ringed, FanartInk.Accent)), Offset.Zero, Size(PAGE, tall), alpha = place.there.value)
+            } else if (calm > 0f) drawRect(FanartInk.Dark, Offset.Zero, Size(PAGE, tall), alpha = 0.55f * calm)
+            if (face != null) painted[face.url]?.let { passing(it, frames[face.url] ?: PictureFrame.NONE, 0.62f, now - face.fromMs, tall) }
             fun both(draw: DrawScope.(onPink: Boolean) -> Unit) = when {
                 pink == null -> draw(false)
                 pink.start <= 0f && pink.endInclusive >= 1f -> draw(true)
@@ -437,30 +506,31 @@ internal fun FanartShow(
             }
             // fork:it-remembers - behind the title the song begins with.
             if (at <= 1 && scenes.first().kind == FanartShowRules.Kind.Title && !reduced) marks(memory.plays + 1, now, (1f - FanartShowRules.gone(scenes.first(), now)) * (1f - light(now)), tall)
-            fun DrawScope.named(onPink: Boolean, over: Boolean) = here.forEach { h -> signs[scenes.indexOf(h.scene)]?.let { sign(it, h, now, cutout.words.value, onPink, kick, tall, over) } }
+            fun DrawScope.named(onPink: Boolean, over: Boolean) = if (calm > 0f) Unit else here.forEach { h -> signs[scenes.indexOf(h.scene)]?.let { sign(it, h, now, cutout.words.value, onPink, kick, tall, over) } }
             both { onPink ->
+                if (idea != null) idea(idea, water, now, before = false, onPink, kick, tall)
                 // fork:third-act - every chorus has more in the air.
-                here.lastOrNull { it.more.growth.pieces > 0 }?.let { h -> risen(h.more.growth, now, FanartShowRules.come(h.scene, now) * (1f - FanartShowRules.gone(h.scene, now) * if (scene(at) !== h) 1f else 0f) * (1f - light(now)), onPink, kick, tall) }
+                if (idea == null) here.lastOrNull { it.more.growth.pieces > 0 }?.let { h -> risen(h.more.growth, now, FanartShowRules.come(h.scene, now) * (1f - FanartShowRules.gone(h.scene, now) * if (scene(at) !== h) 1f else 0f) * (1f - light(now)), onPink, kick, tall) }
                 named(onPink, over = false)
-                here.forEach { act(it, now, cutout.words.value, front = false, onPink, kick, map, reduced, tall, parts) }
+                here.forEach { act(it, now, cutout.words.value, front = false, onPink, kick, map, reduced, tall, parts, solo = solo > 0f) }
                 named(onPink, over = true)
                 if (flown.isNotEmpty()) flight(flown, now, 1f, front = false, onPink, tall)
             }
             cut?.image?.let { image ->
                 val c = cut
                 // Under a window and in the photograph they are part of the picture itself.
-                val shown = cutout.alpha.value * (1f - light(now))
+                val shown = if (face != null) 0f else cutout.alpha.value * (1f - light(now))
                 if (shown > 0f) {
                     val loud = map?.takeIf { !reduced }?.let { it.meanOver(it.level, now, 300L) } ?: 0.5f
                     // On the pink page they are as bright as the picture is, and step with the drum.
                     val lit = pink?.let { it.endInclusive - it.start } ?: 0f
-                    val bright = (0.7f + 0.2f * loud).let { it + (1f - it) * lit }
+                    val bright = (0.7f + 0.2f * loud).let { it + (1f - it) * lit } * (1f - 0.5f * calm)
                     val whole = pink != null && lit >= 1f
                     val near = if (whole) 1f + 0.012f * kick else 1f
-                    val (corner, area) = crop(c, tall)
+                    val (corner, area) = crop(c, tall, cutout.frame)
                     scale(near, Offset(PAGE / 2f, tall)) {
-                        val moved = seen?.takeIf { it.url == cutout.url }?.people(c, camera, tall)
-                        if (moved != null) drawRect(moved, Offset.Zero, Size(PAGE, tall), alpha = shown, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(bright, bright, bright, 1f) }))
+                        val moved = seen?.takeIf { it.url == cutout.url }?.people(c, camera, tall, cutout.frame, PlaceLook(bright, calm, lamp, rings, ringed, FanartInk.Accent))
+                        if (moved != null) drawRect(moved, Offset.Zero, Size(PAGE, tall), alpha = shown)
                         else drawImage(
                             image, dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize(area.width.roundToInt(), area.height.roundToInt()),
                             alpha = shown, colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(bright, bright, bright, 1f) }), filterQuality = FilterQuality.Medium,
@@ -473,9 +543,9 @@ internal fun FanartShow(
                 for (h in here) if (h.act == FanartDirector.Act.Fill) {
                     val i = scenes.indexOf(h.scene)
                     val set = fills.getOrPut(i) { tiles(h.words.map { it.layout.size.width / SET }, FanartShowRules.Box(0f, 0f, PAGE, high), FILL_SIZE) }
-                    val (corner, area) = crop(cut, tall)
+                    val (corner, area) = crop(cut, tall, cutout.frame)
                     filled(h, set, FILL_SIZE, now, FanartShowRules.come(h.scene, now) * (1f - FanartShowRules.gone(h.scene, now)) * cutout.alpha.value * (1f - light(now)), kick, tall) {
-                        val moved = seen?.takeIf { it.url == cutout.url }?.people(cut, camera, tall)
+                        val moved = seen?.takeIf { it.url == cutout.url }?.people(cut, camera, tall, cutout.frame, PlaceLook())
                         if (moved != null) drawRect(moved, Offset.Zero, Size(PAGE, tall), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                         else drawImage(image, dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize(area.width.roundToInt(), area.height.roundToInt()), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn, filterQuality = FilterQuality.Medium)
                     }
@@ -485,7 +555,15 @@ internal fun FanartShow(
                 // The words that have fallen lie before everybody's feet.
                 if (!closed && !drawn) piles.firstOrNull { now < it.burstMs + PileRules.BURST_MS && it.pieces.firstOrNull()?.let { p -> now >= p.fallsMs } == true }
                     ?.let { p -> pile(p, now, (1f - light(now)) * (1f - 0.75f * chrome()), onPink, tall, kick) { i, n -> fallenWord(i, n) } }
-                here.forEach { act(it, now, cutout.words.value, front = true, onPink, kick, map, reduced, tall, parts) }
+                if (idea != null) idea(idea, water, now, before = true, onPink, kick, tall)
+                here.forEach { h ->
+                    val depth = h.more.inside
+                    val there = seen?.takeIf { it.url == cutout.url && depth != null && !onPink }
+                    if (there == null || depth == null) act(h, now, cutout.words.value, front = true, onPink, kick, map, reduced, tall, parts)
+                    else inside(h, now, FanartShowRules.come(h.scene, now) * (1f - FanartShowRules.gone(h.scene, now)) * cutout.words.value, tall, { there.mask(camera, tall, cutout.frame, depth.depth, it) }) {
+                        act(h, now, cutout.words.value, front = true, onPink, kick, map, reduced, tall, parts)
+                    }
+                }
                 if (flown.isNotEmpty()) flight(flown, now, 1f, front = true, onPink, tall)
                 if (!closed) listOfNotNull(rhymePage(at - 1), rhymePage(at)).distinct().forEach { p ->
                     rhymed(p, now, FanartDirector.smooth((now - p.inMs) / 240f) * (1f - ((now - p.outMs) / FanartShowRules.GO_MS.toFloat()).coerceIn(0f, 1f)) * cutout.words.value, onPink, kick)
@@ -534,7 +612,7 @@ internal fun FanartShow(
 }
 
 /** One scene, the words that are [front] of the singer or those behind. */
-internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean, onPink: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, tall: Float, parts: SongParts? = null) {
+internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean, onPink: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, tall: Float, parts: SongParts? = null, solo: Boolean = false) {
     val come = FanartShowRules.come(s.scene, now)
     val gone = FanartShowRules.gone(s.scene, now)
     val alpha = come * (1f - gone) * there
@@ -542,7 +620,9 @@ internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean
     com.nuvio.app.core.ui.FirstDraws.saw(s.act) // fork:stage-rehearsal
     val ink = if (onPink) FanartInk.Dark else FanartInk.Light
     if (s.scene.kind == FanartShowRules.Kind.Rest) {
-        if (!front) rest(FanartShowRules.through(s.scene, now), alpha, kick, if (onPink) FanartInk.Light else FanartInk.Accent, tall)
+        // fork:solo-page - the picture plays; the slashes only count down to the voice.
+        val through = if (solo) SoloRules.counted(s.scene, now) else FanartShowRules.through(s.scene, now)
+        if (!front && through != null) rest(through, if (solo) alpha * (through * 6f).coerceAtMost(1f) else alpha, kick, if (onPink) FanartInk.Light else FanartInk.Accent, tall)
     } else {
         // The line comes up to you, and when it has been sung you go through it.
         val near = if (reduced) 1f else (0.93f + 0.07f * come) * (1f + 0.34f * gone * gone) * (1f + (0.007f + s.more.growth.step) * kick)
@@ -692,15 +772,15 @@ private fun pinkPage(pink: ClosedFloatingPointRange<Float>, tall: Float): Path {
 private fun FanartShowRules.Cell.grown(share: Float) = if (share >= 1f) this else copy(x = x + width * (1f - share) / 2f, base = base - size * FanartShowRules.CAP * (1f - share) / 2f, size = size * share, width = width * share)
 
 /** Where the picture lies on the page: it fills it, as FanartArt's does. */
-private fun crop(c: StageCutout, tall: Float): Pair<Offset, Size> {
-    val s = max(PAGE / c.width, tall / c.height)
+private fun crop(c: StageCutout, tall: Float, frame: PictureFrame): Pair<Offset, Size> {
+    val s = max(PAGE / c.width, tall / c.height) * frame.scale
     val area = Size(c.width * s, c.height * s)
-    return Offset((PAGE - area.width) / 2f, (tall - area.height) / 2f) to area
+    return Offset((PAGE - area.width) / 2f + frame.x, (tall - area.height) / 2f + frame.y) to area
 }
 
 /** Who is in the picture, on the page's units. */
-private fun singer(c: StageCutout, tall: Float): FanartShowRules.Singer {
-    val (corner, area) = crop(c, tall)
+private fun singer(c: StageCutout, tall: Float, frame: PictureFrame): FanartShowRules.Singer {
+    val (corner, area) = crop(c, tall, frame)
     return FanartShowRules.Singer(
         c.faces.map { FanartShowRules.Box(corner.x + it.left * area.width, corner.y + it.top * area.height, corner.x + it.right * area.width, corner.y + it.bottom * area.height) },
         if (c.image == null) null else { b ->
