@@ -566,10 +566,10 @@ internal fun FanartStage(
                             story.frame(position.value).flat((1f-place.there.value) * (1f-cutout.alpha.value)) else StageCinema.Lens.Still
                         scaleX = 1f + pose.push
                         scaleY = scaleX
-                        val ax = size.width * pose.push / 2f
-                        val ay = size.height * pose.push / 2f
-                        translationX = (pose.x * size.width / 1920f).coerceIn(-ax, ax)
-                        translationY = (pose.y * size.height / 1080f).coerceIn(-ay, ay)
+                        val ax = this.size.width * pose.push / 2f
+                        val ay = this.size.height * pose.push / 2f
+                        translationX = (pose.x * this.size.width / 1920f).coerceIn(-ax, ax)
+                        translationY = (pose.y * this.size.height / 1080f).coerceIn(-ay, ay)
                     }, cuts = cuts.takeIf { !showing })
                 }
                 Box(Modifier.fillMaxSize().graphicsLayer {
