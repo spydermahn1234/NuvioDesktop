@@ -43,15 +43,19 @@ import java.net.InetSocketAddress
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -60,6 +64,15 @@ import kotlinx.coroutines.runBlocking
 /** fork:smart-guide - on a real list, guide and settings: the switch, reminders, the way to the guide and back, and that no stream is asked for by looking. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class EpgHostTest {
+    // ImageComposeScene's headless default dispatcher can recompose on a worker while
+    // the test is rendering or disposing the same layout. Keep all scene work on this
+    // test's render thread, just as EpgScreenTest does.
+    private class Turns : CoroutineDispatcher() {
+        private val waiting = ConcurrentLinkedQueue<Runnable>()
+        override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
+        fun drain() { while (true) (waiting.poll() ?: return).run() }
+    }
+
     private val minute = 60_000L
     private fun stamp(ms: Long) = DateTimeFormatter.ofPattern("yyyyMMddHHmmss Z").format(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC))
 
@@ -126,7 +139,8 @@ class EpgHostTest {
             FanartPickMemory.way = PickWay.One
             FanartPickMemory.inside = false
             var picking by mutableStateOf(true)
-            val scene = ImageComposeScene(1920, 1080, Density(1f)) {
+            val turns = Turns()
+            val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = turns) {
                 CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                     val settings = produceState(IptvRepository.settings.value) { IptvRepository.settings.collect { value = it } }.value
                     if (picking) FanartPickScreen(playlist, content, merged, emptyList(), settings, emptyMap(), null, 1, onBackOut = { picking = false })
@@ -134,7 +148,12 @@ class EpgHostTest {
                 }
             }
             var clock = 0L
-            fun frames(n: Int) = repeat(n) { clock += 16_000_000L; scene.render(clock).close(); Thread.sleep(8) }
+            fun frames(n: Int) = repeat(n) {
+                turns.drain()
+                clock += 16_000_000L
+                scene.render(clock).close()
+                Thread.sleep(8)
+            }
             fun until(what: String, done: () -> Boolean) {
                 repeat(1_500) { if (done()) return; frames(1) }
                 error("never: $what; the page says ${RemoteLiveTv.current.value}, ${SmartGuide.desk.stack}")
