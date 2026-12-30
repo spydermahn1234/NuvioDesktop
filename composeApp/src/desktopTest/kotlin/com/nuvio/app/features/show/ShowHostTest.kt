@@ -2,6 +2,8 @@
 package com.nuvio.app.features.show
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import com.nuvio.app.core.ui.LocalScreenCovered
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
@@ -42,6 +44,52 @@ class ShowHostTest {
         val queue = ConcurrentLinkedQueue<Runnable>()
         override fun dispatch(context: CoroutineContext, block: Runnable) { queue.add(block) }
         fun drain() { while (true) (queue.poll() ?: return).run() }
+    }
+
+    @Test
+    fun coveringOrDisposingTheTrailerStopsItsSoundExactlyOnce() {
+        val fixture = ShowFixture(ShowFixture.PRO)
+        val desk = fixture.desk
+        val sounds = mutableListOf<Boolean>()
+        desk.onTrailer = { sounds += it }
+        val covered = mutableStateOf(false)
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        val turns = Turns()
+        val start = System.nanoTime()
+        val scene = ImageComposeScene(1920, 1080, Density(1f), coroutineContext = turns) {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalScreenCovered provides covered.value) {
+                ShowHost(desk = desk, hands = fixture.hands, beat = { 0f }, clock = { fixture.now })
+            }
+        }
+        var closed = false
+        fun pumpUntil(what: String, ready: () -> Boolean) {
+            val end = System.nanoTime() + 10_000_000_000L
+            do {
+                fixture.now += 50L
+                turns.drain()
+                scene.render(System.nanoTime() - start).close()
+                Thread.sleep(4)
+                assertTrue(System.nanoTime() < end, what)
+            } while (!ready())
+        }
+        try {
+            assertTrue(desk.openNews(all = true))
+            pumpUntil("trailer is mounted") { desk.page == ShowPage.Trailer && desk.way == null }
+            covered.value = true
+            pumpUntil("covered trailer is closed") { !desk.open }
+            assertEquals(listOf(true, false), sounds)
+            covered.value = false
+            assertTrue(desk.openNews(all = true))
+            pumpUntil("reopened trailer is mounted") { desk.page == ShowPage.Trailer && desk.way == null }
+            scene.close()
+            closed = true
+            assertFalse(desk.open, "disposing the host closes the trailer even without another frame")
+            assertEquals(listOf(true, false, true, false), sounds)
+        } finally {
+            if (!closed) scene.close()
+            desk.interruptTrailer()
+        }
     }
 
     @Test

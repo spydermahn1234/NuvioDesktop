@@ -80,8 +80,13 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 
 /** The show over Home, with the app's own titles, pictures and settings. Nothing at all while it is closed. */
 @Composable
-internal fun ShowHost(modifier: Modifier = Modifier) {
-    val desk = Show.desk
+internal fun ShowHost(
+    modifier: Modifier = Modifier,
+    desk: ShowDesk = Show.desk,
+    hands: ShowHands = Show.hands,
+    beat: () -> Float = ShowTrailerSound::beat,
+    clock: () -> Long = Show.clock,
+) {
     if (!desk.open) return
     val covered = LocalScreenCovered.current
     val context = LocalPlatformContext.current
@@ -100,10 +105,11 @@ internal fun ShowHost(modifier: Modifier = Modifier) {
     val scores by LiveScoreSettingsRepository.state.collectAsStateWithLifecycle()
     val channels = remember { IptvRepository.channelsLoaded }
     // It is not left running behind another page.
-    LaunchedEffect(covered) { if (covered && desk.page == ShowPage.Trailer) desk.leave() }
+    LaunchedEffect(covered) { if (covered) desk.interruptTrailer() }
+    DisposableEffect(desk) { onDispose { desk.interruptTrailer() } }
     ShowScreen(
-        desk, Show.hands, { ShowSee(pictures, films, series, channels, tonight.bedMinuteOfDay, scores.favourites.isNotEmpty(), minute.toInt(), look.brightness) },
-        ShowTrailerSound::beat, Show.clock, calm = rememberMusicReducedMotion(), covered = covered, modifier = modifier,
+        desk, hands, { ShowSee(pictures, films, series, channels, tonight.bedMinuteOfDay, scores.favourites.isNotEmpty(), minute.toInt(), look.brightness) },
+        beat, clock, calm = rememberMusicReducedMotion(), covered = covered, modifier = modifier,
     )
 }
 

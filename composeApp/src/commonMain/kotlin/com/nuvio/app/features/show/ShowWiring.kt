@@ -58,7 +58,6 @@ import com.nuvio.app.features.youtube.YouTubeFeedRepository
 import com.nuvio.app.features.youtubemusic.YouTubeMusicAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -248,43 +247,74 @@ private class AppHands(private val settings: (String) -> Unit) : ShowHands {
 internal object ShowTrailerSound {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val player: MusicPlayer get() = MusicPlayback.player
-    private var job: Job? = null
-    private var held: MusicPlayer.Held? = null
-    private var repeat: MusicRepeat? = null
+    private data class Before(val held: MusicPlayer.Held?, val repeat: MusicRepeat)
     private var mine: MusicAlbum? = null
+    private var ownedClip: MusicClip? = null
+    private val lease = ShowAudioLease(
+        scope, revision = { player.requestRevision },
+        capture = { Before(player.hold(), player.state.value.repeat) },
+        restore = { before ->
+            if (before.held != null) player.giveBack(before.held)
+            else { player.stop(); player.setRepeat(before.repeat) }
+        },
+        awaitRestore = { player.awaitRequest(it) },
+        clearMix = ::clearMix,
+    )
     private var song: ShowSong? = null
     private var sounding: ShowSounding? = null
     private var startedAt = 0L
     private var ownAt = 0L
-    private val songClock = ShowClock()
+    private var songClock = ShowClock()
+    private var lastBeat = 0f
+    private var frozenBeat: Float? = null
 
     /** The beat the trailer is at. It waits on its first slash until something can be heard. */
     fun beat(): Float {
+        frozenBeat?.let { return it }
         val now = Show.clock()
+        if (sounding != null && !lease.ownsPlayback()) {
+            sounding?.positionMs()?.let { ownAt = now - it.toLong() }
+            sounding?.stop()
+            sounding = null
+        }
         val s = song
         if (s != null) {
             val st = player.state.value
-            if (st.album === mine) return maxOf(s.beat(songClock.now(st.positionMs, st.playWhenReady && !st.isLoading, now)), 0f)
+            if (lease.ownsPlayback() && st.album === mine) {
+                return maxOf(s.beat(songClock.now(st.positionMs, st.playWhenReady && !st.isLoading, now)), 0f).also { lastBeat = it }
+            }
+            // A new playback request took the surface. Finish the pictures by the clock.
+            song = null
+            ownAt = now - (lastBeat * ShowTune.BEAT_MS).toLong()
         }
         if (ownAt > 0L) return ((sounding?.positionMs() ?: (now - ownAt).toDouble()) / ShowTune.BEAT_MS).toFloat()
         return ((now - startedAt) / ShowTune.BEAT_MS.toFloat()).coerceIn(0f, 1.55f)
     }
 
     fun start() {
-        job?.cancel()
+        sounding?.stop()
+        sounding = null
         song = null
         ownAt = 0L
+        lastBeat = 0f
+        frozenBeat = null
+        songClock = ShowClock()
         startedAt = Show.clock()
+        // A reopen during the fade may still own the previous clip.
+        if (ownedClip != null && MusicPlayback.clip.value === ownedClip) MusicPlayback.duck.value = 1f
         val cuts = ShowCuts(Show.desk.pages.count { it is ShowPage.Scene }.coerceAtLeast(1))
-        job = scope.launch {
-            val before = player.state.value
-            held = player.hold()
-            repeat = before.repeat
+        lease.start playing@{ turn ->
             val found = withContext(Dispatchers.Default) { runCatching { find(cuts) }.getOrNull() }
-            if (found != null && play(found.first, found.second)) return@launch
-            quiet()
+            if (found != null && play(found.first, found.second, turn)) return@playing
+            // Cancel a still-resolving temporary request before the generated score starts.
+            // If another player request won meanwhile, the trailer continues silently.
+            if (!turn.change { player.stop(); mine = null }) {
+                ownAt = Show.clock()
+                return@playing
+            }
+            clearMix()
             val score = withContext(Dispatchers.Default) { ShowTune.score(cuts) }
-            sounding = ShowSound.play?.invoke(score, 0.7f)
+            if (turn.owns()) sounding = ShowSound.play?.invoke(score, 0.7f)
             ownAt = Show.clock()
         }
     }
@@ -303,37 +333,45 @@ internal object ShowTrailerSound {
         return null
     }
 
-    private suspend fun play(album: MusicAlbum, s: ShowSong): Boolean {
-        mine = album
-        MusicPlayback.duck.value = 1f
-        MusicPlayback.clip.value = MusicClip(album, album.tracks.first().videoId)
-        player.setRepeat(MusicRepeat.Off)
-        player.play(album, mode = MusicPlayMode.Audio, startPositionMs = s.startMs)
+    private suspend fun play(album: MusicAlbum, s: ShowSong, turn: ShowAudioLease<Before>.Turn): Boolean {
+        if (!turn.change {
+            mine = album
+            val clip = MusicClip(album, album.tracks.first().videoId)
+            ownedClip = clip
+            MusicPlayback.duck.value = 1f
+            MusicPlayback.clip.value = clip
+            player.setRepeat(MusicRepeat.Off)
+            player.play(album, mode = MusicPlayMode.Audio, startPositionMs = s.startMs)
+        }) return false
         val heard = withTimeoutOrNull(OPEN_MS) { player.state.first { it.album === album && !it.isLoading && it.positionMs > s.startMs } } != null
-        if (heard) { song = s; Prove.saw("show.trailer", "own song") }
-        return heard
+        if (heard && turn.owns()) { song = s; Prove.saw("show.trailer", "own song"); return true }
+        return false
     }
 
-    /** Nothing else is heard over the trailer's own beat. */
-    private fun quiet() { if (player.state.value.isActive) player.stop(); mine = null }
+    /** Clear only the clip that belongs to Show, never another preview's clip. */
+    private fun clearMix() {
+        if (ownedClip != null) {
+            if (MusicPlayback.clip.value === ownedClip) MusicPlayback.clip.value = null
+            if (MusicPlayback.clip.value == null) MusicPlayback.duck.value = 1f
+        }
+        ownedClip = null
+        mine = null
+    }
 
     fun stop() {
-        job?.cancel()
+        if (frozenBeat == null) frozenBeat = beat()
         sounding?.stop()
         sounding = null
         ownAt = 0L
-        val wasMine = mine != null && player.state.value.album === mine
-        val back = held
-        val was = repeat
-        held = null
-        repeat = null
-        job = scope.launch {
-            if (wasMine) for (i in 1..FADE) { MusicPlayback.duck.value = 1f - i / FADE.toFloat(); delay(25) }
-            song = null
-            mine = null
-            if (back != null) player.giveBack(back) else { if (wasMine) player.stop(); was?.let(player::setRepeat) }
-            MusicPlayback.clip.value = null
-            MusicPlayback.duck.value = 1f
+        song = null
+        lease.stop { owns ->
+            if (mine != null && player.state.value.album === mine) {
+                for (i in 1..FADE) {
+                    if (!owns() || ownedClip == null || MusicPlayback.clip.value !== ownedClip) break
+                    MusicPlayback.duck.value = 1f - i / FADE.toFloat()
+                    delay(25)
+                }
+            }
         }
     }
 

@@ -142,6 +142,17 @@ class MusicPlayer(
     @Volatile
     private var following: List<MusicAlbum> = emptyList()
     private var request: Job? = null
+
+    /** fork:the-show - changes when a new playback request or explicit stop is issued, even
+     * before the next album resolves. Surface fallbacks/automatic queue advance stay in the
+     * same session, so a temporary song ending naturally does not lose its saved queue. */
+    internal var requestRevision: Long = 0L
+        private set
+
+    /** Observe the current request without cancelling it if the observer is cancelled. */
+    internal suspend fun awaitRequest(revision: Long) {
+        if (requestRevision == revision) request?.join()
+    }
     private var prefetch: Job? = null
     private var loadCounter = 0L
 
@@ -629,7 +640,7 @@ class MusicPlayer(
             // The stream's address may have aged meanwhile, so it is asked for again.
             val found = resolve(track, album, q.mode) as? MusicResolution.Playable
             if (found == null) {
-                stop()
+                clearPlayback()
                 return@launchRequest
             }
             startOnShow = false
@@ -648,6 +659,11 @@ class MusicPlayer(
 
     /** Stops playback and clears the queue. The mini-player goes away. */
     fun stop() {
+        requestRevision++
+        clearPlayback()
+    }
+
+    private fun clearPlayback() {
         request?.cancel()
         prefetch?.cancel()
         queue = null
@@ -747,7 +763,7 @@ class MusicPlayer(
         val q = queue ?: return
         if (candidate.queue !== q) return
         gaplessCandidate = null
-        launchRequest {
+        launchRequest(newSession = false) {
             val album = q.album
             val found = q.advance { track -> resolve(track, album, q.mode) }
             if (found == null) {
@@ -784,7 +800,7 @@ class MusicPlayer(
             awaitFlip()
             return
         }
-        launchRequest {
+        launchRequest(newSession = false) {
             _state.update { it.copy(isLoading = true) }
             advanceFrom(q)
         }
@@ -827,7 +843,7 @@ class MusicPlayer(
         val failed = current.track ?: return
         // Don't hand the same dead stream back to the next attempt.
         cache.remove(cacheKey(failed, q.mode))
-        launchRequest {
+        launchRequest(newSession = false) {
             _state.update { it.copy(isLoading = true) }
             advanceFrom(q, notice = "Skipped \"${failed.title}\"")
         }
@@ -843,7 +859,8 @@ class MusicPlayer(
      */
     private var startOnShow = false
 
-    private fun launchRequest(block: suspend () -> Unit) {
+    private fun launchRequest(newSession: Boolean = true, block: suspend () -> Unit) {
+        if (newSession) requestRevision++
         request?.cancel()
         // fork:gapless - a skip, a jump or a failure: what was queued behind the track is not what comes next any more.
         dropGapless()
@@ -881,7 +898,7 @@ class MusicPlayer(
             }
         }
         // End of the last album. Nothing else to play, so the bar goes away.
-        stop()
+        clearPlayback()
     }
 
     private fun show(

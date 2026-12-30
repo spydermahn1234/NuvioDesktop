@@ -141,6 +141,8 @@ internal class ShowDesk(private val hands: ShowHands, private val disk: ShowDisk
 
     private fun start(to: List<ShowPage>, first: Int, isSetup: Boolean): Boolean {
         if (to.isEmpty()) return false
+        // Replacing an open trailer (for example, opening setup) is an exit too.
+        if (open && !leaving && page == ShowPage.Trailer) onTrailer(false)
         val now = clock()
         setup = isSetup
         pages = to
@@ -194,8 +196,17 @@ internal class ShowDesk(private val hands: ShowHands, private val disk: ShowDisk
 
     /** Away in the middle: what was changed stays, and the rest is there the next time. */
     fun leave() {
+        if (!open || leaving) return
         if (page == ShowPage.Trailer) onTrailer(false)
         depart(ShowWayKind.Slash)
+    }
+
+    /** A covered or disposed host cannot animate its exit; close the trailer now. */
+    fun interruptTrailer() {
+        if (!open || page != ShowPage.Trailer) return
+        leave()
+        val ending = way ?: return
+        tick(ending.at + ending.kind.ms)
     }
 
     /** The end was reached: all of it was seen. */

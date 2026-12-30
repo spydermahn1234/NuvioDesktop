@@ -89,6 +89,52 @@ class ShowDeskTest {
     }
 
     @Test
+    fun interruptedTrailerClosesWithoutAnotherFrame() {
+        val s = ShowFixture(ShowFixture.PRO)
+        assertTrue(s.desk.openNews())
+        assertEquals(1, s.trailers)
+        s.desk.interruptTrailer()
+        s.desk.interruptTrailer()
+        assertFalse(s.desk.open)
+        assertNull(s.desk.page)
+        assertEquals(0, s.trailers)
+        assertTrue(s.desk.openNews())
+        assertEquals(1, s.trailers)
+    }
+
+    @Test
+    fun repeatedExitDoesNotStopTrailerTwice() {
+        val s = ShowFixture(ShowFixture.PRO)
+        s.desk.openNews()
+        s.desk.leave()
+        s.desk.leave()
+        assertEquals(0, s.trailers)
+        s.desk.interruptTrailer()
+        assertFalse(s.desk.open)
+        assertEquals(0, s.trailers)
+    }
+
+    @Test
+    fun replacingTrailerWithSetupStopsItsSound() {
+        val s = ShowFixture(ShowFixture.PRO)
+        s.desk.openNews()
+        assertEquals(1, s.trailers)
+        assertTrue(s.desk.openSetup(asked = true))
+        assertEquals(0, s.trailers)
+        assertTrue(s.desk.page is ShowPage.Setup)
+    }
+
+    @Test
+    fun interruptedSetupRemainsOpen() {
+        val s = ShowFixture(ShowFacts(fresh = true))
+        s.desk.openSetup()
+        val page = s.desk.page
+        s.desk.interruptTrailer()
+        assertTrue(s.desk.open)
+        assertEquals(page, s.desk.page)
+    }
+
+    @Test
     fun theFirstSetup() {
         val s = ShowFixture(ShowFacts(fresh = true))
         assertTrue(s.desk.openSetup()); s.pass(800)

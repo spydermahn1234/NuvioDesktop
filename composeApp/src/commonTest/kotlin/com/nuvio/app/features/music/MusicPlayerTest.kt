@@ -3,6 +3,7 @@ package com.nuvio.app.features.music
 import com.nuvio.app.features.music.record.RecordSideRules
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,6 +87,39 @@ class MusicPlayerTest {
         val s = p.state.value
         assertEquals("id2", s.track?.videoId)
         assertEquals(0L, s.startPositionMs)
+    }
+
+    @Test
+    fun playbackRevisionChangesBeforeTheNewAlbumResolves() {
+        val gate = CompletableDeferred<Unit>()
+        val base = Fake().resolver
+        val p = MusicPlayer(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), { track, album, mode ->
+            if (album.title == "Second") gate.await()
+            base(track, album, mode)
+        })
+        val first = album(1)
+        p.play(first)
+        val previous = p.requestRevision
+        p.play(first.copy(browseId = "MPREb_second", title = "Second", tracks = listOf(first.tracks.single().copy(videoId = "second"))))
+        assertTrue(p.requestRevision > previous)
+        assertEquals(first, p.state.value.album, "the new request precedes the visible album")
+        val pending = p.requestRevision
+        p.stop()
+        assertTrue(p.requestRevision > pending)
+        gate.complete(Unit)
+        assertFalse(p.state.value.isActive)
+    }
+
+    @Test
+    fun naturalEndDoesNotSupersedeTemporaryPlaybackOwnership() {
+        val p = player(Fake())
+        p.play(album(1))
+        p.setRepeat(MusicRepeat.Off)
+        val revision = p.requestRevision
+        p.playing(200_000L)
+        p.onSurfaceEnded()
+        assertEquals(revision, p.requestRevision)
+        assertFalse(p.state.value.isActive)
     }
 
     @Test

@@ -38,11 +38,15 @@ object ShowDesktop {
                 runCatching {
                     val bytes = ByteArray(samples.size * 2)
                     samples.forEachIndexed { i, s -> val v = (s * gain).toInt(); bytes[i * 2] = v.toByte(); bytes[i * 2 + 1] = (v shr 8).toByte() }
-                    out.start()
+                    if (!stopped) out.start()
                     var at = 0
-                    while (at < bytes.size && !stopped) at += out.write(bytes, at, minOf(4_410, bytes.size - at))
+                    while (at < bytes.size && !stopped) {
+                        val written = out.write(bytes, at, minOf(4_410, bytes.size - at))
+                        if (written <= 0) break
+                        at += written
+                    }
                     if (!stopped) out.drain()
-                }.onFailure { log.w(it) { "a sound broke off" } }
+                }.onFailure { if (!stopped) log.w(it) { "a sound broke off" } }
                 endedAt = System.nanoTime()
                 over = true
                 runCatching { out.close() }
@@ -53,7 +57,10 @@ object ShowDesktop {
 
         override fun stop() {
             stopped = true
+            // Closing also releases a writer blocked in write/drain; the worker's
+            // final close is harmless if the line has already been closed here.
             runCatching { out.stop(); out.flush() }
+            runCatching { out.close() }
         }
     }
 }
