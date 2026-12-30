@@ -33,11 +33,11 @@ internal object StageArts {
     suspend fun load(name: String, browseId: String?, own: List<String>): List<String>? {
         val before = known(name, browseId)
         if (before != null && whole(name, browseId)) return before
-        val wide = ArtistFanartRepository.lookup(name)
+        val wide = ArtistFanartRepository.lookup(name, browseId)
         val more = ArtistFanartRepository.more(name, browseId)
         val all = (before.orEmpty() + own + wide?.wide.orEmpty() + more).distinct()
         if (all.isEmpty() && wide == null) return null
-        keep(name, all, whole = wide != null && ArtistFanartRepository.whole(name), browseId = browseId)
+        keep(name, all, whole = wide != null && ArtistFanartRepository.whole(name, browseId), browseId = browseId)
         return all
     }
 }

@@ -34,7 +34,7 @@ import kotlinx.serialization.json.contentOrNull
  */
 
 /** Who somebody is: their other names, and the number of their page on Apple Music. */
-internal class ArtistIdentity(val names: List<String>, val appleId: String?)
+internal class ArtistIdentity(val names: List<String>, val appleId: String?, val wikidataId: String? = null, val youtubeIds: Set<String> = emptySet(), val mbid: String? = null)
 
 internal object ArtistPhotoRules {
     /** Apple Music's picture, before its size. */
@@ -57,9 +57,11 @@ internal object ArtistPhotoRules {
 
     fun parseIdentity(body: String?): ArtistIdentity? {
         val a = root(body) as? JsonObject ?: return null
-        val apple = a.list("relations").filter { it.text("ended") != "true" }.mapNotNull { it.obj("url")?.text("resource") }
-            .firstNotNullOfOrNull { APPLE.find(it)?.groupValues?.get(1) }
-        return ArtistIdentity((listOfNotNull(a.text("name")) + a.list("aliases").mapNotNull { it.text("name") }).distinct(), apple)
+        val urls = a.list("relations").filter { it.text("ended") != "true" }.mapNotNull { it.obj("url")?.text("resource") }
+        val apple = urls.firstNotNullOfOrNull { APPLE.find(it)?.groupValues?.get(1) }
+        val wiki = urls.mapNotNull(ArtistOpenArtRules::wikidata).distinct().singleOrNull()
+        val youtube = urls.mapNotNull(ArtistOpenArtRules::youtube).toSet()
+        return ArtistIdentity((listOfNotNull(a.text("name")) + a.list("aliases").mapNotNull { it.text("name") }).distinct(), apple, wiki, youtube, ArtistOpenArtRules.mbid(a.text("id")))
     }
 
     private val APPLE = Regex("""(?:music|itunes)\.apple\.com/.*?artist/(?:[^/]+/)?(?:id)?(\d+)""")

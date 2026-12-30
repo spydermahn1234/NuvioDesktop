@@ -77,6 +77,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -892,6 +893,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val leftOut = settings.leftOutPictures
     val posterScope = androidx.compose.runtime.rememberCoroutineScope()
     val posterContext = LocalPlatformContext.current
+    val artworkUri = LocalUriHandler.current
     val posterResolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
     val posterFont = com.nuvio.app.features.home.fanart.LocalFanartFont.current
     // All there are, the ones left out too: the menu can bring those back.
@@ -904,7 +906,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
             value = StageArts.known(name, ref?.browseId) ?: known
             if (name == null || StageArts.whole(name, ref?.browseId)) return@produceState
             // What comes later goes behind what is there, so that the picture on the screen stays.
-            if (value.isEmpty()) ArtistFanartRepository.lookup(name)?.let { value = it.wide }
+            if (value.isEmpty()) ArtistFanartRepository.lookup(name, ref?.browseId)?.let { value = it.wide }
             for (wait in ArtistFanartRepository.TRIES_MS) {
                 delay(wait)
                 StageArts.load(name, ref?.browseId, known)?.let { value = (value + it).distinct() }
@@ -1073,6 +1075,11 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     },
                 )
                 FanartStageMemory.art?.let { art ->
+                    ArtistOpenArt.creditOf(art)?.let { credit ->
+                        add(MusicMenuItem("Artwork credit", "${credit.author.take(55)} / ${credit.license}", stays = true) {
+                            runCatching { artworkUri.openUri(credit.page) }.onFailure { NuvioToastController.show("Could not open the artwork source") }
+                        })
+                    }
                     val left = (arts - art).size
                     if (left > 0) add(MusicMenuItem("Next picture", "${arts.indexOf(art) + 1} of ${arts.size}", stays = true) { FanartStageMemory.further++ })
                     add(

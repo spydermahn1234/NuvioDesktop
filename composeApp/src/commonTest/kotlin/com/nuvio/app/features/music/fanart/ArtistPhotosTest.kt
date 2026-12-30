@@ -44,6 +44,18 @@ class ArtistPhotosTest {
     }
 
     @Test
+    fun identityLinksAreExactAndEndedLinksAreIgnored() {
+        val who = ArtistPhotoRules.parseIdentity("""{"name":"Ren Gill","id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","relations":[
+          {"type":"wikidata","url":{"resource":"https://www.wikidata.org/wiki/Q123"}},
+          {"type":"wikidata","ended":true,"url":{"resource":"https://www.wikidata.org/wiki/Q666"}},
+          {"type":"youtube","url":{"resource":"https://www.youtube.com/channel/UCartist"}},
+          {"type":"youtube","url":{"resource":"https://evil.test/channel/UCwrong"}}]}""")!!
+        assertEquals("Q123", who.wikidataId)
+        assertEquals(setOf("UCartist"), who.youtubeIds)
+        assertEquals("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", who.mbid)
+    }
+
+    @Test
     fun wholeNamesAreAskedForBeforeSingleWords() {
         assertEquals(listOf("2Pac", "Tupac Shakur", "Makaveli", "Tupac"), ArtistPhotoRules.names("2Pac", listOf("Makaveli", "2パック", "Tupac", " Tupac Shakur", "2pac", "")))
     }

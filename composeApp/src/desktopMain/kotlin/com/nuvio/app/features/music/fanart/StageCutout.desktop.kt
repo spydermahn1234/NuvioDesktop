@@ -52,6 +52,21 @@ internal actual fun somebodyIn(image: Image): Boolean {
     return HeroBackdropFramer.facesIn(sample, 0.6f).any { it.bottom - it.top >= 0.1f }
 }
 
+/** A close, usable face in a 16:9 crop, rather than tiny people in a crowd. */
+internal actual fun cinematicArtistFace(image: Image): Boolean {
+    val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return false
+    val sample = HeroBackdropFramer.readRgbaForFraming(bitmap) ?: return false
+    val aspect = bitmap.width.toFloat() / bitmap.height
+    val wide = minOf(1f, (16f / 9f) / aspect)
+    val high = minOf(1f, aspect / (16f / 9f))
+    val left = (1f - wide) / 2f
+    val top = (1f - high) / 2f
+    return HeroBackdropFramer.facesIn(sample, 0.6f).any { f ->
+        f.bottom - f.top >= high * 0.14f &&
+            f.left >= left && f.right <= left + wide && f.top >= top && f.bottom <= top + high
+    }
+}
+
 /** Surer than this it is a face. Home asks for more, but a profile gets no more than this. */
 private const val FACE_SCORE = 0.5f
 /** Of the picture's height: a crowd's faces are not in anybody's way. */
