@@ -47,11 +47,11 @@ internal class StageFacts(val song: GeniusSong? = null, val pops: List<TimedPop>
 
 /** The bubbles of a song: at first the plain ones, then those the AI has written. */
 @Composable
-internal fun rememberStageFacts(title: String, artist: String, lines: List<LyricLine>?, durationMs: Long, on: Boolean, apiKey: String, now: () -> Long): StageFacts {
+internal fun rememberStageFacts(title: String, artist: String, lines: List<LyricLine>?, durationMs: Long, on: Boolean, apiKey: String, allowAi: Boolean = false, now: () -> Long): StageFacts {
     val at by rememberUpdatedState(now)
     // A stream's length comes in small corrections.
     val long = durationMs / 2_000L * 2_000L
-    val facts by produceState(StageFacts(), title, artist, lines, long, on, apiKey) {
+    val facts by produceState(StageFacts(), title, artist, lines, long, on, apiKey, allowAi) {
         value = StageFacts()
         if (!on || apiKey.isBlank() || title.isBlank() || long < 40_000L) return@produceState
         val song = GeniusNotes.load(title, artist) ?: return@produceState
@@ -62,7 +62,7 @@ internal fun rememberStageFacts(title: String, artist: String, lines: List<Lyric
         val kept = StagePopWriter.kept(song, sung)
         val first = plan(kept ?: PopRules.plain(song, sung))
         value = StageFacts(song, first, story)
-        if (kept == null) StagePopWriter.write(song, sung)?.let { value = StageFacts(song, PopRules.swap(first, plan(it), at()), story) }
+        if (allowAi && kept == null) StagePopWriter.write(song, sung)?.let { value = StageFacts(song, PopRules.swap(first, plan(it), at()), story) }
     }
     return facts
 }

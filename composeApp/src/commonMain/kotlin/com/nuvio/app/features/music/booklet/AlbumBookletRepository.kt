@@ -56,9 +56,9 @@ internal object AlbumBookletRepository {
      */
     fun peek(request: BookletRequest): AlbumBooklet? = peekKept(request).withBlurb(request).withPins(Pins.forAlbum(request))
 
-    /** The booklet for [request] (see [bookletForKept]) with the person's pins laid over it; pinned text stands even with no page. */
-    suspend fun bookletFor(request: BookletRequest): AlbumBooklet? =
-        FactsPriority.foreground { bookletForKept(request) }.withBlurb(request).withPins(Pins.forAlbum(request))
+    /** The booklet for [request] with pins. Stage passes allowAi=false: cached model notes or Wikipedia, no new AI. */
+    suspend fun bookletFor(request: BookletRequest, allowAi: Boolean = true): AlbumBooklet? =
+        FactsPriority.foreground { bookletForKept(request, allowAi) }.withBlurb(request).withPins(Pins.forAlbum(request))
 
     /**
      * Whether the AI's notes for [request] are kept ([FactState.Have]), failed a moment ago ([FactState.Missed]) or have not
@@ -93,10 +93,12 @@ internal object AlbumBookletRepository {
     }
 
     /** The booklet for [request], null when Wikipedia has no page for the album. Waits for a lookup already under way. */
-    private suspend fun bookletForKept(request: BookletRequest): AlbumBooklet? {
+    private suspend fun bookletForKept(request: BookletRequest, allowAi: Boolean): AlbumBooklet? {
         val at = now()
-        val settings = aiSettingsOrNull()
-        val aiEntry = settings
+        val configured = aiSettingsOrNull()
+        val settings = configured.takeIf { allowAi }
+        // A cached AI booklet costs nothing; a missing one must not trigger an automatic Stage request.
+        val aiEntry = configured
             ?.let { read(aiCacheKey(request, it.effectiveModel)) }
             ?.takeIf { it.isFresh(at, BOOKLET_AI_TTL_MS, BOOKLET_AI_MISS_TTL_MS) }
         aiEntry?.booklet?.let { return it }
@@ -108,7 +110,7 @@ internal object AlbumBookletRepository {
             inFlight.getOrPut(key) {
                 workScope.async {
                     try {
-                        generate(request)
+                        generate(request, allowAi)
                     } finally {
                         inFlightLock.withLock { inFlight.remove(key) }
                     }
@@ -118,10 +120,10 @@ internal object AlbumBookletRepository {
         return job.await()
     }
 
-    private suspend fun generate(request: BookletRequest): AlbumBooklet? {
+    private suspend fun generate(request: BookletRequest, allowAi: Boolean): AlbumBooklet? {
         val at = now()
         val wikiKey = wikiCacheKey(request)
-        val settings = aiSettingsOrNull()
+        val settings = aiSettingsOrNull().takeIf { allowAi }
         val aiKey = settings?.let { aiCacheKey(request, it.effectiveModel) }
 
         // A recent "no page" is believed, for the AI path too: with no text there is nothing to write from.

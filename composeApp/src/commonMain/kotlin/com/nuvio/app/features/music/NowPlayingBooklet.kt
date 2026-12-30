@@ -66,7 +66,7 @@ internal fun bookletRequestFor(album: MusicAlbum, artist: LibraryArtist? = null)
 
 /** The booklet for the album playing: from the cache at once, else looked up (once per album) in the background. */
 @Composable
-internal fun rememberBookletUi(album: MusicAlbum?, artist: LibraryArtist? = null): BookletUi {
+internal fun rememberBookletUi(album: MusicAlbum?, artist: LibraryArtist? = null, allowAi: Boolean = true): BookletUi {
     // Settings > Music > Album notes and facts: off, there are no notes to show or look up.
     val notesOn = com.nuvio.app.features.music.library.MusicLibraryRepository.state.collectAsState().value.settings.albumNotes
     val request = remember(notesOn, album?.browseId, album?.tracks?.size, artist?.id, artist?.releases?.size, artist?.beginYear, artist?.channelMismatch) {
@@ -78,13 +78,13 @@ internal fun rememberBookletUi(album: MusicAlbum?, artist: LibraryArtist? = null
     val pinVersion = com.nuvio.app.features.music.booklet.Pins.version.collectAsState().value
     // What is kept shows at once (no frame of "loading" between a pin being saved and the notes being read again).
     val kept = remember(request, aiReady, pinVersion) { request?.let { r -> AlbumBookletRepository.peek(r)?.let { BookletUi.Ready(it, r) } } }
-    val ui by produceState<BookletUi>(kept ?: BookletUi.Loading, request, aiReady, pinVersion) {
+    val ui by produceState<BookletUi>(kept ?: BookletUi.Loading, request, aiReady, pinVersion, allowAi) {
         if (request == null) {
             value = BookletUi.None
             return@produceState
         }
         value = AlbumBookletRepository.peek(request)?.let { BookletUi.Ready(it, request) } ?: BookletUi.Loading
-        val found = AlbumBookletRepository.bookletFor(request)
+        val found = AlbumBookletRepository.bookletFor(request, allowAi = allowAi)
         value = if (found != null) BookletUi.Ready(found, request) else BookletUi.None
     }
     return if (request == null) BookletUi.None else ui

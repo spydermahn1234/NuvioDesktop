@@ -236,6 +236,8 @@ internal fun FanartStage(
     modifier: Modifier = Modifier,
 ) {
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
+    val artistRef = state.track?.artists?.firstOrNull() ?: state.album?.artists?.firstOrNull()
+    val artistKey = StageWork.artistKey(artistRef?.browseId, artistRef?.name)
     val views = FanartMusicRules.views(realVideo)
     val view = FanartStageMemory.view.takeIf { it in views } ?: FanartMusicRules.View.Words
     var page by remember { mutableStateOf(StagePage.Stage) }
@@ -404,14 +406,14 @@ internal fun FanartStage(
         }
     }
 
-    val position = rememberSmoothPositionMs(state.positionMs, state.isPlaying)
+    val position = key(state.loadId) { rememberSmoothPositionMs(state.positionMs, state.isPlaying) }
     // fork:lyric-show - the words as a show, where they have times.
     val showLines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines?.takeIf { settings.lyricShow && settings.lyricsOn && it.isNotEmpty() }
         ?.let { l -> remember(l) { l.takeIf(FanartShowRules::canShow) } }
     // fork:album-film - near its end a song of an album opens the next: that one's picture is already there, under the black page.
     val showScenes = showLines?.let { l -> stageSongTitle(state.track?.title.orEmpty()).let { t -> remember(t, l, state.durationMs) { FanartShowRules.scenes(t, l, state.durationMs) } } }
-    val endsAt = remember(showScenes, film, state.durationMs) { if (reduced) null else showScenes?.let { FilmRules.ending(it, state.durationMs, film) } }
-    val opening by remember(endsAt, film) { derivedStateOf { endsAt != null && film?.follows == true && position.value >= endsAt + 300L } }
+    val endsAt = remember(showScenes, film, state.durationMs, reduced) { if (reduced) null else showScenes?.let { FilmRules.ending(it, state.durationMs, film) } }
+    val opening by remember(endsAt, film, position) { derivedStateOf { endsAt != null && film?.follows == true && position.value >= endsAt + 300L } }
 
     // ---- The picture. ----
     val song = if (opening && view == FanartMusicRules.View.Words) player.upNext(1).firstOrNull()?.videoId ?: state.track?.videoId else state.track?.videoId
@@ -427,10 +429,12 @@ internal fun FanartStage(
     val showing = showLines != null && view == FanartMusicRules.View.Words
     // fork:shot-list - in the show the Director says which picture is there when; it changes between two lines, not by the clock.
     val looked by StagePictures.facts.collectAsStateWithLifecycle()
-    val looks by produceState(emptyMap<String, PictureFacts>(), arts, looked) { value = withContext(Dispatchers.Default) { StagePictures.known(arts) } }
+    val looks by key(artistKey) {
+        produceState(emptyMap<String, PictureFacts>(), arts, looked) { value = withContext(Dispatchers.Default) { StagePictures.known(arts) } }
+    }
     val directions = showLines?.let { l -> rememberDirections(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), remember(l) { l.map { it.text }.filter { it.isNotBlank() } }).value }
     val planned = remember(state.track?.videoId) { arrayOfNulls<ShotList>(1) }
-    val shots = remember(showScenes, shape, arts, looks, directions, now == null) {
+    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null) {
         val s = showScenes
         if (s == null || now == null) null else {
             val at = Snapshot.withoutReadObservation { position.value }
@@ -444,7 +448,7 @@ internal fun FanartStage(
     LaunchedEffect(shots) { if (shots != null && looks.isNotEmpty()) stageLog.i { "${state.track?.title}: pictures ${shots.describe(arts, looks)}" } }
     val directing = shots != null && showing && !opening
     val cued = remember(state.track?.videoId) { arrayOfNulls<Shot>(1) }
-    LaunchedEffect(shots, directing, page, song) {
+    LaunchedEffect(shots, directing, page, song, position) {
         if (shots == null || !directing || page != StagePage.Stage) return@LaunchedEffect
         snapshotFlow { shots.at(position.value) }.collectLatest { shot ->
             // A picture that was chosen by hand stays until the next change.
@@ -455,8 +459,8 @@ internal fun FanartStage(
         }
     }
     // It waits while the menu is open: "Not this picture" is about the one you see.
-    LaunchedEffect(now, arts.size > 1, page, directing) {
-        if (arts.size < 2 || page != StagePage.Stage || directing) return@LaunchedEffect
+    LaunchedEffect(now, arts, page, directing, state.isPlaying) {
+        if (arts.size < 2 || page != StagePage.Stage || directing || !state.isPlaying) return@LaunchedEffect
         delay(FanartMotion.GALLERY_STEP_MS)
         snapshotFlow { FanartStageMemory.pink }.first { !it }
         nextPicture()
@@ -473,15 +477,15 @@ internal fun FanartStage(
     val picture = now?.let { FanartPicture(it, scale = frame.scale, x = frame.x, y = frame.y) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
     SideEffect { FanartStageMemory.art = picture?.takeIf { !it.blurred }?.url }
     val readable = rememberTonightBright(picture, StageAreas)
-    val cutout = rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url, planned = directing, frame = frame)
+    val cutout = key(artistKey) { rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url, planned = directing, frame = frame) }
     // fork:stage-place - the same picture with its depth: the show's camera goes into it.
-    val place = rememberStagePlace(picture?.takeIf { showing && !it.blurred && !reduced }?.url, frame)
+    val place = key(artistKey) { rememberStagePlace(picture?.takeIf { showing && !it.blurred && !reduced }?.url, frame) }
     // The next picture of the gallery, while this one is looked at.
     val context = LocalPlatformContext.current
-    val nextShot by remember(shots) { derivedStateOf { shots?.after(position.value)?.url } }
+    val nextShot by remember(shots, position) { derivedStateOf { shots?.after(position.value)?.url } }
     val coming = (if (directing) nextShot else StageArts.after(arts, now))?.takeIf { it != now }
-    LaunchedEffect(coming, showing) {
-        if (!showing || coming == null) return@LaunchedEffect
+    LaunchedEffect(coming, showing, state.isPlaying, page, reduced) {
+        if (!showing || coming == null || !StageWork.prepare(state.isPlaying, page != StagePage.Stage, settings.lyricShow, settings.lyricsOn)) return@LaunchedEffect
         delay(3_000)
         StageCutouts.of(context, coming)
         if (!reduced) StagePlaces.of(context, coming)
@@ -547,7 +551,7 @@ internal fun FanartStage(
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
                 // In the show somebody of this picture stands among the words, drawn apart from it: there it only fades.
-                FanartArt(picture, Modifier.fillMaxSize(), cuts = cuts.takeIf { !showing })
+                key(artistKey) { FanartArt(picture, Modifier.fillMaxSize(), cuts = cuts.takeIf { !showing }) }
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - bright) * (1f - if (page == StagePage.Stage && showing) FanartStageMemory.light?.invoke() ?: 0f else 0f) }.background(FanartInk.Dark))
                 FanartCutLines(cuts)
 
@@ -556,8 +560,8 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) })
-                    else StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo)
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }) }
+                    else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
                     StageDisc(state, player, view == FanartMusicRules.View.Record, reduced, unit)
@@ -587,15 +591,15 @@ internal fun FanartStage(
                 if (view == FanartMusicRules.View.Video && realVideo) Box(Modifier.fillMaxSize().alpha(stageAlpha)) {
                     // fork:inside-the-video - the player's own picture until the Stage can draw it, and whenever it cannot.
                     val words = remember(timed) { timed?.takeIf { it.isNotEmpty() && FanartShowRules.canShow(it) } }
-                    val drawn = rememberStageFilm(state.source, settings.lyricShow && settings.songParts && settings.lyricsOn && words != null, position)
-                    if (drawn != null && words != null) FanartVideoShow(drawn, stageSongTitle(state.track?.title.orEmpty()), words, state.durationMs, position, map?.map, parts, shape, reduced, wordSigns = settings.wordSigns)
-                    else StageVideo(lyrics, position)
+                    val drawn = key(state.loadId) { rememberStageFilm(state.source, stageOn && settings.lyricShow && settings.songParts && settings.lyricsOn && words != null, position) }
+                    if (drawn != null && words != null) key(state.loadId) { FanartVideoShow(drawn, stageSongTitle(state.track?.title.orEmpty()), words, state.durationMs, position, map?.map, parts, shape, reduced, wordSigns = settings.wordSigns) }
+                    else key(state.loadId) { StageVideo(lyrics, position) }
                 }
 
                 // ---- The title, the views and the time: the same place on every view. ----
                 // While the title itself is what fills the page, only the artist stands over it.
                 val scenes = showScenes
-                val large by remember(scenes, lyrics.shown, settings.lyricsOn, settings.lyricStyle) {
+                val large by remember(scenes, lyrics.shown, settings.lyricsOn, settings.lyricStyle, position) {
                     derivedStateOf {
                         if (scenes != null) scenes.getOrNull(FanartShowRules.sceneAt(scenes, position.value))?.kind == FanartShowRules.Kind.Title
                         else !wordsShown(lyrics, settings)
@@ -615,7 +619,7 @@ internal fun FanartStage(
                         }
                     }
                     Box(Modifier.offset(60.dp, 930.dp).size(1800.dp, 110.dp).alpha(chrome)) {
-                        val second by remember { derivedStateOf { position.value / 1_000L } }
+                        val second by remember(position) { derivedStateOf { position.value / 1_000L } }
                         val left = state.notice?.takeIf { it.isNotBlank() } ?: when {
                             record?.awaitingFlip == true -> "Press OK to turn it over"
                             state.isLoading -> "Loading"
@@ -641,9 +645,11 @@ internal fun FanartStage(
 
                 // fork:pop-ups - over all of it, and under the menu.
                 if (settings.popUps && facts.pops.isNotEmpty() && stageAlpha > 0f) Box(Modifier.fillMaxSize().alpha(stageAlpha)) {
-                    FanartPops(facts.pops, position, state.isPlaying && stageOn, if (settings.popSound) state.volume / 100f else 0f,
-                        // The player's own picture is over everything drawn here: beside it they stay at the edge.
-                        { if (MusicPlayback.inlineVideoFrame.value != null) 0f else chrome.value }, reduced, height)
+                    key(state.loadId) {
+                        FanartPops(facts.pops, position, state.isPlaying && stageOn, if (settings.popSound) state.volume / 100f else 0f,
+                            // The player's own picture is over everything drawn here: beside it they stay at the edge.
+                            { if (MusicPlayback.inlineVideoFrame.value != null) 0f else chrome.value }, reduced, height)
+                    }
                 }
 
                 // ---- The menu and the queue, over the art. ----
@@ -889,17 +895,21 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val posterResolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
     val posterFont = com.nuvio.app.features.home.fanart.LocalFanartFont.current
     // All there are, the ones left out too: the menu can bring those back.
-    val allArts by produceState(emptyList<String>(), artist?.id, artist?.art, ref?.name, ref?.browseId, leftOut) {
-        val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
-        val name = ref?.name?.takeIf { it.isNotBlank() }
-        value = StageArts.known(name) ?: known
-        if (name == null || StageArts.whole(name)) return@produceState
-        // What comes later goes behind what is there, so that the picture on the screen stays.
-        if (value.isEmpty()) ArtistFanartRepository.lookup(name)?.let { value = it.wide }
-        for (wait in ArtistFanartRepository.TRIES_MS) {
-            delay(wait)
-            StageArts.load(name, ref.browseId, known)?.let { value = (value + it).distinct() }
-            if (StageArts.whole(name)) break
+    val artistKey = StageWork.artistKey(ref?.browseId, ref?.name)
+    val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
+    val name = ref?.name?.takeIf { it.isNotBlank() }
+    // produceState retains its previous value on key changes. A new artist gets a new state immediately.
+    val allArts by key(artistKey) {
+        produceState(StageArts.known(name, ref?.browseId) ?: known, artist?.id, artist?.art, ref?.name, ref?.browseId, leftOut) {
+            value = StageArts.known(name, ref?.browseId) ?: known
+            if (name == null || StageArts.whole(name, ref?.browseId)) return@produceState
+            // What comes later goes behind what is there, so that the picture on the screen stays.
+            if (value.isEmpty()) ArtistFanartRepository.lookup(name)?.let { value = it.wide }
+            for (wait in ArtistFanartRepository.TRIES_MS) {
+                delay(wait)
+                StageArts.load(name, ref?.browseId, known)?.let { value = (value + it).distinct() }
+                if (StageArts.whole(name, ref?.browseId)) break
+            }
         }
     }
     // fork:prove-it - after three seconds, so that a picture on its way out does not count.
@@ -909,16 +919,18 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     }
     val arts = remember(allArts, leftOut) { allArts - leftOut }
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
-    val lyrics = rememberStageLyrics(state, realVideo)
-    val booklet = (rememberBookletUi(album, artist) as? BookletUi.Ready)?.booklet
+    val lyrics = key(track?.videoId) { rememberStageLyrics(state, realVideo) }
+    val booklet = (key(album?.browseId) { rememberBookletUi(album, artist, allowAi = false) } as? BookletUi.Ready)?.booklet
     val note = remember(booklet, state.trackIndex) {
         val own = booklet?.trackNotes?.get(state.trackIndex + 1)?.takeIf { it.isNotBlank() }
         (own ?: booklet?.intro)?.let { cutAtSentence(it.replace('\n', ' '), 230) }
     } ?: listOfNotNull(state.albumTitle?.let { "From $it" }, album?.year).joinToString(", ")
     val map = TrackMapLive.state.collectAsStateWithLifecycle().value?.takeIf { it.loadId == state.loadId }
     val live = SongPartsLive.state.collectAsStateWithLifecycle().value?.takeIf { it.loadId == state.loadId && settings.songParts }
-    val memory by produceState(SongMemory.NEW, state.loadId) {
-        value = withContext(Dispatchers.Default) { track?.let { StageMemory.of(it.title, ref?.name) } ?: SongMemory.NEW }
+    val memory by key(state.loadId) {
+        produceState(SongMemory.NEW) {
+            value = withContext(Dispatchers.Default) { track?.let { StageMemory.of(it.title, ref?.name) } ?: SongMemory.NEW }
+        }
     }
     val film = remember(state.loadId, state.trackIndex, state.shuffled, state.repeat, state.mode, state.record != null, state.hasNext) {
         album?.takeIf {
@@ -928,7 +940,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     }
     // fork:pop-ups
     val timedLines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
-    val facts = rememberStageFacts(stageSongTitle(track?.title.orEmpty()), ref?.name.orEmpty(), timedLines, state.durationMs, settings.popUps, settings.geniusApiKey) { player.state.value.positionMs }
+    val facts = key(track?.videoId) { rememberStageFacts(stageSongTitle(track?.title.orEmpty()), ref?.name.orEmpty(), timedLines, state.durationMs, settings.popUps, settings.geniusApiKey, allowAi = false) { player.state.value.positionMs } }
     val refusedKey by GeniusNotes.refusedKey.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val heardNow by SongPartsLive.heard.collectAsStateWithLifecycle()

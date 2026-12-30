@@ -278,11 +278,12 @@ private object FilmFiles {
 
 internal class DesktopStageFilm(private val source: TrailerPlaybackSource, private val ffmpeg: File, private val people: () -> PeopleModel = PeopleModel::onCard) : StageFilm {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val frames = ArrayDeque<DesktopFilmFrame>()
+    private val frames = StageFrameBuffer<DesktopFilmFrame>({ it.atMs }, { it.close() })
     @Volatile private var wanted = 0L
     @Volatile private var asked = false
     @Volatile override var failed = false
         private set
+    @Volatile private var closed = false
     private var process: Process? = null
     private val w = if (source.heightPx >= 780) SHARP_W else FILM_W
     private val h = if (source.heightPx >= 780) SHARP_H else FILM_H
@@ -297,44 +298,33 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                 log.w(error) { "The Stage cannot draw this video" }
                 failed = true
             }
-        }.invokeOnCompletion { stop(); clear() }
+        }.invokeOnCompletion { stop(); frames.close() }
     }
 
     override fun at(ms: Long): FilmFrame? {
         wanted = ms
         asked = true
-        return synchronized(frames) {
-            frames.lastOrNull { it.atMs <= ms + 17L }?.takeIf { ms - it.atMs < 400L }?.also { now ->
-                // There is a new picture: the one that stood since the jump is not needed any more.
-                if (left !== now) { left?.close(); left = null }
-                shown = now
-            }
-        }
+        return frames.at(ms)
     }
 
-    override fun covers(fromMs: Long, toMs: Long): FloatArray? = synchronized(frames) {
-        val some = frames.filter { it.atMs in fromMs..toMs }.takeIf { it.size >= 3 } ?: return null
+    override fun availableAt(ms: Long): Boolean {
+        wanted = ms
+        asked = true
+        return frames.availableAt(ms)
+    }
+
+    override fun covers(fromMs: Long, toMs: Long): FloatArray? = frames.read { queued ->
+        val some = queued.filter { it.atMs in fromMs..toMs }.takeIf { it.size >= 3 } ?: return@read null
         FloatArray(StageFilm.COLS * StageFilm.ROWS) { i -> some.sumOf { it.cover[i].toDouble() }.toFloat() / some.size }
     }
 
-    override fun close() { stop(); scope.cancel() }
+    override fun close() {
+        synchronized(this) { closed = true; stop() }
+        scope.cancel()
+        frames.close()
+    }
 
     @Synchronized private fun stop() { process?.destroyForcibly(); process = null }
-
-    /** The picture on the page, and the one that stands there after a jump until the next has come. */
-    private var shown: DesktopFilmFrame? = null
-    private var left: DesktopFilmFrame? = null
-
-    /**
-     * fork:film-memory - every picture is let go here: a second and a half of them are 400 MB, which Java does not see, so left to it
-     * they stayed for minutes. Only the one on the page is kept, until [at] has another.
-     */
-    private fun clear() = synchronized(frames) {
-        if (left !== shown) left?.close()
-        left = shown
-        frames.forEach { if (it !== shown) it.close() }
-        frames.clear()
-    }
 
     private suspend fun read() {
         val listed = "/manifest/" in source.videoUrl || ".m3u8" in source.videoUrl
@@ -369,7 +359,7 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                     } catch (end: EOFException) {
                         if (n == 0 && start == 0L) error("ffmpeg gave no picture")
                         // The video is over; a jump back opens it again.
-                        while (scope.isActive && wanted >= start - 300L) { drop(); delay(100) }
+                        while (scope.isActive && !StageFrameBuffer.restartAtEnd(wanted, lastAt)) { drop(); delay(100) }
                         break
                     }
                     n++
@@ -385,7 +375,7 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                         check(rgba, who)
                     }
                     val frame = DesktopFilmFrame(lastAt, rgba, who, LOOK_W, LOOK_H, w, h)
-                    synchronized(frames) { frames.addLast(frame) }
+                    if (!frames.add(frame)) break
                     drop()
                     if (!looks) continue
                     spent += System.nanoTime() - since
@@ -400,7 +390,7 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
                     }
                 }
                 stop()
-                clear()
+                frames.seek()
             }
         }
     }
@@ -414,9 +404,7 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
         GraphicsCard.worked()
     }
 
-    private fun drop() = synchronized(frames) {
-        while (frames.size > 1 && frames[1].atMs < wanted - BEHIND_MS) frames.removeFirst().close()
-    }
+    private fun drop() = frames.dropBefore(wanted - BEHIND_MS)
 
     /** The video's own pictures a second: 24 shown as 30 stumble. One of 50 or 60 is shown with half of them. */
     private fun rateOf(file: File): Double? = runCatching {
@@ -434,7 +422,14 @@ internal class DesktopStageFilm(private val source: TrailerPlaybackSource, priva
             addAll(listOf("-vf", "fps=${"%.3f".format(Locale.ROOT, rate)},scale=$w:$h:force_original_aspect_ratio=decrease:flags=lanczos,pad=$w:$h:(ow-iw)/2:(oh-ih)/2", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"))
         }
         val started = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-        synchronized(this) { process = started }
+        synchronized(this) {
+            // close() may have run while ProcessBuilder.start() was in progress.
+            if (closed || !scope.isActive) {
+                started.destroyForcibly()
+                throw kotlinx.coroutines.CancellationException("Stage film closed")
+            }
+            process = started
+        }
         return DataInputStream(started.inputStream.buffered(1 shl 20))
     }
 

@@ -59,6 +59,9 @@ internal interface StageFilm {
     /** The frame that is on at [ms]; null while it is not there yet. Says where the video is, too: call it for every frame drawn. */
     fun at(ms: Long): FilmFrame?
 
+    /** Readiness polling must not take ownership of the frame being drawn. */
+    fun availableAt(ms: Long): Boolean = at(ms) != null
+
     /** Where the people are between two moments, as far as that is read: [COLS] x [ROWS], 0..1. */
     fun covers(fromMs: Long, toMs: Long): FloatArray?
 
@@ -93,12 +96,12 @@ internal fun rememberStageFilm(source: TrailerPlaybackSource?, on: Boolean, posi
         while (true) {
             if (now.failed) { ready = false; return@LaunchedEffect }
             // After a jump the last frame stays for a moment; a video that has lost its way gives the player's own picture back.
-            missing = if (now.at(position.value) != null) 0 else missing + 1
+            missing = if (now.availableAt(position.value)) 0 else missing + 1
             ready = if (missing == 0) true else ready && missing < 25
             delay(100)
         }
     }
-    return film.takeIf { ready }
+    return film.takeIf { on && ready }
 }
 
 private const val DARK = 0.68f

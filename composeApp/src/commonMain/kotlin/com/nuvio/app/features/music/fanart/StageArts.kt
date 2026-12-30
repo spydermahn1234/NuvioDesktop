@@ -13,16 +13,16 @@ internal object StageArts {
     private val kept = LinkedHashMap<String, List<String>>()
     private val complete = HashSet<String>()
 
-    private fun key(name: String?) = name?.trim()?.lowercase().orEmpty()
+    private fun key(name: String?, browseId: String?) = StageWork.artistKey(browseId, name)
 
     /** All that has been found of [name], so that the Stage does not begin with the few that came first. */
-    fun known(name: String?): List<String>? = synchronized(kept) { kept[key(name)] }
+    fun known(name: String?, browseId: String? = null): List<String>? = synchronized(kept) { kept[key(name, browseId)] }
 
     /** fork:promo-pictures - whether that is all: with a source that did not answer it is not, and is asked for again. */
-    fun whole(name: String?): Boolean = synchronized(kept) { key(name) in complete }
+    fun whole(name: String?, browseId: String? = null): Boolean = synchronized(kept) { key(name, browseId) in complete }
 
-    fun keep(name: String, arts: List<String>, whole: Boolean = true) = synchronized(kept) {
-        val k = key(name)
+    fun keep(name: String, arts: List<String>, whole: Boolean = true, browseId: String? = null) = synchronized(kept) {
+        val k = key(name, browseId)
         kept.remove(k)
         kept[k] = arts
         if (whole) complete += k else complete -= k
@@ -31,13 +31,13 @@ internal object StageArts {
 
     /** All pictures of [name], those the library has ([own]) first. Null when there is none and TheAudioDB did not answer. */
     suspend fun load(name: String, browseId: String?, own: List<String>): List<String>? {
-        val before = known(name)
-        if (before != null && whole(name)) return before
+        val before = known(name, browseId)
+        if (before != null && whole(name, browseId)) return before
         val wide = ArtistFanartRepository.lookup(name)
         val more = ArtistFanartRepository.more(name, browseId)
         val all = (before.orEmpty() + own + wide?.wide.orEmpty() + more).distinct()
         if (all.isEmpty() && wide == null) return null
-        keep(name, all, whole = wide != null && ArtistFanartRepository.whole(name))
+        keep(name, all, whole = wide != null && ArtistFanartRepository.whole(name), browseId = browseId)
         return all
     }
 }

@@ -3,7 +3,7 @@ package com.nuvio.app.features.music.fanart
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.discover.DiscoverAiClient
@@ -17,9 +17,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /*
- * fork:word-acts - words that do what they say (Nick, Dec 27 2026). The person's own AI reads the words of a song once and
- * says which few lines are about falling, burning, whispering and so on; the answer is kept. With no AI, or until it has
- * answered, only the plainest words count. FanartDirector decides how many of them there may be.
+ * fork:word-acts - words that do what they say (Nick, Dec 27 2026). Stage reuses directions already kept for a song;
+ * when none are kept, local word rules provide the movements. FanartDirector decides how many of them there may be.
+ * Opening or rehearsing Stage does not make a new model request.
  */
 /** What the words of a song say about its show: [acts], line (from 0) to movement, the lines of a [second] voice, and the [signs] for a word of a line. */
 internal data class SongDirections(val acts: Map<Int, Act> = emptyMap(), val second: Set<Int> = emptySet(), val signs: Map<Int, Pair<String, Sign>> = emptyMap(), /** fork:song-idea */ val idea: SongIdea? = null)
@@ -184,10 +184,7 @@ internal object StageWordActs {
     }
 }
 
-/** What the words of a song say about its show: the plain words at once, the AI's answer when it comes. */
+/** A cached answer or local word rules: opening Stage never makes an AI request. */
 @Composable
 internal fun rememberDirections(title: String, artist: String, sung: List<String>): State<SongDirections> =
-    produceState(remember(title, artist, sung) { StageWordActs.peek(title, artist, sung) }, title, artist, sung) {
-        value = StageWordActs.peek(title, artist, sung)
-        value = StageWordActs.load(title, artist, sung)
-    }
+    remember(title, artist, sung) { mutableStateOf(StageWordActs.peek(title, artist, sung)) }

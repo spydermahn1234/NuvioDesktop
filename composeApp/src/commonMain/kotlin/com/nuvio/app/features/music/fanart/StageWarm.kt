@@ -35,7 +35,7 @@ internal fun nextArtistsSong(playing: MusicTrack, upcoming: List<MusicTrack>): M
 
 /**
  * fork:lyric-show, fork:song-rehearsal - while music plays, what the Stage needs is made before it asks: who is in the pictures of the artist who
- * plays, and then the whole next song: its words, what the AI says of them, what is in its pictures, and the first two of them cut out and
+ * plays, and then the whole next song: its words, their cached or local directions, what is in its pictures, and the first two of them cut out and
  * with their depth. So the next song begins with its plan made, and does not change while it plays. Behind the bar, so it is done when the Stage opens.
  */
 @Composable
@@ -43,11 +43,12 @@ internal fun StageWarm(player: MusicPlayer) {
     val state by player.state.collectAsStateWithLifecycle()
     val library by MusicLibraryRepository.state.collectAsStateWithLifecycle()
     val open by MusicPlayback.nowPlayingOpen.collectAsStateWithLifecycle()
+    val menu by MusicPlayback.stageMenuOpen.collectAsStateWithLifecycle()
     val settings = library.settings
     val context = LocalPlatformContext.current
     val track = state.track ?: return
-    LaunchedEffect(track.videoId, state.shuffled, settings.lyricShow, settings.lyricsOn, settings.leftOutPictures, open) {
-        if (!settings.lyricShow || !settings.lyricsOn) return@LaunchedEffect
+    LaunchedEffect(track.videoId, state.shuffled, settings.lyricShow, settings.lyricsOn, settings.leftOutPictures, open, menu, state.isPlaying) {
+        if (!StageWork.prepare(state.isPlaying, menu, settings.lyricShow, settings.lyricsOn)) return@LaunchedEffect
         suspend fun pictures(song: MusicTrack): List<String> {
             val artist = song.artists.firstOrNull()?.takeIf { it.name.isNotBlank() } ?: return emptyList()
             val known = playingArtist(song, null, MusicLibraryRepository.state.value)
@@ -67,18 +68,18 @@ internal fun StageWarm(player: MusicPlayer) {
         delay(NEXT_AFTER_MS)
         val coming = player.upNext(AHEAD)
         val next = coming.firstOrNull()
-        if (next != null) rehearse(context, next, state.album?.takeIf { a -> a.tracks.any { it.videoId == next.videoId } }, pictures(next), most, ask = open)
+        if (next != null) rehearse(context, next, state.album?.takeIf { a -> a.tracks.any { it.videoId == next.videoId } }, pictures(next), most)
         val other = nextArtistsSong(track, coming)?.takeIf { it.videoId != next?.videoId } ?: return@LaunchedEffect
         StageArts.first(pictures(other), other.videoId)?.let { StageCutouts.of(context, it) }
     }
 }
 
-/** [ask]: the AI may be asked, once for each song: only while the Stage is open, so that music in the background costs nothing. */
-private suspend fun rehearse(context: PlatformContext, song: MusicTrack, album: MusicAlbum?, arts: List<String>, most: Int, ask: Boolean) {
+/** Rehearsal uses cached or local directions only, never a provider request. */
+private suspend fun rehearse(context: PlatformContext, song: MusicTrack, album: MusicAlbum?, arts: List<String>, most: Int) {
     val lines = ((LyricsRepository.lookup(song, album) as? LyricsLookup.Found)?.lyrics as? Lyrics.Synced)?.lines?.takeIf(FanartShowRules::canShow)
     val title = stageSongTitle(song.title)
     val sung = lines.orEmpty().map { it.text }.filter { it.isNotBlank() }
-    val directions = song.artists.firstOrNull()?.name.orEmpty().let { if (ask && lines != null) StageWordActs.load(title, it, sung) else StageWordActs.peek(title, it, sung) }
+    val directions = StageWordActs.peek(title, song.artists.firstOrNull()?.name.orEmpty(), sung)
     val first = StageArts.first(arts, song.videoId) ?: return
     StagePictures.study(context, listOf(first) + (arts - first), most)
     val shots = lines?.let { l ->

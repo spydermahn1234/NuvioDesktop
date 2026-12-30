@@ -185,12 +185,17 @@ internal object FanartDirector {
         var fast = -3
         for (i in lines) if (free(i) && i - fast >= 3 && scenes[i].words.size >= 4 && RapRules.speed(scenes[i]) >= RapRules.FAST) { acts[i] = Act.Rapid; fast = i }
 
-        // The last chorus: one thing after another. In the ones before it a single line fills whoever stands there.
+        // The last chorus earns its spectacle; densely sung lines need room to be read.
         val end = lines.filter { chorus(it).last }
         var n = 0
+        var lastHighlight: Long? = null
         for (i in end.filter(::free)) {
+            val s = scenes[i]
+            val from = s.words.first().fromMs
+            if (!StageWork.highlight(from, s.words.last().toMs, lastHighlight)) continue
             while (!allows(StageExtras.FINALE[n % StageExtras.FINALE.size], i)) n++
             acts[i] = StageExtras.FINALE[n++ % StageExtras.FINALE.size]
+            lastHighlight = from
         }
         for ((_, own) in lines.filter { chorus(it).let { c -> c.of >= 2 && !c.last } }.groupBy { chorus(it).number }) own.drop(1).firstOrNull { free(it) && allows(Act.Fill, it) }?.let { acts[it] = Act.Fill }
 

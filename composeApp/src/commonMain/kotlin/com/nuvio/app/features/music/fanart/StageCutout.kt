@@ -7,13 +7,11 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * fork:lyric-show - whoever is in a picture of [width] x [height]. [image]: them alone, cut out of it, clear where nobody is;
@@ -61,8 +59,10 @@ internal object StageCutouts {
         val ready = cutoutModelReady()
         try {
             cutOut(image, url) to ready
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
-            null to true
+            null to false
         }
     }
 
@@ -70,15 +70,23 @@ internal object StageCutouts {
      * fork:shot-list - what is in the picture at [url], and whether that is sure. Whoever is in it is not kept in memory: their shape
      * is on the disk after this, so that [of] is quick. Null: the picture did not come.
      */
-    suspend fun look(context: PlatformContext, url: String): Pair<PictureFacts, Boolean>? = scope.async {
-        runCatching {
-            val image = (SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(W, H).build()) as? SuccessResult)?.image ?: return@async null
+    suspend fun look(context: PlatformContext, url: String): Pair<PictureFacts, Boolean>? = withContext(Dispatchers.Default) {
+        try {
+            val image = (SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(url).size(W, H).build()) as? SuccessResult)?.image ?: return@withContext null
             val ready = cutoutModelReady()
             val cut = cutOut(image, url)
-            val light = lightOf(image, 32, 18, 16f / 9f)?.average()?.toFloat() ?: return@async null
-            PictureFacts(cut?.image != null, cut?.faces.orEmpty(), light, if (cut?.image == null) 0f else cut.cover(FanartShowRules.Box(0f, 0f, 1f, 1f)), image.width, image.height).also { cut?.let(::letGo) } to ready
-        }.getOrNull()
-    }.await()
+            try {
+                val light = lightOf(image, 32, 18, 16f / 9f)?.average()?.toFloat() ?: return@withContext null
+                PictureFacts(cut?.image != null, cut?.faces.orEmpty(), light, if (cut?.image == null) 0f else cut.cover(FanartShowRules.Box(0f, 0f, 1f, 1f)), image.width, image.height) to ready
+            } finally {
+                cut?.let(::letGo)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            null
+        }
+    }
 
     /** The light of the picture at [url] as a page of [aspect] shows it, [cols] x [rows], 0..1; null when it does not come. */
     suspend fun light(context: PlatformContext, url: String, cols: Int, rows: Int, aspect: Float): FloatArray? =
@@ -86,25 +94,4 @@ internal object StageCutouts {
 
     /** Whether it is known who is in the picture at [url]. */
     suspend fun ready(url: String): Boolean = kept.has(url)
-}
-
-/** The [most] last used answers. Each is made once in [scope], whoever asks and however often. */
-internal class WarmStore<T>(private val most: Int, private val scope: CoroutineScope) {
-    private val lock = Mutex()
-    private val kept = LinkedHashMap<String, Deferred<Pair<T?, Boolean>>>()
-
-    /** [make] gives the answer, and whether it is one to keep. */
-    suspend fun of(key: String, make: suspend () -> Pair<T?, Boolean>): T? {
-        val job = lock.withLock {
-            val found = kept.remove(key) ?: scope.async { runCatching { make() }.getOrElse { null to false } }
-            kept[key] = found
-            while (kept.size > most) kept.remove(kept.keys.first())
-            found
-        }
-        val (value, keep) = job.await()
-        if (!keep) lock.withLock { if (kept[key] === job) kept.remove(key) }
-        return value
-    }
-
-    suspend fun has(key: String): Boolean = lock.withLock { kept[key]?.isCompleted == true }
 }

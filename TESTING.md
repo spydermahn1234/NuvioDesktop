@@ -25,6 +25,13 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Music Stage: reliable playback and pacing (Dec 30)
+
+- [ ] (must) Skip quickly between different artists, then seek a video back from its end: no previous artist's words or cut-out appears on the new song, and the video resumes from the sought position
+- [ ] (must) Play videos with lyric effects for 30 minutes, open and close Stage and its menu repeatedly: playback stays smooth, and closing Stage frees the second decoder and its frames
+- [ ] Pause music or open the Stage menu: upcoming-song preparation waits; resume and the show carries on
+- [ ] Play a dense final chorus: the strong effects remain but fast lines have space to read; lyrics, accent and fan-art look stay as before
+
 ## The show: new features and the first setup (Dec 29)
 
 Needs the new Nuvio on the PC (build.cmd). Mockup: the page "Nuvio: the new features show".
