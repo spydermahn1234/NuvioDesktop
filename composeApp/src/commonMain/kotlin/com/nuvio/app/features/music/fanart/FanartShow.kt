@@ -106,7 +106,7 @@ private suspend fun loadPainter(context: coil3.PlatformContext, url: String): an
 private val log = Logger.withTag("StageShow")
 
 /** What does not stand on the page as a poster does: drawn on its own. */
-private val APART = setOf(FanartDirector.Act.Fly, FanartDirector.Act.Duel, FanartDirector.Act.Loved, FanartDirector.Act.Rhyme)
+private val APART = setOf(FanartDirector.Act.Duel, FanartDirector.Act.Loved, FanartDirector.Act.Rhyme)
 
 internal class ShowWord(val word: FanartShowRules.Word, val cell: FanartShowRules.Cell, val layout: TextLayoutResult, val lands: Long = word.fromMs) {
     /** Where each letter ends, in the middle of the gap to the next. */
@@ -501,7 +501,6 @@ internal fun FanartShow(
         val accentPath = pink?.let { pinkPage(it, tall) }
         val reveal = light(now)
         val imageLight = motion.light
-        val flown = (at - 2..at + 4).filter { show.acts.getOrNull(it) == FanartDirector.Act.Fly && scenes[it].inMs - now < FanartDirector.FLY_AHEAD_MS }.mapNotNull { i -> scene(i)?.let { i to it } }
         scale(unit, Offset.Zero) {
             if (seen != null) {
                 val b = (dimmed() * imageLight).coerceIn(0f, 1f).let { it + (1f - it) * reveal }
@@ -537,7 +536,6 @@ internal fun FanartShow(
                 named(onPink, over = false)
                 here.forEach { act(it, now, cutout.words.value, front = false, onPink, kick, map, reduced, tall, parts, solo = solo > 0f, cinemaBeat = motion.beat) }
                 named(onPink, over = true)
-                if (flown.isNotEmpty()) flight(flown, now, 1f, front = false, onPink, tall)
             }
             cut?.image?.let { image ->
                 val c = cut
@@ -587,7 +585,6 @@ internal fun FanartShow(
                         act(h, now, cutout.words.value, front = true, onPink, kick, map, reduced, tall, parts)
                     }
                 }
-                if (flown.isNotEmpty()) flight(flown, now, 1f, front = true, onPink, tall)
                 if (!closed) listOfNotNull(rhymePage(at - 1), rhymePage(at)).distinct().forEach { p ->
                     rhymed(p, now, FanartDirector.smooth((now - p.inMs) / 240f) * (1f - ((now - p.outMs) / FanartShowRules.GO_MS.toFloat()).coerceIn(0f, 1f)) * cutout.words.value, onPink, kick)
                 }

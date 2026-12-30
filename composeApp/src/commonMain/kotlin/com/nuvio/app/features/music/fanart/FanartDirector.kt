@@ -24,7 +24,7 @@ internal object FanartDirector {
         Weight,
         /** The last word is a long note: the page goes black, and the picture is seen through the word. */
         Window,
-        /** A quiet part: the words come from far away and go past you. */
+        /** Retired fly-through; retain the ordinal for saved Stage taste and legacy directions. */
         Fly,
         /** fork:word-acts - the line does what it says. */
         Fall, Rise, Burn, Whisper, Turn, Shake,
@@ -55,7 +55,7 @@ internal object FanartDirector {
 
     /** [portrait]: the scene after the last line, when it is long enough for all the words to write the picture. */
     class Show(val acts: List<Act>, val cuts: List<Cut>, val portrait: Int?) {
-        fun describe(): String = Act.entries.filter { it != Act.Poster }.map { a -> "${a.name.lowercase()} ${acts.count { it == a }}" }.plus("drops ${cuts.size}").joinToString(", ") + if (portrait != null) ", portrait" else ""
+        fun describe(): String = Act.entries.filter { it != Act.Poster && it != Act.Fly }.map { a -> "${a.name.lowercase()} ${acts.count { it == a }}" }.plus("drops ${cuts.size}").joinToString(", ") + if (portrait != null) ", portrait" else ""
     }
 
     private const val WINDOW_LEAST_MS = 1_400L
@@ -63,7 +63,6 @@ internal object FanartDirector {
     private const val WEIGHT_EVERY = 4
     private const val WEIGHT_WORDS = 8
     private const val PORTRAIT_LEAST_MS = 5_000L
-    private const val STILL_FLY_MS = 40_000L
 
     /** Between two lines that do what they say there are at least this many others. */
     private const val WISH_EVERY = 3
@@ -85,14 +84,7 @@ internal object FanartDirector {
         val lines = scenes.indices.filter { scenes[it].kind == Kind.Line && scenes[it].words.isNotEmpty() }
         fun chorusAt(ms: Long) = shape.parts.firstOrNull { ms >= it.startMs && ms < it.endMs }?.takeIf { it.kind == SectionKind.Chorus }
 
-        // A song with hardly any drums has no quiet part of its own: its longest later verse is one.
-        val quiet = if (!shape.still) shape.quiet else listOfNotNull(
-            shape.parts.filter { it.kind == SectionKind.Verse }.drop(1).maxByOrNull { it.endMs - it.startMs }?.let { it.startMs..minOf(it.endMs, it.startMs + STILL_FLY_MS) },
-        )
-        for (r in quiet) {
-            val inside = lines.filter { scenes[it].words.first().fromMs >= r.first - 500L && scenes[it].words.last().toMs <= r.last + 1_500L }
-            if (inside.size >= 2) inside.forEach { acts[it] = Act.Fly }
-        }
+        // Quiet passages keep the readable poster (or another intentional act); no future lyric tunnel.
 
         // fork:big-moment - before the great moment the words are small.
         val calm = extras?.moment?.takeIf { it.calmFrom < it.atMs }
@@ -116,7 +108,7 @@ internal object FanartDirector {
         var wished = -WISH_EVERY
         val same = HashMap<Act, Int>()
         lines.forEachIndexed { n, i ->
-            val wish = wishes[n] ?: return@forEachIndexed
+            val wish = wishes[n]?.takeUnless { it == Act.Fly } ?: return@forEachIndexed
             val liked = (extras?.taste?.score(wish) ?: 0).coerceAtLeast(0)
             if (i - (same[wish] ?: -SAME_WISH_EVERY) < SAME_WISH_EVERY - 2 * liked) return@forEachIndexed
             if (acts[i] != Act.Poster || i - wished < if (liked > 0) 1 else WISH_EVERY) return@forEachIndexed
@@ -247,8 +239,8 @@ internal object FanartDirector {
     }
 
     // Sustained storytelling is not treated as a parade of one-word visual tricks.
-    private val NARRATIVE = setOf(Act.Rhyme, Act.Rapid, Act.Duel, Act.Loved, Act.Whisper, Act.Fly, Act.Stop, Act.Window)
-    private val QUIET_ACTS = setOf(Act.Whisper, Act.Fly, Act.Rhyme, Act.Duel, Act.Rapid)
+    private val NARRATIVE = setOf(Act.Rhyme, Act.Rapid, Act.Duel, Act.Loved, Act.Whisper, Act.Stop, Act.Window)
+    private val QUIET_ACTS = setOf(Act.Whisper, Act.Rhyme, Act.Duel, Act.Rapid)
 
     /** These need somebody who can be cut out of the picture. */
     val PERSON = setOf(Act.Orbit, Act.Mouth, Act.Fill, Act.Inside)
@@ -307,16 +299,6 @@ internal object FanartDirector {
 
     /** Letters with an upright on their left: the way through a word goes into it, and it fills the page. */
     fun wayThrough(text: String): Int? = text.indices.firstOrNull { text[it] in "bhklmnpruBDEFHIKLMNPR" }
-
-    // ---- The fly-through. ----
-
-    const val FLY_AHEAD_MS = 4_200L
-
-    /** How far away a word is, 1 while it is sung; under [NEAREST] it has gone past. */
-    fun depth(w: Word, atMs: Long): Float = if (atMs <= w.fromMs) 1f + (w.fromMs - atMs) / 1_000f * 0.95f else 1f - (atMs - w.fromMs) / 1_000f * 0.8f / ((w.toMs - w.fromMs) / 1_000f).coerceIn(0.35f, 1.6f)
-
-    const val NEAREST = 0.12f
-    fun seen(depth: Float): Float = ((4.4f - depth) / 1.6f).coerceIn(0f, 1f) * ((depth - NEAREST) / 0.3f).coerceIn(0f, 1f)
 
     // ---- The portrait. ----
 

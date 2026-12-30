@@ -138,28 +138,6 @@ internal fun DrawScope.seenThrough(w: ShowWord, state: FanartDirector.Window, ta
     canvas.restore()
 }
 
-/** The words of a quiet part: those that are far away ([front] false) and those that go past you. */
-internal fun DrawScope.flight(scenes: List<Pair<Int, ShowScene>>, now: Long, alpha: Float, front: Boolean, onPink: Boolean, tall: Float) {
-    class Flown(val w: ShowWord, val z: Float, val n: Int)
-    val all = scenes.flatMap { (i, s) -> s.words.mapIndexed { n, w -> Flown(w, FanartDirector.depth(w.word, now), i * 7 + n) } }
-        .filter { it.z > FanartDirector.NEAREST && (it.z <= 1f) == front }.sortedByDescending { it.z }
-    for (f in all) {
-        val seen = FanartDirector.seen(f.z) * alpha
-        if (seen <= 0.004f) continue
-        val wide = f.w.layout.size.width.toFloat()
-        val k = minOf(1.35f, 1_050f / wide) / f.z
-        val side = if (f.n % 2 == 0) -1f else 1f
-        val x = PAGE / 2f + side * (170f + 170f * FanartDirector.chance(f.n)) / f.z
-        val y = tall / 2f - 20f + (FanartDirector.chance(f.n + 900) - 0.5f) * 330f / f.z
-        val ink = if (onPink) FanartInk.Dark else if (f.z <= 1.02f) FanartInk.Accent else FanartInk.Light
-        withTransform({
-            translate(x, y)
-            scale(k, k, Offset.Zero)
-            translate(-wide / 2f, CAP_SET / 2f)
-        }) { drawText(f.w.layout, ink, Offset(0f, -f.w.layout.firstBaseline), seen, shadowOf(front, seen, k)) }
-    }
-}
-
 /**
  * All the words of a song set as small letters over the page, once with the light of the picture at [url] ([shaded]) and once
  * all alike ([flat]), so that a frame draws two pictures and not twelve thousand letters.

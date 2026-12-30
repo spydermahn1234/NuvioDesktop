@@ -38,10 +38,20 @@ class FanartDirectorTest {
     }
 
     @Test
-    fun aQuietPartIsFlownThrough() {
+    fun aQuietPartKeepsTheReadablePoster() {
         val shape = SongShape(verse.parts, quiet = listOf(20_000L..33_000L))
         val show = FanartDirector.plan(song(20), shape) { _, _ -> 0 }
-        assertEquals(listOf(5, 6, 7, 8), show.acts.indices.filter { show.acts[it] == Act.Fly })
+        assertTrue(show.acts.all { it == Act.Poster })
+        assertFalse(show.describe().contains("fly"))
+    }
+
+    @Test
+    fun stillSongsAndLegacyDirectionsCannotRestoreTheFlyThrough() {
+        val shape = SongShape(listOf(SongSection(0, 20_000, SectionKind.Verse), SongSection(20_000, 80_000, SectionKind.Verse)), still = true)
+        val show = FanartDirector.plan(song(20), shape, wishes = mapOf(6 to Act.Fly), extras = StageExtras(taste = StageTaste(mapOf("Fly" to 3)))) { _, _ -> 0 }
+        assertFalse(show.acts.contains(Act.Fly))
+        val legacy = FanartDirector.plan(song(20), shape, wishes = mapOf(6 to Act.Fly)) { _, _ -> 0 }
+        assertTrue(legacy.acts.all { it == Act.Poster })
     }
 
     @Test

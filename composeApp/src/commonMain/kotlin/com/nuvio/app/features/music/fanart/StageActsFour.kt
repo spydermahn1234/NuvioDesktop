@@ -239,7 +239,7 @@ internal class StageTaste(private val scores: Map<String, Int> = emptyMap()) {
         const val PORTRAIT = "Portrait"
         private val LABELS = mapOf(
             LIGHT to "the moving light", MOMENT to "the one big moment", SOLO to "rings where nobody sings", IDEA to "the idea of the song in each chorus",
-            Act.Weight.name to "words that fall on the drum", Act.Window.name to "the picture through a word", Act.Fly.name to "words that fly past", Act.Orbit.name to "words round the singer",
+            Act.Weight.name to "words that fall on the drum", Act.Window.name to "the picture through a word", Act.Orbit.name to "words round the singer",
             Act.Mouth.name to "words out of the mouth", Act.Fill.name to "the singer made of words", Act.Rhyme.name to "rhymes in colour", Act.Rapid.name to "one syllable at a time",
             Act.Force.name to "words as loud as the voice", Act.Band.name to "the band", Act.Duel.name to "two voices", Act.Loved.name to "the line you love", Act.Inside.name to "words inside the photo",
         )
