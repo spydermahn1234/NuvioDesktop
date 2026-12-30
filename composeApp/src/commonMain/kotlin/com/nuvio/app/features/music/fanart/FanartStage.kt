@@ -428,6 +428,12 @@ internal fun FanartStage(
     val whole = map?.map?.takeIf { it.complete }
     val shape = remember(timed, whole, state.durationMs) { songShape(whole, timed.orEmpty(), state.durationMs) }
     val showing = showLines != null && view == FanartMusicRules.View.Words
+    // One shared shot/animation timeline; analysis arriving mid-song only changes a future section.
+    val storyHistory = remember(state.loadId) { arrayOfNulls<StageCinema.Plan>(1) }
+    val story = remember(shape, state.durationMs, position) {
+        val at = Snapshot.withoutReadObservation { position.value }
+        StageCinema.revise(storyHistory[0], StageCinema.plan(shape, state.durationMs), at).also { storyHistory[0] = it }
+    }
     // fork:shot-list - in the show the Director says which picture is there when; it changes between two lines, not by the clock.
     val looked by StagePictures.facts.collectAsStateWithLifecycle()
     val looks by key(artistKey) {
@@ -435,7 +441,7 @@ internal fun FanartStage(
     }
     val directions = showLines?.let { l -> rememberDirections(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), remember(l) { l.map { it.text }.filter { it.isNotBlank() } }).value }
     val planned = remember(state.track?.videoId) { arrayOfNulls<ShotList>(1) }
-    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null) {
+    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null, reduced) {
         val s = showScenes
         if (s == null || now == null) null else {
             val at = Snapshot.withoutReadObservation { position.value }
@@ -443,7 +449,7 @@ internal fun FanartStage(
             val before = planned[0] ?: ShotList(listOf(Shot(0L, now, "opening")))
             val lines = s.indices.filter { s[it].kind == FanartShowRules.Kind.Line }
             val says = directions?.acts.orEmpty().mapNotNull { (n, act) -> lines.getOrNull(n)?.let { it to act } }.toMap()
-            ShotRules.join(before, ShotRules.plan(s, shape, arts, before.shots.first().url.takeIf { it in arts } ?: now, looks, says), at, arts)?.also { planned[0] = it }
+            ShotRules.join(before, ShotRules.plan(s, shape, arts, before.shots.first().url.takeIf { it in arts } ?: now, looks, says, cinematic = !reduced), at, arts)?.also { planned[0] = it }
         }
     }
     LaunchedEffect(shots) { if (shots != null && looks.isNotEmpty()) stageLog.i { "${state.track?.title}: pictures ${shots.describe(arts, looks)}" } }
@@ -552,8 +558,27 @@ internal fun FanartStage(
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
                 // In the show somebody of this picture stands among the words, drawn apart from it: there it only fades.
-                key(artistKey) { FanartArt(picture, Modifier.fillMaxSize(), cuts = cuts.takeIf { !showing }) }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - bright) * (1f - if (page == StagePage.Stage && showing) FanartStageMemory.light?.invoke() ?: 0f else 0f) }.background(FanartInk.Dark))
+                key(artistKey) {
+                    // A modest flat camera fallback only when there is no separately drawn person or ready depth;
+                    // overscan bounds avoid exposed edges. Depth-backed shots keep their real parallax instead.
+                    FanartArt(picture, Modifier.fillMaxSize().graphicsLayer {
+                        val pose = if (showing && !reduced && picture?.blurred == false)
+                            story.frame(position.value).flat((1f-place.there.value) * (1f-cutout.alpha.value)) else StageCinema.Lens.Still
+                        scaleX = 1f + pose.push
+                        scaleY = scaleX
+                        val ax = size.width * pose.push / 2f
+                        val ay = size.height * pose.push / 2f
+                        translationX = (pose.x * size.width / 1920f).coerceIn(-ax, ax)
+                        translationY = (pose.y * size.height / 1080f).coerceIn(-ay, ay)
+                    }, cuts = cuts.takeIf { !showing })
+                }
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    val flatLight = if (showing && !reduced && page == StagePage.Stage) {
+                        val level = story.frame(position.value).light
+                        level + (1f-level)*place.there.value
+                    } else 1f
+                    alpha = (1f - (bright*flatLight).coerceIn(0f,1f)) * (1f - if (page == StagePage.Stage && showing) FanartStageMemory.light?.invoke() ?: 0f else 0f)
+                }.background(FanartInk.Dark))
                 FanartCutLines(cuts)
 
                 val wordsAlpha = fade(view == FanartMusicRules.View.Words, "stageWords") * stageAlpha
@@ -561,7 +586,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }) }
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story) }
                     else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {

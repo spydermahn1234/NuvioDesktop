@@ -106,7 +106,7 @@ internal object ShotRules {
      * Which picture is there when. [arts] in the gallery's order; the song begins with [first]. [says]: what the lines of the song
      * (scenes) say they do, which tells dark from bright. Null: there is nothing to choose from.
      */
-    fun plan(scenes: List<Scene>, shape: SongShape, arts: List<String>, first: String, facts: Map<String, PictureFacts>, says: Map<Int, Act> = emptyMap()): ShotList? {
+    fun plan(scenes: List<Scene>, shape: SongShape, arts: List<String>, first: String, facts: Map<String, PictureFacts>, says: Map<Int, Act> = emptyMap(), cinematic: Boolean = false): ShotList? {
         val lines = scenes.indices.filter { scenes[it].kind == Kind.Line }
         if (arts.size < 2 || lines.isEmpty()) return null
         val slots = slots(scenes, shape, lines, says)
@@ -114,13 +114,19 @@ internal object ShotRules {
         val chosen = HashMap<Slot, String>()
         val used = HashMap<String, Int>().also { it[first] = 1 }
         val from = arts.indexOf(first).coerceAtLeast(0)
+        // Recurring hooks can return to the same portrait, while the finale still earns its own best close-up.
+        var chorusMotif: String? = null
         // What matters most chooses first; what is beside it then takes another.
         for (s in slots.sortedWith(compareByDescending<Slot> { it.place.weight }.thenBy { it.ms })) {
             val i = slots.indexOf(s)
             val beside = setOfNotNull(if (i == 0) first else chosen[slots[i - 1]], slots.getOrNull(i + 1)?.let { chosen[it] })
             // Two pictures on both sides of a third one that does not exist: then it is the one before that must differ.
             val free = arts.filter { it !in beside }.ifEmpty { arts.filter { it != if (i == 0) first else chosen[slots[i - 1]] } }.ifEmpty { arts }
-            val best = free.maxWith(compareBy<String> { score(s, facts[it], ranks[it], used[it] ?: 0) }.thenBy { -((arts.indexOf(it) - from).mod(arts.size)) })
+            val candidate = free.maxWith(compareBy<String> { score(s, facts[it], ranks[it], used[it] ?: 0) }.thenBy { -((arts.indexOf(it) - from).mod(arts.size)) })
+            val motif = chorusMotif?.takeIf { cinematic && s.place == Place.Chorus && it in free && facts[it]?.person == true }
+                ?.takeIf { score(s, facts[it], ranks[it], 0) >= score(s, facts[candidate], ranks[candidate], 0) - 0.65f }
+            val best = motif ?: candidate
+            if (cinematic && s.place == Place.Chorus && chorusMotif == null && facts[best]?.person == true) chorusMotif = best
             chosen[s] = best
             used[best] = (used[best] ?: 0) + 1
         }
@@ -243,8 +249,8 @@ internal object CameraRules {
     /** After a drop the camera stands far away, and comes back in slowly. */
     private const val AWAY_MS = 6_000L
 
-    fun moves(scenes: List<Scene>, shape: SongShape): List<CameraMove> {
-        val drops = shape.drops.mapIndexed { i, d -> CameraMove(maxOf(shape.builds.getOrNull(i)?.first ?: 0L, d - BUILD_MS).coerceAtMost(d - 1_500L), d, d + DROP_BACK_MS, DROP_DEPTH) }
+    fun moves(scenes: List<Scene>, shape: SongShape, includeDrops: Boolean = true): List<CameraMove> {
+        val drops = (if (includeDrops) shape.drops else emptyList()).mapIndexed { i, d -> CameraMove(maxOf(shape.builds.getOrNull(i)?.first ?: 0L, d - BUILD_MS).coerceAtMost(d - 1_500L), d, d + DROP_BACK_MS, DROP_DEPTH) }
         val out = ArrayList<CameraMove>()
         for (s in scenes) {
             if (s.kind != Kind.Line) continue

@@ -80,7 +80,7 @@ internal object FanartDirector {
      * [wishes]: what some of the lines (counted from the first sung one) say they do. [bandFrom]: from when the parts of the song are
      * known, null while they are not. [duel] and [loved]: the scenes that are those. [kicks]: how many there are between two moments.
      */
-    fun plan(scenes: List<Scene>, shape: SongShape, wishes: Map<Int, Act> = emptyMap(), bandFrom: Long? = null, duel: Set<Int> = emptySet(), loved: Set<Int> = emptySet(), extras: StageExtras? = null, kicks: (Long, Long) -> Int): Show {
+    fun plan(scenes: List<Scene>, shape: SongShape, wishes: Map<Int, Act> = emptyMap(), bandFrom: Long? = null, duel: Set<Int> = emptySet(), loved: Set<Int> = emptySet(), extras: StageExtras? = null, cinema: StageCinema.Plan? = null, kicks: (Long, Long) -> Int): Show {
         val acts = MutableList(scenes.size) { Act.Poster }
         val lines = scenes.indices.filter { scenes[it].kind == Kind.Line && scenes[it].words.isNotEmpty() }
         fun chorusAt(ms: Long) = shape.parts.firstOrNull { ms >= it.startMs && ms < it.endMs }?.takeIf { it.kind == SectionKind.Chorus }
@@ -155,7 +155,33 @@ internal object FanartDirector {
             last = i
         }
 
-        val cuts = shape.drops.map { d ->
+        // Stage 2.0: let narrative and intentional word choices survive, but reserve decorative acts for musical phrases.
+        // The established planner remains the source of valid acts (including face, rap and taste checks).
+        if (cinema != null) {
+            // The closing chorus may earn a photographic word reveal, but only with a genuinely held, readable word.
+            // Never interrupt a user-loved line, rap/duet page, an intentional lyric act, or a nearby window.
+            val climax = lines.lastOrNull { i ->
+                val s = scenes[i]; val word = s.words.last()
+                cinema.beat(word.fromMs) == StageCinema.Beat.Finale && extras?.person == true &&
+                    acts[i] !in NARRATIVE && wishes[lines.indexOf(i)] == null && word.held &&
+                    word.toMs - word.fromMs >= WINDOW_LEAST_MS && word.text.count { it.isLetter() } in 2..10 &&
+                    cinema.impacts.none { it in s.inMs-500L..s.outMs+500L } &&
+                    lines.none { j -> acts[j] == Act.Window && kotlin.math.abs(scenes[j].words.last().fromMs - word.fromMs) < WINDOWS_APART_MS }
+            }
+            if (climax != null) acts[climax] = Act.Window
+            var previousAccent: Long? = null
+            lines.forEachIndexed { n, i ->
+                val act = acts[i]
+                if (act == Act.Poster) return@forEachIndexed
+                val s = scenes[i]
+                val from = s.words.first().fromMs
+                val to = s.words.last().toMs
+                val narrative = act in NARRATIVE || wishes[n] == act
+                if (!narrative && !cinema.allowsAccent(from, to, previousAccent)) acts[i] = Act.Poster
+                else if (act !in QUIET_ACTS) previousAccent = from
+            }
+        }
+        val cuts = shape.drops.filter { cinema?.permitsImpact(it) != false }.map { d ->
             val i = FanartShowRules.sceneAt(scenes, d - 80L)
             val s = scenes[i]
             val whole = s.kind != Kind.Rest && s.words.isNotEmpty() && acts[i] in listOf(Act.Poster, Act.Weight, Act.Shake) && s.words.none { it.toMs > d + 250L }
@@ -219,6 +245,10 @@ internal object FanartDirector {
             }
         }
     }
+
+    // Sustained storytelling is not treated as a parade of one-word visual tricks.
+    private val NARRATIVE = setOf(Act.Rhyme, Act.Rapid, Act.Duel, Act.Loved, Act.Whisper, Act.Fly, Act.Stop, Act.Window)
+    private val QUIET_ACTS = setOf(Act.Whisper, Act.Fly, Act.Rhyme, Act.Duel, Act.Rapid)
 
     /** These need somebody who can be cut out of the picture. */
     val PERSON = setOf(Act.Orbit, Act.Mouth, Act.Fill, Act.Inside)

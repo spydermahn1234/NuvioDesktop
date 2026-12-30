@@ -171,4 +171,45 @@ class FanartShowRenderTest {
             scene.close()
         }
     }
+
+    /** The actual Stage Canvas: the same position never reconstructs an old full-screen flash, and reduced motion stays dark. */
+    @Test
+    fun cinematicChorusAndReducedMotionAtTheSamePosition() {
+        val lines = listOf(LyricLine(4_000, "A quiet shape"), LyricLine(8_000, "In the light"), LyricLine(12_000, "A second shape"), LyricLine(18_000, "One more light"))
+        val shape = com.nuvio.app.features.music.visualiser.SongShape(listOf(
+            com.nuvio.app.features.music.visualiser.SongSection(0, 12_000, com.nuvio.app.features.music.visualiser.SectionKind.Verse),
+            com.nuvio.app.features.music.visualiser.SongSection(12_000, 24_000, com.nuvio.app.features.music.visualiser.SectionKind.Chorus),
+            com.nuvio.app.features.music.visualiser.SongSection(24_000, 32_000, com.nuvio.app.features.music.visualiser.SectionKind.Outro),
+        ), drops = listOf(12_000L))
+        val position = mutableStateOf(0L)
+        val reduced = mutableStateOf(false)
+        val held = ShowCutout().also { it.cut = somebody() }
+        val scene = ImageComposeScene(1920, 1080, Density(1f)) {
+            CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
+                LaunchedEffect(Unit) { held.alpha.snapTo(1f) }
+                Box(Modifier.fillMaxSize().background(FanartInk.Dark)) {
+                    FanartShow("Cinema demo", "", lines, 32_000, position, null, null, shape, SongMemory.NEW,
+                        null, null, held, null, ShownPlace(), { 0.3f }, { 0f }, reduced.value)
+                }
+            }
+        }
+        fun shot(label: String, at: Long): Boolean {
+            position.value = at
+            repeat(12) { scene.render(it * 50_000_000L).close(); Thread.sleep(5) }
+            val image = scene.render(1_000_000_000L)
+            return try {
+                runCatching { File(File("build/test-screenshots").apply { mkdirs() }, "stage_cinema_$label.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+                val bitmap = Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }
+                try { bitmap.getColor(12,540).let { (it shr 16 and 0xFF)>240 && (it shr 8 and 0xFF) in 70..95 } } finally { bitmap.close() }
+            } finally { image.close() }
+        }
+        try {
+            assertTrue(!shot("verse",8_000))
+            assertTrue(shot("chorus",16_000))
+            assertTrue(!shot("seek_verse",8_000))
+            reduced.value = true
+            assertTrue(!shot("reduced_chorus",16_000), "reduced motion must not animate the full-screen accent page")
+        } finally { scene.close() }
+    }
+
 }

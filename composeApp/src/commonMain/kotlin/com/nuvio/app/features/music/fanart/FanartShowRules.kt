@@ -338,11 +338,11 @@ internal object FanartShowRules {
     private const val MOST_PINK = 0.62f
 
     /** When the page is pink. A song that is nearly all chorus has none: it would be a pink screen, not a change. */
-    fun choruses(sections: List<SongSection>, durationMs: Long): List<LongRange> {
+    fun choruses(sections: List<SongSection>, durationMs: Long, leadMs: Long = LEAD_MS): List<LongRange> {
         val out = ArrayList<LongRange>()
         for (s in sections.filter { it.kind == SectionKind.Chorus }) {
-            val a = (s.startMs - LEAD_MS).coerceAtLeast(0L)
-            val b = (s.endMs - LEAD_MS).coerceAtLeast(a)
+            val a = (s.startMs - leadMs).coerceAtLeast(0L)
+            val b = (s.endMs - leadMs).coerceAtLeast(a)
             if (out.isNotEmpty() && a - out.last().last < TURN_MS * 2) out[out.lastIndex] = out.last().first..b else out += a..b
         }
         return if (durationMs > 0 && out.sumOf { it.last - it.first } > durationMs * MOST_PINK) emptyList() else out

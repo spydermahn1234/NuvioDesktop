@@ -127,7 +127,15 @@ internal fun FanartVideoShow(
     val measurer = remember(resolver) { TextMeasurer(resolver, Density(1f), LayoutDirection.Ltr, 96) }
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -0.035f).sp) }
     val scenes = remember(title, lines, durationMs) { FanartShowRules.scenes(title, lines, durationMs) }
-    val show = remember(scenes, shape, map, reduced) { FanartDirector.plan(scenes, shape) { from, to -> if (reduced) 0 else map?.count(Onset.KICK, from, to) ?: 0 } }
+    val storyHistory = remember(title, lines, film) { arrayOfNulls<StageCinema.Plan>(1) }
+    val story = remember(shape, durationMs, position, storyHistory) {
+        val at = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { position.value }
+        StageCinema.revise(storyHistory[0], StageCinema.plan(shape, durationMs), at).also { storyHistory[0] = it }
+    }
+    val show = remember(scenes, shape, map, reduced, story) {
+        if (reduced) FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
+        else FanartDirector.plan(scenes, shape, cinema = story) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
+    }
     val signed = remember(scenes, show, wordSigns, reduced) { if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts) }
     val at by remember(scenes) { derivedStateOf { FanartShowRules.sceneAt(scenes, position.value) } }
     val set = remember(film, scenes, show, heavy, measurer) { HashMap<Int, ShowScene>() }
@@ -153,7 +161,9 @@ internal fun FanartVideoShow(
                 ShowScene(s, s.words.mapIndexed { n, w -> ShowWord(w, if (seen == null) cells[n].copy(front = false) else cells[n], laid[n], landing(w, map)) }, if (show.acts[i] == FanartDirector.Act.Weight) FanartDirector.Act.Weight else FanartDirector.Act.Poster)
             }
         }
-        val kick = if (reduced) 0f else FanartShowRules.pulse(map?.sinceLast(Onset.KICK, now, 500L))
+        val music = parts?.takeIf { it.has(now) }
+        val motion = story.frame(now, if (reduced) 0f else FanartShowRules.pulse(map?.sinceLast(Onset.KICK, now, 500L)), music?.level(com.nuvio.app.features.music.parts.Part.Bass, now) ?: 0f, music?.level(com.nuvio.app.features.music.parts.Part.Voice, now) ?: 0f, reduced)
+        val kick = motion.kick
         val here = listOfNotNull(scene(at - 1)?.takeIf { FanartShowRules.gone(it.scene, now) < 1f }, scene(at)).filter { it.scene.kind != FanartShowRules.Kind.Rest }
         fun DrawScope.whole() {
             drawRect(FanartInk.Dark, Offset.Zero, Size(PAGE, tall))
@@ -162,19 +172,19 @@ internal fun FanartVideoShow(
             // fork:word-signs
             fun named(over: Boolean) = here.forEach { h -> signed[scenes.indexOf(h.scene)]?.let { sign(it, h, now, 1f, onPink = false, kick, tall, over) } }
             named(over = false)
-            here.forEach { act(it, now, 1f, front = false, onPink = false, kick, map, reduced, tall, parts) }
+            here.forEach { act(it, now, 1f, front = false, onPink = false, kick, map, reduced, tall, parts, cinemaBeat = motion.beat) }
             named(over = true)
             if (here.isNotEmpty()) frame?.let { drawRect(it.people(tall), Offset.Zero, Size(PAGE, tall)) }
-            here.forEach { act(it, now, 1f, front = true, onPink = false, kick, map, reduced, tall, parts) }
+            here.forEach { act(it, now, 1f, front = true, onPink = false, kick, map, reduced, tall, parts, cinemaBeat = motion.beat) }
         }
         scale(unit, Offset.Zero) {
-            val drop = if (reduced) null else shape.drops.lastOrNull { now >= it }?.takeIf { now - it < CUT_MS }
+            val drop = if (reduced) null else story.impactAt(now, CUT_MS)
             if (drop == null) whole() else {
                 com.nuvio.app.core.ui.FirstDraws.saw("the slash through the video") // fork:stage-rehearsal
                 val since = now - drop
                 val apart = 150f * (1f - FanartDirector.smooth((since - 250L) / 650f)) * (since / 60f).coerceAtMost(1f)
                 val lean = SLASH_LEAN * tall / 2f
-                drawRect(if (since < FanartDirector.FLASH_MS) FanartInk.Accent else FanartInk.Dark, Offset.Zero, Size(PAGE, tall))
+                drawRect(FanartInk.Dark, Offset.Zero, Size(PAGE, tall))
                 for (side in intArrayOf(-1, 1)) {
                     val x = PAGE / 2f + side * apart * 0.3f
                     val half = Path().apply { moveTo(x + lean, 0f); lineTo(x + side * PAGE, 0f); lineTo(x + side * PAGE, tall); lineTo(x - lean, tall); close() }
