@@ -134,14 +134,19 @@ internal fun FanartVideoShow(
         StageCinema.revise(storyHistory[0], StageCinema.plan(shape, durationMs), at).also { storyHistory[0] = it }
     }
     val show = remember(scenes, shape, map, reduced, story) {
-        if (reduced) FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
-        else FanartDirector.plan(scenes, shape, cinema = story) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
+        // Real footage uses the same typography system; no photo-only illustrative acts.
+        FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
     }
-    val signed = remember(scenes, show, wordSigns, reduced) { if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts) }
+    val signed = remember(scenes, show, story, wordSigns, reduced) {
+        if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts).filterKeys { i ->
+            val s = scenes[i]
+            HybridLyrics.canIllustrate(s, story.beat(s.words.firstOrNull()?.fromMs ?: s.inMs))
+        }
+    }
     // Video gets the same fixed-glyph treatment; photo contact sheets and depth focus never replace real footage.
     val treatmentHistory = remember(scenes, reduced) { arrayOfNulls<List<StageTreatments.Cue>>(1) }
-    val treatments = remember(scenes, show, story, reduced, taste) {
-        val fresh = StageTreatments.plan(scenes, show.acts, story, reduced = reduced, allowLetters = taste.score(StageTaste.LETTER_MATCH) > -StageTaste.MOST, allowSheet = false, allowFocus = false)
+    val treatments = remember(scenes, show, story, signed, reduced, taste) {
+        val fresh = StageTreatments.plan(scenes, show.acts, story, signed.keys, reduced = reduced, allowLetters = taste.score(StageTaste.LETTER_MATCH) > -StageTaste.MOST, allowSheet = false, allowFocus = false)
         val atMs = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { position.value }
         StageTreatments.revise(treatmentHistory[0], fresh, atMs).also { treatmentHistory[0] = it }
     }
@@ -154,11 +159,36 @@ internal fun FanartVideoShow(
     val at by remember(scenes) { derivedStateOf { FanartShowRules.sceneAt(scenes, position.value) } }
     val set = remember(film, scenes, show, heavy, measurer) { HashMap<Int, ShowScene>() }
     val last = remember(film) { arrayOfNulls<FilmFrame>(1) }
+    var high by remember { mutableStateOf(1080f) }
+    val pages = remember(film, scenes, high, heavy, measurer, reduced) { LinkedHashMap<Int, HybridPage>() }
+    fun page(i: Int, now: Long): HybridPage? {
+        val s = scenes.getOrNull(i) ?: return null
+        if (s.kind != FanartShowRules.Kind.Line) return null
+        pages[i]?.takeIf { it.tall == high }?.let { return it }
+        if (i in signed) return null
+        return run {
+            val from = maxOf(s.inMs, now)
+            val seen = film.covers(from, from + LOOK_MS) ?: film.covers(now - LOOK_MS, now + LOOK_MS)
+            hybridPage(s, story.beat(s.words.firstOrNull()?.fromMs ?: s.inMs), high,
+                seen?.let { people(it, high)?.faces }.orEmpty(), measurer, heavy)?.also {
+                if (pages.size >= 12) pages.remove(pages.keys.first())
+                pages[i] = it
+            }
+        }
+    }
+    // Prepare on the lyric-index transition, not on every decoded video frame.
+    remember(at, pages, story) {
+        page(at, androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { position.value })
+        scenes.getOrNull(at + 1)?.takeIf { it.kind == FanartShowRules.Kind.Line && at + 1 !in signed }?.let {
+            measureHybrid(it, story.beat(it.words.firstOrNull()?.fromMs ?: it.inMs), measurer, heavy)
+        }
+    }
 
     Canvas(modifier.fillMaxSize()) {
         val unit = size.width / PAGE
         if (unit <= 0f) return@Canvas
         val tall = size.height / unit
+        if (tall != high) high = tall
         val now = position.value
         val frame = film.at(now)?.also { last[0] = it } ?: last[0]
         // Where the words can stand is settled when a line comes, from where the people will be in the next second.
@@ -180,11 +210,17 @@ internal fun FanartVideoShow(
         val kick = motion.kick
         val match = treatments.firstOrNull { now in it.fromMs until it.toMs && it in matchLayouts && story.impactAt(now, CUT_MS) == null && taste.score(StageTaste.LETTER_MATCH) > -StageTaste.MOST &&
             show.acts.getOrNull(it.first) == FanartDirector.Act.Poster && show.acts.getOrNull(it.last) == FanartDirector.Act.Poster }
-        val ordinary = listOfNotNull(scene(at - 1)?.takeIf { FanartShowRules.gone(it.scene, now) < 1f }, scene(at)).filter { it.scene.kind != FanartShowRules.Kind.Rest }
+        val lyric = page(at, now)?.takeIf { HybridLyrics.owns(it.scene, now) }
+        val prior = scenes.getOrNull(at - 1)
+        val priorHybrid = prior?.kind == FanartShowRules.Kind.Line && (at - 1 !in signed || pages.containsKey(at - 1))
+        val ordinary = HybridLyrics.legacy(lyric != null, priorHybrid,
+            previous = { scene(at - 1)?.takeIf { FanartShowRules.gone(it.scene, now) < 1f } },
+            current = { scene(at) },
+        ).filter { it.scene.kind != FanartShowRules.Kind.Rest }
         val here = if (match == null) ordinary else emptyList()
         fun DrawScope.whole() {
             drawRect(FanartInk.Dark, Offset.Zero, Size(PAGE, tall))
-            val bright = if (ordinary.isEmpty()) 1f else 1f - (1f - DARK) * ordinary.maxOf { FanartShowRules.come(it.scene, now) * (1f - FanartShowRules.gone(it.scene, now)) }
+            val bright = if (lyric != null) 1f else if (ordinary.isEmpty()) 1f else 1f - (1f - DARK) * ordinary.maxOf { FanartShowRules.come(it.scene, now) * (1f - FanartShowRules.gone(it.scene, now)) }
             frame?.let { drawRect(it.picture(tall, bright), Offset.Zero, Size(PAGE, tall)) }
             // fork:word-signs
             fun named(over: Boolean) = here.forEach { h -> signed[scenes.indexOf(h.scene)]?.let { sign(it, h, now, 1f, onPink = false, kick, tall, over) } }
@@ -193,12 +229,13 @@ internal fun FanartVideoShow(
             named(over = true)
             if (here.isNotEmpty()) frame?.let { drawRect(it.people(tall), Offset.Zero, Size(PAGE, tall)) }
             here.forEach { act(it, now, 1f, front = true, onPink = false, kick, map, reduced, tall, parts, cinemaBeat = motion.beat) }
+            if (match == null && lyric != null) drawHybrid(lyric, now, onPink = false, reduced = reduced)
             if (match != null) matchLayouts[match]?.let { laid ->
                 letterMatch(match, scenes[match.first].words.single().text, scenes[match.last].words.single().text, laid, now, tall)
             }
         }
         scale(unit, Offset.Zero) {
-            val drop = if (reduced) null else story.impactAt(now, CUT_MS)
+            val drop = if (reduced || lyric != null) null else story.impactAt(now, CUT_MS)
             if (drop == null) whole() else {
                 com.nuvio.app.core.ui.FirstDraws.saw("the slash through the video") // fork:stage-rehearsal
                 val since = now - drop

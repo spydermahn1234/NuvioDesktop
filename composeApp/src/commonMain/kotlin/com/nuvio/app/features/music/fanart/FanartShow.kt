@@ -249,7 +249,8 @@ internal fun FanartShow(
     val show = remember(scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story) {
         if (reduced) FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
         else {
-            val fresh = FanartDirector.plan(scenes, shape, directions.acts, bandFrom, fights, memory.loved(scenes), extras, cinema = story) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
+            val directed = FanartDirector.plan(scenes, shape, directions.acts, bandFrom, fights, memory.loved(scenes), extras, cinema = story) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
+            val fresh = HybridLyrics.direct(scenes, directed, story)
             val from = Snapshot.withoutReadObservation { PlanRules.from(scenes, shape, position.value) }
             (plans[0]?.let { PlanRules.join(it, fresh, scenes, from) } ?: fresh).also { plans[0] = it }
         }
@@ -262,8 +263,12 @@ internal fun FanartShow(
     // The face the camera goes to: known when the place comes, and the same for as long as it is there.
     val towards = remember(place.place) { place.place?.let { looks[it.url] }?.takeIf { it.whole }?.face?.let { place.frame.of((it.left + it.right) / 2f, (it.top + it.bottom) / 2f, 1080f).let { (x, y) -> Offset(x - PAGE / 2f, y - 540f) } } ?: Offset.Zero }
     // fork:word-signs - a word that names a thing brings a picture of it.
-    val signs = remember(scenes, show, directions, wordSigns, reduced) {
+    val signs = remember(scenes, show, story, directions, wordSigns, reduced) {
         if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts, directions.signs.mapNotNull { (n, s) -> sceneLines.getOrNull(n)?.let { it to s } }.toMap())
+            .filterKeys { i ->
+                val s = scenes[i]
+                HybridLyrics.canIllustrate(s, story.beat(s.words.firstOrNull()?.fromMs ?: s.inMs))
+            }
     }
     val treatmentHistory = remember(scenes, reduced) { arrayOfNulls<List<StageTreatments.Cue>>(1) }
     val treatments = remember(scenes, show, story, signs, reduced, arts, taste) {
@@ -398,6 +403,19 @@ internal fun FanartShow(
     val voiced = fanartVoiceFamily()
     val weights = remember(voiced) { VOICE_WEIGHTS.map { heavy.copy(fontFamily = voiced, fontWeight = FontWeight(it)) } }
 
+    // A bar stays set even if a late depth map, portrait or analysis arrives. Only a resize/font change resets it.
+    val hybridPages = remember(scenes, high, heavy, measurer, reduced) { LinkedHashMap<Int, HybridPage>() }
+    fun hybridAt(i: Int): HybridPage? {
+        val s = scenes.getOrNull(i) ?: return null
+        if (s.kind != FanartShowRules.Kind.Line || show.acts.getOrNull(i) != FanartDirector.Act.Poster) return null
+        hybridPages[i]?.takeIf { it.tall == high }?.let { return it }
+        if (i in signs) return null
+        return hybridPage(s, story.beat(s.words.firstOrNull()?.fromMs ?: s.inMs), high,
+            cut?.let { singer(it, high, cutout.frame).faces }.orEmpty(), measurer, heavy)?.also {
+            if (hybridPages.size >= 12) hybridPages.remove(hybridPages.keys.first())
+            hybridPages[i] = it
+        }
+    }
     val ready = remember(scenes, show, map, cut, high, heavy, measurer) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
@@ -502,7 +520,14 @@ internal fun FanartShow(
     val fills = remember(ready) { HashMap<Int, List<Tile>>() }
     // The next one is set before it is wanted.
     // Set current and next lyric layouts outside the draw pass; keep all layers on the same cached layout.
-    remember(at, ready) { scene(at); scene(at + 1) }
+    remember(at, ready, hybridPages) {
+        if (hybridAt(at) == null) scene(at)
+        // Warm the next hybrid glyphs but leave its placement until its shot is known.
+        val next = scenes.getOrNull(at + 1)
+        if (next?.kind == FanartShowRules.Kind.Line && show.acts.getOrNull(at + 1) == FanartDirector.Act.Poster && at + 1 !in signs)
+            measureHybrid(next, story.beat(next.words.firstOrNull()?.fromMs ?: next.inMs), measurer, heavy)
+        else scene(at + 1)
+    }
 
     Canvas(modifier.fillMaxSize()) {
         val unit = size.width / PAGE
@@ -537,8 +562,16 @@ internal fun FanartShow(
         val closed = film != null && endsAt != null && now >= endsAt + FanartDirector.OPEN_MS
         fun stands(i: Int) = !closed && show.acts.getOrNull(i) !in APART && !(drop != null && drop.whole && drop.scene == i)
         val drawn = last != null && mosaic != null && now >= last.inMs
-        val current = scene(at)
-        val ordinary = listOfNotNull(scene(at - 1)?.takeIf { stands(at - 1) && FanartShowRules.gone(it.scene, now) < 1f }, current?.takeIf { stands(at) && !(drawn && written.value >= 1f) })
+        val lyric = if (!closed && !drawn && stands(at)) hybridAt(at)?.takeIf { HybridLyrics.owns(it.scene, now) } else null
+        val current = if (lyric == null) scene(at) else null
+        // At a lyric boundary, hard editorial cut. Never stack an outgoing bar with an incoming bar.
+        val prior = scenes.getOrNull(at - 1)
+        val priorHybrid = prior?.kind == FanartShowRules.Kind.Line && show.acts.getOrNull(at - 1) == FanartDirector.Act.Poster &&
+            (at - 1 !in signs || hybridPages.containsKey(at - 1))
+        val ordinary = HybridLyrics.legacy(lyric != null, priorHybrid,
+            previous = { scene(at - 1)?.takeIf { stands(at - 1) && FanartShowRules.gone(it.scene, now) < 1f } },
+            current = { current?.takeIf { stands(at) && !(drawn && written.value >= 1f) } },
+        )
         val accentPath = pink?.let { pinkPage(it, tall) }
         val reveal = light(now)
         val treatment = treatments.firstOrNull { now in it.fromMs until it.toMs }?.takeIf {
@@ -590,10 +623,10 @@ internal fun FanartShow(
                 if (there > 0f) band(parts, bass, map, now, there * cutout.words.value, tall)
             }
             // fork:it-remembers - behind the title the song begins with.
-            if (at <= 1 && scenes.first().kind == FanartShowRules.Kind.Title && !reduced) marks(memory.plays + 1, now, (1f - FanartShowRules.gone(scenes.first(), now)) * (1f - light(now)), tall)
+            if (lyric == null && at <= 1 && scenes.first().kind == FanartShowRules.Kind.Title && !reduced) marks(memory.plays + 1, now, (1f - FanartShowRules.gone(scenes.first(), now)) * (1f - light(now)), tall)
             fun DrawScope.named(onPink: Boolean, over: Boolean) = if (calm > 0f) Unit else here.forEach { h -> signs[scenes.indexOf(h.scene)]?.let { sign(it, h, now, cutout.words.value, onPink, kick, tall, over) } }
             both { onPink ->
-                if (match == null && idea != null) idea(idea, water, now, before = false, onPink, kick, tall)
+                if (lyric == null && match == null && idea != null) idea(idea, water, now, before = false, onPink, kick, tall)
                 // fork:third-act - every chorus has more in the air.
                 if (idea == null) here.lastOrNull { it.more.growth.pieces > 0 }?.let { h -> risen(h.more.growth, now, FanartShowRules.come(h.scene, now) * (1f - FanartShowRules.gone(h.scene, now) * if (current !== h) 1f else 0f) * (1f - light(now)), onPink, kick, tall) }
                 named(onPink, over = false)
@@ -636,9 +669,9 @@ internal fun FanartShow(
             }
             both { onPink ->
                 // The words that have fallen lie before everybody's feet.
-                if (!closed && !drawn && match == null) piles.firstOrNull { now < it.burstMs + PileRules.BURST_MS && it.pieces.firstOrNull()?.let { p -> now >= p.fallsMs } == true }
+                if (lyric == null && !closed && !drawn && match == null) piles.firstOrNull { now < it.burstMs + PileRules.BURST_MS && it.pieces.firstOrNull()?.let { p -> now >= p.fallsMs } == true }
                     ?.let { p -> pile(p, now, (1f - light(now)) * (1f - 0.75f * chrome()), onPink, tall, kick) { i, n -> fallenWord(i, n) } }
-                if (match == null && idea != null) idea(idea, water, now, before = true, onPink, kick, tall)
+                if (lyric == null && match == null && idea != null) idea(idea, water, now, before = true, onPink, kick, tall)
                 here.forEach { h ->
                     val depth = h.more.inside
                     val there = seen?.takeIf { it.url == cutout.url && depth != null && !onPink }
@@ -647,10 +680,15 @@ internal fun FanartShow(
                         act(h, now, cutout.words.value, front = true, onPink, kick, map, reduced, tall, parts)
                     }
                 }
-                if (!closed && match == null) listOfNotNull(rhymePage(at - 1), rhymePage(at)).distinct().forEach { p ->
+                if (lyric == null && !closed && match == null) listOfNotNull(rhymePage(at - 1), rhymePage(at)).distinct().forEach { p ->
                     rhymed(p, now, FanartDirector.smooth((now - p.inMs) / 240f) * (1f - ((now - p.outMs) / FanartShowRules.GO_MS.toFloat()).coerceIn(0f, 1f)) * cutout.words.value, onPink, kick)
                 }
                 if (drop != null && drop.whole && now < drop.endMs) scene(drop.scene)?.let { pieces(it, (now - drop.atMs) / (drop.endMs - drop.atMs).toFloat(), onPink, tall) }
+                // The hybrid page is one foreground composition, above the artist and below the chrome.
+                if (match == null && lyric != null) {
+                    com.nuvio.app.core.ui.FirstDraws.saw(lyric.type.style)
+                    drawHybrid(lyric, now, onPink, reduced)
+                }
                 val bars = chrome()
                 if (onPink && bars > 0f) {
                     drawRect(FanartInk.Dark, Offset(0f, 0f), Size(PAGE, BAR_TOP), alpha = bars)
@@ -662,7 +700,7 @@ internal fun FanartShow(
             }
             if (stills.any { now == it.first }) stopped(1f, tall)
             // fork:two-voices
-            val edge = if (reduced || match != null) null else DuelRules.edge(duels, now)
+            val edge = if (reduced || match != null || lyric != null) null else DuelRules.edge(duels, now)
             if (edge != null) {
                 fun side(second: Boolean) = (at downTo maxOf(0, at - 6)).firstOrNull { show.acts.getOrNull(it) == FanartDirector.Act.Duel && voiceOf(it).let { v -> v == 2 || (v == 1) == second } }
                 val speaks = (at downTo 0).firstOrNull { show.acts.getOrNull(it) == FanartDirector.Act.Duel }?.let(::voiceOf) ?: 0
@@ -670,7 +708,7 @@ internal fun FanartShow(
                 duel(edge, line(side(second = false))?.first, line(side(second = true))?.second, speaks, parts?.takeIf { it.has(now) }?.level(Part.Voice, now) ?: kick, now, tall)
             }
             // fork:it-remembers
-            for (i in listOf(at - 1, at)) if (match == null && show.acts.getOrNull(i) == FanartDirector.Act.Loved) {
+            for (i in listOf(at - 1, at)) if (lyric == null && match == null && show.acts.getOrNull(i) == FanartDirector.Act.Loved) {
                 val s = scenes[i]
                 val line = grown.getOrPut(i) { SetLine(s.words, s.words.map { measurer.measure(it.text, heavy, softWrap = false, maxLines = 1) }, 70f, PAGE - 140f, tall * 0.8f, tall / 2f, right = false, centred = true, most = 760f) }
                 loved(s, line, if (pink != null) FanartInk.Light else FanartInk.Accent, now, kick, tall)
