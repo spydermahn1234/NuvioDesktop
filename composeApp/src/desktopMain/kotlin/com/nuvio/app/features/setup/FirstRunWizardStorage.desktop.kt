@@ -13,32 +13,40 @@ private const val completedVersionKey = "completed_version"
 private const val defaultsAppliedKey = "defaults_applied"
 
 internal actual object FirstRunWizardStorage {
-    private val store = DesktopStorage.store(firstRunWizardPreferencesName)
+    private val state = FirstRunWizardState(DesktopStorage.store(firstRunWizardPreferencesName)) { DesktopStorage.isFreshAccount }
 
-    actual fun isEligible(): Boolean {
+    actual fun isEligible(): Boolean = state.isEligible()
+    actual fun completedVersion(): Int = state.completedVersion()
+    actual fun setCompletedVersion(version: Int) = state.setCompletedVersion(version)
+    actual fun defaultsApplied(): Boolean = state.defaultsApplied()
+    actual fun markDefaultsApplied() = state.markDefaultsApplied()
+    actual fun text(key: String): String? = state.text(key)
+    actual fun setText(key: String, value: String) = state.setText(key, value)
+}
+
+/** Per-account markers; flush only the one-time decisions, not ordinary page progress. */
+internal class FirstRunWizardState(private val store: DesktopStorage.Store, private val freshAccount: () -> Boolean) {
+    fun isEligible(): Boolean {
         store.getBoolean(eligibleKey)?.let { return it }
-        // DesktopStorage.isFreshAccount is only true in the process that opened the account's
-        // folder new, so the answer has to be captured now rather than re-derived next launch.
-        val eligible = DesktopStorage.isFreshAccount
+        val eligible = freshAccount()
         store.putBoolean(eligibleKey, eligible)
+        store.flush()
         return eligible
     }
 
-    actual fun completedVersion(): Int = store.getInt(completedVersionKey) ?: 0
-
-    actual fun setCompletedVersion(version: Int) {
+    fun completedVersion(): Int = store.getInt(completedVersionKey) ?: 0
+    fun setCompletedVersion(version: Int) {
         store.putInt(completedVersionKey, version)
+        store.flush()
     }
 
-    actual fun defaultsApplied(): Boolean = store.getBoolean(defaultsAppliedKey) ?: false
-
-    actual fun markDefaultsApplied() {
-        // Written before the pass runs, not after: a crash midway must not replay writes over
-        // whatever the user has already changed by the next launch.
+    fun defaultsApplied(): Boolean = store.getBoolean(defaultsAppliedKey) ?: false
+    fun markDefaultsApplied() {
+        // Queueing this write is not enough: other preference stores may reach disk first.
         store.putBoolean(defaultsAppliedKey, true)
+        store.flush()
     }
 
-    actual fun text(key: String): String? = store.getString(key)
-
-    actual fun setText(key: String, value: String) = store.putString(key, value)
+    fun text(key: String): String? = store.getString(key)
+    fun setText(key: String, value: String) = store.putString(key, value)
 }

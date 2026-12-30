@@ -19,17 +19,40 @@ private class Ease(var v: Float) {
 
 /** fork:the-show - one frame of the show: the page that is up, or the way from one to the next. */
 internal class ShowDraw(private val pen: ShowPen, private val desk: ShowDesk, private val hands: ShowHands, private val see: () -> ShowSee, private val beat: () -> Float) {
-    private val scenes = ShowScenes(pen, see)
+    // Read the live Compose inputs once for this draw, not once for every picture and label.
+    private lateinit var frameSee: ShowSee
+    private val scenes = ShowScenes(pen) { frameSee }
     private val trailer = ShowTrailer(pen, scenes)
     private var last = 0L
     private var dt = 16f
     private val eases = HashMap<String, Ease>()
-    private fun ease(key: String, want: Float, first: Float = want): Float = eases.getOrPut(key) { Ease(first) }.to(want, dt)
+    private var easing = false
+    private var settledColour: Int? = null
+    private fun ease(key: String, want: Float, first: Float = want): Float =
+        eases.getOrPut(key) { Ease(first) }.to(want, dt).also { if (it != want) easing = true }
+
+    fun wakeColour() { settledColour = null }
+
+    fun idleColour(page: ShowPage?, transitioning: Boolean, accent: Int): Boolean =
+        ShowFramePolicy.canIdle(page, transitioning, accent, settledColour)
+
+    private var previousPages: List<ShowPage>? = null
+    private var frameFeatures: List<ShowItem> = emptyList()
+    private var cuts = ShowCuts(1)
     private var dy = 0f
 
     fun frame(d: DrawScope, now: Long) {
         val unit = minOf(d.size.width / 1920f, d.size.height / 1080f)
         if (unit <= 0f) return
+        frameSee = see()
+        easing = false
+        settledColour = null
+        val pages = desk.pages
+        if (pages !== previousPages) {
+            previousPages = pages
+            frameFeatures = pages.filterIsInstance<ShowPage.Scene>().map { it.item }
+            cuts = ShowCuts(frameFeatures.size.coerceAtLeast(1))
+        }
         pen.d = d
         pen.h = d.size.height / unit
         pen.unit = unit
@@ -55,7 +78,7 @@ internal class ShowDraw(private val pen: ShowPen, private val desk: ShowDesk, pr
     private fun page(p: ShowPage?, now: Long, ms: Float) = with(pen) {
         when (p) {
             null -> Unit
-            ShowPage.Trailer -> { val items = features(); trailer.draw(beat(), items, ShowCuts(items.size.coerceAtLeast(1)), now) }
+            ShowPage.Trailer -> trailer.draw(beat(), features(), cuts, now)
             ShowPage.Reveal -> reveal(now, ms)
             is ShowPage.Setup -> setup(p.step, now, ms)
             is ShowPage.Scene -> {
@@ -64,7 +87,7 @@ internal class ShowDraw(private val pen: ShowPen, private val desk: ShowDesk, pr
                 scenes.demo(p.item, now, on, ms)
                 val a = rise(ms, 0f)
                 where("New", p.item.part, a)
-                clock(see().nowMinute, a)
+                clock(frameSee.nowMinute, a)
                 if (p.item == ShowItem.Stage) { title(p.item.label, 137f, h - 244f, 96, ms); lines(p.item.lines, 140f, h - 186f, 38, 54f, ms, 250f) }
                 else { title(p.item.label, 136f, 470f + dy / 3f, fit(p.item.label, 150, Black, 1_060f, p.item.serif), ms, p.item.serif); lines(p.item.lines, 140f, 552f + dy / 3f, 42, 56f, ms, 250f) }
                 foot(desk.words(p), desk.word, ms)
@@ -73,7 +96,7 @@ internal class ShowDraw(private val pen: ShowPen, private val desk: ShowDesk, pr
         }
     }
 
-    private fun features(): List<ShowItem> = desk.pages.filterIsInstance<ShowPage.Scene>().map { it.item }
+    private fun features(): List<ShowItem> = frameFeatures
 
     /** For how long it is on; long, when it was on before the show; negative while it is off. */
     private fun since(item: ShowItem, now: Long): Float = if (!item.ready && !hands.on(item)) -1f else desk.onSince[item]?.let { (now - it).toFloat() } ?: 60_000f
@@ -128,7 +151,7 @@ internal class ShowDraw(private val pen: ShowPen, private val desk: ShowDesk, pr
         }
         val a = rise(ms, 0f)
         where("Setup", ShowDesk.name(ShowStep.Titles), a)
-        clock(see().nowMinute, a)
+        clock(frameSee.nowMinute, a)
         title(view.label, 136f, 520f + dy / 3f, 150, if (ms < 700f) ms else 700f)
         lines(listOf(VIEWS.getValue(view)), 140f, 600f + dy / 3f, 40, 54f, ms, 250f)
         word("‹  another one  ›", 140f, 690f + dy / 3f, 38, Semi, rise(ms, 500f))
@@ -154,7 +177,9 @@ internal class ShowDraw(private val pen: ShowPen, private val desk: ShowDesk, pr
         word("Every slash in Nuvio", left + 40f, h / 2f - 74f, 40, Semi, a, color = Color.Black)
         word(FanartAccent.entries[at].label, left, h / 2f + 100f, 200, Black, a, color = Color.Black)
         word("‹  another colour  ›", left - 20f, h / 2f + 190f, 40, Semi, a, color = Color.Black)
-        foot(desk.words(ShowPage.Setup(ShowStep.Colour)), desk.word, ms, x0 = left - 100f, color = Color.Black)
+        val words = desk.words(ShowPage.Setup(ShowStep.Colour))
+        foot(words, desk.word, ms, x0 = left - 100f, color = Color.Black)
+        if (ShowFramePolicy.colourComplete(ms, n, words.size, easing)) settledColour = at
     }
 
     private fun places(now: Long, ms: Float) = with(pen) {
@@ -184,7 +209,7 @@ internal class ShowDraw(private val pen: ShowPen, private val desk: ShowDesk, pr
         }
         val a = rise(ms, 0f)
         where("Setup", ShowDesk.name(ShowStep.Places), a)
-        clock(see().nowMinute, a)
+        clock(frameSee.nowMinute, a)
         foot(desk.words(ShowPage.Setup(ShowStep.Places)), if (desk.row >= all.size) desk.word else -1, ms)
         if (desk.row < all.size) word("OK switches it on or off, Down goes on", 760f, h - 92f, 36, Light, rise(ms, 900f) * 0.85f)
         progress(ms)
@@ -196,7 +221,7 @@ internal class ShowDraw(private val pen: ShowPen, private val desk: ShowDesk, pr
         scenes.behind(step, now, ease("share ${step.name}", share))
         val a = rise(ms, 0f)
         where("Setup", ShowDesk.name(step), a)
-        clock(see().nowMinute, a)
+        clock(frameSee.nowMinute, a)
         val pitch = 82f
         val top = 236f
         val lit = desk.word < 0

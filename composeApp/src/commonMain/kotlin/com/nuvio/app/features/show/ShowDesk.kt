@@ -89,6 +89,9 @@ internal class ShowDesk(private val hands: ShowHands, private val disk: ShowDisk
     /** Goes up with each opening, so that Home is brought forward for it. */
     var turn by mutableIntStateOf(0)
         private set
+    /** Selecting a different colour must wake the canvas even if this page was completely still. */
+    var colourRevision by mutableIntStateOf(0)
+        private set
 
     // ---- What is remembered. ----
 
@@ -318,7 +321,11 @@ internal class ShowDesk(private val hands: ShowHands, private val disk: ShowDisk
             // Up and Down are the words there, since the arrows to the sides change what the page is about.
             ShowStep.Titles, ShowStep.Colour -> {
                 if (dx != 0) {
-                    if (step == ShowStep.Titles) hands.setView((hands.view() + dx).mod(FanartView.entries.size)) else hands.setAccent((hands.accent() + dx).mod(FanartAccent.entries.size))
+                    if (step == ShowStep.Titles) hands.setView((hands.view() + dx).mod(FanartView.entries.size))
+                    else {
+                        hands.setAccent((hands.accent() + dx).mod(FanartAccent.entries.size))
+                        colourRevision++
+                    }
                     say(ShowSay.Tick)
                     return true
                 }

@@ -109,7 +109,7 @@ internal fun ShowHost(
     DisposableEffect(desk) { onDispose { desk.interruptTrailer() } }
     ShowScreen(
         desk, hands, { ShowSee(pictures, films, series, channels, tonight.bedMinuteOfDay, scores.favourites.isNotEmpty(), minute.toInt(), look.brightness) },
-        beat, clock, calm = rememberMusicReducedMotion(), covered = covered, modifier = modifier,
+        beat, clock, calm = rememberMusicReducedMotion(), covered = covered, modifier = modifier, colourSelection = look.accent,
     )
 }
 
@@ -135,7 +135,7 @@ private suspend fun <T> quietly(what: suspend () -> T?): T? = try { what() } cat
 
 /** fork:the-show - one canvas, drawn from the clock, and the one root that owns every key. */
 @Composable
-internal fun ShowScreen(desk: ShowDesk, hands: ShowHands, see: () -> ShowSee, beat: () -> Float, clock: () -> Long, calm: Boolean, covered: Boolean, modifier: Modifier = Modifier) {
+internal fun ShowScreen(desk: ShowDesk, hands: ShowHands, see: () -> ShowSee, beat: () -> Float, clock: () -> Long, calm: Boolean, covered: Boolean, modifier: Modifier = Modifier, colourSelection: String? = null) {
     val inter = fanartFontFamily()
     val serif = FontFamily(Font(Res.font.playfair_extrabold, Black))
     val measurer = rememberTextMeasurer(cacheSize = 0)
@@ -144,15 +144,20 @@ internal fun ShowScreen(desk: ShowDesk, hands: ShowHands, see: () -> ShowSee, be
     pen.calm = calm
     val draw = remember(pen) { ShowDraw(pen, desk, hands, { seen() }, beat) }
     var now by remember { mutableLongStateOf(clock()) }
-    LaunchedEffect(covered) {
+    val trailerEnd = remember(desk.pages) { ShowCuts(desk.pages.count { it is ShowPage.Scene }).end }
+    // Only the static colour picker can sleep. All scenes, sound-synchronised cuts and
+    // transitions retain the original display-rate clock. The picker wakes on a new
+    // selection, page, transition, open or uncover, without a timer or background poll.
+    LaunchedEffect(covered, calm, desk.turn, desk.page, desk.way, desk.colourRevision, colourSelection) {
         if (covered) return@LaunchedEffect
-        while (true) {
+        draw.wakeColour()
+        do {
             withFrameNanos { }
             now = clock()
             desk.tick(now)
             UiMotion.markBusy(120)
-            if (desk.page == ShowPage.Trailer && desk.way == null && beat() >= ShowCuts(desk.pages.count { it is ShowPage.Scene }).end) desk.trailerOver()
-        }
+            if (desk.page == ShowPage.Trailer && desk.way == null && beat() >= trailerEnd) desk.trailerOver()
+        } while (desk.open && (!ShowFramePolicy.isColour(desk.page) || !draw.idleColour(desk.page, desk.way != null, hands.accent())))
     }
     // The ways through the letters are looked for before they are needed.
     LaunchedEffect(pen, desk.turn) { withContext(Dispatchers.Default) { runCatching { pen.warm("Nuvio", false); desk.pages.forEach { p -> (p as? ShowPage.Scene)?.let { pen.warm(it.item.label, it.item.serif) } } } } }
@@ -218,7 +223,7 @@ internal fun ShowOverHome(modifier: Modifier = Modifier, home: @Composable () ->
 @Composable
 private fun rememberShowHides(): Boolean = remember { derivedStateOf { Show.desk.let { it.open && !it.leaving && it.way?.from.let { f -> f != null || it.way == null } } } }.value
 
-private var started = false
+private val startup = ShowStartup()
 
 /**
  * Once after the start: a new installation gets its defaults and, unless its user knows Nuvio already, the first setup. Nothing else starts by itself:
@@ -230,17 +235,17 @@ internal fun ShowStart(onShowHome: () -> Unit) {
     val desk = Show.desk
     val home by rememberUpdatedState(onShowHome)
     LaunchedEffect(Unit) {
-        if (started) return@LaunchedEffect
-        started = true
-        // Before anything reads the settings. Asking whether this is a new installation also writes it down: later the answer would be another.
-        NewInstallDefaults.applyIfNeeded()
-        if (!Show.hands.facts().fresh) return@LaunchedEffect
-        // What comes with the account needs a moment. It says whether this is somebody who has used Nuvio before.
-        repeat(WAITS) {
-            if (desk.skipSetupOfPro()) { Prove.saw("show.setup", "left out"); Show.refresh(); return@LaunchedEffect }
-            delay(500)
-        }
-        if (!desk.open) Show.openSetup()
+        startup.run(
+            defaults = NewInstallDefaults::applyIfNeeded,
+            fresh = { Show.hands.facts().fresh },
+            skipSeasoned = {
+                desk.skipSetupOfPro().also { skipped ->
+                    if (skipped) { Prove.saw("show.setup", "left out"); Show.refresh() }
+                }
+            },
+            pause = { delay(500) },
+            open = { if (!desk.open) Show.openSetup() },
+        )
     }
     val open = desk.open
     LaunchedEffect(desk.turn) { if (desk.turn > 0) home() }
@@ -254,6 +259,3 @@ internal fun ShowStart(onShowHome: () -> Unit) {
         onDispose { if (open) MusicPlayback.fanartPages.value-- }
     }
 }
-
-/** Half seconds. */
-private const val WAITS = 14

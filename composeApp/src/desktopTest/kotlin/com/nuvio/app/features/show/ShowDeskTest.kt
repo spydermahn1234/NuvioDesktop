@@ -183,4 +183,18 @@ class ShowDeskTest {
         assertFalse(s.desk.open)
         assertFalse(s.desk.news().any)
     }
+    @Test
+    fun changingColourPublishesAWakeEvenWhenThePageIsStill() {
+        val fixture = ShowFixture(ShowFacts(fresh = true))
+        fixture.desk.openSetup()
+        fixture.pass(800)
+        fixture.key(Ok)
+        assertEquals(ShowPage.Setup(ShowStep.Colour), fixture.desk.page)
+        val start = fixture.desk.colourRevision
+        fixture.key(Right)
+        assertEquals(start + 1, fixture.desk.colourRevision)
+        fixture.key(Left)
+        assertEquals(start + 2, fixture.desk.colourRevision)
+        assertEquals(0, fixture.hands.accent())
+    }
 }

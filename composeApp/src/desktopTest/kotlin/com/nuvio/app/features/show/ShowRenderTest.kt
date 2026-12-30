@@ -94,6 +94,45 @@ class ShowRenderTest {
     }
 
     @Test
+    fun colourPickerSleepsAndWakesWhenSelectionChanges() {
+        val fixture = ShowFixture(ShowFacts(fresh = true))
+        fixture.desk.openSetup()
+        fixture.pass(800)
+        fixture.key(TonightKey.Ok)
+        var clockReads = 0
+        val scene = ImageComposeScene(1280, 720, Density(1f)) {
+            ShowScreen(fixture.desk, fixture.hands, { ShowSee(emptyMap()) }, { 0f },
+                { clockReads++; fixture.now }, calm = false, covered = false)
+        }
+        var nanos = 0L
+        fun run(frames: Int) {
+            repeat(frames) {
+                fixture.now += 16
+                nanos += 16_000_000
+                scene.render(nanos).close()
+            }
+        }
+        try {
+            run(160)
+            val settled = clockReads
+            run(120)
+            kotlin.test.assertEquals(settled, clockReads, "the settled page is not polling")
+            fixture.desk.key(TonightKey.Right)
+            run(12)
+            assertTrue(clockReads > settled, "selecting another colour wakes the clock")
+            run(180)
+            val settledAgain = clockReads
+            run(120)
+            kotlin.test.assertEquals(settledAgain, clockReads)
+            fixture.desk.key(TonightKey.Ok)
+            run(160)
+            assertTrue(clockReads > settledAgain, "going to the next page wakes the clock")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun otherScreens() {
         for ((name, w, h) in listOf(Triple("wide", 2560, 1080), Triple("tall", 1280, 960))) {
             val s = ShowFixture(ShowFixture.PRO)
