@@ -55,7 +55,7 @@ internal object FanartDirector {
 
     /** [portrait]: the scene after the last line, when it is long enough for all the words to write the picture. */
     class Show(val acts: List<Act>, val cuts: List<Cut>, val portrait: Int?) {
-        fun describe(): String = Act.entries.filter { it != Act.Poster && it != Act.Fly }.map { a -> "${a.name.lowercase()} ${acts.count { it == a }}" }.plus("drops ${cuts.size}").joinToString(", ") + if (portrait != null) ", portrait" else ""
+        fun describe(): String = Act.entries.filter { it != Act.Poster && it != Act.Fly && it != Act.Night }.map { a -> "${a.name.lowercase()} ${acts.count { it == a }}" }.plus("drops ${cuts.size}").joinToString(", ") + if (portrait != null) ", portrait" else ""
     }
 
     private const val WINDOW_LEAST_MS = 1_400L
@@ -108,7 +108,7 @@ internal object FanartDirector {
         var wished = -WISH_EVERY
         val same = HashMap<Act, Int>()
         lines.forEachIndexed { n, i ->
-            val wish = wishes[n]?.takeUnless { it == Act.Fly } ?: return@forEachIndexed
+            val wish = wishes[n]?.takeUnless { it == Act.Fly || it == Act.Night } ?: return@forEachIndexed
             val liked = (extras?.taste?.score(wish) ?: 0).coerceAtLeast(0)
             if (i - (same[wish] ?: -SAME_WISH_EVERY) < SAME_WISH_EVERY - 2 * liked) return@forEachIndexed
             if (acts[i] != Act.Poster || i - wished < if (liked > 0) 1 else WISH_EVERY) return@forEachIndexed

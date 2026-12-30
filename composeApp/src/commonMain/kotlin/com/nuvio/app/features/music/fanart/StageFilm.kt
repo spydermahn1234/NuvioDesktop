@@ -121,6 +121,7 @@ internal fun FanartVideoShow(
     reduced: Boolean,
     modifier: Modifier = Modifier,
     wordSigns: Boolean = true,
+    taste: StageTaste = StageTaste(),
 ) {
     val font = LocalFanartFont.current
     val resolver = LocalFontFamilyResolver.current
@@ -137,6 +138,19 @@ internal fun FanartVideoShow(
         else FanartDirector.plan(scenes, shape, cinema = story) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
     }
     val signed = remember(scenes, show, wordSigns, reduced) { if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts) }
+    // Video gets the same fixed-glyph treatment; photo contact sheets and depth focus never replace real footage.
+    val treatmentHistory = remember(scenes, reduced) { arrayOfNulls<List<StageTreatments.Cue>>(1) }
+    val treatments = remember(scenes, show, story, reduced, taste) {
+        val fresh = StageTreatments.plan(scenes, show.acts, story, reduced = reduced, allowLetters = taste.score(StageTaste.LETTER_MATCH) > -StageTaste.MOST, allowSheet = false, allowFocus = false)
+        val atMs = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { position.value }
+        StageTreatments.revise(treatmentHistory[0], fresh, atMs).also { treatmentHistory[0] = it }
+    }
+    val matchLayouts = remember(treatments, scenes, heavy, measurer) {
+        treatments.associateWith { cue ->
+            (scenes[cue.first].words.single().text + scenes[cue.last].words.single().text).toSet()
+                .associateWith { ch -> measurer.measure(ch.toString(), heavy, softWrap = false, maxLines = 1) }
+        }
+    }
     val at by remember(scenes) { derivedStateOf { FanartShowRules.sceneAt(scenes, position.value) } }
     val set = remember(film, scenes, show, heavy, measurer) { HashMap<Int, ShowScene>() }
     val last = remember(film) { arrayOfNulls<FilmFrame>(1) }
@@ -164,10 +178,13 @@ internal fun FanartVideoShow(
         val music = parts?.takeIf { it.has(now) }
         val motion = story.frame(now, if (reduced) 0f else FanartShowRules.pulse(map?.sinceLast(Onset.KICK, now, 500L)), music?.level(com.nuvio.app.features.music.parts.Part.Bass, now) ?: 0f, music?.level(com.nuvio.app.features.music.parts.Part.Voice, now) ?: 0f, reduced)
         val kick = motion.kick
-        val here = listOfNotNull(scene(at - 1)?.takeIf { FanartShowRules.gone(it.scene, now) < 1f }, scene(at)).filter { it.scene.kind != FanartShowRules.Kind.Rest }
+        val match = treatments.firstOrNull { now in it.fromMs until it.toMs && it in matchLayouts && story.impactAt(now, CUT_MS) == null && taste.score(StageTaste.LETTER_MATCH) > -StageTaste.MOST &&
+            show.acts.getOrNull(it.first) == FanartDirector.Act.Poster && show.acts.getOrNull(it.last) == FanartDirector.Act.Poster }
+        val ordinary = listOfNotNull(scene(at - 1)?.takeIf { FanartShowRules.gone(it.scene, now) < 1f }, scene(at)).filter { it.scene.kind != FanartShowRules.Kind.Rest }
+        val here = if (match == null) ordinary else emptyList()
         fun DrawScope.whole() {
             drawRect(FanartInk.Dark, Offset.Zero, Size(PAGE, tall))
-            val bright = if (here.isEmpty()) 1f else 1f - (1f - DARK) * here.maxOf { FanartShowRules.come(it.scene, now) * (1f - FanartShowRules.gone(it.scene, now)) }
+            val bright = if (ordinary.isEmpty()) 1f else 1f - (1f - DARK) * ordinary.maxOf { FanartShowRules.come(it.scene, now) * (1f - FanartShowRules.gone(it.scene, now)) }
             frame?.let { drawRect(it.picture(tall, bright), Offset.Zero, Size(PAGE, tall)) }
             // fork:word-signs
             fun named(over: Boolean) = here.forEach { h -> signed[scenes.indexOf(h.scene)]?.let { sign(it, h, now, 1f, onPink = false, kick, tall, over) } }
@@ -176,6 +193,9 @@ internal fun FanartVideoShow(
             named(over = true)
             if (here.isNotEmpty()) frame?.let { drawRect(it.people(tall), Offset.Zero, Size(PAGE, tall)) }
             here.forEach { act(it, now, 1f, front = true, onPink = false, kick, map, reduced, tall, parts, cinemaBeat = motion.beat) }
+            if (match != null) matchLayouts[match]?.let { laid ->
+                letterMatch(match, scenes[match.first].words.single().text, scenes[match.last].words.single().text, laid, now, tall)
+            }
         }
         scale(unit, Offset.Zero) {
             val drop = if (reduced) null else story.impactAt(now, CUT_MS)

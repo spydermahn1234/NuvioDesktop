@@ -140,12 +140,12 @@ internal fun StageRehearsalPage(part: StageRehearsalPart, film: StageFilm?, plac
                 if (unit <= 0f) return@Canvas
                 val tall = size.height / unit
                 val camera = StageCamera(0.05f, 6f, 3f)
-                val look = PlaceLook(0.5f, 0.2f, StageLight(500f, 200f, 1.6f, 1f, 1_400f, 400f, 0.4f), listOf(0.5f), 1f)
+                val look = PlaceLook(bright = 0.75f, focusAmount = 0.65f, focusDepth = 0.45f)
                 val people = part == StageRehearsalPart.PlacePeople
                 val brush = if (people) place.first.people(place.second, camera, tall, PictureFrame.NONE, look) else place.first.picture(camera, tall, PictureFrame.NONE, look)
                 scale(unit, Offset.Zero) {
                     // They come and go, so half seen is drawn too: that is a program of its own.
-                    if (part == StageRehearsalPart.PlaceWords) for (kind in PlaceMask.entries) {
+                    if (part == StageRehearsalPart.PlaceWords) for (kind in listOf(PlaceMask.Seen)) {
                         drawContext.canvas.saveLayer(Rect(0f, 0f, PAGE, tall), Paint())
                         drawRect(androidx.compose.ui.graphics.Color.Gray, Offset(200f, 200f), Size(600f, 300f))
                         drawRect(place.first.mask(camera, tall, PictureFrame.NONE, 0.5f, kind), Offset.Zero, Size(PAGE, tall), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)

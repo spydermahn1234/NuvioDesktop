@@ -31,34 +31,12 @@ private fun DrawScope.layer(paint: Paint, tall: Float, draw: DrawScope.() -> Uni
     drawContext.canvas.restore()
 }
 
-/** fork:words-inside - [words] where they stand: their shadow on what is behind them, themselves, and their light on what is beside them. */
+/** Only real depth occlusion: words no longer cast artificial shadows or emit coloured light. */
 internal fun DrawScope.inside(s: ShowScene, now: Long, alpha: Float, tall: Float, mask: (PlaceMask) -> Brush, words: DrawScope.() -> Unit) {
     if (alpha <= 0.004f) return
-    layer(Paint().apply { colorFilter = ColorFilter.tint(FanartInk.Dark, BlendMode.SrcIn); this.alpha = 0.6f }, tall) {
-        withTransform({ translate(16f, 24f) }) { words() }
-        drawRect(mask(PlaceMask.Shadow), Offset.Zero, Size(PAGE, tall), blendMode = BlendMode.DstIn)
-    }
     layer(Paint(), tall) {
         words()
         drawRect(mask(PlaceMask.Seen), Offset.Zero, Size(PAGE, tall), blendMode = BlendMode.DstIn)
-    }
-    // A word gives light from when it is sung.
-    layer(Paint().apply { blendMode = BlendMode.Plus }, tall) {
-        for (w in s.words) {
-            val sung = FanartShowRules.sung(w.word, now)
-            if (sung <= 0f) continue
-            val c = w.cell
-            val k = c.size / SET
-            withTransform({
-                translate(c.x, c.base)
-                scale(k, k, Offset.Zero)
-            }) {
-                clipRect(-SET, -SET * 2f, w.layout.size.width * sung + SET * 0.4f, SET) {
-                    drawText(w.layout, Color.Transparent, Offset(0f, -w.layout.firstBaseline), 1f, Shadow(FanartInk.Accent.copy(alpha = 0.34f * alpha), Offset.Zero, 90f / k))
-                }
-            }
-        }
-        drawRect(mask(PlaceMask.Glow), Offset.Zero, Size(PAGE, tall), blendMode = BlendMode.DstIn)
     }
 }
 

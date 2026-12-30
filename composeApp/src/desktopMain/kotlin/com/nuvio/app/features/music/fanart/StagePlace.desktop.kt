@@ -64,63 +64,38 @@ float2 find(float2 p) {
 """
 
 /**
- * fork:stage-light - the point that has moved there, and the light on it. [form] is which way every part of the picture faces. What is between a
- * point and the light keeps it dark: the way to the light is gone along, and anything nearer than the way stands in it. A light of nothing, no
- * rings and full brightness give the picture itself. The last line breaks up the steps a slow shade would have.
+ * Photograph-only depth camera. Rack focus samples the original colour plane; no moving lights,
+ * cast shadows, illuminated rings or synthetic exposure. The same focus plane applies to the cutout.
  */
 internal const val STAGE_PLACE_SKSL = PLACE_FIND + """
 uniform shader picture;
-uniform shader form;
 uniform float2 toPicture;
 uniform float bright;
 uniform float gray;
-uniform float4 light;
-uniform float3 hit;
-uniform float4 rings;
-uniform float3 ringAt;
-uniform float3 accent;
-
-const float HIGH = 760.0;
-
-float grain(float2 p) { return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
+uniform float focusAmount;
+uniform float focusDepth;
 
 half4 main(float2 p) {
     float2 at = find(p);
-    half4 c = picture.eval((at - corner) * toPicture);
+    float2 uv = (at - corner) * toPicture;
+    half4 c = picture.eval(uv);
+    // A bounded nine-tap Gaussian-like blur; bypass every extra sample when no focus cue is active.
+    if (focusAmount > 0.001) {
+        float distance = abs(depthOf(at) - focusDepth);
+        float r = 18.0 * clamp(distance * 2.0, 0.0, 1.0) * clamp(focusAmount, 0.0, 1.0);
+        if (r > 0.5) {
+            float2 d = r * toPicture * 0.73;
+            float2 q = r * toPicture * float2(0.46, 0.61);
+            c = c * 0.20;
+            c += (picture.eval(uv + float2(d.x, 0.0)) + picture.eval(uv - float2(d.x, 0.0))
+                + picture.eval(uv + float2(0.0, d.y)) + picture.eval(uv - float2(0.0, d.y))) * 0.12;
+            c += (picture.eval(uv + q) + picture.eval(uv - q)
+                + picture.eval(uv + float2(q.x, -q.y)) + picture.eval(uv + float2(-q.x, q.y))) * 0.08;
+        }
+    }
     float3 rgb = float3(c.rgb);
-    float z = depthOf(at);
-    float noise = grain(p);
     if (gray > 0.0) rgb = mix(rgb, float3(dot(rgb, float3(0.3, 0.59, 0.11))), gray);
-    float raw = dot(rgb, float3(0.3, 0.59, 0.11));
-    if (light.w > 0.0) {
-        float2 f = form.eval((at - corner) * toNear).rg * 2.0 - 1.0;
-        float3 n = float3(f, sqrt(max(0.05, 1.0 - dot(f, f))));
-        float3 here = float3(at, z * HIGH);
-        float3 way = float3(light.xy, light.z * HIGH) - here;
-        float far = length(way);
-        float dark = 0.0;
-        for (int i = 0; i < 16; i++) {
-            float k = (float(i) + noise) / 16.0;
-            k = k * k * 0.72 + 0.012;
-            float over = depthOf(at + way.xy * k) - (z + (light.z - z) * k);
-            dark = max(dark, smoothstep(0.03, 0.10 + 0.5 * k, over));
-        }
-        float lit = max(0.0, dot(n, way / far)) * (1.0 - dark) * (1.9 / (0.55 + far * far / 1700000.0));
-        float3 other = normalize(float3(hit.xy - at, 0.75 * HIGH));
-        float3 all = float3(0.4 + min(lit, 1.35)) + accent * hit.z * 1.5 * max(0.0, dot(n, other));
-        rgb *= mix(float3(1.0), all, min(light.w, 1.0));
-    }
     rgb *= bright;
-    if (ringAt.z > 0.0) {
-        float away = length(float3((at - ringAt.xy) / 960.0, z * 0.9));
-        float r = 0.0;
-        for (int i = 0; i < 4; i++) {
-            float e = away - rings[i];
-            if (rings[i] > 0.0) r = max(r, smoothstep(0.0, -0.012, e) * smoothstep(-0.2, -0.02, e) * (1.0 - smoothstep(1.1, 1.7, rings[i])));
-        }
-        rgb += accent * (0.22 * float(c.a) + 0.9 * raw) * r * ringAt.z;
-    }
-    rgb += (noise - 0.5) / 255.0 * float(c.a);
     return half4(half3(clamp(rgb, float3(0.0), float3(c.a))), c.a);
 }
 """
@@ -216,15 +191,14 @@ internal fun nearness(raw: FloatArray, w: Int, h: Int): FloatArray {
 
 internal class DesktopStagePlace(override val url: String, private val picture: SkiaImage, private val near: FloatArray, private val w: Int, private val h: Int) : StagePlace {
     private val depth = gray(near, w, h)
-    private val form = Bitmap().let { it.installPixels(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.OPAQUE), facing(near, w, h), w * 4); it.setImmutable(); SkiaImage.makeFromBitmap(it) }
     private var people: Pair<StageCutout, SkiaImage>? = null
 
-    override fun picture(camera: StageCamera, tall: Float, frame: PictureFrame, look: PlaceLook): Brush = PlaceBrush(picture, depth, form, camera, tall, frame, look)
+    override fun picture(camera: StageCamera, tall: Float, frame: PictureFrame, look: PlaceLook): Brush = PlaceBrush(picture, depth, camera, tall, frame, look)
 
     override fun people(cut: StageCutout, camera: StageCamera, tall: Float, frame: PictureFrame, look: PlaceLook): Brush? {
         val image = cut.image ?: return null
         val kept = people?.takeIf { it.first === cut } ?: (cut to SkiaImage.makeFromBitmap(image.asSkiaBitmap())).also { people = it }
-        return PlaceBrush(kept.second, depth, form, camera, tall, frame, look)
+        return PlaceBrush(kept.second, depth, camera, tall, frame, look)
     }
 
     override fun mask(camera: StageCamera, tall: Float, frame: PictureFrame, depth: Float, kind: PlaceMask): Brush = MaskBrush(picture.width, picture.height, this.depth, camera, tall, frame, depth, kind)
@@ -262,23 +236,17 @@ private fun RuntimeShaderBuilder.lay(width: Int, height: Int, near: SkiaImage, c
     return s
 }
 
-private data class PlaceBrush(val image: SkiaImage, val near: SkiaImage, val form: SkiaImage, val camera: StageCamera, val tall: Float, val frame: PictureFrame, val look: PlaceLook) : ShaderBrush() {
+private data class PlaceBrush(val image: SkiaImage, val near: SkiaImage, val camera: StageCamera, val tall: Float, val frame: PictureFrame, val look: PlaceLook) : ShaderBrush() {
     override fun createShader(size: Size): Shader {
         FirstDraws.saw("the picture with its depth")
         val b = RuntimeShaderBuilder(placeEffect)
         val s = b.lay(image.width, image.height, near, camera, tall, frame)
         b.child("picture", image.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
-        b.child("form", form.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
         b.uniform("toPicture", 1f / s, 1f / s)
         b.uniform("bright", look.bright)
         b.uniform("gray", look.gray)
-        val l = look.light ?: StageLight(0f, 0f, 1f, 0f)
-        b.uniform("light", l.x, l.y, l.z, l.amount)
-        b.uniform("hit", l.hitX, l.hitY, l.hit)
-        fun ring(i: Int) = look.rings.getOrElse(i) { -1f }
-        b.uniform("rings", ring(0), ring(1), ring(2), ring(3))
-        b.uniform("ringAt", PAGE / 2f + camera.toX, tall / 2f + camera.toY + 120f, if (look.rings.isEmpty()) 0f else look.ringed)
-        b.uniform("accent", look.accent.red, look.accent.green, look.accent.blue)
+        b.uniform("focusAmount", look.focusAmount.coerceIn(0f, 1f))
+        b.uniform("focusDepth", look.focusDepth.coerceIn(0f, 1f))
         return b.makeShader().asComposeShader()
     }
 }

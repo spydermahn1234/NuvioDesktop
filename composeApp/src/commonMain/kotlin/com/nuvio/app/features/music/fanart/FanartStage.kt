@@ -573,11 +573,7 @@ internal fun FanartStage(
                     }, cuts = cuts.takeIf { !showing })
                 }
                 Box(Modifier.fillMaxSize().graphicsLayer {
-                    val flatLight = if (showing && !reduced && page == StagePage.Stage) {
-                        val level = story.frame(position.value).light
-                        level + (1f-level)*place.there.value
-                    } else 1f
-                    alpha = (1f - (bright*flatLight).coerceIn(0f,1f)) * (1f - if (page == StagePage.Stage && showing) FanartStageMemory.light?.invoke() ?: 0f else 0f)
+                    alpha = (1f - bright.coerceIn(0f,1f)) * (1f - if (page == StagePage.Stage && showing) FanartStageMemory.light?.invoke() ?: 0f else 0f)
                 }.background(FanartInk.Dark))
                 FanartCutLines(cuts)
 
@@ -618,7 +614,7 @@ internal fun FanartStage(
                     // fork:inside-the-video - the player's own picture until the Stage can draw it, and whenever it cannot.
                     val words = remember(timed) { timed?.takeIf { it.isNotEmpty() && FanartShowRules.canShow(it) } }
                     val drawn = key(state.loadId) { rememberStageFilm(state.source, stageOn && settings.lyricShow && settings.songParts && settings.lyricsOn && words != null, position) }
-                    if (drawn != null && words != null) key(state.loadId) { FanartVideoShow(drawn, stageSongTitle(state.track?.title.orEmpty()), words, state.durationMs, position, map?.map, parts, shape, reduced, wordSigns = settings.wordSigns) }
+                    if (drawn != null && words != null) key(state.loadId) { FanartVideoShow(drawn, stageSongTitle(state.track?.title.orEmpty()), words, state.durationMs, position, map?.map, parts, shape, reduced, wordSigns = settings.wordSigns, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }) }
                     else key(state.loadId) { StageVideo(lyrics, position) }
                 }
 

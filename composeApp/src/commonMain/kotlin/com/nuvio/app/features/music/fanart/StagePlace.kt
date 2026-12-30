@@ -93,7 +93,7 @@ internal interface StagePlace {
 internal enum class PlaceMask { Seen, Shadow, Glow }
 
 /** fork:stage-light - how bright the picture is, how much of its colour is gone, the light on it and the rings that go through it in [accent]. */
-internal data class PlaceLook(val bright: Float = 1f, val gray: Float = 0f, val light: StageLight? = null, val rings: List<Float> = emptyList(), val ringed: Float = 0f, val accent: Color = Color.White)
+internal data class PlaceLook(val bright: Float = 1f, val gray: Float = 0f, val light: StageLight? = null, val rings: List<Float> = emptyList(), val ringed: Float = 0f, val accent: Color = Color.White, val focusAmount: Float = 0f, val focusDepth: Float = 0f)
 
 /** Slow the first time; the depth is kept on the disk. Null: the model is not here yet, or the picture could not be read. */
 internal expect fun placeOf(image: Image, url: String): StagePlace?

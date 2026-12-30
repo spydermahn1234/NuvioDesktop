@@ -54,10 +54,10 @@ internal object StageCinema {
             val intensity = tone.energy
             val kick = safe(percussion) * intensity
             val lens = c?.lens(at) ?: Lens.Still
-            // Slow bass breath and voice light, not a new zoom on every beat. Once a break settles it is truly still.
+            // Slow bass breath without synthetic exposure changes; the photo keeps its own light.
             val musical = if (intensity == 0f) lens else lens.copy(push = (lens.push + 0.015f * safe(bass) * intensity).coerceAtMost(0.20f))
             val settled = c?.let { smooth((at-it.startMs)/900f) } ?: 1f
-            return Frame(beat, musical, kick, (tone.light + 0.045f * safe(voice)*intensity).coerceIn(0.68f, 1.06f), settled)
+            return Frame(beat, musical, kick, 1f, settled)
         }
 
         fun impactAt(atMs: Long, windowMs: Long): Long? = impacts.lastOrNull { atMs >= it && atMs - it < windowMs }

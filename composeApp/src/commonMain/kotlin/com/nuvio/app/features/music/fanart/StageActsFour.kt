@@ -232,13 +232,16 @@ internal class StageTaste(private val scores: Map<String, Int> = emptyMap()) {
     companion object {
         const val MOST = 3
         private val KEPT = floatArrayOf(1f, 0.5f, 0.2f, 0f)
-        const val LIGHT = "Light"
+        const val LIGHT = "Light" // Legacy saved preference; moving light is retired.
+        const val LETTER_MATCH = "LetterMatch"
+        const val CONTACT_SHEET = "ContactSheet"
+        const val RACK_FOCUS = "RackFocus"
         const val MOMENT = "Moment"
         const val SOLO = "Solo"
         const val IDEA = "Idea"
         const val PORTRAIT = "Portrait"
         private val LABELS = mapOf(
-            LIGHT to "the moving light", MOMENT to "the one big moment", SOLO to "rings where nobody sings", IDEA to "the idea of the song in each chorus",
+            LETTER_MATCH to "letter match cuts", CONTACT_SHEET to "contact sheet sequences", RACK_FOCUS to "rack focus", MOMENT to "the one big moment", SOLO to "instrumental camera motion", IDEA to "the idea of the song in each chorus",
             Act.Weight.name to "words that fall on the drum", Act.Window.name to "the picture through a word", Act.Orbit.name to "words round the singer",
             Act.Mouth.name to "words out of the mouth", Act.Fill.name to "the singer made of words", Act.Rhyme.name to "rhymes in colour", Act.Rapid.name to "one syllable at a time",
             Act.Force.name to "words as loud as the voice", Act.Band.name to "the band", Act.Duel.name to "two voices", Act.Loved.name to "the line you love", Act.Inside.name to "words inside the photo",
