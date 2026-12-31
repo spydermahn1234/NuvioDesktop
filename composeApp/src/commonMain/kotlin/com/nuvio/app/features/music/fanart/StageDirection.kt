@@ -8,11 +8,11 @@ internal class StageDirection(
     private val reading: List<LongRange>,
 ) {
     companion object {
-        fun plan(story: StageCinema.Plan, pops: List<TimedPop>, reduced: Boolean): StageDirection {
+        fun plan(story: StageCinema.Plan, pops: List<TimedPop>, reduced: Boolean, narrative: StageStory.Plan? = null): StageDirection {
             val reading = pops.map { it.fromMs until it.toMs }
             val finale = story.cues.lastOrNull { it.beat == StageCinema.Beat.Finale }
                 ?.takeIf { it.endMs - it.startMs >= 4_000L && it.startMs >= 12_000L }
-            val peak = finale?.startMs?.takeIf { t ->
+            val peak = (if (narrative == null) finale?.startMs else narrative.peak)?.takeIf { t ->
                 !reduced && !story.still && reading.none { it.first < t + 2400L && it.last >= t - 1800L }
             }
             val outro = story.cues.lastOrNull()?.takeIf {

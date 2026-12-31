@@ -70,7 +70,7 @@ internal object StageCameraPlan {
     private data class ShotInfo(val scale: Scale, val source: Source, val x: Float, val eye: Float,
                                 val light: Float, val cover: Float, val safe: Boolean)
 
-    private fun score(a: ShotInfo, b: ShotInfo, beat: Beat): Float {
+    private fun score(a: ShotInfo, b: ShotInfo, beat: Beat, cue: StageStory.Cue?, styleHint: StageStory.Style?): Float {
         val change = if (a.scale == b.scale) 0f else .52f
         val role = when (beat) {
             Beat.Verse -> if (b.scale == Scale.Medium || b.scale == Scale.Close) .8f else 0f
@@ -81,12 +81,23 @@ internal object StageCameraPlan {
         val subject = if (a.source.subject != null && a.source.subject == b.source.subject) .7f else 0f
         val era = if (a.source.date != null && a.source.date == b.source.date) .25f else 0f
         val style = if (a.source.type != "unknown" && a.source.type == b.source.type) .2f else 0f
-        return role + change + subject + era + style - abs(a.x - b.x) * 2f -
+        val direction = when {
+            cue?.theme == StageStory.Theme.Distance && b.scale == Scale.Wide -> cue.strength * 1.35f
+            cue?.mood == StageStory.Mood.Anger && b.scale == Scale.Performance -> .9f
+            cue?.mood == StageStory.Mood.Desperate && b.scale == Scale.Close -> .95f
+            styleHint == StageStory.Style.Soul && b.scale == Scale.Close -> .85f
+            styleHint == StageStory.Style.Orchestral && b.scale == Scale.Group -> .9f
+            styleHint == StageStory.Style.TripHop && b.light < .45f -> .62f
+            styleHint == StageStory.Style.Rock && b.scale == Scale.Performance -> .75f
+            else -> 0f
+        }
+        return direction + role + change + subject + era + style - abs(a.x - b.x) * 2f -
             abs(a.eye - b.eye) * 3f - abs(a.light - b.light) - abs(a.cover - b.cover) * .4f
     }
 
     fun edit(plan: ShotList?, arts: List<String>, facts: Map<String, PictureFacts>, frames: Map<String, PictureFrame>,
-             tall: Float, story: StageCinema.Plan): ShotList? {
+             tall: Float, story: StageCinema.Plan, narrative: StageStory.Plan? = null,
+             scenes: List<FanartShowRules.Scene> = emptyList()): ShotList? {
         if (plan == null || plan.shots.isEmpty()) return plan
         val take = take(story)
         val info = arts.mapNotNull { url ->
@@ -109,12 +120,14 @@ internal object StageCameraPlan {
             var use = shot
             if (!hero && prior != null && prior.safe && chosen != null && chosen.safe) {
                 val beat = story.beat(shot.fromMs + 1200L)
+                val cue = narrative?.cues?.getOrNull(FanartShowRules.sceneAt(scenes, shot.fromMs + 1200L))
+                fun rank(f: ShotInfo) = score(prior, f, beat, cue, narrative?.style)
                 val avoid = result.takeLast(3).map { it.url } + listOfNotNull(plan.shots.getOrNull(i + 1)?.url)
                 val best = info.entries.filter { (url, f) ->
                     f.safe && url !in avoid && url !in motifs && abs(f.light - chosen.light) < .22f &&
                         abs(f.eye - prior.eye) < .12f && abs(f.x - prior.x) < .18f
-                }.maxByOrNull { score(prior, it.value, beat) }
-                if (best != null && score(prior, best.value, beat) > score(prior, chosen, beat) + .32f)
+                }.maxByOrNull { rank(it.value) }
+                if (best != null && rank(best.value) > rank(chosen) + .32f)
                     use = shot.copy(url = best.key, why = shot.why + " · match cut")
             }
             if (use.url != result.last().url) result += use

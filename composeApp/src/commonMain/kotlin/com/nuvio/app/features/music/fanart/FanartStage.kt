@@ -444,8 +444,18 @@ internal fun FanartStage(
         val at = Snapshot.withoutReadObservation { position.value }
         StageCinema.revise(storyHistory[0], StageCinema.plan(shape, state.durationMs), at).also { storyHistory[0] = it }
     }
-    val direction = remember(story, facts.pops, settings.popUps, reduced, showing) {
-        StageDirection.plan(story, if (settings.popUps && showing) facts.pops else emptyList(), reduced || !showing)
+    val pastStory = remember(state.loadId, showScenes, reduced) { arrayOfNulls<StageStory.Plan>(1) }
+    val narrative = remember(showScenes, story, whole, parts?.complete, facts.pops, settings.popUps, reduced, state.loadId) {
+        if (showScenes == null || reduced) null else {
+            val clock = Snapshot.withoutReadObservation { position.value }
+            val blocked = if (settings.popUps) facts.pops.map { it.fromMs until it.toMs } else emptyList()
+            StageStory.plan(showScenes, story, whole, parts?.takeIf { it.complete }, blocked, pastStory[0],
+                PlanRules.from(showScenes, shape, clock), clock)
+        }
+    }
+    SideEffect { pastStory[0] = narrative }
+    val direction = remember(story, facts.pops, settings.popUps, reduced, showing, narrative) {
+        StageDirection.plan(story, if (settings.popUps && showing) facts.pops else emptyList(), reduced || !showing, narrative)
     }
     // fork:shot-list - in the show the Director says which picture is there when; it changes between two lines, not by the clock.
     val looks by key(artistKey) {
@@ -462,7 +472,7 @@ internal fun FanartStage(
         val matched = MatchRules.frames(looks)
         looks.mapValues { (url, facts) -> StageQuality.frame(facts, matched[url] ?: PictureFrame.NONE, qualityHeight) }
     }
-    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null, reduced, grid, frames, qualityHeight, story) {
+    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null, reduced, grid, frames, qualityHeight, story, narrative) {
         val s = showScenes
         if (s == null || now == null) null else {
             val at = Snapshot.withoutReadObservation { position.value }
@@ -473,7 +483,7 @@ internal fun FanartStage(
             val plannedShots = ShotRules.plan(s, shape, arts, before.shots.first().url.takeIf { it in arts } ?: now, looks, says, cinematic = !reduced)
             val aligned = StageChoreography.photos(plannedShots, grid)
             val reviewed = if (reduced) aligned else StageReview.photos(aligned, arts, looks, frames, qualityHeight)
-            val edited = if (reduced) reviewed else StageCameraPlan.edit(reviewed, arts, looks, frames, qualityHeight, story)
+            val edited = if (reduced) reviewed else StageCameraPlan.edit(reviewed, arts, looks, frames, qualityHeight, story, narrative, s)
             ShotRules.join(before, edited, at, arts)?.also { planned[0] = it }
         }
     }
@@ -620,7 +630,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, onPlan = { choreography = it }) }
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, onPlan = { choreography = it }) }
                     else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {

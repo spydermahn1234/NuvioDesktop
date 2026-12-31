@@ -93,11 +93,22 @@ internal object FanartDirector {
         for (i in duel) if (acts[i] == Act.Poster) acts[i] = Act.Duel
         for (i in loved) if (acts[i] == Act.Poster) acts[i] = Act.Loved
 
+        // A hook can grow from ordinary type into a photograph. Save the aperture for
+        // its last eligible held occurrence, keeping the existing impact and chorus guards.
+        val returns = if (cinema == null) emptySet<Int>() else lines.filter { i ->
+            val s = scenes[i]
+            val w = s.words.last()
+            acts[i] == Act.Poster && w.held && w.toMs - w.fromMs >= WINDOW_LEAST_MS &&
+                w.text.count { it.isLetter() } in 2..10 &&
+                chorusAt(w.fromMs)?.let { it.endMs > s.outMs + 900L } != true &&
+                shape.drops.none { it in s.inMs - 500L..s.outMs + 500L }
+        }.groupBy { i -> scenes[i].words.joinToString(" ") { it.text.lowercase().filter(Char::isLetterOrDigit) } }
+            .values.flatMap { it.dropLast(1) }.toSet()
         var window = -WINDOWS_APART_MS
         for (i in lines) {
             val s = scenes[i]
             val w = s.words.last()
-            if (acts[i] != Act.Poster || !w.held || w.toMs - w.fromMs < WINDOW_LEAST_MS || w.text.count { it.isLetter() } !in 2..10) continue
+            if (i in returns || acts[i] != Act.Poster || !w.held || w.toMs - w.fromMs < WINDOW_LEAST_MS || w.text.count { it.isLetter() } !in 2..10) continue
             // In a chorus the page is in the accent colour: only its last line may take it away.
             if (chorusAt(w.fromMs)?.let { it.endMs > s.outMs + 900L } == true) continue
             if (w.fromMs - window < WINDOWS_APART_MS || shape.drops.any { it in s.inMs - 500L..s.outMs + 500L }) continue
