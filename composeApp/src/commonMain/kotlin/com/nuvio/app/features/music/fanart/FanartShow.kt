@@ -397,6 +397,30 @@ internal fun FanartShow(
         prior[0] = choreography
         onPlan(choreography)
     }
+    // Retain only the adjacent pair, and never arm a late or half-decoded transition.
+    val pairDue by remember(shots, position, reduced) { derivedStateOf {
+        if (reduced) null else StagePhotoEdit.upcoming(shots,position.value)
+    } }
+    var pairReady by remember { mutableStateOf<StagePhotoEdit.Ready?>(null) }
+    LaunchedEffect(pairDue, position) {
+        pairReady = null
+        val pair = pairDue ?: return@LaunchedEffect
+        if (position.value >= pair.at || art != pair.before) return@LaunchedEffect
+        val old = loadPainter(context,pair.before) ?: return@LaunchedEffect
+        val next = loadPainter(context,pair.after) ?: return@LaunchedEffect
+        if (position.value < pair.at) pairReady = StagePhotoEdit.Ready(pair,old,next)
+    }
+    val editPlan: StagePhotoEdit.Plan? = remember(pairReady,frames,looks,high,narrative,scenes,choreography,show) {
+        pairReady?.pair?.let { pair ->
+            if (choreography.spans.any { it.start < pair.at+820L && it.end > pair.at } ||
+                show.cuts.any { it.atMs < pair.at+820L && it.endMs > pair.at }) return@let null
+            val a = looks[pair.before] ?: return@let null
+            val b = looks[pair.after] ?: return@let null
+            val i = FanartShowRules.sceneAt(scenes,pair.at)
+            StagePhotoEdit.plan(a,b,frames[pair.before] ?: PictureFrame.NONE,
+                frames[pair.after] ?: PictureFrame.NONE,high,narrative?.cues?.getOrNull(i),pair.after.hashCode() xor i)
+        }
+    }
     val painted = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.painter.Painter>() }
     val nearIt by remember(passing) { derivedStateOf {
         passing.isNotEmpty() && position.value in passing.first().fromMs - PASSING_BEFORE_MS until passing.last().fromMs
@@ -821,7 +845,15 @@ internal fun FanartShow(
         val link = if (note?.echo != null && current != null && current in here && turn == null &&
             now - current.scene.inMs in 0L..300L && treatment == null && !drawn && !closed)
             inherit(scene(at - 1), current, note.echo, now) else null
+        val edit = pairReady?.takeIf { ready ->
+            !reduced && editPlan != null && ready.pair == pairDue && ready.pair.after == art &&
+                clock - ready.pair.at in 0L until editPlan.duration &&
+                lead == null && treatment == null && turn == null && !closed && !drawn &&
+                (drop == null || now >= drop.endMs) && here.none { it.act == FanartDirector.Act.Fill || it.act == FanartDirector.Act.Inside }
+        }
+        val editPhase = if (edit != null && editPlan != null) (clock-edit.pair.at)/editPlan.duration.toFloat() else 1f
         if (FanartStageMemory.commentary) explain(when {
+            edit != null -> "Photo · " + editPlan?.cut?.name
             sheet != null -> "Contact sheet"
             focus != null -> "Rack focus"
             match != null -> "Letter match"
@@ -840,6 +872,10 @@ internal fun FanartShow(
             if (seen != null) {
                 val b = dimmed().coerceIn(0f, 1f).let { it + (1f - it) * reveal }
                 drawRect(seen.picture(camera, tall, place.frame, PlaceLook(bright = b, focusAmount = focusAmount, focusDepth = focusDepth)), Offset.Zero, Size(PAGE, tall), alpha = place.there.value)
+            }
+            if (edit != null && editPlan != null) {
+                val b = dimmed().coerceIn(0f,1f).let { it+(1f-it)*reveal }
+                photoEdit(edit,editPlan,frames[edit.pair.before] ?: PictureFrame.NONE,frame,tall,b,editPhase)
             }
             if (face != null) painted[face.url]?.let { passing(it, frames[face.url] ?: PictureFrame.NONE, 0.62f, now - face.fromMs, tall) }
             if (production != null && lead == null && turn == null && !drawn && !closed &&
@@ -894,7 +930,7 @@ internal fun FanartShow(
             cut?.image?.let { image ->
                 val c = cut
                 // Under a window and in the photograph they are part of the picture itself.
-                val shown = if (face != null || !aligned) 0f else cutout.alpha.value * (1f - light(now))
+                val shown = if (face != null || !aligned) 0f else cutout.alpha.value * (1f - light(now)) * StageDynamics.ease((editPhase-.7f)/.3f)
                 if (shown > 0f) {
                     // Preserve the photograph's own light, with a static contrast floor for the words.
                     val lit = pink?.let { it.endInclusive - it.start } ?: 0f
@@ -1012,12 +1048,19 @@ internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean
                 val here = if (front && onPink) FanartInk.Light else ink
                 val sungInk = if (onPink) here else FanartInk.Accent
                 fun DrawScope.line(color: Color, sung: Boolean) {
-                    for (w in s.words) if (w.cell.front == front && w !== link?.old) {
+                    val gesture = if (!reduced && !onPink && !sung && link == null && s.act == FanartDirector.Act.Poster)
+                        StageKinetics.choose(s.cue,false,400L) else StageKinetics.Gesture.Still
+                    val driver = if (gesture == StageKinetics.Gesture.Magnet || gesture == StageKinetics.Gesture.Domino)
+                        s.words.indexOfFirst { now >= it.word.fromMs && now < it.word.toMs } else -1
+                    for ((index,w) in s.words.withIndex()) if (w.cell.front == front && w !== link?.old) {
                         val carry = link?.takeIf { it.next === w }
                         val strength = if (carry == null) alpha else maxOf(alpha, there * carry.left * .75f)
                         word(w, if (sung) Long.MAX_VALUE else now, strength, color, onPink, front, kick, map,
                             reduced, if (phase != null) 0f else FanartShowRules.drift(w.cell.row, through),
-                            if (sung) null else parts, s.cue, carry)
+                            if (sung) null else parts, s.cue, carry,
+                            if (driver >= 0 && kotlin.math.abs(index-driver) == 1 && s.words[driver].cell.row == w.cell.row)
+                                StageKinetics.neighbour(gesture,index-driver,FanartShowRules.sung(s.words[driver].word,now))
+                            else StageKinetics.rest)
                     }
                 }
                 when (s.act) {
@@ -1052,7 +1095,7 @@ internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean
     }
 }
 
-private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onPink: Boolean, front: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, drift: Float, parts: SongParts? = null, cue: StageStory.Cue? = null, carry: WordCarry? = null) {
+private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onPink: Boolean, front: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, drift: Float, parts: SongParts? = null, cue: StageStory.Cue? = null, carry: WordCarry? = null, neighbour: StageKinetics.Pose = StageKinetics.rest) {
     val c = w.cell
     val sung = FanartShowRules.sung(w.word, now)
     val k = c.size / SET
@@ -1075,10 +1118,23 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
         cue?.mood == StageStory.Mood.Intimate -> Color(0xFFC2A6FF)
         else -> FanartInk.Accent
     }
+    val pose = if (reduced || onPink || cue == null || carry != null || sung <= 0f || sung >= 1f)
+        neighbour else {
+        val gesture = StageKinetics.choose(cue,w.word.held,w.word.toMs-w.word.fromMs)
+        val voice = parts?.takeIf { it.has(now) }?.level(Part.Voice,now) ?: kick
+        StageKinetics.pose(gesture,sung,voice,w.word.text.hashCode())
+    }
     fun DrawScope.letters(strength: Float, ink: Color) {
         val top = Offset(0f, -w.layout.firstBaseline)
         // A shadow is not drawn fainter with its letters, so it is made so.
         val shadow = if (front) Shadow(FanartInk.Dark.copy(alpha = 0.75f * strength), Offset.Zero, 30f / k) else null
+        if (pose.split != 0f) {
+            val seam = -cap*.48f
+            val off = SET*pose.split
+            clipRect(-SET,-SET*1.5f,wide+SET,seam) { drawText(w.layout,ink,Offset(off,top.y),strength,shadow) }
+            clipRect(-SET,seam,wide+SET,SET*.5f) { drawText(w.layout,ink,Offset(-off,top.y),strength,shadow) }
+            return
+        }
         if (!grows) {
             drawText(w.layout, ink, top, strength, shadow)
             return
@@ -1089,10 +1145,21 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
     }
     withTransform({
         translate(c.x + drift + (carry?.dx ?: 0f), c.base + (carry?.dy ?: 0f))
+        if (pose !== StageKinetics.rest) {
+            val pivot = Offset(c.width*.5f,-c.size*FanartShowRules.CAP*.5f)
+            translate(pose.x*c.size,pose.y*c.size)
+            rotate(pose.angle*(c.size*2f/c.width.coerceAtLeast(1f)).coerceAtMost(1f),pivot)
+            scale(pose.sx,pose.sy,pivot)
+        }
         // The word that is being sung comes a little nearer with the voice.
         if (parts != null && !reduced && sung > 0f && sung < 1f && parts.has(now)) scale(1f + 0.05f * parts.level(Part.Voice, now) * minOf(1f, sung * 8f, (1f - sung) * 8f), Offset(c.width / 2f, -c.size * FanartShowRules.CAP / 2f))
         scale(k, k, Offset.Zero)
     }) {
+        if (pose.echo > .003f) {
+            val step = pose.echo*SET
+            drawText(w.layout,sungInk,Offset(-step,step*.45f-w.layout.firstBaseline),alpha*pose.echo)
+            drawText(w.layout,sungInk,Offset(-step*1.7f,step*.8f-w.layout.firstBaseline),alpha*pose.echo*.48f)
+        }
         val up = SET * 1.5f
         val down = SET * 0.5f
         when {
