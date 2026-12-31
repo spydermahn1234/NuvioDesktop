@@ -252,8 +252,9 @@ internal object PlanRules {
     fun join(old: FanartDirector.Show, fresh: FanartDirector.Show, scenes: List<Scene>, from: Int): FanartDirector.Show {
         if (old.acts.size != scenes.size || fresh.acts.size != scenes.size) return fresh
         var b = from
-        // Four lines of rap are one page: it is not cut in two.
-        fun inside(acts: List<Act>) = b in 1..scenes.lastIndex && acts[b - 1] == Act.Rhyme && acts[b] == Act.Rhyme
+        // Do not splice a new direction through a multi-line exchange or countdown.
+        val grouped = setOf(Act.Rhyme, Act.Duel, Act.Count, Act.Fill)
+        fun inside(acts: List<Act>) = b in 1..scenes.lastIndex && acts[b] in grouped && acts[b - 1] == acts[b]
         while (inside(old.acts) || inside(fresh.acts)) b++
         if (b <= 0) return fresh
         return FanartDirector.Show(old.acts.take(b) + fresh.acts.drop(b), old.cuts.filter { it.scene < b } + fresh.cuts.filter { it.scene >= b }, fresh.portrait)

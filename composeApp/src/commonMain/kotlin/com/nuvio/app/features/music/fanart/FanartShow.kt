@@ -216,7 +216,7 @@ internal fun FanartShow(
     cinema: StageCinema.Plan? = null,
     quality: StageQualityMonitor? = null,
     direction: StageDirection? = null,
-    onPiles: (List<PileRules.Pile>) -> Unit = {},
+    onPlan: (StageChoreography.Plan) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
     val font = LocalFanartFont.current
@@ -260,16 +260,28 @@ internal fun FanartShow(
         }
     }
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
+    val grid = remember(map, map?.complete, reduced) {
+        if (reduced || map == null || !map.complete) emptyList() else map.beat?.beatsMs?.map { it.toLong() }.orEmpty()
+    }
+    val prior = remember(scenes, reduced) { arrayOf(StageChoreography.Plan()) }
+    val phrases = remember(scenes, show, reduced) {
+        if (reduced) emptyList() else StageChoreography.phrases(scenes, show.acts)
+    }
     val previousPiles = remember(scenes, reduced) { arrayOf(emptyList<PileRules.Pile>()) }
     val piles = remember(scenes, show, shape, heavy, measurer, reduced) {
         val fresh = if (reduced) emptyList() else PileRules.plan(scenes, shape, {
             show.acts[it] !in APART && show.acts[it] != FanartDirector.Act.Window
         }) { measurer.measure(it, heavy, softWrap = false, maxLines = 1).size.width / SET }
-        PileRules.revise(previousPiles[0], fresh, Snapshot.withoutReadObservation { position.value })
+        val clock = Snapshot.withoutReadObservation { position.value }
+        val committed = prior[0].at(clock)
+        val allowed = fresh.filterNot { pile ->
+            (committed != null && committed.lead != StageChoreography.Lead.Pile && committed.crosses(pile.startMs, pile.endMs)) ||
+                phrases.any { it.owns(pile.startMs) && it.start < pile.startMs }
+        }
+        PileRules.revise(previousPiles[0], allowed, clock)
     }
     SideEffect {
         previousPiles[0] = piles
-        onPiles(piles)
     }
     // fork:director-camera
     val moves = remember(scenes, shape) {
@@ -289,14 +301,20 @@ internal fun FanartShow(
         if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts, directions.signs.mapNotNull { (n, s) -> sceneLines.getOrNull(n)?.let { it to s } }.toMap())
     }
     val treatmentHistory = remember(scenes, reduced) { arrayOfNulls<List<StageTreatments.Cue>>(1) }
-    val treatments = remember(scenes, show, story, signs, reduced, arts, taste, score, piles) {
+    val treatments = remember(scenes, show, story, signs, reduced, arts, taste, score, piles, grid, phrases) {
         val fresh = StageTreatments.plan(scenes, show.acts, story, signs.keys, reduced, arts.filter { it.isNotBlank() }.distinct().size,
             allowLetters = taste.score(StageTaste.LETTER_MATCH) > -StageTaste.MOST,
             allowSheet = taste.score(StageTaste.CONTACT_SHEET) > -StageTaste.MOST,
             allowFocus = taste.score(StageTaste.RACK_FOCUS) > -StageTaste.MOST)
         val atMs = Snapshot.withoutReadObservation { position.value }
-        StageTreatments.revise(treatmentHistory[0], fresh, atMs).filterNot { cue ->
-            score.reserved(cue.fromMs, cue.toMs) || piles.any { it.overlaps(cue.fromMs, cue.toMs) }
+        val old = treatmentHistory[0]
+        StageTreatments.revise(old, fresh.map { StageChoreography.align(it, grid) }, atMs).filter { cue ->
+            val committed = old?.contains(cue) == true && atMs in cue.fromMs until cue.toMs
+            committed || (!score.reserved(cue.fromMs, cue.toMs) &&
+                prior[0].at(atMs)?.crosses(cue.fromMs, cue.toMs) != true &&
+                phrases.none { it.crosses(cue.fromMs, cue.toMs) } &&
+                show.cuts.none { it.atMs < cue.toMs && it.endMs > cue.fromMs } &&
+                piles.none { it.overlaps(cue.fromMs, cue.toMs) })
         }.also { treatmentHistory[0] = it }
     }
     val upcomingSheet by remember(treatments, position) { derivedStateOf {
@@ -305,9 +323,10 @@ internal fun FanartShow(
     // At most three cached painters for the upcoming instrumental scene; never begin late if a photo is missing.
     var sheetReady by remember { mutableStateOf<Triple<StageTreatments.Cue, String, List<androidx.compose.ui.graphics.painter.Painter>>?>(null) }
     LaunchedEffect(upcomingSheet, art, arts, shots) {
+        val cue = upcomingSheet
+        if (cue != null && sheetReady?.first == cue && sheetReady?.second == art) return@LaunchedEffect
         sheetReady = null
-        val cue = upcomingSheet ?: return@LaunchedEffect
-        if (shots?.shots?.any { it.fromMs in cue.fromMs..cue.toMs } == true) return@LaunchedEffect
+        if (cue == null) return@LaunchedEffect
         val hero = art?.takeIf { it in arts } ?: return@LaunchedEffect
         val sides = arts.filter { it.isNotBlank() && it != hero }.distinct().take(2)
         if (sides.size != 2) return@LaunchedEffect
@@ -317,15 +336,59 @@ internal fun FanartShow(
     // fork:song-idea
     val idea = directions.idea?.takeIf { !reduced && taste.share(StageTaste.IDEA) > 0f }
     // fork:big-moment - the faces that go by, read before they are wanted.
-    val passing = remember(moment, map, arts, looks, shots) {
-        moment?.let { m -> MomentRules.faces(m, map?.beat?.beatsMs?.toList().orEmpty(), arts, looks, shots?.at(m.atMs + 1_500L)?.url ?: art) }.orEmpty()
+    val montageHistory = remember(scenes, reduced) { arrayOf(emptyList<Shot>()) }
+    val passing = remember(moment, map, arts, looks, shots, phrases, piles, treatments, score, grid, show, endsAt, durationMs) {
+        val clock = Snapshot.withoutReadObservation { position.value }
+        val old = montageHistory[0]
+        val fresh = moment?.let { m ->
+            // A pile owns the drop. Its last airborne frame can lead into a beat montage.
+            val afterBurst = piles.firstOrNull { it.owns(m.atMs) }?.endMs ?: m.atMs
+            val afterFinale = score.peak?.takeIf { kotlin.math.abs(it - m.atMs) < 2400L }?.plus(2400L) ?: m.atMs
+            val earliest = maxOf(afterBurst, afterFinale, show.cuts.firstOrNull {
+                m.atMs in it.atMs until it.endMs
+            }?.endMs ?: m.atMs)
+            val entrance = grid.firstOrNull { it in earliest..(earliest + 500L) } ?: earliest
+            MomentRules.faces(m.copy(atMs = entrance), map?.beat?.beatsMs?.toList().orEmpty(),
+                arts, looks, shots?.at(entrance)?.url ?: art)
+        }.orEmpty()
+        when {
+            old.isNotEmpty() && clock in old.first().fromMs until old.last().fromMs -> old
+            fresh.isEmpty() || fresh.first().fromMs < clock -> emptyList()
+            else -> {
+                val start = fresh.first().fromMs
+                val end = fresh.last().fromMs
+                if (end > (endsAt ?: durationMs) || score.reserved(start, end) || phrases.any { it.crosses(start, end) } ||
+                    piles.any { it.overlaps(start, end) } || treatments.any { it.fromMs < end && it.toMs > start } ||
+                    show.cuts.any { it.atMs < end && it.endMs > start }) emptyList() else fresh
+            }
+        }
+    }
+    val choreography = remember(phrases, piles, grid, treatments, passing, score, reduced) {
+        val spans = buildList<StageChoreography.Span> {
+            piles.forEach { add(StageChoreography.pile(it, grid)) }
+            addAll(phrases.filterNot { phrase -> piles.any { it.overlaps(phrase.start, phrase.end) } })
+            treatments.forEach { add(StageChoreography.Span(StageChoreography.Lead.Treatment, it.fromMs, it.toMs)) }
+            if (passing.isNotEmpty()) add(StageChoreography.Span(StageChoreography.Lead.Montage, passing.first().fromMs, passing.last().fromMs))
+            score.peak?.takeIf { peak -> none { it.crosses(peak - 1800L, peak + 2400L) } }?.let {
+                add(StageChoreography.Span(StageChoreography.Lead.Finale, it - 1800L, it + 2400L, it))
+            }
+        }
+        StageChoreography.Plan(spans)
+    }
+    SideEffect {
+        montageHistory[0] = passing
+        prior[0] = choreography
+        onPlan(choreography)
     }
     val painted = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.painter.Painter>() }
-    val nearIt by remember(moment) { derivedStateOf { moment != null && position.value in moment.atMs - PASSING_BEFORE_MS..moment.endMs } }
+    val nearIt by remember(passing) { derivedStateOf {
+        passing.isNotEmpty() && position.value in passing.first().fromMs - PASSING_BEFORE_MS until passing.last().fromMs
+    } }
     LaunchedEffect(nearIt, passing) {
         if (!nearIt) { painted.clear(); return@LaunchedEffect }
         for (s in passing.filter { it.url.isNotEmpty() }) if (s.url !in painted) loadPainter(context, s.url)?.let { painted[s.url] = it }
     }
+    val montageReady = remember(passing) { arrayOfNulls<Boolean>(1) }
     val stills = remember(scenes, show, map) {
         scenes.indices.filter { show.acts[it] == FanartDirector.Act.Stop }.mapNotNull { i ->
             val beats = map?.beat?.beatsMs
@@ -356,7 +419,9 @@ internal fun FanartShow(
     }
     /** How much brighter the picture is than it has to be under words. */
     fun light(now: Long): Float {
-        if (piles.any { it.owns(now) }) return 0f
+        if (piles.any { it.owns(now) }) return .42f * choreography.reveal(now)
+        val owner = choreography.at(now)?.lead
+        if (owner == StageChoreography.Lead.Montage || owner == StageChoreography.Lead.Treatment) return 0f
         val i = FanartShowRules.sceneAt(scenes, now)
         val window = maxOf(windowed(i - 1)?.let { FanartDirector.windowLight(it.words.last(), it.outMs, now) } ?: 0f, windowed(i)?.let { FanartDirector.windowLight(it.words.last(), it.outMs, now) } ?: 0f)
         // The next picture is already under the black page of the way over.
@@ -390,13 +455,20 @@ internal fun FanartShow(
     val cut = cutout.cut
     // A chorus is pink only with somebody on the page: without them the picture stays, and only the slash goes over it. It
     // does not turn pink halfway either, when they are found later.
+    fun pageAt(ms: Long): ClosedFloatingPointRange<Float>? {
+        val lead = choreography.at(ms)?.lead
+        if (lead != null && lead != StageChoreography.Lead.Finale) return null
+        val curtain = score.curtain(ms)
+        if (curtain != null) return if (lead == StageChoreography.Lead.Finale && curtain > 0f) 0f..curtain else null
+        return choreography.pageTime(ms, choruses)?.let { FanartShowRules.pink(choruses, it) }
+    }
     val chorus by remember(choruses, score) { derivedStateOf {
         if (score.curtain(position.value) != null) choruses.size else choruses.indexOfLast { position.value >= it.first }
     } }
     val turns = remember(chorus, choruses) { mutableStateOf(cut?.image != null) }
     val paged = turns.value && cut?.image != null
-    val held by remember(choruses, score) { derivedStateOf {
-        score.curtain(position.value)?.let { it > 0f } ?: (FanartShowRules.pink(choruses, position.value) != null)
+    val held by remember(choruses, score, choreography) { derivedStateOf {
+        pageAt(position.value) != null
     } }
     SideEffect {
         if (cut?.image == null) turns.value = false
@@ -565,22 +637,31 @@ internal fun FanartShow(
         // fork:third-act - where a line says stop, everything does.
         val clock = position.value
         val running = piles.firstOrNull { it.owns(clock) }
-        val now = if (running != null) clock else StopRules.shown(stills, clock)
-        val decor = score.decor(now)
-        val travel = score.travel(now)
-        val curtain = score.curtain(now)
-        val turn = if (curtain == null) FanartShowRules.pink(choruses, now)
-            else if (curtain > 0f) 0f..curtain else null
-        val window = windowed(at)?.let { s -> FanartDirector.window(s.words.last(), s.outMs, now) }
+        val lead = choreography.at(clock)?.lead
+        val now = if (lead != null && lead != StageChoreography.Lead.Phrase) clock else StopRules.shown(stills, clock)
+        val curtain = score.curtain(now)?.takeIf { lead == StageChoreography.Lead.Finale }
+        val turn = pageAt(now)
+        val window = windowed(at)?.takeIf { lead == StageChoreography.Lead.Phrase || lead == null }?.let { s -> FanartDirector.window(s.words.last(), s.outMs, now) }
         // fork:big-moment - the faces go by before the page turns.
         val music = parts?.takeIf { it.has(now) }
         val motion = story.frame(now, if (reduced) 0f else FanartShowRules.pulse(map?.sinceLast(Onset.KICK, now, 500L)), music?.level(Part.Bass, now) ?: 0f, music?.level(Part.Voice, now) ?: 0f, reduced)
         // Stay with the same face in the build: the camera is the hero, not a second montage competing with it.
-        val face = if (motion.beat == StageCinema.Beat.Build || decor < 1f) null else passing.indexOfLast { now >= it.fromMs }.takeIf { it in 0 until passing.lastIndex }?.let { passing[it] }?.takeIf { it.url in painted }
+        val montage = if (lead != StageChoreography.Lead.Montage) {
+            montageReady[0] = null
+            false
+        } else montageReady[0] ?: passing.all { it.url.isEmpty() || it.url in painted }.also { montageReady[0] = it }
+        val face = if (!montage) null else passing
+            .indexOfLast { now >= it.fromMs }.takeIf { it in 0 until passing.lastIndex }
+            ?.let { passing[it] }?.takeIf { it.url in painted }
         val calm = moment?.calm(now) ?: 0f
         val pink = turn?.takeIf { paged && face == null && (window == null || window.black < 1f) }
-        val kick = motion.kick * travel
-        val drop = show.cuts.lastOrNull { now >= it.atMs }
+        val rest = StageChoreography.rest(story.impacts, now)
+        val mix = StageChoreography.mix(motion.beat, lead, show.acts.getOrNull(at) != FanartDirector.Act.Poster,
+            story.still, if (lead == null) maxOf(calm, rest) else 0f)
+        val decor = score.decor(now) * mix.accents
+        val travel = score.travel(now) * choreography.travel(now) * mix.camera
+        val kick = motion.kick * travel * mix.pulse
+        val drop = if (lead == null) show.cuts.lastOrNull { now >= it.atMs } else null
         // fork:stage-place - at the end the camera is back, so that the words write the picture where it is.
         val seen = place.place?.takeIf { !reduced && place.there.value > 0f }
         // fork:solo-page
@@ -598,7 +679,7 @@ internal fun FanartShow(
         if (running != null) {
             scale(unit, Offset.Zero) {
                 if (seen != null) drawRect(
-                    seen.picture(camera, tall, place.frame, PlaceLook(bright = dimmed().coerceIn(0f, 1f))),
+                    seen.picture(camera, tall, place.frame, PlaceLook(bright = dimmed().coerceIn(0f, 1f).let { it + (1f - it) * light(now) })),
                     Offset.Zero, Size(PAGE, tall), alpha = place.there.value
                 )
                 for (index in (at - 1)..at) {
@@ -615,9 +696,9 @@ internal fun FanartShow(
         val water = idea?.let { decor * IdeaRules.level(hooks, now) * taste.share(StageTaste.IDEA).coerceAtMost(1f) * (1f - calm) * (1f - light(now)) } ?: 0f
         // What a drop has cut does not come back whole.
         // And under the page of the way into the next song nothing stands.
-        val closed = film != null && endsAt != null && now >= endsAt + FanartDirector.OPEN_MS
+        val closed = lead == null && film != null && endsAt != null && now >= endsAt + FanartDirector.OPEN_MS
         fun stands(i: Int) = !closed && show.acts.getOrNull(i) !in APART && !(drop != null && drop.whole && drop.scene == i)
-        val drawn = last != null && mosaic != null && now >= last.inMs
+        val drawn = lead == null && last != null && mosaic != null && now >= last.inMs
         val current = scene(at)
         val ordinary = listOfNotNull(scene(at - 1)?.takeIf { stands(at - 1) && FanartShowRules.gone(it.scene, now) < 1f }, current?.takeIf { stands(at) && !(drawn && written.value >= 1f) })
         val accentPath = (pink ?: turn?.takeIf { curtain != null && !paged })?.let {
@@ -628,7 +709,7 @@ internal fun FanartShow(
         }
         val reveal = light(now)
         val treatment = treatments.firstOrNull { now in it.fromMs until it.toMs }?.takeIf {
-            !closed && !drawn && turn == null && window == null && face == null && calm <= 0f &&
+            lead == StageChoreography.Lead.Treatment && !closed && !drawn && turn == null && window == null && face == null &&
                 (drop == null || now >= drop.endMs) && taste.score(when (it.kind) {
                     StageTreatments.KindOf.Letters -> StageTaste.LETTER_MATCH
                     StageTreatments.KindOf.ContactSheet -> StageTaste.CONTACT_SHEET
@@ -677,11 +758,12 @@ internal fun FanartShow(
             // fork:the-band - the instruments, behind everybody: with a line of the band, and where nobody sings.
             if (parts != null && !reduced && pink == null && parts.has(now)) {
                 val there = here.maxOfOrNull { if (it.act == FanartDirector.Act.Band || it.scene.kind == FanartShowRules.Kind.Rest) FanartShowRules.come(it.scene, now) * (1f - FanartShowRules.gone(it.scene, now)) else 0f } ?: 0f
-                if (there > 0f && decor > 0f) band(parts, bass, map, now, decor * there * cutout.words.value, tall)
+                val instrumentGain = if (here.any { it.act == FanartDirector.Act.Band }) score.decor(now) else decor
+                if (there > 0f && instrumentGain > 0f) band(parts, bass, map, now, instrumentGain * there * cutout.words.value, tall)
             }
             // fork:it-remembers - behind the title the song begins with.
             if (at <= 1 && scenes.first().kind == FanartShowRules.Kind.Title && !reduced) marks(memory.plays + 1, now, (1f - FanartShowRules.gone(scenes.first(), now)) * (1f - light(now)), tall)
-            fun DrawScope.named(onPink: Boolean, over: Boolean) = if (calm > 0f || decor < 1f) Unit else here.forEach { h -> signs[scenes.indexOf(h.scene)]?.let { sign(it, h, now, cutout.words.value, onPink, kick, tall, over) } }
+            fun DrawScope.named(onPink: Boolean, over: Boolean) = if (calm > 0f || decor <= 0f) Unit else here.forEach { h -> signs[scenes.indexOf(h.scene)]?.let { sign(it, h, now, cutout.words.value * decor, onPink, kick, tall, over) } }
             both { onPink ->
                 if (match == null && idea != null) idea(idea, water, now, before = false, onPink, kick, tall)
                 // fork:third-act - every chorus has more in the air.
@@ -765,7 +847,7 @@ internal fun FanartShow(
             if (drop != null) {
                 val since = now - drop.atMs
                 // A single readable diagonal punctuation, not a full-screen flash on top of the chorus wipe.
-                if (decor >= 1f && since < FanartDirector.SWEEP_MS) edgeAt(1f - since / FanartDirector.SWEEP_MS.toFloat(), tall).let { (a, b) -> drawLine(FanartInk.Accent, a, b, 34f) }
+                if (score.decor(now) >= 1f && since < FanartDirector.SWEEP_MS) edgeAt(1f - since / FanartDirector.SWEEP_MS.toFloat(), tall).let { (a, b) -> drawLine(FanartInk.Accent, a, b, 34f) }
             }
             if (chapter != null && at == 0 && scenes.first().kind == FanartShowRules.Kind.Title && scenes.first().outMs > 1_500L)
                 drawText(chapter, FanartInk.Light, Offset((PAGE - chapter.size.width) / 2f, 874f), 1f - FanartShowRules.gone(scenes.first(), now), Shadow(FanartInk.Dark.copy(alpha = 0.75f), Offset.Zero, 14f))
@@ -775,7 +857,7 @@ internal fun FanartShow(
             if (window != null) scene(at)?.words?.lastOrNull()?.let { seenThrough(it, window, tall) }
             if (drawn) mosaic?.let { portrait(it, FanartShowRules.through(last!!, now), written.value, tall) }
             // fork:album-film
-            if (film != null && endsAt != null && now >= endsAt && durationMs > endsAt) {
+            if (lead == null && film != null && endsAt != null && now >= endsAt && durationMs > endsAt) {
                 if (!film.follows) wholeAlbum(film, album, (now - endsAt) / (durationMs - endsAt).toFloat(), tall)
                 else over?.let { w -> FanartDirector.window(w.word, durationMs - 250L, now)?.let { seenThrough(w, it, tall) } }
             }
