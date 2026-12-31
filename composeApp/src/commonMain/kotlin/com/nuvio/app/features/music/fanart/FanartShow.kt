@@ -114,6 +114,16 @@ internal class ShowWord(val word: FanartShowRules.Word, val cell: FanartShowRule
     val ends = word.text.indices.map { layout.getBoundingBox(it).right + SET * TIGHT / 2f }
     /** fork:the-band - the word in every weight, the lightest first; only where it is drawn alone. */
     var weights: List<TextLayoutResult> = emptyList()
+    var choice: StageRehearsal.Choice? = null
+    private var prepared = false
+    private var plan: StageDelivery.Plan? = null
+    fun delivery(parts: SongParts?): StageDelivery.Plan? {
+        if (!prepared) {
+            plan = StageDelivery.prepare(word,ends,parts)
+            prepared = true
+        }
+        return plan
+    }
 }
 
 internal class ShowScene(val scene: FanartShowRules.Scene, val words: List<ShowWord>, val act: FanartDirector.Act = FanartDirector.Act.Poster, val more: SceneMore = SceneMore.NONE, val cue: StageStory.Cue? = null)
@@ -614,9 +624,16 @@ internal fun FanartShow(
                             set.copy(front = true) else set
                     }
             }
+            val protectedFaces = if (cue == null) emptyList() else
+                who?.faces?.takeIf { it.isNotEmpty() } ?: StageQuality.faces(looks[art],frame,high)
             ShowScene(
                 s,
-                s.words.mapIndexed { n, w -> ShowWord(w, cells[n], laid[n], landing(w, map)).also { if (band || held == FanartDirector.Act.Force) it.weights = weights.map { style -> measurer.measure(w.text, style, softWrap = false, maxLines = 1) } } },
+                s.words.mapIndexed { n, w -> ShowWord(w, cells[n], laid[n], landing(w, map)).also { item ->
+                    if (band || held == FanartDirector.Act.Force)
+                        item.weights = weights.map { style -> measurer.measure(w.text, style, softWrap = false, maxLines = 1) }
+                    if (cue != null) item.choice = StageRehearsal.choose(
+                        StageKinetics.choose(cue,w.held,w.toMs-w.fromMs),n,cells,protectedFaces,vision,high,w.held,w.text.hashCode())
+                } },
                 held,
                 SceneMore(
                     growth, face, who?.faces.orEmpty(), mouth,
@@ -862,7 +879,12 @@ internal fun FanartShow(
             pink != null -> "Page turn"
             drawn -> "Mosaic"
             drop != null && now < drop.endMs -> "Drop"
-            else -> current?.act?.name ?: "Hold"
+            else -> current?.words?.firstOrNull { it.choice != null && now in it.word.fromMs until it.word.toMs }?.let { active ->
+                val choice = active.choice!!
+                val timing = active.delivery(parts)
+                choice.gesture.name + " · " + (choice.gain*100).roundToInt() + "%" +
+                    (if (timing == null) "" else " · " + timing.beats.size + (if (timing.measured) " vocal" else " estimated"))
+            } ?: current?.act?.name ?: "Hold"
         })
         if (sheet != null) {
             scale(unit, Offset.Zero) { contactSheet(sheet.second, StageTreatments.phase(sheet.first, now), tall) }
@@ -1103,7 +1125,17 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
     val cap = FanartShowRules.CAP * SET
     val lean = SLASH_LEAN * cap
     // Where the slash crosses the baseline: from before the first letter to after the last.
-    val edge = -lean + (wide + lean) * sung
+    val gain = w.choice?.gain ?: 1f
+    val delivery = if (cue != null && !reduced && !onPink && sung > 0f && sung < 1f)
+        w.delivery(parts) else null
+    val beat = delivery?.active(sung)
+    val accent = if (beat == null) 0f else {
+        val u = (sung-beat.start)/(beat.end-beat.start)
+        4f*u*(1f-u)*beat.force*gain
+    }
+    val sweep = delivery?.sweep(sung)
+    val edge = if (sweep == null || beat == null) -lean + (wide + lean)*sung
+        else wide*sweep - (if (beat.start == 0f) lean*(1f-sweep/beat.right).coerceAtLeast(0f) else 0f)
     val wait = if (front) UNSUNG_FRONT else UNSUNG
     val grows = w.word.held && !reduced && map != null && sung > 0f && sung < 1f
     // On the pink page the slash is light, and the words stay as they are.
@@ -1118,12 +1150,13 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
         cue?.mood == StageStory.Mood.Intimate -> Color(0xFFC2A6FF)
         else -> FanartInk.Accent
     }
-    val pose = if (reduced || onPink || cue == null || carry != null || sung <= 0f || sung >= 1f)
+    val rawPose = if (reduced || onPink || cue == null || carry != null || sung <= 0f || sung >= 1f)
         neighbour else {
-        val gesture = StageKinetics.choose(cue,w.word.held,w.word.toMs-w.word.fromMs)
+        val gesture = w.choice?.gesture ?: StageKinetics.choose(cue,w.word.held,w.word.toMs-w.word.fromMs)
         val voice = parts?.takeIf { it.has(now) }?.level(Part.Voice,now) ?: kick
         StageKinetics.pose(gesture,sung,voice,w.word.text.hashCode())
     }
+    val pose = StageRehearsal.amount(rawPose,gain)
     fun DrawScope.letters(strength: Float, ink: Color) {
         val top = Offset(0f, -w.layout.firstBaseline)
         // A shadow is not drawn fainter with its letters, so it is made so.
@@ -1141,7 +1174,7 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
         }
         // The voice itself where it is known; before that a band of the whole sound.
         val loud = parts?.takeIf { it.has(now) }?.level(Part.Voice, now) ?: map!!.heldBand(4 + w.cell.row * 3 % 9, now)
-        scale(1f, FanartShowRules.stretch(sung, loud), Offset.Zero) { drawText(w.layout, ink, top, strength, shadow) }
+        scale(1f, 1f + gain*(FanartShowRules.stretch(sung, loud)-1f), Offset.Zero) { drawText(w.layout, ink, top, strength, shadow) }
     }
     withTransform({
         translate(c.x + drift + (carry?.dx ?: 0f), c.base + (carry?.dy ?: 0f))
@@ -1152,7 +1185,7 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
             scale(pose.sx,pose.sy,pivot)
         }
         // The word that is being sung comes a little nearer with the voice.
-        if (parts != null && !reduced && sung > 0f && sung < 1f && parts.has(now)) scale(1f + 0.05f * parts.level(Part.Voice, now) * minOf(1f, sung * 8f, (1f - sung) * 8f), Offset(c.width / 2f, -c.size * FanartShowRules.CAP / 2f))
+        if (parts != null && !reduced && sung > 0f && sung < 1f && parts.has(now)) scale(1f + gain * 0.05f * parts.level(Part.Voice, now) * minOf(1f, sung * 8f, (1f - sung) * 8f), Offset(c.width / 2f, -c.size * FanartShowRules.CAP / 2f))
         scale(k, k, Offset.Zero)
     }) {
         if (pose.echo > .003f) {
@@ -1188,11 +1221,17 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
                     val next = w.ends.firstOrNull { it > past } ?: wide
                     if (next > past) clipRect(past, -up, next, down) { letters(alpha, ink) }
                 }
+                if (beat != null && accent > .001f) {
+                    // Lift only the measured glyph span of the active syllable. No extra lyric layer persists.
+                    clipRect(beat.left*wide,-up,beat.right*wide,down) {
+                        drawText(w.layout,FanartInk.Light,Offset(0f,-w.layout.firstBaseline),alpha*accent*.34f)
+                    }
+                }
                 val over = cap + SET * 0.13f
                 val under = SET * 0.13f
                 drawLine(
                     if (onPink) FanartInk.Light else FanartInk.Accent, Offset(edge + SLASH_LEAN * over, -over), Offset(edge - SLASH_LEAN * under, under),
-                    strokeWidth = SET * (0.075f + 0.045f * kick), alpha = alpha,
+                    strokeWidth = SET * (0.075f + 0.045f * kick + .036f*accent), alpha = alpha,
                 )
             }
         }
