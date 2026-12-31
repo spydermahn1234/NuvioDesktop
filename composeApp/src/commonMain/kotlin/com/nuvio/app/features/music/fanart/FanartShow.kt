@@ -705,11 +705,33 @@ internal fun FanartShow(
             }
             return@Canvas
         }
+        // A word window reveals the photograph alone. Keep both lyric layers, cutouts,
+        // wipes and signs out of the aperture from the opening frame through the dive.
+        val albumWindow = if (lead == null && film?.follows == true && endsAt != null &&
+            now >= endsAt && durationMs > endsAt && over != null) {
+            FanartDirector.window(over.word, durationMs - 250L, now)
+        } else null
+        val mask = albumWindow ?: window
+        val glyph = if (albumWindow != null) over else if (window != null) scene(at)?.words?.lastOrNull() else null
+        if (mask != null && glyph != null) {
+            if (FanartStageMemory.commentary) explain("Window")
+            com.nuvio.app.core.ui.FirstDraws.saw("the page seen through a word")
+            scale(unit, Offset.Zero) {
+                // The flat photo is already beneath the canvas. Match its light for depth-backed art.
+                if (seen != null) {
+                    val brightness = dimmed().coerceIn(0f, 1f).let { it + (1f - it) * light(now) }
+                    drawRect(seen.picture(camera, tall, place.frame, PlaceLook(bright = brightness)),
+                        Offset.Zero, Size(PAGE, tall), alpha = place.there.value)
+                }
+                seenThrough(glyph, mask, tall)
+            }
+            return@Canvas
+        }
         val water = idea?.let { decor * IdeaRules.level(hooks, now) * taste.share(StageTaste.IDEA).coerceAtMost(1f) * (1f - calm) * (1f - light(now)) } ?: 0f
         // What a drop has cut does not come back whole.
         // And under the page of the way into the next song nothing stands.
         val closed = lead == null && film != null && endsAt != null && now >= endsAt + FanartDirector.OPEN_MS
-        fun stands(i: Int) = !closed && show.acts.getOrNull(i) !in APART && !(drop != null && drop.whole && drop.scene == i)
+        fun stands(i: Int) = !closed && (i == at || windowed(i) == null) && show.acts.getOrNull(i) !in APART && !(drop != null && drop.whole && drop.scene == i)
         val drawn = lead == null && last != null && mosaic != null && now >= last.inMs
         val current = scene(at)
         val ordinary = listOfNotNull(scene(at - 1)?.takeIf { stands(at - 1) && FanartShowRules.gone(it.scene, now) < 1f }, current?.takeIf { stands(at) && !(drawn && written.value >= 1f) })
@@ -874,15 +896,12 @@ internal fun FanartShow(
             }
             if (chapter != null && at == 0 && scenes.first().kind == FanartShowRules.Kind.Title && scenes.first().outMs > 1_500L)
                 drawText(chapter, FanartInk.Light, Offset((PAGE - chapter.size.width) / 2f, 874f), 1f - FanartShowRules.gone(scenes.first(), now), Shadow(FanartInk.Dark.copy(alpha = 0.75f), Offset.Zero, 14f))
-            if (window != null) com.nuvio.app.core.ui.FirstDraws.saw("the page seen through a word")
             if (drawn) com.nuvio.app.core.ui.FirstDraws.saw("the portrait")
             if (pink != null) com.nuvio.app.core.ui.FirstDraws.saw("the page in colour")
-            if (window != null) scene(at)?.words?.lastOrNull()?.let { seenThrough(it, window, tall) }
             if (drawn) mosaic?.let { portrait(it, FanartShowRules.through(last!!, now), written.value, tall) }
             // fork:album-film
             if (lead == null && film != null && endsAt != null && now >= endsAt && durationMs > endsAt) {
                 if (!film.follows) wholeAlbum(film, album, (now - endsAt) / (durationMs - endsAt).toFloat(), tall)
-                else over?.let { w -> FanartDirector.window(w.word, durationMs - 250L, now)?.let { seenThrough(w, it, tall) } }
             }
         }
     }
