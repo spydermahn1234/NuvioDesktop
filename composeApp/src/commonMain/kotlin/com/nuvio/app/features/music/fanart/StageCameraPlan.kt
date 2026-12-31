@@ -46,7 +46,7 @@ internal object StageCameraPlan {
         val src = source(url.orEmpty())
         val origin = if (src.type == "unknown") "" else " · " + src.type
         return "\nShot · " + scale(facts, src).name + origin + (src.date?.let { " · $it" } ?: "") +
-            (if (sustained) " · long take" else "")
+            (if (sustained) " · long take" else "") + (if (facts?.eyes != null) " · eyes" else "")
     }
 
     fun opening(arts: List<String>, facts: Map<String, PictureFacts>, song: String?): String? {
@@ -68,7 +68,7 @@ internal object StageCameraPlan {
     }?.let { (it.startMs + 1400L) until (it.endMs - 1400L) }
 
     private data class ShotInfo(val scale: Scale, val source: Source, val x: Float, val eye: Float,
-                                val light: Float, val cover: Float, val safe: Boolean)
+                                val light: Float, val cover: Float, val safe: Boolean, val marks: StageVision.Eyes?)
 
     private fun score(a: ShotInfo, b: ShotInfo, beat: Beat, cue: StageStory.Cue?, styleHint: StageStory.Style?): Float {
         val change = if (a.scale == b.scale) 0f else .52f
@@ -91,7 +91,9 @@ internal object StageCameraPlan {
             styleHint == StageStory.Style.Rock && b.scale == Scale.Performance -> .75f
             else -> 0f
         }
-        return direction + role + change + subject + era + style - abs(a.x - b.x) * 2f -
+        val pose = if (a.marks != null && b.marks != null)
+            abs(a.marks.tilt - b.marks.tilt) * 1.3f + abs(a.marks.turn - b.marks.turn) * .56f else 0f
+        return direction - pose + role + change + subject + era + style - abs(a.x - b.x) * 2f -
             abs(a.eye - b.eye) * 3f - abs(a.light - b.light) - abs(a.cover - b.cover) * .4f
     }
 
@@ -105,9 +107,10 @@ internal object StageCameraPlan {
             val frame = frames[url] ?: PictureFrame.NONE
             val head = StageQuality.faces(f, frame, tall).firstOrNull() ?: return@mapNotNull null
             val src = source(url)
-            url to ShotInfo(scale(f, src), src, (head.left + head.right) / 3840f,
-                (head.top * .6f + head.bottom * .4f) / tall, f.light, f.cover,
-                StageQuality.framingGrade(f, frame, tall).clear)
+            val marks = StageVision.Projection(f, frame, tall).eyes
+            url to ShotInfo(scale(f, src), src, (marks?.x ?: ((head.left + head.right) * .5f)) / 1920f,
+                (marks?.y ?: (head.top * .6f + head.bottom * .4f)) / tall, f.light, f.cover,
+                StageQuality.framingGrade(f, frame, tall).clear, marks)
         }.toMap()
         val result = mutableListOf(plan.shots.first())
         val motifs = plan.shots.filter { "chorus" in it.why || "opening" in it.why }.map { it.url }.toSet()

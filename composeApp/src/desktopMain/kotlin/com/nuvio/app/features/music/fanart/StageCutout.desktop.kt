@@ -23,6 +23,12 @@ internal actual fun letGo(cut: StageCutout) { cut.image?.asSkiaBitmap()?.close()
 
 internal actual fun cutoutModelReady(): Boolean = CutoutModel.ready() && CutoutModel.enoughMemory()
 
+internal actual fun stageAttention(image: Image): FloatArray? {
+    val bitmap = (image as? BitmapImage)?.bitmap ?: return null
+    val sample = HeroBackdropFramer.readRgbaForFraming(bitmap) ?: return null
+    return HeroBackdropFramer.attention(sample)
+}
+
 internal actual fun lightOf(image: Image, cols: Int, rows: Int, aspect: Float): FloatArray? {
     val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return null
     val w = minOf(bitmap.width, (bitmap.height * aspect).roundToInt()).coerceAtLeast(1)
@@ -42,7 +48,13 @@ internal actual fun cutOut(image: Image, key: String): StageCutout? {
     val somebody = shapeOf(bitmap, key, w, h, faces)?.let { map -> cutOut(bitmap, w, h, FloatArray(map.size) { CutoutRules.firm(map[it]) }, faces) }
     // fork:third-act - the mouth of the largest face, for the words that come out of it.
     val mouth = faces.firstOrNull()?.let { f -> found.firstOrNull { it.left == f.left && it.top == f.top } }?.let { m -> m.mouthX?.let { x -> m.mouthY?.let { y -> androidx.compose.ui.geometry.Offset(x, y) } } }
-    return (somebody ?: if (faces.isEmpty()) null else StageCutout(null, FloatArray(SMALL_COLS * SMALL_ROWS), SMALL_COLS, SMALL_ROWS, faces, bitmap.width, bitmap.height))?.also { it.mouth = mouth }
+    return (somebody ?: if (faces.isEmpty()) null else StageCutout(null, FloatArray(SMALL_COLS * SMALL_ROWS), SMALL_COLS, SMALL_ROWS, faces, bitmap.width, bitmap.height))?.also { cut ->
+        cut.mouth = mouth
+        val head = faces.firstOrNull()
+        if (head != null) cut.eyes = StageVision.eyes(head, found.firstOrNull {
+            it.left == head.left && it.top == head.top && it.right == head.right && it.bottom == head.bottom
+        }?.landmarks)
+    }
 }
 
 /** fork:promo-pictures - a title card, a cover or a view has nobody in it. */

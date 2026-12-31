@@ -437,37 +437,71 @@ internal fun DrawScope.forceful(s: ShowScene, now: Long, alpha: Float, front: Bo
 // ---- The pile, and what a chorus has in the air. ----
 
 /** [wordAt]: the word that fell, where it stood. */
-internal fun DrawScope.pile(p: PileRules.Pile, now: Long, alpha: Float, onPink: Boolean, tall: Float, kick: Float, wordAt: (Int, Int) -> ShowWord?) {
-    if (alpha <= 0.004f) return
-    val t = (now - p.burstMs) / 1_000f
+internal fun DrawScope.pile(p: PileRules.Pile, now: Long, alpha: Float, onPink: Boolean, tall: Float, kick: Float,
+                            wordAt: (Int, Int) -> ShowWord?) = pile(p, now, alpha, onPink, tall, kick, 0f, wordAt)
+
+internal fun DrawScope.pile(p: PileRules.Pile, now: Long, alpha: Float, onPink: Boolean, tall: Float, kick: Float,
+                            lightSide: Float, wordAt: (Int, Int) -> ShowWord?) {
+    if (alpha <= .004f) return
+    val elapsed = now - p.burstMs
+    val t = elapsed.coerceAtLeast(0L) / 1000f
+    val pressure = StageDynamics.pressure(elapsed)
+    val fade = 1f - StageDynamics.ease((t * 1000f / PileRules.BURST_MS - .66f) / .34f)
+    if (fade <= 0f) return
+    val side = lightSide.coerceIn(-1f,1f)
+    // Keep the sampling cost bounded even for a very long verse.
+    var taps = 32
+    val impacts = if (elapsed >= 0) emptyList() else p.pieces.filter {
+        (now - it.fallsMs).toFloat() - PileRules.FALL_MS in 0f..420f
+    }.takeLast(4)
     p.pieces.forEachIndexed { n, piece ->
         if (now < piece.fallsMs) return@forEachIndexed
         val w = wordAt(piece.scene, piece.word) ?: return@forEachIndexed
-        val f = PileRules.fallen(now - piece.fallsMs)
+        val age = (now - piece.fallsMs).toFloat()
+        val progress = age / PileRules.FALL_MS.toFloat()
+        val s = StageDynamics.ease(progress)
         val c = w.cell
-        val from = Offset(c.x + c.width / 2f, c.base)
-        val to = Offset(piece.x, tall - piece.y)
-        val s = FanartDirector.smooth((now - piece.fallsMs) / (PileRules.FALL_MS * 0.8f))
-        var at = Offset(from.x + (to.x - from.x) * s, from.y + (to.y - from.y) * f)
-        var turn = piece.turn * s + (1f - s) * 0f + sin(s * Math.PI.toFloat()) * 14f * (FanartDirector.chance(n) - 0.5f)
-        var there = alpha
+        val x0 = c.x + c.width * .5f
+        val fall = StageDynamics.fall(progress)
         val size = c.size + (piece.size - c.size) * s
-        if (t > 0f) {
-            // Everything goes up and out, and comes down past the page.
-            val vx = (piece.x - PAGE / 2f) * 1.5f + (FanartDirector.chance(n + 60) - 0.5f) * 1_500f
-            val vy = -(1_100f + 1_500f * FanartDirector.chance(n + 30))
-            at += Offset(vx * t, vy * t + 1_700f * t * t)
-            turn += (FanartDirector.chance(n + 90) - 0.5f) * 640f * t
-            there *= 1f - ((t * 1_000f / PileRules.BURST_MS - 0.7f) / 0.3f).coerceIn(0f, 1f)
-        } else if (s >= 1f) at += Offset(0f, -5f * kick * FanartDirector.chance(n + 11))
-        val k = size / SET * if (t > 0f) 1f + 0.9f * t else 1f
+        val landing = StageDynamics.contact(age - PileRules.FALL_MS)
+        var impulse = 0f
+        if (progress >= 1f) for (hit in impacts) if (hit.fallsMs > piece.fallsMs) {
+            impulse += StageDynamics.transfer(piece.x - hit.x, piece.y - hit.y,
+                (now - hit.fallsMs - PileRules.FALL_MS).toFloat())
+        }
+        val squeeze = pressure * s
+        val x = x0 + (piece.x - x0) * s + (PAGE * .5f - piece.x) * .045f * squeeze
+        val y = c.base + (tall - piece.y - c.base) * fall + piece.y * .135f * squeeze -
+            10f * impulse.coerceIn(-.45f,1f) - 4f * kick * s * (1f - pressure) * FanartDirector.chance(n+11)
+        val flight = if (elapsed > 0) StageDynamics.flight(n, piece.x, t) else null
+        val px = x + (flight?.x ?: 0f)
+        val py = y + (flight?.y ?: 0f)
+        val k = (size / SET * (flight?.zoom ?: 1f)).coerceAtLeast(.001f)
+        val h = 1f - .16f * squeeze - .22f * landing
+        val angle = piece.turn * s + sin(s * Math.PI.toFloat()) * 14f * (FanartDirector.chance(n) - .5f) +
+            3f * impulse + (flight?.angle ?: 0f)
+        val radius = (w.layout.size.width + SET * 2f) * k
+        if (px < -radius || px > PAGE + radius || py < -radius || py > tall + radius) return@forEachIndexed
         val ink = if (onPink) FanartInk.Dark else if (n % 4 == 0) FanartInk.Accent else FanartInk.Light
-        withTransform({
-            translate(at.x, at.y)
-            rotate(turn, Offset(0f, -size * 0.36f))
-            scale(k, k, Offset.Zero)
+        val lit = (.90f + .10f * side * (px / (PAGE * .5f) - 1f)).coerceIn(.76f,1f)
+        val opacity = alpha * fade * lit * (1f - s * .36f * (1f - StageDynamics.ease(t / .06f)))
+        fun sample(dx: Float, dy: Float, strength: Float, shadow: Boolean) = withTransform({
+            translate(px - dx, py - dy)
+            rotate(angle, Offset(0f, -size * .36f))
+            scale(k * (1f + .08f * landing), k*h, Offset.Zero)
             translate(-w.layout.size.width / 2f, 0f)
-        }) { drawText(w.layout, ink, Offset(0f, -w.layout.firstBaseline), there * if (t > 0f) 1f else 0.55f + 0.45f * (1f - s)) }
+        }) {
+            val shade = if (!shadow) null else Shadow(FanartInk.Dark.copy(alpha = .52f * strength),
+                Offset(-side * 9f / k, 4f / k), 6f / k)
+            drawText(w.layout, ink, Offset(0f, -w.layout.firstBaseline), strength, shade)
+        }
+        if (flight != null && taps >= 2 && abs(flight.smearX) + abs(flight.smearY) > 4f) {
+            sample(flight.smearX, flight.smearY, opacity * .09f, false)
+            sample(flight.smearX * .5f, flight.smearY * .5f, opacity * .17f, false)
+            taps -= 2
+        }
+        sample(0f,0f,opacity,flight == null && s > .8f && n < 24)
     }
 }
 

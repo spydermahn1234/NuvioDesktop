@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 internal class StageCutout(val image: ImageBitmap?, small: FloatArray, val cols: Int, val rows: Int, val faces: List<FanartShowRules.Box>, val width: Int, val height: Int) {
     /** fork:third-act - the mouth of the first of the [faces], as shares of the picture; null when it is not known. */
     var mouth: androidx.compose.ui.geometry.Offset? = null
+    var eyes: StageVision.Eyes? = null
     private val sums = CutoutRules.sums(small, cols, rows)
 
     /** How much of a part of the picture they hide. */
@@ -33,6 +34,8 @@ internal class StageCutout(val image: ImageBitmap?, small: FloatArray, val cols:
 internal expect fun cutOut(image: Image, key: String): StageCutout?
 
 /** fork:stage-director - the light of [image], its middle cut to [aspect], in [cols] x [rows] parts, 0..1. */
+internal expect fun stageAttention(image: Image): FloatArray?
+
 internal expect fun lightOf(image: Image, cols: Int, rows: Int, aspect: Float): FloatArray?
 
 /** fork:shot-list - nobody will draw [cut]. */
@@ -77,7 +80,13 @@ internal object StageCutouts {
             val cut = cutOut(image, url)
             try {
                 val light = lightOf(image, 32, 18, 16f / 9f)?.average()?.toFloat() ?: return@withContext null
-                PictureFacts(cut?.image != null, cut?.faces.orEmpty(), light, if (cut?.image == null) 0f else cut.cover(FanartShowRules.Box(0f, 0f, 1f, 1f)), image.width, image.height) to ready
+                val field = runCatching {
+                    val luma = lightOf(image, StageVision.COLS, StageVision.ROWS, image.width.toFloat() / image.height)
+                    luma?.let { StageVision.analyse(stageAttention(image), it) }
+                }.getOrNull()
+                PictureFacts(cut?.image != null, cut?.faces.orEmpty(), light,
+                    if (cut?.image == null) 0f else cut.cover(FanartShowRules.Box(0f, 0f, 1f, 1f)),
+                    image.width, image.height, cut?.eyes, field) to ready
             } finally {
                 cut?.let(::letGo)
             }

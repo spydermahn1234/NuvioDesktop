@@ -75,6 +75,8 @@ internal actual object HeroBackdropFramer {
 
     /** fork:lyric-show - the faces in [sample] that the model is at least [score] sure of. */
     internal fun facesIn(sample: FramingSample, score: Float): List<HeroBackdropFace> = FramingModels.facesIn(sample.rgba, sample.width, sample.height, score)
+    internal fun attention(sample: FramingSample): FloatArray? =
+        FramingModels.attention(sample.rgba, sample.width, sample.height)
 
     internal const val DefaultModelIdleMs = 10_000L
 
@@ -416,6 +418,10 @@ private class FramingModels private constructor(
                             // fork:third-act - the middle between the corners of the mouth, its last two marks.
                             (column + (marks.get(index * 10 + 6) + marks.get(index * 10 + 8)) / 2f) * stride,
                             (row + (marks.get(index * 10 + 7) + marks.get(index * 10 + 9)) / 2f) * stride,
+                            FloatArray(6) { k ->
+                                if (k % 2 == 0) (column + marks.get(index * 10 + k)) * stride / scaledWidth
+                                else (row + marks.get(index * 10 + k)) * stride / scaledHeight
+                            },
                         )
                     }
                 }
@@ -435,6 +441,7 @@ private class FramingModels private constructor(
                 bottom = (it.y + it.height) / scaledHeight,
                 mouthX = it.mouthX / scaledWidth,
                 mouthY = it.mouthY / scaledHeight,
+                landmarks = it.landmarks,
             )
         }
     }
@@ -479,6 +486,17 @@ private class FramingModels private constructor(
                     lastUsedAtMs = clockMs()
                 }
             } finally {
+                sessionLock.unlock()
+            }
+        }
+
+        fun attention(rgba: ByteArray, width: Int, height: Int): FloatArray? {
+            sessionLock.lock()
+            try {
+                val models = getLocked() ?: return null
+                return models.runSaliency(rgba, width, height)
+            } finally {
+                lastUsedAtMs = clockMs()
                 sessionLock.unlock()
             }
         }
@@ -562,7 +580,7 @@ private class FramingModels private constructor(
     }
 }
 
-private class FaceCandidate(val score: Float, val x: Float, val y: Float, val width: Float, val height: Float, val mouthX: Float, val mouthY: Float) {
+private class FaceCandidate(val score: Float, val x: Float, val y: Float, val width: Float, val height: Float, val mouthX: Float, val mouthY: Float, val landmarks: FloatArray) {
     fun iou(other: FaceCandidate): Float {
         val overlapWidth = (min(x + width, other.x + other.width) - max(x, other.x)).coerceAtLeast(0f)
         val overlapHeight = (min(y + height, other.y + other.height) - max(y, other.y)).coerceAtLeast(0f)

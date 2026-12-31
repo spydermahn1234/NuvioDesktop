@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.withLock
  */
 internal object StagePictures {
     /** Raise the number after a change of what is kept. */
-    private const val KEY = "look1|"
+    private const val KEY = "look2|"
     /** So many new pictures are looked at while one song plays. */
     const val MOST = 14
     /** The Stage hears of the first ones early, and then of all: each time it plans anew. */

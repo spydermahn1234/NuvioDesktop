@@ -23,7 +23,8 @@ import kotlin.math.roundToInt
  * What the Director wants to know of a picture of [width] x [height]. [person]: somebody can be cut out of it. [faces]: as shares of it, the
  * largest first. [light]: how bright it is. [cover]: how much of it the person hides. All 0..1.
  */
-internal data class PictureFacts(val person: Boolean, val faces: List<Box>, val light: Float, val cover: Float, val width: Int, val height: Int) {
+internal data class PictureFacts(val person: Boolean, val faces: List<Box>, val light: Float, val cover: Float, val width: Int, val height: Int,
+    val eyes: StageVision.Eyes? = null, val field: StageVision.Field? = null) {
     /** The first face where it is on a page 1920 wide and 1080 high, which the picture fills. */
     val face: Box? = faces.firstOrNull()?.let { f ->
         val s = max(PAGE / width, TALL / height)
@@ -49,7 +50,8 @@ internal data class PictureFacts(val person: Boolean, val faces: List<Box>, val 
     }
 
     fun encode(): String = listOf(if (person) "1" else "0", (light * 1_000).roundToInt(), (cover * 1_000).roundToInt(), width, height).joinToString(";") + ";" +
-        faces.joinToString("|") { f -> listOf(f.left, f.top, f.right, f.bottom).joinToString(",") { (it * 10_000).roundToInt().toString() } }
+        faces.joinToString("|") { f -> listOf(f.left, f.top, f.right, f.bottom).joinToString(",") { (it * 10_000).roundToInt().toString() } } +
+        ";" + eyes?.encode().orEmpty() + ";" + field?.encode().orEmpty()
 
     companion object {
         const val FACE_NEAR = 190f
@@ -59,7 +61,8 @@ internal data class PictureFacts(val person: Boolean, val faces: List<Box>, val 
         fun decode(kept: String): PictureFacts? = runCatching {
             val p = kept.split(';')
             val faces = p[5].split('|').filter { it.isNotEmpty() }.map { f -> f.split(',').map { it.toInt() / 10_000f }.let { (l, t, r, b) -> Box(l, t, r, b) } }
-            PictureFacts(p[0] == "1", faces, p[1].toInt() / 1_000f, p[2].toInt() / 1_000f, p[3].toInt(), p[4].toInt()).takeIf { it.width > 0 && it.height > 0 }
+            PictureFacts(p[0] == "1", faces, p[1].toInt() / 1_000f, p[2].toInt() / 1_000f, p[3].toInt(), p[4].toInt(),
+                StageVision.decodeEyes(p.getOrNull(6)), StageVision.decodeField(p.getOrNull(7))).takeIf { it.width > 0 && it.height > 0 }
         }.getOrNull()
     }
 }

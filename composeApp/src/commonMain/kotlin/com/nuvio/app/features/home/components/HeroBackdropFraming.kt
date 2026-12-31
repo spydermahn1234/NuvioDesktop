@@ -31,6 +31,8 @@ internal class HeroBackdropFace(
     /** Where their mouth is; null where nobody looked. */
     val mouthX: Float? = null,
     val mouthY: Float? = null,
+    // Normalised eye endpoints and nose tip from the same detector pass.
+    val landmarks: FloatArray? = null,
 )
 
 /**

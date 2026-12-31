@@ -61,9 +61,16 @@ internal fun DrawScope.heavy(w: ShowWord, now: Long, alpha: Float, ink: Color, o
     if (since < -FanartDirector.FALL_MS) return
     val c = w.cell
     val k = c.size / SET
-    val up = if (since < 0L) FanartDirector.above(-since) * 1_000f else 0f
+    val descent = (1f + since / FanartDirector.FALL_MS.toFloat()).coerceIn(0f,1f)
+    val up = (1f - descent * descent) * 1000f
     val tall = FanartDirector.squash(since)
     val color = if (onPink || since < 70L) ink else FanartInk.Accent
+    // Sample the last few milliseconds of the descent, never the resting word.
+    val streak = if (since < 0L) 35f * descent * StageDynamics.ease(-since / 22f) else 0f
+    if (streak > 2f) for (tap in 1..2) withTransform({
+        translate(c.x, c.base - up - tap * streak * .5f)
+        scale(k, k * tall, Offset.Zero)
+    }) { drawText(w.layout, color, Offset(0f, -w.layout.firstBaseline), alpha * (if (tap == 1) .14f else .06f)) }
     withTransform({
         translate(c.x + c.width / 2f, c.base - up)
         scale(1f + (1f - tall) * 0.4f, tall, Offset.Zero)
@@ -74,7 +81,8 @@ internal fun DrawScope.heavy(w: ShowWord, now: Long, alpha: Float, ink: Color, o
     val t = since / 1_000f
     repeat(12) { n ->
         val way = FanartDirector.chance(seed * 31 + n) * 2f - 1f
-        val high = abs(sin(t * 7f)) * 60f * FanartDirector.chance(seed * 31 + n + 500)
+        val launch = 180f + 460f * FanartDirector.chance(seed * 31 + n + 500)
+        val high = maxOf(0f, launch * t - 1650f * t * t)
         drawRect(if (onPink) ink else FanartInk.Accent, Offset(c.x + c.width / 2f + way * (c.width / 2f + t * 420f), c.base + 4f - high), Size(9f, 9f), alpha = alpha * (1f - t / 0.42f))
     }
 }
@@ -82,7 +90,8 @@ internal fun DrawScope.heavy(w: ShowWord, now: Long, alpha: Float, ink: Color, o
 /** What stood on the page at a drop, every letter in two halves along the slash. */
 internal fun DrawScope.pieces(s: ShowScene, through: Float, onPink: Boolean, tall: Float) {
     val apart = FanartDirector.apart(through) * 20f
-    val fall = FanartDirector.fallen(through)
+    val fall = ((through - .32f) / .68f).coerceIn(0f,1f)
+    val flight = 1f - exp(-fall * 2.4f)
     val alpha = 1f - ((through - 0.8f) / 0.2f).coerceIn(0f, 1f)
     val light = if (onPink) FanartInk.Dark else FanartInk.Light
     val other = if (onPink) FanartInk.Dark else FanartInk.Accent
@@ -96,8 +105,9 @@ internal fun DrawScope.pieces(s: ShowScene, through: Float, onPink: Boolean, tal
             val mid = (box.left + box.right) / 2f
             for (side in intArrayOf(-1, 1)) {
                 val lot = FanartDirector.chance(n * 2 + side)
-                val dx = side * (apart + fall * (260f + 640f * lot))
-                val dy = -side * apart * 0.4f + fall * (tall * (0.7f + 0.6f * FanartDirector.chance(n * 7 + side)))
+                val dx = side * (apart + flight * (260f + 640f * lot))
+                val lift = .09f + .28f * FanartDirector.chance(n * 7 + side)
+                val dy = -side * apart * .4f + tall * (1.42f * fall * fall - lift * fall)
                 val up = SET * 1.2f
                 val down = SET * 0.4f
                 val top = mid + SLASH_LEAN * (up - CAP_SET / 2f)
@@ -109,7 +119,7 @@ internal fun DrawScope.pieces(s: ShowScene, through: Float, onPink: Boolean, tal
                 withTransform({
                     translate(w.cell.x + dx, w.cell.base + dy)
                     scale(k, k, Offset.Zero)
-                    rotate(side * fall * (lot - 0.35f) * 95f, Offset(mid, -CAP_SET / 2f))
+                    rotate(side * flight * (lot - .35f) * 108f, Offset(mid, -CAP_SET / 2f))
                 }) { clipPath(half) { drawText(w.layout, if (side < 0) other else light, Offset(0f, -w.layout.firstBaseline), alpha) } }
             }
         }
@@ -120,13 +130,14 @@ internal fun DrawScope.pieces(s: ShowScene, through: Float, onPink: Boolean, tal
 internal fun DrawScope.seenThrough(w: ShowWord, state: FanartDirector.Window, tall: Float) {
     val fits = minOf(1_500f / w.layout.size.width, 560f / CAP_SET)
     val into = FanartDirector.wayThrough(w.word.text)
-    val size = fits * state.size * if (into == null) 1f + state.dive * 0.8f else exp(3.5f * state.dive * state.dive)
+    val dive = StageDynamics.ease(state.dive)
+    val size = fits * state.size * if (into == null) 1f + dive * .8f else exp(3.5f * dive)
     // The upright of a letter, a little under half of a small letter's height.
     val way = into?.let { Offset(w.layout.getBoundingBox(it).left + SET * 0.15f, -SET * 0.26f) }
     val middle = Offset(w.layout.size.width / 2f, -CAP_SET / 2f)
-    val q = FanartDirector.smooth(state.dive * 1.7f)
+    val q = StageDynamics.ease(state.dive * 1.7f)
     val at = if (way == null) middle else Offset(middle.x + (way.x - middle.x) * q, middle.y + (way.y - middle.y) * q)
-    val black = state.black * if (into == null) 1f - state.dive else 1f - ((state.dive - 0.85f) / 0.15f).coerceIn(0f, 1f)
+    val black = StageDynamics.ease(state.black) * if (into == null) 1f - dive else 1f - StageDynamics.ease((state.dive - .85f) / .15f)
     val canvas = drawContext.canvas
     canvas.saveLayer(Rect(0f, 0f, PAGE, tall), Paint())
     drawRect(FanartInk.Dark, Offset.Zero, Size(PAGE, tall), alpha = black)

@@ -93,5 +93,5 @@ internal object StageTreatments {
         (near to far).takeIf { near.isFinite() && far.isFinite() && near in 0f..1f && far in 0f..1f && near - far >= 0.20f }
 
     fun blend(a: Float, b: Float, t: Float) = a + (b - a) * t
-    private fun smooth(v: Float): Float = v.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    private fun smooth(v: Float): Float = StageDynamics.ease(v)
 }

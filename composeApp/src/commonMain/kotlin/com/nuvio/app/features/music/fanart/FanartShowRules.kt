@@ -193,14 +193,15 @@ internal object FanartShowRules {
      * never on a face as long as there is anywhere else, even if the words have to be smaller for it: beside a face that
      * fills the screen, over or under it, or on both sides.
      */
-    fun poster(widths: List<Float>, firsts: List<Float> = widths.map { it * 0.25f }, singer: Singer? = null, tails: List<Boolean> = widths.map { false }, quick: Boolean = false): List<Cell> {
+    fun poster(widths: List<Float>, firsts: List<Float> = widths.map { it * 0.25f }, singer: Singer? = null, tails: List<Boolean> = widths.map { false }, quick: Boolean = false,
+               vision: StageVision.Projection? = null): List<Cell> {
         if (widths.isEmpty()) return emptyList()
         val page = Box(LEFT, TOP, LEFT + WIDE, TOP + HIGH)
         val tries = ArrayList<Set>()
         for (scale in if (singer == null) listOf(1f) else SCALES) for (rows in 1..minOf(ROWS, widths.size)) {
             tries += rows(widths, rows, page, scale, singer, firsts, tails)
             // And all to one side, where a line can be read down.
-            if (singer != null) for (at in listOf(0f, 1f)) tries += rows(widths, rows, page, scale, singer, firsts, tails, listOf(at))
+            if (singer != null || vision != null) for (at in listOf(0f, 1f)) tries += rows(widths, rows, page, scale, singer, firsts, tails, listOf(at))
         }
         val faces = singer?.faces.orEmpty().filter { it.shared(page) > 0f }
         if (faces.isNotEmpty()) {
@@ -209,7 +210,7 @@ internal object FanartShowRules {
             for (b in round) if (b.right - b.left >= 280f && b.bottom - b.top >= 120f) for (rows in 1..minOf(COLUMN_ROWS, widths.size)) tries += rows(widths, rows, b, 1f, singer, firsts, tails)
             if (f.left - page.left >= 220f && page.right - f.right >= 220f) for (rows in 1..minOf(SIDE_ROWS, widths.size)) bothSides(widths, rows, page, f, tails)?.let { tries += it }
         }
-        return tries.map { t -> judge(t, firsts, singer, quick) }.maxBy { it.second }.first
+        return tries.map { t -> judge(t, firsts, singer, quick, vision) }.maxBy { it.second }.first
     }
 
     private val SCALES = listOf(1f, 0.85f, 0.7f, 0.55f)
@@ -258,7 +259,7 @@ internal object FanartShowRules {
     private fun ink(widths: List<Float>, cut: List<IntRange>, sizes: List<Float>): Float = cut.indices.sumOf { (rowWidth(widths, cut[it]) * sizes[it] * sizes[it]).toDouble() }.toFloat()
 
     /** The cells of [t], each behind or in front, and what they are worth. */
-    private fun judge(t: Set, firsts: List<Float>, singer: Singer?, quick: Boolean): Pair<List<Cell>, Float> {
+    private fun judge(t: Set, firsts: List<Float>, singer: Singer?, quick: Boolean, vision: StageVision.Projection?): Pair<List<Cell>, Float> {
         // A small row beside a very large one is worth less than two that match.
         val balance = t.sizes.min() / t.sizes.max()
         val rows = t.cells.groupBy { it.row }.values
@@ -266,7 +267,11 @@ internal object FanartShowRules {
         // On fast lines favour a consistent size and a short eye path over dramatic splits.
         val split = quick && rows.any { row -> row.zipWithNext().any { (a, b) -> b.x - a.x - a.width > a.size } }
         val pace = if (quick) (0.48f + 0.52f * balance) / (1f + .10f * (rows.size - 1)) else 0.72f + 0.28f * balance
-        val worth = t.ink * pace * (if (orphan) .86f else 1f) * (if (split) .58f else 1f)
+        // Saliency breaks close calls only. Face safety and readability keep priority.
+        val busy = if (vision == null) 0f else t.cells.sumOf {
+            (vision.attention(box(it)) * it.width * it.size).toDouble()
+        }.toFloat() / t.ink.coerceAtLeast(1f)
+        val worth = t.ink * pace * (if (orphan) .86f else 1f) * (if (split) .58f else 1f) * (1f - .38f * busy.coerceIn(0f,1f))
         if (singer == null) return t.cells to worth
         val cells = t.cells.mapIndexed { i, c -> c.copy(front = !canHide(c, firsts[i], singer)) }
         val inFront = if (singer.behind == null) 0f else cells.sumOf { if (it.front) (it.width * it.size).toDouble() else 0.0 }.toFloat() / t.ink

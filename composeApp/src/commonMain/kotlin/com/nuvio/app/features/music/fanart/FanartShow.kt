@@ -298,7 +298,9 @@ internal fun FanartShow(
     // Aim through the same crop as the photograph, including after resize.
     val towards = remember(place.place, place.frame, looks, high) {
         val facts = place.place?.let { looks[it.url] }?.takeIf { it.whole }
-        StageQuality.faces(facts, place.frame, high).firstOrNull()?.let {
+        val eyes = facts?.let { StageVision.Projection(it, place.frame, high).eyes }
+        if (eyes != null) Offset(eyes.x - PAGE / 2f, eyes.y - high / 2f)
+        else StageQuality.faces(facts, place.frame, high).firstOrNull()?.let {
             Offset((it.left + it.right - PAGE) / 2f, (it.top + it.bottom - high) / 2f)
         } ?: Offset.Zero
     }
@@ -501,11 +503,19 @@ internal fun FanartShow(
         val depth = place.place?.takeIf { it.url == art }
         val faceBox = cut?.takeIf { cutout.url == art }?.faces?.firstOrNull()
         if (depth == null || faceBox == null) null else runCatching {
-            val near = depth.depth(faceBox)
+            val near = depth.depth(cut?.eyes?.let { eyes ->
+                val dx = (faceBox.right - faceBox.left) * .28f
+                val dy = (faceBox.bottom - faceBox.top) * .12f
+                FanartShowRules.Box(maxOf(0f, eyes.x - dx), maxOf(0f, eyes.y - dy),
+                    minOf(1f, eyes.x + dx), minOf(1f, eyes.y + dy))
+            } ?: faceBox)
             val far = minOf(depth.depth(FanartShowRules.Box(0.04f, 0.12f, 0.22f, 0.50f)),
                 depth.depth(FanartShowRules.Box(0.78f, 0.12f, 0.96f, 0.50f)))
             StageTreatments.focusPlanes(near, far)
         }.getOrNull()
+    }
+    val vision = remember(looks[art], frame, high) {
+        looks[art]?.takeIf { it.field != null }?.let { StageVision.Projection(it, frame, high) }
     }
     val thin = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Light, fontSize = SET.sp, letterSpacing = (SET * 0.03f).sp) }
 
@@ -570,7 +580,7 @@ internal fun FanartShow(
                 val subject = who ?: StageQuality.faces(looks[art], frame, high).takeIf { it.isNotEmpty() }
                     ?.let { FanartShowRules.Singer(it, null) }
                 FanartShowRules.poster(widths, firsts, subject, s.words.map { FanartShowRules.hasTail(it.text) },
-                    quick = StageReview.fast(s)).map { cell ->
+                    quick = StageReview.fast(s), vision = vision).map { cell ->
                         val set = cell.grown(growth.size * (cue?.size ?: 1f))
                         // Begin a recurring phrase in front, then permit the measured cutout to wrap it.
                         if (cue != null && cue.total > 1 && cue.motif == 1 && subject?.faces.orEmpty().none { faceBox ->
@@ -634,9 +644,9 @@ internal fun FanartShow(
         }
     }
     // Kept when the picture changes: the lines they came from need not be set again for them.
-    val fallen = remember(piles) { HashMap<Int, ShowWord>() }
+    val fallen = remember(piles, heavy, measurer, high) { HashMap<Int, ShowWord>() }
     fun fallenWord(i: Int, n: Int): ShowWord? = scenes.getOrNull(i)?.words?.getOrNull(n)?.let { w ->
-        fallen.getOrPut(i * 1_000 + n) { ready[i]?.words?.getOrNull(n) ?: measurer.measure(w.text, heavy, softWrap = false, maxLines = 1).let { l -> ShowWord(w, FanartShowRules.Cell(PAGE / 2f, 540f, 120f, l.size.width / SET * 120f, 0), l) } }
+        fallen.getOrPut(i * 1_000 + n) { scene(i)?.words?.getOrNull(n) ?: measurer.measure(w.text, heavy, softWrap = false, maxLines = 1).let { l -> ShowWord(w, FanartShowRules.Cell(PAGE / 2f, 540f, 120f, l.size.width / SET * 120f, 0), l) } }
     }
     val fills = remember(ready) { HashMap<Int, List<Tile>>() }
     // The next one is set before it is wanted.
@@ -746,7 +756,7 @@ internal fun FanartShow(
                     act(poster, now, 1f, false, false, kick, map, reduced, tall, parts, cinemaBeat = motion.beat)
                     act(poster, now, 1f, true, false, kick, map, reduced, tall, parts, cinemaBeat = motion.beat)
                 }
-                pile(running, now, 1f, false, tall, kick) { i, n -> fallenWord(i, n) }
+                pile(running, now, 1f, false, tall, kick, looks[art]?.field?.lightSide ?: 0f) { i, n -> fallenWord(i, n) }
             }
             return@Canvas
         }
