@@ -393,7 +393,7 @@ Needs the new Nuvio on the PC (build.cmd).
 - [ ] (must) Discover: OK, and the slash goes over the page and "In your library" is there; then they are in Artists
 - [ ] (must) Play an album, open Discover, let a song play, then Back: the album goes on where it was
 - [ ] Discover: Right is the next artist, Left the one before, Up another song, and Down artists like this one (Back returns)
-- [ ] Discover: hold OK > Not for me, and that artist does not come again
+- [x] Discover: hold OK > Not for me, and that artist does not come again (2026-12-31): proved by the log, twenty others came after it, and never that artist
 - [ ] Music > Find an artist you do not have, OK: "Add to the library" is in focus over the name, and OK adds
 - [ ] Music > Find, go down to a song and press Right: its artist is added
 - [ ] The Stage > menu: Add and the name of the artist, when you do not have them
