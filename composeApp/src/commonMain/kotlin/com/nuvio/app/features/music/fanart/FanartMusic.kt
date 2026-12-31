@@ -114,6 +114,8 @@ import com.nuvio.app.features.music.defaultMusicCatalog
 import com.nuvio.app.features.music.loadPlaylistQueue
 import com.nuvio.app.features.music.home.HomeRunner
 import com.nuvio.app.features.music.home.PlayHow
+import com.nuvio.app.features.music.library.DiscoverConnection
+import com.nuvio.app.features.music.library.DiscoverSavedRecord
 import com.nuvio.app.features.music.library.GenreQuery
 import com.nuvio.app.features.music.library.LibraryArtist
 import com.nuvio.app.features.music.library.MusicAccountShelves
@@ -345,6 +347,7 @@ internal fun FanartMusic(
     val deck = DiscoverMemory.deck
     val discovering = under == MusicPlace.Discover
     val curator = DiscoverCurator.from(library.settings.discoverCurator)
+    val experience = DiscoverExperience.from(library.settings.discoverExperience)
     val songVotes by com.nuvio.app.features.music.library.MusicLikedSongs.overrides.collectAsState()
     val likedArtists = remember(account.liked, songVotes, entries) {
         val accountLikes = account.liked.filter { songVotes[it.videoId] != false }.distinctBy { it.videoId }
@@ -361,14 +364,35 @@ internal fun FanartMusic(
     }
     val met = if (discovering) deck.find else null
     val metCard = if (discovering) deck.card else null
+    val auditions = remember(metCard) { DiscoverExperienceRules.auditions(metCard?.songs) }
+    val auditionAt = metCard?.let(deck::auditionSlot) ?: 0
+    val crateHeard = remember(metCard, experience) { if (experience == DiscoverExperience.Crate) entries.mapNotNull { it.albumBrowseId }.toSet() else emptySet() }
+    val crateList = remember(metCard, experience, crateHeard) {
+        if (experience == DiscoverExperience.Crate) DiscoverExperienceRules.crate(metCard?.page, crateHeard) else emptyList()
+    }
+    val crateAt = metCard?.let { deck.crateSlot(it, crateList.size) } ?: 0
+    val crate = crateList.getOrNull(crateAt)
+    val crateRecord = crate?.let { DiscoverSavedRecord(it.browseId, it.title, metCard?.page?.name.orEmpty(), metCard?.id, it.year, it.thumbnailUrl) }
+    var crateSaveFocus by remember(crate?.browseId, experience) { mutableStateOf(false) }
+    val connectionAnswer by produceState<Pair<String, List<DiscoverConnection>?>?>(null, experience, metCard?.id, met?.mbid) {
+        val card = metCard
+        if (experience != DiscoverExperience.Connection || card == null) { value = null; return@produceState }
+        if (value?.first != card.id) value = null
+        value = card.id to DiscoverConnectionBook.load(card.page, library.artistOrPreview(card.id), met?.mbid)
+    }
+    val connectionLinks = if (experience == DiscoverExperience.Connection && connectionAnswer?.first == metCard?.id) {
+        DiscoverExperienceRules.links(connectionAnswer?.second.orEmpty(), deck.connectionPath(), library.settings.notForMe)
+    } else emptyList()
+    val connectionAt = (metCard?.let { deck.connectionAt[it.id] } ?: 0).coerceIn(0, connectionLinks.lastIndex.coerceAtLeast(0))
+    val connectionsLoading = experience == DiscoverExperience.Connection && (metCard == null || connectionAnswer?.first != metCard.id)
     // The current request must survive background re-ranking. Only restart lookahead when its keys change.
     suspend fun warmDiscover(find: DiscoverFind, current: Boolean) {
         if (current) deck.loadUntilAnswered(find, catalog) else deck.load(find, catalog)
         artOf(find.name, null, emptySet())
-        deck.cards[find.key]?.let(deck::song)?.let { com.nuvio.app.features.music.LyricsRepository.forTrack(it.tracks.first(), null) }
+        if (experience == DiscoverExperience.Meet || experience == DiscoverExperience.Audition) deck.cards[find.key]?.let(deck::song)?.let { com.nuvio.app.features.music.LyricsRepository.forTrack(it.tracks.first(), null) }
     }
     LaunchedEffect(met?.key) { met?.let { warmDiscover(it, true) } }
-    val nextDiscover = if (discovering) deck.level?.let { it.finds.drop(it.at + 1).take(2) }.orEmpty() else emptyList()
+    val nextDiscover = if (discovering && experience != DiscoverExperience.Connection) deck.level?.let { it.finds.drop(it.at + 1).take(2) }.orEmpty() else emptyList()
     LaunchedEffect(met?.key, nextDiscover.map { it.key }) {
         if (met == null) return@LaunchedEffect
         nextDiscover.forEachIndexed { n, find -> launch {
@@ -377,13 +401,20 @@ internal fun FanartMusic(
         } }
     }
     val sound = remember(player) { DiscoverSound(player) }
-    val metSong = metCard?.let { deck.songs[it.id] ?: 0 }
-    val listening = discovering && !covered
-    LaunchedEffect(listening, metCard, metSong) {
+    val metSong = metCard?.let { if (experience == DiscoverExperience.Audition) auditionAt else deck.songs[it.id] ?: 0 }
+    val listening = discovering && !covered && (experience == DiscoverExperience.Meet || experience == DiscoverExperience.Audition)
+    LaunchedEffect(listening, metCard, metSong, experience) {
         if (!listening || metCard == null) return@LaunchedEffect
         // Going fast through them plays nothing on the way.
         delay(DISCOVER_WAIT_MS)
-        deck.song(metCard)?.let { song -> sound.play(song, onOver = { if (deck.find == met) deck.step(1) }) }
+        deck.song(metCard, experience)?.let { song ->
+            sound.play(song, previewMs = 24_000L.takeIf { experience == DiscoverExperience.Audition }, onOver = {
+                if (deck.find == met) {
+                    if (experience == DiscoverExperience.Audition && deck.auditionSlot(metCard) == auditionAt && auditionAt < auditions.lastIndex) deck.moveAudition(metCard, 1)
+                    else if (!deck.step(1) && experience == DiscoverExperience.Audition) sound.leave()
+                }
+            })
+        }
     }
     DisposableEffect(listening, sound) { onDispose { if (listening) sound.leave() } }
     fun deeper(name: String) {
@@ -566,6 +597,65 @@ internal fun FanartMusic(
         if (how == PlayHow.Now) stageWhenPlaying()
         runner.track(track, how)
     }
+    fun recordCover(record: DiscoverSavedRecord) = MusicCoverAlbum(record.id, record.title, record.artist, record.artistId, record.year, record.cover)
+    fun saveCrate() {
+        val record = crateRecord ?: return
+        val wasSaved = deck.savedRecords().any { it.id == record.id }
+        deck.toggleRecord(record)
+        if (!wasSaved) deck.likeSound(record.artist, true)
+        NuvioToastController.show(if (wasSaved) "Removed from saved records" else "Saved for later: ${record.title}")
+    }
+    fun discoveryAction(action: DiscoverExperienceAction) {
+        val card = metCard
+        fun nextArtist(by: Int) { if (deck.step(by)) cuts.plan(FanartCutKind.Slash, by) }
+        when (experience) {
+            DiscoverExperience.Meet -> when (action) {
+                DiscoverExperienceAction.Next -> discover(DiscoverDo.Next)
+                DiscoverExperienceAction.Previous -> nextArtist(-1)
+                DiscoverExperienceAction.Up -> discover(DiscoverDo.Another)
+                DiscoverExperienceAction.Down -> discover(DiscoverDo.Deeper)
+                DiscoverExperienceAction.Primary -> discover(DiscoverDo.Keep)
+                else -> Unit
+            }
+            DiscoverExperience.Audition -> when (action) {
+                DiscoverExperienceAction.Next -> nextArtist(1)
+                DiscoverExperienceAction.Previous -> nextArtist(-1)
+                DiscoverExperienceAction.Up, DiscoverExperienceAction.Down -> card?.let { deck.moveAudition(it, if (action == DiscoverExperienceAction.Up) -1 else 1) } ?: Unit
+                DiscoverExperienceAction.Primary -> if (card != null && saved(card.id)) NuvioToastController.show("${card.page.name} is in your library") else discover(DiscoverDo.Keep)
+                else -> Unit
+            }
+            DiscoverExperience.Connection -> when (action) {
+                DiscoverExperienceAction.Previous -> if (deck.level?.linked == true) {
+                    val outside = deck.level?.outside == true
+                    deck.shallower()
+                    if (outside) state.back()
+                    cuts.plan(FanartCutKind.Dive)
+                } else nextArtist(-1)
+                DiscoverExperienceAction.Next -> {
+                    val link = connectionLinks.getOrNull(connectionAt)
+                    if (link != null && deck.follow(link)) cuts.plan(FanartCutKind.Dive)
+                    else if (deck.level?.linked != true) nextArtist(1)
+                }
+                DiscoverExperienceAction.Up, DiscoverExperienceAction.Down -> card?.let { deck.moveConnection(it, if (action == DiscoverExperienceAction.Up) -1 else 1, connectionLinks.size) } ?: Unit
+                DiscoverExperienceAction.Primary -> card?.let { state.go(MusicPlace.Artist(it.id, it.page.name)) } ?: Unit
+                else -> Unit
+            }
+            DiscoverExperience.Crate -> when (action) {
+                DiscoverExperienceAction.Previous, DiscoverExperienceAction.Next -> {
+                    val by = if (action == DiscoverExperienceAction.Next) 1 else -1
+                    if (card == null || !deck.moveCrate(card, by, crateList.size)) nextArtist(by)
+                    else cuts.plan(FanartCutKind.Slash, by)
+                }
+                DiscoverExperienceAction.Up, DiscoverExperienceAction.Down -> crateSaveFocus = !crateSaveFocus
+                DiscoverExperienceAction.Save -> saveCrate()
+                DiscoverExperienceAction.Primary, DiscoverExperienceAction.PlayRecord -> {
+                    if (action == DiscoverExperienceAction.Primary && crateSaveFocus) saveCrate()
+                    else crateRecord?.let { playAlbum(recordCover(it), PlayHow.Now) }
+                }
+                else -> Unit
+            }
+        }
+    }
     var importing by remember { mutableStateOf(false) }
     /** OK on a row. Listen again plays an album at once; anywhere else an album opens. */
     fun open(of: MusicRow) {
@@ -599,8 +689,20 @@ internal fun FanartMusic(
     fun curatorItems() = DiscoverCurator.entries.map { mode ->
         MusicMenuItem(if (mode == curator) "${mode.label} / selected" else mode.label, mode.detail) { deck.selectCurator(mode) }
     }
-    fun curatorMenu() = MusicMenuTarget.Lines("Curator", listOf("Choose how far to explore"), null, null, curatorItems())
-
+    fun savedCrateMenu(): MusicMenuTarget.Lines {
+        val records = deck.savedRecords()
+        val rows = records.asReversed().flatMap { record -> listOf(
+            MusicMenuItem(record.title, record.artist) { state.go(MusicPlace.Album(record.id, recordCover(record))) },
+            MusicMenuItem("Remove ${record.title}", "Remove bookmark only", sure = "Press OK again") { deck.toggleRecord(record) }
+        ) }
+        return MusicMenuTarget.Lines("Saved records", listOf("${records.size} records"), null, null,
+            rows.ifEmpty { listOf(MusicMenuItem("No saved records", "Save them in The Crate") {}) })
+    }
+    fun experienceItems() = DiscoverExperience.entries.map { mode ->
+        MusicMenuItem(if (mode == experience) "${mode.label} / selected" else mode.label, mode.fact) { deck.selectExperience(mode) }
+    }
+    fun curatorMenu() = MusicMenuTarget.Lines("Discover modes", listOf("Choose an experience or curator"), null, null,
+        experienceItems() + MusicMenuItem("Saved records", "Your Crate bookmarks") { state.go(MusicPlace.Menu(savedCrateMenu())) } + curatorItems())
     fun addItem(id: String?, name: String) = id?.takeIf { it.startsWith("UC") && name.isNotBlank() && !saved(it) }?.let { MusicMenuItem("Add $name", "to your library") { addArtist(it, name) } }
     fun artistItem(id: String?, name: String) = id?.takeIf { under != MusicPlace.Artist(it) && (under as? MusicPlace.Artist)?.id != it }?.let { MusicMenuItem("Artist", name) { state.go(MusicPlace.Artist(it, name)) } }
     val items: List<MusicMenuItem> = when (target) {
@@ -628,7 +730,17 @@ internal fun FanartMusic(
         is MusicMenuTarget.Artist -> {
             val saved = saved(target.id)
             val starred = library.artist(target.id)?.favourite == true
-            (if (discovering && met != null && metCard?.id == target.id) listOf(
+            (if (discovering && met != null && metCard != null && metCard.id == target.id) listOfNotNull(
+                MusicMenuItem("Discover modes", experience.label) { state.go(MusicPlace.Menu(curatorMenu())) },
+                if (experience == DiscoverExperience.Connection) MusicMenuItem("Next discovery", "Return from the trail and try another artist") {
+                    while (deck.level?.linked == true) deck.shallower()
+                    if (deck.step(1)) cuts.plan(FanartCutKind.Slash, 1)
+                } else null,
+                if (experience == DiscoverExperience.Audition) metCard.let { card -> auditions.getOrNull(auditionAt)?.let { choice -> card.songs?.tracks?.getOrNull(choice.index) }?.let { track ->
+                    MusicMenuItem("Save audition track", track.title) { PlaylistPicker.request(listOf(track.toPlaylistTrack(null))) }
+                } } else null,
+                if (experience == DiscoverExperience.Crate && crateRecord != null) MusicMenuItem("Save or remove record", crateRecord.title) { saveCrate() } else null,
+                if (experience == DiscoverExperience.Crate) MusicMenuItem("Saved records", "Open your Crate bookmarks") { state.go(MusicPlace.Menu(savedCrateMenu())) } else null,
                 MusicMenuItem(if (deck.likesSound(met.name)) "Clear sound preference" else "Like this sound", "Teach your local Curator") {
                     val liked = !deck.likesSound(met.name)
                     deck.likeSound(met.name, liked)
@@ -647,6 +759,10 @@ internal fun FanartMusic(
                     // A page opened from the library is left with it.
                     removeArtist(target.id, target.name)
                 } else MusicMenuItem("Add to the library", "it is then in Artists and Albums") { addArtist(target.id, target.name) },
+                if (discovering) null else MusicMenuItem("Explore connections", "Follow this artist's credits") {
+                    deck.startConnection(target.name, library.artistOrPreview(target.id)?.takeUnless { it.channelMismatch }?.musicBrainzId)
+                    state.go(MusicPlace.Discover)
+                },
                 if (discovering) null else MusicMenuItem("More like them", "artists you do not have yet") { deeper(target.name) },
                 if (details?.id == target.id) null else MusicMenuItem("All the details", "the story, every record and links") { state.go(MusicPlace.Details(target.id, artist = true, name = target.name)) },
             )
@@ -837,11 +953,11 @@ internal fun FanartMusic(
                 dy < 0 && !repeat -> state.setArtistWord(under, if (saved(under.id)) 1 else 0)
             }
             MusicPlace.Discover -> when {
-                dx > 0 -> discover(DiscoverDo.Next)
-                dx < 0 -> if (deck.step(-1)) cuts.plan(FanartCutKind.Slash, -1)
+                dx > 0 -> discoveryAction(DiscoverExperienceAction.Next)
+                dx < 0 -> discoveryAction(DiscoverExperienceAction.Previous)
                 repeat -> Unit
-                dy > 0 -> discover(DiscoverDo.Deeper)
-                dy < 0 -> discover(DiscoverDo.Another)
+                dy > 0 -> discoveryAction(DiscoverExperienceAction.Down)
+                dy < 0 -> discoveryAction(DiscoverExperienceAction.Up)
             }
             is MusicPlace.Album -> when {
                 dy != 0 -> {
@@ -891,7 +1007,7 @@ internal fun FanartMusic(
             MusicPlace.Front -> intoWord()
             MusicPlace.Albums -> openAlbum(wall?.getOrNull(index))
             is MusicPlace.Artist -> if (artistWord >= 0) runArtistWord(under, artistWord) else openAlbum(shelf.getOrNull(index))
-            MusicPlace.Discover -> discover(DiscoverDo.Keep)
+            MusicPlace.Discover -> discoveryAction(DiscoverExperienceAction.Primary)
             is MusicPlace.Album -> albumPage.retry?.invoke() ?: if (state.lens != 1) albumPage.run(FanartRules.clamp(state.index(), albumPage.lines.size)) else albumPage.start?.invoke(false)
             is MusicPlace.Details -> detailPage.retry?.invoke() ?: detailPage.rows.getOrNull(FanartRules.clamp(state.detailRow(under), detailPage.rows.size))?.run?.invoke()
             // OK turns the page, and closes the last one.
@@ -945,8 +1061,14 @@ internal fun FanartMusic(
                     .copy(up = name(0, -1), down = name(0, 1), left = name(-1, 0), right = name(1, 0), art = w.getOrNull(index)?.cover)
             }
             discovering -> RemotePadScreen(
-                place = RemotePlace.Music.wire, heading = "Discover", title = met?.name.orEmpty(), facts = met?.why.orEmpty(), up = "Another song", down = "More like them",
-                left = "Before", right = "Next", art = metCard?.page?.thumbnailUrl ?: picture?.url, key = if (metCard != null && saved(metCard.id)) "Take out" else "Add",
+                place = RemotePlace.Music.wire, heading = "Discover / ${experience.label}",
+                title = if (experience == DiscoverExperience.Crate) crate?.title ?: met?.name.orEmpty() else met?.name.orEmpty(),
+                facts = if (experience == DiscoverExperience.Connection) connectionLinks.getOrNull(connectionAt)?.evidence ?: met?.why.orEmpty() else met?.why.orEmpty(),
+                up = when (experience) { DiscoverExperience.Meet -> "Another song"; DiscoverExperience.Audition -> "Previous sample"; DiscoverExperience.Connection -> "Previous link"; DiscoverExperience.Crate -> "Action" },
+                down = when (experience) { DiscoverExperience.Meet -> "More like them"; DiscoverExperience.Audition -> "Next sample"; DiscoverExperience.Connection -> "Next link"; DiscoverExperience.Crate -> "Action" },
+                left = "Before", right = when (experience) { DiscoverExperience.Connection -> if (connectionLinks.isEmpty()) "Next artist" else "Follow link"; DiscoverExperience.Crate -> "Next record"; else -> "Next" },
+                art = crate?.thumbnailUrl ?: metCard?.page?.thumbnailUrl ?: picture?.url,
+                key = when (experience) { DiscoverExperience.Connection -> "Open artist"; DiscoverExperience.Crate -> if (crateSaveFocus) "Save" else "Play"; DiscoverExperience.Audition -> "Keep"; DiscoverExperience.Meet -> if (metCard != null && saved(metCard.id)) "Take out" else "Add" },
             )
             under is MusicPlace.Artist && artistWord >= 0 -> list(openArtist?.name ?: under.name.orEmpty(), FanartMusicRules.artistWords(saved(under.id)), artistWord, emptyList(), true, "OK")
             under is MusicPlace.Artist -> list(openArtist?.name ?: under.name.orEmpty(), shelf.map { it.title }, index, emptyList(), true, "Open").copy(art = shelf.getOrNull(index)?.cover)
@@ -1326,13 +1448,28 @@ internal fun FanartMusic(
                     val alpha = fade(open != null && !menuOpen, "musicRead")
                     if (alpha > 0f) last?.let { of -> FanartReader(of, FanartRules.clamp(state.index(of), of.pages.size), palette, Modifier.fillMaxSize().alpha(alpha)) }
                 }
-                if (discoverAlpha > 0f) MusicDiscover(
+                if (discoverAlpha > 0f && experience == DiscoverExperience.Meet) MusicDiscover(
                     deck.level, deck.find, deck.card, remember(deck.levels.size) { deck.levels.mapNotNull { it.from }.takeLast(3).map { "like $it" } },
                     song = deck.card?.let(deck::song)?.tracks?.first()?.title?.takeIf { playing.album?.browseId == DiscoverDeck.CLIP_ID + deck.card?.id }, saved = deck.card?.let { saved(it.id) } == true, sweeps = deck.sweeps,
                     progress = { FanartMusicRules.progress(playing.positionMs, playing.durationMs) },
                     onDo = ::discover, modifier = Modifier.alpha(discoverAlpha),
                     waiting = met?.let { deck.waiting[it.key] } == true, wished = met?.let { deck.wished[it.key] } == true,
                     curator = curator, onCurator = { state.go(MusicPlace.Menu(curatorMenu())) },
+                )
+                if (discoverAlpha > 0f && experience != DiscoverExperience.Meet) DiscoverExperienceScreen(
+                    experience, met, metCard, auditions, auditionAt, connectionLinks, connectionAt, connectionsLoading,
+                    crate, crateAt, crateList.size, crateRecord?.let { r -> deck.savedRecords().any { it.id == r.id } } == true,
+                    crateSaveFocus,
+                    (if (crate?.browseId in crateHeard) "Heard here before. " else "Not in Nuvio listening history. ") + met?.why.orEmpty(),
+                    metCard?.let { saved(it.id) } == true,
+                    onAction = { action -> if (action == DiscoverExperienceAction.Modes) state.go(MusicPlace.Menu(curatorMenu())) else discoveryAction(action) },
+                    onPick = { at -> metCard?.let { deck.auditionAt[it.id] = at } },
+                    progress = {
+                        val active = metCard?.let { card -> auditions.getOrNull(auditionAt)?.let { card.songs?.tracks?.getOrNull(it.index)?.videoId } }
+                        if (active != null && playing.track?.videoId == active && playing.album?.browseId == DiscoverDeck.CLIP_ID + metCard.id)
+                            FanartMusicRules.progress(playing.positionMs, playing.durationMs) else 0f
+                    },
+                    modifier = Modifier.alpha(discoverAlpha),
                 )
                 if (artistAlpha > 0f) {
                     var last by remember { mutableStateOf(openArtist to artistPlace?.name) }

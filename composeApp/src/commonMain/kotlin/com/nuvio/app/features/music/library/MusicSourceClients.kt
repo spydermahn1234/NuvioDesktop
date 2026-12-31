@@ -249,6 +249,10 @@ internal object MusicBrainzClient {
         offline { it.artist(mbid) }?.let(::parseMbArtist)
             ?: paced("$BASE/artist/$mbid?inc=url-rels+tags+genres+ratings&fmt=json")?.let(::parseMbArtist)
 
+    /** Discover follows supported public artist relationships via the same paced MusicBrainz client. */
+    suspend fun discoverConnections(mbid: String): List<DiscoverConnection>? =
+        discoverMbId(mbid)?.let { id -> paced("$BASE/artist/$id?inc=artist-rels&fmt=json")?.let { parseDiscoverConnections(it, id) } }
+
     /** fork:promo-pictures - the artist's other names and their page on Apple Music; null when MusicBrainz did not answer. */
     suspend fun identity(mbid: String): com.nuvio.app.features.music.fanart.ArtistIdentity? =
         paced("$BASE/artist/$mbid?inc=url-rels+aliases&fmt=json")?.let(com.nuvio.app.features.music.fanart.ArtistPhotoRules::parseIdentity)

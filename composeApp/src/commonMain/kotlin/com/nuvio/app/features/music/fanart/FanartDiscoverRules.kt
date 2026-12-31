@@ -8,7 +8,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /** An artist to meet, and why. */
-internal data class DiscoverFind(val name: String, val why: String) {
+internal data class DiscoverFind(val name: String, val why: String, val mbid: String? = null, val linked: Boolean = false) {
     val key: String get() = genreKey(name)
 }
 

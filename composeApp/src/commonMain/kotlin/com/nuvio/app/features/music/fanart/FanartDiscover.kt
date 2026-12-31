@@ -41,6 +41,7 @@ import com.nuvio.app.features.home.fanart.FanartText
 import com.nuvio.app.features.library.LibraryClock
 import com.nuvio.app.features.music.LyricsRepository
 import com.nuvio.app.features.music.MusicAlbum
+import com.nuvio.app.features.music.MusicAlbumSummary
 import com.nuvio.app.features.music.MusicArtist
 import com.nuvio.app.features.music.MusicCatalog
 import com.nuvio.app.features.music.MusicClip
@@ -51,6 +52,8 @@ import com.nuvio.app.features.music.MusicRepeat
 import com.nuvio.app.features.music.booklet.cutAtSentence
 import com.nuvio.app.features.music.home.MusicHeroInfo
 import com.nuvio.app.features.music.home.searchEssentials
+import com.nuvio.app.features.music.library.DiscoverConnection
+import com.nuvio.app.features.music.library.DiscoverSavedRecord
 import com.nuvio.app.features.music.library.MusicLibraryRepository
 import com.nuvio.app.features.music.library.MusicPlayLog
 import com.nuvio.app.features.music.library.SimilarTaste
@@ -79,7 +82,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class DiscoverCard(val id: String, val page: MusicArtist, val songs: MusicAlbum?, val order: List<Int>, val facts: List<String>, val story: String?)
 
 /** One row of artists: the day's own, or those like [from]. */
-internal class DiscoverLevel(val from: String?, /** Asked for on an artist's own page: Back goes there again. */ val outside: Boolean = false) {
+internal class DiscoverLevel(val from: String?, /** Asked for on an artist's own page: Back goes there again. */ val outside: Boolean = false, val linked: Boolean = false) {
     val day: Long = LibraryClock.nowEpochMs() / DAY_MS
     var finds by mutableStateOf<List<DiscoverFind>>(emptyList())
     var at by mutableIntStateOf(0)
@@ -102,6 +105,62 @@ internal class DiscoverDeck {
     val kept = mutableStateMapOf<String, Boolean>()
     /** Which of the artist's songs plays, by artist. */
     val songs = mutableStateMapOf<String, Int>()
+    val auditionAt = mutableStateMapOf<String, Int>()
+    val crateAt = mutableStateMapOf<String, Int>()
+    val connectionAt = mutableStateMapOf<String, Int>()
+
+    fun selectExperience(mode: DiscoverExperience) {
+        val settings = MusicLibraryRepository.state.value.settings
+        if (DiscoverExperience.from(settings.discoverExperience) == mode) return
+        if (mode != DiscoverExperience.Connection) while (levels.lastOrNull()?.linked == true) shallower()
+        MusicLibraryRepository.updateSettings(settings.copy(discoverExperience = mode.name))
+    }
+
+    fun savedRecords(): List<DiscoverSavedRecord> =
+        MusicLibraryRepository.state.value.settings.discoverSavedRecords[profileKey].orEmpty()
+
+    fun toggleRecord(record: DiscoverSavedRecord) {
+        val settings = MusicLibraryRepository.state.value.settings
+        val old = settings.discoverSavedRecords[profileKey].orEmpty()
+        val next = if (old.any { it.id == record.id }) old.filterNot { it.id == record.id } else (old + record).takeLast(100)
+        MusicLibraryRepository.updateSettings(settings.copy(discoverSavedRecords = settings.discoverSavedRecords + (profileKey to next)))
+    }
+
+    /** Enter from an already-known artist's page without pretending it is a recommendation. */
+    fun startConnection(name: String, mbid: String?) {
+        open()
+        selectExperience(DiscoverExperience.Connection)
+        levels += DiscoverLevel(name, outside = true, linked = true).apply {
+            finds = listOf(DiscoverFind(name, "Explore documented credits", mbid, linked = true))
+            full = true
+        }
+    }
+
+    fun follow(link: DiscoverConnection): Boolean {
+        if (genreKey(link.artist) in connectionPath() || genreKey(link.artist) in MusicLibraryRepository.state.value.settings.notForMe) return false
+        levels += DiscoverLevel(find?.name, linked = true).apply {
+            finds = listOf(DiscoverFind(link.artist, link.evidence, link.mbid, linked = true))
+            full = true
+        }
+        return true
+    }
+
+    fun connectionPath(): Set<String> = (levels.mapNotNull { it.find?.name } + levels.mapNotNull { it.from }).mapTo(HashSet(), ::genreKey)
+
+    fun auditionSlot(card: DiscoverCard): Int = (auditionAt[card.id] ?: 0).coerceIn(0, DiscoverExperienceRules.auditions(card.songs).lastIndex.coerceAtLeast(0))
+    fun moveAudition(card: DiscoverCard, delta: Int) {
+        auditionAt[card.id] = DiscoverExperienceRules.step(auditionSlot(card), delta, DiscoverExperienceRules.auditions(card.songs).size)
+    }
+    fun moveConnection(card: DiscoverCard, delta: Int, size: Int) {
+        connectionAt[card.id] = DiscoverExperienceRules.step(connectionAt[card.id] ?: 0, delta, size)
+    }
+    fun crateSlot(card: DiscoverCard, size: Int): Int = (crateAt[card.id] ?: 0).coerceIn(0, (size - 1).coerceAtLeast(0))
+    fun moveCrate(card: DiscoverCard, delta: Int, size: Int): Boolean {
+        val next = crateSlot(card, size) + delta
+        if (next !in 0 until size) return false
+        crateAt[card.id] = next
+        return true
+    }
     /** Goes up with everyone kept: the slash goes over the page. */
     var sweeps by mutableIntStateOf(0)
     var revision by mutableIntStateOf(0)
@@ -166,6 +225,9 @@ internal class DiscoverDeck {
             cards.clear()
             kept.clear()
             songs.clear()
+            auditionAt.clear()
+            crateAt.clear()
+            connectionAt.clear()
             waiting.clear()
             wished.clear()
         }
@@ -178,6 +240,7 @@ internal class DiscoverDeck {
 
     /** Fill fast, then let better evidence move only the unseen tail. */
     suspend fun fill(into: DiscoverLevel, likedArtists: List<String> = emptyList()) {
+        if (into.linked) return
         val from = into.from
         if (into.full && into.finds.isNotEmpty() && (from != null || into.likedArtists == likedArtists)) return
         into.full = false
@@ -236,9 +299,12 @@ internal class DiscoverDeck {
         }
         waiting.remove(find.key)
         page?.let { withContext(Dispatchers.Default) { ArtistIds.note(it) } }
+        if (find.linked && page != null && genreKey(page.name) != find.key) { drop(find); return }
         val songs = page?.let(::searchEssentials)
         if (requestedProfile != profileKey) return
-        if (page == null || songs == null || (kept[page.browseId] != true && MusicLibraryRepository.state.value.contains(page.browseId))) {
+        val mode = DiscoverExperience.from(MusicLibraryRepository.state.value.settings.discoverExperience)
+        val pageOnly = find.linked || mode == DiscoverExperience.Connection || (mode == DiscoverExperience.Crate && page?.albums?.isNotEmpty() == true)
+        if (page == null || (songs == null && !pageOnly) || (!find.linked && kept[page.browseId] != true && MusicLibraryRepository.state.value.contains(page.browseId))) {
             if (page != null || ++misses <= MISSES_MOST) { unavailable[find.key] = true; drop(find) }
             return
         }
@@ -247,7 +313,7 @@ internal class DiscoverDeck {
         if (requestedProfile != profileKey) return
         val albums = page.albums.count { it.kind == null || it.kind.equals("Album", ignoreCase = true) }
         cards[find.key] = DiscoverCard(
-            page.browseId, page, songs, FanartDiscoverRules.songs(songs.tracks.map { it.title }),
+            page.browseId, page, songs, FanartDiscoverRules.songs(songs?.tracks.orEmpty().map { it.title }),
             FanartDiscoverRules.facts(known?.genre ?: known?.style, known?.country, known?.bornYear, known?.formedYear, albums),
             known?.biography?.takeIf { it.isNotBlank() }?.let { cutAtSentence(it.replace('\n', ' '), 200) },
         )
@@ -353,9 +419,12 @@ internal class DiscoverDeck {
     }
 
     /** The song that plays for [card] now, as a list of that one song. Without its album, or the add-on would be asked for each artist passed. */
-    fun song(card: DiscoverCard): MusicAlbum? {
+    fun song(card: DiscoverCard): MusicAlbum? = song(card, DiscoverExperience.Meet)
+    fun song(card: DiscoverCard, experience: DiscoverExperience): MusicAlbum? {
         val list = card.songs ?: return null
-        val n = card.order.getOrNull((songs[card.id] ?: 0) % card.order.size.coerceAtLeast(1)) ?: return null
+        val n = if (experience == DiscoverExperience.Audition)
+            DiscoverExperienceRules.auditions(list).getOrNull(auditionSlot(card))?.index ?: return null
+        else card.order.getOrNull((songs[card.id] ?: 0) % card.order.size.coerceAtLeast(1)) ?: return null
         val track = list.tracks.getOrNull(n) ?: return null
         return list.copy(browseId = CLIP_ID + card.id, title = card.page.name, tracks = listOf(track.copy(albumBrowseId = null, coverUrl = track.coverUrl ?: card.page.thumbnailUrl)))
     }
@@ -399,7 +468,7 @@ internal class DiscoverSound(private val player: MusicPlayer) {
     private fun ours(): Boolean = player.state.value.album.let { it != null && (it === mine || it === pending) }
 
     /** Plays [song] from its chorus until it is over ([onOver]) or the caller is cancelled. */
-    suspend fun play(song: MusicAlbum, onOver: () -> Unit) {
+    suspend fun play(song: MusicAlbum, previewMs: Long? = null, onOver: () -> Unit) {
         val startMs = withTimeoutOrNull(HOOK_MS) { hookFor(LyricsRepository.forTrack(song.tracks.first(), null)).startMs } ?: hookFor(null).startMs
         val before = player.state.value
         if (!ours() && (pending == null || before.album !== held?.state?.album)) {
@@ -423,16 +492,18 @@ internal class DiscoverSound(private val player: MusicPlayer) {
         mine = song
         pending = null
         fade(1f, FADE_IN_MS)
-        val after = player.state.first { it.album !== song }
-        if (!after.isActive) onOver()
+        val after = if (previewMs == null) player.state.first { it.album !== song }
+            else withTimeoutOrNull(previewMs) { player.state.first { it.album !== song } }
+        if ((after == null && ours()) || after?.isActive == false) onOver()
     }
 
     fun leave() {
         val s = player.state.value
         val waiting = pending != null && s.album === held?.state?.album
         val back = held
-        if (!ours() && !waiting) repeat?.let(player::setRepeat)
-        else if (back != null) {
+        if (!ours() && !waiting) {
+            // An independently started playback owns its repeat mode; do not make a mode switch overwrite it.
+        } else if (back != null) {
             player.giveBack(back)
             back.state.let { was -> was.track?.let { com.nuvio.app.core.prove.Prove.goesOn(it.videoId, was.positionMs, was.playWhenReady) } } // fork:prove-it
         }
@@ -488,7 +559,7 @@ internal fun MusicDiscover(
             horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FanartText("CURATOR /", 32, FontWeight.Bold, FanartInk.Accent, shadow = true)
             FanartText(curator.label, 34, FontWeight.Black, ink, shadow = true)
-            FanartText("· Hold OK for options", 30, FontWeight.Light, ink, shadow = true)
+            FanartText("· Hold OK for Discover modes", 30, FontWeight.Light, ink, shadow = true)
         }
         if (find == null) {
             MusicNote(
@@ -511,7 +582,7 @@ internal fun MusicDiscover(
             FanartText(card?.story.orEmpty(), 34, FontWeight.Light, ink, Modifier.offset(80.dp, 784.dp).width(1300.dp).comes(50f), shadow = true, maxLines = 2, lineHeight = 1.32f)
             Row(Modifier.offset(80.dp, 892.dp).comes(50f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 FanartText("/", 42, FontWeight.SemiBold, FanartInk.Accent, shadow = true)
-                FanartText(song ?: if (waiting) "YouTube Music wants a pause" else "Finding a song", 42, if (song == null) FontWeight.Light else FontWeight.Black, ink, Modifier.widthIn(max = 1500.dp), shadow = true)
+                FanartText(song ?: if (waiting) "YouTube Music wants a pause" else if (card != null && card.order.isEmpty()) "No playable preview" else "Finding a song", 42, if (song == null) FontWeight.Light else FontWeight.Black, ink, Modifier.widthIn(max = 1500.dp), shadow = true)
             }
             Row(Modifier.offset(80.dp, 978.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 val words = listOf(

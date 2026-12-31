@@ -135,6 +135,8 @@ data class MusicLibrarySettings(
     /** Local Curator preference, and explicit taste votes scoped to the active music profile. */
     val discoverCurator: String = "Adventurous",
     val discoverAffinity: Map<String, List<String>> = emptyMap(),
+    val discoverExperience: String = "Meet",
+    val discoverSavedRecords: Map<String, List<DiscoverSavedRecord>> = emptyMap(),
 )
 
 /** The music addon links that are set, in the order they are asked (first, second, third); blanks included. */
