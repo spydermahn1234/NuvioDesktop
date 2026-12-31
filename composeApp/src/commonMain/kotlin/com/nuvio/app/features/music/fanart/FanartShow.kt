@@ -216,6 +216,7 @@ internal fun FanartShow(
     cinema: StageCinema.Plan? = null,
     quality: StageQualityMonitor? = null,
     direction: StageDirection? = null,
+    onPiles: (List<PileRules.Pile>) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
     val font = LocalFanartFont.current
@@ -258,6 +259,18 @@ internal fun FanartShow(
             (plans[0]?.let { PlanRules.join(it, fresh, scenes, from) } ?: fresh).also { plans[0] = it }
         }
     }
+    val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
+    val previousPiles = remember(scenes, reduced) { arrayOf(emptyList<PileRules.Pile>()) }
+    val piles = remember(scenes, show, shape, heavy, measurer, reduced) {
+        val fresh = if (reduced) emptyList() else PileRules.plan(scenes, shape, {
+            show.acts[it] !in APART && show.acts[it] != FanartDirector.Act.Window
+        }) { measurer.measure(it, heavy, softWrap = false, maxLines = 1).size.width / SET }
+        PileRules.revise(previousPiles[0], fresh, Snapshot.withoutReadObservation { position.value })
+    }
+    SideEffect {
+        previousPiles[0] = piles
+        onPiles(piles)
+    }
     // fork:director-camera
     val moves = remember(scenes, shape) {
         // The arc itself supplies the approach to a drop; keep the old long-note motion at half depth.
@@ -276,13 +289,15 @@ internal fun FanartShow(
         if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts, directions.signs.mapNotNull { (n, s) -> sceneLines.getOrNull(n)?.let { it to s } }.toMap())
     }
     val treatmentHistory = remember(scenes, reduced) { arrayOfNulls<List<StageTreatments.Cue>>(1) }
-    val treatments = remember(scenes, show, story, signs, reduced, arts, taste, score) {
+    val treatments = remember(scenes, show, story, signs, reduced, arts, taste, score, piles) {
         val fresh = StageTreatments.plan(scenes, show.acts, story, signs.keys, reduced, arts.filter { it.isNotBlank() }.distinct().size,
             allowLetters = taste.score(StageTaste.LETTER_MATCH) > -StageTaste.MOST,
             allowSheet = taste.score(StageTaste.CONTACT_SHEET) > -StageTaste.MOST,
             allowFocus = taste.score(StageTaste.RACK_FOCUS) > -StageTaste.MOST)
         val atMs = Snapshot.withoutReadObservation { position.value }
-        StageTreatments.revise(treatmentHistory[0], fresh, atMs).filterNot { score.reserved(it.fromMs, it.toMs) }.also { treatmentHistory[0] = it }
+        StageTreatments.revise(treatmentHistory[0], fresh, atMs).filterNot { cue ->
+            score.reserved(cue.fromMs, cue.toMs) || piles.any { it.overlaps(cue.fromMs, cue.toMs) }
+        }.also { treatmentHistory[0] = it }
     }
     val upcomingSheet by remember(treatments, position) { derivedStateOf {
         treatments.firstOrNull { it.kind == StageTreatments.KindOf.ContactSheet && position.value in it.fromMs - 6_000L until it.toMs }
@@ -341,6 +356,7 @@ internal fun FanartShow(
     }
     /** How much brighter the picture is than it has to be under words. */
     fun light(now: Long): Float {
+        if (piles.any { it.owns(now) }) return 0f
         val i = FanartShowRules.sceneAt(scenes, now)
         val window = maxOf(windowed(i - 1)?.let { FanartDirector.windowLight(it.words.last(), it.outMs, now) } ?: 0f, windowed(i)?.let { FanartDirector.windowLight(it.words.last(), it.outMs, now) } ?: 0f)
         // The next picture is already under the black page of the way over.
@@ -387,7 +403,6 @@ internal fun FanartShow(
         FanartStageMemory.pink = paged && held || looking
     }
     DisposableEffect(Unit) { onDispose { FanartStageMemory.pink = false; FanartStageMemory.light = null; FanartStageMemory.doing = null } }
-    val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
 
     val matchLayouts = remember(treatments, scenes, heavy, measurer) {
         treatments.filter { it.kind == StageTreatments.KindOf.Letters }.associateWith { cue ->
@@ -411,14 +426,15 @@ internal fun FanartShow(
     val voiced = fanartVoiceFamily()
     val weights = remember(voiced) { VOICE_WEIGHTS.map { heavy.copy(fontFamily = voiced, fontWeight = FontWeight(it)) } }
 
-    val ready = remember(scenes, show, map, cut, cutout.frame, high, heavy, measurer) { HashMap<Int, ShowScene>() }
+    val ready = remember(piles, scenes, show, map, cut, cutout.frame, high, heavy, measurer) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
             val who = cut?.let { singer(it, high, cutout.frame) }
             val face = who?.faces?.firstOrNull()?.takeIf { it.left > 120f && it.right < PAGE - 120f && it.right - it.left < 900f }
             val mouth = cut?.let { c -> c.mouth?.let { m -> crop(c, high, cutout.frame).let { (corner, area) -> Offset(corner.x + m.x * area.width, corner.y + m.y * area.height) } } }
                 ?: face?.let { Offset((it.left + it.right) / 2f, it.top + (it.bottom - it.top) * 0.78f) }
-            val planned = show.acts.getOrElse(i) { FanartDirector.Act.Poster }
+            val planned = if (piles.any { it.overlaps(s.inMs, s.outMs) }) FanartDirector.Act.Poster
+                else show.acts.getOrElse(i) { FanartDirector.Act.Poster }
             // Without somebody a line for them is a poster, and only a face that is near speaks.
             val near = face != null && face.bottom - face.top >= FACE_NEAR
             // fork:words-inside - only where the depth of this picture is known by now.
@@ -504,9 +520,6 @@ internal fun FanartShow(
             )
         }
     }
-    val piles = remember(scenes, show, shape, heavy, measurer) {
-        if (reduced) emptyList() else PileRules.plan(scenes, shape, { show.acts[it] !in APART && show.acts[it] != FanartDirector.Act.Window }) { measurer.measure(it, heavy, softWrap = false, maxLines = 1).size.width / SET }
-    }
     // Kept when the picture changes: the lines they came from need not be set again for them.
     val fallen = remember(piles) { HashMap<Int, ShowWord>() }
     fun fallenWord(i: Int, n: Int): ShowWord? = scenes.getOrNull(i)?.words?.getOrNull(n)?.let { w ->
@@ -550,7 +563,9 @@ internal fun FanartShow(
         val tall = size.height / unit
         if (tall != high) high = tall
         // fork:third-act - where a line says stop, everything does.
-        val now = StopRules.shown(stills, position.value)
+        val clock = position.value
+        val running = piles.firstOrNull { it.owns(clock) }
+        val now = if (running != null) clock else StopRules.shown(stills, clock)
         val decor = score.decor(now)
         val travel = score.travel(now)
         val curtain = score.curtain(now)
@@ -578,6 +593,25 @@ internal fun FanartShow(
         val camera = if (solo <= 0f || steadyGroup) still else still.copy(far = 0.07f * solo * (parts?.takeIf { it.has(now) }?.level(Part.Bass, now) ?: (kick * 0.6f)), near = 0.045f * solo * kick)
         val aligned = cutout.url == art && cutout.frame == frame &&
             (seen == null || (seen.url == art && place.frame == frame))
+        // A falling word commits this shot through the last frame of the burst.
+        // Draw live lyrics on their own clock before any chapter, montage or wipe can take over.
+        if (running != null) {
+            scale(unit, Offset.Zero) {
+                if (seen != null) drawRect(
+                    seen.picture(camera, tall, place.frame, PlaceLook(bright = dimmed().coerceIn(0f, 1f))),
+                    Offset.Zero, Size(PAGE, tall), alpha = place.there.value
+                )
+                for (index in (at - 1)..at) {
+                    val line = scene(index) ?: continue
+                    if (line.scene.kind != FanartShowRules.Kind.Line) continue
+                    val poster = if (line.act == FanartDirector.Act.Poster) line else ShowScene(line.scene, line.words)
+                    act(poster, now, 1f, false, false, kick, map, reduced, tall, parts, cinemaBeat = motion.beat)
+                    act(poster, now, 1f, true, false, kick, map, reduced, tall, parts, cinemaBeat = motion.beat)
+                }
+                pile(running, now, 1f, false, tall, kick) { i, n -> fallenWord(i, n) }
+            }
+            return@Canvas
+        }
         val water = idea?.let { decor * IdeaRules.level(hooks, now) * taste.share(StageTaste.IDEA).coerceAtMost(1f) * (1f - calm) * (1f - light(now)) } ?: 0f
         // What a drop has cut does not come back whole.
         // And under the page of the way into the next song nothing stands.
@@ -691,9 +725,6 @@ internal fun FanartShow(
                 }
             }
             both { onPink ->
-                // The words that have fallen lie before everybody's feet.
-                if (!closed && !drawn && match == null) piles.firstOrNull { now < it.burstMs + PileRules.BURST_MS && it.pieces.firstOrNull()?.let { p -> now >= p.fallsMs } == true }
-                    ?.let { p -> pile(p, now, decor * (1f - light(now)) * (1f - 0.75f * chrome()), onPink, tall, kick) { i, n -> fallenWord(i, n) } }
                 if (match == null && idea != null) idea(idea, water, now, before = true, onPink, kick, tall)
                 here.forEach { h ->
                     val depth = h.more.inside

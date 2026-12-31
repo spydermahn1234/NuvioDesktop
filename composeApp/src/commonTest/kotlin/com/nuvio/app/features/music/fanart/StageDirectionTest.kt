@@ -7,6 +7,31 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StageDirectionTest {
+    private fun pile(start: Long, drop: Long) = PileRules.Pile(
+        listOf(PileRules.Piece(0, 0, start, 100f, 0f, 60f, 120f, 0f)), drop
+    )
+
+    @Test fun fallingWordsOwnEveryFrameThroughTheExplosion() {
+        val p = pile(45_000L, 60_000L)
+        assertFalse(p.owns(44_999L))
+        for (ms in 45_000L until 61_500L) assertTrue(p.owns(ms))
+        assertFalse(p.owns(61_500L))
+        assertTrue(p.overlaps(59_160L, 61_150L))
+        assertFalse(p.overlaps(61_500L, 70_000L))
+        assertFalse(p.overlaps(40_000L, 45_000L))
+        assertTrue(p.owns(59_900L)) // seeking back restores the pile
+    }
+
+    @Test fun analysisCannotMoveOrEraseAnActiveBurst() {
+        val p = pile(45_000L, 60_000L)
+        val next = pile(80_000L, 90_000L)
+        val revised = listOf(pile(47_000L, 59_000L), next)
+        assertEquals(listOf(p, next), PileRules.revise(listOf(p), revised, 50_000L))
+        assertEquals(listOf(p), PileRules.revise(listOf(p), emptyList(), 61_499L))
+        assertEquals(revised, PileRules.revise(listOf(p), revised, 61_500L))
+        assertEquals(revised, PileRules.revise(listOf(p), revised, 44_999L))
+    }
+
     private val score = StageDirection(60_000L, 85_000L, listOf(12_000L..16_000L))
 
     @Test fun letFactsHaveTheStage() {

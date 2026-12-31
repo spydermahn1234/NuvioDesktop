@@ -414,7 +414,11 @@ internal fun FanartStage(
     // fork:album-film - near its end a song of an album opens the next: that one's picture is already there, under the black page.
     val showScenes = showLines?.let { l -> stageSongTitle(state.track?.title.orEmpty()).let { t -> remember(t, l, state.durationMs) { FanartShowRules.scenes(t, l, state.durationMs) } } }
     val endsAt = remember(showScenes, film, state.durationMs, reduced) { if (reduced) null else showScenes?.let { FilmRules.ending(it, state.durationMs, film) } }
-    val opening by remember(endsAt, film, position) { derivedStateOf { endsAt != null && film?.follows == true && position.value >= endsAt + 300L } }
+    var pileSchedule by remember(state.loadId, showScenes, reduced) { mutableStateOf(emptyList<PileRules.Pile>()) }
+    val pilePlaying by remember(position, pileSchedule, view, showLines) { derivedStateOf {
+        showLines != null && view == FanartMusicRules.View.Words && pileSchedule.any { it.owns(position.value) }
+    } }
+    val opening by remember(endsAt, film, position, pilePlaying) { derivedStateOf { !pilePlaying && endsAt != null && film?.follows == true && position.value >= endsAt + 300L } }
 
     // ---- The picture. ----
     val song = if (opening && view == FanartMusicRules.View.Words) player.upNext(1).firstOrNull()?.videoId ?: state.track?.videoId else state.track?.videoId
@@ -458,21 +462,23 @@ internal fun FanartStage(
     LaunchedEffect(shots) { if (shots != null && looks.isNotEmpty()) stageLog.i { "${state.track?.title}: pictures ${shots.describe(arts, looks)}" } }
     val directing = shots != null && showing && !opening
     val cued = remember(state.track?.videoId) { arrayOfNulls<Shot>(1) }
-    LaunchedEffect(shots, directing, page, song, position) {
+    LaunchedEffect(shots, directing, page, song, position, pilePlaying) {
+        if (pilePlaying) return@LaunchedEffect
         if (shots == null || !directing || page != StagePage.Stage) return@LaunchedEffect
         snapshotFlow { shots.at(position.value) }.collectLatest { shot ->
             // A picture that was chosen by hand stays until the next change.
             if (shot == null || shot == cued[0] || shot.url !in arts) return@collectLatest
-            snapshotFlow { FanartStageMemory.pink }.first { !it }
+            snapshotFlow { pilePlaying || FanartStageMemory.pink }.first { !it }
             cued[0] = shot
             pinned = song to shot.url
         }
     }
     // It waits while the menu is open: "Not this picture" is about the one you see.
-    LaunchedEffect(now, arts, page, directing, state.isPlaying) {
+    LaunchedEffect(now, arts, page, directing, state.isPlaying, pilePlaying) {
+        if (pilePlaying) return@LaunchedEffect
         if (arts.size < 2 || page != StagePage.Stage || directing || !state.isPlaying) return@LaunchedEffect
         delay(FanartMotion.GALLERY_STEP_MS)
-        snapshotFlow { FanartStageMemory.pink }.first { !it }
+        snapshotFlow { pilePlaying || FanartStageMemory.pink }.first { !it }
         nextPicture()
     }
     LaunchedEffect(FanartStageMemory.further) {
@@ -594,7 +600,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction) }
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, onPiles = { pileSchedule = it }) }
                     else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
@@ -678,9 +684,14 @@ internal fun FanartStage(
                 }
 
                 // fork:pop-ups - over all of it, and under the menu.
-                if (settings.popUps && facts.pops.isNotEmpty() && stageAlpha > 0f) Box(Modifier.fillMaxSize().alpha(stageAlpha)) {
+                val visiblePops = remember(facts.pops, pileSchedule, showing) {
+                    if (!showing) facts.pops else facts.pops.filterNot { pop ->
+                        pileSchedule.any { it.overlaps(pop.fromMs, pop.toMs) }
+                    }
+                }
+                if (settings.popUps && visiblePops.isNotEmpty() && stageAlpha > 0f) Box(Modifier.fillMaxSize().alpha(stageAlpha)) {
                     key(state.loadId) {
-                        FanartPops(facts.pops, position, state.isPlaying && stageOn, if (settings.popSound) state.volume / 100f else 0f,
+                        FanartPops(visiblePops, position, state.isPlaying && stageOn, if (settings.popSound) state.volume / 100f else 0f,
                             // The player's own picture is over everything drawn here: beside it they stay at the edge.
                             { if (MusicPlayback.inlineVideoFrame.value != null) 0f else chrome.value }, reduced, height, quality = monitor.takeIf { showing })
                     }

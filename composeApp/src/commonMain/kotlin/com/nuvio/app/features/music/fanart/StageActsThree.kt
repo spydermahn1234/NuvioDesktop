@@ -238,7 +238,18 @@ internal object PileRules {
 
     /** A word in the pile: from when it falls, where it lies ([x] its middle, [y] how high its foot is over the foot of the page), how tall and how askew. */
     class Piece(val scene: Int, val word: Int, val fallsMs: Long, val x: Float, val y: Float, val size: Float, val wide: Float, val turn: Float)
-    class Pile(val pieces: List<Piece>, val burstMs: Long)
+    class Pile(val pieces: List<Piece>, val burstMs: Long) {
+        val startMs = pieces.minOfOrNull { it.fallsMs } ?: burstMs
+        val endMs = burstMs + BURST_MS
+        fun owns(ms: Long) = pieces.isNotEmpty() && ms >= startMs && ms < endMs
+        fun overlaps(from: Long, to: Long) = pieces.isNotEmpty() && from < endMs && to > startMs
+    }
+
+    // Late analysis can change the next drop. Never replace a pile already on screen.
+    fun revise(previous: List<Pile>, fresh: List<Pile>, now: Long): List<Pile> {
+        val running = previous.firstOrNull { it.owns(now) } ?: return fresh
+        return (fresh.filterNot { it.overlaps(running.startMs, running.endMs) } + running).sortedBy { it.startMs }
+    }
 
     /** When a pile bursts: at the drops; in a song without any where the second half of its choruses begin. */
     fun bursts(shape: SongShape): List<Long> = shape.drops.ifEmpty { Growth.of(shape).map { it.first }.let { c -> if (c.size < 2) emptyList() else c.drop(1) } }
