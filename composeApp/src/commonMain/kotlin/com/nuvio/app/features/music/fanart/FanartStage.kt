@@ -434,6 +434,9 @@ internal fun FanartStage(
         val at = Snapshot.withoutReadObservation { position.value }
         StageCinema.revise(storyHistory[0], StageCinema.plan(shape, state.durationMs), at).also { storyHistory[0] = it }
     }
+    val direction = remember(story, facts.pops, settings.popUps, reduced, showing) {
+        StageDirection.plan(story, if (settings.popUps && showing) facts.pops else emptyList(), reduced || !showing)
+    }
     // fork:shot-list - in the show the Director says which picture is there when; it changes between two lines, not by the clock.
     val looked by StagePictures.facts.collectAsStateWithLifecycle()
     val looks by key(artistKey) {
@@ -572,7 +575,7 @@ internal fun FanartStage(
                     // overscan bounds avoid exposed edges. Depth-backed shots keep their real parallax instead.
                     FanartArt(picture, Modifier.fillMaxSize().graphicsLayer {
                         val pose = if (showing && !reduced && picture?.blurred == false && cutout.cut == null && frame.scale >= 1f && (looks[now]?.faces?.size ?: 0) <= 1)
-                            story.frame(position.value).flat((1f-place.there.value) * (1f-cutout.alpha.value)) else StageCinema.Lens.Still
+                            story.frame(position.value).flat(direction.travel(position.value) * (1f-place.there.value) * (1f-cutout.alpha.value)) else StageCinema.Lens.Still
                         scaleX = 1f + pose.push
                         scaleY = scaleX
                         val ax = this.size.width * pose.push / 2f
@@ -591,7 +594,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor) }
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction) }
                     else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {

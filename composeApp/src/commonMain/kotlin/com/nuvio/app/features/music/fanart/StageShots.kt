@@ -110,7 +110,7 @@ internal object ShotRules {
     fun plan(scenes: List<Scene>, shape: SongShape, arts: List<String>, first: String, facts: Map<String, PictureFacts>, says: Map<Int, Act> = emptyMap(), cinematic: Boolean = false): ShotList? {
         val lines = scenes.indices.filter { scenes[it].kind == Kind.Line }
         if (arts.size < 2 || lines.isEmpty()) return null
-        val slots = slots(scenes, shape, lines, says)
+        val slots = slots(scenes, shape, lines, says, cinematic)
         val ranks = arts.mapNotNull { a -> facts[a]?.let { a to it.light } }.sortedBy { it.second }.let { l -> l.mapIndexed { i, (a, _) -> a to if (l.size < 2) 0.5f else i / (l.size - 1f) }.toMap() }
         // The local quality verdict is computed once per artwork, not per slot or frame.
         val penalties = arts.associateWith { StageQuality.artPenalty(facts[it]) }
@@ -128,13 +128,33 @@ internal object ShotRules {
             val candidate = free.maxWith(compareBy<String> { score(s, facts[it], ranks[it], used[it] ?: 0) - penalties.getValue(it) }.thenBy { -((arts.indexOf(it) - from).mod(arts.size)) })
             val motif = chorusMotif?.takeIf { cinematic && s.place == Place.Chorus && it in free && facts[it]?.person == true }
                 ?.takeIf { score(s, facts[it], ranks[it], 0) - penalties.getValue(it) >= score(s, facts[candidate], ranks[candidate], 0) - penalties.getValue(candidate) - 0.65f }
-            val best = motif ?: candidate
+            // A recurring portrait gives way to the whole group at the last chorus.
+            // Only promote a group when the real cover crop keeps every face safe.
+            val wide = if (cinematic && s.place == Place.Final) free.filter { url ->
+                val f = facts[url]
+                f != null && f.faces.size > 1 && StageQuality.framingGrade(f, StageQuality.frame(f)).clear
+            }.maxByOrNull { score(s, facts[it], ranks[it], used[it] ?: 0) - penalties.getValue(it) } else null
+            val best = wide ?: motif ?: candidate
             if (cinematic && s.place == Place.Chorus && chorusMotif == null && facts[best]?.person == true) chorusMotif = best
             chosen[s] = best
             used[best] = (used[best] ?: 0) + 1
         }
         val all = listOf(Shot(0L, first, "opening")) + slots.map { Shot(it.ms, chosen[it]!!, it.why) }
-        return ShotList(all.filterIndexed { i, s -> i == 0 || all[i - 1].url != s.url })
+        val sequence = all.filterIndexed { i, s -> i == 0 || all[i - 1].url != s.url }
+        if (!cinematic) return ShotList(sequence)
+        val outro = shape.parts.maxByOrNull { it.startMs }?.takeIf {
+            it.kind == SectionKind.Outro && it.endMs - it.startMs >= 6000L
+        }?.startMs
+        return ShotList(bookend(sequence, outro))
+    }
+
+    internal fun bookend(sequence: List<Shot>, outro: Long?): List<Shot> {
+        if (outro == null || sequence.size < 2) return sequence
+        val kept = sequence.filter { it.fromMs < outro - CHORUS_LEAD_MS }
+        val last = kept.lastOrNull() ?: return sequence
+        if (outro - last.fromMs < APART_MS) return sequence
+        if (last.url == sequence.first().url) return kept
+        return kept + Shot(outro, sequence.first().url, "opening reprise")
     }
 
     private fun score(s: Slot, f: PictureFacts?, light: Float?, used: Int): Float {
@@ -156,7 +176,7 @@ internal object ShotRules {
     private const val AGAIN = 0.9f
 
     /** Where the picture may change, in the order of the song. */
-    private fun slots(scenes: List<Scene>, shape: SongShape, lines: List<Int>, says: Map<Int, Act>): List<Slot> {
+    private fun slots(scenes: List<Scene>, shape: SongShape, lines: List<Int>, says: Map<Int, Act>, cinematic: Boolean): List<Slot> {
         val choruses = Growth.of(shape)
         val end = scenes[lines.last()].outMs
         val starts = scenes.indices.drop(1).map { scenes[it].inMs }
@@ -175,7 +195,10 @@ internal object ShotRules {
             val last = i == choruses.lastIndex && choruses.size >= 2
             val (l, words) = light(c.first, c.last, 0.7f)
             val place = if (last) Place.Final else Place.Chorus
-            begins(c.first, 4_000)?.let { wanted += Slot(it - CHORUS_LEAD_MS, place, l, place.label + words) }
+            if (last && cinematic && !shape.still && c.first >= APART_MS + 3200L) {
+                // Finish the dissolve and segmentation before the two curtains close.
+                wanted += Slot(c.first - 3200L, place, l, place.label + words)
+            } else begins(c.first, 4_000)?.let { wanted += Slot(it - CHORUS_LEAD_MS, place, l, place.label + words) }
         }
         // A drop needs no line: the slash that cuts the page brings the picture.
         for (d in shape.drops) wanted += Slot(d - LEAD_MS, Place.Drop, 0.8f, Place.Drop.label)
