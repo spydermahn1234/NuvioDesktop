@@ -34,7 +34,9 @@ internal object StageReview {
             val url = shots?.at(s.inMs)?.url ?: art
             val facts = looks[url]
             val visual = a in portrait
-            val clear = !visual || (facts != null && facts.allows(a) &&
+            // A live depth map and cutout can be ready before the gallery index. InsideRules validates both at draw time.
+            val liveDepth = a == Act.Inside && url != null && facts == null
+            val clear = !visual || liveDepth || (facts != null && facts.allows(a) &&
                 StageQuality.framingGrade(facts, frames[url] ?: PictureFrame.NONE, tall).clear)
             val onset = s.words.firstOrNull()?.fromMs ?: s.inMs
             val k = beats.binarySearch(onset).let { if (it < 0) -it - 1 else it }
@@ -60,6 +62,7 @@ internal object StageReview {
             val why = when {
                 reduced -> "reduced motion"
                 reject != null -> "Skipped $a · $reject"
+                liveDepth -> "check depth at playback"
                 visual -> "verified portrait"
                 dense && a == Act.Poster -> "room for fast vocals"
                 a in busy && timed -> "motion near a beat"

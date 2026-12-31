@@ -184,6 +184,7 @@ import kotlinx.coroutines.flow.first
 
 /** The view last used, for the session. */
 internal object FanartStageMemory {
+    val history = StagePersonality.History()
     var commentary by mutableStateOf(false)
     var view by mutableStateOf(FanartMusicRules.View.Words)
     /** The artist's picture on the Stage now, for its menu; null while the cover stands in. */
@@ -203,6 +204,9 @@ internal object FanartStageMemory {
 private fun teachStage(what: String?, by: Int) {
     if (what == null) return NuvioToastController.show("Nothing special is on the page now")
     val settings = MusicLibraryRepository.state.value.settings
+    val before = settings.stageTaste[what] ?: 0
+    if (by < 0 && before <= 1 - StageTaste.MOST)
+        return NuvioToastController.show("Already at minimum frequency")
     val next = StageTaste.changed(settings.stageTaste, what, by)
     MusicLibraryRepository.updateSettings(settings.copy(stageTaste = next))
     val score = next[what] ?: 0
@@ -238,6 +242,7 @@ internal fun FanartStage(
     items: (toQueue: () -> Unit, toStory: () -> Unit) -> List<MusicMenuItem>,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    performance: StagePersonality.Run? = null,
 ) {
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
     val artistRef = state.track?.artists?.firstOrNull() ?: state.album?.artists?.firstOrNull()
@@ -423,6 +428,8 @@ internal fun FanartStage(
     } }
     val opening by remember(endsAt, film, position, shotHeld) { derivedStateOf { !shotHeld && endsAt != null && film?.follows == true && position.value >= endsAt + 300L } }
 
+    val production = performance?.production?.takeUnless { reduced }
+    val gallery = remember(arts, production) { production?.gallery(arts) ?: arts }
     // ---- The picture. ----
     val song = if (opening && view == FanartMusicRules.View.Words) player.upNext(1).firstOrNull()?.videoId ?: state.track?.videoId else state.track?.videoId
     var pinned by remember { mutableStateOf<Pair<String?, String>?>(null) }
@@ -430,7 +437,7 @@ internal fun FanartStage(
     val looked by StagePictures.facts.collectAsStateWithLifecycle()
     val heldPicture = pinned?.takeIf { it.first == song && it.second in arts }?.second
     val now = heldPicture ?: if (showLines != null && !reduced && view == FanartMusicRules.View.Words)
-        StageCameraPlan.opening(arts, looked, song) else StageArts.first(arts, song)
+        StageCameraPlan.opening(if (opening) arts else gallery, looked, song) else StageArts.first(arts, song)
     SideEffect { if (now != null && pinned != song to now) pinned = song to now }
     fun nextPicture() { StageArts.after(arts, now)?.let { cuts.plan(FanartCutRules.gallery(galleryTurn++)); pinned = song to it } }
     val timed = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
@@ -445,12 +452,12 @@ internal fun FanartStage(
         StageCinema.revise(storyHistory[0], StageCinema.plan(shape, state.durationMs), at).also { storyHistory[0] = it }
     }
     val pastStory = remember(state.loadId, showScenes, reduced) { arrayOfNulls<StageStory.Plan>(1) }
-    val narrative = remember(showScenes, story, whole, parts?.complete, facts.pops, settings.popUps, reduced, state.loadId) {
+    val narrative = remember(showScenes, story, production, whole, parts?.complete, facts.pops, settings.popUps, reduced, state.loadId) {
         if (showScenes == null || reduced) null else {
             val clock = Snapshot.withoutReadObservation { position.value }
             val blocked = if (settings.popUps) facts.pops.map { it.fromMs until it.toMs } else emptyList()
             StageStory.plan(showScenes, story, whole, parts?.takeIf { it.complete }, blocked, pastStory[0],
-                PlanRules.from(showScenes, shape, clock), clock)
+                PlanRules.from(showScenes, shape, clock), clock, production)
         }
     }
     SideEffect { pastStory[0] = narrative }
@@ -472,7 +479,7 @@ internal fun FanartStage(
         val matched = MatchRules.frames(looks)
         looks.mapValues { (url, facts) -> StageQuality.frame(facts, matched[url] ?: PictureFrame.NONE, qualityHeight) }
     }
-    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null, reduced, grid, frames, qualityHeight, story, narrative) {
+    val shots = remember(position, showScenes, shape, gallery, production, looks, directions, now == null, reduced, grid, frames, qualityHeight, story, narrative) {
         val s = showScenes
         if (s == null || now == null) null else {
             val at = Snapshot.withoutReadObservation { position.value }
@@ -480,10 +487,10 @@ internal fun FanartStage(
             val before = planned[0] ?: ShotList(listOf(Shot(0L, now, "opening")))
             val lines = s.indices.filter { s[it].kind == FanartShowRules.Kind.Line }
             val says = directions?.acts.orEmpty().mapNotNull { (n, act) -> lines.getOrNull(n)?.let { it to act } }.toMap()
-            val plannedShots = ShotRules.plan(s, shape, arts, before.shots.first().url.takeIf { it in arts } ?: now, looks, says, cinematic = !reduced)
+            val plannedShots = ShotRules.plan(s, shape, gallery, before.shots.first().url.takeIf { it in arts } ?: now, looks, says, cinematic = !reduced, production = production)
             val aligned = StageChoreography.photos(plannedShots, grid)
-            val reviewed = if (reduced) aligned else StageReview.photos(aligned, arts, looks, frames, qualityHeight)
-            val edited = if (reduced) reviewed else StageCameraPlan.edit(reviewed, arts, looks, frames, qualityHeight, story, narrative, s)
+            val reviewed = if (reduced) aligned else StageReview.photos(aligned, gallery, looks, frames, qualityHeight)
+            val edited = if (reduced) reviewed else StageCameraPlan.edit(reviewed, gallery, looks, frames, qualityHeight, story, narrative, s)
             ShotRules.join(before, edited, at, arts)?.also { planned[0] = it }
         }
     }
@@ -556,6 +563,20 @@ internal fun FanartStage(
     @Composable
     fun fade(on: Boolean, label: String, ms: Int = FanartMotion.FADE_MS): FanartAlpha = fanartAlpha(animateFloatAsState(if (on) 1f else 0f, tween(ms), label = label))
     val stageOn = page == StagePage.Stage
+    LaunchedEffect(performance, showing, stageOn, state.isPlaying, reduced, position) {
+        if (performance == null || !showing || !stageOn || !state.isPlaying || reduced) return@LaunchedEffect
+        var last = position.value
+        while (true) {
+            delay(300L)
+            val clock = position.value
+            if (performance.observe(clock - last, performance.visible)) {
+                val prefs = MusicLibraryRepository.state.value.settings
+                MusicLibraryRepository.updateSettings(prefs.copy(
+                    stageListens = StagePersonality.increment(prefs.stageListens, performance.key)))
+            }
+            last = clock
+        }
+    }
     val stageAlpha = fade(stageOn, "stagePage")
     val listAlpha = fade(!stageOn, "stageList")
     val chrome = fade(stageOn && !idle, "stageChrome", if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS)
@@ -610,7 +631,7 @@ internal fun FanartStage(
                         val pose = if (showing && !reduced && picture?.blurred == false && cutout.cut == null && frame.scale >= 1f && (looks[now]?.faces?.size ?: 0) <= 1)
                             story.frame(position.value).let { f ->
                                 f.copy(lens = StageCameraPlan.lens(f.lens, story, shots, position.value))
-                                    .flat(direction.travel(position.value) * choreography.travel(position.value) * (1f-place.there.value) * (1f-cutout.alpha.value))
+                                    .flat((production?.camera ?: 1f) * direction.travel(position.value) * choreography.travel(position.value) * (1f-place.there.value) * (1f-cutout.alpha.value))
                             } else StageCinema.Lens.Still
                         scaleX = 1f + pose.push
                         scaleY = scaleX
@@ -630,7 +651,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, onPlan = { choreography = it }) }
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, onPlan = { choreography = it }) }
                     else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
@@ -1027,6 +1048,17 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val account by MusicAccountShelves.state.collectAsStateWithLifecycle()
     val overrides by MusicLikedSongs.overrides.collectAsStateWithLifecycle()
     fun change(edit: (MusicLibrarySettings) -> MusicLibrarySettings) = MusicLibraryRepository.updateSettings(edit(MusicLibraryRepository.state.value.settings))
+    val performance = remember(state.loadId, track?.videoId) {
+        track?.let { current ->
+            val id = current.videoId
+            FanartStageMemory.history.begin(state.loadId, id) { recent ->
+                StagePersonality.choose(ref?.name.orEmpty(),
+                    current.albumBrowseId ?: album?.browseId ?: current.albumTitle,
+                    film?.number ?: current.trackNumber, settings.stageListens[id] ?: 0,
+                    MusicLikedSongs.isLiked(id, account.liked, overrides), settings.stageEditions[id], recent)
+            }
+        }
+    }
 
     /** Another song of the story: looked for by its name, and the queue goes on after it. */
     fun playLink(link: GeniusLink) {
@@ -1045,7 +1077,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
 
     FanartStage(
         state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, parts = live?.parts, memory = memory, film = film, reduced = rememberMusicReducedMotion(),
-        facts = facts, onLink = ::playLink,
+        facts = facts, onLink = ::playLink, performance = performance,
         items = { toQueue, toStory ->
             buildList {
                 val song: MusicTrack = track ?: return@buildList
@@ -1098,6 +1130,15 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     add(MusicMenuItem("Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {
                         FanartStageMemory.commentary = !FanartStageMemory.commentary
                     })
+                    performance?.let { run ->
+                        val saved = song.videoId in settings.stageEditions
+                        add(MusicMenuItem(if (saved) "Vary future performances" else "Save this performance",
+                            if (saved) "Release the saved direction for this track" else "Keep this direction for future plays",
+                            stays = true) {
+                            change { prefs -> prefs.copy(stageEditions = if (saved) prefs.stageEditions - song.videoId
+                                else prefs.stageEditions + (song.videoId to run.production.code)) }
+                        })
+                    }
                     FanartStageMemory.did?.let { what ->
                         add(MusicMenuItem("More of this", "${StageTaste.label(what)}, also Page Up", stays = true) { teachStage(what, 1) })
                         add(MusicMenuItem("Less of this", "${StageTaste.label(what)}, also Page Down", stays = true) { teachStage(what, -1) })

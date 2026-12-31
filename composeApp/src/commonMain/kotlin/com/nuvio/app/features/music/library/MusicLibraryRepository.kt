@@ -129,6 +129,9 @@ data class MusicLibrarySettings(
     val pauseForTrailers: Boolean = true,
     /** Music paused by a film plays again once the player is closed. Off leaves it paused. */
     val resumeAfterPlayback: Boolean = true,
+    /** Stage editions keyed by track id. Pins are separate from the bounded listening history. */
+    val stageEditions: Map<String, Int> = emptyMap(),
+    val stageListens: Map<String, Int> = emptyMap(),
 )
 
 /** The music addon links that are set, in the order they are asked (first, second, third); blanks included. */

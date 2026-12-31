@@ -20,7 +20,8 @@ internal object StageTreatments {
 
     fun plan(scenes: List<Scene>, acts: List<Act>, story: StageCinema.Plan, signed: Set<Int> = emptySet(),
              reduced: Boolean = false, photos: Int = 0, allowLetters: Boolean = true,
-             allowSheet: Boolean = true, allowFocus: Boolean = true): List<Cue> {
+             allowSheet: Boolean = true, allowFocus: Boolean = true,
+             priority: List<KindOf> = KindOf.entries.toList(), reverse: Boolean = false): List<Cue> {
         if (reduced) return emptyList()
         fun poster(i: Int) = acts.getOrNull(i) == Act.Poster
         val eligible = setOf(StageCinema.Beat.Verse, StageCinema.Beat.Break, StageCinema.Beat.Build)
@@ -53,8 +54,9 @@ internal object StageTreatments {
         }
         val out = mutableListOf<Cue>()
         // A lyric match is rare: prefer it over a focus change in the same musical passage.
-        for (kind in listOf(KindOf.Letters, KindOf.ContactSheet, KindOf.RackFocus)) {
-            for (cue in candidates.filter { it.kind == kind }) {
+        val sequence = if (reverse) candidates.asReversed() else candidates
+        for (kind in priority) {
+            for (cue in sequence.filter { it.kind == kind }) {
                 if (out.none { it.fromMs < cue.toMs + GAP_MS && cue.fromMs < it.toMs + GAP_MS })
                     out += cue
             }

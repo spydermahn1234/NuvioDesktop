@@ -107,7 +107,7 @@ internal object ShotRules {
      * Which picture is there when. [arts] in the gallery's order; the song begins with [first]. [says]: what the lines of the song
      * (scenes) say they do, which tells dark from bright. Null: there is nothing to choose from.
      */
-    fun plan(scenes: List<Scene>, shape: SongShape, arts: List<String>, first: String, facts: Map<String, PictureFacts>, says: Map<Int, Act> = emptyMap(), cinematic: Boolean = false): ShotList? {
+    fun plan(scenes: List<Scene>, shape: SongShape, arts: List<String>, first: String, facts: Map<String, PictureFacts>, says: Map<Int, Act> = emptyMap(), cinematic: Boolean = false, production: StagePersonality.Production? = null): ShotList? {
         val lines = scenes.indices.filter { scenes[it].kind == Kind.Line }
         if (arts.size < 2 || lines.isEmpty()) return null
         val slots = slots(scenes, shape, lines, says, cinematic)
@@ -125,7 +125,23 @@ internal object ShotRules {
             val beside = setOfNotNull(if (i == 0) first else chosen[slots[i - 1]], slots.getOrNull(i + 1)?.let { chosen[it] })
             // Two pictures on both sides of a third one that does not exist: then it is the one before that must differ.
             val free = arts.filter { it !in beside }.ifEmpty { arts.filter { it != if (i == 0) first else chosen[slots[i - 1]] } }.ifEmpty { arts }
-            val candidate = free.maxWith(compareBy<String> { score(s, facts[it], ranks[it], used[it] ?: 0) - penalties.getValue(it) }.thenBy { -((arts.indexOf(it) - from).mod(arts.size)) })
+            fun preference(url: String): Float {
+                val f = facts[url] ?: return 0f
+                val p = production ?: return 0f
+                if (s.place == Place.Final || s.place == Place.Chorus) return 0f
+                return when (p.edition) {
+                    1 -> .6f * f.close
+                    2 -> if (f.faces.size > 1) .44f else .25f * f.light
+                    3 -> .38f * (1f - f.light)
+                    else -> when (p.signature) {
+                        StagePersonality.Signature.Theatre -> .36f * f.close
+                        StagePersonality.Signature.Noir, StagePersonality.Signature.Industrial -> .35f * (1f - f.light)
+                        StagePersonality.Signature.Geometry -> .32f * f.light
+                        else -> 0f
+                    }
+                }
+            }
+            val candidate = free.maxWith(compareBy<String> { score(s, facts[it], ranks[it], used[it] ?: 0) + preference(it) - penalties.getValue(it) }.thenBy { -((arts.indexOf(it) - from).mod(arts.size)) })
             val motif = chorusMotif?.takeIf { cinematic && s.place == Place.Chorus && it in free && facts[it]?.person == true }
                 ?.takeIf { score(s, facts[it], ranks[it], 0) - penalties.getValue(it) >= score(s, facts[candidate], ranks[candidate], 0) - penalties.getValue(candidate) - 0.65f }
             // A recurring portrait gives way to the whole group at the last chorus.

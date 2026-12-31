@@ -17,7 +17,8 @@ internal object StageStory {
     enum class Theme { Water, Fire, Distance, Light }
     data class Cue(val mood: Mood, val mark: Mark, val weight: Int, val size: Float,
                    val motif: Int, val total: Int, val echo: Pair<Int, Int>?, val theme: Theme?,
-                   val strength: Float, val motion: Float, val decor: Float, val pulse: Float)
+                   val strength: Float, val motion: Float, val decor: Float, val pulse: Float,
+                   val production: StagePersonality.Production? = null)
     data class Plan(val driver: Driver, val style: Style, val peak: Long?, val cues: List<Cue>) {
         fun caption(i: Int): String {
             val c = cues.getOrNull(i) ?: return ""
@@ -99,7 +100,8 @@ internal object StageStory {
     }
 
     fun plan(scenes: List<Scene>, story: StageCinema.Plan, map: TrackMap?, parts: SongParts?,
-             blocked: List<LongRange> = emptyList(), old: Plan? = null, from: Int = 0, now: Long = 0L): Plan {
+             blocked: List<LongRange> = emptyList(), old: Plan? = null, from: Int = 0, now: Long = 0L,
+             production: StagePersonality.Production? = null): Plan {
         val (driver, style) = profile(story, scenes, map, parts)
         val candidate = peak(story, map, blocked)
         val peak = if (old != null && (old.peak?.let { it <= now + 3000 } == true ||
@@ -111,7 +113,9 @@ internal object StageStory {
         val counts = keys.filter { it.isNotBlank() }.groupingBy { it }.eachCount()
         val seen = mutableMapOf<String, Int>()
         val hits = themes.mapValues { (_, words) -> tokens.indices.filter { i -> tokens[i].any { it in words } } }
-        val theme = hits.filterValues { it.size >= 2 }.maxByOrNull { it.value.size }?.key
+        val themesByFrequency = hits.filterValues { it.size >= 2 }.entries.sortedByDescending { it.value.size }
+        val theme = (if (production?.edition == 3 && !production.familiar)
+            themesByFrequency.getOrNull(1) else null)?.key ?: themesByFrequency.firstOrNull()?.key
         val mentions = theme?.let { hits[it] }.orEmpty()
         var mentionsSoFar = 0
         var lastMention = -1
@@ -189,7 +193,16 @@ internal object StageStory {
                 else -> .7f
             }
             if (i < from && old != null && i in old.cues.indices) old.cues[i]
-            else Cue(mood, mark, weight, size, occurrence, total, echo, active, strength, motion, decor, pulse)
+            else {
+                val variant = when {
+                    hero || force || gentle || StageReview.fast(s) -> weight
+                    production?.edition == 1 -> minOf(weight, 600)
+                    production?.edition == 2 -> maxOf(weight, 800)
+                    else -> weight
+                }
+                Cue(mood, mark, variant, size, occurrence, total, echo, active, strength, motion,
+                    decor, pulse, production)
+            }
         }
         return Plan(driver, style, peak, cues)
     }

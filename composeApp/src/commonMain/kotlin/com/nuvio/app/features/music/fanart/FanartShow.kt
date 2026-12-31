@@ -135,6 +135,7 @@ internal class ShowCutout {
 @Composable
 internal fun rememberShowCutout(url: String?, /** fork:shot-list - the change was planned, between two lines. */ planned: Boolean = false, frame: PictureFrame = PictureFrame.NONE): ShowCutout {
     val state = remember { ShowCutout() }
+    val production = performance?.production?.takeUnless { reduced }
     val context = LocalPlatformContext.current
     LaunchedEffect(url, frame) {
         val since = System.currentTimeMillis()
@@ -217,6 +218,7 @@ internal fun FanartShow(
     quality: StageQualityMonitor? = null,
     direction: StageDirection? = null,
     narrative: StageStory.Plan? = null,
+    performance: StagePersonality.Run? = null,
     onPlan: (StageChoreography.Plan) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
@@ -270,13 +272,16 @@ internal fun FanartShow(
         if (reduced) emptyList() else StageChoreography.phrases(scenes, show.acts)
     }
     val previousPiles = remember(scenes, reduced) { arrayOf(emptyList<PileRules.Pile>()) }
-    val piles = remember(scenes, show, shape, heavy, measurer, reduced) {
+    val piles = remember(scenes, show, production, shape, heavy, measurer, reduced) {
         val fresh = if (reduced) emptyList() else PileRules.plan(scenes, shape, {
             show.acts[it] !in APART && show.acts[it] != FanartDirector.Act.Window
         }) { measurer.measure(it, heavy, softWrap = false, maxLines = 1).size.width / SET }
         val clock = Snapshot.withoutReadObservation { position.value }
         val committed = prior[0].at(clock)
+        // Only make this decision before a word has fallen. Never withdraw a committed pile.
         val allowed = fresh.filterNot { pile ->
+            (production?.quietStart == true && pile.startMs < 24000L &&
+                previousPiles[0].none { it.owns(clock) && it.startMs == pile.startMs }) ||
             (committed != null && committed.lead != StageChoreography.Lead.Pile && committed.crosses(pile.startMs, pile.endMs)) ||
                 phrases.any { it.owns(pile.startMs) && it.start < pile.startMs }
         }
@@ -307,11 +312,13 @@ internal fun FanartShow(
         }
     }
     val treatmentHistory = remember(scenes, reduced) { arrayOfNulls<List<StageTreatments.Cue>>(1) }
-    val treatments = remember(scenes, show, story, singleTake, signs, reduced, arts, taste, score, piles, grid, phrases) {
+    val treatments = remember(scenes, show, production, story, singleTake, signs, reduced, arts, taste, score, piles, grid, phrases) {
         val fresh = StageTreatments.plan(scenes, show.acts, story, signs.keys, reduced, arts.filter { it.isNotBlank() }.distinct().size,
             allowLetters = taste.score(StageTaste.LETTER_MATCH) > -StageTaste.MOST,
             allowSheet = taste.score(StageTaste.CONTACT_SHEET) > -StageTaste.MOST,
-            allowFocus = taste.score(StageTaste.RACK_FOCUS) > -StageTaste.MOST)
+            allowFocus = taste.score(StageTaste.RACK_FOCUS) > -StageTaste.MOST,
+            priority = production?.priority(taste) ?: StageTreatments.KindOf.entries.toList(),
+            reverse = production?.edition == 3 && !production.familiar)
         val atMs = Snapshot.withoutReadObservation { position.value }
         val old = treatmentHistory[0]
         StageTreatments.revise(old, fresh.map { StageChoreography.align(it, grid) }, atMs).filter { cue ->
@@ -506,7 +513,7 @@ internal fun FanartShow(
     val voiced = fanartVoiceFamily()
     val weights = remember(voiced) { VOICE_WEIGHTS.map { heavy.copy(fontFamily = voiced, fontWeight = FontWeight(it)) } }
 
-    val ready = remember(piles, scenes, show, narrative, map, cut, cutout.frame, high, heavy, measurer, art, looks, frame) { HashMap<Int, ShowScene>() }
+    val ready = remember(piles, scenes, show, narrative, map, place.place, cut, cutout.frame, high, heavy, measurer, art, looks, frame) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
             val who = cut?.let { singer(it, high, cutout.frame) }
@@ -544,7 +551,8 @@ internal fun FanartShow(
                 cue == null || talks -> heavy
                 else -> heavy.copy(fontWeight = FontWeight(cue.weight),
                     letterSpacing = (SET * (if (cue.theme == StageStory.Theme.Distance) -.02f + .05f * cue.strength
-                        else if (cue.weight <= 500) .005f else -TIGHT)).sp)
+                        else if (cue.weight <= 500) .005f else -TIGHT) +
+                        SET * (cue.production?.tracking ?: 0f)).sp)
             }
             val laid = s.words.map { if (voice == 1) measurer.measure(it.text.lowercase().let { l -> if (l.length == it.text.length) l else it.text }, fine, softWrap = false, maxLines = 1) else measurer.measure(it.text, style, softWrap = false, maxLines = 1) }
             val firsts = s.words.mapIndexed { n, w -> if (w.text.isEmpty()) 0f else laid[n].getBoundingBox(0).width / SET }
@@ -670,6 +678,7 @@ internal fun FanartShow(
         // fork:third-act - where a line says stop, everything does.
         val clock = position.value
         val running = piles.firstOrNull { it.owns(clock) }
+        performance?.visible = if (running != null && clock >= running.burstMs) StagePersonality.BURST else 0
         val lead = choreography.at(clock)?.lead
         val now = if (lead != null && lead != StageChoreography.Lead.Phrase) clock else StopRules.shown(stills, clock)
         val curtain = score.curtain(now)?.takeIf { lead == StageChoreography.Lead.Finale }
@@ -696,9 +705,11 @@ internal fun FanartShow(
         val blend = StageChoreography.smooth((now - scenes[at].inMs) / 500f)
         fun gain(a: Float?, b: Float?): Float = if (note == null) 1f else
             (a ?: 1f) * (1f - blend) + (b ?: 1f) * blend
-        val decor = score.decor(now) * mix.accents * gain(priorNote?.decor, note?.decor)
-        val travel = score.travel(now) * choreography.travel(now) * mix.camera * gain(priorNote?.motion, note?.motion)
-        val kick = (motion.kick * travel * mix.pulse * gain(priorNote?.pulse, note?.pulse)).coerceAtMost(1f)
+        val restAfterBurst = if (production?.quietStart == true && lead == null)
+            .44f + .56f * StageChoreography.smooth((now - 10000L) / 14000f) else 1f
+        val decor = score.decor(now) * mix.accents * gain(priorNote?.decor, note?.decor) * restAfterBurst
+        val travel = score.travel(now) * choreography.travel(now) * mix.camera * gain(priorNote?.motion, note?.motion) * (production?.camera ?: 1f)
+        val kick = (motion.kick * travel * (production?.signature?.pulse ?: 1f) * mix.pulse * gain(priorNote?.pulse, note?.pulse)).coerceAtMost(1f)
         val drop = if (lead == null) show.cuts.lastOrNull { now >= it.atMs } else null
         // fork:stage-place - at the end the camera is back, so that the words write the picture where it is.
         val seen = place.place?.takeIf { !reduced && place.there.value > 0f }
@@ -718,7 +729,7 @@ internal fun FanartShow(
             quality?.record(clock) {
                 StageReview.describe(review, at, active, motion.beat, clock, choreography, shots, looks[art], frame, tall,
                     if (reduced) 0f else maxOf(travel, decor, kick)) +
-                    StageCameraPlan.caption(art, looks[art], singleTake?.contains(clock) == true) + narrative?.caption(at).orEmpty()
+                    StageCameraPlan.caption(art, looks[art], singleTake?.contains(clock) == true) + narrative?.caption(at).orEmpty() + production?.caption.orEmpty()
             }
         }
         if (running != null) {
@@ -795,6 +806,8 @@ internal fun FanartShow(
         val focusDepth = focusPlanes?.let { StageTreatments.blend(it.first, it.second, focus?.towardFar ?: 0f) } ?: 0f
         val focusAmount = focus?.amount ?: 0f
         val here = if (match == null) ordinary else emptyList()
+        if (performance != null && (match != null || sheet != null || focus != null) && treatment != null)
+            performance.visible = StagePersonality.flag(treatment.kind)
         val link = if (note?.echo != null && current != null && current in here && turn == null &&
             now - current.scene.inMs in 0L..300L && treatment == null && !drawn && !closed)
             inherit(scene(at - 1), current, note.echo, now) else null
@@ -819,6 +832,12 @@ internal fun FanartShow(
                 drawRect(seen.picture(camera, tall, place.frame, PlaceLook(bright = b, focusAmount = focusAmount, focusDepth = focusDepth)), Offset.Zero, Size(PAGE, tall), alpha = place.there.value)
             }
             if (face != null) painted[face.url]?.let { passing(it, frames[face.url] ?: PictureFrame.NONE, 0.62f, now - face.fromMs, tall) }
+            if (production != null && lead == null && turn == null && !drawn && !closed &&
+                scenes[at].kind == FanartShowRules.Kind.Title) {
+                val titleScene = scenes[at]
+                val fade = FanartShowRules.come(titleScene, now) * (1f - FanartShowRules.gone(titleScene, now))
+                albumMark(production, tall, fade * decor, FanartShowRules.through(titleScene, now))
+            }
             if (note?.theme != null && idea == null && treatment == null && turn == null && !drawn && !closed &&
                 taste.share(StageTaste.IDEA) > 0f) {
                 val s = scenes[at]
@@ -834,7 +853,9 @@ internal fun FanartShow(
                     clipPath(page, androidx.compose.ui.graphics.ClipOp.Difference) { draw(false) }
                 }
             }
-            if (pink != null) drawPath(accentPath!!, FanartInk.Accent)
+            if (pink != null) drawPath(accentPath!!, production?.let {
+                androidx.compose.ui.graphics.lerp(FanartInk.Accent, Color(it.accent), .30f)
+            } ?: FanartInk.Accent)
             else if (accentPath != null) drawPath(accentPath, FanartInk.Accent, alpha = .22f)
             if (turn != null && (pink != null || !paged)) {
                 val edges = if (curtain == null) listOf(turn.start, turn.endInclusive)
@@ -1039,6 +1060,8 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
         cue?.mood == StageStory.Mood.Resolve -> Color(0xFFEADFFF)
         cue?.theme == StageStory.Theme.Water -> Color(0xFF9CCFFF)
         cue?.theme == StageStory.Theme.Fire -> Color(0xFFFFB28A)
+        cue?.production != null -> androidx.compose.ui.graphics.lerp(Color(cue.production.signature.ink),
+            Color(cue.production.accent), if (cue.motif > 1) .68f else .32f)
         cue?.mood == StageStory.Mood.Intimate -> Color(0xFFC2A6FF)
         else -> FanartInk.Accent
     }
@@ -1082,6 +1105,11 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
                         clipRect(-SET, -up, past, down) { letters(alpha, sungInk) }
                         clipRect(past, -up, wide + SET, down) { letters(alpha, ink) }
                     }
+                }
+                // Illuminate the complete active glyph even while the diagonal is in its left bearing.
+                if (!onPink) {
+                    val next = w.ends.firstOrNull { it > past } ?: wide
+                    if (next > past) clipRect(past, -up, next, down) { letters(alpha, ink) }
                 }
                 val over = cap + SET * 0.13f
                 val under = SET * 0.13f
@@ -1194,5 +1222,26 @@ private fun DrawScope.storyLight(cue: StageStory.Cue, ms: Long, tall: Float, amo
         val ink = tint.copy(alpha = intensity * 4f * p * (1f - p))
         if (rain) drawLine(ink, Offset(x,y), Offset(x-2f, y+14f+12f*level), 1.8f)
         else drawCircle(ink, 1.5f + (i % 3), Offset(x,y))
+    }
+}
+
+// Repeat the album's mark at the title and coda. The brighter stroke indexes the chapter.
+private fun DrawScope.albumMark(p: StagePersonality.Production, tall: Float, gain: Float, phase: Float) {
+    if (gain <= 0f || p.chapter <= 0) return
+    val count = 5 + p.motif * 2
+    val focus = (p.chapter - 1).mod(count)
+    val center = PAGE / 2f
+    val y = tall * .84f
+    for (i in 0 until count) {
+        val x = center + (i - count / 2) * 46f
+        val t = StageChoreography.smooth(phase * 5f - i * .12f)
+        val ink = Color(if (i == focus) p.signature.ink else p.accent)
+            .copy(alpha = gain.coerceIn(0f, 1f) * t * (if (i == focus) .95f else .42f))
+        val h = if (i == focus) 18f else 8f
+        when (p.motif) {
+            0 -> drawLine(ink, Offset(x - 5f, y + h), Offset(x + 5f, y - h), 5f)
+            1 -> drawCircle(ink, h * .55f, Offset(x, y))
+            else -> drawLine(ink, Offset(x - h, y), Offset(x + h, y), 5f)
+        }
     }
 }
