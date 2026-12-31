@@ -84,6 +84,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioToastController
@@ -182,6 +184,7 @@ import kotlinx.coroutines.flow.first
 
 /** The view last used, for the session. */
 internal object FanartStageMemory {
+    var commentary by mutableStateOf(false)
     var view by mutableStateOf(FanartMusicRules.View.Words)
     /** The artist's picture on the Stage now, for its menu; null while the cover stands in. */
     var art by mutableStateOf<String?>(null)
@@ -451,7 +454,13 @@ internal fun FanartStage(
     val grid = remember(whole, reduced) {
         if (reduced) emptyList() else whole?.beat?.beatsMs?.map { it.toLong() }.orEmpty()
     }
-    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null, reduced, grid) {
+    var qualityHeight by remember { mutableFloatStateOf(StageQuality.HEIGHT) }
+    val monitor = remember(state.loadId) { StageQualityMonitor() }
+    val frames = remember(looks, qualityHeight) {
+        val matched = MatchRules.frames(looks)
+        looks.mapValues { (url, facts) -> StageQuality.frame(facts, matched[url] ?: PictureFrame.NONE, qualityHeight) }
+    }
+    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null, reduced, grid, frames, qualityHeight) {
         val s = showScenes
         if (s == null || now == null) null else {
             val at = Snapshot.withoutReadObservation { position.value }
@@ -460,7 +469,9 @@ internal fun FanartStage(
             val lines = s.indices.filter { s[it].kind == FanartShowRules.Kind.Line }
             val says = directions?.acts.orEmpty().mapNotNull { (n, act) -> lines.getOrNull(n)?.let { it to act } }.toMap()
             val plannedShots = ShotRules.plan(s, shape, arts, before.shots.first().url.takeIf { it in arts } ?: now, looks, says, cinematic = !reduced)
-            ShotRules.join(before, StageChoreography.photos(plannedShots, grid), at, arts)?.also { planned[0] = it }
+            val aligned = StageChoreography.photos(plannedShots, grid)
+            val reviewed = if (reduced) aligned else StageReview.photos(aligned, arts, looks, frames, qualityHeight)
+            ShotRules.join(before, reviewed, at, arts)?.also { planned[0] = it }
         }
     }
     LaunchedEffect(shots) { if (shots != null && looks.isNotEmpty()) stageLog.i { "${state.track?.title}: pictures ${shots.describe(arts, looks)}" } }
@@ -492,12 +503,6 @@ internal fun FanartStage(
     }
     val cover = state.coverUrl
     // fork:match-cut - a picture keeps the place it came in, also when more is known of the others by then.
-    var qualityHeight by remember { mutableFloatStateOf(StageQuality.HEIGHT) }
-    val monitor = remember(state.loadId) { StageQualityMonitor() }
-    val frames = remember(looks, qualityHeight) {
-        val matched = MatchRules.frames(looks)
-        looks.mapValues { (url, facts) -> StageQuality.frame(facts, matched[url] ?: PictureFrame.NONE, qualityHeight) }
-    }
     // Known faces are checked before the shot; if a new detection arrives, allow one corrected framing.
     val frame = remember(song, now, showLines != null, qualityHeight, looks[now]) {
         now?.takeIf { showLines != null }?.let { frames[it] } ?: PictureFrame.NONE
@@ -527,7 +532,7 @@ internal fun FanartStage(
         when {
             page != StagePage.Stage -> minOf(readable, 0.34f)
             // Whoever is in the picture is drawn over the words again, brighter.
-            showing -> minOf(readable, 0.32f)
+            showing -> minOf(readable, StageReview.ceiling(looks[now]?.light))
             view == FanartMusicRules.View.Words -> minOf(readable, 0.46f)
             view == FanartMusicRules.View.Video || view == FanartMusicRules.View.Visual -> 0.16f
             else -> minOf(readable, 0.32f)
@@ -706,6 +711,9 @@ internal fun FanartStage(
                     }
                 }
 
+                if (FanartStageMemory.commentary && showing && page == StagePage.Stage && stageAlpha > 0f) {
+                    DirectorCommentary(monitor)
+                }
                 // ---- The menu and the queue, over the art. ----
                 if (listAlpha > 0f) {
                     var last by remember { mutableStateOf("" to emptyList<FanartRow>()) }
@@ -1071,6 +1079,9 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 if (facts.story.isNotEmpty()) add(MusicMenuItem("The story", "what the lines mean, and other songs", stays = true) { toStory() })
                 // fork:stage-taste
                 if (settings.lyricShow) {
+                    add(MusicMenuItem("Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {
+                        FanartStageMemory.commentary = !FanartStageMemory.commentary
+                    })
                     FanartStageMemory.did?.let { what ->
                         add(MusicMenuItem("More of this", "${StageTaste.label(what)}, also Page Up", stays = true) { teachStage(what, 1) })
                         add(MusicMenuItem("Less of this", "${StageTaste.label(what)}, also Page Down", stays = true) { teachStage(what, -1) })
@@ -1162,4 +1173,23 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
         },
         onClose = onClose, modifier = modifier,
     )
+}
+
+@Composable
+private fun DirectorCommentary(monitor: StageQualityMonitor) {
+    val report by produceState(monitor.commentary, monitor) {
+        while (true) {
+            value = monitor.commentary
+            delay(200L)
+        }
+    }
+    if (report.isBlank()) return
+    Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.TopStart) {
+        Column(Modifier.width(548.dp).background(Color(0xE6111018)).padding(20.dp)) {
+            androidx.compose.foundation.text.BasicText("DIRECTOR’S COMMENTARY",
+                style = androidx.compose.ui.text.TextStyle(color = Color(0xFFCAA7FF), fontSize = 18.sp, letterSpacing = 2.sp))
+            androidx.compose.foundation.text.BasicText(report, Modifier.padding(top = 10.dp),
+                style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 23.sp, lineHeight = 31.sp))
+        }
+    }
 }

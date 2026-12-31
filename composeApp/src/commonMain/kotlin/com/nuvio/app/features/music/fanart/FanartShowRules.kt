@@ -145,11 +145,12 @@ internal object FanartShowRules {
     private const val LARGEST = 470f
     /** Height of a capital, and of a row, in sizes. */
     const val CAP = 0.727f
-    private const val LEAD = 0.9f
+    private const val LEAD = 0.94f
     /** The foot of a g, under the last row. */
     private const val FOOT = 0.2f
     /** Between two words, in sizes. */
     const val GAP = 0.2f
+    private const val POSTER_GAP = 0.25f
     /** How far a g or a y goes under its line, with a little room. */
     private const val TAIL = 0.235f
 
@@ -192,7 +193,7 @@ internal object FanartShowRules {
      * never on a face as long as there is anywhere else, even if the words have to be smaller for it: beside a face that
      * fills the screen, over or under it, or on both sides.
      */
-    fun poster(widths: List<Float>, firsts: List<Float> = widths.map { it * 0.25f }, singer: Singer? = null, tails: List<Boolean> = widths.map { false }): List<Cell> {
+    fun poster(widths: List<Float>, firsts: List<Float> = widths.map { it * 0.25f }, singer: Singer? = null, tails: List<Boolean> = widths.map { false }, quick: Boolean = false): List<Cell> {
         if (widths.isEmpty()) return emptyList()
         val page = Box(LEFT, TOP, LEFT + WIDE, TOP + HIGH)
         val tries = ArrayList<Set>()
@@ -208,7 +209,7 @@ internal object FanartShowRules {
             for (b in round) if (b.right - b.left >= 280f && b.bottom - b.top >= 120f) for (rows in 1..minOf(COLUMN_ROWS, widths.size)) tries += rows(widths, rows, b, 1f, singer, firsts, tails)
             if (f.left - page.left >= 220f && page.right - f.right >= 220f) for (rows in 1..minOf(SIDE_ROWS, widths.size)) bothSides(widths, rows, page, f, tails)?.let { tries += it }
         }
-        return tries.map { t -> judge(t, firsts, singer) }.maxBy { it.second }.first
+        return tries.map { t -> judge(t, firsts, singer, quick) }.maxBy { it.second }.first
     }
 
     private val SCALES = listOf(1f, 0.85f, 0.7f, 0.55f)
@@ -257,9 +258,15 @@ internal object FanartShowRules {
     private fun ink(widths: List<Float>, cut: List<IntRange>, sizes: List<Float>): Float = cut.indices.sumOf { (rowWidth(widths, cut[it]) * sizes[it] * sizes[it]).toDouble() }.toFloat()
 
     /** The cells of [t], each behind or in front, and what they are worth. */
-    private fun judge(t: Set, firsts: List<Float>, singer: Singer?): Pair<List<Cell>, Float> {
+    private fun judge(t: Set, firsts: List<Float>, singer: Singer?, quick: Boolean): Pair<List<Cell>, Float> {
         // A small row beside a very large one is worth less than two that match.
-        val worth = t.ink * (0.72f + 0.28f * t.sizes.min() / t.sizes.max())
+        val balance = t.sizes.min() / t.sizes.max()
+        val rows = t.cells.groupBy { it.row }.values
+        val orphan = t.cells.size >= 5 && rows.last().size == 1
+        // On fast lines favour a consistent size and a short eye path over dramatic splits.
+        val split = quick && rows.any { row -> row.zipWithNext().any { (a, b) -> b.x - a.x - a.width > a.size } }
+        val pace = if (quick) (0.48f + 0.52f * balance) / (1f + .10f * (rows.size - 1)) else 0.72f + 0.28f * balance
+        val worth = t.ink * pace * (if (orphan) .86f else 1f) * (if (split) .58f else 1f)
         if (singer == null) return t.cells to worth
         val cells = t.cells.mapIndexed { i, c -> c.copy(front = !canHide(c, firsts[i], singer)) }
         val inFront = if (singer.behind == null) 0f else cells.sumOf { if (it.front) (it.width * it.size).toDouble() else 0.0 }.toFloat() / t.ink
@@ -267,7 +274,7 @@ internal object FanartShowRules {
         val deep = cells.count { c -> !c.front && (singer.behind?.invoke(box(c)) ?: 0f) > 0.05f } / cells.size.toFloat()
         val onFace = cells.sumOf { if (it.front) onFace(it, singer).toDouble() else 0.0 }.toFloat()
         // From one side of the page to the other between two rows: the eye has to look for the next word.
-        val middles = cells.groupBy { it.row }.toSortedMap().values.map { row -> (row.first().x + row.last().x + row.last().width) / 2f }
+        val middles = rows.map { row -> (row.first().x + row.last().x + row.last().width) / 2f }
         val jumps = middles.zipWithNext().count { (a, b) -> kotlin.math.abs(a - b) > JUMP }
         val calm = (1..jumps).fold(1f) { w, _ -> w * 0.4f }
         return cells to worth * calm * (1f - 0.35f * inFront) * (1f + 0.35f * deep) * (if (onFace > 0f) 0.06f / (1f + onFace) else 1f)
@@ -296,13 +303,13 @@ internal object FanartShowRules {
 
     private fun place(widths: List<Float>, range: IntRange, row: Int, size: Float, base: Float, from: Float): List<Cell> {
         var x = from
-        return range.map { i -> Cell(x, base, size, widths[i] * size, row).also { x += (widths[i] + GAP) * size } }
+        return range.map { i -> Cell(x, base, size, widths[i] * size, row).also { x += (widths[i] + POSTER_GAP) * size } }
     }
 
-    private fun rowWidth(widths: List<Float>, r: IntRange): Float = r.sumOf { widths[it].toDouble() }.toFloat() + GAP * (r.last - r.first)
+    private fun rowWidth(widths: List<Float>, r: IntRange): Float = r.sumOf { widths[it].toDouble() }.toFloat() + POSTER_GAP * (r.last - r.first)
 
     /** From one baseline to the next. The tail of a large y stays off the smaller row under it. */
-    private fun step(above: Float, size: Float, tail: Boolean): Float = maxOf(size * LEAD, if (tail) size * CAP + above * TAIL else 0f)
+    private fun step(above: Float, size: Float, tail: Boolean): Float = maxOf(size * LEAD, if (tail) size * CAP + above * (TAIL + .035f) else 0f)
 
     private fun height(sizes: List<Float>, feet: List<Boolean>): Float =
         sizes.first() * CAP + (1 until sizes.size).sumOf { step(sizes[it - 1], sizes[it], feet[it - 1]).toDouble() }.toFloat() + sizes.last() * FOOT
@@ -310,7 +317,7 @@ internal object FanartShowRules {
     /** [rows] runs of words as even in width as they can be, in their order. */
     private fun split(widths: List<Float>, rows: Int): List<IntRange> {
         val n = widths.size
-        val share = (widths.sum() + GAP * (n - 1)) / rows
+        val share = (widths.sum() + POSTER_GAP * (n - 1)) / rows
         val cost = Array(rows + 1) { FloatArray(n + 1) { Float.MAX_VALUE } }
         val from = Array(rows + 1) { IntArray(n + 1) }
         cost[0][0] = 0f

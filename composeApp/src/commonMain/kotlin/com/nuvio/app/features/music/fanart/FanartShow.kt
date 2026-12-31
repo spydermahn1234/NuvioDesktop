@@ -250,19 +250,20 @@ internal fun FanartShow(
     val moment = remember(shape, durationMs, map?.complete, taste, reduced) { if (reduced || map?.complete != true || taste.share(StageTaste.MOMENT) == 0f) null else MomentRules.of(shape, durationMs) }
     val extras = remember(hooks, art != null, shots, looks, moment, taste) { StageExtras(person = art != null, choruses = hooks, shots = shots, looks = looks, moment = moment, taste = taste) }
     // fork:shot-list - a better plan begins with the next part of the song: the line you are reading does not change.
-    val plans = remember(scenes, reduced) { arrayOfNulls<FanartDirector.Show>(1) }
-    val show = remember(scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story) {
-        if (reduced) FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
-        else {
-            val fresh = FanartDirector.plan(scenes, shape, directions.acts, bandFrom, fights, memory.loved(scenes), extras, cinema = story) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
-            val from = Snapshot.withoutReadObservation { PlanRules.from(scenes, shape, position.value) }
-            (plans[0]?.let { PlanRules.join(it, fresh, scenes, from) } ?: fresh).also { plans[0] = it }
-        }
-    }
-    val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
     val grid = remember(map, map?.complete, reduced) {
         if (reduced || map == null || !map.complete) emptyList() else map.beat?.beatsMs?.map { it.toLong() }.orEmpty()
     }
+    var high by remember { mutableStateOf(1080f) }
+    val plans = remember(scenes, reduced) { arrayOfNulls<StageReview.Report>(1) }
+    val review = remember(scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story, grid, frames, high, art, shots, looks) {
+        val proposed = if (reduced) FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
+            else FanartDirector.plan(scenes, shape, directions.acts, bandFrom, fights, memory.loved(scenes), extras, cinema = story) { from, to -> map?.count(Onset.KICK, from, to) ?: 0 }
+        val from = Snapshot.withoutReadObservation { PlanRules.from(scenes, shape, position.value) }
+        StageReview.rehearse(scenes, proposed, grid, reduced, shots, art, looks, frames, high, plans[0], from)
+    }
+    SideEffect { plans[0] = review }
+    val show = review.show
+    val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
     val prior = remember(scenes, reduced) { arrayOf(StageChoreography.Plan()) }
     val phrases = remember(scenes, show, reduced) {
         if (reduced) emptyList() else StageChoreography.phrases(scenes, show.acts)
@@ -288,7 +289,6 @@ internal fun FanartShow(
         // The arc itself supplies the approach to a drop; keep the old long-note motion at half depth.
         CameraRules.moves(scenes, shape, includeDrops = false).map { it.copy(depth = it.depth * 0.5f) }
     }
-    var high by remember { mutableStateOf(1080f) }
     // Aim through the same crop as the photograph, including after resize.
     val towards = remember(place.place, place.frame, looks, high) {
         val facts = place.place?.let { looks[it.url] }?.takeIf { it.whole }
@@ -498,7 +498,7 @@ internal fun FanartShow(
     val voiced = fanartVoiceFamily()
     val weights = remember(voiced) { VOICE_WEIGHTS.map { heavy.copy(fontFamily = voiced, fontWeight = FontWeight(it)) } }
 
-    val ready = remember(piles, scenes, show, map, cut, cutout.frame, high, heavy, measurer) { HashMap<Int, ShowScene>() }
+    val ready = remember(piles, scenes, show, map, cut, cutout.frame, high, heavy, measurer, art, looks, frame) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
             val who = cut?.let { singer(it, high, cutout.frame) }
@@ -539,7 +539,12 @@ internal fun FanartShow(
             else if (held == FanartDirector.Act.Inside) RoomRules.cells(widths, inside!!.box, 0.5f, 380f)
             // In front of everybody, and beside the face.
             else if (held == FanartDirector.Act.Mouth) FanartShowRules.poster(widths, firsts, FanartShowRules.Singer(who!!.faces, null), s.words.map { FanartShowRules.hasTail(it.text) })
-            else FanartShowRules.poster(widths, firsts, who, s.words.map { FanartShowRules.hasTail(it.text) }).map { it.grown(growth.size) }
+            else {
+                val subject = who ?: StageQuality.faces(looks[art], frame, high).takeIf { it.isNotEmpty() }
+                    ?.let { FanartShowRules.Singer(it, null) }
+                FanartShowRules.poster(widths, firsts, subject, s.words.map { FanartShowRules.hasTail(it.text) },
+                    quick = StageReview.fast(s)).map { it.grown(growth.size) }
+            }
             ShowScene(
                 s,
                 s.words.mapIndexed { n, w -> ShowWord(w, cells[n], laid[n], landing(w, map)).also { if (band || held == FanartDirector.Act.Force) it.weights = weights.map { style -> measurer.measure(w.text, style, softWrap = false, maxLines = 1) } } },
@@ -676,7 +681,14 @@ internal fun FanartShow(
             (seen == null || (seen.url == art && place.frame == frame))
         // A falling word commits this shot through the last frame of the burst.
         // Draw live lyrics on their own clock before any chapter, montage or wipe can take over.
+        fun explain(active: String) {
+            quality?.record(clock) {
+                StageReview.describe(review, at, active, motion.beat, clock, choreography, shots, looks[art], frame, tall,
+                    if (reduced) 0f else maxOf(travel, decor, kick))
+            }
+        }
         if (running != null) {
+            if (FanartStageMemory.commentary) explain("Word pile")
             scale(unit, Offset.Zero) {
                 if (seen != null) drawRect(
                     seen.picture(camera, tall, place.frame, PlaceLook(bright = dimmed().coerceIn(0f, 1f).let { it + (1f - it) * light(now) })),
@@ -727,6 +739,17 @@ internal fun FanartShow(
         val focusDepth = focusPlanes?.let { StageTreatments.blend(it.first, it.second, focus?.towardFar ?: 0f) } ?: 0f
         val focusAmount = focus?.amount ?: 0f
         val here = if (match == null) ordinary else emptyList()
+        if (FanartStageMemory.commentary) explain(when {
+            sheet != null -> "Contact sheet"
+            focus != null -> "Rack focus"
+            match != null -> "Letter match"
+            face != null -> "Montage"
+            curtain != null -> "Curtain"
+            pink != null -> "Page turn"
+            drawn -> "Mosaic"
+            drop != null && now < drop.endMs -> "Drop"
+            else -> current?.act?.name ?: "Hold"
+        })
         if (sheet != null) {
             scale(unit, Offset.Zero) { contactSheet(sheet.second, StageTreatments.phase(sheet.first, now), tall) }
             return@Canvas
