@@ -132,6 +132,9 @@ data class MusicLibrarySettings(
     /** Stage editions keyed by track id. Pins are separate from the bounded listening history. */
     val stageEditions: Map<String, Int> = emptyMap(),
     val stageListens: Map<String, Int> = emptyMap(),
+    /** Local Curator preference, and explicit taste votes scoped to the active music profile. */
+    val discoverCurator: String = "Adventurous",
+    val discoverAffinity: Map<String, List<String>> = emptyMap(),
 )
 
 /** The music addon links that are set, in the order they are asked (first, second, third); blanks included. */

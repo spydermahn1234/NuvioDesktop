@@ -56,6 +56,7 @@ import com.nuvio.app.features.music.library.MusicPlayLog
 import com.nuvio.app.features.music.library.SimilarTaste
 import com.nuvio.app.features.music.library.genreKey
 import com.nuvio.app.features.music.library.hookFor
+import com.nuvio.app.features.profiles.ProfileRepository
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -82,8 +83,11 @@ internal class DiscoverLevel(val from: String?, /** Asked for on an artist's own
     val day: Long = LibraryClock.nowEpochMs() / DAY_MS
     var finds by mutableStateOf<List<DiscoverFind>>(emptyList())
     var at by mutableIntStateOf(0)
+    var visitedThrough = 0
     /** False while it is still being filled. */
     var full by mutableStateOf(false)
+    // The root is re-evaluated if the already-loaded account likes change.
+    var likedArtists: List<String> = emptyList()
     val find: DiscoverFind? get() = finds.getOrNull(at)
 }
 
@@ -100,12 +104,41 @@ internal class DiscoverDeck {
     val songs = mutableStateMapOf<String, Int>()
     /** Goes up with everyone kept: the slash goes over the page. */
     var sweeps by mutableIntStateOf(0)
+    var revision by mutableIntStateOf(0)
+        private set
+    private val unavailable = mutableStateMapOf<String, Boolean>()
+    private var ownerProfile: String? = null
+
+    private fun refreshTail() {
+        levels.forEach { it.full = false }
+        revision++
+    }
+
+    private val profileKey: String get() = ProfileRepository.activeProfileId.toString()
+    fun likesSound(name: String): Boolean =
+        MusicLibraryRepository.state.value.settings.discoverAffinity[profileKey].orEmpty().any { genreKey(it) == genreKey(name) }
+
+    fun likeSound(name: String, like: Boolean) {
+        val settings = MusicLibraryRepository.state.value.settings
+        val old = settings.discoverAffinity[profileKey].orEmpty()
+        val next = FanartDiscoverRules.affinity(old, name, like)
+        if (old == next) return
+        MusicLibraryRepository.updateSettings(settings.copy(discoverAffinity = settings.discoverAffinity + (profileKey to next)))
+        refreshTail()
+    }
+
+    fun selectCurator(mode: DiscoverCurator) {
+        val settings = MusicLibraryRepository.state.value.settings
+        if (DiscoverCurator.from(settings.discoverCurator) == mode) return
+        MusicLibraryRepository.updateSettings(settings.copy(discoverCurator = mode.name))
+        refreshTail()
+    }
 
     val find: DiscoverFind? get() = level?.find
     val card: DiscoverCard? get() = find?.let { cards[it.key] }
 
     /** Who is not to be suggested. */
-    private fun left(): Set<String> = MusicLibraryRepository.state.value.let { s -> s.artists.mapTo(HashSet()) { genreKey(it.name) }.also { it += s.settings.notForMe } }
+    private fun left(): Set<String> = MusicLibraryRepository.state.value.let { s -> s.artists.mapTo(HashSet()) { genreKey(it.name) }.also { it += s.settings.notForMe; it += unavailable.keys } }
 
     private suspend fun near(name: String): List<String> = try {
         SimilarTaste.forArtist(name).orEmpty().map { it.name }
@@ -126,44 +159,76 @@ internal class DiscoverDeck {
 
     /** The first row, a new one each day. */
     fun open() {
+        val changedProfile = ownerProfile != null && ownerProfile != profileKey
+        ownerProfile = profileKey
+        if (changedProfile) {
+            levels.clear()
+            cards.clear()
+            kept.clear()
+            songs.clear()
+            waiting.clear()
+            wished.clear()
+        }
         if (levels.isEmpty() || levels.first().day != LibraryClock.nowEpochMs() / DAY_MS) {
             levels.clear()
+            unavailable.clear()
             levels += DiscoverLevel(null)
         }
     }
 
-    /** Fills [into]; what is there already keeps its place. */
-    suspend fun fill(into: DiscoverLevel) {
-        if (into.full && into.finds.isNotEmpty()) return
+    /** Fill fast, then let better evidence move only the unseen tail. */
+    suspend fun fill(into: DiscoverLevel, likedArtists: List<String> = emptyList()) {
         val from = into.from
+        if (into.full && into.finds.isNotEmpty() && (from != null || into.likedArtists == likedArtists)) return
+        into.full = false
+        into.likedArtists = likedArtists
+        val state = MusicLibraryRepository.state.value
+        val mode = DiscoverCurator.from(state.settings.discoverCurator)
+        val seen = state.settings.discoverSeen.toSet()
         if (from != null) {
+            val related = near(from)
             val left = left() + genreKey(from)
-            into.finds = FanartDiscoverRules.added(into.finds, near(from).filter { genreKey(it) !in left }.map { DiscoverFind(it, "People who play $from also play them") })
+            val ranked = FanartDiscoverRules.deck(
+                listOf(DiscoverSeed(from, 1.0, 0, liked = true)),
+                mapOf(from to related), left, seen, mode,
+            ).map { it.copy(why = "Listeners of $from also play them") }
+            into.finds = FanartDiscoverRules.rerank(into.finds, into.visitedThrough, ranked)
             into.full = true
             return
         }
         val entries = MusicPlayLog.entries.value
-        val state = MusicLibraryRepository.state.value
-        val left = left()
-        val seen = state.settings.discoverSeen.toSet()
+        val affinity = state.settings.discoverAffinity[profileKey].orEmpty()
         val seeds = withContext(Dispatchers.Default) {
-            into.finds = FanartDiscoverRules.added(into.finds, FanartDiscoverRules.known(entries, left))
-            FanartDiscoverRules.seeds(entries, state.artists, LibraryClock.nowEpochMs())
+            FanartDiscoverRules.seeds(entries, state.artists, LibraryClock.nowEpochMs(), likedArtists,
+                affinity, state.settings.notForMe)
         }
         val similar = HashMap<String, List<String>>()
-        // The first few at once, so there is somebody to meet; the rest behind them.
+        fun rerank(complete: Boolean = false) {
+            val excluded = left()
+            val known = if (mode == DiscoverCurator.DeepCuts) emptyList() else FanartDiscoverRules.known(entries, excluded)
+            val ranked = known + FanartDiscoverRules.deck(seeds, similar, excluded, seen, mode)
+            // During a refresh, keep earlier usable candidates behind the new evidence until all batches finish.
+            val oldTail = into.finds.drop(into.visitedThrough + 1).filter { it.key !in excluded }
+            val next = if (!complete || ranked.isEmpty()) ranked + oldTail else ranked
+            into.finds = FanartDiscoverRules.rerank(into.finds, into.visitedThrough, next)
+        }
+        rerank()
+        // Use the current snapshot of the first visible card after each batch, not a stale position.
         for (some in seeds.chunked(FIRST_SEEDS)) {
             coroutineScope { some.map { seed -> async { seed.name to near(seed.name) } }.awaitAll() }.forEach { (name, names) -> similar[name] = names }
-            into.finds = FanartDiscoverRules.added(into.finds, FanartDiscoverRules.deck(seeds, similar, left(), seen))
+            rerank()
         }
+        rerank(complete = true)
         into.full = true
     }
 
     /** Looks [find] up. Who YouTube Music does not have, or who is saved under another spelling, is taken out of the row. */
     suspend fun load(find: DiscoverFind, catalog: MusicCatalog) {
         if (cards.containsKey(find.key)) return
+        val requestedProfile = profileKey
         val who = ArtistIds.find(catalog, find.name)
         val page = (who as? ArtistIds.Answer.Found)?.let { catalog.artist(it.id) }
+        if (requestedProfile != profileKey) return
         // No answer says nothing about the artist: they stay, and are asked for again.
         if (who == ArtistIds.Answer.NoAnswer || (page == null && who is ArtistIds.Answer.Found)) {
             waiting[find.key] = true
@@ -172,12 +237,14 @@ internal class DiscoverDeck {
         waiting.remove(find.key)
         page?.let { withContext(Dispatchers.Default) { ArtistIds.note(it) } }
         val songs = page?.let(::searchEssentials)
+        if (requestedProfile != profileKey) return
         if (page == null || songs == null || (kept[page.browseId] != true && MusicLibraryRepository.state.value.contains(page.browseId))) {
-            if (page != null || ++misses <= MISSES_MOST) drop(find)
+            if (page != null || ++misses <= MISSES_MOST) { unavailable[find.key] = true; drop(find) }
             return
         }
         misses = 0
         val known = withTimeoutOrNull(FACTS_MS) { MusicHeroInfo.artist(find.name) }
+        if (requestedProfile != profileKey) return
         val albums = page.albums.count { it.kind == null || it.kind.equals("Album", ignoreCase = true) }
         cards[find.key] = DiscoverCard(
             page.browseId, page, songs, FanartDiscoverRules.songs(songs.tracks.map { it.title }),
@@ -189,7 +256,9 @@ internal class DiscoverDeck {
 
     /** [load] until there is an answer: while YouTube wants a pause, once after each. */
     suspend fun loadUntilAnswered(find: DiscoverFind, catalog: MusicCatalog) {
+        val requestedProfile = profileKey
         for (n in 0 until TRIES_MOST) {
+            if (requestedProfile != profileKey) return
             load(find, catalog)
             if (waiting[find.key] != true) return
             // A search pause does not stop the look-up by name (MusicSuggested), so it is not waited out whole.
@@ -201,9 +270,11 @@ internal class DiscoverDeck {
     /** OK for an artist who is not looked up yet: it goes on when the page is left. False when it was already asked for. */
     fun wish(find: DiscoverFind, catalog: MusicCatalog): Boolean {
         if (wished.put(find.key, true) == true) return false
+        val requestedProfile = profileKey
         later.launch {
+            if (profileKey != requestedProfile) return@launch
             loadUntilAnswered(find, catalog)
-            if (wished.remove(find.key) == true) com.nuvio.app.core.ui.NuvioToastController.show("YouTube Music did not answer, so ${find.name} was not added")
+            if (requestedProfile == profileKey && wished.remove(find.key) == true) com.nuvio.app.core.ui.NuvioToastController.show("YouTube Music did not answer, so ${find.name} was not added")
         }
         return true
     }
@@ -214,7 +285,10 @@ internal class DiscoverDeck {
             if (was < 0) continue
             l.finds = l.finds - l.finds[was]
             if (was < l.at) l.at--
-            l.at = l.at.coerceIn(0, (l.finds.size - 1).coerceAtLeast(0))
+            if (was <= l.visitedThrough) l.visitedThrough--
+            val last = l.finds.lastIndex.coerceAtLeast(0)
+            l.at = l.at.coerceIn(0, last)
+            l.visitedThrough = l.visitedThrough.coerceIn(l.at, last)
         }
     }
 
@@ -225,6 +299,7 @@ internal class DiscoverDeck {
         if (to !in l.finds.indices) return false
         l.find?.let(::saw)
         l.at = to
+        l.visitedThrough = maxOf(l.visitedThrough, to)
         l.find?.let { com.nuvio.app.core.prove.Prove.that(it.key !in MusicLibraryRepository.state.value.settings.notForMe, "discover.next", it.name) } // fork:prove-it
         return true
     }
@@ -255,6 +330,7 @@ internal class DiscoverDeck {
         sweeps++
         keptAtMs = LibraryClock.nowEpochMs()
         MusicLibraryRepository.add(card.id, catalog)
+        likeSound(card.page.name, true)
     }
 
     fun letGo(card: DiscoverCard) {
@@ -262,13 +338,18 @@ internal class DiscoverDeck {
         if (LibraryClock.nowEpochMs() - keptAtMs < SURE_MS) return
         kept[card.id] = false
         MusicLibraryRepository.remove(card.id)
+        likeSound(card.page.name, false)
     }
 
     fun notForMe(find: DiscoverFind) {
         val s = MusicLibraryRepository.state.value.settings
-        MusicLibraryRepository.updateSettings(s.copy(notForMe = s.notForMe + find.key))
+        MusicLibraryRepository.updateSettings(s.copy(
+            notForMe = s.notForMe + find.key,
+            discoverAffinity = s.discoverAffinity + (profileKey to FanartDiscoverRules.affinity(s.discoverAffinity[profileKey].orEmpty(), find.name, false)),
+        ))
         com.nuvio.app.core.prove.Prove.saw("discover.notforme", find.name) // fork:prove-it
         drop(find)
+        refreshTail()
     }
 
     /** The song that plays for [card] now, as a list of that one song. Without its album, or the add-on would be asked for each artist passed. */
@@ -395,11 +476,20 @@ internal fun MusicDiscover(
     waiting: Boolean = false,
     /** OK was pressed meanwhile. */
     wished: Boolean = false,
+    curator: DiscoverCurator = DiscoverCurator.Adventurous,
+    onCurator: () -> Unit = {},
 ) {
     val act by rememberUpdatedState(onDo)
+    val openCurator by rememberUpdatedState(onCurator)
     val ink = FanartInk.Light
     Box(modifier.fillMaxSize()) {
         MusicHead("Discover", trail, ink, shadow = true)
+        Row(Modifier.offset(80.dp, 298.dp).pointerInput(curator) { detectTapGestures { openCurator() } },
+            horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            FanartText("CURATOR /", 32, FontWeight.Bold, FanartInk.Accent, shadow = true)
+            FanartText(curator.label, 34, FontWeight.Black, ink, shadow = true)
+            FanartText("· Hold OK for options", 30, FontWeight.Light, ink, shadow = true)
+        }
         if (find == null) {
             MusicNote(
                 when {

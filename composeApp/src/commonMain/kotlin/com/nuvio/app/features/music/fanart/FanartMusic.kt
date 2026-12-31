@@ -344,26 +344,36 @@ internal fun FanartMusic(
     // ---- Discover. ----
     val deck = DiscoverMemory.deck
     val discovering = under == MusicPlace.Discover
-    LaunchedEffect(discovering, deck.levels.size) {
+    val curator = DiscoverCurator.from(library.settings.discoverCurator)
+    val songVotes by com.nuvio.app.features.music.library.MusicLikedSongs.overrides.collectAsState()
+    val likedArtists = remember(account.liked, songVotes, entries) {
+        val accountLikes = account.liked.filter { songVotes[it.videoId] != false }.distinctBy { it.videoId }
+        val knownIds = accountLikes.mapTo(HashSet()) { it.videoId }
+        accountLikes.flatMap { it.artists }.map { it.name } +
+            if (songVotes.values.none { it }) emptyList() else entries.asSequence()
+                .filter { songVotes[it.videoId] == true && it.videoId !in knownIds }
+                .distinctBy { it.videoId }.mapNotNull { it.artist }.toList()
+    }
+    LaunchedEffect(discovering, deck.levels.size, deck.revision, likedArtists, com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
         if (!discovering) return@LaunchedEffect
         deck.open()
-        deck.level?.let { deck.fill(it) }
+        deck.level?.let { deck.fill(it, likedArtists) }
     }
     val met = if (discovering) deck.find else null
     val metCard = if (discovering) deck.card else null
-    // The one on the page, then the two after it, so that Right finds them ready.
-    LaunchedEffect(met?.key, deck.level?.finds?.size) {
-        val level = deck.level ?: return@LaunchedEffect
+    // The current request must survive background re-ranking. Only restart lookahead when its keys change.
+    suspend fun warmDiscover(find: DiscoverFind, current: Boolean) {
+        if (current) deck.loadUntilAnswered(find, catalog) else deck.load(find, catalog)
+        artOf(find.name, null, emptySet())
+        deck.cards[find.key]?.let(deck::song)?.let { com.nuvio.app.features.music.LyricsRepository.forTrack(it.tracks.first(), null) }
+    }
+    LaunchedEffect(met?.key) { met?.let { warmDiscover(it, true) } }
+    val nextDiscover = if (discovering) deck.level?.let { it.finds.drop(it.at + 1).take(2) }.orEmpty() else emptyList()
+    LaunchedEffect(met?.key, nextDiscover.map { it.key }) {
         if (met == null) return@LaunchedEffect
-        level.finds.drop(level.at).take(3).forEachIndexed { n, find -> launch {
-            // The one on the page first, and until there is an answer; the next two are a favour, once.
-            if (n == 0) deck.loadUntilAnswered(find, catalog) else {
-                delay(DISCOVER_AHEAD_MS * n)
-                deck.load(find, catalog)
-            }
-            // Their picture and where the chorus is, before they are on the page.
-            artOf(find.name, null, emptySet())
-            deck.cards[find.key]?.let(deck::song)?.let { com.nuvio.app.features.music.LyricsRepository.forTrack(it.tracks.first(), null) }
+        nextDiscover.forEachIndexed { n, find -> launch {
+            delay(DISCOVER_AHEAD_MS * (n + 1))
+            warmDiscover(find, false)
         } }
     }
     val sound = remember(player) { DiscoverSound(player) }
@@ -586,6 +596,11 @@ internal fun FanartMusic(
     // ---- The menu. ----
     val target = (place as? MusicPlace.Menu)?.target
     /** Adds whoever made it, in one step. */
+    fun curatorItems() = DiscoverCurator.entries.map { mode ->
+        MusicMenuItem(if (mode == curator) "${mode.label} / selected" else mode.label, mode.detail) { deck.selectCurator(mode) }
+    }
+    fun curatorMenu() = MusicMenuTarget.Lines("Curator", listOf("Choose how far to explore"), null, null, curatorItems())
+
     fun addItem(id: String?, name: String) = id?.takeIf { it.startsWith("UC") && name.isNotBlank() && !saved(it) }?.let { MusicMenuItem("Add $name", "to your library") { addArtist(it, name) } }
     fun artistItem(id: String?, name: String) = id?.takeIf { under != MusicPlace.Artist(it) && (under as? MusicPlace.Artist)?.id != it }?.let { MusicMenuItem("Artist", name) { state.go(MusicPlace.Artist(it, name)) } }
     val items: List<MusicMenuItem> = when (target) {
@@ -613,7 +628,14 @@ internal fun FanartMusic(
         is MusicMenuTarget.Artist -> {
             val saved = saved(target.id)
             val starred = library.artist(target.id)?.favourite == true
-            listOfNotNull(
+            (if (discovering && met != null && metCard?.id == target.id) listOf(
+                MusicMenuItem(if (deck.likesSound(met.name)) "Clear sound preference" else "Like this sound", "Teach your local Curator") {
+                    val liked = !deck.likesSound(met.name)
+                    deck.likeSound(met.name, liked)
+                    NuvioToastController.show(if (liked) "Curator learned your taste" else "Sound preference cleared")
+                },
+                MusicMenuItem("Not for me", "never suggested again") { deck.notForMe(met) },
+            ) + curatorItems() else emptyList()) + listOfNotNull(
                 MusicMenuItem("Play", "the best known songs") { stageWhenPlaying(); runner.essentials(target.id, target.name, PlayHow.Now) },
                 MusicMenuItem("Shuffle", "the same songs in any order") { stageWhenPlaying(); runner.essentials(target.id, target.name, PlayHow.Shuffled) },
                 MusicMenuItem("Radio", "songs like ${target.name}") { play(MusicSourceList(target.id, target.name, MusicSourceList.Kind.Artist, null), PlayHow.Now) },
@@ -626,7 +648,6 @@ internal fun FanartMusic(
                     removeArtist(target.id, target.name)
                 } else MusicMenuItem("Add to the library", "it is then in Artists and Albums") { addArtist(target.id, target.name) },
                 if (discovering) null else MusicMenuItem("More like them", "artists you do not have yet") { deeper(target.name) },
-                if (discovering && met != null && metCard?.id == target.id) MusicMenuItem("Not for me", "never suggested again") { deck.notForMe(met) } else null,
                 if (details?.id == target.id) null else MusicMenuItem("All the details", "the story, every record and links") { state.go(MusicPlace.Details(target.id, artist = true, name = target.name)) },
             )
         }
@@ -888,7 +909,7 @@ internal fun FanartMusic(
             MusicPlace.Albums -> wall?.getOrNull(index)?.let { MusicMenuTarget.Album(it) }
             is MusicPlace.Artist -> MusicMenuTarget.Artist(under.id, openArtist?.name ?: under.name.orEmpty())
             MusicPlace.Front -> null
-            MusicPlace.Discover -> metCard?.let { MusicMenuTarget.Artist(it.id, it.page.name) }
+            MusicPlace.Discover -> metCard?.let { MusicMenuTarget.Artist(it.id, it.page.name) } ?: curatorMenu()
             is MusicPlace.Album -> return albumPage.hold(FanartRules.clamp(state.index(), albumPage.lines.size))
             is MusicPlace.Details -> {
                 val on = detailPage.rows.getOrNull(FanartRules.clamp(state.detailRow(under), detailPage.rows.size))
@@ -1311,6 +1332,7 @@ internal fun FanartMusic(
                     progress = { FanartMusicRules.progress(playing.positionMs, playing.durationMs) },
                     onDo = ::discover, modifier = Modifier.alpha(discoverAlpha),
                     waiting = met?.let { deck.waiting[it.key] } == true, wished = met?.let { deck.wished[it.key] } == true,
+                    curator = curator, onCurator = { state.go(MusicPlace.Menu(curatorMenu())) },
                 )
                 if (artistAlpha > 0f) {
                     var last by remember { mutableStateOf(openArtist to artistPlace?.name) }
