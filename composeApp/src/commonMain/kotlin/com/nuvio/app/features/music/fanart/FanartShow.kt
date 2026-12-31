@@ -114,7 +114,7 @@ internal class ShowWord(val word: FanartShowRules.Word, val cell: FanartShowRule
     val ends = word.text.indices.map { layout.getBoundingBox(it).right + SET * TIGHT / 2f }
     /** fork:the-band - the word in every weight, the lightest first; only where it is drawn alone. */
     var weights: List<TextLayoutResult> = emptyList()
-    var choice: StageRehearsal.Choice? = null
+    var choice: StageGestureAssessment.Choice? = null
     private var prepared = false
     private var plan: StageDelivery.Plan? = null
     fun delivery(parts: SongParts?): StageDelivery.Plan? {
@@ -631,7 +631,7 @@ internal fun FanartShow(
                 s.words.mapIndexed { n, w -> ShowWord(w, cells[n], laid[n], landing(w, map)).also { item ->
                     if (band || held == FanartDirector.Act.Force)
                         item.weights = weights.map { style -> measurer.measure(w.text, style, softWrap = false, maxLines = 1) }
-                    if (cue != null) item.choice = StageRehearsal.choose(
+                    if (cue != null) item.choice = StageGestureAssessment.choose(
                         StageKinetics.choose(cue,w.held,w.toMs-w.fromMs),n,cells,protectedFaces,vision,high,w.held,w.text.hashCode())
                 } },
                 held,
@@ -1156,7 +1156,7 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
         val voice = parts?.takeIf { it.has(now) }?.level(Part.Voice,now) ?: kick
         StageKinetics.pose(gesture,sung,voice,w.word.text.hashCode())
     }
-    val pose = StageRehearsal.amount(rawPose,gain)
+    val pose = StageGestureAssessment.amount(rawPose,gain)
     fun DrawScope.letters(strength: Float, ink: Color) {
         val top = Offset(0f, -w.layout.firstBaseline)
         // A shadow is not drawn fainter with its letters, so it is made so.

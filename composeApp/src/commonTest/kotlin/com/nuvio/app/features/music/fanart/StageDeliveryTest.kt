@@ -31,16 +31,16 @@ class StageDeliveryTest {
     @Test fun chooseMotionWithinTheMeasuredFrame() {
         val clear = listOf(Cell(400f,500f,100f,360f,0))
         val face = Box(415f,430f,650f,510f)
-        val full = StageRehearsal.choose(Gesture.Elastic,0,clear,emptyList(),null,1080f,true,1)
+        val full = StageGestureAssessment.choose(Gesture.Elastic,0,clear,emptyList(),null,1080f,true,1)
         assertEquals(1f,full.gain)
-        val held = StageRehearsal.choose(Gesture.Elastic,0,clear,listOf(face),null,1080f,true,1)
+        val held = StageGestureAssessment.choose(Gesture.Elastic,0,clear,listOf(face),null,1080f,true,1)
         assertEquals(0f,held.gain)
         assertEquals(Gesture.Still,held.gesture)
-        val edge = StageRehearsal.choose(Gesture.Elastic,0,listOf(clear[0].copy(base=94f)),emptyList(),null,1080f,true,1)
+        val edge = StageGestureAssessment.choose(Gesture.Elastic,0,listOf(clear[0].copy(base=94f)),emptyList(),null,1080f,true,1)
         assertTrue(edge.gain < 1f)
         val field = StageVision.Field("9".repeat(144),0f)
         val facts = PictureFacts(false,emptyList(),.6f,0f,1920,1080,null,field)
         val busy = StageVision.Projection(facts,PictureFrame.NONE,1080f)
-        assertTrue(StageRehearsal.choose(Gesture.Echo,0,clear,emptyList(),busy,1080f,false,0).gain < 1f)
+        assertTrue(StageGestureAssessment.choose(Gesture.Echo,0,clear,emptyList(),busy,1080f,false,0).gain < 1f)
     }
 }
