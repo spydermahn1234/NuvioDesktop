@@ -114,7 +114,7 @@ internal object StagePlaces {
 internal class ShownPlace {
     var place by mutableStateOf<StagePlace?>(null)
     /** How the picture lies on the page. */
-    var frame: PictureFrame = PictureFrame.NONE
+    var frame by mutableStateOf(PictureFrame.NONE)
     val there = Animatable(0f)
     val moves = Animatable(0f)
 }
@@ -127,7 +127,11 @@ private const val AGAIN_MS = 20_000L
 internal fun rememberStagePlace(url: String?, frame: PictureFrame = PictureFrame.NONE): ShownPlace {
     val state = remember { ShownPlace() }
     val context = LocalPlatformContext.current
-    LaunchedEffect(url) {
+    LaunchedEffect(url, frame) {
+        if (url != null && state.place?.url == url) {
+            state.frame = frame
+            return@LaunchedEffect
+        }
         val since = System.currentTimeMillis()
         if (state.place != null && state.place?.url != url) {
             // The next picture is under it already, and comes through.

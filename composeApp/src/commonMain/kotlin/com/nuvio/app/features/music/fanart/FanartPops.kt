@@ -85,6 +85,7 @@ internal fun FanartPops(
     chrome: () -> Float,
     reduced: Boolean,
     height: Dp,
+    quality: StageQualityMonitor? = null,
 ) {
     val at by remember(pops) { derivedStateOf { position.value.let { now -> pops.indexOfLast { now >= it.fromMs && now < it.toMs } } } }
     val shown = pops.getOrNull(at) ?: return
@@ -97,28 +98,41 @@ internal fun FanartPops(
         }
     }
     key(shown) {
-        val left = shown.corner == 0 || shown.corner == 3
-        val low = shown.corner == 0 || shown.corner == 2
+        val chromeNow by rememberUpdatedState(chrome)
+        val controls by remember { derivedStateOf { chromeNow() > .4f } }
+        val revision = quality?.revision
+        val held = remember { arrayOfNulls<StageQuality.Placement>(1) }
+        val smart = remember(quality, revision, height, controls) {
+            quality?.inspect(shown.fromMs, shown.toMs)?.let { occupied ->
+                StageQuality.revise(held[0], occupied, shown.corner, height.value, controls).also { held[0] = it }
+            }
+        }
+        val left = smart?.let { it.x + it.width / 2f <= 960f } ?: (shown.corner == 0 || shown.corner == 3)
+        val low = smart?.let { it.y >= height.value / 2f } ?: (shown.corner == 0 || shown.corner == 2)
         val moves by rememberUpdatedState(playing && !reduced)
         Box(Modifier.size(1920.dp, height)) {
-            // Two small ones first, on the way in from the middle.
-            if (!reduced) for (i in 0..1) Bead(shown, position, i, left, low) { moves }
+            // Only the original fixed-corner fallback uses the unmeasured incoming beads.
+            if (smart == null && !reduced) for (i in 0..1) Bead(shown, position, i, left, low) { moves }
+            val location = if (smart == null) Modifier
+                .align(if (low) { if (left) Alignment.BottomStart else Alignment.BottomEnd } else if (left) Alignment.TopStart else Alignment.TopEnd)
+            else Modifier.align(Alignment.TopStart).offset(smart.x.dp, smart.y.dp)
             Bubble(
                 shown.pop.kind, shown.pop.text,
-                Modifier
-                    .align(if (low) { if (left) Alignment.BottomStart else Alignment.BottomEnd } else if (left) Alignment.TopStart else Alignment.TopEnd)
-                    .graphicsLayer {
+                location.graphicsLayer {
                         val now = position.value
-                        val size = if (moves) PopRules.size(now - shown.fromMs - 90L) else 1f
+                        val rawSize = if (moves) PopRules.size(now - shown.fromMs - 90L) else 1f
+                        // A quality-approved footprint must not overshoot into a face as the bubble enters.
+                        val size = if (smart == null) rawSize else rawSize.coerceAtMost(1f)
                         val leave = if (playing) ((shown.toMs - now) / PopRules.LEAVE_MS.toFloat()).coerceIn(0f, 1f) else 1f
                         scaleX = size * (0.6f + 0.4f * leave)
                         scaleY = scaleX
                         alpha = leave
                         transformOrigin = TransformOrigin(if (left) 0.9f else 0.1f, if (low) 0f else 1f)
-                        translationY = chrome() * INWARD.dp.toPx() * if (low) -1f else 1f
+                        translationY = if (smart == null) chrome() * INWARD.dp.toPx() * if (low) -1f else 1f else 0f
                         rotationZ = if (left == low) -1.2f else 1.2f
                     }
-                    .padding(horizontal = 56.dp, vertical = 22.dp),
+                    .padding(horizontal = if (smart == null) 56.dp else 0.dp, vertical = if (smart == null) 22.dp else 0.dp),
+                width = smart?.width ?: WIDE, rows = smart?.rows ?: 3,
             )
         }
     }
@@ -154,7 +168,7 @@ internal fun Bubble(kind: PopKind, text: String, modifier: Modifier = Modifier, 
             Box(
                 Modifier.background(FanartInk.Light, round).border(EDGE.dp, FanartInk.Dark, round).padding(start = (BADGE / 2 + 22).dp, top = 20.dp, end = 36.dp, bottom = 22.dp),
                 contentAlignment = Alignment.CenterStart,
-            ) { FanartText(text, TEXT, FontWeight.Bold, FanartInk.Dark, Modifier.widthIn(min = 200.dp, max = (width - BADGE - 60).dp), maxLines = rows, lineHeight = 1.22f) }
+            ) { FanartText(text, if (width <= 480) 26 else if (width <= 620) 29 else TEXT, FontWeight.Bold, FanartInk.Dark, Modifier.widthIn(min = 200.dp, max = (width - BADGE - 60).dp), maxLines = rows, lineHeight = 1.22f) }
         }
         Badge(kind, Modifier.align(Alignment.CenterStart))
     }

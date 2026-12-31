@@ -33,7 +33,8 @@ internal data class PictureFacts(val person: Boolean, val faces: List<Box>, val 
     }
 
     /** A face that words can go round. */
-    val whole: Boolean = face != null && face.left > 120f && face.right < PAGE - 120f && face.right - face.left < 900f
+    val whole: Boolean = face != null && face.left > 120f && face.right < PAGE - 120f &&
+        face.top >= 0f && face.bottom <= TALL && face.right - face.left < 900f
 
     /** 0 nobody's face, 1 a close-up. One that leaves the page is none. */
     val close: Float = if (!whole) 0f else ((face!!.bottom - face.top) / CLOSE_UP).coerceIn(0f, 1f)
@@ -111,6 +112,8 @@ internal object ShotRules {
         if (arts.size < 2 || lines.isEmpty()) return null
         val slots = slots(scenes, shape, lines, says)
         val ranks = arts.mapNotNull { a -> facts[a]?.let { a to it.light } }.sortedBy { it.second }.let { l -> l.mapIndexed { i, (a, _) -> a to if (l.size < 2) 0.5f else i / (l.size - 1f) }.toMap() }
+        // The local quality verdict is computed once per artwork, not per slot or frame.
+        val penalties = arts.associateWith { StageQuality.artPenalty(facts[it]) }
         val chosen = HashMap<Slot, String>()
         val used = HashMap<String, Int>().also { it[first] = 1 }
         val from = arts.indexOf(first).coerceAtLeast(0)
@@ -122,9 +125,9 @@ internal object ShotRules {
             val beside = setOfNotNull(if (i == 0) first else chosen[slots[i - 1]], slots.getOrNull(i + 1)?.let { chosen[it] })
             // Two pictures on both sides of a third one that does not exist: then it is the one before that must differ.
             val free = arts.filter { it !in beside }.ifEmpty { arts.filter { it != if (i == 0) first else chosen[slots[i - 1]] } }.ifEmpty { arts }
-            val candidate = free.maxWith(compareBy<String> { score(s, facts[it], ranks[it], used[it] ?: 0) }.thenBy { -((arts.indexOf(it) - from).mod(arts.size)) })
+            val candidate = free.maxWith(compareBy<String> { score(s, facts[it], ranks[it], used[it] ?: 0) - penalties.getValue(it) }.thenBy { -((arts.indexOf(it) - from).mod(arts.size)) })
             val motif = chorusMotif?.takeIf { cinematic && s.place == Place.Chorus && it in free && facts[it]?.person == true }
-                ?.takeIf { score(s, facts[it], ranks[it], 0) >= score(s, facts[candidate], ranks[candidate], 0) - 0.65f }
+                ?.takeIf { score(s, facts[it], ranks[it], 0) - penalties.getValue(it) >= score(s, facts[candidate], ranks[candidate], 0) - penalties.getValue(candidate) - 0.65f }
             val best = motif ?: candidate
             if (cinematic && s.place == Place.Chorus && chorusMotif == null && facts[best]?.person == true) chorusMotif = best
             chosen[s] = best

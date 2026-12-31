@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -126,7 +127,7 @@ internal class ShowCutout {
     /** The picture they are in. */
     var url: String? = null
     /** fork:match-cut - how that picture lies on the page. */
-    var frame: PictureFrame = PictureFrame.NONE
+    var frame by mutableStateOf(PictureFrame.NONE)
     val alpha = Animatable(0f)
     val words = Animatable(1f)
 }
@@ -135,7 +136,7 @@ internal class ShowCutout {
 internal fun rememberShowCutout(url: String?, /** fork:shot-list - the change was planned, between two lines. */ planned: Boolean = false, frame: PictureFrame = PictureFrame.NONE): ShowCutout {
     val state = remember { ShowCutout() }
     val context = LocalPlatformContext.current
-    LaunchedEffect(url) {
+    LaunchedEffect(url, frame) {
         val since = System.currentTimeMillis()
         launch { state.words.animateTo(1f, tween(STEP_MS)) }
         if (planned && url != null && StageCutouts.ready(url)) {
@@ -162,7 +163,7 @@ internal fun rememberShowCutout(url: String?, /** fork:shot-list - the change wa
         if (url != null && !StageCutouts.ready(url)) delay(CUT_STAY_MS)
         val found = url?.let { StageCutouts.of(context, it) }
         if (found != null) delay(wait - (System.currentTimeMillis() - since))
-        if (found !== state.cut) {
+        if (found !== state.cut || state.frame != frame) {
             state.words.animateTo(0f, tween(STEP_MS))
             state.frame = frame
             state.cut = found
@@ -213,6 +214,7 @@ internal fun FanartShow(
     frames: Map<String, PictureFrame> = emptyMap(),
     taste: StageTaste = StageTaste(),
     cinema: StageCinema.Plan? = null,
+    quality: StageQualityMonitor? = null,
 ) {
     val context = LocalPlatformContext.current
     val font = LocalFanartFont.current
@@ -398,7 +400,7 @@ internal fun FanartShow(
     val voiced = fanartVoiceFamily()
     val weights = remember(voiced) { VOICE_WEIGHTS.map { heavy.copy(fontFamily = voiced, fontWeight = FontWeight(it)) } }
 
-    val ready = remember(scenes, show, map, cut, high, heavy, measurer) { HashMap<Int, ShowScene>() }
+    val ready = remember(scenes, show, map, cut, cutout.frame, high, heavy, measurer) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
             val who = cut?.let { singer(it, high, cutout.frame) }
@@ -504,6 +506,33 @@ internal fun FanartShow(
     // Set current and next lyric layouts outside the draw pass; keep all layers on the same cached layout.
     remember(at, ready) { scene(at); scene(at + 1) }
 
+    // The quality monitor reads the real measured lyric cells, not a second lyric layout.
+    // Query on a trivia boundary or changed picture/plan, never on every animation frame.
+    val inspect by rememberUpdatedState<(Long, Long) -> StageQuality.Occupancy>({ from, to ->
+        val first = (FanartShowRules.sceneAt(scenes, (from - 400L).coerceAtLeast(0L)) - 1).coerceAtLeast(0)
+        val indices = (first until scenes.size).takeWhile { scenes[it].inMs <= to + 400L }
+            .filter { scenes[it].outMs >= from - 400L && scenes[it].words.isNotEmpty() }
+        val upcoming = shots?.shots.orEmpty().filter { it.fromMs in from..to }.map { it.url }
+        val faces = cut?.let { singer(it, high, cutout.frame).faces }.orEmpty() +
+            (listOfNotNull(art) + upcoming).distinct().flatMap { url ->
+                StageQuality.faces(looks[url], frames[url] ?: PictureFrame.NONE, high)
+            }
+        val broad = upcoming.any { it != art } || indices.size > 12
+        val words = if (broad && indices.isNotEmpty()) {
+            listOf(FanartShowRules.Box(36f, 118f, PAGE - 36f, minOf(high - 36f, 930f)))
+        } else indices.take(12).flatMap { n ->
+            val h = scene(n) ?: return@flatMap emptyList()
+            StageQuality.words(h.words.map { it.cell }, h.act !in setOf(FanartDirector.Act.Poster, FanartDirector.Act.Weight,
+                FanartDirector.Act.Band, FanartDirector.Act.Whisper, FanartDirector.Act.Mirror), high)
+        }
+        StageQuality.Occupancy(faces, words)
+    })
+    DisposableEffect(quality, art, cut, cutout.frame, high, show, shots, frames) {
+        val reader: (Long, Long) -> StageQuality.Occupancy = { from, to -> inspect(from, to) }
+        quality?.bind(reader)
+        onDispose { quality?.unbind(reader) }
+    }
+
     Canvas(modifier.fillMaxSize()) {
         val unit = size.width / PAGE
         if (unit <= 0f) return@Canvas
@@ -528,9 +557,10 @@ internal fun FanartShow(
         val solo = if (seen == null) 0f else SoloRules.there(scenes.getOrNull(at), now) * taste.share(StageTaste.SOLO).coerceAtMost(1f)
         val lens = motion.lens
         val base = StageCamera(lens.push, lens.x, lens.y)
-        val directed = if (seen == null) StageCamera.STILL else CameraRules.at(base, moves, story.impacts, now, towards.x, towards.y)
+        val steadyGroup = frame.scale < 1f || (looks[art]?.faces?.size ?: cut?.faces?.size ?: 0) > 1
+        val directed = if (seen == null || steadyGroup) StageCamera.STILL else CameraRules.at(base, moves, story.impacts, now, towards.x, towards.y)
         val still = directed.copy(push = directed.push.coerceIn(0f, 0.22f)).part(place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
-        val camera = if (solo <= 0f) still else still.copy(far = 0.07f * solo * (parts?.takeIf { it.has(now) }?.level(Part.Bass, now) ?: (kick * 0.6f)), near = 0.045f * solo * kick)
+        val camera = if (solo <= 0f || steadyGroup) still else still.copy(far = 0.07f * solo * (parts?.takeIf { it.has(now) }?.level(Part.Bass, now) ?: (kick * 0.6f)), near = 0.045f * solo * kick)
         val water = idea?.let { IdeaRules.level(hooks, now) * taste.share(StageTaste.IDEA).coerceAtMost(1f) * (1f - calm) * (1f - light(now)) } ?: 0f
         // What a drop has cut does not come back whole.
         // And under the page of the way into the next song nothing stands.

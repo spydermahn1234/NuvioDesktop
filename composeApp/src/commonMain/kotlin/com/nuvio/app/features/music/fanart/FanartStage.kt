@@ -479,14 +479,22 @@ internal fun FanartStage(
     }
     val cover = state.coverUrl
     // fork:match-cut - a picture keeps the place it came in, also when more is known of the others by then.
-    val frames = remember(looks) { MatchRules.frames(looks) }
-    val frame = remember(song, now, showLines != null) { now?.takeIf { showLines != null }?.let { frames[it] } ?: PictureFrame.NONE }
+    var qualityHeight by remember { mutableFloatStateOf(StageQuality.HEIGHT) }
+    val monitor = remember(state.loadId) { StageQualityMonitor() }
+    val frames = remember(looks, qualityHeight) {
+        val matched = MatchRules.frames(looks)
+        looks.mapValues { (url, facts) -> StageQuality.frame(facts, matched[url] ?: PictureFrame.NONE, qualityHeight) }
+    }
+    // Known faces are checked before the shot; if a new detection arrives, allow one corrected framing.
+    val frame = remember(song, now, showLines != null, qualityHeight, looks[now]) {
+        now?.takeIf { showLines != null }?.let { frames[it] } ?: PictureFrame.NONE
+    }
     val picture = now?.let { FanartPicture(it, scale = frame.scale, x = frame.x, y = frame.y) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
     SideEffect { FanartStageMemory.art = picture?.takeIf { !it.blurred }?.url }
     val readable = rememberTonightBright(picture, StageAreas)
     val cutout = key(artistKey) { rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url, planned = directing, frame = frame) }
     // fork:stage-place - the same picture with its depth: the show's camera goes into it.
-    val place = key(artistKey) { rememberStagePlace(picture?.takeIf { showing && !it.blurred && !reduced }?.url, frame) }
+    val place = key(artistKey) { rememberStagePlace(picture?.takeIf { showing && !it.blurred && !reduced && frame.scale >= 1f }?.url, frame) }
     // The next picture of the gallery, while this one is looked at.
     val context = LocalPlatformContext.current
     val nextShot by remember(shots, position) { derivedStateOf { shots?.after(position.value)?.url } }
@@ -555,6 +563,7 @@ internal fun FanartStage(
         val unit = with(density) { maxWidth.toPx() } / 1920f
         if (unit <= 0f) return@BoxWithConstraints
         val height: Dp = (with(density) { maxHeight.toPx() } / unit).dp
+        SideEffect { if (kotlin.math.abs(qualityHeight - height.value) > 1f) qualityHeight = height.value }
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
             Box(Modifier.size(1920.dp, height).clipToBounds()) {
                 // In the show somebody of this picture stands among the words, drawn apart from it: there it only fades.
@@ -562,7 +571,7 @@ internal fun FanartStage(
                     // A modest flat camera fallback only when there is no separately drawn person or ready depth;
                     // overscan bounds avoid exposed edges. Depth-backed shots keep their real parallax instead.
                     FanartArt(picture, Modifier.fillMaxSize().graphicsLayer {
-                        val pose = if (showing && !reduced && picture?.blurred == false)
+                        val pose = if (showing && !reduced && picture?.blurred == false && frame.scale >= 1f && (looks[now]?.faces?.size ?: 0) <= 1)
                             story.frame(position.value).flat((1f-place.there.value) * (1f-cutout.alpha.value)) else StageCinema.Lens.Still
                         scaleX = 1f + pose.push
                         scaleY = scaleX
@@ -582,7 +591,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story) }
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor) }
                     else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
@@ -670,7 +679,7 @@ internal fun FanartStage(
                     key(state.loadId) {
                         FanartPops(facts.pops, position, state.isPlaying && stageOn, if (settings.popSound) state.volume / 100f else 0f,
                             // The player's own picture is over everything drawn here: beside it they stay at the edge.
-                            { if (MusicPlayback.inlineVideoFrame.value != null) 0f else chrome.value }, reduced, height)
+                            { if (MusicPlayback.inlineVideoFrame.value != null) 0f else chrome.value }, reduced, height, quality = monitor.takeIf { showing })
                     }
                 }
 

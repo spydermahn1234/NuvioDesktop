@@ -1,0 +1,154 @@
+// FORK UI (Spyder): a local final-check pass for Stage's picture and trivia.
+package com.nuvio.app.features.music.fanart
+
+import com.nuvio.app.features.music.fanart.FanartShowRules.Box
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/** Geometry only. No image generation, network, new AI requests, or per-frame image analysis. */
+internal object StageQuality {
+    const val WIDTH = 1920f
+    const val HEIGHT = 1080f
+    private const val HEAD_ROOM = 72f
+    private const val EDGE = 32f
+    private const val POP_GAP = 18f
+
+    data class Grade(val score: Float, val clear: Boolean)
+    data class Occupancy(val faces: List<Box> = emptyList(), val lyrics: List<Box> = emptyList())
+    data class Placement(val x: Float, val y: Float, val width: Int, val rows: Int, val grade: Grade)
+
+    private fun Box.finite() = listOf(left, top, right, bottom).all { it.isFinite() } && area > 0f
+    private fun expand(b: Box, by: Float) = Box(b.left - by, b.top - by, b.right + by, b.bottom + by)
+    private fun screen(tall: Float, margin: Float) = Box(margin, margin, WIDTH - margin, tall - margin)
+    private fun union(boxes: List<Box>): Box? = boxes.filter { it.finite() }.takeIf { it.isNotEmpty() }?.let {
+        Box(it.minOf { b -> b.left }, it.minOf { b -> b.top }, it.maxOf { b -> b.right }, it.maxOf { b -> b.bottom })
+    }
+
+    /** Uses the same cover/framing transform as FanartShow.crop, but checks every detected face. */
+    fun faces(facts: PictureFacts?, frame: PictureFrame = PictureFrame.NONE, tall: Float = HEIGHT): List<Box> {
+        if (facts == null || facts.width <= 0 || facts.height <= 0 || !tall.isFinite() || tall <= 0f ||
+            !frame.scale.isFinite() || frame.scale <= 0f || !frame.x.isFinite() || !frame.y.isFinite()) return emptyList()
+        val s = max(WIDTH / facts.width, tall / facts.height) * frame.scale
+        val w = facts.width * s
+        val h = facts.height * s
+        val x = (WIDTH - w) / 2f + frame.x
+        val y = (tall - h) / 2f + frame.y
+        return facts.faces.filter { it.finite() }.map { Box(x + it.left * w, y + it.top * h, x + it.right * w, y + it.bottom * h) }
+    }
+
+    fun framingGrade(facts: PictureFacts?, frame: PictureFrame, tall: Float = HEIGHT): Grade {
+        val heads = faces(facts, frame, tall)
+        if (heads.isEmpty()) return Grade(50f, false) // Unknown, not a claim that the shot is safe.
+        val safe = screen(tall, min(HEAD_ROOM, tall * .09f))
+        val worst = heads.maxOf { 1f - (it.shared(safe) / it.area).coerceIn(0f, 1f) }
+        val actual = heads.maxOf { 1f - (it.shared(screen(tall, 0f)) / it.area).coerceIn(0f, 1f) }
+        return Grade((100f - worst * 55f - actual * 45f).coerceIn(0f, 100f), worst <= .001f)
+    }
+
+    /** Keep the Director's preferred match-cut when it is safe. Otherwise try a wider, biased shot.
+     * A dark edge is better than a head missing; the full unmasked artwork is still available underneath.
+     */
+    fun frame(facts: PictureFacts?, preferred: PictureFrame = PictureFrame.NONE, tall: Float = HEIGHT): PictureFrame {
+        if (framingGrade(facts, preferred, tall).clear) return preferred
+        val heads = faces(facts, PictureFrame.NONE, tall)
+        val bounds = union(heads) ?: return preferred
+        val safe = screen(tall, min(HEAD_ROOM, tall * .09f))
+        val maxFit = min((safe.right - safe.left) / (bounds.right - bounds.left),
+            (safe.bottom - safe.top) / (bounds.bottom - bounds.top))
+        val fit = min(preferred.scale, maxFit).coerceAtLeast(.10f)
+        fun centred(scale: Float): PictureFrame {
+            val l = WIDTH / 2f + (bounds.left - WIDTH / 2f) * scale
+            val r = WIDTH / 2f + (bounds.right - WIDTH / 2f) * scale
+            val t = tall / 2f + (bounds.top - tall / 2f) * scale
+            val b = tall / 2f + (bounds.bottom - tall / 2f) * scale
+            val dxMin = safe.left - l; val dxMax = safe.right - r
+            val dyMin = safe.top - t; val dyMax = safe.bottom - b
+            val dx = if (dxMin <= dxMax) preferred.x.coerceIn(dxMin, dxMax) else (dxMin + dxMax) / 2f
+            val dy = if (dyMin <= dyMax) preferred.y.coerceIn(dyMin, dyMax) else (dyMin + dyMax) / 2f
+            return PictureFrame(scale, dx, dy)
+        }
+        val candidates = listOf(preferred, PictureFrame.NONE, centred(preferred.scale), centred(min(1f, fit)), centred(fit * .997f))
+        return candidates.maxWith(compareBy<PictureFrame> { framingGrade(facts, it, tall).score }
+            .thenBy { if (framingGrade(facts, it, tall).clear) 1 else 0 }
+            .thenBy { -abs(it.scale - preferred.scale) - (abs(it.x - preferred.x) + abs(it.y - preferred.y)) / WIDTH })
+    }
+
+    /** Source-edge faces are a warning for the shot list. A safely reframed group is not a bad photograph. */
+    fun artPenalty(facts: PictureFacts?): Float {
+        if (facts == null || facts.faces.isEmpty()) return 0f
+        val sourceEdges = facts.faces.count { it.left < .008f || it.top < .008f || it.right > .992f || it.bottom > .992f }
+        val f = frame(facts)
+        return sourceEdges * .75f + (100f - framingGrade(facts, f).score) / 25f
+    }
+
+    /** Actual measured lyric cells, expanded for the established motion and glyph descenders.
+     * Special whole-line acts may take substantially more space; reserve their canvas in that case.
+     */
+    fun words(cells: List<FanartShowRules.Cell>, broad: Boolean, tall: Float): List<Box> {
+        if (cells.isEmpty()) return emptyList()
+        if (broad) return listOf(Box(36f, 118f, WIDTH - 36f, min(tall - 36f, 930f)))
+        return cells.map { c ->
+            val motion = 30f + c.size * .12f
+            expand(Box(c.x, c.base - c.size * .82f, c.x + c.width, c.base + c.size * .26f), motion)
+        }.filter { it.finite() }
+    }
+
+    /** Grade a conservative footprint: a face wins over a lyric, and both win over corner preference. */
+    private fun popupGrade(box: Box, occupancy: Occupancy, tall: Float): Grade {
+        val bounds = expand(box, POP_GAP)
+        val total = bounds.area.coerceAtLeast(1f)
+        val face = occupancy.faces.filter { it.finite() }.maxOfOrNull { f -> bounds.shared(expand(f, 18f)) / f.area.coerceAtLeast(1f) } ?: 0f
+        val words = occupancy.lyrics.filter { it.finite() }.sumOf { bounds.shared(it).toDouble() }.toFloat() / total
+        val off = 1f - bounds.shared(screen(tall, 0f)) / total
+        val clear = face <= .0001f && words <= .0001f && off <= .0001f
+        return Grade((100f - 80f * face.coerceAtMost(1f) - 45f * words.coerceAtMost(1f) - 100f * off).coerceAtLeast(0f), clear)
+    }
+
+    private fun heightOf(rows: Int): Float = when (rows) { 3 -> 220f; 4 -> 260f; else -> 300f }
+    private fun withChrome(occupancy: Occupancy, tall: Float, chrome: Boolean): Occupancy =
+        if (!chrome) occupancy else occupancy.copy(lyrics = occupancy.lyrics +
+            listOf(Box(0f, 0f, WIDTH, 120f), Box(0f, tall - 120f, WIDTH, tall)))
+
+    /** Avoid jumping on a metadata refresh: move again only when the new choice materially improves the shot. */
+    fun revise(previous: Placement?, occupancy: Occupancy, preferred: Int, tall: Float, chrome: Boolean): Placement {
+        val fresh = placement(occupancy, preferred, tall, chrome)
+        if (previous == null) return fresh
+        val box = Box(previous.x, previous.y, previous.x + previous.width, previous.y + heightOf(previous.rows))
+        val grade = popupGrade(box, withChrome(occupancy, tall, chrome), tall)
+        return if (grade.clear || (!fresh.grade.clear && fresh.grade.score <= grade.score + 8f))
+            previous.copy(grade = grade) else fresh
+    }
+
+    /** Stable for a bubble's whole planned lifetime: measure once, try corners, then edges and narrower layouts.
+     * Never suppress trivia; when nothing is completely clear choose the least obstructive position.
+     */
+    fun placement(occupancy: Occupancy, preferred: Int, tall: Float = HEIGHT, chrome: Boolean = false): Placement {
+        val h = tall.coerceAtLeast(320f)
+        val gutter = if (chrome) 138f else EDGE
+        val occupied = withChrome(occupancy, h, chrome)
+        val candidates = ArrayList<Pair<Placement, Float>>()
+        for ((width, rows, estimate) in listOf(Triple(800, 3, 220f), Triple(620, 4, 260f), Triple(480, 6, 300f))) {
+            val actualH = estimate.coerceAtMost(h - 2 * EDGE)
+            val top = min(gutter, (h - actualH) / 2)
+            val bottom = (h - actualH - top).coerceAtLeast(top)
+            val ys = listOf(top, bottom, (top + bottom) / 2f, top + (bottom - top) * .25f, top + (bottom - top) * .75f).distinct()
+            val xs = listOf(56f, WIDTH - width - 56f, (WIDTH - width) / 2f)
+            for (x in xs) for (y in ys) {
+                val box = Box(x, y, x + width, y + actualH)
+                val grade = popupGrade(box, occupied, h)
+                val left = x < WIDTH / 2f - width / 2f
+                val right = x > WIDTH / 2f - width / 2f
+                val low = y > (top + bottom) / 2f
+                val corner = if (left) { if (low) 0 else 3 } else { if (low) 2 else 1 }
+                // When both are free, keep familiar corners and the full-size bubble.
+                val taste = (if (width == 800) 5f else if (width == 620) 2f else 0f) +
+                    (if ((left || right) && (y == top || y == bottom)) 2f else 0f) +
+                    (if (corner == preferred && (left || right) && (y == top || y == bottom)) 1f else 0f)
+                candidates += Placement(x, y, width, rows, grade) to taste
+            }
+        }
+        return candidates.maxWith(compareBy<Pair<Placement, Float>> { if (it.first.grade.clear) 1 else 0 }
+            .thenBy { it.first.grade.score }.thenBy { it.second }).first
+    }
+}

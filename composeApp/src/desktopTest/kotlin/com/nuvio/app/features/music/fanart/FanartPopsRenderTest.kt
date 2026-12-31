@@ -71,4 +71,43 @@ class FanartPopsRenderTest {
             scene.close()
         }
     }
+    @Test
+    fun smartPlacementKeepsTriviaOffTheFaceAndLyrics() {
+        val occupied = StageQuality.Occupancy(
+            faces = listOf(FanartShowRules.Box(990f, 0f, 1920f, 510f)),
+            lyrics = listOf(FanartShowRules.Box(0f, 0f, 970f, 1080f)),
+        )
+        val quality = StageQualityMonitor().apply { bind { _, _ -> occupied } }
+        val position = mutableStateOf(12_000L)
+        val pop = TimedPop(StagePop("A studio anecdote, placed safely outside the words.", PopKind.Story), 10_000L, 16_000L, 1)
+        val scene = ImageComposeScene(1920, 1080, Density(1f)) {
+            CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF274B56))) {
+                    FanartPops(listOf(pop), position, playing = false, gain = 0f, chrome = { 0f },
+                        reduced = true, height = 1080.dp, quality = quality)
+                }
+            }
+        }
+        try {
+            repeat(12) { scene.render(it * 50_000_000L).close(); Thread.sleep(5) }
+            scene.render(2_000_000_000L).use { image ->
+                val b = Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }
+                var clear = 0
+                var overlap = 0
+                for (y in 0 until 1080 step 4) for (x in 0 until 1920 step 4) {
+                    val color = b.getColor(x, y)
+                    if ((color and 0xFF) > 225 && (color shr 16 and 0xFF) > 225) {
+                        if (x >= 970 && y >= 510) clear++ else overlap++
+                    }
+                }
+                b.close()
+                assertTrue(clear > 1_000, "trivia must still be visible")
+                assertEquals(0, overlap, "trivia cannot cover protected areas")
+                File(File("build/test-screenshots").apply { mkdirs() }, "fanart_pops_smart.png")
+                    .writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            }
+        } finally {
+            scene.close()
+        }
+    }
 }
