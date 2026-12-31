@@ -300,8 +300,13 @@ internal fun FanartShow(
     val signs = remember(scenes, show, directions, wordSigns, reduced) {
         if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts, directions.signs.mapNotNull { (n, s) -> sceneLines.getOrNull(n)?.let { it to s } }.toMap())
     }
+    val singleTake = remember(story, reduced, shots) {
+        if (reduced || shots == null) null else StageCameraPlan.take(story)?.takeIf { span ->
+            shots.shots.none { it.fromMs in span }
+        }
+    }
     val treatmentHistory = remember(scenes, reduced) { arrayOfNulls<List<StageTreatments.Cue>>(1) }
-    val treatments = remember(scenes, show, story, signs, reduced, arts, taste, score, piles, grid, phrases) {
+    val treatments = remember(scenes, show, story, singleTake, signs, reduced, arts, taste, score, piles, grid, phrases) {
         val fresh = StageTreatments.plan(scenes, show.acts, story, signs.keys, reduced, arts.filter { it.isNotBlank() }.distinct().size,
             allowLetters = taste.score(StageTaste.LETTER_MATCH) > -StageTaste.MOST,
             allowSheet = taste.score(StageTaste.CONTACT_SHEET) > -StageTaste.MOST,
@@ -311,6 +316,8 @@ internal fun FanartShow(
         StageTreatments.revise(old, fresh.map { StageChoreography.align(it, grid) }, atMs).filter { cue ->
             val committed = old?.contains(cue) == true && atMs in cue.fromMs until cue.toMs
             committed || (!score.reserved(cue.fromMs, cue.toMs) &&
+                !(cue.kind == StageTreatments.KindOf.ContactSheet && singleTake != null &&
+                    cue.fromMs <= singleTake.last && cue.toMs > singleTake.first) &&
                 prior[0].at(atMs)?.crosses(cue.fromMs, cue.toMs) != true &&
                 phrases.none { it.crosses(cue.fromMs, cue.toMs) } &&
                 show.cuts.none { it.atMs < cue.toMs && it.endMs > cue.fromMs } &&
@@ -337,7 +344,7 @@ internal fun FanartShow(
     val idea = directions.idea?.takeIf { !reduced && taste.share(StageTaste.IDEA) > 0f }
     // fork:big-moment - the faces that go by, read before they are wanted.
     val montageHistory = remember(scenes, reduced) { arrayOf(emptyList<Shot>()) }
-    val passing = remember(moment, map, arts, looks, shots, phrases, piles, treatments, score, grid, show, endsAt, durationMs) {
+    val passing = remember(moment, map, arts, looks, shots, singleTake, phrases, piles, treatments, score, grid, show, endsAt, durationMs) {
         val clock = Snapshot.withoutReadObservation { position.value }
         val old = montageHistory[0]
         val fresh = moment?.let { m ->
@@ -357,7 +364,7 @@ internal fun FanartShow(
             else -> {
                 val start = fresh.first().fromMs
                 val end = fresh.last().fromMs
-                if (end > (endsAt ?: durationMs) || score.reserved(start, end) || phrases.any { it.crosses(start, end) } ||
+                if ((singleTake != null && start <= singleTake.last && end > singleTake.first) || end > (endsAt ?: durationMs) || score.reserved(start, end) || phrases.any { it.crosses(start, end) } ||
                     piles.any { it.overlaps(start, end) } || treatments.any { it.fromMs < end && it.toMs > start } ||
                     show.cuts.any { it.atMs < end && it.endMs > start }) emptyList() else fresh
             }
@@ -671,7 +678,7 @@ internal fun FanartShow(
         val seen = place.place?.takeIf { !reduced && place.there.value > 0f }
         // fork:solo-page
         val solo = if (seen == null) 0f else travel * SoloRules.there(scenes.getOrNull(at), now) * taste.share(StageTaste.SOLO).coerceAtMost(1f)
-        val lens = motion.lens
+        val lens = if (reduced) motion.lens else StageCameraPlan.lens(motion.lens, story, shots, now)
         val base = StageCamera(lens.push, lens.x, lens.y)
         val steadyGroup = frame.scale < 1f || (looks[art]?.faces?.size ?: cut?.faces?.size ?: 0) > 1
         val directed = if (seen == null || steadyGroup) StageCamera.STILL else CameraRules.at(base, moves, story.impacts, now, towards.x, towards.y)
@@ -684,7 +691,8 @@ internal fun FanartShow(
         fun explain(active: String) {
             quality?.record(clock) {
                 StageReview.describe(review, at, active, motion.beat, clock, choreography, shots, looks[art], frame, tall,
-                    if (reduced) 0f else maxOf(travel, decor, kick))
+                    if (reduced) 0f else maxOf(travel, decor, kick)) +
+                    StageCameraPlan.caption(art, looks[art], singleTake?.contains(clock) == true)
             }
         }
         if (running != null) {

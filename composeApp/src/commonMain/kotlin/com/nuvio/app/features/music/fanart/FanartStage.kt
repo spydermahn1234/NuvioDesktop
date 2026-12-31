@@ -427,7 +427,10 @@ internal fun FanartStage(
     val song = if (opening && view == FanartMusicRules.View.Words) player.upNext(1).firstOrNull()?.videoId ?: state.track?.videoId else state.track?.videoId
     var pinned by remember { mutableStateOf<Pair<String?, String>?>(null) }
     // More pictures may still come in; the one on the screen stays.
-    val now = pinned?.takeIf { it.first == song && it.second in arts }?.second ?: StageArts.first(arts, song)
+    val looked by StagePictures.facts.collectAsStateWithLifecycle()
+    val heldPicture = pinned?.takeIf { it.first == song && it.second in arts }?.second
+    val now = heldPicture ?: if (showLines != null && !reduced && view == FanartMusicRules.View.Words)
+        StageCameraPlan.opening(arts, looked, song) else StageArts.first(arts, song)
     SideEffect { if (now != null && pinned != song to now) pinned = song to now }
     fun nextPicture() { StageArts.after(arts, now)?.let { cuts.plan(FanartCutRules.gallery(galleryTurn++)); pinned = song to it } }
     val timed = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
@@ -445,7 +448,6 @@ internal fun FanartStage(
         StageDirection.plan(story, if (settings.popUps && showing) facts.pops else emptyList(), reduced || !showing)
     }
     // fork:shot-list - in the show the Director says which picture is there when; it changes between two lines, not by the clock.
-    val looked by StagePictures.facts.collectAsStateWithLifecycle()
     val looks by key(artistKey) {
         produceState(emptyMap<String, PictureFacts>(), arts, looked) { value = withContext(Dispatchers.Default) { StagePictures.known(arts) } }
     }
@@ -460,7 +462,7 @@ internal fun FanartStage(
         val matched = MatchRules.frames(looks)
         looks.mapValues { (url, facts) -> StageQuality.frame(facts, matched[url] ?: PictureFrame.NONE, qualityHeight) }
     }
-    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null, reduced, grid, frames, qualityHeight) {
+    val shots = remember(position, showScenes, shape, arts, looks, directions, now == null, reduced, grid, frames, qualityHeight, story) {
         val s = showScenes
         if (s == null || now == null) null else {
             val at = Snapshot.withoutReadObservation { position.value }
@@ -471,7 +473,8 @@ internal fun FanartStage(
             val plannedShots = ShotRules.plan(s, shape, arts, before.shots.first().url.takeIf { it in arts } ?: now, looks, says, cinematic = !reduced)
             val aligned = StageChoreography.photos(plannedShots, grid)
             val reviewed = if (reduced) aligned else StageReview.photos(aligned, arts, looks, frames, qualityHeight)
-            ShotRules.join(before, reviewed, at, arts)?.also { planned[0] = it }
+            val edited = if (reduced) reviewed else StageCameraPlan.edit(reviewed, arts, looks, frames, qualityHeight, story)
+            ShotRules.join(before, edited, at, arts)?.also { planned[0] = it }
         }
     }
     LaunchedEffect(shots) { if (shots != null && looks.isNotEmpty()) stageLog.i { "${state.track?.title}: pictures ${shots.describe(arts, looks)}" } }
@@ -595,7 +598,10 @@ internal fun FanartStage(
                     // overscan bounds avoid exposed edges. Depth-backed shots keep their real parallax instead.
                     FanartArt(picture, Modifier.fillMaxSize().graphicsLayer {
                         val pose = if (showing && !reduced && picture?.blurred == false && cutout.cut == null && frame.scale >= 1f && (looks[now]?.faces?.size ?: 0) <= 1)
-                            story.frame(position.value).flat(direction.travel(position.value) * choreography.travel(position.value) * (1f-place.there.value) * (1f-cutout.alpha.value)) else StageCinema.Lens.Still
+                            story.frame(position.value).let { f ->
+                                f.copy(lens = StageCameraPlan.lens(f.lens, story, shots, position.value))
+                                    .flat(direction.travel(position.value) * choreography.travel(position.value) * (1f-place.there.value) * (1f-cutout.alpha.value))
+                            } else StageCinema.Lens.Still
                         scaleX = 1f + pose.push
                         scaleY = scaleX
                         val ax = this.size.width * pose.push / 2f
