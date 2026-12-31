@@ -26,6 +26,7 @@ import com.nuvio.app.features.iptv.IptvRepository
 import com.nuvio.app.features.iptv.IptvSettings
 import com.nuvio.app.features.iptv.IptvSportFixtureRules
 import com.nuvio.app.features.iptv.IptvSportFixtures
+import com.nuvio.app.features.iptv.IptvSportsPage
 import com.nuvio.app.features.iptv.PickWay
 import com.nuvio.app.features.livescores.LiveFeed
 import com.nuvio.app.features.livescores.LiveMatch
@@ -35,9 +36,12 @@ import com.nuvio.app.features.livescores.LiveTeam
 import com.nuvio.app.features.livescores.MatchPhase
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.remote.RemoteLiveTv
+import com.nuvio.app.features.remote.RemoteLiveTvDo
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicInteger
@@ -66,9 +70,26 @@ class MatchdayHostTest {
         val flow = IptvSportFixtures::class.java.getDeclaredField("_loaded").apply { isAccessible = true }.get(IptvSportFixtures) as MutableStateFlow<Map<String, IptvSportFixtures.Loaded>>
         val eng = LiveScoreCatalog.byKey("eng.1")!!
         val now = System.currentTimeMillis()
-        val today = Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-        // Every day is here and fresh, so the network is not asked.
-        flow.value = (-3L..8L).associate { d -> IptvSportFixtureRules.cacheKey(eng, today.plusDays(d)) to IptvSportFixtures.Loaded(if (d == 0L) matches else emptyList(), now, past = false) }
+        val today = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate()
+        // Simulate the day-by-day source. A kickoff after midnight belongs to the next date.
+        val byDate = matches.groupBy { Instant.ofEpochMilli(requireNotNull(it.startEpochMs)).atZone(ZoneOffset.UTC).toLocalDate() }
+        // Every queried day is here and fresh, so the network is not asked.
+        flow.value = (-3L..8L).associate { d ->
+            val day = today.plusDays(d)
+            IptvSportFixtureRules.cacheKey(eng, day) to IptvSportFixtures.Loaded(byDate[day].orEmpty(), now, past = false)
+        }
+    }
+
+    @Test
+    fun `a future match after midnight is on the next day`() {
+        val now = Instant.parse("2026-12-30T23:28:00Z").toEpochMilli()
+        val home = LiveTeam(LiveSport.Football, "360", "Manchester United", "Man Utd")
+        val away = LiveTeam(LiveSport.Football, "357", "Leeds United", "Leeds")
+        val future = LiveMatch(LiveFeed.Espn, "clock-fixture", LiveSport.Football, "eng.1", "Premier League",
+            home, away, null, null, MatchPhase.Before, "", null, now + 40 * minute)
+        val day = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate()
+        assertTrue(IptvSportFixtureRules.onDay(listOf(future), day, ZoneOffset.UTC).isEmpty())
+        assertEquals(listOf(future), IptvSportFixtureRules.onDay(listOf(future), day.plusDays(1), ZoneOffset.UTC))
     }
 
     @Test
@@ -105,6 +126,7 @@ class MatchdayHostTest {
         val scope = CoroutineScope(Dispatchers.Default)
         val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
         owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        var openedScene: ImageComposeScene? = null
         try {
             val content = runBlocking {
                 IptvRepository.refresh(playlist.id, force = true)
@@ -121,7 +143,7 @@ class MatchdayHostTest {
                     val settings = produceState(IptvRepository.settings.value) { IptvRepository.settings.collect { value = it } }.value
                     FanartPickScreen(playlist, content, merged, emptyList(), settings, emptyMap(), null, 1, onBackOut = {})
                 }
-            }
+            }.also { openedScene = it }
             val began = System.nanoTime()
             fun frame() = scene.render(System.nanoTime() - began).close()
             fun until(what: String, ms: Long = 20_000, done: () -> Boolean) { val end = System.currentTimeMillis() + ms; while (!done()) { check(System.currentTimeMillis() < end) { "$what: ${RemoteLiveTv.current.value}" }; frame(); Thread.sleep(5) } }
@@ -133,6 +155,31 @@ class MatchdayHostTest {
             fun word() = Matchday.desk.focus[Matchday.desk.place]?.word
             fun to(id: String) { repeat(8) { if (word() == id) return; press(Key.DirectionRight) }; error("no $id") }
 
+            fun pickDay(day: LocalDate) {
+                until("day chooser") { RemoteLiveTv.current.value?.let { it.stage == "pFixtures" && it.items.any { row -> row.title == "Day" } } == true }
+                val row = RemoteLiveTv.current.value!!.items.first { it.title == "Day" }
+                val today = Instant.now().atZone(ZoneId.systemDefault()).toLocalDate()
+                val days = IptvSportFixtureRules.days(today)
+                val selected = days.indexOfFirst { IptvSportsPage.dayLabel(it, today).equals(row.sub, ignoreCase = true) }
+                val target = days.indexOf(day)
+                check(selected >= 0 && target >= 0) { "day chooser: ${row.sub}, target $day" }
+                if (selected == target) return
+                check(RemoteLiveTv.act(RemoteLiveTvDo.Item("pick", row.index))) { "day chooser is not available" }
+                settle()
+                repeat(kotlin.math.abs(target - selected)) {
+                    press(if (target > selected) Key.DirectionDown else Key.DirectionUp)
+                }
+                press(Key.Enter)
+                until("selected fixture date") {
+                    RemoteLiveTv.current.value?.items.orEmpty().any {
+                        it.title == "Day" && IptvSportsPage.dayLabel(day, today).equals(it.sub, ignoreCase = true)
+                    }
+                }
+            }
+
+            // The test can start at 23:28. Tomorrow's fixture must be selected through the real day chooser,
+            // not expected on today's page, and the same match-specific actions below must still work.
+            pickDay(Instant.ofEpochMilli(requireNotNull(ours.startEpochMs)).atZone(ZoneId.systemDefault()).toLocalDate())
             until("matches") { RemoteLiveTv.current.value?.items.orEmpty().any { it.title == "Man Utd v Leeds" && "extra" in it.sub } }
             val at = RemoteLiveTv.current.value!!.items.indexOfFirst { it.title == "Man Utd v Leeds" }
             FanartPickMemory.line[PickWay.Fixtures] = at to "match:t-2"; settle()
@@ -183,15 +230,19 @@ class MatchdayHostTest {
             // Switched off while it is open: Sport is there, untouched.
             IptvRepository.setMatchday(false)
             until("off") { RemoteLiveTv.current.value?.stage == "pFixtures" }
-            scene.close()
+            pickDay(Instant.now().atZone(ZoneId.systemDefault()).toLocalDate())
         } finally {
-            scope.cancel()
-            server.stop(0)
-            Matchday.onProfileChanged()
-            IptvRepository.setMatchday(false)
-            IptvRepository.settings.value.reminders.forEach { IptvRepository.removeReminder(it.id) }
-            IptvRepository.setSportLeagues(null)
-            IptvRepository.removePlaylist(playlist.id)
+            try {
+                openedScene?.close()
+            } finally {
+                scope.cancel()
+                server.stop(0)
+                Matchday.onProfileChanged()
+                IptvRepository.setMatchday(false)
+                IptvRepository.settings.value.reminders.forEach { IptvRepository.removeReminder(it.id) }
+                IptvRepository.setSportLeagues(null)
+                IptvRepository.removePlaylist(playlist.id)
+            }
         }
     }
 }

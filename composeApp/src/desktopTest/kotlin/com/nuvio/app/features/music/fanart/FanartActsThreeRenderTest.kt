@@ -88,7 +88,9 @@ class FanartActsThreeRenderTest {
             one("One two three four go", 2_000), one("Stop it right there now", 700), one("Standing in the rain again", 3_000, person = false),
         ))
         val drawn = FirstDraws.lately(Long.MAX_VALUE / 2)
-        for (a in listOf("Wet", "Freeze", "Night", "Old", "Mirror", "Count", "Stop")) assertTrue(a in drawn, "$a was not drawn: $drawn")
+        // Night was intentionally retired with the moving light/shadow choreography.
+        // Keep asserting every remaining word-driven treatment is actually drawn.
+        for (a in listOf("Wet", "Freeze", "Old", "Mirror", "Count", "Stop")) assertTrue(a in drawn, "$a was not drawn: $drawn")
     }
 
     @Test

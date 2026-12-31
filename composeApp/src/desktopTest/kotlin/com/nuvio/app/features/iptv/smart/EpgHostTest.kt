@@ -27,6 +27,7 @@ import com.nuvio.app.features.iptv.IptvPlaybackRequests
 import com.nuvio.app.features.iptv.IptvPlaylist
 import com.nuvio.app.features.iptv.IptvPlaylistType
 import com.nuvio.app.features.iptv.IptvRepository
+import com.nuvio.app.features.iptv.IptvRunningOrder
 import com.nuvio.app.features.iptv.IptvSettings
 import com.nuvio.app.features.iptv.PickWay
 import com.nuvio.app.features.iptv.iptvGuideEntries
@@ -38,9 +39,11 @@ import com.nuvio.app.features.livescores.MatchPhase
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.remote.RemoteLiveTv
 import com.nuvio.app.features.remote.RemoteLiveTvDo
+import com.nuvio.app.features.tonight.TonightSettingsRepository
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -77,6 +80,17 @@ class EpgHostTest {
     private fun stamp(ms: Long) = DateTimeFormatter.ofPattern("yyyyMMddHHmmss Z").format(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC))
 
     @Test
+    fun `after bedtime there are no evening picks but a later bedtime permits them`() {
+        val now = Instant.parse("2026-12-30T23:33:00Z").toEpochMilli()
+        val orbit = Airing("The Last Orbit", "one", "Channel one", now + 20 * minute, now + 70 * minute, favourite = true)
+        val expired = IptvRunningOrder.bedtimeMs(now, 23 * 60 + 30, ZoneOffset.UTC)
+        assertTrue(EpgRules.forYou(listOf(orbit), EpgAsk(now, expired, EpgPrefs())).first.isEmpty())
+        val later = IptvRunningOrder.bedtimeMs(now, (23 * 60 + 33 + 180) % (24 * 60), ZoneOffset.UTC)
+        assertEquals(now + 180 * minute, later)
+        assertEquals(listOf(orbit), EpgRules.forYou(listOf(orbit), EpgAsk(now, later, EpgPrefs())).first)
+    }
+
+    @Test
     fun `its switch, its pages, the guide and back again`() {
         val now = System.currentTimeMillis()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -107,7 +121,13 @@ class EpgHostTest {
         val scope = CoroutineScope(Dispatchers.Default)
         val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
         owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        TonightSettingsRepository.ensureLoaded()
+        val previousBed = TonightSettingsRepository.state.value.bedMinuteOfDay
+        val local = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
         try {
+            // The guide correctly has no "For you" picks after bedtime. These fictional programmes
+            // begin in 20–75 minutes, so supply a three-hour test window and restore the setting.
+            TonightSettingsRepository.setBedtime((local.hour * 60 + local.minute + 180) % (24 * 60))
             var content = runBlocking {
                 IptvRepository.refresh(playlist.id, force = true)
                 assertNotNull(IptvRepository.contentState(playlist.id).value.content)
@@ -202,6 +222,7 @@ class EpgHostTest {
             }
         } finally {
             scope.cancel()
+            TonightSettingsRepository.setBedtime(previousBed)
             IptvRepository.removePlaylist(playlist.id)
             server.stop(0)
         }
