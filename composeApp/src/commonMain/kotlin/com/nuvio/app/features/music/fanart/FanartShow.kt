@@ -135,7 +135,6 @@ internal class ShowCutout {
 @Composable
 internal fun rememberShowCutout(url: String?, /** fork:shot-list - the change was planned, between two lines. */ planned: Boolean = false, frame: PictureFrame = PictureFrame.NONE): ShowCutout {
     val state = remember { ShowCutout() }
-    val production = performance?.production?.takeUnless { reduced }
     val context = LocalPlatformContext.current
     LaunchedEffect(url, frame) {
         val since = System.currentTimeMillis()
@@ -222,6 +221,7 @@ internal fun FanartShow(
     onPlan: (StageChoreography.Plan) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
+    val production = performance?.production?.takeUnless { reduced }
     val font = LocalFanartFont.current
     val resolver = LocalFontFamilyResolver.current
     // On the page's own units, so a layout does not depend on the window.
