@@ -74,6 +74,7 @@ uniform float bright;
 uniform float gray;
 uniform float focusAmount;
 uniform float focusDepth;
+uniform float photoMatte;
 
 half4 main(float2 p) {
     float2 at = find(p);
@@ -96,7 +97,8 @@ half4 main(float2 p) {
     float3 rgb = float3(c.rgb);
     if (gray > 0.0) rgb = mix(rgb, float3(dot(rgb, float3(0.3, 0.59, 0.11))), gray);
     rgb *= bright;
-    return half4(half3(clamp(rgb, float3(0.0), float3(c.a))), c.a);
+    // Opaque photos fade to a clean black matte; cutouts stay transparent outside their source.
+    return half4(half3(clamp(rgb, float3(0.0), float3(c.a))), mix(c.a, 1.0, photoMatte));
 }
 """
 
@@ -104,9 +106,15 @@ half4 main(float2 p) {
 internal const val PLACE_MASK_SKSL = PLACE_FIND + """
 uniform float level;
 uniform float kind;
+uniform float2 nearSize;
 
 half4 main(float2 p) {
-    float gap = level - depthOf(find(p));
+    float2 at = find(p);
+    float2 uv = (at - corner) * toNear;
+    // Nothing exists out here to occlude the words or cast an effect.
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x >= nearSize.x || uv.y >= nearSize.y)
+        return half4(kind < 0.5 ? 1.0 : 0.0);
+    float gap = level - depthOf(at);
     float a = smoothstep(-0.02, 0.02, gap);
     if (kind > 1.5) a = 1.0 - smoothstep(0.0, 0.3, abs(gap));
     else if (kind > 0.5) a *= 1.0 - 0.6 * smoothstep(0.1, 0.7, gap);
@@ -241,10 +249,10 @@ private data class PlaceBrush(val image: SkiaImage, val near: SkiaImage, val cam
         FirstDraws.saw("the picture with its depth")
         val b = RuntimeShaderBuilder(placeEffect)
         val s = b.lay(image.width, image.height, near, camera, tall, frame)
-        // A widened shot has real empty space beyond the photo. Repeating its last pixel grows
-        // hats, hair and shoulders into that space. Only an opaque cover shot may clamp to hide overscan.
-        val tile = if (cutout || frame.scale < 1f) FilterTileMode.DECAL else FilterTileMode.CLAMP
-        b.child("picture", image.makeShader(tile, tile, SamplingMode.LINEAR, null))
+        // Even a full-cover shot can expose an edge after panning or matching a face.
+        // Never repeat source pixels. The shader mattes the photo, not the separate artist cutout.
+        b.child("picture", image.makeShader(FilterTileMode.DECAL, FilterTileMode.DECAL, SamplingMode.LINEAR, null))
+        b.uniform("photoMatte", if (cutout) 0f else 1f)
         b.uniform("toPicture", 1f / s, 1f / s)
         b.uniform("bright", look.bright)
         b.uniform("gray", look.gray)
@@ -261,6 +269,7 @@ private data class MaskBrush(val width: Int, val height: Int, val near: SkiaImag
         b.lay(width, height, near, camera, tall, frame)
         b.uniform("level", depth)
         b.uniform("kind", kind.ordinal.toFloat())
+        b.uniform("nearSize", near.width.toFloat(), near.height.toFloat())
         return b.makeShader().asComposeShader()
     }
 }

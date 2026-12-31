@@ -50,9 +50,22 @@ class StageArtworkBoundsRenderTest {
             assertNotEquals(background, result.getColor(90, 135), "in-bounds side was lost")
         }
         val widePhoto = render(place.picture(StageCamera.STILL, 1080f, frame, PlaceLook()))
-        assertEquals(background, widePhoto.getColor(240, 6), "under-filled photograph was stretched")
+        assertEquals(0xFF000000.toInt(), widePhoto.getColor(240, 6), "under-filled photograph was stretched")
         assertNotEquals(background, widePhoto.getColor(240, 135))
         val coverPhoto = render(place.picture(StageCamera.STILL, 1080f, PictureFrame.NONE, PlaceLook()))
-        assertNotEquals(background, coverPhoto.getColor(240, 6), "full-cover shot lost its background")
+        assertEquals(0xFF606060.toInt(), coverPhoto.getColor(240, 6), "full-cover shot lost its background")
+
+        // A scale of 1 does NOT guarantee coverage: a face-matched frame may shift on both axes.
+        val shifted = PictureFrame(1f, 350f, -160f)
+        for ((camera, look) in listOf(StageCamera.STILL to PlaceLook(), StageCamera(.02f, 12f, -8f) to PlaceLook(focusAmount = .8f, focusDepth = 0f))) {
+            val result = render(place.picture(camera, 1080f, shifted, look))
+            assertEquals(0xFF000000.toInt(), result.getColor(6, 135), "cover shot stretched its left edge")
+            assertEquals(0xFF000000.toInt(), result.getColor(240, 264), "cover shot stretched its bottom edge")
+            assertNotEquals(0xFF000000.toInt(), result.getColor(240, 135), "cover shot lost its real pixels")
+        }
+        // Depth outside the photo cannot hide lyrics. Seen is white where nothing occludes.
+        val mask = render(place.mask(StageCamera.STILL, 1080f, shifted, .1f, PlaceMask.Seen))
+        assertEquals(0xFFFFFFFF.toInt(), mask.getColor(6, 135), "empty margin incorrectly occluded lyrics")
+        assertEquals(background, mask.getColor(240, 135), "in-bounds occlusion was lost")
     }
 }
