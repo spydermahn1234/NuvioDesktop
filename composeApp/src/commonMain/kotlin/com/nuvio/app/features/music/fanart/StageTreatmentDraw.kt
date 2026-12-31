@@ -6,7 +6,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.painter.Painter
@@ -60,17 +59,13 @@ internal fun DrawScope.contactSheet(painters: List<Painter>, progress: Float, ta
     val e = StageTreatments.sheetExpansion(progress)
     val a = StageTreatments.envelope(progress)
     if (a <= 0.004f) return
-    val margin = 45f
-    val y = tall * 0.12f
-    val bottom = tall * 0.84f
-    val width = (PAGE - margin * 2f - 24f) / 3f
-    fun slot(i: Int) = Rect(margin + i * (width + 12f), y, margin + i * (width + 12f) + width, bottom)
-    drawRect(FanartInk.Dark, Offset.Zero, Size(PAGE, tall), alpha = a)
-    photoPanel(painters[0], slot(0), a * (1f - e))
-    photoPanel(painters[2], slot(2), a * (1f - e))
-    val hero = slot(1)
-    fun blend(x: Float, y: Float) = StageTreatments.blend(x, y, e)
-    val expanded = Rect(blend(hero.left, 0f), blend(hero.top, 0f), blend(hero.right, PAGE), blend(hero.bottom, tall))
-    photoPanel(painters[1], expanded, a)
-    if (e < 0.999f) drawRect(FanartInk.Accent, Offset(expanded.left, expanded.top), Size(expanded.width, expanded.height), alpha = a * (1f - e), style = Stroke(4f))
+    // Keep the wings at full height while the centre shot opens over them.
+    // A small overlap behind the centre avoids fractional-pixel seams.
+    val third = PAGE / 3f
+    val left = third * (1f - e)
+    if (left > 0f) {
+        photoPanel(painters[0], Rect(0f, 0f, third + 2f, tall), a)
+        photoPanel(painters[2], Rect(PAGE - third - 2f, 0f, PAGE, tall), a)
+    }
+    photoPanel(painters[1], Rect(left, 0f, PAGE - left, tall), a)
 }

@@ -49,6 +49,14 @@ class StageTreatmentRenderTest {
         val sheet=snap(0L,.4f)
         fun rgb(v:Int)=v and 0xffffff
         check(rgb(sheet.getColor(100,270))==0xff0000 && rgb(sheet.getColor(480,270))==0x00ff00 && rgb(sheet.getColor(850,270))==0x0000ff) {"contact sheet panels absent"}
+        // The expanding centre must never reveal a matte or dim the outer shots.
+        for (image in listOf(sheet, snap(0L,.61f))) {
+            for (y in listOf(0,270,539)) {
+                check(rgb(image.getColor(0,y))==0xff0000)
+                check(rgb(image.getColor(959,y))==0x0000ff)
+                for (x in 0 until 960) check(rgb(image.getColor(x,y)) != 0) { "gap at $x,$y" }
+            }
+        }
         val expanded=snap(0L,.82f)
         check(rgb(expanded.getColor(100,270))==0x00ff00 && rgb(expanded.getColor(850,270))==0x00ff00) {"hero did not expand"}
 
