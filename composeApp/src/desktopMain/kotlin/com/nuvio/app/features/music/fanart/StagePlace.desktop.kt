@@ -74,7 +74,7 @@ uniform float bright;
 uniform float gray;
 uniform float focusAmount;
 uniform float focusDepth;
-uniform float photoMatte;
+uniform float opaquePhoto;
 
 half4 main(float2 p) {
     float2 at = find(p);
@@ -97,8 +97,10 @@ half4 main(float2 p) {
     float3 rgb = float3(c.rgb);
     if (gray > 0.0) rgb = mix(rgb, float3(dot(rgb, float3(0.3, 0.59, 0.11))), gray);
     rgb *= bright;
-    // Opaque photos fade to a clean black matte; cutouts stay transparent outside their source.
-    return half4(half3(clamp(rgb, float3(0.0), float3(c.a))), mix(c.a, 1.0, photoMatte));
+    // Ignore out-of-image blur taps at the border. Keep the artist's actual alpha.
+    if (opaquePhoto > 0.5 && c.a > 0.0)
+        return half4(half3(clamp(rgb / float(c.a), float3(0.0), float3(1.0))), 1.0);
+    return half4(half3(clamp(rgb, float3(0.0), float3(c.a))), c.a);
 }
 """
 
@@ -231,16 +233,24 @@ private const val H = 144
 
 /** On the page's units: it fills it as FanartArt's picture does, in its [frame]. */
 private fun RuntimeShaderBuilder.lay(width: Int, height: Int, near: SkiaImage, camera: StageCamera, tall: Float, frame: PictureFrame): Float {
-    val s = max(PAGE / width, tall / height) * frame.scale
+    val covered = StageQuality.cover(width, height, tall, frame)
+    val s = max(PAGE / width, tall / height) * covered.scale
     val wide = width * s
     val high = height * s
     child("depthMap", near.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
-    uniform("middle", PAGE / 2f + camera.toX, tall / 2f + camera.toY)
-    uniform("corner", (PAGE - wide) / 2f + frame.x, (tall - high) / 2f + frame.y)
+    // source() scales by at least 1 + push * (.35 + d). Since |d - .35| <=
+    // .35 + d, limiting lateral travel to push * edge distance covers every depth.
+    val mx = (PAGE / 2f + camera.toX).coerceIn(0f, PAGE)
+    val my = (tall / 2f + camera.toY).coerceIn(0f, tall)
+    val push = camera.push.coerceAtLeast(0f)
+    val dx = push * minOf(mx, PAGE - mx)
+    val dy = push * minOf(my, tall - my)
+    uniform("middle", mx, my)
+    uniform("corner", (PAGE - wide) / 2f + covered.x, (tall - high) / 2f + covered.y)
     uniform("toNear", near.width / wide, near.height / high)
-    uniform("aside", camera.x, camera.y)
-    uniform("push", camera.push)
-    uniform("swell", camera.far, camera.near)
+    uniform("aside", camera.x.coerceIn(-dx, dx), camera.y.coerceIn(-dy, dy))
+    uniform("push", push)
+    uniform("swell", max(0f, camera.far), max(0f, camera.near))
     return s
 }
 
@@ -249,10 +259,9 @@ private data class PlaceBrush(val image: SkiaImage, val near: SkiaImage, val cam
         FirstDraws.saw("the picture with its depth")
         val b = RuntimeShaderBuilder(placeEffect)
         val s = b.lay(image.width, image.height, near, camera, tall, frame)
-        // Even a full-cover shot can expose an edge after panning or matching a face.
-        // Never repeat source pixels. The shader mattes the photo, not the separate artist cutout.
+        // No repeated edge texels, even for the outer taps of a focus blur.
         b.child("picture", image.makeShader(FilterTileMode.DECAL, FilterTileMode.DECAL, SamplingMode.LINEAR, null))
-        b.uniform("photoMatte", if (cutout) 0f else 1f)
+        b.uniform("opaquePhoto", if (cutout) 0f else 1f)
         b.uniform("toPicture", 1f / s, 1f / s)
         b.uniform("bright", look.bright)
         b.uniform("gray", look.gray)

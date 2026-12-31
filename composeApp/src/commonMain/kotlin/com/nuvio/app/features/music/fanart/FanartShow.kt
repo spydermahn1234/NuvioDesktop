@@ -261,8 +261,14 @@ internal fun FanartShow(
         // The arc itself supplies the approach to a drop; keep the old long-note motion at half depth.
         CameraRules.moves(scenes, shape, includeDrops = false).map { it.copy(depth = it.depth * 0.5f) }
     }
-    // The face the camera goes to: known when the place comes, and the same for as long as it is there.
-    val towards = remember(place.place) { place.place?.let { looks[it.url] }?.takeIf { it.whole }?.face?.let { place.frame.of((it.left + it.right) / 2f, (it.top + it.bottom) / 2f, 1080f).let { (x, y) -> Offset(x - PAGE / 2f, y - 540f) } } ?: Offset.Zero }
+    var high by remember { mutableStateOf(1080f) }
+    // Aim through the same crop as the photograph, including after resize.
+    val towards = remember(place.place, place.frame, looks, high) {
+        val facts = place.place?.let { looks[it.url] }?.takeIf { it.whole }
+        StageQuality.faces(facts, place.frame, high).firstOrNull()?.let {
+            Offset((it.left + it.right - PAGE) / 2f, (it.top + it.bottom - high) / 2f)
+        } ?: Offset.Zero
+    }
     // fork:word-signs - a word that names a thing brings a picture of it.
     val signs = remember(scenes, show, directions, wordSigns, reduced) {
         if (!wordSigns || reduced) emptyMap() else SignRules.plan(scenes, show.acts, directions.signs.mapNotNull { (n, s) -> sceneLines.getOrNull(n)?.let { it to s } }.toMap())
@@ -319,7 +325,6 @@ internal fun FanartShow(
     var mosaic by remember { mutableStateOf<StageMosaic?>(null) }
     val written = remember { Animatable(0f) }
     val soon by remember(last) { derivedStateOf { last != null && position.value > last.inMs - PORTRAIT_BEFORE_MS } }
-    var high by remember { mutableStateOf(1080f) }
     LaunchedEffect(art, soon, scenes, high, FanartInk.Accent, frame) {
         if (!soon || art == null) {
             written.snapTo(0f)
@@ -561,6 +566,8 @@ internal fun FanartShow(
         val directed = if (seen == null || steadyGroup) StageCamera.STILL else CameraRules.at(base, moves, story.impacts, now, towards.x, towards.y)
         val still = directed.copy(push = directed.push.coerceIn(0f, 0.22f)).part(place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
         val camera = if (solo <= 0f || steadyGroup) still else still.copy(far = 0.07f * solo * (parts?.takeIf { it.has(now) }?.level(Part.Bass, now) ?: (kick * 0.6f)), near = 0.045f * solo * kick)
+        val aligned = cutout.url == art && cutout.frame == frame &&
+            (seen == null || (seen.url == art && place.frame == frame))
         val water = idea?.let { IdeaRules.level(hooks, now) * taste.share(StageTaste.IDEA).coerceAtMost(1f) * (1f - calm) * (1f - light(now)) } ?: 0f
         // What a drop has cut does not come back whole.
         // And under the page of the way into the next song nothing stands.
@@ -633,7 +640,7 @@ internal fun FanartShow(
             cut?.image?.let { image ->
                 val c = cut
                 // Under a window and in the photograph they are part of the picture itself.
-                val shown = if (face != null) 0f else cutout.alpha.value * (1f - light(now))
+                val shown = if (face != null || !aligned) 0f else cutout.alpha.value * (1f - light(now))
                 if (shown > 0f) {
                     // Preserve the photograph's own light, with a static contrast floor for the words.
                     val lit = pink?.let { it.endInclusive - it.start } ?: 0f
@@ -652,7 +659,7 @@ internal fun FanartShow(
                 }
             }
             // fork:third-act - whoever stands there, made of the words.
-            cut?.image?.let { image ->
+            cut?.image?.takeIf { aligned }?.let { image ->
                 for (h in here) if (h.act == FanartDirector.Act.Fill) {
                     val i = scenes.indexOf(h.scene)
                     val set = fills.getOrPut(i) { tiles(h.words.map { it.layout.size.width / SET }, FanartShowRules.Box(0f, 0f, PAGE, high), FILL_SIZE) }
@@ -671,7 +678,7 @@ internal fun FanartShow(
                 if (match == null && idea != null) idea(idea, water, now, before = true, onPink, kick, tall)
                 here.forEach { h ->
                     val depth = h.more.inside
-                    val there = seen?.takeIf { it.url == cutout.url && depth != null && !onPink }
+                    val there = seen?.takeIf { aligned && it.url == cutout.url && depth != null && !onPink }
                     if (there == null || depth == null) act(h, now, cutout.words.value, front = true, onPink, kick, map, reduced, tall, parts, cinemaBeat = motion.beat)
                     else inside(h, now, FanartShowRules.come(h.scene, now) * (1f - FanartShowRules.gone(h.scene, now)) * cutout.words.value, tall, { there.mask(camera, tall, cutout.frame, depth.depth, it) }) {
                         act(h, now, cutout.words.value, front = true, onPink, kick, map, reduced, tall, parts)

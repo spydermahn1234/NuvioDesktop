@@ -22,7 +22,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.UiMotion
 import kotlinx.coroutines.delay
@@ -69,7 +74,22 @@ internal data class FanartPicture(
     val url: String, val blurred: Boolean = false,
     /** fork:match-cut - so much larger, and moved by so much of the page's own units. */
     val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f,
+    val stageCrop: Boolean = false,
 )
+
+// Coil clips its crop to the viewport. Pan through spare source pixels inside that
+// clip first. Only the travel paid for by additional zoom belongs on the outer layer.
+private class StageAlignment(val photo: FanartPicture, val density: Float) : Alignment {
+    override fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset {
+        fun offset(source: Int, viewport: Int, pan: Float): Int {
+            val spare = (source - viewport).coerceAtLeast(0)
+            val travel = viewport * (photo.scale - 1f) / 2f
+            val residual = pan * density - (pan * density).coerceIn(-travel, travel)
+            return (residual / photo.scale - spare / 2f).roundToInt().coerceIn(-spare, 0)
+        }
+        return IntOffset(offset(size.width, space.width, photo.x), offset(size.height, space.height, photo.y))
+    }
+}
 
 private class FanartArtItem(val picture: FanartPicture) {
     val settle = Animatable(0f)
@@ -140,11 +160,15 @@ internal fun FanartArt(
                         }
                     }
                 }
+                val density = LocalDensity.current.density
+                val cropAlignment = if (item.picture.stageCrop) remember(item, density) {
+                    StageAlignment(item.picture, density)
+                } else alignment
                 NuvioAsyncImage(
                     model = item.picture.url,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    alignment = alignment,
+                    alignment = cropAlignment,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = item.run?.takeIf { item.loaded }?.let { FanartCutRules.shown(it.kind, it.p) } ?: 0f }
@@ -156,13 +180,19 @@ internal fun FanartArt(
                         }
                         .graphicsLayer {
                             val d = drift()
-                            val settling = if (item.run?.kind == FanartCutKind.Settle) 1f - item.settle.value else 0f
+                            val settling = if (!item.picture.stageCrop && item.run?.kind == FanartCutKind.Settle) 1f - item.settle.value else 0f
                             val grown = 1f + FanartMotion.SETTLE * settling + FanartMotion.DRIFT * d + FanartMotion.NEAR * near() +
                                 if (item.picture.blurred) 0.2f else 0f
                             scaleX = grown * item.picture.scale
                             scaleY = grown * item.picture.scale
                             translationX = -28.dp.toPx() * d + item.picture.x.dp.toPx() * grown
                             translationY = -12.dp.toPx() * d + item.picture.y.dp.toPx() * grown
+                            if (item.picture.stageCrop) {
+                                val dx = size.width * (scaleX - 1f) / 2f
+                                val dy = size.height * (scaleY - 1f) / 2f
+                                translationX = translationX.coerceIn(-dx, dx)
+                                translationY = translationY.coerceIn(-dy, dy)
+                            }
                         }
                         .then(if (item.picture.blurred) Modifier.blur(48.dp, BlurredEdgeTreatment.Rectangle) else Modifier),
                     onSuccess = { state ->

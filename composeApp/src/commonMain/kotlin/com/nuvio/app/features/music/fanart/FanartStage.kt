@@ -489,7 +489,7 @@ internal fun FanartStage(
     val frame = remember(song, now, showLines != null, qualityHeight, looks[now]) {
         now?.takeIf { showLines != null }?.let { frames[it] } ?: PictureFrame.NONE
     }
-    val picture = now?.let { FanartPicture(it, scale = frame.scale, x = frame.x, y = frame.y) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
+    val picture = now?.let { FanartPicture(it, scale = frame.scale, x = frame.x, y = frame.y, stageCrop = showLines != null) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
     SideEffect { FanartStageMemory.art = picture?.takeIf { !it.blurred }?.url }
     val readable = rememberTonightBright(picture, StageAreas)
     val cutout = key(artistKey) { rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url, planned = directing, frame = frame) }
@@ -571,7 +571,7 @@ internal fun FanartStage(
                     // A modest flat camera fallback only when there is no separately drawn person or ready depth;
                     // overscan bounds avoid exposed edges. Depth-backed shots keep their real parallax instead.
                     FanartArt(picture, Modifier.fillMaxSize().graphicsLayer {
-                        val pose = if (showing && !reduced && picture?.blurred == false && frame.scale >= 1f && (looks[now]?.faces?.size ?: 0) <= 1)
+                        val pose = if (showing && !reduced && picture?.blurred == false && cutout.cut == null && frame.scale >= 1f && (looks[now]?.faces?.size ?: 0) <= 1)
                             story.frame(position.value).flat((1f-place.there.value) * (1f-cutout.alpha.value)) else StageCinema.Lens.Still
                         scaleX = 1f + pose.push
                         scaleY = scaleX

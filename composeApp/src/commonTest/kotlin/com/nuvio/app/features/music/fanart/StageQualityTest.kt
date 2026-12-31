@@ -37,7 +37,26 @@ class StageQualityTest {
         assertFalse(picture.whole)
         for (h in listOf(720f,1080f,1440f)) {
             val f=StageQuality.frame(picture,PictureFrame.NONE,h)
-            assertTrue(StageQuality.framingGrade(picture,f,h).clear)
+            // A face touching the source edge has no extra headroom. Keep it visible
+            // without inventing a strip above the photograph.
+            assertFalse(StageQuality.framingGrade(picture,f,h).clear)
+            assertTrue(kotlin.math.abs(StageQuality.faces(picture,f,h).first().top) < .01f)
+        }
+    }
+
+    @Test fun faceSafetyNeverAllowsExposedEdges() {
+        val edge = facts(1920,1080,Box(.4f,.02f,.6f,.32f))
+        assertEquals(PictureFrame.NONE, StageQuality.frame(edge))
+        for ((w,h) in listOf(1200 to 1600, 1920 to 1080, 3200 to 900, 640 to 640)) {
+            val group = facts(w,h,Box(.01f,.01f,.2f,.22f),Box(.82f,.75f,.99f,.97f))
+            for (tall in listOf(720f,1080f,1440f)) for (z in listOf(.75f,1f,1.3f)) {
+                val request = PictureFrame(z,350f,-160f)
+                for (f in listOf(StageQuality.frame(group,request,tall),StageQuality.frame(facts(w,h),request,tall))) {
+                    val s = maxOf(1920f/w,tall/h)*f.scale
+                    assertTrue(w*s + .01f >= 1920f + 2f*kotlin.math.abs(f.x))
+                    assertTrue(h*s + .01f >= tall + 2f*kotlin.math.abs(f.y))
+                }
+            }
         }
     }
 

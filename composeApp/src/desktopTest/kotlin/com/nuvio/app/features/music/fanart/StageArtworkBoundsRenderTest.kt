@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.IRect
 import org.jetbrains.skia.Image as SkiaImage
@@ -22,7 +22,7 @@ class StageArtworkBoundsRenderTest {
     private val person = 0xFF282828.toInt()
 
     @Test
-    fun widerFramingDoesNotRepeatATopOrSideEdge() {
+    fun cameraAndMatchingKeepThePhotographAndItsMaskInFrame() {
         val photo = Bitmap().apply { allocN32Pixels(256, 144); erase(0xFF606060.toInt()); setImmutable() }
         val cut = Bitmap().apply {
             allocN32Pixels(256, 144); erase(0)
@@ -41,31 +41,29 @@ class StageArtworkBoundsRenderTest {
             }
             return out
         }
-        // Still and moving/focusing: the empty margins remain empty, and the artist remains visible inside.
-        for ((camera, look) in listOf(StageCamera.STILL to PlaceLook(), StageCamera(.02f, 12f, -8f) to PlaceLook(focusAmount = .8f, focusDepth = 0f))) {
-            val result = render(checkNotNull(place.people(subject, camera, 1080f, frame, look)))
-            assertEquals(background, result.getColor(240, 6), "top edge extruded into the empty margin")
-            assertEquals(background, result.getColor(6, 135), "side edge extruded into the empty margin")
-            assertNotEquals(background, result.getColor(240, 65), "in-bounds subject was lost")
-            assertNotEquals(background, result.getColor(90, 135), "in-bounds side was lost")
-        }
-        val widePhoto = render(place.picture(StageCamera.STILL, 1080f, frame, PlaceLook()))
-        assertEquals(0xFF000000.toInt(), widePhoto.getColor(240, 6), "under-filled photograph was stretched")
-        assertNotEquals(background, widePhoto.getColor(240, 135))
-        val coverPhoto = render(place.picture(StageCamera.STILL, 1080f, PictureFrame.NONE, PlaceLook()))
-        assertEquals(0xFF606060.toInt(), coverPhoto.getColor(240, 6), "full-cover shot lost its background")
-
-        // A scale of 1 does NOT guarantee coverage: a face-matched frame may shift on both axes.
         val shifted = PictureFrame(1f, 350f, -160f)
-        for ((camera, look) in listOf(StageCamera.STILL to PlaceLook(), StageCamera(.02f, 12f, -8f) to PlaceLook(focusAmount = .8f, focusDepth = 0f))) {
-            val result = render(place.picture(camera, 1080f, shifted, look))
-            assertEquals(0xFF000000.toInt(), result.getColor(6, 135), "cover shot stretched its left edge")
-            assertEquals(0xFF000000.toInt(), result.getColor(240, 264), "cover shot stretched its bottom edge")
-            assertNotEquals(0xFF000000.toInt(), result.getColor(240, 135), "cover shot lost its real pixels")
+        val cameras = listOf(
+            StageCamera.STILL to PlaceLook(),
+            StageCamera(.02f, 120f, -80f, 910f, -500f) to PlaceLook(focusAmount = .8f, focusDepth = 0f),
+            StageCamera(0f, -90f, 60f) to PlaceLook()
+        )
+        for (request in listOf(frame, shifted, PictureFrame.NONE)) for ((camera, look) in cameras) {
+            val result = render(place.picture(camera, 1080f, request, look))
+            for (x in listOf(0, 240, 479)) for (y in listOf(0, 135, 269)) {
+                val pixel = result.getColor(x, y)
+                assertEquals(255, pixel ushr 24)
+                for (shift in listOf(0, 8, 16)) assertTrue(
+                    ((pixel ushr shift) and 255) in 94..98, "lost photo at ($x,$y) for $request and $camera"
+                )
+            }
         }
-        // Depth outside the photo cannot hide lyrics. Seen is white where nothing occludes.
+        val result = render(checkNotNull(place.people(subject, StageCamera.STILL, 1080f, frame, PlaceLook())))
+        assertEquals(background, result.getColor(20, 20))
+        assertEquals(person, result.getColor(240, 6))
+        assertEquals(person, result.getColor(6, 135))
+        assertEquals(background, result.getColor(240, 135))
         val mask = render(place.mask(StageCamera.STILL, 1080f, shifted, .1f, PlaceMask.Seen))
-        assertEquals(0xFFFFFFFF.toInt(), mask.getColor(6, 135), "empty margin incorrectly occluded lyrics")
-        assertEquals(background, mask.getColor(240, 135), "in-bounds occlusion was lost")
+        assertEquals(background, mask.getColor(6, 135))
+        assertEquals(background, mask.getColor(240, 135))
     }
 }

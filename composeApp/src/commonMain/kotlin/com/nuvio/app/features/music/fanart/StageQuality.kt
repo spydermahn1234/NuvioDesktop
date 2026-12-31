@@ -46,17 +46,29 @@ internal object StageQuality {
         return Grade((100f - worst * 55f - actual * 45f).coerceIn(0f, 100f), worst <= .001f)
     }
 
-    /** Keep the Director's preferred match-cut when it is safe. Otherwise try a wider, biased shot.
-     * A dark edge is better than a head missing; the full unmasked artwork is still available underneath.
-     */
+    // Only pan through real surplus pixels. A matched face can never authorise empty margins.
+    fun cover(width: Int, height: Int, tall: Float, requested: PictureFrame): PictureFrame {
+        if (width <= 0 || height <= 0 || !tall.isFinite() || tall <= 0f ||
+            !requested.scale.isFinite() || !requested.x.isFinite() || !requested.y.isFinite()) return PictureFrame.NONE
+        val zoom = max(1f, requested.scale)
+        val s = max(WIDTH / width, tall / height) * zoom
+        val dx = max(0f, (width * s - WIDTH) / 2f)
+        val dy = max(0f, (height * s - tall) / 2f)
+        return PictureFrame(zoom, requested.x.coerceIn(-dx, dx), requested.y.coerceIn(-dy, dy))
+    }
+
+    /** Grade faces only after enforcing full coverage, including the preferred match-cut. */
     fun frame(facts: PictureFacts?, preferred: PictureFrame = PictureFrame.NONE, tall: Float = HEIGHT): PictureFrame {
-        if (framingGrade(facts, preferred, tall).clear) return preferred
+        if (facts == null || facts.width <= 0 || facts.height <= 0 || !tall.isFinite() || tall <= 0f) return PictureFrame.NONE
+        fun bounded(f: PictureFrame) = cover(facts.width, facts.height, tall, f)
+        val target = bounded(preferred)
+        if (framingGrade(facts, target, tall).clear) return target
         val heads = faces(facts, PictureFrame.NONE, tall)
-        val bounds = union(heads) ?: return preferred
+        val bounds = union(heads) ?: return target
         val safe = screen(tall, min(HEAD_ROOM, tall * .09f))
         val maxFit = min((safe.right - safe.left) / (bounds.right - bounds.left),
             (safe.bottom - safe.top) / (bounds.bottom - bounds.top))
-        val fit = min(preferred.scale, maxFit).coerceAtLeast(.10f)
+        val fit = min(target.scale, maxFit).coerceAtLeast(1f)
         fun centred(scale: Float): PictureFrame {
             val l = WIDTH / 2f + (bounds.left - WIDTH / 2f) * scale
             val r = WIDTH / 2f + (bounds.right - WIDTH / 2f) * scale
@@ -64,14 +76,14 @@ internal object StageQuality {
             val b = tall / 2f + (bounds.bottom - tall / 2f) * scale
             val dxMin = safe.left - l; val dxMax = safe.right - r
             val dyMin = safe.top - t; val dyMax = safe.bottom - b
-            val dx = if (dxMin <= dxMax) preferred.x.coerceIn(dxMin, dxMax) else (dxMin + dxMax) / 2f
-            val dy = if (dyMin <= dyMax) preferred.y.coerceIn(dyMin, dyMax) else (dyMin + dyMax) / 2f
-            return PictureFrame(scale, dx, dy)
+            val dx = if (dxMin <= dxMax) target.x.coerceIn(dxMin, dxMax) else (dxMin + dxMax) / 2f
+            val dy = if (dyMin <= dyMax) target.y.coerceIn(dyMin, dyMax) else (dyMin + dyMax) / 2f
+            return bounded(PictureFrame(scale, dx, dy))
         }
-        val candidates = listOf(preferred, PictureFrame.NONE, centred(preferred.scale), centred(min(1f, fit)), centred(fit * .997f))
+        val candidates = listOf(target, PictureFrame.NONE, centred(target.scale), centred(1f), centred(fit), centred(max(1f, fit * .997f)))
         return candidates.maxWith(compareBy<PictureFrame> { framingGrade(facts, it, tall).score }
             .thenBy { if (framingGrade(facts, it, tall).clear) 1 else 0 }
-            .thenBy { -abs(it.scale - preferred.scale) - (abs(it.x - preferred.x) + abs(it.y - preferred.y)) / WIDTH })
+            .thenBy { -abs(it.scale - target.scale) - (abs(it.x - target.x) + abs(it.y - target.y)) / WIDTH })
     }
 
     /** Source-edge faces are a warning for the shot list. A safely reframed group is not a bad photograph. */
