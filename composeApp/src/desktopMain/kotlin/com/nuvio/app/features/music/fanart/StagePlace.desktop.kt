@@ -198,7 +198,7 @@ internal class DesktopStagePlace(override val url: String, private val picture: 
     override fun people(cut: StageCutout, camera: StageCamera, tall: Float, frame: PictureFrame, look: PlaceLook): Brush? {
         val image = cut.image ?: return null
         val kept = people?.takeIf { it.first === cut } ?: (cut to SkiaImage.makeFromBitmap(image.asSkiaBitmap())).also { people = it }
-        return PlaceBrush(kept.second, depth, camera, tall, frame, look)
+        return PlaceBrush(kept.second, depth, camera, tall, frame, look, cutout = true)
     }
 
     override fun mask(camera: StageCamera, tall: Float, frame: PictureFrame, depth: Float, kind: PlaceMask): Brush = MaskBrush(picture.width, picture.height, this.depth, camera, tall, frame, depth, kind)
@@ -236,12 +236,15 @@ private fun RuntimeShaderBuilder.lay(width: Int, height: Int, near: SkiaImage, c
     return s
 }
 
-private data class PlaceBrush(val image: SkiaImage, val near: SkiaImage, val camera: StageCamera, val tall: Float, val frame: PictureFrame, val look: PlaceLook) : ShaderBrush() {
+private data class PlaceBrush(val image: SkiaImage, val near: SkiaImage, val camera: StageCamera, val tall: Float, val frame: PictureFrame, val look: PlaceLook, val cutout: Boolean = false) : ShaderBrush() {
     override fun createShader(size: Size): Shader {
         FirstDraws.saw("the picture with its depth")
         val b = RuntimeShaderBuilder(placeEffect)
         val s = b.lay(image.width, image.height, near, camera, tall, frame)
-        b.child("picture", image.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null))
+        // A widened shot has real empty space beyond the photo. Repeating its last pixel grows
+        // hats, hair and shoulders into that space. Only an opaque cover shot may clamp to hide overscan.
+        val tile = if (cutout || frame.scale < 1f) FilterTileMode.DECAL else FilterTileMode.CLAMP
+        b.child("picture", image.makeShader(tile, tile, SamplingMode.LINEAR, null))
         b.uniform("toPicture", 1f / s, 1f / s)
         b.uniform("bright", look.bright)
         b.uniform("gray", look.gray)
