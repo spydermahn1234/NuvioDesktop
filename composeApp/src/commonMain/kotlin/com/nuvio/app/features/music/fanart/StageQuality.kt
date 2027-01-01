@@ -12,11 +12,19 @@ internal object StageQuality {
     const val HEIGHT = 1080f
     private const val HEAD_ROOM = 72f
     private const val EDGE = 32f
-    private const val POP_GAP = 18f
+    private const val POP_GAP = 28f
 
     data class Grade(val score: Float, val clear: Boolean)
     data class Occupancy(val faces: List<Box> = emptyList(), val lyrics: List<Box> = emptyList())
-    data class Placement(val x: Float, val y: Float, val width: Int, val rows: Int, val grade: Grade)
+    enum class Anchor(val horizontal: Float, val vertical: Float) {
+        TopLeft(-1f, -1f), Top(0f, -1f), TopRight(1f, -1f),
+        Left(-1f, 0f), Right(1f, 0f),
+        BottomLeft(-1f, 1f), Bottom(0f, 1f), BottomRight(1f, 1f),
+    }
+    data class Placement(
+        val x: Float, val y: Float, val width: Int, val rows: Int, val height: Float,
+        val anchor: Anchor, val screenHeight: Float, val chrome: Boolean, val grade: Grade,
+    )
 
     private fun Box.finite() = listOf(left, top, right, bottom).all { it.isFinite() } && area > 0f
     private fun expand(b: Box, by: Float) = Box(b.left - by, b.top - by, b.right + by, b.bottom + by)
@@ -125,8 +133,9 @@ internal object StageQuality {
     /** Avoid jumping on a metadata refresh: move again only when the new choice materially improves the shot. */
     fun revise(previous: Placement?, occupancy: Occupancy, preferred: Int, tall: Float, chrome: Boolean): Placement {
         val fresh = placement(occupancy, preferred, tall, chrome)
-        if (previous == null) return fresh
-        val box = Box(previous.x, previous.y, previous.x + previous.width, previous.y + heightOf(previous.rows))
+        // Chrome appearing/disappearing changes the perimeter itself, not just the occupancy.
+        if (previous == null || previous.chrome != chrome || previous.screenHeight != fresh.screenHeight) return fresh
+        val box = Box(previous.x, previous.y, previous.x + previous.width, previous.y + previous.height)
         val grade = popupGrade(box, withChrome(occupancy, tall, chrome), tall)
         return if (grade.clear || (!fresh.grade.clear && fresh.grade.score <= grade.score + 8f))
             previous.copy(grade = grade) else fresh
@@ -137,27 +146,34 @@ internal object StageQuality {
      */
     fun placement(occupancy: Occupancy, preferred: Int, tall: Float = HEIGHT, chrome: Boolean = false): Placement {
         val h = tall.coerceAtLeast(320f)
-        val gutter = if (chrome) 138f else EDGE
+        val gutter = if (chrome) 148f else EDGE
         val occupied = withChrome(occupancy, h, chrome)
         val candidates = ArrayList<Pair<Placement, Float>>()
-        for ((width, rows, estimate) in listOf(Triple(800, 3, 220f), Triple(620, 4, 260f), Triple(480, 6, 300f))) {
-            val actualH = estimate.coerceAtMost(h - 2 * EDGE)
+        for ((width, rows) in listOf(800 to 3, 620 to 4, 480 to 6)) {
+            val actualH = heightOf(rows).coerceAtMost(h - 2 * EDGE)
             val top = min(gutter, (h - actualH) / 2)
             val bottom = (h - actualH - top).coerceAtLeast(top)
             val ys = listOf(top, bottom, (top + bottom) / 2f, top + (bottom - top) * .25f, top + (bottom - top) * .75f).distinct()
-            val xs = listOf(56f, WIDTH - width - 56f, (WIDTH - width) / 2f)
-            for (x in xs) for (y in ys) {
-                val box = Box(x, y, x + width, y + actualH)
-                val grade = popupGrade(box, occupied, h)
-                val left = x < WIDTH / 2f - width / 2f
-                val right = x > WIDTH / 2f - width / 2f
-                val low = y > (top + bottom) / 2f
-                val corner = if (left) { if (low) 0 else 3 } else { if (low) 2 else 1 }
-                // When both are free, keep familiar corners and the full-size bubble.
+            val left = 56f
+            val right = WIDTH - width - left
+            val centre = (WIDTH - width) / 2f
+            fun offer(x: Float, y: Float, anchor: Anchor, corner: Int? = null) {
+                val grade = popupGrade(Box(x, y, x + width, y + actualH), occupied, h)
+                // A clear corner is preferable to a clear side; free space still wins over taste.
                 val taste = (if (width == 800) 5f else if (width == 620) 2f else 0f) +
-                    (if ((left || right) && (y == top || y == bottom)) 2f else 0f) +
-                    (if (corner == preferred && (left || right) && (y == top || y == bottom)) 1f else 0f)
-                candidates += Placement(x, y, width, rows, grade) to taste
+                    (if (corner != null) 8f else 0f) + (if (corner == preferred) 1f else 0f)
+                candidates += Placement(x, y, width, rows, actualH, anchor, h, chrome, grade) to taste
+            }
+            offer(left, top, Anchor.TopLeft, 3)
+            offer(right, top, Anchor.TopRight, 1)
+            offer(left, bottom, Anchor.BottomLeft, 0)
+            offer(right, bottom, Anchor.BottomRight, 2)
+            offer(centre, top, Anchor.Top)
+            offer(centre, bottom, Anchor.Bottom)
+            // A blocked corner may use a side, but never an interior position.
+            for (y in ys.filter { it > top && it < bottom }) {
+                offer(left, y, Anchor.Left)
+                offer(right, y, Anchor.Right)
             }
         }
         return candidates.maxWith(compareBy<Pair<Placement, Float>> { if (it.first.grade.clear) 1 else 0 }

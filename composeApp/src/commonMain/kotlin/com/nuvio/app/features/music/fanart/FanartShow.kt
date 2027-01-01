@@ -575,8 +575,7 @@ internal fun FanartShow(
                 InsideRules.of(face, who.faces, high, { p.depth(share(it)) }, { b, than -> p.nearer(share(b), than) })
             }
             val held = when {
-                planned == FanartDirector.Act.Mouth && !near && face != null && cut.image != null -> FanartDirector.Act.Orbit
-                planned == FanartDirector.Act.Mouth && !near || planned == FanartDirector.Act.Orbit && (face == null || cut.image == null) || planned == FanartDirector.Act.Fill && cut?.image == null -> FanartDirector.Act.Poster
+                FanartDirector.portraitFallback(planned, near) != planned || planned == FanartDirector.Act.Fill && cut?.image == null -> FanartDirector.Act.Poster
                 planned == FanartDirector.Act.Inside && inside == null -> FanartDirector.Act.Poster
                 planned == FanartDirector.Act.Count && s.words.none { NumberRules.of(it.text) != null } || planned == FanartDirector.Act.Mirror && s.words.size < 2 -> FanartDirector.Act.Poster
                 else -> planned
@@ -1103,7 +1102,7 @@ internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean
                     FanartDirector.Act.Old -> gateAt(now).let { off -> withTransform({ translate(off.x, off.y) }) { line(here, sung = false) }; if (front) oldFilm(now, alpha, onPink, tall) }
                     FanartDirector.Act.Mirror -> if (front) mirrored(s, now, alpha) { w, strength -> word(w, now, strength, here, onPink, front, kick, map, reduced, 0f, parts) }
                     FanartDirector.Act.Count -> counted(s, now, alpha, front, here, sungInk, kick, tall)
-                    FanartDirector.Act.Orbit -> orbiting(s, now, alpha, front, here, sungInk, kick, tall)
+                    FanartDirector.Act.Orbit -> line(here, sung = false) // Legacy safety net.
                     FanartDirector.Act.Mouth -> if (front) spokenLine(s, now, alpha, here, sungInk, parts?.takeIf { it.has(now) }?.level(Part.Voice, now) ?: 0.5f)
                     // The shape is made of them; it is drawn over whoever stands there.
                     FanartDirector.Act.Fill -> Unit

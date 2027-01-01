@@ -102,9 +102,11 @@ class FanartActsThreeRenderTest {
         fun first(a: FanartDirector.Act) = scenes[acts.indexOf(a).also { assertTrue(it >= 0, "$a is nowhere") }].words.first().fromMs
         val choruses = SongShape(listOf(SongSection(0, 20_000, SectionKind.Chorus), SongSection(20_000, 40_000, SectionKind.Verse), SongSection(40_000, 120_000, SectionKind.Chorus)))
         val end = FanartDirector.plan(scenes, choruses, extras = StageExtras(person = true, choruses = Growth.of(choruses))) { _, _ -> 0 }.acts
+        assertTrue(FanartDirector.Act.Orbit !in acts && FanartDirector.Act.Orbit !in end)
         val fill = scenes[end.indexOf(FanartDirector.Act.Fill)].words.first().fromMs
+        val poster = scenes[acts.indices.first { acts[it] == FanartDirector.Act.Poster && scenes[it].kind == FanartShowRules.Kind.Line }].words.first().fromMs
         sheet("person", listOf(
-            Shot("orbit", verse, first(FanartDirector.Act.Orbit) + 600), Shot("orbit", verse, first(FanartDirector.Act.Orbit) + 2_000), Shot("orbit", verse, first(FanartDirector.Act.Orbit) + 3_200),
+            Shot("poster", verse, poster + 600), Shot("poster", verse, poster + 2_000), Shot("poster", verse, poster + 3_200),
             Shot("mouth", verse, first(FanartDirector.Act.Mouth) + 120), Shot("mouth", verse, first(FanartDirector.Act.Mouth) + 1_000), Shot("mouth", verse, first(FanartDirector.Act.Mouth) + 3_000),
             Shot("fill", verse, fill + 900, choruses), Shot("fill", verse, fill + 3_300, choruses), Shot("grows", verse, 5_500, choruses),
         ))

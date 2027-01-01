@@ -310,6 +310,8 @@ internal fun pruneArtistLine(line: ByteArray, length: Int): PrunedArtist? {
     var rating: JsonElement? = null
     val aliases = ArrayList<String>()
     val urls = ArrayList<Pair<String, String>>()
+    val artistRelations = ArrayList<Triple<String, String, String>>()
+    var hasRelations = false
     r.fields { key ->
         when (key) {
             "id" -> id = r.stringOrNull()
@@ -326,14 +328,23 @@ internal fun pruneArtistLine(line: ByteArray, length: Int): PrunedArtist? {
             "aliases" -> if (r.peek() == '['.code) r.elements {
                 if (r.peek() == '{'.code) r.fields { k -> if (k == "name") r.stringOrNull()?.let(aliases::add) else r.skip() } else r.skip()
             } else r.skip()
-            "relations" -> if (r.peek() == '['.code) r.elements {
+            "relations" -> if (r.peek() == '['.code) { hasRelations = true; r.elements {
                 var targetType: String? = null
                 var relType: String? = null
                 var resource: String? = null
+                var targetId: String? = null
+                var targetName: String? = null
                 if (r.peek() == '{'.code) r.fields { k ->
                     when (k) {
                         "target-type" -> targetType = r.stringOrNull()
                         "type" -> relType = r.stringOrNull()
+                        "artist" -> if (r.peek() == '{'.code) r.fields { a ->
+                            when (a) {
+                                "id" -> targetId = r.stringOrNull()
+                                "name" -> targetName = r.stringOrNull()
+                                else -> r.skip()
+                            }
+                        } else r.skip()
                         "url" -> if (r.peek() == '{'.code) r.fields { u -> if (u == "resource") resource = r.stringOrNull() else r.skip() } else r.skip()
                         else -> r.skip()
                     }
@@ -345,7 +356,12 @@ internal fun pruneArtistLine(line: ByteArray, length: Int): PrunedArtist? {
                 ) {
                     urls += t to url
                 }
-            } else r.skip()
+                val otherId = discoverMbId(targetId)
+                val otherName = targetName?.takeIf { it.isNotBlank() }
+                if (targetType == "artist" && t != null && discoverRelationLabel(t) != null && otherId != null && otherName != null) {
+                    artistRelations += Triple(t, otherId, otherName)
+                }
+            } } else r.skip()
             else -> r.skip()
         }
     }
@@ -368,9 +384,13 @@ internal fun pruneArtistLine(line: ByteArray, length: Int): PrunedArtist? {
         if (genreVotes.isNotEmpty()) put("genres", voteArray(genreVotes))
         if (tagVotes.isNotEmpty()) put("tags", voteArray(tagVotes))
         (rating as? JsonObject)?.get("value")?.takeIf { it !is JsonNull }?.let { v -> put("rating", buildJsonObject { put("value", v) }) }
-        if (urls.isNotEmpty()) {
+        if (hasRelations) put("discover-relations", true)
+        if (hasRelations || urls.isNotEmpty() || artistRelations.isNotEmpty()) {
             put("relations", buildJsonArray {
                 urls.forEach { (t, u) -> add(buildJsonObject { put("type", t); put("url", buildJsonObject { put("resource", u) }) }) }
+                artistRelations.distinct().forEach { (t, id, name) ->
+                    add(buildJsonObject { put("type", t); put("artist", buildJsonObject { put("id", id); put("name", name) }) })
+                }
             })
         }
         put("w", weight)

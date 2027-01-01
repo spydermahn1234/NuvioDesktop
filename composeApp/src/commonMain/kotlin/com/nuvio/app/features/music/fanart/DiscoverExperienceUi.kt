@@ -36,7 +36,7 @@ internal fun DiscoverExperienceScreen(
     auditionAt: Int,
     connections: List<DiscoverConnection>,
     connectionAt: Int,
-    connectionsLoading: Boolean,
+    connectionStatus: DiscoverConnectionStatus,
     crate: MusicAlbumSummary?,
     crateAt: Int,
     crateCount: Int,
@@ -100,7 +100,13 @@ internal fun DiscoverExperienceScreen(
                 FanartText("Follow the credits.", 58, FontWeight.Light, ink, Modifier.offset(80.dp, 342.dp), shadow = true)
                 FanartText(find.why, 30, FontWeight.Light, accent, Modifier.offset(80.dp, 423.dp).width(1760.dp), shadow = true, maxLines = 2)
                 if (connections.isEmpty()) {
-                    FanartText(if (connectionsLoading) "Checking MusicBrainz relationships and credits…" else "No verified connections loaded. Try the next artist or go back.",
+                    FanartText(when (connectionStatus) {
+                        DiscoverConnectionStatus.Loading -> "Checking MusicBrainz relationships and credits…"
+                        DiscoverConnectionStatus.Unavailable -> "MusicBrainz could not complete this lookup. Revisit to retry."
+                        DiscoverConnectionStatus.IdentityUnverified -> "Artist identity could not be verified. Try the next artist."
+                        DiscoverConnectionStatus.Filtered -> "No new connections outside this trail."
+                        else -> "MusicBrainz listed no supported relationships or credits."
+                    },
                         46, FontWeight.SemiBold, ink, Modifier.offset(80.dp, 622.dp).width(1760.dp), shadow = true, maxLines = 2)
                 } else {
                     val chosen = connections[connectionAt.coerceIn(connections.indices)]

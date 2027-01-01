@@ -22,6 +22,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -108,17 +109,15 @@ internal fun FanartPops(
             }
         }
         val left = smart?.let { it.x + it.width / 2f <= 960f } ?: (shown.corner == 0 || shown.corner == 3)
-        val low = smart?.let { it.y >= height.value / 2f } ?: (shown.corner == 0 || shown.corner == 2)
+        val low = smart?.let { it.y + it.height / 2f >= height.value / 2f } ?: (shown.corner == 0 || shown.corner == 2)
         val moves by rememberUpdatedState(playing && !reduced)
         Box(Modifier.size(1920.dp, height)) {
             // Only the original fixed-corner fallback uses the unmeasured incoming beads.
             if (smart == null && !reduced) for (i in 0..1) Bead(shown, position, i, left, low) { moves }
-            val location = if (smart == null) Modifier
-                .align(if (low) { if (left) Alignment.BottomStart else Alignment.BottomEnd } else if (left) Alignment.TopStart else Alignment.TopEnd)
-            else Modifier.align(Alignment.TopStart).offset(smart.x.dp, smart.y.dp)
-            Bubble(
-                shown.pop.kind, shown.pop.text,
-                location.graphicsLayer {
+            val bubble: @Composable (Modifier) -> Unit = { location ->
+                Bubble(
+                    shown.pop.kind, shown.pop.text,
+                    location.graphicsLayer {
                         val now = position.value
                         val rawSize = if (moves) PopRules.size(now - shown.fromMs - 90L) else 1f
                         // A quality-approved footprint must not overshoot into a face as the bubble enters.
@@ -132,8 +131,19 @@ internal fun FanartPops(
                         rotationZ = if (left == low) -1.2f else 1.2f
                     }
                     .padding(horizontal = if (smart == null) 56.dp else 0.dp, vertical = if (smart == null) 22.dp else 0.dp),
-                width = smart?.width ?: WIDE, rows = smart?.rows ?: 3,
-            )
+                    width = smart?.width ?: WIDE, rows = smart?.rows ?: 3,
+                )
+            }
+            if (smart == null) {
+                bubble(Modifier.align(if (low) { if (left) Alignment.BottomStart else Alignment.BottomEnd } else if (left) Alignment.TopStart else Alignment.TopEnd))
+            } else {
+                // The Director reserves a conservative rectangle, but the text is shrink-wrapped.
+                // Align the measured bubble to its outside edge instead of its estimated top-left.
+                Box(
+                    Modifier.align(Alignment.TopStart).offset(smart.x.dp, smart.y.dp).size(smart.width.dp, smart.height.dp),
+                    contentAlignment = BiasAlignment(smart.anchor.horizontal, smart.anchor.vertical),
+                ) { bubble(Modifier) }
+            }
         }
     }
 }

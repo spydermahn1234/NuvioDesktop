@@ -13,7 +13,7 @@ internal object StageChoreography {
     }
 
     private val lockedActs = setOf(Act.Count, Act.Fill, Act.Duel, Act.Rhyme, Act.Window,
-        Act.Loved, Act.Stop, Act.Inside, Act.Orbit, Act.Mouth, Act.Rapid)
+        Act.Loved, Act.Stop, Act.Inside, Act.Mouth, Act.Rapid)
 
     fun phrases(scenes: List<Scene>, acts: List<Act>): List<Span> = buildList {
         var i = 0

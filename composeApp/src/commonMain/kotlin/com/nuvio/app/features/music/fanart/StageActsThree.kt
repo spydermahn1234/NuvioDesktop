@@ -374,6 +374,7 @@ internal class StageExtras(
 
     /** Whether the picture that is there at [ms] can do [act]; just after a change nobody stands there yet. */
     fun allows(act: Act, ms: Long): Boolean {
+        if (act == Act.Orbit) return false
         if (act !in FanartDirector.PERSON) return true
         if (!person) return false
         val shot = shots?.at(ms) ?: return true
@@ -383,7 +384,7 @@ internal class StageExtras(
 
     companion object {
         /** What the lines of the last chorus do, one after another. */
-        val FINALE = listOf(Act.Grow, Act.Orbit, Act.Jump, Act.Fill, Act.Echo, Act.Mouth, Act.Wave, Act.Weight, Act.Swing)
+        val FINALE = listOf(Act.Grow, Act.Jump, Act.Fill, Act.Echo, Act.Mouth, Act.Wave, Act.Weight, Act.Swing)
         const val PERSON_EVERY = 9
         const val FORCE_EVERY = 7
     }

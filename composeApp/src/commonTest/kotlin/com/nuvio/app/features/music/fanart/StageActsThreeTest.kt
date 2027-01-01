@@ -101,7 +101,12 @@ class StageActsThreeTest {
         val acts = FanartDirector.plan(scenes, song, extras = StageExtras(person = true, choruses = choruses)) { _, _ -> 0 }.acts
         val end = scenes.indices.filter { scenes[it].words[0].fromMs >= 110_000 }
         assertTrue(end.size >= 4 && end.map { acts[it] }.toSet().size == end.size, "${end.map { acts[it] }}")
-        assertTrue(Act.Orbit in acts && Act.Fill in acts)
+        assertTrue(Act.Grow in acts && Act.Jump in acts && Act.Fill in acts, "$acts")
+        assertTrue(Act.Orbit !in acts)
+        assertTrue(Act.Orbit !in StageExtras.FINALE)
+        assertTrue(Act.Orbit !in FanartDirector.PERSON)
+        assertTrue(!StageExtras(person = true).allows(Act.Orbit, 0L))
+        assertTrue(FanartDirector.plan(scenes, song, wishes = mapOf(0 to Act.Orbit)) { _, _ -> 0 }.acts.none { it == Act.Orbit })
         assertTrue(FanartDirector.plan(scenes, song, extras = StageExtras(person = false, choruses = choruses)) { _, _ -> 0 }.acts.none { it in FanartDirector.PERSON })
     }
 

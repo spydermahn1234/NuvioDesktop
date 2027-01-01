@@ -34,8 +34,10 @@ internal object FanartDirector {
         Wave, Blow, Break, Grow, Echo, Swing, Jump, Blink, Run,
         /** fork:third-act - what the words say: rain runs down them, ice, the light goes out, an old film, everything stands still, two halves, a countdown. */
         Wet, Freeze, Night, Old, Stop, Mirror, Count,
-        /** fork:third-act - with whoever is in the picture: round them, out of their mouth, and their own shape. */
-        Orbit, Mouth, Fill,
+        /** Retired neck-ring: retain its slot for saved Stage taste and legacy directions. */
+        Orbit,
+        /** With whoever is in the picture: out of their mouth, and their own shape. */
+        Mouth, Fill,
         /** fork:third-act - rap: four lines with their rhymes, and one syllable at a time. */
         Rhyme, Rapid,
         /** fork:third-act - as large and as heavy as each word is loud. */
@@ -55,7 +57,7 @@ internal object FanartDirector {
 
     /** [portrait]: the scene after the last line, when it is long enough for all the words to write the picture. */
     class Show(val acts: List<Act>, val cuts: List<Cut>, val portrait: Int?) {
-        fun describe(): String = Act.entries.filter { it != Act.Poster && it != Act.Fly && it != Act.Night }.map { a -> "${a.name.lowercase()} ${acts.count { it == a }}" }.plus("drops ${cuts.size}").joinToString(", ") + if (portrait != null) ", portrait" else ""
+        fun describe(): String = Act.entries.filter { it != Act.Poster && it != Act.Fly && it != Act.Night && it != Act.Orbit }.map { a -> "${a.name.lowercase()} ${acts.count { it == a }}" }.plus("drops ${cuts.size}").joinToString(", ") + if (portrait != null) ", portrait" else ""
     }
 
     private const val WINDOW_LEAST_MS = 1_400L
@@ -119,7 +121,7 @@ internal object FanartDirector {
         var wished = -WISH_EVERY
         val same = HashMap<Act, Int>()
         lines.forEachIndexed { n, i ->
-            val wish = wishes[n]?.takeUnless { it == Act.Fly || it == Act.Night } ?: return@forEachIndexed
+            val wish = wishes[n]?.takeUnless { it == Act.Fly || it == Act.Night || it == Act.Orbit } ?: return@forEachIndexed
             val liked = (extras?.taste?.score(wish) ?: 0).coerceAtLeast(0)
             if (i - (same[wish] ?: -SAME_WISH_EVERY) < SAME_WISH_EVERY - 2 * liked) return@forEachIndexed
             if (acts[i] != Act.Poster || i - wished < if (liked > 0) 1 else WISH_EVERY) return@forEachIndexed
@@ -254,8 +256,12 @@ internal object FanartDirector {
     private val QUIET_ACTS = setOf(Act.Whisper, Act.Rhyme, Act.Duel, Act.Rapid)
 
     /** These need somebody who can be cut out of the picture. */
-    val PERSON = setOf(Act.Orbit, Act.Mouth, Act.Fill, Act.Inside)
-    private val TURNS = listOf(Act.Orbit, Act.Mouth, Act.Inside)
+    val PERSON = setOf(Act.Mouth, Act.Fill, Act.Inside)
+    private val TURNS = listOf(Act.Mouth, Act.Inside)
+
+    /** Retired acts and a distant mouth must never reach the old ring renderer. */
+    fun portraitFallback(act: Act, near: Boolean): Act =
+        if (act == Act.Orbit || (act == Act.Mouth && !near)) Act.Poster else act
 
     // ---- The drop. ----
 

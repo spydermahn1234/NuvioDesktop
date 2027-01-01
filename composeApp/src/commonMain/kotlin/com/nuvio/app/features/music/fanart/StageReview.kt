@@ -9,7 +9,7 @@ import kotlin.math.abs
 /** Rehearse optional directions in song time. Never move words or drop cues. */
 internal object StageReview {
     private val busy = setOf(Act.Shake, Act.Spiral, Act.Blow, Act.Break, Act.Swing, Act.Jump, Act.Blink, Act.Run, Act.Turn)
-    private val portrait = setOf(Act.Orbit, Act.Mouth, Act.Inside)
+    private val portrait = setOf(Act.Mouth, Act.Inside)
     data class Decision(val proposed: Act, val act: Act, val confidence: String, val reason: String)
     data class Report(val show: Show, val decisions: List<Decision>) {
         val changes = decisions.count { it.proposed != it.act }
@@ -45,11 +45,12 @@ internal object StageReview {
             }
             val dense = fast(s)
             val confidence = when {
-                !clear || (!timed && (dense || a in busy)) -> "low"
+                a == Act.Orbit || !clear || (!timed && (dense || a in busy)) -> "low"
                 timed && !dense -> "high"
                 else -> "medium"
             }
             val reject = when {
+                a == Act.Orbit -> "retired neck-ring"
                 reduced && a != Act.Poster -> "reduced motion"
                 !clear -> if (facts == null) "portrait unverified" else "unsafe portrait"
                 a !in busy -> null
@@ -69,7 +70,7 @@ internal object StageReview {
                 a == Act.Poster -> "clear reading space"
                 else -> "song direction"
             }
-            val choice = if (old != null && (i < from || a != proposed.acts[i])) old
+            val choice = if (old != null && a != Act.Orbit && old.act != Act.Orbit && (i < from || a != proposed.acts[i])) old
                 else Decision(a, if (reject == null) a else Act.Poster, confidence, why)
             if (choice.act in busy) lastMotion = s.outMs
             choice

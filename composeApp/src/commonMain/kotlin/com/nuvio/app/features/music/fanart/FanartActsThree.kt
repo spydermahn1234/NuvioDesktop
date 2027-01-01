@@ -226,47 +226,6 @@ internal fun DrawScope.counted(s: ShowScene, now: Long, alpha: Float, front: Boo
 
 // ---- With whoever is in the picture. ----
 
-/** The line on a ring round their neck: the word that is sung is in front, the others go round behind them. */
-internal fun DrawScope.orbiting(s: ShowScene, now: Long, alpha: Float, front: Boolean, ink: Color, sungInk: Color, kick: Float, tall: Float) {
-    val f = s.more.face ?: return
-    val gap = SET * FanartShowRules.GAP * 1.5f
-    val starts = ArrayList<Float>()
-    var all = 0f
-    for (w in s.words) { starts += all; all += w.layout.size.width + gap }
-    val rx = ((f.right - f.left) * 1.9f).coerceIn(430f, 820f)
-    val ry = rx * 0.2f
-    val round = 2f * Math.PI.toFloat() * rx
-    // As large as it can be: a short line leaves a part of the ring free, a long one is smaller.
-    val k = minOf(round * 0.97f / all, 185f / SET)
-    val middle = Offset((f.left + f.right) / 2f, minOf(f.bottom + (f.bottom - f.top) * 0.1f + ry * 0.2f, tall - 330f))
-    val come = FanartDirector.smooth((now - s.scene.inMs) / 500f)
-    val sungTo = RingRules.sungAt(s.words.map { it.word }, starts, s.words.map { it.layout.size.width.toFloat() }, now) + (1f - come) * all * 0.25f
-    s.words.forEachIndexed { n, w ->
-        val done = now >= w.word.fromMs
-        for (i in w.word.text.indices) {
-            val box = w.layout.getBoundingBox(i)
-            val mid = (box.left + box.right) / 2f
-            val turns = (starts[n] + mid - sungTo) * k / round
-            // One that would come round twice is left out.
-            if (abs(turns) > 0.5f) continue
-            val at = RingRules.at(turns, rx, ry)
-            if ((at.wide >= 0f) != front || abs(at.wide) < 0.04f) continue
-            val size = k * (0.62f + 0.38f * at.near) * (1f + 0.05f * kick * at.near)
-            withTransform({
-                translate(middle.x + at.x, middle.y + at.y)
-                rotate(-9f * at.x / rx * at.wide, Offset.Zero)
-                scale(size * abs(at.wide).coerceAtLeast(0.12f), size, Offset.Zero)
-                translate(-mid, CAP_HIGH / 2f)
-            }) {
-                if (front) letter(w, i, FanartInk.Dark, alpha * 0.55f * at.near, SET * 0.02f)
-                letter(w, i, if (done) sungInk else ink, alpha * (0.35f + 0.65f * at.near))
-            }
-        }
-    }
-}
-
-private fun DrawScope.letter(w: ShowWord, i: Int, ink: Color, alpha: Float, off: Float) = withTransform({ translate(off, off) }) { letter(w, i, ink, alpha) }
-
 /** Each word comes out of their mouth, small, and grows to its place on the page. */
 internal fun DrawScope.spokenLine(s: ShowScene, now: Long, alpha: Float, ink: Color, sungInk: Color, loud: Float) {
     val mouth = s.more.mouth ?: return

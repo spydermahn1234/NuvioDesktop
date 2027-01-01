@@ -222,7 +222,7 @@ internal class StageTaste(private val scores: Map<String, Int> = emptyMap()) {
     fun score(key: String): Int = (scores[key] ?: 0).coerceIn(-MOST, MOST)
     fun score(act: Act): Int = score(act.name)
     /** Whether [act] is done where it was planned: always the same for the same line. */
-    fun takes(act: Act, line: Int): Boolean = score(act).let { it >= 0 || FanartDirector.chance(line * 31 + act.ordinal * 7) < KEPT[-it] }
+    fun takes(act: Act, line: Int): Boolean = act != Act.Orbit && score(act).let { it >= 0 || FanartDirector.chance(line * 31 + act.ordinal * 7) < KEPT[-it] }
     /** How strong something is that is there the whole time. */
     fun share(key: String): Float = when (score(key)) { -3 -> 0f; -2 -> 0.35f; -1 -> 0.65f; 0 -> 1f; else -> 1f + 0.12f * score(key) }
 
@@ -242,7 +242,7 @@ internal class StageTaste(private val scores: Map<String, Int> = emptyMap()) {
         const val PORTRAIT = "Portrait"
         private val LABELS = mapOf(
             LETTER_MATCH to "letter match cuts", CONTACT_SHEET to "contact sheet sequences", RACK_FOCUS to "rack focus", MOMENT to "the one big moment", SOLO to "instrumental camera motion", IDEA to "the idea of the song in each chorus",
-            Act.Weight.name to "words that fall on the drum", Act.Window.name to "the picture through a word", Act.Orbit.name to "words round the singer",
+            Act.Weight.name to "words that fall on the drum", Act.Window.name to "the picture through a word", Act.Orbit.name to "retired neck-ring",
             Act.Mouth.name to "words out of the mouth", Act.Fill.name to "the singer made of words", Act.Rhyme.name to "rhymes in colour", Act.Rapid.name to "one syllable at a time",
             Act.Force.name to "words as loud as the voice", Act.Band.name to "the band", Act.Duel.name to "two voices", Act.Loved.name to "the line you love", Act.Inside.name to "words inside the photo",
         )

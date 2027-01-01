@@ -250,8 +250,19 @@ internal object MusicBrainzClient {
             ?: paced("$BASE/artist/$mbid?inc=url-rels+tags+genres+ratings&fmt=json")?.let(::parseMbArtist)
 
     /** Discover follows supported public artist relationships via the same paced MusicBrainz client. */
-    suspend fun discoverConnections(mbid: String): List<DiscoverConnection>? =
-        discoverMbId(mbid)?.let { id -> paced("$BASE/artist/$id?inc=artist-rels&fmt=json")?.let { parseDiscoverConnections(it, id) } }
+    suspend fun discoverConnections(mbid: String): List<DiscoverConnection>? {
+        val id = discoverMbId(mbid) ?: return null
+        // A new offline index preserves artist relationships; a legacy index has URLs only.
+        offline { it.artist(id) }?.let { parseOfflineDiscoverConnections(it, id) }?.takeIf { it.isNotEmpty() }?.let { return it }
+        return paced("$BASE/artist/$id?inc=artist-rels&fmt=json")?.let { parseDiscoverConnections(it, id) }
+    }
+
+    /** Unlike the general search, a failed or malformed response is not an empty artist list. */
+    suspend fun searchDiscoverArtist(name: String): List<MbArtistHit>? {
+        offline { it.searchArtist(name, ARTIST_NAME_SEARCH_LIMIT) }?.let { return parseMbDiscoverSearch(it) }
+        val query = mbArtistSearchQuery(name).encodeURLParameter()
+        return paced("$BASE/artist?query=$query&limit=$ARTIST_NAME_SEARCH_LIMIT&fmt=json")?.let(::parseMbDiscoverSearch)
+    }
 
     /** fork:promo-pictures - the artist's other names and their page on Apple Music; null when MusicBrainz did not answer. */
     suspend fun identity(mbid: String): com.nuvio.app.features.music.fanart.ArtistIdentity? =

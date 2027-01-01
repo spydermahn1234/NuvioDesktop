@@ -102,4 +102,33 @@ class StageQualityTest {
         assertTrue(p.grade.clear)
         assertTrue(p.y>=120f)
     }
+
+    @Test fun chromeReleaseReanchorsToThePerimeter() {
+        for (height in listOf(720f,1080f,1440f)) for (corner in 0..3) {
+            val empty = StageQuality.Occupancy()
+            val initial = StageQuality.placement(empty, corner, height, true)
+            val released = StageQuality.revise(initial, empty, corner, height, false)
+            assertEquals(initial.anchor, released.anchor)
+            assertTrue(if (released.anchor.vertical < 0f) released.y < initial.y else released.y > initial.y)
+            assertEquals(32f, if (released.anchor.vertical < 0f) released.y else height-released.y-released.height)
+        }
+    }
+
+    @Test fun blockedCornersUseOnlyAPerimeterSlot() {
+        val corners = listOf(Box(0f,0f,900f,300f),Box(1020f,0f,1920f,300f),
+            Box(0f,780f,900f,1080f),Box(1020f,780f,1920f,1080f))
+        val p = StageQuality.placement(StageQuality.Occupancy(faces = corners), 2)
+        assertTrue(p.grade.clear)
+        assertTrue(p.anchor == StageQuality.Anchor.Left || p.anchor == StageQuality.Anchor.Right)
+        assertTrue(p.x == 56f || p.x+p.width == 1920f-56f)
+        assertTrue(p.y>32f && p.y+p.height<1048f)
+    }
+
+    @Test fun noInteriorFallbackWhenEveryEdgeIsOccupied() {
+        val edges = listOf(Box(0f,0f,1920f,340f),Box(0f,740f,1920f,1080f),
+            Box(0f,340f,850f,740f),Box(1070f,340f,1920f,740f))
+        val p = StageQuality.placement(StageQuality.Occupancy(lyrics = edges), 0)
+        assertFalse(p.grade.clear)
+        assertTrue(p.x == 56f || p.x+p.width == 1920f-56f || p.y == 32f || p.y+p.height == 1048f)
+    }
 }

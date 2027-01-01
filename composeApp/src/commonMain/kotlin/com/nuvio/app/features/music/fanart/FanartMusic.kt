@@ -114,7 +114,6 @@ import com.nuvio.app.features.music.defaultMusicCatalog
 import com.nuvio.app.features.music.loadPlaylistQueue
 import com.nuvio.app.features.music.home.HomeRunner
 import com.nuvio.app.features.music.home.PlayHow
-import com.nuvio.app.features.music.library.DiscoverConnection
 import com.nuvio.app.features.music.library.DiscoverSavedRecord
 import com.nuvio.app.features.music.library.GenreQuery
 import com.nuvio.app.features.music.library.LibraryArtist
@@ -374,17 +373,22 @@ internal fun FanartMusic(
     val crate = crateList.getOrNull(crateAt)
     val crateRecord = crate?.let { DiscoverSavedRecord(it.browseId, it.title, metCard?.page?.name.orEmpty(), metCard?.id, it.year, it.thumbnailUrl) }
     var crateSaveFocus by remember(crate?.browseId, experience) { mutableStateOf(false) }
-    val connectionAnswer by produceState<Pair<String, List<DiscoverConnection>?>?>(null, experience, metCard?.id, met?.mbid) {
+    val connectionLibrary = metCard?.let { library.artistOrPreview(it.id) }
+    val connectionAnswer by produceState<Pair<String, DiscoverConnectionAnswer>?>(null, experience, metCard?.id, met?.mbid, connectionLibrary?.musicBrainzId, connectionLibrary?.channelMismatch) {
         val card = metCard
         if (experience != DiscoverExperience.Connection || card == null) { value = null; return@produceState }
-        if (value?.first != card.id) value = null
-        value = card.id to DiscoverConnectionBook.load(card.page, library.artistOrPreview(card.id), met?.mbid)
+        value = null
+        value = card.id to DiscoverConnectionBook.load(card.page, connectionLibrary, met?.mbid)
     }
     val connectionLinks = if (experience == DiscoverExperience.Connection && connectionAnswer?.first == metCard?.id) {
-        DiscoverExperienceRules.links(connectionAnswer?.second.orEmpty(), deck.connectionPath(), library.settings.notForMe)
+        DiscoverExperienceRules.links(connectionAnswer?.second?.links.orEmpty(), deck.connectionPath(), library.settings.notForMe)
     } else emptyList()
     val connectionAt = (metCard?.let { deck.connectionAt[it.id] } ?: 0).coerceIn(0, connectionLinks.lastIndex.coerceAtLeast(0))
-    val connectionsLoading = experience == DiscoverExperience.Connection && (metCard == null || connectionAnswer?.first != metCard.id)
+    val connectionStatus = when {
+        metCard == null || connectionAnswer?.first != metCard.id -> DiscoverConnectionStatus.Loading
+        connectionAnswer?.second?.status == DiscoverConnectionStatus.Found && connectionLinks.isEmpty() -> DiscoverConnectionStatus.Filtered
+        else -> connectionAnswer?.second?.status ?: DiscoverConnectionStatus.Loading
+    }
     // The current request must survive background re-ranking. Only restart lookahead when its keys change.
     suspend fun warmDiscover(find: DiscoverFind, current: Boolean) {
         if (current) deck.loadUntilAnswered(find, catalog) else deck.load(find, catalog)
@@ -1457,7 +1461,7 @@ internal fun FanartMusic(
                     curator = curator, onCurator = { state.go(MusicPlace.Menu(curatorMenu())) },
                 )
                 if (discoverAlpha > 0f && experience != DiscoverExperience.Meet) DiscoverExperienceScreen(
-                    experience, met, metCard, auditions, auditionAt, connectionLinks, connectionAt, connectionsLoading,
+                    experience, met, metCard, auditions, auditionAt, connectionLinks, connectionAt, connectionStatus,
                     crate, crateAt, crateList.size, crateRecord?.let { r -> deck.savedRecords().any { it.id == r.id } } == true,
                     crateSaveFocus,
                     (if (crate?.browseId in crateHeard) "Heard here before. " else "Not in Nuvio listening history. ") + met?.why.orEmpty(),

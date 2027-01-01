@@ -74,4 +74,45 @@ class DiscoverExperienceTest {
         assertEquals(0,DiscoverExperienceRules.step(2,1,3))
         assertEquals(0,DiscoverExperienceRules.step(0,1,0))
     }
+
+    // Representative relationship fixture using the public MBIDs and band membership listed by MusicBrainz:
+    // https://musicbrainz.org/artist/618b6900-0618-4f1e-b835-bccb17f84294
+    @Test fun claptonConnectionLoadsThroughRealBookLogic() = kotlinx.coroutines.runBlocking {
+        val clapton = "618b6900-0618-4f1e-b835-bccb17f84294"
+        val dominos = "2155a81a-f0c6-417a-9b16-2f86f98bb8bc"
+        val searchJson = """{"artists":[{"id":"$clapton","name":"Eric Clapton","score":100,"type":"Person"}]}"""
+        val response = """{"id":"$clapton","relations":[{"type":"member of band","artist":{"id":"$dominos","name":"Derek and the Dominos"}}]}"""
+        var calls = 0
+        val loader = DiscoverConnectionLoader(
+            { parseMbDiscoverSearch(searchJson) },
+            { id -> calls++; assertEquals(clapton, id); parseDiscoverConnections(response, id) },
+            { _, _ -> null }, { _, _, _ -> error("Already has direct links") },
+        )
+        val page = MusicArtist("UCclapton", "Eric Clapton", null, emptyList())
+        val result = loader.load(page, null, null)
+        assertEquals(DiscoverConnectionStatus.Found, result.status)
+        assertEquals(listOf("Derek and the Dominos"), result.links.map { it.artist })
+        assertEquals(result, loader.load(page, null, null))
+        assertEquals(1, calls)
+    }
+
+    @Test fun failedLookupsRetryAndNeverMasqueradeAsEmpty() = kotlinx.coroutines.runBlocking {
+        val page = MusicArtist("UCexample","Example",null,emptyList())
+        var calls = 0
+        val loader = DiscoverConnectionLoader(
+            { listOf(MbArtistHit(aid, "Example", null, 100, null, null, null)) },
+            { if (calls++ == 0) null else emptyList() },
+            { _, _ -> null }, { _, _, _ -> null },
+        )
+        assertEquals(DiscoverConnectionStatus.Unavailable, loader.load(page, null, null).status)
+        assertEquals(DiscoverConnectionStatus.Empty, loader.load(page, null, null).status)
+        assertEquals(2, calls)
+    }
+
+    @Test fun legacyOfflineRecordsAreNotAnEmptyRelationshipAnswer() {
+        assertNull(parseOfflineDiscoverConnections("""{"id":"$aid","relations":[{"type":"wikipedia","url":{"resource":"https://en.wikipedia.org/wiki/Example"}}]}""", aid))
+        assertEquals(emptyList(), parseOfflineDiscoverConnections("""{"id":"$aid","discover-relations":true,"relations":[]}""", aid))
+        assertNull(parseMbDiscoverSearch("<html>503</html>"))
+        assertEquals(emptyList(), parseMbDiscoverSearch("""{"artists":[]}"""))
+    }
 }

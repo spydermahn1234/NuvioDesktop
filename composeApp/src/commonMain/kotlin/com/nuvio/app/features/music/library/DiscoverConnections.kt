@@ -29,13 +29,17 @@ internal fun discoverArtistIdentity(name: String, hits: List<MbArtistHit>): Stri
     return discoverMbId(hit.id)
 }
 
-private fun relationLabel(type: String): String? = when (type.lowercase()) {
+internal fun discoverRelationLabel(type: String): String? = when (type.lowercase()) {
     "member of band" -> "Band membership"
     "collaboration", "collaborated with" -> "Collaboration"
     "influenced by", "influence", "was influenced by" -> "Musical influence"
     "producer", "produced", "producer for" -> "Production connection"
     "composer", "writer", "lyricist" -> "Writing connection"
-    "supporting musician", "supporting artist" -> "Performance connection"
+    "supporting musician", "supporting artist", "instrumental supporting musician", "vocal supporting musician" -> "Performance connection"
+    "subgroup" -> "Related group"
+    "founder" -> "Band founder"
+    "artist rename" -> "Previous or later project"
+    "teacher" -> "Music teacher or student"
     "tribute", "tribute to" -> "Tribute"
     else -> null
 }
@@ -47,7 +51,7 @@ internal fun parseDiscoverConnections(body: String, mbid: String): List<Discover
     val relations = root["relations"] as? JsonArray ?: return null
     return relations.mapNotNull { raw ->
         val relation = raw as? JsonObject ?: return@mapNotNull null
-        val label = relation.string("type")?.let(::relationLabel) ?: return@mapNotNull null
+        val label = relation.string("type")?.let(::discoverRelationLabel) ?: return@mapNotNull null
         val artist = relation["artist"] as? JsonObject ?: return@mapNotNull null
         val id = discoverMbId(artist.string("id")) ?: return@mapNotNull null
         if (id.equals(mbid, ignoreCase = true)) return@mapNotNull null
@@ -72,4 +76,11 @@ internal fun discoverCreditConnections(album: AlbumCredits?, currentArtist: Stri
             }
             DiscoverConnection(it.person, it.mbid, "$role on ${album.album}")
         }.take(24)
+}
+
+/** Older installed indexes retained URL relationships only. Never mistake those for a verified empty answer. */
+internal fun parseOfflineDiscoverConnections(body: String, mbid: String): List<DiscoverConnection>? {
+    val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+    if ((root["discover-relations"] as? JsonPrimitive)?.content != "true") return null
+    return parseDiscoverConnections(body, mbid)
 }

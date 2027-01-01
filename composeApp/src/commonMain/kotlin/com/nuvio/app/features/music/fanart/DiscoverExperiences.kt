@@ -69,27 +69,66 @@ internal object DiscoverExperienceRules {
             .distinctBy { it.mbid ?: genreKey(it.artist) }
 }
 
-/** Look up at most one current artist and one album, only while Connection is open. Reuse successful session answers. */
-internal object DiscoverConnectionBook {
-    private val cache = LinkedHashMap<String, List<DiscoverConnection>>()
+internal enum class DiscoverConnectionStatus {
+    Loading, Found, Empty, Unavailable, IdentityUnverified, Filtered
+}
 
-    suspend fun load(artist: MusicArtist, library: LibraryArtist?, mbid: String?): List<DiscoverConnection>? {
-        val cacheKey = artist.browseId + "|" + (mbid ?: library?.musicBrainzId).orEmpty()
-        cache[cacheKey]?.let { return it }
-        val identity = discoverMbId(mbid)
+internal data class DiscoverConnectionAnswer(
+    val links: List<DiscoverConnection> = emptyList(),
+    val status: DiscoverConnectionStatus,
+)
+
+/** Injected lookups also exercise the real screen's load path without fetching music or calling the network in tests. */
+internal class DiscoverConnectionLoader(
+    private val search: suspend (String) -> List<com.nuvio.app.features.music.library.MbArtistHit>?,
+    private val directLookup: suspend (String) -> List<DiscoverConnection>?,
+    private val cachedCredits: suspend (String, String) -> com.nuvio.app.features.music.library.AlbumCredits?,
+    private val liveCredits: suspend (String, String, String) -> com.nuvio.app.features.music.library.AlbumCredits?,
+) {
+    private val cache = LinkedHashMap<String, DiscoverConnectionAnswer>()
+
+    suspend fun load(artist: MusicArtist, library: LibraryArtist?, mbid: String?): DiscoverConnectionAnswer {
+        val trusted = discoverMbId(mbid)
             ?: library?.takeUnless { it.channelMismatch }?.musicBrainzId?.let(::discoverMbId)
-            ?: withTimeoutOrNull(8_000) { discoverArtistIdentity(artist.name, MusicBrainzClient.searchArtist(artist.name)) }
-        val direct = identity?.let { withTimeoutOrNull(12_000) { MusicBrainzClient.discoverConnections(it) } }
-        val album = DiscoverExperienceRules.crate(artist, emptySet()).firstOrNull()
-        val kept = album?.let { withContext(Dispatchers.IO) { PeopleCreditsBook.peek(artist.name, it.title) } }
-        // When there are already meaningful direct links, use cached credits only. Otherwise one paced album lookup.
-        val credit = kept ?: if (direct.isNullOrEmpty() && album != null)
-            withTimeoutOrNull(16_000) { PeopleCreditsBook.load(artist.name, album.title, album.browseId) } else null
-        val out = (direct.orEmpty() + discoverCreditConnections(credit, artist.name)).distinctBy { it.mbid ?: genreKey(it.artist) }.take(24)
-        if (out.isNotEmpty() || (direct != null && (album == null || credit != null))) {
+        val cacheKey = artist.browseId + "|" + trusted.orEmpty()
+        cache[cacheKey]?.let { return it }
+        // The existing client retries 429/503 at 2s, 4s and 6s. Do not time it out before those retries can finish.
+        val hits = if (trusted == null && library?.channelMismatch != true)
+            withTimeoutOrNull(32_000) { search(artist.name) } else null
+        val identity = trusted ?: hits?.let { discoverArtistIdentity(artist.name, it) }
+        if (identity == null) return DiscoverConnectionAnswer(status =
+            if (hits == null && library?.channelMismatch != true) DiscoverConnectionStatus.Unavailable else DiscoverConnectionStatus.IdentityUnverified)
+
+        val direct = withTimeoutOrNull(32_000) { directLookup(identity) }
+        val albums = DiscoverExperienceRules.crate(artist, emptySet())
+        val kept = albums.mapNotNull { cachedCredits(artist.name, it.title) }.flatMap { discoverCreditConnections(it, artist.name) }
+        val album = albums.firstOrNull()
+        // A cached answer from any album is useful; otherwise allow one live album lookup.
+        val credit = if (direct.isNullOrEmpty() && kept.isEmpty() && album != null)
+            withTimeoutOrNull(32_000) { liveCredits(artist.name, album.title, album.browseId) } else null
+        val out = (direct.orEmpty() + kept + discoverCreditConnections(credit, artist.name))
+            .distinctBy { it.mbid ?: genreKey(it.artist) }.take(24)
+        val answer = DiscoverConnectionAnswer(out, when {
+            out.isNotEmpty() -> DiscoverConnectionStatus.Found
+            direct == null || (album != null && credit == null) -> DiscoverConnectionStatus.Unavailable
+            else -> DiscoverConnectionStatus.Empty
+        })
+        // Do not cache an incomplete response; revisiting allows another paced lookup.
+        if (answer.status == DiscoverConnectionStatus.Found || answer.status == DiscoverConnectionStatus.Empty) {
             if (cache.size >= 100) cache.remove(cache.keys.first())
-            cache[cacheKey] = out
+            cache[cacheKey] = answer
         }
-        return out.takeIf { it.isNotEmpty() || direct != null || credit != null }
+        return answer
     }
+}
+
+internal object DiscoverConnectionBook {
+    private val loader = DiscoverConnectionLoader(
+        MusicBrainzClient::searchDiscoverArtist,
+        MusicBrainzClient::discoverConnections,
+        { artist, album -> withContext(Dispatchers.IO) { PeopleCreditsBook.peek(artist, album) } },
+        PeopleCreditsBook::load,
+    )
+
+    suspend fun load(artist: MusicArtist, library: LibraryArtist?, mbid: String?) = loader.load(artist, library, mbid)
 }

@@ -79,7 +79,7 @@ internal object SignRules {
     private const val SAME_APART_MS = 7_000L
     /** These lines are a picture themselves, or have the page. */
     private val OWN = setOf(Act.Window, Act.Duel, Act.Loved, Act.Whisper, Act.Band, Act.Turn, Act.Heart, Act.Forever, Act.Rainbow, Act.Spiral,
-        Act.Night, Act.Mirror, Act.Count, Act.Orbit, Act.Mouth, Act.Fill, Act.Rhyme, Act.Rapid)
+        Act.Night, Act.Mirror, Act.Count, Act.Mouth, Act.Fill, Act.Rhyme, Act.Rapid)
 
     /** Scene to its sign, one at the most. [asked]: what the AI says, scene to a word of it and the sign: it goes before the plain words. */
     fun plan(scenes: List<Scene>, acts: List<Act>, asked: Map<Int, Pair<String, Sign>> = emptyMap()): Map<Int, SignAt> {

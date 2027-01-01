@@ -110,4 +110,55 @@ class FanartPopsRenderTest {
             scene.close()
         }
     }
+
+    @Test
+    fun actualBubblesHugBottomRightAtDifferentLengthsAndReleaseChrome() {
+        val texts = listOf("A brief story.", "The group rehearsed for weeks before deciding to record the arrangement in a single afternoon. The producer left the final take untouched.")
+        val pops = texts.mapIndexed { i, t -> TimedPop(StagePop(t, PopKind.Story), 10_000L + i * 10_000L, 16_000L + i * 10_000L, 2) }
+        val position = mutableStateOf(12_000L)
+        val chrome = mutableFloatStateOf(0f)
+        val quality = StageQualityMonitor().apply { bind { _, _ -> StageQuality.Occupancy() } }
+        val scene = ImageComposeScene(1920, 1080, Density(1f)) {
+            CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF274B56))) {
+                    FanartPops(pops, position, playing = false, gain = 0f, chrome = { chrome.floatValue },
+                        reduced = true, height = 1080.dp, quality = quality)
+                }
+            }
+        }
+        fun extent(): Pair<Int, Int> {
+            repeat(12) { scene.render(it * 50_000_000L).close(); Thread.sleep(5) }
+            return scene.render(2_000_000_000L).use { image ->
+                Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }.use { b ->
+                    var right = 0
+                    var bottom = 0
+                    for (y in 0 until 1080 step 2) for (x in 0 until 1920 step 2) {
+                        val color = b.getColor(x, y)
+                        if ((color and 0xFF) > 225 && (color shr 16 and 0xFF) > 225) {
+                            right = maxOf(right, x)
+                            bottom = maxOf(bottom, y)
+                        }
+                    }
+                    right to bottom
+                }
+            }
+        }
+        try {
+            for (pop in pops) {
+                position.value = pop.fromMs + 2_000L
+                chrome.floatValue = 0f
+                val (right, bottom) = extent()
+                assertTrue(right in 1820..1900, "Actual right edge: $right")
+                assertTrue(bottom in 1008..1060, "Actual bottom edge: $bottom")
+                chrome.floatValue = 1f
+                val (_, insetBottom) = extent()
+                assertTrue(insetBottom in 890..960, "Controls require clearance: $insetBottom")
+                chrome.floatValue = 0f
+                val (_, releasedBottom) = extent()
+                assertEquals(bottom, releasedBottom)
+            }
+        } finally {
+            scene.close()
+        }
+    }
 }

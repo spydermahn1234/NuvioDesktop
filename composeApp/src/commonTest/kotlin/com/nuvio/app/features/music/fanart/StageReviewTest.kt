@@ -27,8 +27,21 @@ class StageReviewTest {
         assertEquals(3, r.changes)
         assertEquals("high", r.decisions.first().confidence)
         assertEquals("low", r.decisions.last().confidence)
+        assertTrue(r.decisions.last().reason.contains("retired neck-ring"))
         assertEquals(Act.Poster, review(listOf(Act.Shake), emptyList()).show.acts.single())
         assertEquals(Act.Shake, review(listOf(Act.Blink), prior = review(listOf(Act.Shake))).show.acts.single())
+    }
+
+    @Test fun retiredRingCannotReturnThroughLegacyDirection() {
+        assertEquals(Act.Poster, FanartDirector.portraitFallback(Act.Orbit, true))
+        assertEquals(Act.Poster, FanartDirector.portraitFallback(Act.Orbit, false))
+        assertEquals(Act.Poster, FanartDirector.portraitFallback(Act.Mouth, false))
+        assertEquals(Act.Mouth, FanartDirector.portraitFallback(Act.Mouth, true))
+        assertEquals(Act.Inside, FanartDirector.portraitFallback(Act.Inside, false))
+        assertTrue(!face.allows(Act.Orbit))
+        val legacy = StageReview.Report(Show(listOf(Act.Orbit), emptyList(), null),
+            listOf(StageReview.Decision(Act.Orbit, Act.Orbit, "high", "old direction")))
+        assertEquals(Act.Poster, review(listOf(Act.Mouth), prior = legacy).show.acts.single())
     }
 
     @Test fun countdownRejectsCompetingCut() {

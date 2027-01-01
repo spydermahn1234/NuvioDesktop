@@ -551,3 +551,9 @@ internal fun parseWikipediaPageExtract(body: String): String? =
     parse(body).obj()?.get("query").obj()?.get("pages").arr()?.firstNotNullOfOrNull { it.obj()?.text("extract") }?.trim()?.takeIf { it.isNotEmpty() }
 
 // endregion
+
+internal fun parseMbDiscoverSearch(body: String): List<MbArtistHit>? {
+    val root = parse(body).obj() ?: return null
+    if (root["artists"] !is kotlinx.serialization.json.JsonArray) return null
+    return parseMbArtistSearch(body)
+}
