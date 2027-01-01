@@ -50,6 +50,8 @@ internal object FanartDirector {
         Duel,
         /** fork:it-remembers - the line the person goes back to: it has the whole page. */
         Loved,
+        /** Huge architectural word behind the real cutout, with the entire line clear in front. */
+        Monument,
     }
 
     /** The slash goes through everything at [atMs]. [whole]: scene [scene] had been sung, and falls apart until [endMs]. */
@@ -239,7 +241,7 @@ internal object FanartDirector {
             val long = s.words.last().toMs - s.words.first().fromMs
             // By turns, but only what the picture of this line can do.
             val turn = TURNS.indices.map { TURNS[(round + it) % TURNS.size] }.filter { extras.taste.takes(it, i) }.sortedByDescending { extras.taste.score(it) }
-            val with = if (i - person >= StageExtras.PERSON_EVERY - 2 * TURNS.maxOf { extras.taste.score(it) }.coerceAtLeast(0) && s.words.size in 3..10 && long >= 1_300L) turn.firstOrNull { allows(it, i) } else null
+            val with = if (i - person >= StageExtras.PERSON_EVERY - 2 * TURNS.maxOf { extras.taste.score(it) }.coerceAtLeast(0) && s.words.size in 3..10 && long >= 1_300L) turn.firstOrNull { allows(it, i) && (it != Act.Monument || MonumentRules.keyword(s) != null) } else null
             if (with != null) {
                 acts[i] = with
                 round = TURNS.indexOf(with) + 1
@@ -256,8 +258,8 @@ internal object FanartDirector {
     private val QUIET_ACTS = setOf(Act.Whisper, Act.Rhyme, Act.Duel, Act.Rapid)
 
     /** These need somebody who can be cut out of the picture. */
-    val PERSON = setOf(Act.Mouth, Act.Fill, Act.Inside)
-    private val TURNS = listOf(Act.Mouth, Act.Inside)
+    val PERSON = setOf(Act.Mouth, Act.Fill, Act.Inside, Act.Monument)
+    private val TURNS = listOf(Act.Monument, Act.Mouth, Act.Inside)
 
     /** Retired acts and a distant mouth must never reach the old ring renderer. */
     fun portraitFallback(act: Act, near: Boolean): Act =

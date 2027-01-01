@@ -43,6 +43,7 @@ internal data class PictureFacts(val person: Boolean, val faces: List<Box>, val 
     /** Whether a line that does [act] works on this picture. */
     fun allows(act: Act): Boolean = when (act) {
         Act.Orbit -> false // Retired; even a valid portrait cannot request it.
+        Act.Monument -> person && faces.isNotEmpty() && cover in .08f.. .68f
         Act.Fill -> person
         Act.Inside -> whole
         Act.Mouth -> whole && (face!!.bottom - face.top >= FACE_NEAR)

@@ -9,7 +9,7 @@ import kotlin.math.abs
 /** Rehearse optional directions in song time. Never move words or drop cues. */
 internal object StageReview {
     private val busy = setOf(Act.Shake, Act.Spiral, Act.Blow, Act.Break, Act.Swing, Act.Jump, Act.Blink, Act.Run, Act.Turn)
-    private val portrait = setOf(Act.Mouth, Act.Inside)
+    private val portrait = setOf(Act.Mouth, Act.Inside, Act.Monument)
     data class Decision(val proposed: Act, val act: Act, val confidence: String, val reason: String)
     data class Report(val show: Show, val decisions: List<Decision>) {
         val changes = decisions.count { it.proposed != it.act }
@@ -35,7 +35,7 @@ internal object StageReview {
             val facts = looks[url]
             val visual = a in portrait
             // A live depth map and cutout can be ready before the gallery index. InsideRules validates both at draw time.
-            val liveDepth = a == Act.Inside && url != null && facts == null
+            val liveDepth = a in setOf(Act.Inside, Act.Monument) && url != null && facts == null
             val clear = !visual || liveDepth || (facts != null && facts.allows(a) &&
                 StageQuality.framingGrade(facts, frames[url] ?: PictureFrame.NONE, tall).clear)
             val onset = s.words.firstOrNull()?.fromMs ?: s.inMs
@@ -51,6 +51,7 @@ internal object StageReview {
             }
             val reject = when {
                 a == Act.Orbit -> "retired neck-ring"
+                a == Act.Monument && MonumentRules.keyword(s) == null -> "no room for a monument"
                 reduced && a != Act.Poster -> "reduced motion"
                 !clear -> if (facts == null) "portrait unverified" else "unsafe portrait"
                 a !in busy -> null

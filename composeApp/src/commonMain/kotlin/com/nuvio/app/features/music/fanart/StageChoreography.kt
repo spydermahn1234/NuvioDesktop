@@ -7,13 +7,13 @@ import com.nuvio.app.features.music.fanart.StageCinema.Beat
 /** A score in playback time. Seeking and pausing never require restarting a timer. */
 internal object StageChoreography {
     enum class Lead { Pile, Phrase, Montage, Treatment, Finale }
-    data class Span(val lead: Lead, val start: Long, val end: Long, val hit: Long = start) {
+    data class Span(val lead: Lead, val start: Long, val end: Long, val hit: Long = start, val allowsPops: Boolean = false) {
         fun owns(ms: Long) = ms >= start && ms < end
         fun crosses(a: Long, b: Long) = a < end && b > start
     }
 
     private val lockedActs = setOf(Act.Count, Act.Fill, Act.Duel, Act.Rhyme, Act.Window,
-        Act.Loved, Act.Stop, Act.Inside, Act.Mouth, Act.Rapid)
+        Act.Loved, Act.Stop, Act.Inside, Act.Mouth, Act.Monument, Act.Rapid)
 
     fun phrases(scenes: List<Scene>, acts: List<Act>): List<Span> = buildList {
         var i = 0
@@ -23,7 +23,7 @@ internal object StageChoreography {
             if (act == null || act !in lockedActs) continue
             while (i < scenes.size && acts.getOrNull(i) == act) i++
             val tail = if (act == Act.Duel) 450L else FanartShowRules.GO_MS
-            add(Span(Lead.Phrase, scenes[first].inMs, scenes[i - 1].outMs + tail))
+            add(Span(Lead.Phrase, scenes[first].inMs, scenes[i - 1].outMs + tail, allowsPops = act == Act.Monument))
         }
     }
 
@@ -50,7 +50,8 @@ internal object StageChoreography {
 
     data class Plan(val spans: List<Span> = emptyList()) {
         fun at(ms: Long) = spans.firstOrNull { it.owns(ms) }
-        fun busy(a: Long, b: Long) = spans.any { it.crosses(a, b) }
+        // Monument reserves the camera, not the trivia: its measured foreground is available to the popup director.
+        fun busy(a: Long, b: Long) = spans.any { !it.allowsPops && it.crosses(a, b) }
         fun holds(ms: Long) = spans.any { it.owns(ms) }
         fun travel(ms: Long): Float {
             val cue = at(ms) ?: return 1f

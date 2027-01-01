@@ -574,7 +574,7 @@ internal fun FanartShow(
                 fun share(b: FanartShowRules.Box) = FanartShowRules.Box((b.left - corner.x) / area.width, (b.top - corner.y) / area.height, (b.right - corner.x) / area.width, (b.bottom - corner.y) / area.height)
                 InsideRules.of(face, who.faces, high, { p.depth(share(it)) }, { b, than -> p.nearer(share(b), than) })
             }
-            val held = when {
+            var held = when {
                 FanartDirector.portraitFallback(planned, near) != planned || planned == FanartDirector.Act.Fill && cut?.image == null -> FanartDirector.Act.Poster
                 planned == FanartDirector.Act.Inside && inside == null -> FanartDirector.Act.Poster
                 planned == FanartDirector.Act.Count && s.words.none { NumberRules.of(it.text) != null } || planned == FanartDirector.Act.Mirror && s.words.size < 2 -> FanartDirector.Act.Poster
@@ -598,10 +598,22 @@ internal fun FanartShow(
                         SET * (cue.production?.tracking ?: 0f)).sp)
             }
             val laid = s.words.map { if (voice == 1) measurer.measure(it.text.lowercase().let { l -> if (l.length == it.text.length) l else it.text }, fine, softWrap = false, maxLines = 1) else measurer.measure(it.text, style, softWrap = false, maxLines = 1) }
+            // Real font metrics, no fake cutout and no decorative text boxes.
+            val monument = if (held == FanartDirector.Act.Monument && !reduced &&
+                cut?.image != null && cutout.url == art && cutout.frame == frame && who?.behind != null) {
+                MonumentRules.keyword(s)?.let { keyword ->
+                    val t = s.words[keyword].text.uppercase()
+                    val giant = measurer.measure(t, heavy, softWrap = false, maxLines = 1)
+                    fun metric(l: TextLayoutResult) = MonumentRules.Glyph(l.size.width / SET, l.firstBaseline / SET, (l.size.height - l.firstBaseline) / SET)
+                    MonumentRules.plan(keyword, laid.map(::metric), metric(giant), who.faces, high, who.behind)
+                        ?.let { MonumentVisual(it, giant) }
+                }
+            } else null
+            if (held == FanartDirector.Act.Monument && monument == null) held = FanartDirector.Act.Poster
             val firsts = s.words.mapIndexed { n, w -> if (w.text.isEmpty()) 0f else laid[n].getBoundingBox(0).width / SET }
             val band = held == FanartDirector.Act.Band
             val widths = laid.map { it.size.width / SET }
-            val cells = if (whisper) whisperCells(laid.map { it.size.width / SET }) else if (band) s.words.indices.map { n ->
+            val cells = if (monument != null) monument.plan.foreground else if (whisper) whisperCells(laid.map { it.size.width / SET }) else if (band) s.words.indices.map { n ->
                 bandCell(FanartShowRules.poster(listOf(laid[n].size.width / SET), listOf(firsts[n]), who, listOf(FanartShowRules.hasTail(s.words[n].text))).single())
             } else if (held == FanartDirector.Act.Mirror) RoomRules.mirror(widths, who?.faces.orEmpty())
             else if (held == FanartDirector.Act.Rapid) widths.map { w -> RoomRules.best(who?.faces.orEmpty(), w, 1f, 430f).let { (box, _) -> RoomRules.cells(listOf(w), box.copy(bottom = minOf(box.bottom, 760f)), 0.5f, 430f).single() } }
@@ -640,6 +652,7 @@ internal fun FanartShow(
                     hits = if (held == FanartDirector.Act.Rapid) RapRules.hits(s.words) else emptyList(),
                     foot = if (held == FanartDirector.Act.Count || held == FanartDirector.Act.Rapid) whisperCells(widths, 70f, 880f, 1_640f) else emptyList(),
                     inside = inside,
+                    monument = monument,
                 ),
                 cue,
             )
@@ -710,7 +723,7 @@ internal fun FanartShow(
         } else indices.take(12).flatMap { n ->
             val h = scene(n) ?: return@flatMap emptyList()
             StageQuality.words(h.words.map { it.cell }, h.act !in setOf(FanartDirector.Act.Poster, FanartDirector.Act.Weight,
-                FanartDirector.Act.Band, FanartDirector.Act.Whisper, FanartDirector.Act.Mirror), high)
+                FanartDirector.Act.Band, FanartDirector.Act.Whisper, FanartDirector.Act.Mirror, FanartDirector.Act.Monument), high)
         }
         StageQuality.Occupancy(faces, words)
     })
@@ -724,7 +737,11 @@ internal fun FanartShow(
         val unit = size.width / PAGE
         if (unit <= 0f) return@Canvas
         val tall = size.height / unit
-        if (tall != high) high = tall
+        if (tall != high) {
+            high = tall
+            // Invalidate measured lyric cells immediately on viewport change, not one frame later.
+            ready.clear()
+        }
         // fork:third-act - where a line says stop, everything does.
         val clock = position.value
         val running = piles.firstOrNull { it.owns(clock) }
@@ -782,6 +799,38 @@ internal fun FanartShow(
                     StageCameraPlan.caption(art, looks[art], singleTake?.contains(clock) == true) + narrative?.caption(at).orEmpty() + production?.caption.orEmpty()
             }
         }
+        // Monument is a single deliberately framed shot, not a layer of floating words.
+        // Use the live real cutout with the same camera/frame as its full-screen photo.
+        // If the cutout is not settled or another treatment owns the frame, the ordinary
+        // lyric path below is the fallback. Never simulate segmentation.
+        val monument = scene(at)?.takeIf { h ->
+            h.act == FanartDirector.Act.Monument && h.more.monument != null && !reduced &&
+                aligned && cutout.alpha.value >= .98f && cutout.words.value >= .98f && cut?.image != null &&
+                running == null && face == null && window == null && turn == null &&
+                (drop == null || now >= drop.endMs) && (endsAt == null || now < endsAt) &&
+                (lead == null || lead == StageChoreography.Lead.Phrase)
+        }
+        if (monument != null) {
+            if (FanartStageMemory.commentary) explain("Monument")
+            scale(unit, Offset.Zero) {
+                val bright = dimmed().coerceIn(0f, 1f)
+                // Hold the normal full-cover picture absolutely steady while typography is fitted.
+                if (seen != null) drawRect(seen.picture(StageCamera.STILL, tall, place.frame, PlaceLook(bright = bright)),
+                    Offset.Zero, Size(PAGE,tall), alpha = place.there.value)
+                val alpha = FanartShowRules.come(monument.scene,now) * (1f-FanartShowRules.gone(monument.scene,now))
+                monumentScenery(monument.more.monument!!, now, monument.scene, alpha, kick)
+                val c = cut!!
+                val (corner,area) = crop(c,tall,cutout.frame)
+                val people = seen?.takeIf { it.url == cutout.url }?.people(c,StageCamera.STILL,tall,cutout.frame,PlaceLook(bright = .90f))
+                if (people != null) drawRect(people,Offset.Zero,Size(PAGE,tall))
+                else drawImage(c.image!!,dstOffset=IntOffset(corner.x.roundToInt(),corner.y.roundToInt()),
+                    dstSize=IntSize(area.width.roundToInt(),area.height.roundToInt()), filterQuality=FilterQuality.Medium,
+                    colorFilter=ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(.90f,.90f,.90f,1f) }))
+                monumentForeground(monument.words,now,alpha)
+                com.nuvio.app.core.ui.FirstDraws.saw(FanartDirector.Act.Monument)
+            }
+            return@Canvas
+        }
         if (running != null) {
             if (FanartStageMemory.commentary) explain("Word pile")
             scale(unit, Offset.Zero) {
@@ -829,7 +878,11 @@ internal fun FanartShow(
         fun stands(i: Int) = !closed && (i == at || windowed(i) == null) && show.acts.getOrNull(i) !in APART && !(drop != null && drop.whole && drop.scene == i)
         val drawn = lead == null && last != null && mosaic != null && now >= last.inMs
         val current = scene(at)
-        val ordinary = listOfNotNull(scene(at - 1)?.takeIf { stands(at - 1) && FanartShowRules.gone(it.scene, now) < 1f }, current?.takeIf { stands(at) && !(drawn && written.value >= 1f) })
+        val ordinary = listOfNotNull(scene(at - 1)?.takeIf {
+            // A fitted architectural shot owns its frame; do not overlap the adjacent lyric.
+            it.act != FanartDirector.Act.Monument && current?.act != FanartDirector.Act.Monument &&
+                stands(at - 1) && FanartShowRules.gone(it.scene, now) < 1f
+        }, current?.takeIf { stands(at) && !(drawn && written.value >= 1f) })
         val accentPath = (pink ?: turn?.takeIf { curtain != null && !paged })?.let {
             if (curtain == null || curtain >= 1f) pinkPage(it, tall)
             else pinkPage(0f..(curtain / 2f), tall).apply {
@@ -1040,6 +1093,11 @@ internal fun FanartShow(
 
 /** One scene, the words that are [front] of the singer or those behind. */
 internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean, onPink: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, tall: Float, parts: SongParts? = null, solo: Boolean = false, cinemaBeat: StageCinema.Beat? = null, link: WordCarry? = null) {
+    if (s.act == FanartDirector.Act.Monument) {
+        // A planned Monument which does not own this frame must still show every word.
+        if (front) monumentForeground(s.words,now,FanartShowRules.come(s.scene,now)*(1f-FanartShowRules.gone(s.scene,now))*there)
+        return
+    }
     val come = FanartShowRules.come(s.scene, now)
     val gone = FanartShowRules.gone(s.scene, now)
     val alpha = come * (1f - gone) * there
@@ -1116,7 +1174,7 @@ internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean
     }
 }
 
-private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onPink: Boolean, front: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, drift: Float, parts: SongParts? = null, cue: StageStory.Cue? = null, carry: WordCarry? = null, neighbour: StageKinetics.Pose = StageKinetics.rest) {
+internal fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onPink: Boolean, front: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, drift: Float, parts: SongParts? = null, cue: StageStory.Cue? = null, carry: WordCarry? = null, neighbour: StageKinetics.Pose = StageKinetics.rest, waitOverride: Float? = null, shadowEnabled: Boolean = true) {
     val c = w.cell
     val sung = FanartShowRules.sung(w.word, now)
     val k = c.size / SET
@@ -1135,7 +1193,7 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
     val sweep = delivery?.sweep(sung)
     val edge = if (sweep == null || beat == null) -lean + (wide + lean)*sung
         else wide*sweep - (if (beat.start == 0f) lean*(1f-sweep/beat.right).coerceAtLeast(0f) else 0f)
-    val wait = if (front) UNSUNG_FRONT else UNSUNG
+    val wait = waitOverride ?: if (front) UNSUNG_FRONT else UNSUNG
     val grows = w.word.held && !reduced && map != null && sung > 0f && sung < 1f
     // On the pink page the slash is light, and the words stay as they are.
     val sungInk = when {
@@ -1159,7 +1217,7 @@ private fun DrawScope.word(w: ShowWord, now: Long, alpha: Float, ink: Color, onP
     fun DrawScope.letters(strength: Float, ink: Color) {
         val top = Offset(0f, -w.layout.firstBaseline)
         // A shadow is not drawn fainter with its letters, so it is made so.
-        val shadow = if (front) Shadow(FanartInk.Dark.copy(alpha = 0.75f * strength), Offset.Zero, 30f / k) else null
+        val shadow = if (front && shadowEnabled) Shadow(FanartInk.Dark.copy(alpha = 0.75f * strength), Offset.Zero, 30f / k) else null
         if (pose.split != 0f) {
             val seam = -cap*.48f
             val off = SET*pose.split

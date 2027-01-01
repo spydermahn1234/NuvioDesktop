@@ -243,7 +243,7 @@ internal class StageTaste(private val scores: Map<String, Int> = emptyMap()) {
         private val LABELS = mapOf(
             LETTER_MATCH to "letter match cuts", CONTACT_SHEET to "contact sheet sequences", RACK_FOCUS to "rack focus", MOMENT to "the one big moment", SOLO to "instrumental camera motion", IDEA to "the idea of the song in each chorus",
             Act.Weight.name to "words that fall on the drum", Act.Window.name to "the picture through a word", Act.Orbit.name to "retired neck-ring",
-            Act.Mouth.name to "words out of the mouth", Act.Fill.name to "the singer made of words", Act.Rhyme.name to "rhymes in colour", Act.Rapid.name to "one syllable at a time",
+            Act.Monument.name to "monumental words in the picture", Act.Mouth.name to "words out of the mouth", Act.Fill.name to "the singer made of words", Act.Rhyme.name to "rhymes in colour", Act.Rapid.name to "one syllable at a time",
             Act.Force.name to "words as loud as the voice", Act.Band.name to "the band", Act.Duel.name to "two voices", Act.Loved.name to "the line you love", Act.Inside.name to "words inside the photo",
         )
         fun label(key: String): String = LABELS[key] ?: "lines that ${key.lowercase()}"
