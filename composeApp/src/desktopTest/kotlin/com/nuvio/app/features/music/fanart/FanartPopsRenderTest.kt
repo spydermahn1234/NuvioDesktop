@@ -161,4 +161,69 @@ class FanartPopsRenderTest {
             scene.close()
         }
     }
+
+    @Test
+    fun tentativePopWaitsForBothPlansThenSurvivesReaderAndScheduleRefresh() {
+        val pop = TimedPop(StagePop("A studio anecdote that has time to be read.", PopKind.Story), 5_000L, 10_000L, 2)
+        val candidates = mutableStateOf(listOf(pop))
+        val position = mutableStateOf(5_000L)
+        val score = mutableStateOf(false)
+        val quality = StageQualityMonitor()
+        val reader: (Long, Long) -> StageQuality.Occupancy = { _, _ -> StageQuality.Occupancy() }
+        val sounds = mutableListOf<TimedPop>()
+        val admissions = mutableListOf<TimedPop?>()
+        val scene = ImageComposeScene(1920, 1080, Density(1f)) {
+            CompositionLocalProvider(LocalFanartFont provides fanartFontFamily()) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF274B56))) {
+                    FanartPops(candidates.value, position, playing = true, gain = 0f, chrome = { 0f },
+                        reduced = false, height = 1080.dp, quality = quality,
+                        ready = { _, _ -> score.value }, readyRevision = score.value,
+                        onAdmission = { admissions += it }, onSound = { _, p -> sounds += p })
+                }
+            }
+        }
+        var frame = 0L
+        fun light(): Int {
+            repeat(12) { scene.render(frame).close(); frame += 50_000_000L; Thread.sleep(5) }
+            return scene.render(frame).use { image ->
+                Bitmap().apply { allocN32Pixels(image.width, image.height); image.readPixels(this) }.use { b ->
+                    var n = 0
+                    for (y in 0 until 1080 step 4) for (x in 0 until 1920 step 4) {
+                        val color = b.getColor(x, y)
+                        if ((color and 0xFF) > 225 && (color shr 16 and 0xFF) > 225) n++
+                    }
+                    n
+                }
+            }
+        }
+        try {
+            assertEquals(0, light(), "No unmeasured beads or bubble at the tentative start")
+            assertTrue(sounds.isEmpty())
+            position.value = 5_400L
+            score.value = true
+            assertEquals(0, light(), "A score alone is not permission to draw")
+            assertTrue(sounds.isEmpty())
+            position.value = 5_800L
+            quality.bind(reader)
+            light()
+            assertEquals(1, admissions.filterNotNull().size)
+            assertEquals(5_800L, admissions.filterNotNull().single().fromMs)
+            assertEquals(10_800L, admissions.filterNotNull().single().toMs)
+            assertEquals(1, sounds.size)
+            position.value = 6_500L
+            assertTrue(light() > 1_000, "The admitted entrance is a whole readable bubble")
+            // A score update and disappearing metadata must not abort or replay the accepted entrance.
+            score.value = false
+            quality.unbind(reader)
+            candidates.value = emptyList()
+            position.value = 6_800L
+            assertTrue(light() > 1_000, "A committed bubble survives both temporary refreshes")
+            assertEquals(1, sounds.size)
+            position.value = 10_850L
+            assertEquals(0, light())
+            assertEquals(1, sounds.size)
+        } finally {
+            scene.close()
+        }
+    }
 }

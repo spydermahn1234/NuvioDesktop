@@ -472,6 +472,7 @@ internal fun FanartStage(
     val showScenes = showLines?.let { l -> stageSongTitle(state.track?.title.orEmpty()).let { t -> remember(t, l, state.durationMs) { FanartShowRules.scenes(t, l, state.durationMs) } } }
     val endsAt = remember(showScenes, film, state.durationMs, reduced) { if (reduced) null else showScenes?.let { FilmRules.ending(it, state.durationMs, film) } }
     var choreography by remember(state.loadId, showScenes, reduced) { mutableStateOf(StageChoreography.Plan()) }
+    var choreographyReady by remember(state.loadId, showScenes, reduced) { mutableStateOf(false) }
     // A world reservation is not an artwork hold. Only a rehearsed composition
     // acquires the automatic shot, and its time range cannot survive a seek.
     var worldHold by remember(state.loadId,showScenes,reduced) { mutableStateOf<StageWorldDelivery.ArtHold?>(null) }
@@ -499,6 +500,11 @@ internal fun FanartStage(
     val whole = map?.map?.takeIf { it.complete }
     val shape = remember(timed, whole, state.durationMs) { songShape(whole, timed.orEmpty(), state.durationMs) }
     val showing = showLines != null && view == FanartMusicRules.View.Words
+    var committedPop by remember(state.loadId) { mutableStateOf<TimedPop?>(null) }
+    val plannedPops = remember(facts.pops, committedPop) {
+        val active = committedPop
+        if (active == null) facts.pops else (facts.pops.filterNot { it.pop.text == active.pop.text } + active).sortedBy { it.fromMs }
+    }
     // One shared shot/animation timeline; analysis arriving mid-song only changes a future section.
     val storyHistory = remember(state.loadId) { arrayOfNulls<StageCinema.Plan>(1) }
     val story = remember(shape, state.durationMs, position) {
@@ -506,17 +512,17 @@ internal fun FanartStage(
         StageCinema.revise(storyHistory[0], StageCinema.plan(shape, state.durationMs), at).also { storyHistory[0] = it }
     }
     val pastStory = remember(state.loadId, showScenes, reduced) { arrayOfNulls<StageStory.Plan>(1) }
-    val narrative = remember(showScenes, story, production, whole, parts?.complete, facts.pops, settings.popUps, reduced, state.loadId) {
+    val narrative = remember(showScenes, story, production, whole, parts?.complete, plannedPops, settings.popUps, reduced, state.loadId) {
         if (showScenes == null || reduced) null else {
             val clock = Snapshot.withoutReadObservation { position.value }
-            val blocked = if (settings.popUps) facts.pops.map { it.fromMs until it.toMs } else emptyList()
+            val blocked = if (settings.popUps) plannedPops.map { it.fromMs until it.toMs } else emptyList()
             StageStory.plan(showScenes, story, whole, parts?.takeIf { it.complete }, blocked, pastStory[0],
                 PlanRules.from(showScenes, shape, clock), clock, production)
         }
     }
     SideEffect { pastStory[0] = narrative }
-    val direction = remember(story, facts.pops, settings.popUps, reduced, showing, narrative) {
-        StageDirection.plan(story, if (settings.popUps && showing) facts.pops else emptyList(), reduced || !showing, narrative)
+    val direction = remember(story, plannedPops, settings.popUps, reduced, showing, narrative) {
+        StageDirection.plan(story, if (settings.popUps && showing) plannedPops else emptyList(), reduced || !showing, narrative)
     }
     // fork:shot-list - in the show the Director says which picture is there when; it changes between two lines, not by the clock.
     val looks by key(artistKey) {
@@ -727,7 +733,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, onPlan = { choreography = it }, onWorldHold = { worldHold = it }) }
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, onPlan = { choreography = it; choreographyReady = true }, onWorldHold = { worldHold = it }) }
                     else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
@@ -811,17 +817,20 @@ internal fun FanartStage(
                 }
 
                 // fork:pop-ups - over all of it, and under the menu.
-                val visiblePops = remember(facts.pops, choreography, showing) {
-                    if (!showing) facts.pops else facts.pops.filterNot { pop ->
-                        choreography.busy(pop.fromMs, pop.toMs)
-                    }
-                }
-                if (settings.popUps && visiblePops.isNotEmpty() && stageAlpha > 0f) Box(Modifier.fillMaxSize().alpha(stageAlpha)) {
+                // Keep the admission session mounted even when metadata briefly has no candidates.
+                if (settings.popUps) Box(Modifier.fillMaxSize().alpha(stageAlpha)) {
                     key(state.loadId) {
-                        FanartPops(visiblePops, position, state.isPlaying && stageOn, if (settings.popSound) state.volume / 100f else 0f,
-                            // The player's own picture is over everything drawn here: beside it they stay at the edge.
+                        FanartPops(facts.pops, position, state.isPlaying && stageOn, if (settings.popSound) state.volume / 100f else 0f,
                             { if (MusicPlayback.inlineVideoFrame.value != null) 0f else chrome.value }, reduced, height, quality = monitor.takeIf { showing },
-                            coachAnchor = { pop -> coaching?.anchor(story.beat(pop.fromMs)) })
+                            coachAnchor = { pop -> coaching?.anchor(story.beat(pop.fromMs)) },
+                            enabled = stageOn,
+                            onAdmission = { committedPop = it },
+                            readyRevision = Triple(choreography, choreographyReady, lyrics.shown),
+                            ready = { from, to ->
+                                val loadingShow = view == FanartMusicRules.View.Words && settings.lyricShow && settings.lyricsOn &&
+                                    lyrics.shown == LyricsUi.Loading
+                                !loadingShow && (!showing || (choreographyReady && !choreography.busy(from, to)))
+                            })
                     }
                 }
 
@@ -1119,7 +1128,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     }
     // fork:pop-ups
     val timedLines = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
-    val facts = key(track?.videoId) { rememberStageFacts(stageSongTitle(track?.title.orEmpty()), ref?.name.orEmpty(), timedLines, state.durationMs, settings.popUps, settings.geniusApiKey, allowAi = false) { player.state.value.positionMs } }
+    val facts = key(state.loadId, track?.videoId) { rememberStageFacts(stageSongTitle(track?.title.orEmpty()), ref?.name.orEmpty(), timedLines, state.durationMs, settings.popUps, settings.geniusApiKey, allowAi = false) { player.state.value.positionMs } }
     val refusedKey by GeniusNotes.refusedKey.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val heardNow by SongPartsLive.heard.collectAsStateWithLifecycle()

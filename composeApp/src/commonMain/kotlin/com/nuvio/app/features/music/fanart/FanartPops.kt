@@ -13,10 +13,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -53,8 +57,10 @@ internal fun rememberStageFacts(title: String, artist: String, lines: List<Lyric
     // A stream's length comes in small corrections.
     val long = durationMs / 2_000L * 2_000L
     val facts by produceState(StageFacts(), title, artist, lines, long, on, apiKey, allowAi) {
-        value = StageFacts()
-        if (!on || apiKey.isBlank() || title.isBlank() || long < 40_000L) return@produceState
+        if (!on || apiKey.isBlank() || title.isBlank() || long < 40_000L) {
+            value = StageFacts()
+            return@produceState
+        }
         val song = GeniusNotes.load(title, artist) ?: return@produceState
         val timed = lines.orEmpty()
         val sung = timed.map { it.text }.filter { it.isNotBlank() }
@@ -62,8 +68,11 @@ internal fun rememberStageFacts(title: String, artist: String, lines: List<Lyric
         fun plan(pops: List<StagePop>) = PopRules.schedule(pops, timed, long)
         val kept = StagePopWriter.kept(song, sung)
         val first = plan(kept ?: PopRules.plain(song, sung))
-        value = StageFacts(song, first, story)
-        if (allowAi && kept == null) StagePopWriter.write(song, sung)?.let { value = StageFacts(song, PopRules.swap(first, plan(it), at()), story) }
+        // The caller keys facts by playback load. Preserve already scheduled/current pops during
+        // duration or lyric metadata refreshes, instead of flashing an empty schedule.
+        val stable = if (value.pops.isNotEmpty() && value.song?.id == song.id) PopRules.swap(value.pops, first, at()) else first
+        value = StageFacts(song, stable, story)
+        if (allowAi && kept == null) StagePopWriter.write(song, sung)?.let { value = StageFacts(song, PopRules.swap(stable, plan(it), at()), story) }
     }
     return facts
 }
@@ -89,27 +98,74 @@ internal fun FanartPops(
     quality: StageQualityMonitor? = null,
     /** Learned from explicit approval, frozen for the bubble; never an unmeasured fallback. */
     coachAnchor: (TimedPop) -> StageQuality.Anchor? = { null },
+    enabled: Boolean = true,
+    ready: (Long, Long) -> Boolean = { _, _ -> true },
+    readyRevision: Any? = null,
+    onAdmission: (TimedPop?) -> Unit = {},
+    onSound: (Double, TimedPop) -> Unit = { gain, pop -> PopSound.play(gain); Prove.saw("stage.popup", pop.pop.kind.name) },
 ) {
-    val at by remember(pops) { derivedStateOf { position.value.let { now -> pops.indexOfLast { now >= it.fromMs && now < it.toMs } } } }
-    val shown = pops.getOrNull(at) ?: return
+    val currentPops by rememberUpdatedState(pops)
+    val currentPlaying by rememberUpdatedState(playing)
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentQuality by rememberUpdatedState(quality)
+    val currentReady by rememberUpdatedState(ready)
+    val currentReadyRevision by rememberUpdatedState(readyRevision)
+    val currentCoach by rememberUpdatedState(coachAnchor)
+    val currentReduced by rememberUpdatedState(reduced)
+    val currentHeight by rememberUpdatedState(height)
+    val chromeNow by rememberUpdatedState(chrome)
+    val controls by remember { derivedStateOf { chromeNow() > .4f } }
+    val session = remember { StagePopAdmission() }
+    var accepted by remember { mutableStateOf<StagePopAdmission.Show?>(null) }
     val loud by rememberUpdatedState(gain)
-    LaunchedEffect(shown) {
-        // Not for one that somebody lands on in the middle.
-        if (playing && position.value - shown.fromMs < 700L) {
-            PopSound.play(loud.toDouble())
-            Prove.saw("stage.popup", shown.pop.kind.name)
+    val sound by rememberUpdatedState(onSound)
+    val admission by rememberUpdatedState(onAdmission)
+    // Snapshot reads are pure; only the serial collector can commit an entrance.
+    data class Inputs(
+        val clock: Long, val pops: List<TimedPop>, val enabled: Boolean, val playing: Boolean,
+        val monitor: StageQualityMonitor?, val monitorRevision: Int?, val tall: Dp, val chrome: Boolean,
+        val ready: (Long, Long) -> Boolean, val readyRevision: Any?, val reduced: Boolean,
+        val coach: (TimedPop) -> StageQuality.Anchor?,
+    )
+    var sounded by remember { mutableStateOf<StagePopAdmission.Show?>(null) }
+    LaunchedEffect(session, position) {
+        snapshotFlow {
+            val monitor = currentQuality
+            Inputs(position.value, currentPops, currentEnabled, currentPlaying, monitor, monitor?.revision,
+                currentHeight, controls, currentReady, currentReadyRevision, currentReduced, currentCoach)
+        }.collect { input ->
+            val next = session.update(input.clock, input.pops, input.enabled, input.playing,
+                input.monitor != null, input.ready) { pop ->
+                    input.monitor?.inspect(pop.fromMs, pop.toMs)?.let { occupied ->
+                        StageQuality.placement(occupied, pop.corner, input.tall.value, input.chrome,
+                            if (input.reduced) null else input.coach(pop))
+                    }
+                }
+            if (accepted != next) {
+                admission(next?.pop)
+                accepted = next
+            }
         }
     }
-    key(shown) {
-        val chromeNow by rememberUpdatedState(chrome)
-        val controls by remember { derivedStateOf { chromeNow() > .4f } }
+    DisposableEffect(session) { onDispose { admission(null) } }
+    val admitted = accepted?.takeIf { enabled } ?: return
+    val shown = admitted.pop
+    LaunchedEffect(admitted) {
+        // Only a committed, composed entrance can sound. A menu/seek or a resumed old bubble is silent.
+        if (admitted.sound && admitted != sounded && currentEnabled && currentPlaying &&
+            position.value - shown.fromMs in 0L until 700L) {
+            sounded = admitted
+            sound(loud.toDouble(), shown)
+        }
+    }
+    key(admitted) {
         val revision = quality?.revision
-        val held = remember { arrayOfNulls<StageQuality.Placement>(1) }
+        val held = remember { arrayOf(admitted.placement) }
         val coached = remember(shown) { if (reduced) null else coachAnchor(shown) }
         val smart = remember(quality, revision, height, controls) {
             quality?.inspect(shown.fromMs, shown.toMs)?.let { occupied ->
                 StageQuality.revise(held[0], occupied, shown.corner, height.value, controls, coached).also { held[0] = it }
-            }
+            } ?: held[0] // a temporary reader rebind cannot turn an accepted bubble into stray beads
         }
         val left = smart?.let { it.x + it.width / 2f <= 960f } ?: (shown.corner == 0 || shown.corner == 3)
         val low = smart?.let { it.y + it.height / 2f >= height.value / 2f } ?: (shown.corner == 0 || shown.corner == 2)
