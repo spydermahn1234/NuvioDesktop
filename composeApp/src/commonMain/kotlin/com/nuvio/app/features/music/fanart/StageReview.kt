@@ -10,6 +10,10 @@ import kotlin.math.abs
 internal object StageReview {
     private val busy = setOf(Act.Shake, Act.Spiral, Act.Blow, Act.Break, Act.Swing, Act.Jump, Act.Blink, Act.Run, Act.Turn)
     private val portrait = setOf(Act.Mouth, Act.Inside, Act.Monument) + StageWorlds.acts
+    private val retired = setOf(Act.Fly, Act.Night, Act.Orbit)
+    private val backups = setOf(Act.Weight, Act.Force, Act.Grow, Act.Echo, Act.Wave)
+    private val protectedActs = setOf(Act.Count, Act.Fill, Act.Duel, Act.Rhyme, Act.Window,
+        Act.Loved, Act.Stop, Act.Rapid, Act.Whisper) + StageWorlds.acts
     data class Decision(val proposed: Act, val act: Act, val confidence: String, val reason: String)
     data class Report(val show: Show, val decisions: List<Decision>) {
         val changes = decisions.count { it.proposed != it.act }
@@ -25,9 +29,12 @@ internal object StageReview {
 
     fun rehearse(scenes: List<Scene>, proposed: Show, beats: List<Long>, reduced: Boolean,
                  shots: ShotList?, art: String?, looks: Map<String, PictureFacts>,
-                 frames: Map<String, PictureFrame>, tall: Float, previous: Report?, from: Int): Report {
+                 frames: Map<String, PictureFrame>, tall: Float, previous: Report?, from: Int,
+                 cinema: StageCinema.Plan? = null, taste: StageTaste = StageTaste(), alternates: () -> List<Show> = { emptyList() }): Report {
         val joined = previous?.let { PlanRules.join(it.show, proposed, scenes, from) } ?: proposed
         var lastMotion = -10000L
+        val kept = mutableListOf<Decision>()
+        val candidates by lazy { alternates().filter { it.acts.size == scenes.size }.take(2) }
         val choices = scenes.mapIndexed { i, s ->
             val a = joined.acts[i]
             val old = previous?.decisions?.getOrNull(i)
@@ -45,12 +52,13 @@ internal object StageReview {
             }
             val dense = fast(s)
             val confidence = when {
-                a == Act.Orbit || !clear || (!timed && (dense || a in busy)) -> "low"
+                a in retired || !clear || (!timed && (dense || a in busy)) -> "low"
                 timed && !dense -> "high"
                 else -> "medium"
             }
             val reject = when {
                 a == Act.Orbit -> "retired neck-ring"
+                a in retired -> "retired effect"
                 a == Act.Monument && MonumentRules.keyword(s) == null -> "no room for a monument"
                 a in StageWorlds.acts && !StageWorlds.eligible(a,s) -> "no room for this camera act"
                 reduced && a != Act.Poster -> "reduced motion"
@@ -72,9 +80,35 @@ internal object StageReview {
                 a == Act.Poster -> "clear reading space"
                 else -> "song direction"
             }
-            val choice = if (old != null && a != Act.Orbit && old.act != Act.Orbit && (i < from || a != proposed.acts[i])) old
-                else Decision(a, if (reject == null) a else Act.Poster, confidence, why)
+            val choice = if (old != null && a !in retired && old.act !in retired && (i < from || a != proposed.acts[i])) old
+                else {
+                    val take = if (reject == null || reduced || i < from || a in retired || a in protectedActs ||
+                        s.kind != FanartShowRules.Kind.Line || s.words.size !in 2..8 || dense || !timed || cinema == null ||
+                        s.words.last().toMs - onset < 1000L || !cinema.allowsAccent(onset, s.words.last().toMs, null) ||
+                        joined.cuts.any { it.atMs < s.outMs + 950L && it.endMs > s.inMs - 950L } ||
+                        scenes.indices.any { j ->
+                            val other = if (j < i) kept[j].act else joined.acts[j]
+                            val start = scenes[j].words.firstOrNull()?.fromMs ?: scenes[j].inMs
+                            j != i && other != Act.Poster && (abs(start - onset) < 5000L ||
+                                (scenes[j].inMs < s.outMs + FanartShowRules.GO_MS && scenes[j].outMs + FanartShowRules.GO_MS > s.inMs))
+                        }) null else candidates.map { it.acts[i] }.distinct().filter { alt ->
+                            alt != a && alt in backups && taste.takes(alt, i) && scenes.indices.none { j ->
+                                j != i && abs(j - i) < 9 && (if (j < i) kept[j].act else joined.acts[j]) == alt
+                            }
+                        }.maxByOrNull { alt ->
+                            val fit = when (cinema.beat(onset)) {
+                                Beat.Build -> if (alt == Act.Weight) 2 else 0
+                                Beat.Verse -> if (alt == Act.Force || alt == Act.Weight) 2 else 0
+                                Beat.Chorus, Beat.Finale -> if (alt in setOf(Act.Grow, Act.Echo, Act.Wave)) 2 else 0
+                                else -> 0
+                            }
+                            taste.score(alt) * 3 + fit
+                        }
+                    if (take != null) Decision(a, take, "high", "Skipped $a · $reject; alternate $take · clear timed take")
+                    else Decision(a, if (reject == null) a else Act.Poster, confidence, why)
+                }
             if (choice.act in busy) lastMotion = s.outMs
+            kept += choice
             choice
         }
         val acts = choices.map { it.act }

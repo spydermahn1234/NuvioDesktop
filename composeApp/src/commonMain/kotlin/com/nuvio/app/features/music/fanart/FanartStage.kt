@@ -291,6 +291,7 @@ internal fun FanartStage(
     }
     LaunchedEffect(page, review) {
         if (page != StagePage.Review) review.close() else reviewScroll.scrollTo(0)
+        if (page == StagePage.Menu) review.loadCoaching()
     }
     fun openMenu() {
         review.freeze() // take the local measurement before Words fades away
@@ -306,8 +307,10 @@ internal fun FanartStage(
                     add(MusicMenuItem("Coach · undo last lesson", review.coachMessage.ifBlank { "${learned.count} local lessons · next tracks" }, stays = true) {
                         resetCoach = false; review.undoCoaching()
                     })
+                }
+                if (learned.count > 0 || learned.observations > 0) {
                     add(MusicMenuItem(if (resetCoach) "Confirm clear coaching" else "Coach · reset learning",
-                        if (resetCoach) "Press OK again · only coaching" else "Clear ${learned.count} local lessons", stays = true) {
+                        if (resetCoach) "Press OK again · only coaching" else "Clear ${learned.count} lessons and ${learned.observations} delivery observations", stays = true) {
                         if (resetCoach) { resetCoach = false; review.resetCoaching() } else resetCoach = true
                     })
                 }
@@ -733,7 +736,20 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, onPlan = { choreography = it; choreographyReady = true }, onWorldHold = { worldHold = it }) }
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, onPlan = { choreography = it; choreographyReady = true }, onWorldHold = { worldHold = it }, academy = coaching,
+                        academyActive = showing && page == StagePage.Stage && wordsAlpha >= .95f,
+                        onWorldEvidence = { signals ->
+                            val owner = coachOwner
+                            val load = state.loadId
+                            val trackId = state.track?.videoId.orEmpty()
+                            if (owner != null && coaching != null && trackId.isNotBlank() && page == StagePage.Stage &&
+                                showing && wordsAlpha >= .95f && !reduced) withContext(Dispatchers.IO) {
+                                runCatching { stageCoachRepository.observe(owner, load, trackId, signals) {
+                                    StageCoachOwner.current() == owner && player.state.value.loadId == load &&
+                                        player.state.value.track?.videoId == trackId
+                                } }
+                            }
+                        }) }
                     else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {

@@ -147,15 +147,15 @@ internal class StageAiReviewSession(private val scope: CoroutineScope, private v
 
     /** Undo and reset are independent of ChatGPT availability. They never affect this track's already frozen plan. */
     fun undoCoaching() = editCoaching { it.undo() }
-    fun resetCoaching() = editCoaching { StageCoachRules.History() }
+    fun resetCoaching() = editCoaching(reset = true) { StageCoachRules.History() }
 
-    private fun editCoaching(edit: (StageCoachRules.History) -> StageCoachRules.History) {
+    private fun editCoaching(reset: Boolean = false, edit: (StageCoachRules.History) -> StageCoachRules.History) {
         if (coachBusy) return
         val owner = deps.coachOwner() ?: return
         coachBusy = true
         scope.launch {
             val next = withContext(Dispatchers.IO) {
-                runCatching { deps.coachStore.change(owner, { deps.coachOwner() == owner }, edit) }.getOrNull()
+                runCatching { if (reset) deps.coachStore.reset(owner) { deps.coachOwner() == owner } else deps.coachStore.change(owner, { deps.coachOwner() == owner }, edit) }.getOrNull()
             }
             coachBusy = false
             if (deps.coachOwner() != owner) return@launch
@@ -273,6 +273,7 @@ internal fun StageAiReviewPanel(session: StageAiReviewSession, scroll: ScrollSta
                 text("Local Coach suggests ${candidate.id} for this section · ${candidate.popup?.anchor?.name ?: "framing preview"} (no AI call).", 26)
             } ?: text("No compatible learned recommendation for this geometry yet.", 25)
             text("Trivia preferences gently break ties between equally safe, same-width slots on future tracks. Framing preferences only rank future review choices. Undo or clear in Stage menu.", 24)
+            text("DIRECTOR ACADEMY · ${learned.observations} local delivery observations. Existing safe photographic effects only. No AI call; clear learning in Stage menu.", 24)
         }
         if (session.coachMessage.isNotBlank()) text(session.coachMessage, 25, accent, true)
         if (shot != null) Row(horizontalArrangement = Arrangement.spacedBy(34.dp)) {

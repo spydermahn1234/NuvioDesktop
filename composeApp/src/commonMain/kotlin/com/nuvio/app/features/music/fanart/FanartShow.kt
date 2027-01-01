@@ -233,6 +233,9 @@ internal fun FanartShow(
     performance: StagePersonality.Run? = null,
     onPlan: (StageChoreography.Plan) -> Unit = {},
     onWorldHold: (StageWorldDelivery.ArtHold?) -> Unit = {},
+    academy: StageCoachRules.History? = null,
+    academyActive: Boolean = true,
+    onWorldEvidence: suspend (List<StageCoachRules.Evidence>) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
     val production = performance?.production?.takeUnless { reduced }
@@ -290,15 +293,30 @@ internal fun FanartShow(
         }
         worldBook=next
     }
+    // No evidence comes from planning or draw-time speculation. Only the delivery ledger's terminal events.
+    val academySeen = remember(scenes, reduced) { mutableSetOf<StageCoachRules.Evidence>() }
+    LaunchedEffect(worldBook, scenes) {
+        val fresh = StageCoachRules.evidence(worldBook, scenes).filter { academySeen.add(it) }
+        if (!reduced && academyActive && fresh.isNotEmpty()) onWorldEvidence(fresh)
+    }
     val baseReview = remember(scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story, grid, frames, high, art, shots, looks) {
         val clock = Snapshot.withoutReadObservation { position.value }
         val from = PlanRules.from(scenes, shape, clock)
         // Worlds use a playback delivery ledger below, separate from the ordinary score:
         // metadata may replan future lyrics but cannot spend a world's render quota.
+        val ordinary = extras.forWorlds(scenes.size, emptyMap())
+        val loved = memory.loved(scenes)
         val proposed=if(reduced) FanartDirector.Show(List(scenes.size){FanartDirector.Act.Poster},emptyList(),null)
-        else FanartDirector.plan(scenes,shape,directions.acts,bandFrom,fights,memory.loved(scenes),
-            extras.forWorlds(scenes.size,emptyMap()),cinema=story) { a,b->map?.count(Onset.KICK,a,b) ?: 0 }
-        StageReview.rehearse(scenes,proposed,grid,reduced,shots,art,looks,frames,high,plans[0],from)
+        else FanartDirector.plan(scenes,shape,directions.acts,bandFrom,fights,loved,
+            ordinary,cinema=story) { a,b->map?.count(Onset.KICK,a,b) ?: 0 }
+        StageReview.rehearse(scenes,proposed,grid,reduced,shots,art,looks,frames,high,plans[0],from,
+            cinema=story, taste=taste, alternates={
+                val assetless = StageExtras(person=false, choruses=ordinary.choruses, shots=ordinary.shots,
+                    looks=ordinary.looks, moment=ordinary.moment, taste=taste, worldFrom=scenes.size)
+                listOf(ordinary, assetless).map { variant ->
+                    FanartDirector.plan(scenes,shape,emptyMap(),bandFrom,fights,loved,variant,cinema=story) { a,b->map?.count(Onset.KICK,a,b) ?: 0 }
+                }
+            })
     }
     SideEffect { plans[0]=baseReview }
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
@@ -314,11 +332,11 @@ internal fun FanartShow(
         StageChoreography.phrases(scenes,baseReview.show.acts)+basePiles.map { StageChoreography.pile(it,grid) }
     }
     val bookInput=worldBook
-    val queuedWorlds=remember(baseReview,worldBook,worldTick,reduced,extras,score,shape,story,endsAt,looks,art,frames,high,baseSpans) {
+    val queuedWorlds=remember(baseReview,worldBook,worldTick,reduced,extras,score,shape,story,endsAt,looks,art,frames,high,baseSpans,academy) {
         if(reduced) StageWorldDelivery.Book() else StageWorldDelivery.schedule(scenes,baseReview.show.acts,
             Snapshot.withoutReadObservation { position.value },worldBook, conflict={ i ->
                 StageWorldDelivery.owner(scenes[i],baseSpans+prior[0].spans,previousPiles[0])
-            }) { act,i->
+            }, preference={ academy?.rank(it) ?: 0 }) { act,i->
             val sc=scenes[i]
             art!=null && extras.worldArts>=StageWorlds.required(act) && extras.taste.takes(act,i) &&
                 (extras.allows(act,sc.inMs) || looks[art]?.allows(act)==true) &&

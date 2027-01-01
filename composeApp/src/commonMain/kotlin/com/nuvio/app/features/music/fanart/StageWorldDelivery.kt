@@ -77,7 +77,7 @@ internal object StageWorldDelivery {
     }
     /** Keep valid reservations stable across metadata passes; superseded normal directions
      * are recorded separately from real geometry vetoes. Never pick a past or failed line. */
-    fun schedule(scenes:List<Scene>,baseActs:List<Act>,clock:Long,book:Book,conflict:(Int)->String?={null},permit:(Act,Int)->Boolean):Book {
+    fun schedule(scenes:List<Scene>,baseActs:List<Act>,clock:Long,book:Book,conflict:(Int)->String?={null}, preference:(Act)->Int={0},permit:(Act,Int)->Boolean):Book {
         var next=book
         for(slot in book.slots) {
             val s=scenes.getOrNull(slot.scene)
@@ -113,7 +113,7 @@ internal object StageWorldDelivery {
                 } ?: return@mapNotNull null
                 Slot(index,act) to history.any { it.reason.counts }
             }
-            candidates.minWithOrNull(compareBy<Pair<Slot,Boolean>> { it.first.scene }.thenByDescending { it.second })
+            candidates.minWithOrNull(compareBy<Pair<Slot,Boolean>> { it.first.scene }.thenByDescending { it.second }.thenByDescending { preference(it.first.act) })
                 ?.let { chosen+=it.first }
         }
         val sorted=chosen.sortedBy { it.scene }

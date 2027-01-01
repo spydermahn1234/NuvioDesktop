@@ -97,45 +97,106 @@ internal object StageCameraPlan {
             abs(a.eye - b.eye) * 3f - abs(a.light - b.light) - abs(a.cover - b.cover) * .4f
     }
 
+    // A small beam keeps alternative paths alive until the next chorus or the closing reprise.
+    // No new timing is invented: the existing ShotRules list supplies every cut and musical lock.
+    private const val FILM_PATHS = 8
+    private const val FILM_TAKES = 12
+    private const val CHANGE_COST = .32f
+
+    private data class FilmTake(val shots: List<Shot>, val score: Float)
+
+    private fun hero(shot: Shot): Boolean =
+        "chorus" in shot.why || "opening" in shot.why || shot.why.substringBefore(" · ") == "drop"
+
+    /** Use the projected frame, not an unzoomed source face, to distinguish a portrait's scale. */
+    private fun framedScale(f: PictureFacts, src: Source, head: FanartShowRules.Box, tall: Float): Scale {
+        if (f.faces.size > 1) return Scale.Group
+        val h = (head.bottom - head.top) / tall
+        return when {
+            h >= .56f -> Scale.Extreme
+            h >= .32f -> Scale.Close
+            src.type == "concert" -> Scale.Performance
+            h >= .16f -> Scale.Medium
+            else -> Scale.Wide
+        }
+    }
+
+    private fun roleContrast(previousBeat: Beat, beat: Beat, previous: ShotInfo, next: ShotInfo): Float {
+        if (previousBeat == beat) return 0f
+        val close = setOf(Scale.Close, Scale.Extreme)
+        val open = setOf(Scale.Wide, Scale.Group, Scale.Performance)
+        return when {
+            beat == Beat.Build && next.scale in close && previous.scale !in close -> .35f
+            beat in setOf(Beat.Break, Beat.Outro) && next.scale in open && previous.scale !in open -> .35f
+            beat == Beat.Verse && next.scale in setOf(Scale.Medium, Scale.Close) && previous.scale in open -> .30f
+            else -> 0f
+        }
+    }
+
     fun edit(plan: ShotList?, arts: List<String>, facts: Map<String, PictureFacts>, frames: Map<String, PictureFrame>,
              tall: Float, story: StageCinema.Plan, narrative: StageStory.Plan? = null,
              scenes: List<FanartShowRules.Scene> = emptyList()): ShotList? {
         if (plan == null || plan.shots.isEmpty()) return plan
+        if (!tall.isFinite() || tall <= 0f) return plan
         val take = take(story)
-        val info = arts.mapNotNull { url ->
+        val info = arts.distinct().mapNotNull { url ->
             val f = facts[url] ?: return@mapNotNull null
             val frame = frames[url] ?: PictureFrame.NONE
             val head = StageQuality.faces(f, frame, tall).firstOrNull() ?: return@mapNotNull null
             val src = source(url)
             val marks = StageVision.Projection(f, frame, tall).eyes
-            url to ShotInfo(scale(f, src), src, (marks?.x ?: ((head.left + head.right) * .5f)) / 1920f,
-                (marks?.y ?: (head.top * .6f + head.bottom * .4f)) / tall, f.light, f.cover,
-                StageQuality.framingGrade(f, frame, tall).clear, marks)
+            // A promoted alternative must be safe at the actual supplied, full-cover frame.
+            val safe = StageQuality.cover(f.width, f.height, tall, frame) == frame &&
+                StageQuality.framingGrade(f, frame, tall).clear
+            url to ShotInfo(framedScale(f, src, head, tall), src, (marks?.x ?: ((head.left + head.right) * .5f)) / 1920f,
+                (marks?.y ?: (head.top * .6f + head.bottom * .4f)) / tall, f.light, f.cover, safe, marks)
         }.toMap()
-        val result = mutableListOf(plan.shots.first())
-        val motifs = plan.shots.filter { "chorus" in it.why || "opening" in it.why }.map { it.url }.toSet()
-        for (i in 1..plan.shots.lastIndex) {
-            val shot = plan.shots[i]
-            val hero = "chorus" in shot.why || "opening" in shot.why || shot.why == "drop"
-            if (!hero && take != null && shot.fromMs in take) continue
-            val prior = info[result.last().url]
+        val motifs = plan.shots.filter(::hero).map { it.url }.toSet()
+        // Anchors are inviolable: opening, recurrent hook images, last chorus, drop and reprise.
+        // A long-take verse is still held; do not add a single cut.
+        val slots = plan.shots.filterIndexed { i, s -> i == 0 || hero(s) || take == null || s.fromMs !in take }
+        var film = listOf(FilmTake(listOf(slots.first()), 0f))
+        for (i in 1..slots.lastIndex) {
+            val shot = slots[i]
+            val locked = hero(shot)
             val chosen = info[shot.url]
-            var use = shot
-            if (!hero && prior != null && prior.safe && chosen != null && chosen.safe) {
-                val beat = story.beat(shot.fromMs + 1200L)
-                val cue = narrative?.cues?.getOrNull(FanartShowRules.sceneAt(scenes, shot.fromMs + 1200L))
-                fun rank(f: ShotInfo) = score(prior, f, beat, cue, narrative?.style)
-                val avoid = result.takeLast(3).map { it.url } + listOfNotNull(plan.shots.getOrNull(i + 1)?.url)
-                val best = info.entries.filter { (url, f) ->
-                    f.safe && url !in avoid && url !in motifs && abs(f.light - chosen.light) < .22f &&
-                        abs(f.eye - prior.eye) < .12f && abs(f.x - prior.x) < .18f
-                }.maxByOrNull { rank(it.value) }
-                if (best != null && rank(best.value) > rank(chosen) + .32f)
-                    use = shot.copy(url = best.key, why = shot.why + " · match cut")
+            val beat = story.beat(shot.fromMs + 1200L)
+            val cue = narrative?.cues?.getOrNull(FanartShowRules.sceneAt(scenes, shot.fromMs + 1200L))
+            val expanded = film.flatMap { path ->
+                val last = path.shots.last()
+                val prior = info[last.url]
+                val previousBeat = story.beat(last.fromMs + 1200L)
+                val recent = path.shots.takeLast(3).map { it.url }
+                fun rank(url: String, candidate: ShotInfo?): Float {
+                    // The fixed next chorus/outro contributes its match score too: we are choosing
+                    // a path toward it, rather than treating every cut as a separate decision.
+                    val match = if (prior != null && candidate != null && prior.safe && candidate.safe)
+                        score(prior, candidate, beat, cue, narrative?.style) +
+                            roleContrast(previousBeat, beat, prior, candidate) else 0f
+                    if (locked) return match
+                    // Avoid A/B/A/B loops while leaving deliberate motifs and small galleries alone.
+                    val repeat = if (url in recent) .85f else 0f
+                    return match - repeat - if (url == shot.url) 0f else CHANGE_COST
+                }
+                val alternatives = if (locked || prior?.safe != true || chosen?.safe != true) emptyList() else {
+                    val nextUrl = slots.getOrNull(i + 1)?.url
+                    info.entries.asSequence().filter { (url, f) ->
+                        url != shot.url && f.safe && url !in recent && url !in motifs && url != nextUrl &&
+                            abs(f.light - chosen.light) < .22f &&
+                            abs(f.eye - prior.eye) < .12f && abs(f.x - prior.x) < .18f
+                    }.sortedByDescending { rank(it.key, it.value) }.take(FILM_TAKES).map { it.key }.toList()
+                }
+                // The original, already-rehearsed shot is always available. Unknown/unsafe facts are
+                // not grounds to invent a new take; leave them to the existing crop and live checks.
+                (listOf(shot.url) + alternatives).map { url ->
+                    val next = if (url == shot.url) shot else shot.copy(url = url, why = shot.why + " · film edit")
+                    FilmTake(if (url == last.url) path.shots else path.shots + next,
+                        path.score + rank(url, info[url]))
+                }
             }
-            if (use.url != result.last().url) result += use
+            film = expanded.sortedByDescending { it.score }.take(FILM_PATHS)
         }
-        return ShotList(result)
+        return ShotList(film.first().shots)
     }
 
     // Playback time is the only clock. Carry a single horizontal move across the dissolve,

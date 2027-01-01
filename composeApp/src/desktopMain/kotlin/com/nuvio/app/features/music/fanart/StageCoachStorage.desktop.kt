@@ -4,7 +4,7 @@ import com.nuvio.app.core.storage.DesktopStorage
 import java.nio.file.Files
 import java.util.Properties
 
-/** Local account-slot storage only; no export or sync. Writes are explicitly requested and run on IO. */
+/** Local account-slot storage only; no export or sync. Approved lessons and local delivery outcomes are written on IO. */
 internal actual object StageCoachStorage : StageCoachStore {
     private const val NAME = "nuvio_stage_coach"
     private val store by lazy { DesktopStorage.store(NAME) }

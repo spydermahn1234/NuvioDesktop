@@ -10,7 +10,37 @@ internal object StageCoachRules {
     const val LIMIT = 24
     enum class FrameHint { Hold, Wider, Closer, Left, Right }
     data class Lesson(val beat: StageCinema.Beat, val anchor: StageQuality.Anchor?, val frame: FrameHint?)
-    data class History(val lessons: List<Lesson> = emptyList()) {
+    // Outcomes store only generic effect labels; scene indices are transient deduplication keys.
+    data class Outcome(val act: FanartDirector.Act, val rendered: Boolean)
+    data class Evidence(val scene: Int, val outcome: Outcome)
+    private val worlds = setOf(FanartDirector.Act.Gallery, FanartDirector.Act.TypeArchitecture, FanartDirector.Act.DoubleExposure)
+    const val OUTCOME_LIMIT = 36
+    fun evidence(book: StageWorldDelivery.Book, scenes: List<FanartShowRules.Scene>): List<Evidence> {
+        val accepted = book.shown.mapNotNull { (act, ms) ->
+            val i = scenes.indexOfFirst { it.inMs == ms }
+            if (act in worlds && i >= 0) Evidence(i, Outcome(act, true)) else null
+        }
+        val declined = book.misses.mapNotNull { miss ->
+            val slot = miss.slot
+            val quality = when (miss.reason) {
+                StageWorldDelivery.Reason.UnsafeArt, StageWorldDelivery.Reason.UnsafeGeometry -> slot.phase.ordinal < StageWorldDelivery.Phase.Composed.ordinal
+                StageWorldDelivery.Reason.RenderVeto -> slot.phase == StageWorldDelivery.Phase.Composed
+                else -> false
+            }
+            if (quality && slot.scene in scenes.indices && slot.act in worlds &&
+                accepted.none { it.scene == slot.scene && it.outcome.act == slot.act }) Evidence(slot.scene, Outcome(slot.act, false)) else null
+        }
+        return accepted + declined
+    }
+    fun eligible(signal: Evidence) = signal.scene >= 0 && signal.outcome.act in worlds
+    data class History(val lessons: List<Lesson> = emptyList(), val outcomes: List<Outcome> = emptyList()) {
+        val observations get() = outcomes.size
+        fun rank(act: FanartDirector.Act): Int {
+            val samples = outcomes.filter { it.act == act }
+            if (samples.size < 3) return 0
+            return (samples.count { it.rendered } * 2 - samples.size) * 100 / (samples.size + 3)
+        }
+        fun observe(new: List<Outcome>) = copy(outcomes = (outcomes + new.filter { it.act in worlds }).takeLast(OUTCOME_LIMIT))
         val count get() = lessons.size
         fun anchor(beat: StageCinema.Beat) = lessons.lastOrNull { it.beat == beat && it.anchor != null }?.anchor
         fun frame(beat: StageCinema.Beat) = lessons.lastOrNull { it.beat == beat && it.frame != null }?.frame
@@ -18,9 +48,9 @@ internal object StageCoachRules {
             // Reapproving a cached review, or another identical recommendation, changes no weight.
             if ((lesson.anchor == null || anchor(lesson.beat) == lesson.anchor) &&
                 (lesson.frame == null || frame(lesson.beat) == lesson.frame)) return this
-            return History((lessons + lesson).takeLast(LIMIT))
+            return copy(lessons = (lessons + lesson).takeLast(LIMIT))
         }
-        fun undo() = History(lessons.dropLast(1))
+        fun undo() = copy(lessons = lessons.dropLast(1))
     }
     fun frameHint(current: PictureFrame, proposed: PictureFrame): FrameHint = when {
         proposed.scale < current.scale - .015f -> FrameHint.Wider
@@ -56,13 +86,20 @@ internal object StageCoachRules {
             ?.takeIf { affinity(it) > 0 }
     }
 
-    fun encode(history: History): String = "v1|" + history.lessons.takeLast(LIMIT).joinToString("|") {
+    fun encode(history: History): String = "v2|" + history.lessons.takeLast(LIMIT).joinToString("|") {
         "${it.beat.name},${it.anchor?.name ?: "-"},${it.frame?.name ?: "-"}"
+    } + ";" + history.outcomes.filter { it.act in worlds }.takeLast(OUTCOME_LIMIT).joinToString("|") {
+        "${it.act.name},${if (it.rendered) "1" else "0"}"
     }
 
     fun decode(raw: String?): History {
-        if (raw == null || raw.length > 4096 || !raw.startsWith("v1|")) return History()
-        val rows = raw.removePrefix("v1|").split('|')
+        if (raw == null || raw.length > 4096) return History()
+        val fields = when {
+            raw.startsWith("v1|") -> listOf(raw.removePrefix("v1|"), "")
+            raw.startsWith("v2|") -> raw.removePrefix("v2|").split(';').takeIf { it.size == 2 } ?: return History()
+            else -> return History()
+        }
+        val rows = fields[0].split('|')
         if (rows.size > LIMIT) return History()
         val lessons = rows.mapNotNull {
             val parts = it.split(',')
@@ -73,7 +110,14 @@ internal object StageCoachRules {
             if ((parts[1] != "-" && anchor == null) || (parts[2] != "-" && frame == null) || (anchor == null && frame == null)) return@mapNotNull null
             Lesson(beat, anchor, frame)
         }
-        return History(lessons)
+        val outcomeRows = fields[1].split('|')
+        val outcomes = if (outcomeRows.size > OUTCOME_LIMIT) emptyList() else outcomeRows.mapNotNull { row ->
+            val bits = row.split(',')
+            if (bits.size != 2 || bits[1] !in setOf("0", "1")) return@mapNotNull null
+            val act = worlds.firstOrNull { it.name == bits[0] } ?: return@mapNotNull null
+            Outcome(act, bits[1] == "1")
+        }
+        return History(lessons, outcomes)
     }
 }
 
@@ -107,19 +151,50 @@ internal expect object StageCoachStorage : StageCoachStore {
 
 internal class StageCoachRepository(private val store: StageCoachStore = StageCoachStorage) {
     private data class TrackKey(val owner: StageCoachOwner, val loadId: Long, val song: String)
-    private val tracks = LinkedHashMap<TrackKey, StageCoachRules.History>()
+    private data class Track(val history: StageCoachRules.History, val observed: MutableSet<StageCoachRules.Evidence> = mutableSetOf(), var blocked: Boolean = false)
+    private val tracks = LinkedHashMap<TrackKey, Track>()
 
     /** Stable for this playback even if Stage is closed and reopened. Never invalidated by coaching edits. */
     fun forTrack(owner: StageCoachOwner, loadId: Long, song: String): StageCoachRules.History = synchronized(this) {
         val key = TrackKey(owner, loadId, song)
-        tracks[key]?.let { return@synchronized it }
+        tracks[key]?.let { return@synchronized it.history }
         val kept = StageCoachRules.decode(store.load(owner))
-        tracks[key] = kept
+        tracks[key] = Track(kept)
         while (tracks.size > 16) tracks.remove(tracks.keys.first())
         kept
     }
 
     fun load(owner: StageCoachOwner) = synchronized(this) { StageCoachRules.decode(store.load(owner)) }
+    /** Bounded playback-local deduplication, including reopen and seeks. */
+    fun observe(owner: StageCoachOwner, loadId: Long, song: String, signals: List<StageCoachRules.Evidence>, wanted: () -> Boolean): StageCoachRules.History? = synchronized(this) {
+        if (!wanted()) return@synchronized null
+        val track = tracks[TrackKey(owner, loadId, song)] ?: return@synchronized null
+        if (track.blocked) return@synchronized null
+        val fresh = mutableListOf<StageCoachRules.Evidence>()
+        for (signal in signals.filter(StageCoachRules::eligible)) {
+            val seen = track.observed + fresh
+            if (seen.any { it.scene == signal.scene && it.outcome.act == signal.outcome.act }) continue
+            val limit = if (signal.outcome.rendered) 1 else StageWorldDelivery.MAX_TRIES
+            if (seen.count { it.outcome == signal.outcome } >= limit) continue
+            fresh += signal
+        }
+        val before = StageCoachRules.decode(store.load(owner))
+        if (!wanted()) return@synchronized null
+        if (fresh.isEmpty()) return@synchronized before
+        val after = before.observe(fresh.map { it.outcome })
+        if (after != before && !store.save(owner, StageCoachRules.encode(after))) return@synchronized null
+        track.observed.addAll(fresh)
+        after
+    }
+    /** Reset blocks this playback's ledger from refilling the cleared data. */
+    fun reset(owner: StageCoachOwner, wanted: () -> Boolean): StageCoachRules.History? = synchronized(this) {
+        if (!wanted()) return@synchronized null
+        val empty = StageCoachRules.History()
+        if (!store.save(owner, StageCoachRules.encode(empty))) return@synchronized null
+        tracks.filterKeys { it.owner == owner }.values.forEach { it.blocked = true }
+        empty
+    }
+
 
     /** Local indices may be reused after deletion; remove that index's lessons on the delete path. */
     fun removeAnonymousProfile(account: String, index: Int) = synchronized(this) {
