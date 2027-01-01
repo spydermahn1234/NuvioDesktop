@@ -44,10 +44,17 @@ internal fun worldVisual(act:Act, s:Scene, ready:WorldReady, glyphs:List<Monumen
     if(act==Act.Gallery) {
         // Each plane's face-safe crop must survive its entire journey, including the resolved shot.
         val start=StageWorlds.gallery(tall,.35f)
-        val left=alt.firstOrNull { StageWorlds.planeFit(it.photo,start.left)!=null } ?: return null
-        val right=alt.firstOrNull { it.url!=left.url && StageWorlds.planeFit(it.photo,start.right)!=null } ?: return null
-        for(n in 0..12) if(galleryFits(hero,left,right,frame,tall,n/12f)==null) return null
-        return WorldVisual(act,foreground,hero,cover,listOf(left,right),frame,tall)
+        // The first two individually suitable photos need not be a suitable pair.
+        // Try the small prepared set before declining, with the same full-motion checks.
+        for (left in alt.take(4)) {
+            if(StageWorlds.planeFit(left.photo,start.left)==null) continue
+            for (right in alt.take(4)) {
+                if(right.url==left.url || StageWorlds.planeFit(right.photo,start.right)==null) continue
+                if((0..12).all { n->galleryFits(hero,left,right,frame,tall,n/12f)!=null })
+                    return WorldVisual(act,foreground,hero,cover,listOf(left,right),frame,tall)
+            }
+        }
+        return null
     }
     if(act==Act.TypeArchitecture) {
         val g=word ?: return null
@@ -55,8 +62,10 @@ internal fun worldVisual(act:Act, s:Scene, ready:WorldReady, glyphs:List<Monumen
         val aperture=StageWorlds.aperture(metric,tall,foreground) ?: return null
         // Letter apertures are intentional image cuts, not full-face portrait frames.
         // The full primary portrait remains safely framed underneath.
-        val images=alt.filter { StageWorlds.fit(it.photo,StageWorlds.page(tall),0f,requireFaces=false)!=null }.take(2)
-        if(images.size!=2) return null
+        val other=alt.filter { StageWorlds.fit(it.photo,StageWorlds.page(tall),0f,requireFaces=false)!=null }.take(2)
+        // A single genuine source is a deliberate single-photograph reveal, not a
+        // fabricated match cut. Two or three photos retain the photographic edit.
+        val images=if(other.size>=2) other else if(other.size==1) listOf(other.first(),hero) else listOf(hero)
         return WorldVisual(act,foreground,hero,cover,images,frame,tall,aperture,g)
     }
     if(act==Act.DoubleExposure && body!=null) {
@@ -143,20 +152,23 @@ internal fun DrawScope.drawWorld(w:WorldVisual, s:Scene, now:Long, kick:Float, b
     }
     if(w.act==Act.TypeArchitecture) {
         val g=w.glyph ?: return false; val c=w.aperture ?: return false
-        val a=w.alternatives.getOrNull(0) ?: return false; val b=w.alternatives.getOrNull(1) ?: return false
+        val a=w.alternatives.firstOrNull() ?: return false
+        val b=w.alternatives.getOrNull(1)
         val full=StageWorlds.page(w.tall)
-        // Photo-only motion. Fixed glyph metrics allow a true photographic match within the type.
+        // A single photo follows its original crop; the glyph mask reveals it in
+        // a new way. Multiple sources use the existing true match cut.
         val travel=FanartDirector.smooth(p)*.025f
-        val fa=StageWorlds.fit(a.photo,full,0f,PictureFrame(1f+travel),requireFaces=false) ?: return false
-        val baseB=StageWorlds.fit(b.photo,full,0f,PictureFrame(1.025f-travel),requireFaces=false) ?: return false
+        val fa=if(b==null) w.heroFit else StageWorlds.fit(a.photo,full,0f,PictureFrame(1f+travel),requireFaces=false) ?: return false
+        val baseB=b?.let { StageWorlds.fit(it.photo,full,0f,PictureFrame(1.025f-travel),requireFaces=false) }
+        if(b!=null && baseB==null) return false
         fun anchor(asset:WorldAsset,fit:StageWorlds.Fit):Pair<Float,Float>? {
             val eyes=asset.facts.eyes
             if(eyes!=null) return (fit.image.left+(fit.image.right-fit.image.left)*eyes.x) to
                 (fit.image.top+(fit.image.bottom-fit.image.top)*eyes.y)
             return fit.heads.firstOrNull()?.let { (it.left+it.right)/2 to (it.top+it.bottom)/2 }
         }
-        val target=anchor(a,fa); val source=anchor(b,baseB)
-        val fb=if(target!=null && source!=null)
+        val target=anchor(a,fa); val source=if(b!=null && baseB!=null) anchor(b,baseB) else null
+        val fb=if(b!=null && target!=null && source!=null)
             StageWorlds.fit(b.photo,full,0f,PictureFrame(1.025f-travel,target.first-source.first,target.second-source.second),requireFaces=false) ?: baseB
         else baseB
         photo(w.hero,w.heroFit,1f,light+(minOf(light,.30f)-light)*alpha)
@@ -180,8 +192,10 @@ internal fun DrawScope.drawWorld(w:WorldVisual, s:Scene, now:Long, kick:Float, b
         val split=c.x+g.getBoundingBox(splitChar).left*k
         val cut=FanartDirector.smooth((p-.40f)/.15f)
         photo(a,fa,1f,.95f)
-        clipRect(0f,0f,split,w.tall) { photo(b,fb,cut,.95f) }
-        clipRect(split,0f,PAGE,w.tall) { photo(b,fb,1f,.95f); photo(a,fa,cut,.95f) }
+        if(b!=null && fb!=null) {
+            clipRect(0f,0f,split,w.tall) { photo(b,fb,cut,.95f) }
+            clipRect(split,0f,PAGE,w.tall) { photo(b,fb,1f,.95f); photo(a,fa,cut,.95f) }
+        }
         canvas.restore()
         canvas.restore()
         canvas.restore()
@@ -213,3 +227,4 @@ internal fun DrawScope.drawWorld(w:WorldVisual, s:Scene, now:Long, kick:Float, b
     }
     return false
 }
+

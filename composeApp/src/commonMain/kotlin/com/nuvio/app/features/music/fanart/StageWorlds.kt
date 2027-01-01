@@ -10,11 +10,35 @@ import kotlin.math.min
 /** Three photographic acts. Only measured artwork geometry may move; the sung line is fitted once. */
 internal object StageWorlds {
     val acts = setOf(Act.Gallery, Act.TypeArchitecture, Act.DoubleExposure)
-    fun required(act: Act) = if (act == Act.DoubleExposure) 2 else 3 // includes the primary photo
+    /** Type can reveal one photograph through the glyphs; the other worlds need real distinct shots. */
+    fun required(act: Act) = when (act) {
+        Act.TypeArchitecture -> 1
+        Act.DoubleExposure -> 2
+        else -> 3
+    }
+
+    /** Reserve a few readable musical phrases, independently of the old portrait-effect round.
+     * Do not overwrite an intentional lyric, a rap page, or a loved line. Each world gets at most
+     * one slot, and a song with one photograph is still eligible for photographic type. */
+    fun reserve(scenes: List<Scene>, acts: MutableList<Act>, from: Int = 0,
+                already: Map<Act, Long> = emptyMap(), permits: (Act, Int) -> Boolean) {
+        val pending = mutableListOf(Act.Gallery, Act.TypeArchitecture, Act.DoubleExposure).apply { removeAll(already.keys) }
+        var last: Long? = already.values.maxOrNull()
+        for (i in from.coerceIn(0, scenes.size) until scenes.size) {
+            if (pending.isEmpty()) break
+            val s = scenes[i]
+            if (acts[i] != Act.Poster && acts[i] != Act.Force) continue
+            if (s.inMs < 6_000L || last?.let { s.inMs - it < 24_000L } == true) continue
+            val chosen = pending.firstOrNull { eligible(it, s) && permits(it, i) } ?: continue
+            acts[i] = chosen
+            pending.remove(chosen)
+            last = s.inMs
+        }
+    }
 
     fun eligible(act: Act, s: Scene): Boolean {
         if (act !in acts || s.kind != FanartShowRules.Kind.Line || s.words.size !in 2..8 ||
-            s.words.last().toMs - s.words.first().fromMs < 2600L || StageReview.fast(s)) return false
+            s.words.last().toMs - s.words.first().fromMs < (if (act == Act.TypeArchitecture) 2000L else 2600L) || StageReview.fast(s)) return false
         return act != Act.TypeArchitecture || keyword(s) != null
     }
 
@@ -191,3 +215,4 @@ internal object StageWorlds {
         return b.takeIf { occupied(it)>.12f }
     }
 }
+

@@ -23,9 +23,9 @@ class StageWorldsTest {
         assertTrue(Act.Monument in good && Act.Mouth in good && Act.Inside in good)
         assertTrue(Act.Orbit !in good)
         val fewer=FanartDirector.plan(lines,shape,extras=StageExtras(person=true,worldArts=2)) { _,_->0 }.acts
-        assertTrue(Act.Gallery !in fewer && Act.TypeArchitecture !in fewer && Act.DoubleExposure in fewer)
+        assertTrue(Act.Gallery !in fewer && Act.TypeArchitecture in fewer && Act.DoubleExposure in fewer)
         val no=FanartDirector.plan(lines,shape,extras=StageExtras(person=true,worldArts=1)) { _,_->0 }.acts
-        assertTrue(no.none { it in StageWorlds.acts })
+        assertEquals(setOf(Act.TypeArchitecture), no.filter { it in StageWorlds.acts }.toSet())
         val rap=List(100) { line(1000L+it*1000L,150L) }
         assertTrue(FanartDirector.plan(rap,shape,extras=StageExtras(person=true,worldArts=4)) { _,_->0 }.acts.none { it in StageWorlds.acts })
         val score=StageChoreography.Plan(StageChoreography.phrases(lines,good))
@@ -34,6 +34,50 @@ class StageWorldsTest {
             assertTrue(score.holds(s.inMs+20))
             assertFalse(score.busy(s.inMs+20,s.inMs+100))
         }
+    }
+    @Test fun realLengthSongsWithSinglePhotoGetAReadableWorldWithoutOverwritingLyrics() {
+        val scenes=List(36) { line(1000L+it*4000L, 600L) }
+        val acts=MutableList(scenes.size) { Act.Poster }
+        acts[2]=Act.Loved
+        acts[3]=Act.Rhyme
+        StageWorlds.reserve(scenes,acts) { act,_ -> StageWorlds.required(act)<=1 }
+        assertEquals(Act.Loved,acts[2])
+        assertEquals(Act.Rhyme,acts[3])
+        assertEquals(1,acts.count { it==Act.TypeArchitecture })
+        assertTrue(acts.none { it==Act.Gallery || it==Act.DoubleExposure })
+        assertTrue(scenes[acts.indexOf(Act.TypeArchitecture)].inMs<30_000L)
+    }
+    @Test fun eachRealWorldGetsItsOwnSpacedOpportunityAndRespectsEligibility() {
+        val scenes=List(36) { line(1000L+it*4000L,800L) }
+        val acts=MutableList(scenes.size){ Act.Poster }
+        StageWorlds.reserve(scenes,acts) { act,i -> act!=Act.Gallery || i>=5 }
+        val used=acts.indices.filter { acts[it] in StageWorlds.acts }
+        assertEquals(StageWorlds.acts,used.map { acts[it] }.toSet())
+        assertEquals(3,used.size)
+        assertTrue(used.zipWithNext().all { (a,b) -> scenes[b].inMs-scenes[a].inMs>=24_000L })
+        assertTrue(acts.indexOf(Act.Gallery)>=5)
+    }
+    @Test fun laterAnalysisGetsAFutureSlotInsteadOfSpendingItOnADeclinedPastLine() {
+        val scenes=List(36) { line(1000L+it*4000L) }
+        val acts=MutableList(scenes.size) { Act.Poster }
+        StageWorlds.reserve(scenes,acts,from=14,already=mapOf(Act.Gallery to scenes[4].inMs)) { act,_ -> act!=Act.DoubleExposure }
+        assertTrue(acts.take(14).all { it==Act.Poster })
+        assertEquals(Act.TypeArchitecture,acts[14])
+        assertTrue(Act.Gallery !in acts)
+    }
+    @Test fun singlePhotoWorldSurvivesTheRealCinemaAndReviewChain() {
+        val scenes=List(36) { line(1000L+it*4000L,600L) }
+        val shape=SongShape(listOf(SongSection(0L,145_000L,SectionKind.Verse)))
+        val facts=PictureFacts(true,listOf(Box(.46f,.18f,.57f,.38f)),.4f,.4f,1600,900)
+        val shots=ShotList(listOf(Shot(0L,"hero","opening")))
+        val looks=mapOf("hero" to facts)
+        val frames=mapOf("hero" to PictureFrame.NONE)
+        val extra=StageExtras(person=true,shots=shots,looks=looks,worldArts=1)
+        val proposed=FanartDirector.plan(scenes,shape,extras=extra,cinema=StageCinema.plan(shape,145_000L)) { _,_->0 }
+        val reviewed=StageReview.rehearse(scenes,proposed,emptyList(),false,shots,"hero",looks,frames,1080f,null,0)
+        assertEquals(1,reviewed.show.acts.count { it==Act.TypeArchitecture })
+        assertTrue(reviewed.show.acts.none { it==Act.Gallery || it==Act.DoubleExposure })
+        assertTrue(StageChoreography.phrases(scenes,reviewed.show.acts).any { it.allowsPops })
     }
     @Test fun galleryMovesOnlyThePhotosAndResolvesToTheSameFullFrame() {
         for(h in listOf(1080f,900f,800f)) {
@@ -77,3 +121,4 @@ class StageWorldsTest {
         assertNull(StageWorlds.exposureBand(listOf(Box(0f,600f,1000f,1020f)),1080f) { 1f })
     }
 }
+

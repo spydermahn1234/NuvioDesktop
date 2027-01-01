@@ -135,7 +135,17 @@ internal object FanartDirector {
             same[wish] = i
         }
 
-        if (extras != null) third(scenes, shape, lines, acts, extras, bandFrom)
+        if (extras != null) {
+            third(scenes, shape, lines, acts, extras, bandFrom)
+            // These sustained photographic phrases earn their own opportunities rather than
+            // competing for a rare ninth-line portrait slot. Keep the music and taste guards.
+            StageWorlds.reserve(scenes, acts, extras.worldFrom, extras.worldAlready) { act, i ->
+                val scene = scenes[i]
+                extras.taste.takes(act, i) && extras.allows(act, scene.inMs) &&
+                    shape.drops.none { it in scene.inMs - 950L..scene.outMs + 950L } &&
+                    cinema?.allowsAccent(scene.words.first().fromMs, scene.words.last().toMs, null) != false
+            }
+        }
 
         // Each verse begins with the band: the lines after it are the page again.
         if (bandFrom != null) for (p in shape.parts.filter { it.kind == SectionKind.Verse }) {
@@ -185,7 +195,7 @@ internal object FanartDirector {
                 val s = scenes[i]
                 val from = s.words.first().fromMs
                 val to = s.words.last().toMs
-                val narrative = act in NARRATIVE || wishes[n] == act
+                val narrative = act in NARRATIVE || wishes[n] == act || act in StageWorlds.acts
                 if (!narrative && !cinema.allowsAccent(from, to, previousAccent)) acts[i] = Act.Poster
                 else if (act !in QUIET_ACTS) previousAccent = from
             }
@@ -261,7 +271,7 @@ internal object FanartDirector {
 
     /** These need somebody who can be cut out of the picture. */
     val PERSON = setOf(Act.Mouth, Act.Fill, Act.Inside, Act.Monument) + StageWorlds.acts
-    private val TURNS = listOf(Act.Monument, Act.Gallery, Act.Mouth, Act.TypeArchitecture, Act.Inside, Act.DoubleExposure)
+    private val TURNS = listOf(Act.Monument, Act.Mouth, Act.Inside)
 
     /** Retired acts and a distant mouth must never reach the old ring renderer. */
     fun portraitFallback(act: Act, near: Boolean): Act =
@@ -350,3 +360,4 @@ internal object FanartDirector {
 
     fun smooth(x: Float): Float = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 }
+

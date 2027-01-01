@@ -369,7 +369,12 @@ internal class StageExtras(
     val moment: StageMoment? = null,
     val taste: StageTaste = StageTaste(),
     val worldArts: Int = 0,
+    val worldFrom: Int = 0,
+    val worldAlready: Map<Act, Long> = emptyMap(),
 ) {
+    fun forWorlds(from: Int, already: Map<Act, Long>) =
+        StageExtras(person, choruses, shots, looks, moment, taste, worldArts, from, already)
+
     /** When the picture changes. */
     val changes: List<Long> = shots?.shots.orEmpty().drop(1).map { it.fromMs }
 
@@ -422,3 +427,4 @@ internal fun spoken(w: Word, atMs: Long): Float = ((atMs - w.fromMs + 40L) / 430
 internal fun forced(loud: Float): Float = 0.34f + 0.86f * loud.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
 internal fun decay(ms: Long, over: Float): Float = if (ms < 0) 0f else exp(-ms / over)
+
