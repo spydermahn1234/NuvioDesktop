@@ -13,7 +13,7 @@ internal object StageChoreography {
     }
 
     private val lockedActs = setOf(Act.Count, Act.Fill, Act.Duel, Act.Rhyme, Act.Window,
-        Act.Loved, Act.Stop, Act.Inside, Act.Mouth, Act.Monument, Act.Rapid)
+        Act.Loved, Act.Stop, Act.Inside, Act.Mouth, Act.Monument, Act.Rapid) + StageWorlds.acts
 
     fun phrases(scenes: List<Scene>, acts: List<Act>): List<Span> = buildList {
         var i = 0
@@ -23,7 +23,7 @@ internal object StageChoreography {
             if (act == null || act !in lockedActs) continue
             while (i < scenes.size && acts.getOrNull(i) == act) i++
             val tail = if (act == Act.Duel) 450L else FanartShowRules.GO_MS
-            add(Span(Lead.Phrase, scenes[first].inMs, scenes[i - 1].outMs + tail, allowsPops = act == Act.Monument))
+            add(Span(Lead.Phrase, scenes[first].inMs, scenes[i - 1].outMs + tail, allowsPops = act == Act.Monument || act in StageWorlds.acts))
         }
     }
 

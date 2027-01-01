@@ -9,7 +9,7 @@ import kotlin.math.abs
 /** Rehearse optional directions in song time. Never move words or drop cues. */
 internal object StageReview {
     private val busy = setOf(Act.Shake, Act.Spiral, Act.Blow, Act.Break, Act.Swing, Act.Jump, Act.Blink, Act.Run, Act.Turn)
-    private val portrait = setOf(Act.Mouth, Act.Inside, Act.Monument)
+    private val portrait = setOf(Act.Mouth, Act.Inside, Act.Monument) + StageWorlds.acts
     data class Decision(val proposed: Act, val act: Act, val confidence: String, val reason: String)
     data class Report(val show: Show, val decisions: List<Decision>) {
         val changes = decisions.count { it.proposed != it.act }
@@ -52,6 +52,7 @@ internal object StageReview {
             val reject = when {
                 a == Act.Orbit -> "retired neck-ring"
                 a == Act.Monument && MonumentRules.keyword(s) == null -> "no room for a monument"
+                a in StageWorlds.acts && !StageWorlds.eligible(a,s) -> "no room for this camera act"
                 reduced && a != Act.Poster -> "reduced motion"
                 !clear -> if (facts == null) "portrait unverified" else "unsafe portrait"
                 a !in busy -> null

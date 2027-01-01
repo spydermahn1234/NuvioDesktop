@@ -368,13 +368,14 @@ internal class StageExtras(
     /** fork:big-moment, fork:stage-taste */
     val moment: StageMoment? = null,
     val taste: StageTaste = StageTaste(),
+    val worldArts: Int = 0,
 ) {
     /** When the picture changes. */
     val changes: List<Long> = shots?.shots.orEmpty().drop(1).map { it.fromMs }
 
     /** Whether the picture that is there at [ms] can do [act]; just after a change nobody stands there yet. */
     fun allows(act: Act, ms: Long): Boolean {
-        if (act == Act.Orbit) return false
+        if (act == Act.Orbit || (act in StageWorlds.acts && worldArts < StageWorlds.required(act))) return false
         if (act !in FanartDirector.PERSON) return true
         if (!person) return false
         val shot = shots?.at(ms) ?: return true

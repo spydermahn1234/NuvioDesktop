@@ -243,6 +243,7 @@ internal fun FanartStage(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     performance: StagePersonality.Run? = null,
+    cursorEnabled: Boolean = true,
 ) {
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
     val artistRef = state.track?.artists?.firstOrNull() ?: state.album?.artists?.firstOrNull()
@@ -582,11 +583,13 @@ internal fun FanartStage(
     val chrome = fade(stageOn && !idle, "stageChrome", if (idle) FanartMotion.IDLE_FADE_MS else FanartMotion.FADE_MS)
     var wheel by remember { mutableFloatStateOf(0f) }
     var pointer by remember { mutableStateOf<Offset?>(null) }
+    val cursor = rememberStageCursorModifier(cursorEnabled && stageOn)
 
     BoxWithConstraints(
         modifier
             .fillMaxSize()
             .background(FanartInk.Dark)
+            .then(cursor)
             .keyLayer("FanartStage", active = true) { root.requestFocusLogged() }
             .focusProperties { onExit = { cancelFocusChange() } }
             .focusGroup()
@@ -978,7 +981,7 @@ private fun StageVideo(lyrics: StageLyrics, position: State<Long>) {
 
 /** [FanartStage] with the player, the lyrics, the artist's fan-art, the album's notes and everything the menu does. */
 @Composable
-internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenArtist: (String) -> Unit, onOpenAlbum: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenArtist: (String) -> Unit, onOpenAlbum: (String) -> Unit, modifier: Modifier = Modifier, cursorEnabled: Boolean = true) {
     // Back from a mouse or by voice does not come as a key.
     com.nuvio.app.core.ui.TabBackHandler { onClose() }
     val state by player.state.collectAsStateWithLifecycle()
@@ -1077,7 +1080,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
 
     FanartStage(
         state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, parts = live?.parts, memory = memory, film = film, reduced = rememberMusicReducedMotion(),
-        facts = facts, onLink = ::playLink, performance = performance,
+        facts = facts, onLink = ::playLink, performance = performance, cursorEnabled = cursorEnabled,
         items = { toQueue, toStory ->
             buildList {
                 val song: MusicTrack = track ?: return@buildList

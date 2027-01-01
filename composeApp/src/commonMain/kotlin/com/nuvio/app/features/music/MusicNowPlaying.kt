@@ -132,6 +132,7 @@ fun MusicNowPlayingHost(
             onOpenArtist = onOpenArtist,
             onOpenAlbum = onOpenAlbum,
             modifier = Modifier.fillMaxSize(),
+            cursorEnabled = open && state.isActive && !hidden,
         )
     }
 }

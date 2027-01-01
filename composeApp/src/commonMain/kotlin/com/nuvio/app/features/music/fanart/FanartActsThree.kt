@@ -54,6 +54,7 @@ internal class SceneMore(
     /** fork:words-inside - how deep in the picture the line stands. */
     val inside: InsidePlace? = null,
     val monument: MonumentVisual? = null,
+    val world: WorldVisual? = null,
 ) {
     companion object { val NONE = SceneMore() }
 }

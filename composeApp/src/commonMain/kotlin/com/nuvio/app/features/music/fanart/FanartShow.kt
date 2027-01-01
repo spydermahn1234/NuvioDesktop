@@ -100,8 +100,11 @@ private const val OPENED_MS = 1_100f
 private const val PASSING_BEFORE_MS = 25_000L
 
 /** The picture at [url] to be drawn at once; null when it does not come. */
-private suspend fun loadPainter(context: coil3.PlatformContext, url: String): androidx.compose.ui.graphics.painter.Painter? = runCatching {
-    (coil3.SingletonImageLoader.get(context).execute(coil3.request.ImageRequest.Builder(context).data(url).size(1920, 1080).build()) as? coil3.request.SuccessResult)?.image?.asPainter(context)
+private suspend fun loadPainter(context: coil3.PlatformContext, url: String, cacheOnly:Boolean = false): androidx.compose.ui.graphics.painter.Painter? = runCatching {
+    val request=coil3.request.ImageRequest.Builder(context).data(url).size(1920,1080).apply {
+        if(cacheOnly) networkCachePolicy(coil3.request.CachePolicy.DISABLED)
+    }.build()
+    (coil3.SingletonImageLoader.get(context).execute(request) as? coil3.request.SuccessResult)?.image?.asPainter(context)
 }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
 
 private val log = Logger.withTag("StageShow")
@@ -261,7 +264,10 @@ internal fun FanartShow(
     val hooks = remember(shape) { Growth.of(shape) }
     // fork:big-moment - once the song has been heard whole: a moment that wanders is none.
     val moment = remember(shape, durationMs, map?.complete, taste, reduced) { if (reduced || map?.complete != true || taste.share(StageTaste.MOMENT) == 0f) null else MomentRules.of(shape, durationMs) }
-    val extras = remember(hooks, art != null, shots, looks, moment, taste) { StageExtras(person = art != null, choruses = hooks, shots = shots, looks = looks, moment = moment, taste = taste) }
+    val extras = remember(hooks, art != null, shots, looks, moment, taste, arts) {
+        StageExtras(person = art != null, choruses = hooks, shots = shots, looks = looks, moment = moment,
+            taste = taste, worldArts = arts.distinct().size)
+    }
     // fork:shot-list - a better plan begins with the next part of the song: the line you are reading does not change.
     val grid = remember(map, map?.complete, reduced) {
         if (reduced || map == null || !map.complete) emptyList() else map.beat?.beatsMs?.map { it.toLong() }.orEmpty()
@@ -277,6 +283,39 @@ internal fun FanartShow(
     SideEffect { plans[0] = review }
     val show = review.show
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
+    // One potential photographic act at a time, entirely from the existing gallery/cache.
+    // Never wait for the network, never resurrect an act halfway through a line.
+    val upcomingWorld by remember(scenes,show,position,reduced) { derivedStateOf {
+        if(reduced) null else scenes.indices.firstOrNull { i ->
+            show.acts.getOrNull(i) in StageWorlds.acts && position.value in scenes[i].inMs-6500L until scenes[i].outMs
+        }
+    } }
+    var worldReady by remember { mutableStateOf<WorldReady?>(null) }
+    LaunchedEffect(upcomingWorld,art,arts,looks) {
+        val index=upcomingWorld
+        if(index!=null && worldReady?.scene==index && worldReady?.hero==art) return@LaunchedEffect
+        worldReady=null
+        if(index==null || art==null || position.value>=scenes[index].inMs) return@LaunchedEffect
+        val primary=looks[art] ?: return@LaunchedEffect
+        val hero=loadPainter(context,art,cacheOnly=true) ?: return@LaunchedEffect
+        val images=mutableListOf(WorldAsset(art,hero,primary))
+        val act=show.acts[index]
+        // Pick by measured suitability before decoding: a wide scene helps the exposure,
+        // and a tight close-up may not fit a gallery wing. No blind first-four starvation.
+        val candidates=arts.distinct().filter { it!=art && it in looks }.mapNotNull { url ->
+            val f=looks[url] ?: return@mapNotNull null
+            val photo=StageWorlds.Photo(f.width.toFloat(),f.height.toFloat(),f.faces)
+            val score=StageWorlds.assetScore(act,photo,high) ?: return@mapNotNull null
+            Triple(url,f,score)
+        }.sortedByDescending { it.third }
+        // At most four cache-only decode attempts; never warm unrelated art or fetch network data.
+        for((url,fact) in candidates.take(4)) {
+            if(position.value>=scenes[index].inMs) break
+            loadPainter(context,url,cacheOnly=true)?.let { images+=WorldAsset(url,it,fact) }
+        }
+        if(position.value<scenes[index].inMs && images.size>=StageWorlds.required(show.acts[index]))
+            worldReady=WorldReady(index,art,images.toList())
+    }
     val prior = remember(scenes, reduced) { arrayOf(StageChoreography.Plan()) }
     val phrases = remember(scenes, show, reduced) {
         if (reduced) emptyList() else StageChoreography.phrases(scenes, show.acts)
@@ -557,7 +596,11 @@ internal fun FanartShow(
     val voiced = fanartVoiceFamily()
     val weights = remember(voiced) { VOICE_WEIGHTS.map { heavy.copy(fontFamily = voiced, fontWeight = FontWeight(it)) } }
 
-    val ready = remember(piles, scenes, show, narrative, map, place.place, cut, cutout.frame, high, heavy, measurer, art, looks, frame) { HashMap<Int, ShowScene>() }
+    // Once fitted, the actual lyric cells, photo pan and mask survive incidental
+    // metadata refreshes until this act ends. A seek may decline an unarmed effect.
+    data class HeldWorld(val visual:WorldVisual,val cut:StageCutout?,val maskFrame:PictureFrame)
+    val heldWorlds = remember(scenes,worldReady,high) { HashMap<Int,HeldWorld>() }
+    val ready = remember(piles, scenes, show, narrative, map, place.place, cut, cutout.frame, high, heavy, measurer, art, looks, frame, worldReady) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
             val who = cut?.let { singer(it, high, cutout.frame) }
@@ -610,10 +653,25 @@ internal fun FanartShow(
                 }
             } else null
             if (held == FanartDirector.Act.Monument && monument == null) held = FanartDirector.Act.Poster
+            val fixed = if(held in StageWorlds.acts && !reduced && worldReady?.scene==i && worldReady?.hero==art) {
+                heldWorlds[i] ?: if(position.value <= s.inMs+120L) {
+                    val available=worldReady!!
+                    val actualBody=if(cut?.image!=null && cutout.url==art && cutout.frame==frame &&
+                        cutout.alpha.value>=.98f && cutout.words.value>=.98f) who?.behind else null
+                    val giant=if(held==FanartDirector.Act.TypeArchitecture) StageWorlds.keyword(s)?.let { n ->
+                        measurer.measure(s.words[n].text.uppercase(),heavy,softWrap=false,maxLines=1)
+                    } else null
+                    fun metric(l:TextLayoutResult)=MonumentRules.Glyph(l.size.width/SET,l.firstBaseline/SET,(l.size.height-l.firstBaseline)/SET)
+                    worldVisual(held,s,available,laid.map(::metric),frame,high,giant,actualBody)
+                        ?.let { visual->HeldWorld(visual,cut.takeIf { actualBody!=null },cutout.frame).also { heldWorlds[i]=it } }
+                } else null
+            } else null
+            val world=fixed?.visual
+            if(held in StageWorlds.acts && world==null) held=FanartDirector.Act.Poster
             val firsts = s.words.mapIndexed { n, w -> if (w.text.isEmpty()) 0f else laid[n].getBoundingBox(0).width / SET }
             val band = held == FanartDirector.Act.Band
             val widths = laid.map { it.size.width / SET }
-            val cells = if (monument != null) monument.plan.foreground else if (whisper) whisperCells(laid.map { it.size.width / SET }) else if (band) s.words.indices.map { n ->
+            val cells = if (world != null) world.foreground else if (monument != null) monument.plan.foreground else if (whisper) whisperCells(laid.map { it.size.width / SET }) else if (band) s.words.indices.map { n ->
                 bandCell(FanartShowRules.poster(listOf(laid[n].size.width / SET), listOf(firsts[n]), who, listOf(FanartShowRules.hasTail(s.words[n].text))).single())
             } else if (held == FanartDirector.Act.Mirror) RoomRules.mirror(widths, who?.faces.orEmpty())
             else if (held == FanartDirector.Act.Rapid) widths.map { w -> RoomRules.best(who?.faces.orEmpty(), w, 1f, 430f).let { (box, _) -> RoomRules.cells(listOf(w), box.copy(bottom = minOf(box.bottom, 760f)), 0.5f, 430f).single() } }
@@ -653,6 +711,7 @@ internal fun FanartShow(
                     foot = if (held == FanartDirector.Act.Count || held == FanartDirector.Act.Rapid) whisperCells(widths, 70f, 880f, 1_640f) else emptyList(),
                     inside = inside,
                     monument = monument,
+                    world = world,
                 ),
                 cue,
             )
@@ -723,7 +782,7 @@ internal fun FanartShow(
         } else indices.take(12).flatMap { n ->
             val h = scene(n) ?: return@flatMap emptyList()
             StageQuality.words(h.words.map { it.cell }, h.act !in setOf(FanartDirector.Act.Poster, FanartDirector.Act.Weight,
-                FanartDirector.Act.Band, FanartDirector.Act.Whisper, FanartDirector.Act.Mirror, FanartDirector.Act.Monument), high)
+                FanartDirector.Act.Band, FanartDirector.Act.Whisper, FanartDirector.Act.Mirror, FanartDirector.Act.Monument) + StageWorlds.acts, high)
         }
         StageQuality.Occupancy(faces, words)
     })
@@ -784,7 +843,7 @@ internal fun FanartShow(
         val solo = if (seen == null) 0f else travel * SoloRules.there(scenes.getOrNull(at), now) * taste.share(StageTaste.SOLO).coerceAtMost(1f)
         val lens = if (reduced) motion.lens else StageCameraPlan.lens(motion.lens, story, shots, now)
         val base = StageCamera(lens.push, lens.x, lens.y)
-        val steadyGroup = frame.scale < 1f || (looks[art]?.faces?.size ?: cut?.faces?.size ?: 0) > 1
+        val steadyGroup = scene(at)?.act in StageWorlds.acts || frame.scale < 1f || (looks[art]?.faces?.size ?: cut?.faces?.size ?: 0) > 1
         val directed = if (seen == null || steadyGroup) StageCamera.STILL else CameraRules.at(base, moves, story.impacts, now, towards.x, towards.y)
         val still = directed.copy(push = directed.push.coerceIn(0f, 0.22f)).part(travel * place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
         val camera = if (solo <= 0f || steadyGroup) still else still.copy(far = 0.07f * solo * (parts?.takeIf { it.has(now) }?.level(Part.Bass, now) ?: (kick * 0.6f)), near = 0.045f * solo * kick)
@@ -797,6 +856,52 @@ internal fun FanartShow(
                 StageReview.describe(review, at, active, motion.beat, clock, choreography, shots, looks[art], frame, tall,
                     if (reduced) 0f else maxOf(travel, decor, kick)) +
                     StageCameraPlan.caption(art, looks[art], singleTake?.contains(clock) == true) + narrative?.caption(at).orEmpty() + production?.caption.orEmpty()
+            }
+        }
+        // Artwork worlds own only the photo plane for one complete, readable lyric.
+        // Same Stage controls and popup director sit above this Canvas, unchanged.
+        val worldScene=scene(at)?.takeIf { h ->
+            h.act in StageWorlds.acts && h.more.world!=null && !reduced && h.more.world.tall==tall &&
+                worldReady?.hero==art && worldReady?.scene==at &&
+                running==null && face==null && window==null && turn==null &&
+                (drop==null || now>=drop.endMs) && (endsAt==null || now<endsAt) &&
+                (lead==null || lead==StageChoreography.Lead.Phrase) &&
+                (h.act!=FanartDirector.Act.DoubleExposure ||
+                    heldWorlds[at]?.cut?.image!=null)
+        }
+        if(worldScene!=null) {
+            val visual=worldScene.more.world!!
+            var worked=false
+            scale(unit,Offset.Zero) {
+                val cutMask: (DrawScope.()->Unit)?=if(visual.act==FanartDirector.Act.DoubleExposure) {
+                    {
+                        val held=heldWorlds[at]!!
+                        val c=held.cut!!
+                        val (corner,area)=crop(c,tall,held.maskFrame)
+                        drawImage(c.image!!,dstOffset=IntOffset(corner.x.roundToInt(),corner.y.roundToInt()),
+                            dstSize=IntSize(area.width.roundToInt(),area.height.roundToInt()),
+                            blendMode=androidx.compose.ui.graphics.BlendMode.DstIn,filterQuality=FilterQuality.Medium)
+                    }
+                } else null
+                val portrait: (DrawScope.(Float)->Unit)?=heldWorlds[at]?.takeIf { it.cut?.image!=null }?.let { h ->
+                    { amount ->
+                        val c=h.cut!!
+                        val (corner,area)=crop(c,tall,h.maskFrame)
+                        drawImage(c.image!!,dstOffset=IntOffset(corner.x.roundToInt(),corner.y.roundToInt()),
+                            dstSize=IntSize(area.width.roundToInt(),area.height.roundToInt()),alpha=amount.coerceIn(0f,1f),
+                            filterQuality=FilterQuality.Medium,
+                            colorFilter=ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(.90f,.90f,.90f,1f) }))
+                    }
+                }
+                worked=drawWorld(visual,worldScene.scene,now,kick,dimmed(),portrait,cutMask)
+                if(worked) {
+                    monumentForeground(worldScene.words,now,FanartShowRules.come(worldScene.scene,now)*(1f-FanartShowRules.gone(worldScene.scene,now)))
+                    com.nuvio.app.core.ui.FirstDraws.saw(visual.act)
+                }
+            }
+            if(worked) {
+                if(FanartStageMemory.commentary) explain(worldScene.act.name)
+                return@Canvas
             }
         }
         // Monument is a single deliberately framed shot, not a layer of floating words.
@@ -880,7 +985,7 @@ internal fun FanartShow(
         val current = scene(at)
         val ordinary = listOfNotNull(scene(at - 1)?.takeIf {
             // A fitted architectural shot owns its frame; do not overlap the adjacent lyric.
-            it.act != FanartDirector.Act.Monument && current?.act != FanartDirector.Act.Monument &&
+            it.act != FanartDirector.Act.Monument && it.act !in StageWorlds.acts && current?.act != FanartDirector.Act.Monument && current?.act !in StageWorlds.acts &&
                 stands(at - 1) && FanartShowRules.gone(it.scene, now) < 1f
         }, current?.takeIf { stands(at) && !(drawn && written.value >= 1f) })
         val accentPath = (pink ?: turn?.takeIf { curtain != null && !paged })?.let {
@@ -1093,8 +1198,8 @@ internal fun FanartShow(
 
 /** One scene, the words that are [front] of the singer or those behind. */
 internal fun DrawScope.act(s: ShowScene, now: Long, there: Float, front: Boolean, onPink: Boolean, kick: Float, map: TrackMap?, reduced: Boolean, tall: Float, parts: SongParts? = null, solo: Boolean = false, cinemaBeat: StageCinema.Beat? = null, link: WordCarry? = null) {
-    if (s.act == FanartDirector.Act.Monument) {
-        // A planned Monument which does not own this frame must still show every word.
+    if (s.act == FanartDirector.Act.Monument || s.act in StageWorlds.acts) {
+        // A planned photographic act which does not own this frame must still show every word.
         if (front) monumentForeground(s.words,now,FanartShowRules.come(s.scene,now)*(1f-FanartShowRules.gone(s.scene,now))*there)
         return
     }
