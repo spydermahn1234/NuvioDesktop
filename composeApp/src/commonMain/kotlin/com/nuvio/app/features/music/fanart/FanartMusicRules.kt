@@ -134,7 +134,7 @@ internal object FanartMusicRules {
         Again("Listen again", "Go on from where you stopped"),
         /** fork:discover */
         Discover("Discover", "Artists you do not have yet, one at a time, with their best song playing"),
-        Albums("Albums", "All your covers on one wall"),
+        Albums("Albums", "Browse your records in Colour Press"),
         Artists("Artists", "One name at a time, on the full screen"),
         Playlists("Playlists", "Your lists, your liked songs and your mixes"),
         Find("Find", "Or type a letter at any time"),

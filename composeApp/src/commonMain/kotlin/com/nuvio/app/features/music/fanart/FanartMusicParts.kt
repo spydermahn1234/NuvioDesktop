@@ -62,7 +62,7 @@ import kotlinx.coroutines.delay
  */
 
 /** One cover and where it belongs now. [strength] 0: it is on its way in or out, just off the page. */
-internal data class MusicCoverSpot(val key: String, val url: String?, val title: String, val at: MusicSquare, val strength: Float = 1f, val front: Boolean = false)
+internal data class MusicCoverSpot(val key: String, val url: String?, val title: String, val at: MusicSquare, val strength: Float = 1f, val front: Boolean = false, val fit: Boolean = false)
 
 private val SquareVector = TwoWayConverter<MusicSquare, AnimationVector3D>({ AnimationVector3D(it.x, it.y, it.size) }, { MusicSquare(it.v1, it.v2, it.v3) })
 
@@ -126,18 +126,20 @@ private fun MusicCover(spot: MusicCoverSpot, onClick: () -> Unit, onSecondary: (
             .background(MusicTile),
     ) {
         if (spot.url == null) {
-            FanartText(spot.title, 34, FontWeight.Black, FanartInk.Light, Modifier.padding(20.dp), maxLines = 4)
+            val placeholderSize = if (spot.fit) (spot.at.size * .15f).roundToInt().coerceIn(10, 34) else 34
+            val inset = if (spot.fit) minOf(20f, spot.at.size * .07f) else 20f
+            FanartText(spot.title, placeholderSize, FontWeight.Black, FanartInk.Light, Modifier.padding(inset.dp), maxLines = 4)
         } else {
-            NuvioAsyncImage(remember(spot.url) { FanartMusicRules.sized(spot.url, 320f) }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            NuvioAsyncImage(remember(spot.url) { FanartMusicRules.sized(spot.url, 320f) }, null, Modifier.fillMaxSize(), contentScale = if (spot.fit) ContentScale.Fit else ContentScale.Crop)
             // As high as the screen it needs a sharper picture, which comes over the small one once it is there.
-            if (big) NuvioAsyncImage(remember(spot.url) { FanartMusicRules.sized(spot.url, 1080f) }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (big) NuvioAsyncImage(remember(spot.url) { FanartMusicRules.sized(spot.url, 1080f) }, null, Modifier.fillMaxSize(), contentScale = if (spot.fit) ContentScale.Fit else ContentScale.Crop)
         }
     }
 }
 
 /** The pink frame, one for the whole page: it glides from cover to cover. */
 @Composable
-internal fun MusicFrame(at: MusicSquare?, modifier: Modifier = Modifier) {
+internal fun MusicFrame(at: MusicSquare?, modifier: Modifier = Modifier, borderWidth: Int = 10) {
     var last by remember { mutableStateOf(at) }
     if (at != null && at != last) last = at
     val spot = last ?: return
@@ -147,13 +149,13 @@ internal fun MusicFrame(at: MusicSquare?, modifier: Modifier = Modifier) {
     Box(
         modifier
             .layout { measurable, _ ->
-                val edge = 10.dp.roundToPx()
+                val edge = borderWidth.dp.roundToPx()
                 val side = place.value.size.dp.roundToPx() + edge * 2
                 val placeable = measurable.measure(Constraints.fixed(side, side))
                 layout(side, side) { placeable.place(place.value.x.dp.roundToPx() - edge, place.value.y.dp.roundToPx() - edge) }
             }
             .graphicsLayer { this.alpha = alpha }
-            .border(10.dp, FanartInk.Accent),
+            .border(borderWidth.dp, FanartInk.Accent),
     )
 }
 
@@ -168,9 +170,9 @@ internal fun MusicHead(name: String, facts: List<String>, ink: Color, shadow: Bo
 
 /** What is playing, at the foot of every page but the two that are a cover or a name: OK on it is Down on the first page. */
 @Composable
-internal fun MusicFoot(title: String, artist: String, next: String?, progress: () -> Float, ink: Color, shadow: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun MusicFoot(title: String, artist: String, next: String?, progress: () -> Float, ink: Color, shadow: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, top: Float = 940f) {
     val click by rememberUpdatedState(onClick)
-    Box(modifier.offset(60.dp, 940.dp).size(1800.dp, 100.dp).pointerInput(Unit) { detectTapGestures { click() } }) {
+    Box(modifier.offset(60.dp, top.dp).size(1800.dp, 100.dp).pointerInput(Unit) { detectTapGestures { click() } }) {
         Row(Modifier.width(if (next == null) 1800.dp else 1060.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             FanartText(title, 36, FontWeight.Black, ink, Modifier.weight(1f, fill = false), shadow = shadow)
             if (artist.isNotBlank()) {

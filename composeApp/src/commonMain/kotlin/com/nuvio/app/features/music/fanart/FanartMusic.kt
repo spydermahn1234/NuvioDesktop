@@ -1058,7 +1058,7 @@ internal fun FanartMusic(
         when {
             place is MusicPlace.Menu -> list("Menu", items.map { it.title }, item, listOfNotNull(items.getOrNull(item)?.fact), false, "OK", left = "Close")
             under == MusicPlace.Front -> list("", words, index, emptyList(), true, "Open")
-            // The covers stand in rows: a swipe goes the way it does on the TV, and the names are those it lands on.
+            // The filmstrip preserves the established arrow steps (one across, five vertically).
             under == MusicPlace.Albums -> wall.orEmpty().let { w ->
                 fun name(dx: Int, dy: Int) = FanartMusicRules.wallMove(index, dx, dy, count)?.let { w.getOrNull(it)?.title }
                 list("Albums", w.map { it.title }, index, listOfNotNull(w.getOrNull(index)?.artist), true, "Open")
@@ -1304,14 +1304,14 @@ internal fun FanartMusic(
                 if (flatAlpha > 0f) Box(Modifier.fillMaxSize().alpha(flatAlpha).background(palette.page))
 
                 // ---- The covers, over every page. ----
-                val top = FanartMusicRules.wallTop(index, count)
+                val press = ColourPressLayout.of(height.value, wall.orEmpty().size, state.index(MusicPlace.Albums))
+                val pressAlbum = wall?.getOrNull(press.focus)
+                val pressColour = rememberColourPressColour(pressAlbum, under == MusicPlace.Albums && !menuOpen)
+                if (under == MusicPlace.Albums && pressAlbum != null && wallAlpha > 0f)
+                    ColourPressField(press, pressColour, Modifier.alpha(wallAlpha))
                 val spots: List<MusicCoverSpot> = when {
                     menuOpen || idle -> emptyList()
-                    under == MusicPlace.Albums -> wall.orEmpty().let { all ->
-                        val from = ((top - 1) * FanartMusicRules.WALL_COLUMNS).coerceAtLeast(0)
-                        val to = ((top + 3) * FanartMusicRules.WALL_COLUMNS).coerceAtMost(all.size)
-                        (from until to).map { i -> all[i].let { MusicCoverSpot("a:${it.id}", it.cover, it.title, FanartMusicRules.wallSquare(i, top), if (FanartMusicRules.wallShows(i, top, foot = playing.isActive)) 1f else 0f, i == index) } }
-                    }
+                    under == MusicPlace.Albums -> colourPressSpots(wall.orEmpty(), press)
                     under is MusicPlace.Album -> listOf(MusicCoverSpot("a:${under.id}", under.known?.cover ?: albumCovers[under.id], under.known?.title.orEmpty(), FanartMusicRules.ALBUM_SQUARE, front = true))
                     under is MusicPlace.Artist -> shelf.indices.filter { abs(it - index) <= 8 }.map { i ->
                         val at = FanartMusicRules.shelfSquare(i, index, shelf.size)
@@ -1327,7 +1327,7 @@ internal fun FanartMusic(
                     spots,
                     onCover = { key ->
                         val at = when (under) {
-                            MusicPlace.Albums -> wall.orEmpty().indexOfFirst { "a:${it.id}" == key }
+                            MusicPlace.Albums -> colourPressAlbumIndex(wall.orEmpty(), key)
                             is MusicPlace.Artist -> shelf.indexOfFirst { "a:${it.id}" == key }
                             else -> -1
                         }
@@ -1340,7 +1340,7 @@ internal fun FanartMusic(
                     },
                     onCoverSecondary = { key ->
                         val at = when (under) {
-                            MusicPlace.Albums -> wall.orEmpty().indexOfFirst { "a:${it.id}" == key }
+                            MusicPlace.Albums -> colourPressAlbumIndex(wall.orEmpty(), key)
                             is MusicPlace.Artist -> shelf.indexOfFirst { "a:${it.id}" == key }
                             else -> -1
                         }
@@ -1352,10 +1352,11 @@ internal fun FanartMusic(
                 MusicFrame(
                     when {
                         menuOpen || idle || count == 0 -> null
-                        under == MusicPlace.Albums -> FanartMusicRules.wallSquare(index, top)
+                        under == MusicPlace.Albums -> press.sleeve(press.focus)
                         under is MusicPlace.Artist -> if (artistWord >= 0) null else FanartMusicRules.shelfSquare(index, index, shelf.size)
                         else -> null
                     },
+                    borderWidth = if (under == MusicPlace.Albums) 5 else 10,
                 )
 
                 // ---- The words of each page. ----
@@ -1403,12 +1404,10 @@ internal fun FanartMusic(
                         FanartList(fanartRows, rememberFanartPosition(item, lastTarget?.key), onRow = { i -> if (i == item) runItem(i) else state.set(i) }, onRowSecondary = {}, modifier = listRoom)
                     }
                 }
-                if (wallAlpha > 0f) {
-                    val all = wall
-                    val at = all?.getOrNull(FanartRules.clamp(state.index(MusicPlace.Albums), all.size))
+                if (wallAlpha > 0f && under == MusicPlace.Albums) {
                     Box(Modifier.fillMaxSize().alpha(wallAlpha)) {
-                        if (at != null) MusicHead(at.title, listOfNotNull(at.artist, at.year, at.kind), palette.text, shadow = false)
-                        else MusicNote(if (all == null) "" else "No albums yet. Type an artist’s name, and add the artist to the library.", palette.text, shadow = false)
+                        if (pressAlbum != null) ColourPressType(pressAlbum, press, pressColour, palette.text)
+                        else MusicNote(if (wall == null) "" else "No albums yet. Type an artist’s name, and add the artist to the library.", palette.text, shadow = false)
                     }
                 }
                 (under as? MusicPlace.Album).let { open ->
@@ -1544,7 +1543,7 @@ internal fun FanartMusic(
                     val next = remember(playing.loadId, playing.shuffled, playing.repeat, playing.trackIndex) { player.upNext(1).firstOrNull()?.title }
                     MusicFoot(
                         playing.track?.title.orEmpty(), playing.track?.artists?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name } ?: playingName.orEmpty(), next,
-                        { FanartMusicRules.progress(playing.positionMs, playing.durationMs) }, ink, shadow = !flat, onClick = onStage, modifier = Modifier.alpha(footAlpha),
+                        { FanartMusicRules.progress(playing.positionMs, playing.durationMs) }, ink, shadow = !flat, onClick = onStage, modifier = Modifier.alpha(footAlpha), top = if (under == MusicPlace.Albums) press.footerY else 940f,
                     )
                 }
                 val clock by produceState(LocalTime.now()) {
@@ -1553,7 +1552,7 @@ internal fun FanartMusic(
                         value = LocalTime.now()
                     }
                 }
-                Box(Modifier.align(Alignment.TopEnd).padding(top = 50.dp, end = 60.dp).width(220.dp), contentAlignment = Alignment.TopEnd) {
+                Box(Modifier.align(Alignment.TopEnd).padding(top = if (under == MusicPlace.Albums) press.clockY.dp else 50.dp, end = 60.dp).width(220.dp), contentAlignment = Alignment.TopEnd) {
                     FanartClock(clock.hour * 60 + clock.minute, ink, shadow = !flat)
                 }
                 FanartCutLines(cuts)
