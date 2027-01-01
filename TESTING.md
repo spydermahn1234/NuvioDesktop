@@ -25,6 +25,11 @@ What has been tried on the TV, and what is left. Nick tests; Claude keeps this f
 - A fix for a broken or follow-up line adds a fresh `- [ ]` re-check under it rather than ticking it.
 - **Batches** (Nov 29): at most 15 open checks across Nuvio, Brain and Switchboard at a time. The Forge triaged the other 660 on 2026-11-29: the ones still worth trying wait under Archived › *Next batches* (highest priority first); move the next lot up when this batch is answered. *Set aside by Forge triage* lists the rest with the reason (covered by code and tests, replaced, covered by a later check, or upstream's own).
 
+## Spyder Desktop Sound (Jan 1)
+
+- [ ] (must) With Spyder Desktop 0.7.3, turn on Playback from Nuvio and Remember the tunes. Play normal music for 30 seconds in fullscreen Nuvio, then return to Sound; its title and artist are in today's list.
+- [ ] (must) Play music while Sound is visible: the poster moves with audio, correct track shows; pause or stop, and it goes quiet without adding time. Discover audition clips are not counted.
+
 ## Music Stage: cinematic artist photos (Dec 30)
 
 - [ ] (must) Open a verified artist with sparse pictures: only high-resolution artwork with a clear performer appears; open Artwork credit in the menu to confirm original source and licence

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Spyder Desktop Sound (Jan 1)** – Local-only current track readout for the Windows desktop companion. Normal music playback is reported with fresh track metadata; previews and paused/stopped playback are excluded. No new AI request or native media-session ownership change. Requires Spyder Desktop 0.7.3; real-PC verification pending.
+
 - **The Show: New Features, And A First Setup (Dec 29)** - Not yet tried on the TV. From the mockup page "Nuvio: the new features show". The old setup panel is gone.
   - **New features:** when a new build brings something, the Home line begins with **New**. OK opens a full-screen show: a trailer, then a scene for each feature. Nothing starts by itself.
   - **The trailer** is cut to a song you play a lot, from the place where it gets loud. When Nuvio has no such song it plays a beat of its own. Any key goes on; Back leaves. Music that was playing comes back afterwards.

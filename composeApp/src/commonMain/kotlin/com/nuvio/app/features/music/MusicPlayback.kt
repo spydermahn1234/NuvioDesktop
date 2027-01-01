@@ -119,7 +119,10 @@ object MusicPlayback {
             onAlbumStarted = { album -> com.nuvio.app.features.music.nebula.NebulaFetchOnPlay.start(album, player) },
             // fork:loudness - the next track is measured while this one plays, so it starts at its level.
             prepareAhead = ::measureLoudnessAhead,
-        ).also { com.nuvio.app.features.music.library.MusicPlayLog.watch(it) } // fork:shelf - the play log
+        ).also {
+            com.nuvio.app.features.music.library.MusicPlayLog.watch(it) // fork:shelf - the play log
+            watchSpyderMusicReadout(it)
+        }
     }
 }
 
@@ -141,3 +144,6 @@ internal fun formatMusicTime(ms: Long): String {
     val ss = seconds.toString().padStart(2, '0')
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$ss" else "$minutes:$ss"
 }
+
+/** Desktop-only local music readout; no native media-session ownership changes. */
+internal expect fun watchSpyderMusicReadout(player: MusicPlayer)
