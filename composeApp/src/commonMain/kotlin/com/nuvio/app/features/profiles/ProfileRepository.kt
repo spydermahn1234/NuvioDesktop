@@ -462,6 +462,7 @@ object ProfileRepository {
 
     suspend fun deleteProfile(profileIndex: Int) {
         if (AuthRepository.state.value.isAnonymous) {
+            val owner = (AuthRepository.state.value as? AuthState.Authenticated)?.userId
             val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
             ProfilePinCacheStorage.removePayload(profileIndex)
             com.nuvio.app.features.servers.ServerRepository.removeProfile(profileIndex)
@@ -474,6 +475,9 @@ object ProfileRepository {
                 activeProfileIndex = _state.value.activeProfile!!.profileIndex
             }
             persist()
+            if (!owner.isNullOrBlank()) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.nuvio.app.features.music.fanart.stageCoachRepository.removeAnonymousProfile(owner, profileIndex)
+            }
             return
         }
         runCatching {

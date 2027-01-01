@@ -131,8 +131,9 @@ internal object StageQuality {
             listOf(Box(0f, 0f, WIDTH, 120f), Box(0f, tall - 120f, WIDTH, tall)))
 
     /** Avoid jumping on a metadata refresh: move again only when the new choice materially improves the shot. */
-    fun revise(previous: Placement?, occupancy: Occupancy, preferred: Int, tall: Float, chrome: Boolean): Placement {
-        val fresh = placement(occupancy, preferred, tall, chrome)
+    fun revise(previous: Placement?, occupancy: Occupancy, preferred: Int, tall: Float, chrome: Boolean,
+               coachedAnchor: Anchor? = null): Placement {
+        val fresh = placement(occupancy, preferred, tall, chrome, coachedAnchor)
         // Chrome appearing/disappearing changes the perimeter itself, not just the occupancy.
         if (previous == null || previous.chrome != chrome || previous.screenHeight != fresh.screenHeight) return fresh
         val box = Box(previous.x, previous.y, previous.x + previous.width, previous.y + previous.height)
@@ -144,7 +145,8 @@ internal object StageQuality {
     /** Stable for a bubble's whole planned lifetime: measure once, try corners, then edges and narrower layouts.
      * Never suppress trivia; when nothing is completely clear choose the least obstructive position.
      */
-    fun placement(occupancy: Occupancy, preferred: Int, tall: Float = HEIGHT, chrome: Boolean = false): Placement {
+    fun placement(occupancy: Occupancy, preferred: Int, tall: Float = HEIGHT, chrome: Boolean = false,
+                  coachedAnchor: Anchor? = null): Placement {
         val h = tall.coerceAtLeast(320f)
         val gutter = if (chrome) 148f else EDGE
         val occupied = withChrome(occupancy, h, chrome)
@@ -176,7 +178,16 @@ internal object StageQuality {
                 offer(right, y, Anchor.Right)
             }
         }
-        return candidates.maxWith(compareBy<Pair<Placement, Float>> { if (it.first.grade.clear) 1 else 0 }
-            .thenBy { it.first.grade.score }.thenBy { it.second }).first
+        val order = compareBy<Pair<Placement, Float>> { if (it.first.grade.clear) 1 else 0 }
+            .thenBy { it.first.grade.score }.thenBy { it.second }
+        val local = candidates.maxWith(order).first
+        // Only break a tie between equally safe, equally readable footprints. Never narrow a
+        // bubble, accept an obstruction, change its timing or hide it to honour a learned edge.
+        // An unknown portrait is not verified space: keep the ordinary layout when no face is measured.
+        return if (coachedAnchor == null || !local.grade.clear || occupancy.faces.none { it.finite() }) local else candidates.filter {
+            val p = it.first
+            p.anchor == coachedAnchor && p.grade.clear && p.width == local.width &&
+                p.grade.score >= local.grade.score
+        }.maxWithOrNull(order)?.first ?: local
     }
 }

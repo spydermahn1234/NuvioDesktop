@@ -28,6 +28,8 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -42,6 +44,8 @@ internal class StageAiReviewDependencies(
     val send: suspend (DiscoverAiSettings, DiscoverAiPromptText, AiSingleRequest) -> Result<String> =
         { settings, prompt, one -> DiscoverAiClient.complete(settings, prompt, webSearch = false, single = one) },
     val cache: StageAiReviewCache = stageAiReviewBook,
+    val coachOwner: () -> StageCoachOwner? = { StageCoachOwner.current() },
+    val coachStore: StageCoachRepository = stageCoachRepository,
 )
 
 internal class StageAiReviewSession(private val scope: CoroutineScope, private val deps: StageAiReviewDependencies = StageAiReviewDependencies()) {
@@ -54,6 +58,18 @@ internal class StageAiReviewSession(private val scope: CoroutineScope, private v
         private set
     var waiting by mutableStateOf(false)
         private set
+    var coaching by mutableStateOf<StageCoachRules.History?>(null)
+        private set
+    var coachMessage by mutableStateOf("")
+        private set
+    var coachBusy by mutableStateOf(false)
+        private set
+    var coachApplied by mutableStateOf(false)
+        private set
+    private data class Approval(val owner: StageCoachOwner, val profile: Int, val revision: Int, val context: Int,
+                                val account: String?, val model: String, val shot: StageAiReviewRules.Shot,
+                                val answer: StageAiReviewRules.Advice)
+    @kotlin.concurrent.Volatile private var approval: Approval? = null
     private var job: Job? = null
     private var request: AiSingleRequest? = null
     @kotlin.concurrent.Volatile private var generation = 0
@@ -63,6 +79,8 @@ internal class StageAiReviewSession(private val scope: CoroutineScope, private v
         close()
         shot = capture?.invoke()
         advice = null
+        coachApplied = false
+        coachMessage = ""
         message = when {
             shot == null -> "No measured Words shot yet. Open this from a settled Words scene."
             shot!!.choices.isEmpty() -> "No locally proven safe alternatives. Keep the local Director's choice."
@@ -72,11 +90,84 @@ internal class StageAiReviewSession(private val scope: CoroutineScope, private v
 
     fun close() {
         generation++
+        approval = null
         request?.drop()
         request = null
         job?.cancel()
         job = null
         waiting = false
+    }
+
+    suspend fun loadCoaching() {
+        val owner = deps.coachOwner() ?: return
+        val loaded = withContext(Dispatchers.IO) { runCatching { deps.coachStore.load(owner) }.getOrNull() }
+        if (deps.coachOwner() == owner) coaching = loaded
+    }
+
+    val coachAvailable: Boolean get() = deps.coachOwner() != null
+
+    fun localSuggestion(): StageAiReviewRules.Choice? = shot?.let { s ->
+        coaching?.let { StageCoachRules.suggest(it, s) }
+    }
+
+    private fun approved(a: Approval): Boolean {
+        val now = deps.settings()
+        return approval == a && deps.coachOwner() == a.owner && deps.profile() == a.profile &&
+            deps.accountRevision(a.profile) == a.revision && deps.contextRevision() == a.context &&
+            now.provider == DiscoverAiProvider.ChatGpt && now.isConfigured &&
+            now.chatGptAccount == a.account && now.effectiveModel == a.model
+    }
+
+    fun lesson(): StageCoachRules.Lesson? = approval?.takeIf(::approved)?.let {
+        StageCoachRules.lesson(it.shot, it.answer)
+    }
+
+    /** Remote OK applies only after a recommendation exists, and only on this explicit approval. */
+    fun primary() {
+        if (advice == null) submit() else learn()
+    }
+
+    fun learn() {
+        if (coachBusy || coachApplied) return
+        val a = approval?.takeIf(::approved) ?: return
+        val lesson = StageCoachRules.lesson(a.shot, a.answer) ?: return
+        coachBusy = true
+        scope.launch {
+            val next = withContext(Dispatchers.IO) {
+                runCatching { deps.coachStore.change(a.owner, { approved(a) }) { it.teach(lesson) } }.getOrNull()
+            }
+            coachBusy = false
+            if (!approved(a)) return@launch
+            if (next == null) { coachMessage = "Coaching could not be saved. Nothing changed."; return@launch }
+            coaching = next
+            coachApplied = true
+            coachMessage = "Learned locally · next tracks only. Framing advice stays in future reviews."
+        }
+    }
+
+    /** Undo and reset are independent of ChatGPT availability. They never affect this track's already frozen plan. */
+    fun undoCoaching() = editCoaching { it.undo() }
+    fun resetCoaching() = editCoaching { StageCoachRules.History() }
+
+    private fun editCoaching(edit: (StageCoachRules.History) -> StageCoachRules.History) {
+        if (coachBusy) return
+        val owner = deps.coachOwner() ?: return
+        coachBusy = true
+        scope.launch {
+            val next = withContext(Dispatchers.IO) {
+                runCatching { deps.coachStore.change(owner, { deps.coachOwner() == owner }, edit) }.getOrNull()
+            }
+            coachBusy = false
+            if (deps.coachOwner() != owner) return@launch
+            if (next != null) { coaching = next; coachMessage = "Coaching updated for future tracks." }
+            else coachMessage = "Coaching could not be saved. Nothing changed."
+        }
+    }
+
+    private fun keepApproval(owner: StageCoachOwner?, profile: Int, revision: Int, context: Int,
+                             settings: DiscoverAiSettings, captured: StageAiReviewRules.Shot, answer: StageAiReviewRules.Advice) {
+        approval = owner?.let { Approval(it, profile, revision, context, settings.chatGptAccount,
+            settings.effectiveModel, captured, answer) }
     }
 
     /** A second explicit OK, on the privacy panel, is the only place that can make a request. */
@@ -91,8 +182,10 @@ internal class StageAiReviewSession(private val scope: CoroutineScope, private v
         val profile = deps.profile()
         val revision = deps.accountRevision(profile)
         val context = deps.contextRevision()
-        val key = StageAiReviewCache.Key(profile, revision, settings.effectiveModel, captured)
+        val owner = deps.coachOwner()
+        val key = StageAiReviewCache.Key(profile, revision, settings.effectiveModel, captured, owner, context)
         deps.cache.cached(key)?.let {
+            keepApproval(owner, profile, revision, context, settings, captured, it)
             advice = it
             message = "Cached review. No new request."
             return
@@ -140,6 +233,7 @@ internal class StageAiReviewSession(private val scope: CoroutineScope, private v
                 message = "No valid review returned. Local Director remains active. No retry or paid fallback."
             } else {
                 deps.cache.keep(key, valid)
+                keepApproval(owner, profile, revision, context, settings, captured, valid)
                 advice = valid
                 message = "Creative preview only. No scene, playback or lyric changes applied."
             }
@@ -159,6 +253,7 @@ internal fun StageAiReviewPanel(session: StageAiReviewSession, scroll: ScrollSta
     Column(Modifier.fillMaxSize().padding(horizontal = (90f * metrics.scale).dp, vertical = metrics.padding.dp),
         verticalArrangement = Arrangement.spacedBy(metrics.gap.dp)) {
         val shot = session.shot
+        val lesson = session.lesson()
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(metrics.gap.dp)) {
         text("DIRECTOR  /  AI REHEARSAL REVIEW", 28, accent, true)
         text("Review the composition.", 62, bold = true)
@@ -169,6 +264,17 @@ internal fun StageAiReviewPanel(session: StageAiReviewSession, scroll: ScrollSta
         }
         text("Only anonymous rectangles, numeric framing and section/treatment labels go to ChatGPT. No song name, artwork, lyrics, images or audio. One request uses your plan allowance. Check ChatGPT Settings / Usage for allowance and any enabled extra credits; Nuvio never switches to an API key or another provider.", 25)
         text(session.message, 30, accent, true)
+        val learned = session.coaching
+        text("LOCAL COACH  /  ${learned?.count ?: 0} APPROVED LESSONS", 25, accent, true)
+        if (!session.coachAvailable) text("A verified local Nuvio profile is needed to save coaching.", 25)
+        else if (learned == null) text("Preparing local coaching…", 25)
+        else {
+            session.localSuggestion()?.let { candidate ->
+                text("Local Coach suggests ${candidate.id} for this section · ${candidate.popup?.anchor?.name ?: "framing preview"} (no AI call).", 26)
+            } ?: text("No compatible learned recommendation for this geometry yet.", 25)
+            text("Trivia preferences gently break ties between equally safe, same-width slots on future tracks. Framing preferences only rank future review choices. Undo or clear in Stage menu.", 24)
+        }
+        if (session.coachMessage.isNotBlank()) text(session.coachMessage, 25, accent, true)
         if (shot != null) Row(horizontalArrangement = Arrangement.spacedBy(34.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 text("LOCAL GEOMETRY MAP", 22, accent, true)
@@ -204,11 +310,18 @@ internal fun StageAiReviewPanel(session: StageAiReviewSession, scroll: ScrollSta
         // Actions are outside the scrollable content: always visible in a short / DPI-scaled viewport.
         if (shot?.choices?.isNotEmpty() == true && session.advice == null && !session.waiting) {
             text("SENDS: anonymous geometry only · one ChatGPT request · uses plan allowance (see account Usage for extra credits)", 22, accent)
+        } else if (lesson != null && !session.coachApplied) {
+            text("TEACHES: ${lesson.beat} · ${lesson.anchor?.let { "trivia ${it.name}" } ?: "no trivia change"} · ${lesson.frame?.let { "frame ${it.name} in reviews only" } ?: "no camera change"} · local save only", 22, accent)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             if (shot?.choices?.isNotEmpty() == true && session.advice == null && !session.waiting) {
                 Box(Modifier.background(accent).clickable { session.submit() }.padding(horizontal = 25.dp, vertical = 14.dp)) {
                     text("OK  /  SEND ONE GEOMETRY REVIEW", 29, Color.Black, true)
+                }
+            }
+            if (lesson != null && !session.coachApplied && !session.coachBusy) {
+                Box(Modifier.background(accent).clickable { session.learn() }.padding(horizontal = 25.dp, vertical = 14.dp)) {
+                    text("OK  /  TEACH LOCAL COACH", 29, Color.Black, true)
                 }
             }
             Box(Modifier.clickable(onClick = onBack).padding(horizontal = 18.dp, vertical = 14.dp)) {

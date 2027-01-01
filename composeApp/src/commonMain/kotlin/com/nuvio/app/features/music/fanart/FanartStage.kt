@@ -269,10 +269,26 @@ internal fun FanartStage(
     val reviewScroll = androidx.compose.foundation.rememberScrollState()
     val aiSettings by com.nuvio.app.features.discover.DiscoverAiSettingsRepository.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { com.nuvio.app.features.discover.DiscoverAiSettingsRepository.ensureLoaded() }
+    val profileState by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle()
+    val authState by com.nuvio.app.core.auth.AuthRepository.state.collectAsStateWithLifecycle()
+    val coachOwner = remember(profileState.activeProfile, authState) { StageCoachOwner.current() }
+    // Freeze a local preference snapshot once per track/owner. Approval/undo/reset cannot move an
+    // already planned lyric or bubble on this track; the next load of a song reads the new history.
+    val coachedForTrack by produceState<Pair<Pair<Long, StageCoachOwner>, StageCoachRules.History>?>(null, state.loadId, coachOwner) {
+        value = null
+        val who = coachOwner ?: return@produceState
+        val key = state.loadId to who
+        val kept = withContext(Dispatchers.IO) { runCatching { stageCoachRepository.forTrack(who, state.loadId, state.track?.videoId.orEmpty()) }.getOrDefault(StageCoachRules.History()) }
+        if (StageCoachOwner.current() == who) value = key to kept
+    }
+    val coaching = coachedForTrack?.takeIf { it.first == (state.loadId to coachOwner) }?.second
     val review = remember(state.loadId, com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
-        aiSettings.provider, aiSettings.chatGptAccount, aiSettings.chatGptModel, aiSettings.consentGiven) { StageAiReviewSession(reviewScope) }
+        coachOwner, aiSettings.provider, aiSettings.chatGptAccount, aiSettings.chatGptModel, aiSettings.consentGiven) { StageAiReviewSession(reviewScope) }
     DisposableEffect(review) { onDispose { review.close() } }
-    LaunchedEffect(review) { if (page == StagePage.Review && review.shot == null) page = StagePage.Stage }
+    LaunchedEffect(review) {
+        if (page == StagePage.Review && review.shot == null) page = StagePage.Stage
+        review.loadCoaching()
+    }
     LaunchedEffect(page, review) {
         if (page != StagePage.Review) review.close() else reviewScroll.scrollTo(0)
     }
@@ -281,9 +297,22 @@ internal fun FanartStage(
         page = StagePage.Menu
     }
     var at by remember { mutableIntStateOf(0) }
+    var resetCoach by remember(page, coachOwner) { mutableStateOf(false) }
     val menu = if (page == StagePage.Menu) {
-        items({ page = StagePage.Queue }, { page = StagePage.Story }) +
-            MusicMenuItem("AI shot review", "Optional · geometry only · ChatGPT plan", stays = true) { page = StagePage.Review }
+        items({ page = StagePage.Queue }, { page = StagePage.Story }) + buildList {
+            add(MusicMenuItem("AI shot review", "Optional · geometry only · ChatGPT plan", stays = true) { page = StagePage.Review })
+            review.coaching?.let { learned ->
+                if (learned.count > 0) {
+                    add(MusicMenuItem("Coach · undo last lesson", review.coachMessage.ifBlank { "${learned.count} local lessons · next tracks" }, stays = true) {
+                        resetCoach = false; review.undoCoaching()
+                    })
+                    add(MusicMenuItem(if (resetCoach) "Confirm clear coaching" else "Coach · reset learning",
+                        if (resetCoach) "Press OK again · only coaching" else "Clear ${learned.count} local lessons", stays = true) {
+                        if (resetCoach) { resetCoach = false; review.resetCoaching() } else resetCoach = true
+                    })
+                }
+            }
+        }
     } else emptyList()
     val queue: Pair<List<MusicQueueEntry>, Int> = remember(page, state.loadId, state.shuffled) { if (page == StagePage.Queue) player.queueView() else emptyList<MusicQueueEntry>() to -1 }
     LaunchedEffect(page) { at = if (page == StagePage.Queue) queue.second.coerceAtLeast(0) else 0 }
@@ -324,7 +353,7 @@ internal fun FanartStage(
         if (row.atMs != null) player.seekTo((row.atMs - 400L).coerceAtLeast(0L)) else onLink(row.link ?: return)
         page = StagePage.Stage
     }
-    fun chosen(i: Int) = when (page) { StagePage.Queue -> jump(i); StagePage.Story -> tell(i); StagePage.Review -> review.submit(); else -> run(i) }
+    fun chosen(i: Int) = when (page) { StagePage.Queue -> jump(i); StagePage.Story -> tell(i); StagePage.Review -> review.primary(); else -> run(i) }
     val root = remember { FocusRequester() }
     var enterAt by remember { mutableLongStateOf(0L) }
     var held by remember { mutableStateOf(false) }
@@ -791,7 +820,8 @@ internal fun FanartStage(
                     key(state.loadId) {
                         FanartPops(visiblePops, position, state.isPlaying && stageOn, if (settings.popSound) state.volume / 100f else 0f,
                             // The player's own picture is over everything drawn here: beside it they stay at the edge.
-                            { if (MusicPlayback.inlineVideoFrame.value != null) 0f else chrome.value }, reduced, height, quality = monitor.takeIf { showing })
+                            { if (MusicPlayback.inlineVideoFrame.value != null) 0f else chrome.value }, reduced, height, quality = monitor.takeIf { showing },
+                            coachAnchor = { pop -> coaching?.anchor(story.beat(pop.fromMs)) })
                     }
                 }
 

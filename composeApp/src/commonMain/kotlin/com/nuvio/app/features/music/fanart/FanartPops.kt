@@ -87,6 +87,8 @@ internal fun FanartPops(
     reduced: Boolean,
     height: Dp,
     quality: StageQualityMonitor? = null,
+    /** Learned from explicit approval, frozen for the bubble; never an unmeasured fallback. */
+    coachAnchor: (TimedPop) -> StageQuality.Anchor? = { null },
 ) {
     val at by remember(pops) { derivedStateOf { position.value.let { now -> pops.indexOfLast { now >= it.fromMs && now < it.toMs } } } }
     val shown = pops.getOrNull(at) ?: return
@@ -103,9 +105,10 @@ internal fun FanartPops(
         val controls by remember { derivedStateOf { chromeNow() > .4f } }
         val revision = quality?.revision
         val held = remember { arrayOfNulls<StageQuality.Placement>(1) }
+        val coached = remember(shown) { if (reduced) null else coachAnchor(shown) }
         val smart = remember(quality, revision, height, controls) {
             quality?.inspect(shown.fromMs, shown.toMs)?.let { occupied ->
-                StageQuality.revise(held[0], occupied, shown.corner, height.value, controls).also { held[0] = it }
+                StageQuality.revise(held[0], occupied, shown.corner, height.value, controls, coached).also { held[0] = it }
             }
         }
         val left = smart?.let { it.x + it.width / 2f <= 960f } ?: (shown.corner == 0 || shown.corner == 3)

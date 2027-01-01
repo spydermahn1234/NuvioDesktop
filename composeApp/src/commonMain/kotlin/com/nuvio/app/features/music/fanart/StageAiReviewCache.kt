@@ -2,7 +2,8 @@ package com.nuvio.app.features.music.fanart
 
 /** Session-only cache and budget. No background review, sign-in, provider fallback or retry. */
 internal class StageAiReviewCache {
-    data class Key(val profile: Int, val accountRevision: Int, val model: String, val shot: StageAiReviewRules.Shot)
+    data class Key(val profile: Int, val accountRevision: Int, val model: String, val shot: StageAiReviewRules.Shot,
+                   val owner: StageCoachOwner? = null, val contextRevision: Int = 0)
     private val answers = LinkedHashMap<Key, StageAiReviewRules.Advice>()
     private val attempted = LinkedHashSet<Key>()
     private var previous = Long.MIN_VALUE

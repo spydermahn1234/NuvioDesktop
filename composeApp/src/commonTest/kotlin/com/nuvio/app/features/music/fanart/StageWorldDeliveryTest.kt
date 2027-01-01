@@ -94,4 +94,63 @@ class StageWorldDeliveryTest {
         // A new playback starts with a fresh ledger; no art or quota is carried across tracks.
         assertEquals(b,schedule(StageWorldDelivery.Book()))
     }
+
+    @Test fun broadPileAndTreatmentAreExcludedBeforeWorldReservation() {
+        val spans=listOf(
+            StageChoreography.Span(StageChoreography.Lead.Pile,7000,32000),
+            StageChoreography.Span(StageChoreography.Lead.Treatment,34500,42000))
+        val b=StageWorldDelivery.schedule(scenes,base,0L,StageWorldDelivery.Book(),
+            conflict={ StageWorldDelivery.owner(scenes[it],spans) }) { _,_->true }
+        // A broad pile owns intervening lines, not just its burst or falling words.
+        assertEquals(9,b.slots.single().scene)
+        assertTrue(b.misses.isEmpty())
+    }
+
+    @Test fun actualPilePlannerSkipsSeveralTypeBarsAndDeliversOnNextFreePhrase() {
+        val shape=com.nuvio.app.features.music.visualiser.SongShape(emptyList(),drops=listOf(35_000L))
+        val piles=PileRules.plan(scenes,shape,{true}) { .7f }
+        val pile=piles.single()
+        val spans=listOf(StageChoreography.pile(pile,emptyList()))
+        val blocked=scenes.indices.filter { StageWorldDelivery.owner(scenes[it],spans,piles)!=null }
+        assertTrue(blocked.size>=3)
+        val b=StageWorldDelivery.schedule(scenes,base,0L,StageWorldDelivery.Book(),
+            conflict={ StageWorldDelivery.owner(scenes[it],spans,piles) }) { act,i ->
+            act==Act.TypeArchitecture && i>=blocked.first()
+        }
+        val chosen=b.slots.single()
+        assertEquals(Act.TypeArchitecture,chosen.act)
+        assertTrue(chosen.scene>blocked.last())
+        val after=b.phase(chosen.scene,StageWorldDelivery.Phase.Assets,"real-photo")
+        val now=scenes[chosen.scene].inMs+1600L
+        val done=after.phase(chosen.scene,StageWorldDelivery.Phase.Composed,"real-photo").rendered(chosen.scene,now,scenes)
+        assertTrue(Act.TypeArchitecture in done.shown)
+        assertTrue(done.misses.isEmpty())
+    }
+
+    @Test fun competingOwnershipDoesNotBurnThreeRealAttempts() {
+        var b=schedule()
+        repeat(4) {
+            val slot=b.slots.single()
+            val time=scenes[slot.scene].inMs-1000L
+            b=StageWorldDelivery.schedule(scenes,base,time,b,
+                conflict={ if(it==slot.scene) "Pile [0, 100000)" else null }) { _,_->true }
+            assertEquals(Act.Gallery,b.slots.single().act)
+            assertEquals(StageWorldDelivery.Reason.Ownership,b.misses.last().reason)
+            assertFalse(b.misses.last().reason.counts)
+            assertEquals("Pile [0, 100000)",b.misses.last().owner)
+        }
+    }
+
+    @Test fun ownSpanIsNotAConflictAndIncidentalMetadataDoesNotReReserve() {
+        val b=schedule(); val slot=b.slots.single(); val s=scenes[slot.scene]
+        val spans=listOf(StageChoreography.Span(StageChoreography.Lead.Phrase,s.inMs,s.outMs,world=true))
+        assertNull(StageWorldDelivery.owner(s,spans))
+        // Transient artwork/metadata eligibility is not a reason to discard a
+        // valid reservation. The actual preflight tests the final artwork.
+        val next=StageWorldDelivery.schedule(scenes,base,s.inMs-6000L,b,
+            conflict={ StageWorldDelivery.owner(scenes[it],spans) }) { _,_->false }
+        assertEquals(b,next)
+        val priorPhrase=StageChoreography.Span(StageChoreography.Lead.Phrase,s.inMs-2000,s.inMs+200)
+        assertTrue(StageWorldDelivery.owner(s,spans+priorPhrase)!!.startsWith("Phrase"))
+    }
 }

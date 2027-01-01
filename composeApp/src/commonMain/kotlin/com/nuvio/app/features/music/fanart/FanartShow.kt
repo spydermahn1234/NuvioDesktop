@@ -282,7 +282,7 @@ internal fun FanartShow(
         if(next==worldBook) return
         val before=worldBook
         next.misses.drop(before.misses.size).forEach { m ->
-            log.i { "Stage world ${m.slot.act.name}: scene ${m.slot.scene} declined — ${m.reason.label}" }
+            log.i { "Stage world ${m.slot.act.name}: scene ${m.slot.scene} declined — ${m.reason.label}${m.owner?.let { ": $it" }.orEmpty()}" }
         }
         for(slot in next.slots) {
             val old=before.slot(slot.scene)
@@ -301,10 +301,24 @@ internal fun FanartShow(
         StageReview.rehearse(scenes,proposed,grid,reduced,shots,art,looks,frames,high,plans[0],from)
     }
     SideEffect { plans[0]=baseReview }
+    val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
+    val prior = remember(scenes, reduced) { arrayOf(StageChoreography.Plan()) }
+    val previousPiles = remember(scenes, reduced) { arrayOf(emptyList<PileRules.Pile>()) }
+    val basePiles = remember(scenes,baseReview.show,shape,production,heavy,measurer,reduced) {
+        if(reduced) emptyList() else PileRules.plan(scenes,shape,{
+            baseReview.show.acts[it] !in APART && baseReview.show.acts[it]!=FanartDirector.Act.Window
+        }) { measurer.measure(it,heavy,softWrap=false,maxLines=1).size.width/SET }
+            .filterNot { production?.quietStart==true && it.startMs<24000L }
+    }
+    val baseSpans=remember(scenes,baseReview.show,basePiles,grid) {
+        StageChoreography.phrases(scenes,baseReview.show.acts)+basePiles.map { StageChoreography.pile(it,grid) }
+    }
     val bookInput=worldBook
-    val queuedWorlds=remember(baseReview,worldBook,worldTick,reduced,extras,score,shape,story,endsAt,looks,art,frames,high) {
+    val queuedWorlds=remember(baseReview,worldBook,worldTick,reduced,extras,score,shape,story,endsAt,looks,art,frames,high,baseSpans) {
         if(reduced) StageWorldDelivery.Book() else StageWorldDelivery.schedule(scenes,baseReview.show.acts,
-            Snapshot.withoutReadObservation { position.value },worldBook) { act,i->
+            Snapshot.withoutReadObservation { position.value },worldBook, conflict={ i ->
+                StageWorldDelivery.owner(scenes[i],baseSpans+prior[0].spans,previousPiles[0])
+            }) { act,i->
             val sc=scenes[i]
             art!=null && extras.worldArts>=StageWorlds.required(act) && extras.taste.takes(act,i) &&
                 (extras.allows(act,sc.inMs) || looks[art]?.allows(act)==true) &&
@@ -318,7 +332,6 @@ internal fun FanartShow(
     SideEffect { if(worldBook==bookInput) updateWorld(queuedWorlds) }
     val review=remember(baseReview,queuedWorlds) { StageWorldDelivery.review(baseReview,queuedWorlds) }
     val show=review.show
-    val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
     // Prepare only one upcoming photographic act from the actual artist gallery.
     // A cache miss may load the already selected art asynchronously before the phrase.
     // Never block playback or resurrect an act halfway through a line.
@@ -370,11 +383,9 @@ internal fun FanartShow(
         }
         assetsReady()
     }
-    val prior = remember(scenes, reduced) { arrayOf(StageChoreography.Plan()) }
     val phrases = remember(scenes, show, reduced) {
         if (reduced) emptyList() else StageChoreography.phrases(scenes, show.acts)
     }
-    val previousPiles = remember(scenes, reduced) { arrayOf(emptyList<PileRules.Pile>()) }
     val piles = remember(scenes, show, production, shape, heavy, measurer, reduced) {
         val fresh = if (reduced) emptyList() else PileRules.plan(scenes, shape, {
             show.acts[it] !in APART && show.acts[it] != FanartDirector.Act.Window && show.acts[it] !in StageWorlds.acts
@@ -386,7 +397,7 @@ internal fun FanartShow(
             (production?.quietStart == true && pile.startMs < 24000L &&
                 previousPiles[0].none { it.owns(clock) && it.startMs == pile.startMs }) ||
             (committed != null && committed.lead != StageChoreography.Lead.Pile && committed.crosses(pile.startMs, pile.endMs)) ||
-                phrases.any { it.owns(pile.startMs) && it.start < pile.startMs }
+                phrases.any { if(it.world) it.crosses(pile.startMs,pile.endMs) else it.owns(pile.startMs) && it.start < pile.startMs }
         }
         PileRules.revise(previousPiles[0], allowed, clock)
     }
@@ -685,9 +696,11 @@ internal fun FanartShow(
         if(!f.allows(act) || !StageQuality.framingGrade(f,frame,high).clear) {
             reject(StageWorldDelivery.Reason.UnsafeArt);return@LaunchedEffect
         }
-        val owns=choreography.spans.none { sp -> sp.crosses(sc.inMs,sc.outMs) && sp.lead!=StageChoreography.Lead.Phrase }
-        if(!owns || piles.any { it.overlaps(sc.inMs,sc.outMs) } || (endsAt!=null && sc.outMs>=endsAt)) {
-            reject(StageWorldDelivery.Reason.Ownership);return@LaunchedEffect
+        val owner=StageWorldDelivery.owner(sc,choreography.spans,piles)
+            ?: if(endsAt!=null && sc.outMs>=endsAt) "closing sequence" else null
+        if(owner!=null) {
+            updateWorld(worldBook.reject(i,clock,StageWorldDelivery.Reason.Ownership,owner=owner))
+            return@LaunchedEffect
         }
         val who=cut?.let { singer(it,high,cutout.frame) }
         val body=if(maskSettled) who?.behind else null
@@ -1030,7 +1043,20 @@ internal fun FanartShow(
         }
         val attempt=heldWorld?.takeIf { it.scene==at && it.hero==art && clock>=scenes[at].inMs && clock<scenes[at].outMs }
         if(attempt!=null && worldScene==null && !worldBook.failed(at)) {
-            updateWorld(worldBook.reject(at,clock,StageWorldDelivery.Reason.Ownership,keep=true))
+            val owner=when {
+                running!=null -> "running pile"
+                face!=null -> "active montage"
+                window!=null -> "lyric window"
+                turn!=null -> "chorus/page turn"
+                drop!=null && now<drop.endMs -> "impact cut"
+                endsAt!=null && now>=endsAt -> "closing sequence"
+                lead!=null && lead!=StageChoreography.Lead.Phrase -> lead.name
+                attempt.visual.tall!=tall -> "viewport changed"
+                reduced -> "reduced motion"
+                attempt.visual.act==FanartDirector.Act.DoubleExposure && attempt.cut?.image==null -> "cutout unavailable"
+                else -> "world scene/layout unavailable"
+            }
+            updateWorld(worldBook.reject(at,clock,StageWorldDelivery.Reason.Ownership,keep=true,owner=owner))
         }
         // Monument is a single deliberately framed shot, not a layer of floating words.
         // Use the live real cutout with the same camera/frame as its full-screen photo.

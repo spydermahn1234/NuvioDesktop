@@ -24,13 +24,13 @@ internal object StageWorldDelivery {
         UnsafeArt("unsafe primary face/crop"),
         UnsafeGeometry("geometry safety veto"),
         MaskMissing("real cutout unavailable"),
-        Ownership("competing scene owner"),
+        Ownership("competing scene owner",false),
         Deadline("composition not ready before singing"),
         RenderVeto("renderer safety veto"),
         NoVisibleFrame("no meaningful rendered frame"),
     }
     data class Slot(val scene:Int,val act:Act,val phase:Phase=Phase.Reserved,val hero:String?=null)
-    data class Miss(val slot:Slot,val atMs:Long,val reason:Reason)
+    data class Miss(val slot:Slot,val atMs:Long,val reason:Reason,val owner:String?=null)
     data class Book(val slots:List<Slot> = emptyList(),val misses:List<Miss> = emptyList(),
                     val shown:Map<Act,Long> = emptyMap()) {
         fun slot(scene:Int)=slots.firstOrNull { it.scene==scene }
@@ -45,10 +45,10 @@ internal object StageWorldDelivery {
             if(s.phase!=Phase.Composed || !meaningful(scenes[scene],clock) || s.act in shown) return this
             return phase(scene,Phase.Rendered).copy(shown=shown+(s.act to scenes[scene].inMs))
         }
-        fun reject(scene:Int,clock:Long,reason:Reason,keep:Boolean=false):Book {
+        fun reject(scene:Int,clock:Long,reason:Reason,keep:Boolean=false,owner:String?=null):Book {
             val s=slot(scene) ?: return this
             if(misses.any { it.slot.scene==scene }) return this
-            return copy(slots=if(keep) slots else slots.filterNot { it.scene==scene },misses=misses+Miss(s,clock,reason))
+            return copy(slots=if(keep) slots else slots.filterNot { it.scene==scene },misses=misses+Miss(s,clock,reason,owner))
         }
         fun failed(scene:Int)=misses.any { it.slot.scene==scene }
         fun unarm(scene:Int)=copy(slots=slots.map { if(it.scene==scene && it.phase!=Phase.Rendered)
@@ -68,9 +68,16 @@ internal object StageWorldDelivery {
     data class ArtHold(val hero:String,val fromMs:Long,val toMs:Long) {
         fun owns(clock:Long)=clock in fromMs until toMs
     }
+    // Normal phrase tails, already-running piles and other named owners cannot be
+    // removed just to make a world fit. The world's own reservation isn't a rival.
+    fun owner(s:Scene,spans:List<StageChoreography.Span>,piles:List<PileRules.Pile> = emptyList()):String? {
+        val span=spans.firstOrNull { !it.world && it.crosses(s.inMs,s.outMs) }
+        return span?.let { "${it.lead.name} [${it.start}, ${it.end})" }
+            ?: piles.firstOrNull { it.overlaps(s.inMs,s.outMs) }?.let { "Pile [${it.startMs}, ${it.endMs})" }
+    }
     /** Keep valid reservations stable across metadata passes; superseded normal directions
      * are recorded separately from real geometry vetoes. Never pick a past or failed line. */
-    fun schedule(scenes:List<Scene>,baseActs:List<Act>,clock:Long,book:Book,permit:(Act,Int)->Boolean):Book {
+    fun schedule(scenes:List<Scene>,baseActs:List<Act>,clock:Long,book:Book,conflict:(Int)->String?={null},permit:(Act,Int)->Boolean):Book {
         var next=book
         for(slot in book.slots) {
             val s=scenes.getOrNull(slot.scene)
@@ -81,9 +88,11 @@ internal object StageWorldDelivery {
                 continue
             }
             if(!next.failed(slot.scene) &&
-                ((slot.phase.ordinal<Phase.Composed.ordinal && (!eligibleBase(baseActs[slot.scene]) || !StageWorlds.eligible(slot.act,s) || !permit(slot.act,slot.scene))) ||
+                ((slot.phase.ordinal<Phase.Composed.ordinal && (!eligibleBase(baseActs[slot.scene]) || !StageWorlds.eligible(slot.act,s))) ||
                     (clock<s.inMs && !eligibleBase(baseActs[slot.scene]))))
                 next=next.reject(slot.scene,clock,Reason.PlanSuperseded)
+            else if(!next.failed(slot.scene) && slot.phase.ordinal<Phase.Composed.ordinal)
+                conflict(slot.scene)?.let { next=next.reject(slot.scene,clock,Reason.Ownership,owner=it) }
         }
         val chosen=next.slots.toMutableList()
         val blocked=next.misses.map { it.slot.scene }.toHashSet()
@@ -99,7 +108,7 @@ internal object StageWorldDelivery {
                 val index=scenes.indices.firstOrNull { i ->
                     val s=scenes[i]
                     s.inMs>=earliest && i !in blocked && eligibleBase(baseActs[i]) &&
-                        StageWorlds.eligible(act,s) && permit(act,i) &&
+                        StageWorlds.eligible(act,s) && conflict(i)==null && permit(act,i) &&
                         next.shown.values.none { kotlin.math.abs(s.inMs-it)<WORLD_GAP }
                 } ?: return@mapNotNull null
                 Slot(index,act) to history.any { it.reason.counts }
