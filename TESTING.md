@@ -396,7 +396,7 @@ Needs the new Nuvio on the PC (build.cmd).
 - [ ] (must) Music > Do It Again by The Beach Boys, the Stage: the words follow the song
 - [ ] (must) Music > Discover: an artist you do not have, large, and after a moment the chorus of a song of theirs
 - [ ] (must) Discover: OK, and the slash goes over the page and "In your library" is there; then they are in Artists
-- [ ] (must) Play an album, open Discover, let a song play, then Back: the album goes on where it was
+- [x] (must) Play an album, open Discover, let a song play, then Back: the album goes on where it was (2027-01-01): proved by the log, the album went on where it was
 - [ ] Discover: Right is the next artist, Left the one before, Up another song, and Down artists like this one (Back returns)
 - [x] Discover: hold OK > Not for me, and that artist does not come again (2026-12-31): proved by the log, twenty others came after it, and never that artist
 - [ ] Music > Find an artist you do not have, OK: "Add to the library" is in focus over the name, and OK adds
