@@ -34,13 +34,14 @@ internal class WorldVisual(val act:Act,val foreground:List<Cell>,val hero:WorldA
 
 /** Rehearse the actual cached photos and actual font. Missing or unsuitable assets do not produce an imitation. */
 internal fun worldVisual(act:Act, s:Scene, ready:WorldReady, glyphs:List<MonumentRules.Glyph>, frame:PictureFrame,
-                         tall:Float, word:TextLayoutResult?, occupied:((Box)->Float)?):WorldVisual? {
-    if(!StageWorlds.eligible(act,s)) return null
-    val hero=ready.images.firstOrNull { it.url==ready.hero } ?: return null
+                         tall:Float, word:TextLayoutResult?, occupied:((Box)->Float)?, veto:(String)->Unit = {}):WorldVisual? {
+    fun decline(reason:String):WorldVisual? { veto(reason); return null }
+    if(!StageWorlds.eligible(act,s)) return decline("line no longer eligible")
+    val hero=ready.images.firstOrNull { it.url==ready.hero } ?: return decline("primary photo absent")
     val alt=ready.images.filter { it.url!=hero.url }.distinctBy { it.url }
-    val cover=StageWorlds.heroFit(hero.photo,tall,frame) ?: return null
-    val body=if(act==Act.DoubleExposure) occupied ?: return null else null
-    val foreground=StageWorlds.lyricCells(glyphs,cover.heads,tall,side=body!=null,occupied=body) ?: return null
+    val cover=StageWorlds.heroFit(hero.photo,tall,frame) ?: return decline("primary cover cannot keep every face inside")
+    val body=if(act==Act.DoubleExposure) occupied ?: return decline("real body mask absent") else null
+    val foreground=StageWorlds.lyricCells(glyphs,cover.heads,tall,side=body!=null,occupied=body) ?: return decline("no complete face-safe lyric lane")
     if(act==Act.Gallery) {
         // Each plane's face-safe crop must survive its entire journey, including the resolved shot.
         val start=StageWorlds.gallery(tall,.35f)
@@ -54,12 +55,12 @@ internal fun worldVisual(act:Act, s:Scene, ready:WorldReady, glyphs:List<Monumen
                     return WorldVisual(act,foreground,hero,cover,listOf(left,right),frame,tall)
             }
         }
-        return null
+        return decline("no pair of gallery planes passes all motion frames")
     }
     if(act==Act.TypeArchitecture) {
-        val g=word ?: return null
+        val g=word ?: return decline("no measured keyword")
         val metric=MonumentRules.Glyph(g.size.width/SET,g.firstBaseline/SET,(g.size.height-g.firstBaseline)/SET)
-        val aperture=StageWorlds.aperture(metric,tall,foreground) ?: return null
+        val aperture=StageWorlds.aperture(metric,tall,foreground) ?: return decline("bounded glyph aperture has no room")
         // Letter apertures are intentional image cuts, not full-face portrait frames.
         // The full primary portrait remains safely framed underneath.
         val other=alt.filter { StageWorlds.fit(it.photo,StageWorlds.page(tall),0f,requireFaces=false)!=null }.take(2)
@@ -69,7 +70,7 @@ internal fun worldVisual(act:Act, s:Scene, ready:WorldReady, glyphs:List<Monumen
         return WorldVisual(act,foreground,hero,cover,images,frame,tall,aperture,g)
     }
     if(act==Act.DoubleExposure && body!=null) {
-        val band=StageWorlds.exposureBand(cover.heads,tall,body) ?: return null
+        val band=StageWorlds.exposureBand(cover.heads,tall,body) ?: return decline("no silhouette exposure band below primary face")
         // Look for an authentic secondary shot whose recognizable faces sit inside the actual body mask.
         // A wide scene with no detected face is also safe: the primary artist remains recognizable.
         val option=alt.firstNotNullOfOrNull { a ->
@@ -80,7 +81,7 @@ internal fun worldVisual(act:Act, s:Scene, ready:WorldReady, glyphs:List<Monumen
                     ?.heads?.all { body(it)>.92f && it.top>band.top+36f }==true
             }
             if(clear) a to fit else null
-        } ?: return null
+        } ?: return decline("secondary photo cannot keep its faces inside the silhouette")
         return WorldVisual(act,foreground,hero,cover,listOf(option.first),frame,tall,band=band,alternateFit=option.second)
     }
     return null
@@ -121,6 +122,12 @@ private fun DrawScope.plane(a:WorldAsset, f:StageWorlds.Plane, fit:StageWorlds.F
         lineTo(b.left,b.bottom-(-tilt).coerceAtLeast(0f));close()
     }
     clipPath(path) { photo(a,fit,alpha*f.alpha,light) }
+}
+
+/** The exact committed cover crop, not a new camera shot, survives a renderer veto. */
+internal fun DrawScope.drawWorldPoster(w:WorldVisual,brightness:Float,portrait:(DrawScope.(Float)->Unit)?=null) {
+    photo(w.hero,w.heroFit,1f,brightness.coerceIn(0f,1f))
+    portrait?.invoke(this,1f)
 }
 
 /** Returns false before any drawing if the frame is no longer safe. The caller retains native Poster. */

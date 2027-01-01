@@ -7,7 +7,7 @@ import com.nuvio.app.features.music.fanart.StageCinema.Beat
 /** A score in playback time. Seeking and pausing never require restarting a timer. */
 internal object StageChoreography {
     enum class Lead { Pile, Phrase, Montage, Treatment, Finale }
-    data class Span(val lead: Lead, val start: Long, val end: Long, val hit: Long = start, val allowsPops: Boolean = false) {
+    data class Span(val lead: Lead, val start: Long, val end: Long, val hit: Long = start, val allowsPops: Boolean = false, val world: Boolean = false) {
         fun owns(ms: Long) = ms >= start && ms < end
         fun crosses(a: Long, b: Long) = a < end && b > start
     }
@@ -23,7 +23,7 @@ internal object StageChoreography {
             if (act == null || act !in lockedActs) continue
             while (i < scenes.size && acts.getOrNull(i) == act) i++
             val tail = if (act == Act.Duel) 450L else FanartShowRules.GO_MS
-            add(Span(Lead.Phrase, scenes[first].inMs, scenes[i - 1].outMs + tail, allowsPops = act == Act.Monument || act in StageWorlds.acts))
+            add(Span(Lead.Phrase, scenes[first].inMs, scenes[i - 1].outMs + tail, allowsPops = act == Act.Monument || act in StageWorlds.acts, world = act in StageWorlds.acts))
         }
     }
 

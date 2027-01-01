@@ -232,6 +232,7 @@ internal fun FanartShow(
     narrative: StageStory.Plan? = null,
     performance: StagePersonality.Run? = null,
     onPlan: (StageChoreography.Plan) -> Unit = {},
+    onWorldHold: (StageWorldDelivery.ArtHold?) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
     val production = performance?.production?.takeUnless { reduced }
@@ -274,70 +275,100 @@ internal fun FanartShow(
     }
     var high by remember { mutableStateOf(1080f) }
     val plans = remember(scenes, reduced) { arrayOfNulls<StageReview.Report>(1) }
-    val shownWorlds = remember(scenes) { HashSet<Int>() }
-    val review = remember(scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story, grid, frames, high, art, shots, looks) {
+    var worldBook by remember(scenes,reduced) { mutableStateOf(StageWorldDelivery.Book()) }
+    // One low-rate clock for scheduling/expiry, independent of the lyric animation clock.
+    val worldTick by remember(scenes,position) { derivedStateOf { position.value/500L } }
+    fun updateWorld(next:StageWorldDelivery.Book) {
+        if(next==worldBook) return
+        val before=worldBook
+        next.misses.drop(before.misses.size).forEach { m ->
+            log.i { "Stage world ${m.slot.act.name}: scene ${m.slot.scene} declined — ${m.reason.label}" }
+        }
+        for(slot in next.slots) {
+            val old=before.slot(slot.scene)
+            if(old?.phase!=slot.phase) log.i { "Stage world ${slot.act.name}: scene ${slot.scene} ${slot.phase.name.lowercase()}" }
+        }
+        worldBook=next
+    }
+    val baseReview = remember(scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story, grid, frames, high, art, shots, looks) {
         val clock = Snapshot.withoutReadObservation { position.value }
         val from = PlanRules.from(scenes, shape, clock)
-        // A new metadata/analysis pass must not spend an entire song's world quota
-        // on a scene the earlier plan has already declined or passed.
-        val worldFrom = if(plans[0]==null) scenes.indexOfFirst { it.inMs >= clock + 1_000L }
-            .let { if(it<0) scenes.size else it } else from
-        val already = plans[0]?.show?.acts.orEmpty().take(worldFrom).mapIndexedNotNull { i,a ->
-            if(a in StageWorlds.acts && (i in shownWorlds || scenes[i].outMs > clock)) a to scenes[i].inMs else null
-        }.toMap()
-        val proposed = if (reduced) FanartDirector.Show(List(scenes.size) { FanartDirector.Act.Poster }, emptyList(), null)
-            else FanartDirector.plan(scenes, shape, directions.acts, bandFrom, fights, memory.loved(scenes),
-                extras.forWorlds(worldFrom,already), cinema = story) { a, b -> map?.count(Onset.KICK, a, b) ?: 0 }
-        StageReview.rehearse(scenes, proposed, grid, reduced, shots, art, looks, frames, high, plans[0], from)
+        // Worlds use a playback delivery ledger below, separate from the ordinary score:
+        // metadata may replan future lyrics but cannot spend a world's render quota.
+        val proposed=if(reduced) FanartDirector.Show(List(scenes.size){FanartDirector.Act.Poster},emptyList(),null)
+        else FanartDirector.plan(scenes,shape,directions.acts,bandFrom,fights,memory.loved(scenes),
+            extras.forWorlds(scenes.size,emptyMap()),cinema=story) { a,b->map?.count(Onset.KICK,a,b) ?: 0 }
+        StageReview.rehearse(scenes,proposed,grid,reduced,shots,art,looks,frames,high,plans[0],from)
     }
-    SideEffect { plans[0] = review }
-    val show = review.show
+    SideEffect { plans[0]=baseReview }
+    val bookInput=worldBook
+    val queuedWorlds=remember(baseReview,worldBook,worldTick,reduced,extras,score,shape,story,endsAt,looks,art,frames,high) {
+        if(reduced) StageWorldDelivery.Book() else StageWorldDelivery.schedule(scenes,baseReview.show.acts,
+            Snapshot.withoutReadObservation { position.value },worldBook) { act,i->
+            val sc=scenes[i]
+            art!=null && extras.worldArts>=StageWorlds.required(act) && extras.taste.takes(act,i) &&
+                (extras.allows(act,sc.inMs) || looks[art]?.allows(act)==true) &&
+                looks.values.any { f->f.allows(act) } &&
+                story.allowsAccent(sc.words.first().fromMs,sc.words.last().toMs,null) &&
+                (endsAt==null || sc.outMs<endsAt) && score.peak?.let { sc.inMs<it+2400L && sc.outMs>it-1800L } != true &&
+                shape.drops.none { it in sc.inMs-950L..sc.outMs+950L } &&
+                baseReview.show.cuts.none { it.atMs<sc.outMs && it.endMs>sc.inMs }
+        }
+    }
+    SideEffect { if(worldBook==bookInput) updateWorld(queuedWorlds) }
+    val review=remember(baseReview,queuedWorlds) { StageWorldDelivery.review(baseReview,queuedWorlds) }
+    val show=review.show
     val heavy = remember(font) { TextStyle(fontFamily = font, fontWeight = FontWeight.Black, fontSize = SET.sp, letterSpacing = (SET * -TIGHT).sp) }
     // Prepare only one upcoming photographic act from the actual artist gallery.
     // A cache miss may load the already selected art asynchronously before the phrase.
     // Never block playback or resurrect an act halfway through a line.
-    val upcomingWorld by remember(scenes,show,position,reduced) { derivedStateOf {
-        if(reduced) null else scenes.indices.firstOrNull { i ->
-            show.acts.getOrNull(i) in StageWorlds.acts && position.value in scenes[i].inMs-12_000L until scenes[i].outMs
-        }
+    val upcomingWorld by remember(scenes,queuedWorlds,position,reduced) { derivedStateOf {
+        if(reduced) null else queuedWorlds.slots.firstOrNull { slot ->
+            !queuedWorlds.failed(slot.scene) && position.value in scenes[slot.scene].inMs-StageWorldDelivery.LOOK_AHEAD until scenes[slot.scene].outMs
+        }?.scene
     } }
-    var worldReady by remember { mutableStateOf<WorldReady?>(null) }
+    var worldReady by remember(scenes) { mutableStateOf<WorldReady?>(null) }
     LaunchedEffect(upcomingWorld,art,arts,looks) {
-        val index=upcomingWorld
-        if(index!=null && worldReady?.scene==index && worldReady?.hero==art) return@LaunchedEffect
+        val i=upcomingWorld
+        val slot=i?.let { queuedWorlds.slot(it) }
+        if(i==null || slot==null || art==null) { worldReady=null; return@LaunchedEffect }
+        if(worldReady?.scene==i && worldReady?.hero==art) return@LaunchedEffect
+        if(slot.phase.ordinal>=StageWorldDelivery.Phase.Composed.ordinal) return@LaunchedEffect
         worldReady=null
-        if(index==null || art==null || position.value>=scenes[index].inMs) return@LaunchedEffect
-        val act=show.acts[index]
+        val deadline=StageWorldDelivery.deadline(scenes[i])
+        if(position.value>=deadline) return@LaunchedEffect
+        val act=slot.act
         val primary=looks[art] ?: return@LaunchedEffect
         val hero=loadPainter(context,art,cacheOnly=true) ?: loadPainter(context,art) ?: return@LaunchedEffect
         val images=mutableListOf(WorldAsset(art,hero,primary))
-        // Pick by measured suitability before decoding: a wide scene helps the exposure,
-        // and a tight close-up may not fit a gallery wing. No blind first-four starvation.
         val candidates=arts.distinct().filter { it!=art && it in looks }.mapNotNull { url ->
             val f=looks[url] ?: return@mapNotNull null
             val photo=StageWorlds.Photo(f.width.toFloat(),f.height.toFloat(),f.faces)
-            val score=StageWorlds.assetScore(act,photo,high) ?: return@mapNotNull null
-            Triple(url,f,score)
+            val grade=StageWorlds.assetScore(act,photo,high) ?: return@mapNotNull null
+            Triple(url,f,grade)
         }.sortedByDescending { it.third }
-        // Type is ready even with one photo. Do not delay the reveal for optional art.
-        if(act==FanartDirector.Act.TypeArchitecture && position.value<scenes[index].inMs)
-            worldReady=WorldReady(index,art,images.toList())
-        // Four cache checks, at most two additional loads of actual eligible gallery art.
+        fun assetsReady() {
+            if(position.value<deadline && worldBook.slot(i)?.act==act && !worldBook.failed(i) &&
+                images.size>=StageWorlds.required(act)) {
+                // Do not invalidate a composition already accepted during optional photo decodes.
+                if((worldBook.slot(i)?.phase?.ordinal ?: 0) < StageWorldDelivery.Phase.Composed.ordinal) {
+                    worldReady=WorldReady(i,art,images.toList())
+                    updateWorld(worldBook.phase(i,StageWorldDelivery.Phase.Assets,art))
+                    log.i { "Stage world ${act.name}: scene $i asset-ready (${images.size} genuine photo(s)); composition pending" }
+                }
+            }
+        }
+        if(act==FanartDirector.Act.TypeArchitecture) assetsReady()
         var loads=0
         for((url,fact) in candidates.take(4)) {
-            if(position.value>=scenes[index].inMs) break
+            if(position.value>=deadline || (worldBook.slot(i)?.phase?.ordinal ?: 0)>=StageWorldDelivery.Phase.Composed.ordinal) break
             val painter=loadPainter(context,url,cacheOnly=true) ?: if(act!=FanartDirector.Act.TypeArchitecture &&
                 images.size<StageWorlds.required(act) && loads<2) {
                 loads++; loadPainter(context,url)
             } else null
             painter?.let { images+=WorldAsset(url,it,fact) }
         }
-        if(position.value<scenes[index].inMs && images.size>=StageWorlds.required(act)) {
-            worldReady=WorldReady(index,art,images.toList())
-            log.i { "Stage world ${act.name}: prepared ${images.size} image(s) for scene $index" }
-        } else if(act!=FanartDirector.Act.TypeArchitecture) {
-            log.i { "Stage world ${act.name}: image readiness missed scene $index (${images.size} available)" }
-        }
+        assetsReady()
     }
     val prior = remember(scenes, reduced) { arrayOf(StageChoreography.Plan()) }
     val phrases = remember(scenes, show, reduced) {
@@ -621,9 +652,78 @@ internal fun FanartShow(
 
     // Once fitted, the actual lyric cells, photo pan and mask survive incidental
     // metadata refreshes until this act ends. A seek may decline an unarmed effect.
-    data class HeldWorld(val visual:WorldVisual,val cut:StageCutout?,val maskFrame:PictureFrame)
-    val heldWorlds = remember(scenes,worldReady,high) { HashMap<Int,HeldWorld>() }
-    val ready = remember(piles, scenes, show, narrative, map, place.place, cut, cutout.frame, high, heavy, measurer, art, looks, frame, worldReady) { HashMap<Int, ShowScene>() }
+    data class HeldWorld(val scene:Int,val hero:String,val visual:WorldVisual,val cut:StageCutout?,val maskFrame:PictureFrame)
+    var heldWorld by remember(scenes) { mutableStateOf<HeldWorld?>(null) }
+    val armDue by remember(upcomingWorld,scenes,position) { derivedStateOf {
+        upcomingWorld?.takeIf { i -> position.value>=scenes[i].inMs-StageWorldDelivery.HOLD_LEAD }
+    } }
+    val maskSettled by remember(cut,cutout,art,frame) { derivedStateOf {
+        cut?.image!=null && cutout.url==art && cutout.frame==frame &&
+            cutout.alpha.value>=.98f && cutout.words.value>=.98f
+    } }
+    // Preflight runs before the sung words, not inside a 120ms Canvas window.
+    // A seek into an unprepared scene remains an ordinary poster.
+    LaunchedEffect(armDue,worldReady,art,frame,high,cut,maskSettled,choreography,worldTick,reduced) {
+        val i=armDue ?: return@LaunchedEffect
+        val slot=worldBook.slot(i) ?: return@LaunchedEffect
+        if(worldBook.failed(i) || reduced) return@LaunchedEffect
+        if(heldWorld?.scene==i && heldWorld?.hero==art && heldWorld?.visual?.tall==high) return@LaunchedEffect
+        val sc=scenes[i]; val act=slot.act
+        val clock=position.value
+        fun reject(reason:StageWorldDelivery.Reason) { updateWorld(worldBook.reject(i,clock,reason)) }
+        val available=worldReady?.takeIf { it.scene==i && it.hero==art }
+        val readyMask=act!=FanartDirector.Act.DoubleExposure || maskSettled
+        if(clock>=StageWorldDelivery.deadline(sc)) {
+            reject(when {
+                available==null -> StageWorldDelivery.Reason.AssetsMissed
+                !readyMask -> StageWorldDelivery.Reason.MaskMissing
+                else -> StageWorldDelivery.Reason.Deadline
+            });return@LaunchedEffect
+        }
+        if(available==null || !readyMask) return@LaunchedEffect
+        val f=looks[art] ?: return@LaunchedEffect
+        if(!f.allows(act) || !StageQuality.framingGrade(f,frame,high).clear) {
+            reject(StageWorldDelivery.Reason.UnsafeArt);return@LaunchedEffect
+        }
+        val owns=choreography.spans.none { sp -> sp.crosses(sc.inMs,sc.outMs) && sp.lead!=StageChoreography.Lead.Phrase }
+        if(!owns || piles.any { it.overlaps(sc.inMs,sc.outMs) } || (endsAt!=null && sc.outMs>=endsAt)) {
+            reject(StageWorldDelivery.Reason.Ownership);return@LaunchedEffect
+        }
+        val who=cut?.let { singer(it,high,cutout.frame) }
+        val body=if(maskSettled) who?.behind else null
+        val laid=sc.words.map { measurer.measure(it.text,heavy,softWrap=false,maxLines=1) }
+        val giant=if(act==FanartDirector.Act.TypeArchitecture) StageWorlds.keyword(sc)?.let { n ->
+            measurer.measure(sc.words[n].text.uppercase(),heavy,softWrap=false,maxLines=1)
+        } else null
+        fun metric(l:TextLayoutResult)=MonumentRules.Glyph(l.size.width/SET,l.firstBaseline/SET,(l.size.height-l.firstBaseline)/SET)
+        var why="unknown composition veto"
+        val visual=worldVisual(act,sc,available,laid.map(::metric),frame,high,giant,body) { why=it }
+        if(visual==null) {
+            log.i { "Stage world ${act.name}: scene $i geometry veto: $why" }
+            reject(StageWorldDelivery.Reason.UnsafeGeometry);return@LaunchedEffect
+        }
+        val hero=art ?: return@LaunchedEffect
+        heldWorld=HeldWorld(i,hero,visual,cut.takeIf { body!=null },cutout.frame)
+        updateWorld(worldBook.phase(i,StageWorldDelivery.Phase.Composed,hero))
+        onWorldHold(StageWorldDelivery.ArtHold(hero,sc.inMs-StageWorldDelivery.HOLD_LEAD,sc.outMs))
+        log.i { "Stage world ${act.name}: scene $i composition-ready; committed full-cover artwork and measured lyric cells" }
+    }
+    LaunchedEffect(heldWorld,art,high,reduced,worldTick) {
+        val h=heldWorld ?: return@LaunchedEffect
+        val sc=scenes[h.scene];val clock=position.value
+        if(worldBook.slot(h.scene)==null && clock<sc.inMs) {
+            heldWorld=null;onWorldHold(null)
+        } else if(art!=h.hero && clock in sc.inMs-StageWorldDelivery.HOLD_LEAD until sc.outMs) {
+            updateWorld(worldBook.reject(h.scene,clock,StageWorldDelivery.Reason.ManualArt))
+            heldWorld=null;onWorldHold(null)
+        } else if(high!=h.visual.tall || reduced || clock>=sc.outMs || clock<sc.inMs-StageWorldDelivery.HOLD_LEAD) {
+            if(high!=h.visual.tall && clock<sc.outMs) updateWorld(worldBook.reject(h.scene,clock,StageWorldDelivery.Reason.UnsafeGeometry))
+            if(clock<sc.inMs-StageWorldDelivery.HOLD_LEAD) updateWorld(worldBook.unarm(h.scene))
+            heldWorld=null;onWorldHold(null)
+        }
+    }
+    DisposableEffect(scenes) { onDispose { onWorldHold(null) } }
+    val ready = remember(piles, scenes, show, narrative, map, place.place, cut, cutout.frame, high, heavy, measurer, art, looks, frame, heldWorld) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
             val who = cut?.let { singer(it, high, cutout.frame) }
@@ -676,19 +776,7 @@ internal fun FanartShow(
                 }
             } else null
             if (held == FanartDirector.Act.Monument && monument == null) held = FanartDirector.Act.Poster
-            val fixed = if(held in StageWorlds.acts && !reduced && worldReady?.scene==i && worldReady?.hero==art) {
-                heldWorlds[i] ?: if(position.value <= s.inMs+120L) {
-                    val available=worldReady!!
-                    val actualBody=if(cut?.image!=null && cutout.url==art && cutout.frame==frame &&
-                        cutout.alpha.value>=.98f && cutout.words.value>=.98f) who?.behind else null
-                    val giant=if(held==FanartDirector.Act.TypeArchitecture) StageWorlds.keyword(s)?.let { n ->
-                        measurer.measure(s.words[n].text.uppercase(),heavy,softWrap=false,maxLines=1)
-                    } else null
-                    fun metric(l:TextLayoutResult)=MonumentRules.Glyph(l.size.width/SET,l.firstBaseline/SET,(l.size.height-l.firstBaseline)/SET)
-                    worldVisual(held,s,available,laid.map(::metric),frame,high,giant,actualBody)
-                        ?.let { visual->HeldWorld(visual,cut.takeIf { actualBody!=null },cutout.frame).also { heldWorlds[i]=it } }
-                } else null
-            } else null
+            val fixed=heldWorld?.takeIf { h->h.scene==i && h.hero==art && h.visual.tall==high && h.visual.act==held }
             val world=fixed?.visual
             if(held in StageWorlds.acts && world==null) held=FanartDirector.Act.Poster
             val firsts = s.words.mapIndexed { n, w -> if (w.text.isEmpty()) 0f else laid[n].getBoundingBox(0).width / SET }
@@ -885,12 +973,12 @@ internal fun FanartShow(
         // Same Stage controls and popup director sit above this Canvas, unchanged.
         val worldScene=scene(at)?.takeIf { h ->
             h.act in StageWorlds.acts && h.more.world!=null && !reduced && h.more.world.tall==tall &&
-                worldReady?.hero==art && worldReady?.scene==at &&
+                heldWorld?.hero==art && heldWorld?.scene==at &&
                 running==null && face==null && window==null && turn==null &&
                 (drop==null || now>=drop.endMs) && (endsAt==null || now<endsAt) &&
                 (lead==null || lead==StageChoreography.Lead.Phrase) &&
                 (h.act!=FanartDirector.Act.DoubleExposure ||
-                    heldWorlds[at]?.cut?.image!=null)
+                    heldWorld?.cut?.image!=null)
         }
         if(worldScene!=null) {
             val visual=worldScene.more.world!!
@@ -898,7 +986,7 @@ internal fun FanartShow(
             scale(unit,Offset.Zero) {
                 val cutMask: (DrawScope.()->Unit)?=if(visual.act==FanartDirector.Act.DoubleExposure) {
                     {
-                        val held=heldWorlds[at]!!
+                        val held=heldWorld!!
                         val c=held.cut!!
                         val (corner,area)=crop(c,tall,held.maskFrame)
                         drawImage(c.image!!,dstOffset=IntOffset(corner.x.roundToInt(),corner.y.roundToInt()),
@@ -906,7 +994,7 @@ internal fun FanartShow(
                             blendMode=androidx.compose.ui.graphics.BlendMode.DstIn,filterQuality=FilterQuality.Medium)
                     }
                 } else null
-                val portrait: (DrawScope.(Float)->Unit)?=heldWorlds[at]?.takeIf { it.cut?.image!=null }?.let { h ->
+                val portrait: (DrawScope.(Float)->Unit)?=heldWorld?.takeIf { it.cut?.image!=null }?.let { h ->
                     { amount ->
                         val c=h.cut!!
                         val (corner,area)=crop(c,tall,h.maskFrame)
@@ -916,17 +1004,33 @@ internal fun FanartShow(
                             colorFilter=ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(.90f,.90f,.90f,1f) }))
                     }
                 }
-                worked=drawWorld(visual,worldScene.scene,now,kick,dimmed(),portrait,cutMask)
+                worked=!worldBook.failed(at) && drawWorld(visual,worldScene.scene,now,kick,dimmed(),portrait,cutMask)
+                if(!worked) {
+                    updateWorld(worldBook.reject(at,clock,StageWorldDelivery.Reason.RenderVeto,keep=true))
+                    drawWorldPoster(visual,dimmed(),portrait)
+                    monumentForeground(worldScene.words,now,FanartShowRules.come(worldScene.scene,now)*(1f-FanartShowRules.gone(worldScene.scene,now)))
+                }
                 if(worked) {
                     monumentForeground(worldScene.words,now,FanartShowRules.come(worldScene.scene,now)*(1f-FanartShowRules.gone(worldScene.scene,now)))
                     com.nuvio.app.core.ui.FirstDraws.saw(visual.act)
-                    if(shownWorlds.add(at)) log.i { "Stage world ${visual.act.name}: rendered scene $at" }
+                    val next=worldBook.rendered(at,now,scenes)
+                    if(next!=worldBook) {
+                        updateWorld(next)
+                        log.i { "Stage world ${visual.act.name}: rendered meaningful scene $at" }
+                    }
                 }
             }
             if(worked) {
                 if(FanartStageMemory.commentary) explain(worldScene.act.name)
                 return@Canvas
             }
+            // The verified held photo + fixed lyric fallback was drawn above. Never
+            // switch back to a newly reframed base midway through the bar.
+            return@Canvas
+        }
+        val attempt=heldWorld?.takeIf { it.scene==at && it.hero==art && clock>=scenes[at].inMs && clock<scenes[at].outMs }
+        if(attempt!=null && worldScene==null && !worldBook.failed(at)) {
+            updateWorld(worldBook.reject(at,clock,StageWorldDelivery.Reason.Ownership,keep=true))
         }
         // Monument is a single deliberately framed shot, not a layer of floating words.
         // Use the live real cutout with the same camera/frame as its full-screen photo.

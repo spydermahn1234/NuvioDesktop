@@ -215,7 +215,7 @@ private fun teachStage(what: String?, by: Int) {
 
 private val stageLog = Logger.withTag("StageShow")
 
-private enum class StagePage { Stage, Menu, Queue, /** fork:pop-ups */ Story }
+private enum class StagePage { Stage, Menu, Queue, /** fork:pop-ups */ Story, Review }
 
 private val StageAreas = listOf(ShelfToneArea(0.03f, 0.2f, 0.97f, 0.75f, 0f), ShelfToneArea(0.03f, 0.86f, 0.97f, 0.97f, 0f))
 
@@ -265,8 +265,26 @@ internal fun FanartStage(
     }
     DisposableEffect(Unit) { onDispose { MusicPlayback.stageMenuOpen.value = false } }
 
+    val reviewScope = rememberCoroutineScope()
+    val reviewScroll = androidx.compose.foundation.rememberScrollState()
+    val aiSettings by com.nuvio.app.features.discover.DiscoverAiSettingsRepository.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { com.nuvio.app.features.discover.DiscoverAiSettingsRepository.ensureLoaded() }
+    val review = remember(state.loadId, com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
+        aiSettings.provider, aiSettings.chatGptAccount, aiSettings.chatGptModel, aiSettings.consentGiven) { StageAiReviewSession(reviewScope) }
+    DisposableEffect(review) { onDispose { review.close() } }
+    LaunchedEffect(review) { if (page == StagePage.Review && review.shot == null) page = StagePage.Stage }
+    LaunchedEffect(page, review) {
+        if (page != StagePage.Review) review.close() else reviewScroll.scrollTo(0)
+    }
+    fun openMenu() {
+        review.freeze() // take the local measurement before Words fades away
+        page = StagePage.Menu
+    }
     var at by remember { mutableIntStateOf(0) }
-    val menu = if (page == StagePage.Menu) items({ page = StagePage.Queue }, { page = StagePage.Story }) else emptyList()
+    val menu = if (page == StagePage.Menu) {
+        items({ page = StagePage.Queue }, { page = StagePage.Story }) +
+            MusicMenuItem("AI shot review", "Optional · geometry only · ChatGPT plan", stays = true) { page = StagePage.Review }
+    } else emptyList()
     val queue: Pair<List<MusicQueueEntry>, Int> = remember(page, state.loadId, state.shuffled) { if (page == StagePage.Queue) player.queueView() else emptyList<MusicQueueEntry>() to -1 }
     LaunchedEffect(page) { at = if (page == StagePage.Queue) queue.second.coerceAtLeast(0) else 0 }
     val size = when (page) { StagePage.Queue -> queue.first.size; StagePage.Story -> facts.story.size; else -> menu.size }
@@ -306,7 +324,7 @@ internal fun FanartStage(
         if (row.atMs != null) player.seekTo((row.atMs - 400L).coerceAtLeast(0L)) else onLink(row.link ?: return)
         page = StagePage.Stage
     }
-    fun chosen(i: Int) = when (page) { StagePage.Queue -> jump(i); StagePage.Story -> tell(i); else -> run(i) }
+    fun chosen(i: Int) = when (page) { StagePage.Queue -> jump(i); StagePage.Story -> tell(i); StagePage.Review -> review.submit(); else -> run(i) }
     val root = remember { FocusRequester() }
     var enterAt by remember { mutableLongStateOf(0L) }
     var held by remember { mutableStateOf(false) }
@@ -329,7 +347,7 @@ internal fun FanartStage(
             if (down) backDown = true else if (backDown) {
                 backDown = false
                 when {
-                    page != StagePage.Stage -> page = StagePage.Stage
+                    page != StagePage.Stage -> { review.close(); page = StagePage.Stage }
                     // The whole-window video keeps no keys of its own while the Stage holds them.
                     MusicPlayback.videoView.value == MusicVideoView.Fullscreen -> MusicPlayback.setVideoView(MusicVideoView.Bar)
                     else -> onClose()
@@ -345,14 +363,14 @@ internal fun FanartStage(
                     held = false
                 } else if (!held && page == StagePage.Stage && now - enterAt >= FanartMotion.HOLD_MS) {
                     held = true
-                    page = StagePage.Menu
+                    openMenu()
                 }
             } else if (enterAt != 0L) {
                 val long = now - enterAt >= FanartMotion.HOLD_MS
                 enterAt = 0L
                 if (!held) when {
                     page != StagePage.Stage -> chosen(index)
-                    long -> page = StagePage.Menu
+                    long -> openMenu()
                     else -> ok()
                 }
             }
@@ -389,18 +407,19 @@ internal fun FanartStage(
             } else if (down) {
                 val step = menu.getOrNull(index)?.step
                 if (step != null) step(side) else if (side < 0 && !repeat) {
+                    review.close()
                     page = StagePage.Stage
                 }
             }
             return true
         }
         val act: () -> Unit = when (nav) {
-            Key.DirectionUp -> { { if (page == StagePage.Stage) { if (!repeat) look(-1) } else at = if (repeat) FanartRules.clamp(index - 1, size) else FanartRules.wrap(index - 1, size) } }
-            Key.DirectionDown -> { { if (page == StagePage.Stage) { if (!repeat) look(1) } else at = if (repeat) FanartRules.clamp(index + 1, size) else FanartRules.wrap(index + 1, size) } }
+            Key.DirectionUp -> { { if (page == StagePage.Review) reviewScope.launch { reviewScroll.scrollTo((reviewScroll.value - 100).coerceAtLeast(0)) } else if (page == StagePage.Stage) { if (!repeat) look(-1) } else at = if (repeat) FanartRules.clamp(index - 1, size) else FanartRules.wrap(index - 1, size) } }
+            Key.DirectionDown -> { { if (page == StagePage.Review) reviewScope.launch { reviewScroll.scrollTo((reviewScroll.value + 100).coerceAtMost(reviewScroll.maxValue)) } else if (page == StagePage.Stage) { if (!repeat) look(1) } else at = if (repeat) FanartRules.clamp(index + 1, size) else FanartRules.wrap(index + 1, size) } }
             Key.PageUp -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index - 7, size) else if (page == StagePage.Stage && !repeat) teachStage(FanartStageMemory.doing?.invoke(), 1) } }
             Key.PageDown -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index + 7, size) else if (page == StagePage.Stage && !repeat) teachStage(FanartStageMemory.doing?.invoke(), -1) } }
             Key.Spacebar -> { { if (!repeat) ok() } }
-            Key.Menu -> { { if (!repeat) page = if (page == StagePage.Stage) StagePage.Menu else StagePage.Stage } }
+            Key.Menu -> { { if (!repeat) { if (page == StagePage.Stage) openMenu() else { review.close(); page = StagePage.Stage } } } }
             Key.Equals, Key.Plus, Key.NumPadAdd -> { { player.setVolume((player.state.value.volume + 5).coerceAtMost(100)) } }
             Key.Minus, Key.NumPadSubtract -> { { player.setVolume((player.state.value.volume - 5).coerceAtLeast(0)) } }
             else -> return false
@@ -424,8 +443,13 @@ internal fun FanartStage(
     val showScenes = showLines?.let { l -> stageSongTitle(state.track?.title.orEmpty()).let { t -> remember(t, l, state.durationMs) { FanartShowRules.scenes(t, l, state.durationMs) } } }
     val endsAt = remember(showScenes, film, state.durationMs, reduced) { if (reduced) null else showScenes?.let { FilmRules.ending(it, state.durationMs, film) } }
     var choreography by remember(state.loadId, showScenes, reduced) { mutableStateOf(StageChoreography.Plan()) }
-    val shotHeld by remember(position, choreography, view, showLines) { derivedStateOf {
-        showLines != null && view == FanartMusicRules.View.Words && choreography.holds(position.value)
+    // A world reservation is not an artwork hold. Only a rehearsed composition
+    // acquires the automatic shot, and its time range cannot survive a seek.
+    var worldHold by remember(state.loadId,showScenes,reduced) { mutableStateOf<StageWorldDelivery.ArtHold?>(null) }
+    val shotHeld by remember(position, choreography, view, showLines,worldHold) { derivedStateOf {
+        val clock=position.value
+        showLines != null && view == FanartMusicRules.View.Words &&
+            (choreography.spans.any { !it.world && it.owns(clock) } || worldHold?.owns(clock)==true)
     } }
     val opening by remember(endsAt, film, position, shotHeld) { derivedStateOf { !shotHeld && endsAt != null && film?.follows == true && position.value >= endsAt + 300L } }
 
@@ -529,7 +553,26 @@ internal fun FanartStage(
         now?.takeIf { showLines != null }?.let { frames[it] } ?: PictureFrame.NONE
     }
     val picture = now?.let { FanartPicture(it, scale = frame.scale, x = frame.x, y = frame.y, stageCrop = showLines != null) } ?: cover?.let { FanartPicture(FanartMusicRules.sized(it, 1080f) ?: it, blurred = true) }
-    SideEffect { FanartStageMemory.art = picture?.takeIf { !it.blurred }?.url }
+    SideEffect {
+        FanartStageMemory.art = picture?.takeIf { !it.blurred }?.url
+        // Read only, and only when opening the menu. Rehearsal continues to own the actual shot and clock.
+        review.capture = capture@{
+            if (!showing || opening || picture?.blurred != false) return@capture null
+            val songId = state.track?.videoId ?: return@capture null
+            val asset = now ?: return@capture null
+            val fact = looks[asset] ?: return@capture null
+            val clock = position.value
+            val until = (clock + 1_500L).coerceAtMost(state.durationMs.coerceAtLeast(clock))
+            val occupied = monitor.inspect(clock, until) ?: return@capture null
+            val next = shots?.after(clock)
+            StageAiReviewRules.capture(songId, asset + "|" + fact.hashCode(), clock, qualityHeight,
+                occupied, fact, frame, story.beat(clock), choreography.at(clock)?.lead,
+                reserved = reduced || direction.reserved(clock, until) || choreography.busy(clock, until) ||
+                    (next != null && next.fromMs <= until),
+                chrome = true, activeEffect = FanartStageMemory.doing?.invoke(),
+                popupAllowed = settings.popUps && !choreography.busy(clock, until))
+        }
+    }
     val readable = rememberTonightBright(picture, StageAreas)
     val cutout = key(artistKey) { rememberShowCutout(picture?.takeIf { showing && !it.blurred }?.url, planned = directing, frame = frame) }
     // fork:stage-place - the same picture with its depth: the show's camera goes into it.
@@ -613,7 +656,8 @@ internal fun FanartStage(
                 if (abs(wheel) < 1f) return@onPointerEvent
                 val by = if (wheel > 0) 1 else -1
                 wheel = 0f
-                if (page != StagePage.Stage) at = FanartRules.clamp(index + by, size)
+                if (page == StagePage.Review) Unit // the preview owns its scrolling
+                else if (page != StagePage.Stage) at = FanartRules.clamp(index + by, size)
                 else player.setVolume((player.state.value.volume - by * 5).coerceIn(0, 100))
             }
             // Nothing under the Stage is clicked through it.
@@ -654,7 +698,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, onPlan = { choreography = it }) }
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, onPlan = { choreography = it }, onWorldHold = { worldHold = it }) }
                     else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
@@ -755,7 +799,9 @@ internal fun FanartStage(
                     DirectorCommentary(monitor)
                 }
                 // ---- The menu and the queue, over the art. ----
-                if (listAlpha > 0f) {
+                if (page == StagePage.Review) {
+                    StageAiReviewPanel(review, reviewScroll) { review.close(); page = StagePage.Stage; root.requestFocusLogged() }
+                } else if (listAlpha > 0f) {
                     var last by remember { mutableStateOf("" to emptyList<FanartRow>()) }
                     if (page == StagePage.Menu) last = stageSongTitle(state.track?.title.orEmpty()) to menu.mapIndexed { i, it -> FanartRow("$i", it.title, listOfNotNull(it.fact?.takeIf { f -> f.isNotBlank() })) }
                     if (page == StagePage.Queue) last = "Queue" to queue.first.mapIndexed { i, e ->
