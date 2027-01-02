@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.size.Precision
 import com.nuvio.app.features.music.library.CreditsStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,22 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+
+internal enum class ArtistArtworkTier { Full, SparsePortrait }
+
+/** Classify native decoded dimensions, never from provider URL labels or an upscaled thumbnail. */
+internal fun artistArtworkTier(width: Int, height: Int): ArtistArtworkTier? {
+    if (width <= 0 || height <= 0) return null
+    val ratio = width.toFloat() / height
+    val wide = width >= 1280 && height >= 720 && ratio in 1.45f..2.4f
+    val square = width >= 1600 && height >= 1600 && ratio in 0.9f..1.1f
+    val portrait = width >= 1000 && height >= 1000 && ratio in 0.65f..1.1f
+    return when {
+        wide || square -> ArtistArtworkTier.Full
+        portrait -> ArtistArtworkTier.SparsePortrait
+        else -> null
+    }
+}
 
 internal object ArtistGalleryFingerprints {
     private const val KEY = "artist-picture-fingerprint-v1|"
@@ -29,7 +46,7 @@ internal object ArtistGalleryFingerprints {
         withContext(Dispatchers.Default) {
             try {
                 val context = PlatformContext.INSTANCE
-                val request = ImageRequest.Builder(context).data(url).size(size, size).memoryCachePolicy(CachePolicy.DISABLED).build()
+                val request = ImageRequest.Builder(context).data(url).size(size, size).precision(Precision.INEXACT).memoryCachePolicy(CachePolicy.DISABLED).build()
                 (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Throwable) { null }
@@ -46,16 +63,41 @@ internal object ArtistGalleryFingerprints {
         ArtistGalleryRules.fingerprint(luma)?.let { keep(url, it) }
         ArtistOpenArtRules.visual(cinematicArtistFace(picture), luma)?.hash
     }
-    /** Keep the existing wide/large-square face-quality floor for new sources; never upscale a tiny avatar as art. */
-    suspend fun acceptOfficial(url: String): Boolean {
-        val picture = image(url, 2048) ?: throw ArtistPhotoUnavailable()
-        val wide = picture.width >= 1280 && picture.height >= 720 && picture.width.toFloat() / picture.height in 1.45f..2.4f
-        val square = picture.width >= 1600 && picture.height >= 1600 && picture.width.toFloat() / picture.height in 0.9f..1.1f
-        return (wide || square) && verifiedQuality(url, picture) != null
+    internal data class OfficialQuality(val hash: Long, val full: Boolean)
+    private data class QualitySample(val quality: OfficialQuality?)
+    private val sized = WarmStore<QualitySample>(128, scope)
+
+    /** Real decoded dimensions, no enlarged avatar. Both tiers require the same face and visual quality. */
+    private suspend fun quality(url: String): OfficialQuality? {
+        val sample = sized.of(url) {
+            val picture = image(url, 2048) ?: throw ArtistPhotoUnavailable()
+            val tier = artistArtworkTier(picture.width, picture.height)
+            val result = tier?.let { verifiedQuality(url, picture)?.let { hash -> OfficialQuality(hash, tier == ArtistArtworkTier.Full) } }
+            // A not-yet-warm face model may return no result; never persist that as a rejection.
+            QualitySample(result) to (result != null || tier == null)
+        } ?: throw ArtistPhotoUnavailable()
+        return sample.quality
     }
 
-    /** Bounded primary audit: only locally accepted and visually distinct images count toward the next-provider gate. */
-    suspend fun needsFallback(urls: List<String>, rejected: Set<String> = emptySet()): Boolean {
+    suspend fun acceptOfficial(url: String): Boolean = quality(url)?.full == true
+
+    /** Only call with candidates from successfully verified explicit artist profiles. */
+    suspend fun splitOfficial(urls: List<String>, onPartial: () -> Unit = {}): Pair<List<String>, List<String>> {
+        val full = ArrayList<String>()
+        val portraits = ArrayList<String>()
+        for (url in urls.distinct().take(8)) {
+            val q = try { quality(url) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Throwable) { onPartial(); null }
+            if (q != null) {
+                if (q.full) full += url else portraits += url
+            }
+        }
+        return full to portraits
+    }
+
+    /** Bounded audit: preserve prior quality threshold for provider escalation and refresh cadence. */
+    private suspend fun acceptedHashes(urls: List<String>, rejected: Set<String>): List<Long> {
         val rejectedHashes = rejected.mapNotNull(::known)
         val proven = ArrayList<Long>()
         withTimeoutOrNull(15_000L) {
@@ -69,16 +111,58 @@ internal object ArtistGalleryFingerprints {
                 if (!ArtistGalleryRules.needsFallback(proven)) break
             }
         }
-        return ArtistGalleryRules.needsFallback(proven)
+        return proven
+    }
+
+    suspend fun needsFallback(urls: List<String>, rejected: Set<String> = emptySet()): Boolean =
+        ArtistGalleryRules.needsFallback(acceptedHashes(urls, rejected))
+
+    /** Landscapes/full-resolution square photos have priority. Fill only the missing unique slots. */
+    suspend fun sparsePortraits(fullCandidates: List<String>, verifiedPortraits: List<String>, rejected: Set<String>): List<String> {
+        if (verifiedPortraits.isEmpty()) return emptyList()
+        val full = ArrayList<Long>()
+        val seen = ArrayList<Long>()
+        val rejectedHashes = rejected.mapNotNull(::known)
+        val complete = withTimeoutOrNull(15_000L) {
+            for (batch in fullCandidates.distinct().filter { it !in rejected }.take(24).chunked(3)) {
+                val accepted = coroutineScope { batch.map { url -> async {
+                    try { quality(url) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Throwable) { null }
+                } }.mapNotNull { it.await() } }
+                for (q in accepted) {
+                    if (rejectedHashes.any { ArtistGalleryRules.equivalent(it, q.hash) }) continue
+                    seen += q.hash
+                    if (q.full) full += q.hash
+                }
+                if (!ArtistGalleryRules.needsFallback(full) || !ArtistGalleryRules.needsFallback(seen)) break
+            }
+            true
+        }
+        // A rich gallery or an incomplete review is not permission to add lower-resolution art.
+        if (complete != true || !ArtistGalleryRules.needsFallback(full) || !ArtistGalleryRules.needsFallback(seen)) return emptyList()
+        val banned = (rejected + fullCandidates).mapNotNull(::known)
+        val added = ArrayList<String>()
+        for (url in verifiedPortraits.distinct().filter { it !in rejected && it !in fullCandidates }.take(8)) {
+            if (!ArtistGalleryRules.needsFallback(seen)) break
+            val q = try { quality(url) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Throwable) { null }
+            val hash = q?.takeUnless { it.full }?.hash ?: continue
+            if (ArtistGalleryRules.uniqueAccepted(listOf(hash)) == 0 || (seen + banned).any { ArtistGalleryRules.equivalent(it, hash) }) continue
+            added += url
+            seen += hash
+        }
+        return added
     }
 
     /** Append only fresh, locally accepted, non-rejected and distinguishable photos. Existing art is never removed. */
-    suspend fun acceptedNew(existing: List<String>, candidates: List<String>, rejected: Set<String>): List<String> {
+    suspend fun acceptedNew(existing: List<String>, candidates: List<String>, rejected: Set<String>, onPartial: () -> Unit = {}): List<String> {
         val seen = existing.mapNotNull(::known).toMutableList()
         val blocked = rejected.mapNotNull(::known).toMutableList()
         val added = ArrayList<String>()
         // Primary audit has already hashed most current pictures; fill a bounded gap before comparing the new ones.
-        withTimeoutOrNull(20_000L) {
+        val finished = withTimeoutOrNull(20_000L) {
             for (batch in (existing + rejected.filter { it in existing }).distinct().filter { known(it) == null }.take(24).chunked(2)) {
                 val hashes = coroutineScope { batch.map { url -> async { url to fingerprint(url) } }.map { it.await() } }
                 for ((url, hash) in hashes) if (hash != null) { seen += hash; if (url in rejected) blocked += hash }
@@ -86,7 +170,11 @@ internal object ArtistGalleryFingerprints {
             for (batch in candidates.distinct().filter { it !in existing && it !in rejected }.take(24).chunked(2)) {
                 val hashes = coroutineScope { batch.map { url -> async {
                     url to accepted.of(url) {
-                        val hash = image(url, 720)?.let { verifiedQuality(url, it) }
+                        val hash = try {
+                            val picture = image(url, 720)
+                            if (picture == null) { onPartial(); null } else verifiedQuality(url, picture)
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Throwable) { onPartial(); null }
                         hash to (hash != null)
                     }
                 } }.map { it.await() } }
@@ -95,7 +183,9 @@ internal object ArtistGalleryFingerprints {
                     added += url; seen += hash
                 }
             }
+            true
         }
+        if (finished != true) onPartial()
         return added
     }
 

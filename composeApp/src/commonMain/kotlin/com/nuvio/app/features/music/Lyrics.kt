@@ -622,7 +622,9 @@ object ArtistFanartRepository {
         val exact = browseId?.let { id -> MusicLibraryRepository.state.value.artists.firstOrNull { it.id == id } }
         val found = MusicHeroInfo.artist(artist, essential, refresh) ?: return if (!refresh && MusicHeroInfo.hasAnswer(artist)) ArtistPictures(emptyList()) else null
         // When the library knows this channel, do not take a same-name artist's pictures.
-        if (exact?.channelMismatch == true || (exact?.musicBrainzId != null && !exact.musicBrainzId.equals(found.musicBrainzId, ignoreCase = true))) {
+        val persisted = com.nuvio.app.features.music.fanart.ArtistVerifiedIdentityStore.read(artist, browseId, epochMs(), exact?.musicBrainzId, exact?.channelMismatch == true)
+        val exactMbid = exact?.musicBrainzId ?: persisted?.mbid
+        if (exact?.channelMismatch == true || (exactMbid != null && !exactMbid.equals(found.musicBrainzId, ignoreCase = true))) {
             return ArtistPictures(exact?.art?.backgrounds.orEmpty(), exact?.art?.wideThumb)
         }
         return ArtistPictures((found.fanarts + listOfNotNull(found.fanart)).distinct(), found.thumb)
@@ -637,20 +639,21 @@ object ArtistFanartRepository {
      */
     internal suspend fun more(artist: String, browseId: String? = null, catalog: MusicCatalog = defaultMusicCatalog()): List<String> {
         if (artist.isBlank()) return emptyList()
-        return others.of(com.nuvio.app.features.music.fanart.StageWork.artistKey(browseId, artist)) { lookUpOthers(artist, browseId, catalog) }.orEmpty()
+        return others.of(com.nuvio.app.features.music.fanart.StageWork.artistKey(browseId, artist)) {
+            lookUpOthers(artist, browseId, catalog).let { it to it.answered }
+        }?.urls.orEmpty()
     }
 
-    internal data class Refreshed(val urls: List<String>, val answered: Boolean)
+    internal data class Refreshed(val urls: List<String>, val answered: Boolean, val musicBrainzBusy: Boolean = false)
 
     /** Fresh source requests for one artist only; previous answers stay readable during a partial failure. */
     internal suspend fun refresh(artist: String, browseId: String?, manual: Boolean, catalog: MusicCatalog = defaultMusicCatalog()): Refreshed {
         val wide = lookup(artist, browseId, refresh = true, essential = manual)
         val key = com.nuvio.app.features.music.fanart.StageWork.artistKey(browseId, artist)
-        var completed = false
         val more = others.fresh(key) {
-            lookUpOthers(artist, browseId, catalog, refresh = true, manual = manual).also { completed = it.second }
+            lookUpOthers(artist, browseId, catalog, refresh = true, manual = manual).let { it to it.answered }
         }
-        return Refreshed((wide?.wide.orEmpty() + more.orEmpty()).distinct(), wide != null && completed)
+        return Refreshed((wide?.wide.orEmpty() + more?.urls.orEmpty()).distinct(), wide != null && more?.answered == true, more?.musicBrainzBusy == true)
     }
 
     /** Whether every source has answered for [artist]. */
@@ -660,17 +663,25 @@ object ArtistFanartRepository {
         others.has(com.nuvio.app.features.music.fanart.StageWork.artistKey(browseId, artist))
 
     private val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
-    private val others = com.nuvio.app.features.music.fanart.WarmStore<List<String>>(60, background)
+    private data class MoreArt(val urls: List<String>, val answered: Boolean, val musicBrainzBusy: Boolean = false)
+    private data class PartArt(val urls: List<String>, val answered: Boolean)
+    private val others = com.nuvio.app.features.music.fanart.WarmStore<MoreArt>(60, background)
     /** One source's answer for one artist. */
-    private val parts = com.nuvio.app.features.music.fanart.WarmStore<List<String>>(480, background)
-    private val identities = com.nuvio.app.features.music.fanart.WarmStore<com.nuvio.app.features.music.fanart.ArtistIdentity>(60, background)
+    private val parts = com.nuvio.app.features.music.fanart.WarmStore<PartArt>(480, background)
+    private val identities = com.nuvio.app.features.music.fanart.WarmStore<com.nuvio.app.features.music.library.MusicBrainzIdentityAnswer>(60, background)
 
-    private suspend fun lookUpOthers(artist: String, browseId: String?, catalog: MusicCatalog, refresh: Boolean = false, manual: Boolean = false): Pair<List<String>?, Boolean> = kotlinx.coroutines.coroutineScope {
+    private suspend fun lookUpOthers(artist: String, browseId: String?, catalog: MusicCatalog, refresh: Boolean = false, manual: Boolean = false): MoreArt = kotlinx.coroutines.coroutineScope {
         val key = com.nuvio.app.features.music.fanart.StageWork.artistKey(browseId, artist)
         /** One that fails takes nothing from the rest, and only that one is asked again the next time. */
-        fun part(source: String, ms: Long = OTHERS_MS, what: suspend () -> List<String>) = async {
-            val fetch: suspend () -> Pair<List<String>?, Boolean> = {
-                runCatching { kotlinx.coroutines.withTimeoutOrNull(ms) { what() } }.getOrNull().let { it to (it != null) }
+        fun part(source: String, ms: Long = OTHERS_MS, what: suspend (() -> Unit) -> List<String>) = async {
+            val fetch: suspend () -> Pair<PartArt?, Boolean> = {
+                val partial = kotlinx.coroutines.flow.MutableStateFlow(false)
+                val urls = try {
+                    kotlinx.coroutines.withTimeoutOrNull(ms) { what { partial.value = true } }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (_: Throwable) { null }
+                val result = urls?.let { PartArt(it, !partial.value) }
+                result to (result?.answered == true)
             }
             if (refresh) parts.fresh("$source|$key", fetch) else parts.of("$source|$key", fetch)
         }
@@ -678,14 +689,24 @@ object ArtistFanartRepository {
         val saved = runCatching { com.nuvio.app.features.music.library.MusicLibraryRepository.state.value }.getOrNull()
         val exact = saved?.artists?.firstOrNull { it.id == browseId && browseId != null }
         val rules = com.nuvio.app.features.music.fanart.ArtistOpenArtRules
-        val mbid = if (exact?.channelMismatch == true) null else rules.mbid(exact?.musicBrainzId) ?: rules.mbid(known?.musicBrainzId)
-        val who = mbid?.let { id -> kotlinx.coroutines.withTimeoutOrNull(OTHERS_MS) {
-            val fetch: suspend () -> Pair<com.nuvio.app.features.music.fanart.ArtistIdentity?, Boolean> = {
-                com.nuvio.app.features.music.library.MusicBrainzClient.identity(id).let { it to (it != null && (it.mbid == null || it.mbid == id)) }
+        val persisted = com.nuvio.app.features.music.fanart.ArtistVerifiedIdentityStore.read(artist, browseId, epochMs(), exact?.musicBrainzId, exact?.channelMismatch == true)
+        val mbid = if (exact?.channelMismatch == true) null else rules.mbid(exact?.musicBrainzId) ?: persisted?.mbid ?: rules.mbid(known?.musicBrainzId)
+        val identityAnswer = if (persisted != null) com.nuvio.app.features.music.library.MusicBrainzIdentityAnswer.Found(persisted)
+        else mbid?.let { id -> kotlinx.coroutines.withTimeoutOrNull(OTHERS_MS) {
+            val fetch: suspend () -> Pair<com.nuvio.app.features.music.library.MusicBrainzIdentityAnswer?, Boolean> = {
+                val answer = kotlinx.coroutines.withContext(com.nuvio.app.features.music.library.BackgroundWork()) {
+                    com.nuvio.app.features.music.library.MusicBrainzClient.identityAnswer(id)
+                }
+                answer to (answer is com.nuvio.app.features.music.library.MusicBrainzIdentityAnswer.Found)
             }
             if (refresh) identities.fresh(id, fetch) else identities.of(id, fetch)
         } }
-            ?.takeIf { it.mbid == null || it.mbid == mbid }
+        val who = (identityAnswer as? com.nuvio.app.features.music.library.MusicBrainzIdentityAnswer.Found)
+            ?.identity?.takeIf { it.mbid == mbid }
+        val musicBrainzBusy = identityAnswer is com.nuvio.app.features.music.library.MusicBrainzIdentityAnswer.Busy
+        if (who != null && persisted == null) {
+            com.nuvio.app.features.music.fanart.ArtistVerifiedIdentityStore.remember(artist, browseId, who, epochMs(), exact?.musicBrainzId, exact?.channelMismatch == true)
+        }
         val aliases = known?.takeIf { rules.mbid(it.musicBrainzId) == mbid && exact?.channelMismatch != true }?.alternates.orEmpty().split(',', ';', '/')
         val names = com.nuvio.app.features.music.fanart.ArtistPhotoRules.names(artist, aliases + who?.names.orEmpty())
         val asked = async {
@@ -700,7 +721,7 @@ object ArtistFanartRepository {
         suspend fun page() = asked.await().getOrThrow()
         if (exact?.channelMismatch == true) {
             val own = part("youtube") { listOfNotNull(page()?.thumbnailUrl?.let(::widePicture)) }.await()
-            return@coroutineScope own to (own != null)
+            return@coroutineScope MoreArt(own?.urls.orEmpty(), own?.answered == true)
         }
         suspend fun verifiedProfile(): com.nuvio.app.features.music.fanart.ArtistIdentity? {
             if (mbid == null) {
@@ -713,38 +734,64 @@ object ArtistFanartRepository {
             return identity.takeIf { rules.verified(mbid, exact?.musicBrainzId, channel, it.youtubeIds, exact?.channelMismatch == true) }
         }
         val found = listOf(
-            part("apple", SLOW_MS) {
+            part("apple", SLOW_MS) { onPartial ->
                 // A failed MusicBrainz lookup must not poison the Apple fallback for the session.
                 val appleKey = com.nuvio.app.features.music.fanart.ArtistAppleIdentity.cacheKey(artist, browseId)
                 val linkedVerified = rules.verified(mbid, exact?.musicBrainzId, browseId, who?.youtubeIds.orEmpty(), exact?.channelMismatch == true)
-                com.nuvio.app.features.music.fanart.ArtistPhotos.fromApple(names, who?.appleId, appleKey, linkedVerified) {
+                com.nuvio.app.features.music.fanart.ArtistPhotos.fromApple(names, who?.appleId, appleKey, linkedVerified, onPartial) {
                     page()?.topSongs.orEmpty().map { it.title }
                 }
             },
             part("fanart") { if (exact?.channelMismatch == true) emptyList() else mbid?.let { MusicHeroInfo.fanartOfId(it, refresh) } ?: if (refresh) emptyList() else MusicHeroInfo.fanartOf(artist) },
-            part("tmdb") { com.nuvio.app.features.music.fanart.MusicScreenArt.fromFilms(names) },
-            part("verified-bandcamp", SLOW_MS) { verifiedProfile()?.let { com.nuvio.app.features.music.fanart.ArtistVerifiedProfiles.bandcamp(it) }.orEmpty() },
-            part("verified-deezer", SLOW_MS) { verifiedProfile()?.let { com.nuvio.app.features.music.fanart.ArtistVerifiedProfiles.deezer(it) }.orEmpty() },
+            part("tmdb") { onPartial -> com.nuvio.app.features.music.fanart.MusicScreenArt.fromFilms(names, onPartial, confirmEmpty = refresh) },
         )
-        val own = part("youtube") { listOfNotNull(page()?.thumbnailUrl?.let(::widePicture)) }.await()
-        val primary = found.map { it.await() }
-        val primaryPictures = com.nuvio.app.features.music.fanart.MusicScreenRules.mixed(primary.map { it.orEmpty() }) + own.orEmpty()
+        val official = listOf(
+            part("verified-bandcamp", SLOW_MS) { verifiedProfile()?.let { com.nuvio.app.features.music.fanart.ArtistVerifiedProfiles.bandcampCandidates(it) }.orEmpty() },
+            part("verified-deezer", SLOW_MS) { verifiedProfile()?.let { com.nuvio.app.features.music.fanart.ArtistVerifiedProfiles.deezerCandidates(it) }.orEmpty() },
+        )
+        val own = part("youtube") { onPartial -> 
+            val answer = page()
+            if (answer == null) onPartial()
+            listOfNotNull(answer?.thumbnailUrl?.let(::widePicture))
+        }.await()
+        // The two explicitly linked providers return raw identity-bound candidates once. Do not
+        // mix lower-resolution portraits into the primary gallery before the strict local audit.
+        val fetchedPrimary = found.map { it.await() }
+        val fetchedOfficial = official.map { it.await() }
+        var officialPartial = false
+        val portraits = ArrayList<String>()
+        val primary = fetchedPrimary + fetchedOfficial.map { answer ->
+            if (answer == null) null else {
+                val (full, lower) = com.nuvio.app.features.music.fanart.ArtistGalleryFingerprints.splitOfficial(answer.urls) { officialPartial = true }
+                portraits += lower
+                answer.copy(urls = full)
+            }
+        }
+        val primaryPictures = com.nuvio.app.features.music.fanart.MusicScreenRules.mixed(primary.map { it?.urls.orEmpty() }) + own?.urls.orEmpty()
         // A dozen failed downloads, near-duplicates or empty frames are not a dozen usable photos.
         val knownWide = if (!refresh) lookup(artist, browseId)?.wide.orEmpty()
-            else if (exact?.musicBrainzId != null && !exact.musicBrainzId.equals(known?.musicBrainzId, ignoreCase = true)) exact.art?.backgrounds.orEmpty()
+            else if ((exact?.musicBrainzId ?: persisted?.mbid)?.let { !it.equals(known?.musicBrainzId, ignoreCase = true) } == true) exact?.art?.backgrounds.orEmpty()
             else (known?.fanarts.orEmpty() + listOfNotNull(known?.fanart)).distinct()
         val rejected = saved?.settings?.leftOutPictures.orEmpty()
         val sparse = com.nuvio.app.features.music.fanart.ArtistGalleryFingerprints.needsFallback(
             (knownWide + primaryPictures).distinct(), rejected,
         )
         val fallback = if (sparse || manual) listOf(
-            part("wallhaven") { com.nuvio.app.features.music.fanart.MusicScreenArt.photos(names) },
-            part("open-art", 90_000L) {
-                verifiedProfile()?.let { identity -> com.nuvio.app.features.music.fanart.ArtistOpenArt.load(requireNotNull(mbid), identity.wikidataId, names, refresh = manual) }.orEmpty()
+            part("wallhaven") { onPartial -> com.nuvio.app.features.music.fanart.MusicScreenArt.photos(names, onPartial) },
+            part("open-art", 90_000L) { onPartial ->
+                verifiedProfile()?.let { identity -> com.nuvio.app.features.music.fanart.ArtistOpenArt.load(requireNotNull(mbid), identity.wikidataId, names, refresh = manual, onPartial = onPartial) }.orEmpty()
             },
         ).map { it.await() } else emptyList()
         val all = primary + fallback
-        (com.nuvio.app.features.music.fanart.MusicScreenRules.mixed(all.map { it.orEmpty() }) + own.orEmpty()).distinct() to (all.all { it != null } && own != null && (mbid == null || who != null))
+        val allFull = (com.nuvio.app.features.music.fanart.MusicScreenRules.mixed(all.map { it?.urls.orEmpty() }) + own?.urls.orEmpty()).distinct()
+        val sparsePortraits = com.nuvio.app.features.music.fanart.ArtistGalleryFingerprints.sparsePortraits(
+            (knownWide + allFull).distinct(), portraits, rejected,
+        )
+        MoreArt(
+            (allFull + sparsePortraits).distinct(),
+            all.all { it?.answered == true } && own?.answered == true && (mbid == null || who != null) && !musicBrainzBusy && !officialPartial,
+            musicBrainzBusy,
+        )
     }
 
     private const val OTHERS_MS = 25_000L

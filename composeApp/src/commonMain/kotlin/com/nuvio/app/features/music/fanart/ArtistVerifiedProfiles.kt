@@ -45,13 +45,19 @@ internal object ArtistVerifiedProfiles {
     }
 
     /** Call only after a verified MusicBrainz/channel identity association. */
-    suspend fun bandcamp(identity: ArtistIdentity): List<String> =
+    suspend fun bandcampCandidates(identity: ArtistIdentity): List<String> =
         identity.bandcampUrl?.let(ArtistProfileRules::bandcamp)?.let {
             ArtistProfileRules.bandcampPictures(request(it, "text/html,application/xhtml+xml"))
-        }.orEmpty().filter { ArtistGalleryFingerprints.acceptOfficial(it) }
+        }.orEmpty()
 
-    suspend fun deezer(identity: ArtistIdentity): List<String> =
+    suspend fun deezerCandidates(identity: ArtistIdentity): List<String> =
         identity.deezerId?.takeIf { it.matches(Regex("[1-9][0-9]{0,17}")) }?.let { id ->
             ArtistProfileRules.deezerPictures(request("https://api.deezer.com/artist/$id", "application/json"), id) ?: throw ArtistPhotoUnavailable()
-        }.orEmpty().filter { ArtistGalleryFingerprints.acceptOfficial(it) }
+        }.orEmpty()
+    // Existing strict helpers remain strict; only the verified gallery collector may admit sparse portraits.
+    suspend fun bandcamp(identity: ArtistIdentity): List<String> =
+        bandcampCandidates(identity).filter { ArtistGalleryFingerprints.acceptOfficial(it) }
+
+    suspend fun deezer(identity: ArtistIdentity): List<String> =
+        deezerCandidates(identity).filter { ArtistGalleryFingerprints.acceptOfficial(it) }
 }

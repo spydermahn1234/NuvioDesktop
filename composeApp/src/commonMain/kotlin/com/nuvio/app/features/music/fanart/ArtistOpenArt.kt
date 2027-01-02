@@ -31,7 +31,7 @@ internal object ArtistOpenArt {
     fun creditOf(url: String): OpenArtistPhoto? = ArtistOpenArtRules.credit(CreditsStorage.get(CREDIT + url))
 
     /** This is called only with an already verified MusicBrainz/channel association. */
-    suspend fun load(id: String, qid: String?, names: List<String>, refresh: Boolean = false): List<String> {
+    suspend fun load(id: String, qid: String?, names: List<String>, refresh: Boolean = false, onPartial: () -> Unit = {}): List<String> {
         val mbid = ArtistOpenArtRules.mbid(id) ?: return emptyList()
         val key = CACHE + mbid
         val now = epochMs()
@@ -39,6 +39,7 @@ internal object ArtistOpenArt {
         if (!refresh && old != null && now < old.until) return old.photos.map { it.url }
 
         val result = ArtistOpenArtRules.discover(mbid, qid, names, ::fetch, ::inspect)
+        if (!result.complete) onPartial()
         // A service outage, decode failure or local model not ready never erases the last good art.
         val kept = if (!result.complete && old != null) (old.photos + result.photos).distinctBy { it.url } else result.photos
         if (!result.complete && kept.isEmpty()) error("Open artist artwork not ready")

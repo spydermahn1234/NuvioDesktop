@@ -19,7 +19,8 @@ internal data class ByteDisk(
     val since: String = Instant.now().toString(), val options: Set<ByteOption> = emptySet(),
     val pages: List<BytePage> = emptyList(), val seen: Map<String, Long> = emptyMap(),
     val pending: Map<String,String> = emptyMap(), val announced: Boolean = false, val sent: String = "",
-    val feedback: List<ByteFeedback> = emptyList()
+    val feedback: List<ByteFeedback> = emptyList(),
+    val artistRequests: List<ByteArtistRequest> = emptyList(), val artistPhotos: List<ByteLocalPhoto> = emptyList()
 ) {
     fun withVote(expectedTarget: String, page: BytePage, vote: ByteVote?): ByteDisk? {
         if (expectedTarget != target || ByteOption.enabled !in options ||
@@ -31,6 +32,7 @@ internal data class ByteDisk(
 internal class ByteQueue(
     initial: ByteDisk, private val save: (ByteDisk) -> Unit, private val active: () -> Boolean,
     private val context: (Set<ByteOption>, String) -> JsonObject = ByteMedia::snapshot,
+    private val importArtwork: suspend (ByteArtistRequest, List<ByteCuratedPhoto>, List<ByteLocalPhoto>) -> ByteArtistImport = { _, _, _ -> ByteArtistImport(emptyList(), "unavailable") },
     private val control: suspend (JsonObject) -> String
 ) {
     var disk = initial
@@ -68,6 +70,16 @@ internal class ByteQueue(
             })
             commit(disk.copy(pending = disk.pending - id))
         }
+        // Post only manually authorized, unexpired queued artist requests for this exact paired target.
+        if (ByteOption.artistArtwork in disk.options) {
+            for (request in disk.artistRequests.filter { !it.posted && it.pending(now) }.take(ByteArtistGallery.MAX_REQUESTS)) {
+                check(active())
+                api.post(ByteArtistGallery.REQUEST, request.wire(disk.target, now))
+                commit(disk.copy(artistRequests = disk.artistRequests.map {
+                    if (it.id == request.id) it.copy(posted = true) else it
+                }))
+            }
+        }
         // Never persist outgoing context payloads. A failed read needs a fresh request.
         disk.pending.forEach { (id,status) -> receipt(id, status) }
         var count = 0
@@ -81,6 +93,25 @@ internal class ByteQueue(
             var pages = disk.pages
             var data: JsonObject? = null
             val status = when {
+                type == ByteArtistGallery.ACTION -> {
+                    val response = ByteArtistGallery.reply(cmd, disk.artistRequests, now)
+                    if (ByteOption.artistArtwork !in disk.options) "disabled"
+                    else if (response == null) "invalid"
+                    else {
+                        val (request, photos) = response
+                        val result = importArtwork(request, photos, disk.artistPhotos)
+                        check(active())
+                        val kept = (disk.artistPhotos + result.photos.filter { it.artist == request.artist })
+                            .distinctBy { it.artist.channel to it.localUri }.take(ByteArtistGallery.MAX_TOTAL)
+                        // Commit the request completion and receipt marker together, before posting any acknowledgement.
+                        commit(disk.copy(artistPhotos = kept, artistRequests = disk.artistRequests.map {
+                            if (it.id == request.id) it.copy(result = result.result) else it
+                        }, seen = seen, pending = disk.pending + (id to result.result)))
+                        receipt(id, result.result)
+                        count++
+                        continue
+                    }
+                }
                 type.endsWith(".set") -> runCatching {
                     pages = ByteWire.merge(pages, ByteWire.pages(cmd, today), today)
                     "applied"
@@ -125,6 +156,13 @@ internal object ByteDesktop {
         disk = value
     }
 
+    private fun visiblePhotos(d: ByteDisk): List<ByteLocalPhoto> =
+        if (ByteOption.artistArtwork !in d.options || !ready(d)) emptyList()
+        else d.artistPhotos.filter {
+            it.artist.valid() && ByteArtistGallery.licensedPhoto(it.source) &&
+                ByteArtistDownloads.owned(DesktopStorage.accountDir.resolve("byte-artist-art"), d.target, it.localUri)
+        }
+
     private fun ready(d: ByteDisk): Boolean {
         val p = ProfileRepository.state.value.activeProfile ?: return false
         return p.profileIndex == d.profile && ProfileRepository.activeProfileId == d.profile && p.id == d.identity
@@ -135,6 +173,7 @@ internal object ByteDesktop {
         ByteNuvio.sync = { run(manual = true, share = it) }
         ByteNuvio.tune = ByteMedia::tune
         ByteNuvio.rate = ::rate
+        ByteNuvio.requestArtist = ::requestArtist
         scope.launch {
             while (isActive) {
                 run()
@@ -171,6 +210,31 @@ internal object ByteDesktop {
         return true
     }
 
+    private fun requestArtist(target: String, artist: ByteArtistIdentity): Boolean {
+        if (!locked.compareAndSet(false, true)) return false
+        val d = disk
+        val queued = d?.takeIf { ready(it) && it.target == target &&
+            it.options.containsAll(setOf(ByteOption.enabled, ByteOption.artistArtwork)) }?.let {
+            ByteArtistGallery.enqueue(it.artistRequests, artist, UUID.randomUUID().toString(), Instant.now())
+        }
+        if (d == null || queued == null) { locked.set(false); return false }
+        scope.launch {
+            try {
+                if (!ready(d)) return@launch
+                save(d.copy(artistRequests = queued))
+                if (ready(d)) state.value = state.value.copy(artistRequests = queued)
+                next = 0
+            } catch (_: Exception) {
+                if (ready(d)) state.value = state.value.copy(status = "Could not save artist request")
+            } finally {
+                locked.set(false)
+            }
+            // This is a request, not a model call. The ordinary bridge transports it.
+            run(manual = true)
+        }
+        return true
+    }
+
     private fun run(option: ByteOption? = null, manual: Boolean = false, share: Boolean = false) {
         if (!locked.compareAndSet(false, true)) return
         scope.launch {
@@ -198,7 +262,9 @@ internal object ByteDesktop {
                     if (old == null && option != ByteOption.enabled) return@launch
                     val d = old ?: ByteDisk(requested, p.id)
                     val flags = if (option in d.options) d.options - option else d.options + option
-                    save(d.copy(options = flags, announced = d.announced && option != ByteOption.daily, sent = ""))
+                    save(d.copy(options = flags, announced = d.announced && option != ByteOption.daily, sent = "",
+                        artistRequests = if (ByteOption.artistArtwork in flags) d.artistRequests else emptyList(),
+                        artistPhotos = if (ByteOption.artistArtwork in flags) d.artistPhotos else emptyList()))
                     next = 0
                 }
                 val d = disk
@@ -209,14 +275,19 @@ internal object ByteDesktop {
                 val previous = state.value
                 state.value = ByteView(d.profile, d.options, d.pages,
                     if (previous.options.isEmpty()) "Waiting for sync" else previous.status,
-                    identity = d.identity, target = d.target, feedback = d.feedback)
+                    identity = d.identity, target = d.target, feedback = d.feedback,
+                    artistRequests = d.artistRequests, artistPhotos = visiblePhotos(d))
                 if (!manual && System.currentTimeMillis() < next) return@launch
                 state.value = state.value.copy(busy = true)
                 next = System.currentTimeMillis() + 300000
                 val path = Path.of(System.getProperty("user.home"), ".nuvio-byte")
                 if (!Files.exists(path)) github = null
                 val api = github ?: ByteGithub.connect().also { github = it }
-                val queue = ByteQueue(d, ::save, { ready(d) }) { command ->
+                val queue = ByteQueue(d, ::save, { ready(d) },
+                    importArtwork = { request, photos, old ->
+                        ByteArtistDownloads.importPhotos(DesktopStorage.accountDir.resolve("byte-artist-art"), d.target,
+                            request, photos, old, { ready(d) && ByteOption.artistArtwork in (disk?.options ?: emptySet()) })
+                    }) { command ->
                     withContext(Dispatchers.Main) {
                         if (ready(d) && Instant.now() < Instant.parse(command.str("expires"))) ByteMedia.control(command)
                         else "expired"
@@ -225,7 +296,8 @@ internal object ByteDesktop {
                 val count = queue.sync(api, api.verify(), share)
                 val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
                 next = System.currentTimeMillis() + if (ByteOption.playback in d.options) 45000 else 300000
-                state.value = if (ready(d)) state.value.copy(status = "Synced $time · $count new", pages = queue.disk.pages) else ByteView()
+                state.value = if (ready(d)) state.value.copy(status = "Synced $time · $count new", pages = queue.disk.pages,
+                    artistRequests = queue.disk.artistRequests, artistPhotos = visiblePhotos(queue.disk)) else ByteView()
             } catch (e: Exception) {
                 github = null
                 state.value = state.value.copy(status = (e as? ByteProblem)?.reason ?: "Sync failed · check connection or local storage")

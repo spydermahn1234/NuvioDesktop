@@ -182,7 +182,13 @@ internal object MusicHeroInfo {
     internal suspend fun fanartOfId(mbid: String, refresh: Boolean = false): List<String> = fanartBackgrounds(mbid, refresh)
 
     /** fanart.tv's background photos of the artist, when a key is set (kept per session). */
-    private suspend fun fanartBackgrounds(mbid: String, refresh: Boolean = false): List<String> = fanartArtist(mbid, refresh)?.backgrounds?.take(40).orEmpty()
+    private suspend fun fanartBackgrounds(mbid: String, refresh: Boolean = false): List<String> {
+        val answer = fanartArtist(mbid, refresh)
+        // No configured provider is not a failure; a configured one that didn't answer is not an empty gallery.
+        if (refresh && answer == null && MusicLibraryRepository.state.value.settings.fanartApiKey.isNotBlank())
+            throw com.nuvio.app.features.music.fanart.ArtistPhotoUnavailable()
+        return answer?.backgrounds?.take(40).orEmpty()
+    }
 
     /** fanart.tv's answer for the artist [mbid] (photos, logos, the records' discs), when a key is set; kept per session. */
     private suspend fun fanartArtist(mbid: String, refresh: Boolean = false): com.nuvio.app.features.music.library.FanartArtist? {

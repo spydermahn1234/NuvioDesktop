@@ -57,14 +57,15 @@ internal object StageArts {
         val fresh = ArtistFanartRepository.refresh(name, browseId, manual)
         if (!stillCurrent()) return ArtistRefreshResult(0, false)
         val before = (known(name, browseId).orEmpty() + current).distinct()
-        val accepted = ArtistGalleryFingerprints.acceptedNew(before, own + fresh.urls, rejected)
+        val incomplete = MutableStateFlow(false)
+        val accepted = ArtistGalleryFingerprints.acceptedNew(before, own + fresh.urls, rejected) { incomplete.value = true }
         if (!stillCurrent()) return ArtistRefreshResult(0, false)
         return synchronized(kept) {
             val latest = (known(name, browseId).orEmpty() + before).distinct()
             val added = accepted - latest.toSet()
             // Preserve the whole flag from the earlier successful gallery when one fresh source was unavailable.
             if (stillCurrent() && added.isNotEmpty()) keep(name, latest + added, whole = fresh.answered || whole(name, browseId), browseId = browseId)
-            ArtistRefreshResult(if (stillCurrent()) added.size else 0, fresh.answered && stillCurrent())
+            ArtistRefreshResult(if (stillCurrent()) added.size else 0, fresh.answered && !incomplete.value && stillCurrent(), fresh.musicBrainzBusy && stillCurrent())
         }
     }
 }

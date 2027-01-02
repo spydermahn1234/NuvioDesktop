@@ -113,7 +113,9 @@ internal object MusicScreenArt {
     private val log = Logger.withTag("MusicScreenArt")
 
     private suspend fun get(url: String): String? = try {
-        httpGetTextWithHeaders(url, mapOf("Accept" to "application/json"))
+        httpGetTextWithHeaders(url, mapOf("Accept" to "application/json")).takeIf { body ->
+            runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()?.let { "error" !in it && "status_code" !in it } == true
+        }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Throwable) {
@@ -122,37 +124,51 @@ internal object MusicScreenArt {
     }
 
     /** From TMDB, with the person's own key. [names]: the artist's, the one that is shown first. */
-    suspend fun fromFilms(names: List<String>): List<String> = coroutineScope {
+    suspend fun fromFilms(names: List<String>, onPartial: () -> Unit = {}, confirmEmpty: Boolean = false): List<String> = coroutineScope {
         TmdbSettingsRepository.ensureLoaded()
         val key = TmdbSettingsRepository.snapshot().apiKey.trim().ifEmpty { return@coroutineScope emptyList() }
-        suspend fun ask(endpoint: String, query: Map<String, String> = emptyMap()) = get(buildTmdbUrl(endpoint, key, query.mapValues { it.value.encodeURLParameter() }))
+        suspend fun ask(endpoint: String, query: Map<String, String> = emptyMap()) =
+            get(buildTmdbUrl(endpoint, key, query.mapValues { it.value.encodeURLParameter() })).also { if (it == null) onPartial() }
         val asked = names.take(3)
         val films = asked.map { n -> async { MusicScreenRules.byName(MusicScreenRules.parseFilms(ask("search/movie", mapOf("query" to n, "include_adult" to "false"))), names) } }
         val parts = async {
-            for (n in asked) for (p in TmdbService.searchPeople(n).filter { p -> names.any { sameArtistName(it, p.name) } }.take(2)) {
-                val roles = MusicScreenRules.parseCredits(ask("person/${p.id}/combined_credits"))
-                if (MusicScreenRules.isArtist(p.name, p.knownForDepartment, roles, names)) {
-                    return@async MusicScreenRules.byPart(roles, names) to MusicScreenRules.parseTagged(ask("person/${p.id}/tagged_images"))
+            for (n in asked) {
+                val people = try { TmdbService.searchPeople(n) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Throwable) { onPartial(); emptyList() }
+                // This older service collapses provider failure and a genuine empty response. Be conservative in refresh receipts.
+                if (confirmEmpty && people.isEmpty()) onPartial()
+                for (p in people.filter { p -> names.any { sameArtistName(it, p.name) } }.take(2)) {
+                    val roles = MusicScreenRules.parseCredits(ask("person/${p.id}/combined_credits"))
+                    if (MusicScreenRules.isArtist(p.name, p.knownForDepartment, roles, names)) {
+                        return@async MusicScreenRules.byPart(roles, names) to MusicScreenRules.parseTagged(ask("person/${p.id}/tagged_images"))
+                    }
                 }
             }
             emptyList<ScreenTitle>() to emptyList<String>()
         }
         val titles = MusicScreenRules.best(films.flatMap { it.await() } + parts.await().first, names)
-        val art = titles.map { t -> async { runCatching { TmdbService.fetchBackdropUrls(t.id, if (t.show) "tv" else "movie", "original", MusicScreenRules.share(t, names), textlessOnly = true) }.getOrDefault(emptyList()) } }.map { it.await() }
+        val art = titles.map { t -> async {
+            val result = try { TmdbService.fetchBackdropUrls(t.id, if (t.show) "tv" else "movie", "original", MusicScreenRules.share(t, names), textlessOnly = true) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Throwable) { onPartial(); emptyList() }
+            if (confirmEmpty && result.isEmpty()) onPartial()
+            result
+        } }.map { it.await() }
         val tagged = parts.await().second
         log.i { "TMDB: ${names.first()}: ${titles.size} titles, ${art.sumOf { it.size }} pictures, ${tagged.size} marked with them" }
         MusicScreenRules.mixed(art + listOf(tagged))
     }
 
     /** From Wallhaven, which needs no key: the photographs it has tagged with one of the artist's names ("2Pac" there, "Tupac Shakur" elsewhere). */
-    suspend fun photos(names: List<String>): List<String> {
+    suspend fun photos(names: List<String>, onPartial: () -> Unit = {}): List<String> {
         val base = "https://wallhaven.cc/api/v1"
         /** No answer is not "nothing there": it is asked again another time. */
         suspend fun ask(url: String): String = get(url) ?: error("no answer")
         for (name in names.filter { it.length >= 3 }.take(3)) {
             // A word can mean anything ("oasis" is a desert): the tag of the band is looked up first, on a picture that has it.
             val first = MusicScreenRules.parseIds(ask("$base/search?q=${"\"$name\"".encodeURLParameter()}&categories=001&purity=100&sorting=relevance"))
-            val tag = first.take(3).firstNotNullOfOrNull { id -> MusicScreenRules.parseTag(get("$base/w/$id"), names) } ?: continue
+            val tag = first.take(3).firstNotNullOfOrNull { id -> MusicScreenRules.parseTag(get("$base/w/$id").also { if (it == null) onPartial() }, names) } ?: continue
             val found = ArrayList<String>()
             var page = 1
             while (page <= WALL_PAGES) {

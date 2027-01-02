@@ -20,7 +20,8 @@ internal enum class ByteOption(val label: String, val help: String) {
     nowplaying("Now playing", "Allow explicit requests for the current film title and position."),
     playback("Playback", "Allow short-lived pause, resume and ten-second skips for a matching title."),
     daily("Daily snapshot", "Send selected context once a day. GitHub retains comments."),
-    feedback("Share feedback", "Include your explicit Like and Not for me votes in daily and manual snapshots. Off by default.")
+    feedback("Share feedback", "Include your explicit Like and Not for me votes in daily and manual snapshots. Off by default."),
+    artistArtwork("Artist artwork requests", "Allow a manual Stage request for the exact artist name and channel, no history or track data. GitHub retains requests. Off by default.")
 }
 
 @kotlinx.serialization.Serializable
@@ -75,7 +76,8 @@ internal object BytePreferences {
 internal data class ByteView(
     val profile: Int = -1, val options: Set<ByteOption> = emptySet(), val pages: List<BytePage> = emptyList(),
     val status: String = "Byte is off", val busy: Boolean = false,
-    val identity: String = "", val target: String = "", val feedback: List<ByteFeedback> = emptyList()
+    val identity: String = "", val target: String = "", val feedback: List<ByteFeedback> = emptyList(),
+    val artistRequests: List<ByteArtistRequest> = emptyList(), val artistPhotos: List<ByteLocalPhoto> = emptyList()
 )
 
 internal object ByteNuvio {
@@ -84,6 +86,7 @@ internal object ByteNuvio {
     var sync: (Boolean) -> Unit = {}
     var tune: (BytePage) -> Boolean = { false }
     var rate: (String, BytePage, ByteVote?) -> Boolean = { _, _, _ -> false }
+    var requestArtist: (String, ByteArtistIdentity) -> Boolean = { _, _ -> false }
 }
 
 internal fun JsonObject.str(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
@@ -99,7 +102,7 @@ internal object ByteWire {
     private val safeId = Regex("[a-zA-Z0-9_-]{1,64}")
     val mediaId = Regex("tt[0-9]{5,12}|tmdb:[0-9]{1,12}")
     private val actions = ByteSection.entries.map { "nuvio.${it.name}.set" } +
-        reads.map { "nuvio.$it.read" } + listOf("nuvio.pack.set", "nuvio.playback.control")
+        reads.map { "nuvio.$it.read" } + listOf("nuvio.pack.set", "nuvio.playback.control", ByteArtistGallery.ACTION)
 
     fun parse(comment: JsonObject, owner: Long, target: String, now: Instant, since: Instant): JsonObject? = runCatching {
         require((comment["user"] as? JsonObject)?.str("id") == owner.toString())

@@ -1117,17 +1117,28 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
         }
     }
     // An app-local refresh updates only this artist's gallery; old visible pictures stay in their original order.
+    val byteGallery by com.nuvio.app.features.tonight.ByteNuvio.state.collectAsStateWithLifecycle()
+    val byteProfileState by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle()
+    val byteArtist = ref?.browseId?.let { id ->
+        com.nuvio.app.features.tonight.ByteArtistIdentity(ref?.name.orEmpty(), id)
+            .takeIf { it.valid() && artist?.channelMismatch != true }
+    }
+    val bytePhotos = com.nuvio.app.features.tonight.ByteArtistGallery.photosFor(byteGallery,
+        com.nuvio.app.features.profiles.ProfileRepository.activeProfileId,
+        byteProfileState.activeProfile?.id, byteArtist)
     val galleryRevision by StageArts.revision.collectAsStateWithLifecycle()
-    val allArts = remember(loadedArts, galleryRevision, artistKey) {
+    // The StageArts cache is shared. Never feed profile-private Byte images into its refresh/observe path.
+    val sourceArts = remember(loadedArts, galleryRevision, artistKey) {
         (loadedArts + StageArts.known(name, ref?.browseId).orEmpty()).distinct()
     }
+    val allArts = remember(sourceArts, bytePhotos) { (sourceArts + bytePhotos.map { it.localUri }).distinct() }
     val refreshTarget = name?.let { ArtistRefreshTarget(com.nuvio.app.features.profiles.ProfileRepository.activeProfileId, it, ref?.browseId) }
     val refreshStatus by ArtistArtworkRefresh.status.collectAsStateWithLifecycle()
-    LaunchedEffect(refreshTarget, allArts, leftOut) {
+    LaunchedEffect(refreshTarget, sourceArts, leftOut) {
         val target = refreshTarget ?: return@LaunchedEffect
         // Initial loading already sought new pictures. Observe first to establish the persisted due clock.
         delay(3_000L)
-        ArtistArtworkRefresh.observe(target, known, allArts)
+        ArtistArtworkRefresh.observe(target, known, sourceArts)
     }
     // fork:prove-it - after three seconds, so that a picture on its way out does not count.
     LaunchedEffect(FanartStageMemory.art, leftOut) {
@@ -1327,6 +1338,11 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             runCatching { artworkUri.openUri(credit.page) }.onFailure { NuvioToastController.show("Could not open the artwork source") }
                         })
                     }
+                    bytePhotos.firstOrNull { it.localUri == art }?.source?.let { credit ->
+                        add(MusicMenuItem("Byte artwork credit", "${credit.author.take(55)} / ${credit.license}", stays = true) {
+                            runCatching { artworkUri.openUri(credit.page) }.onFailure { NuvioToastController.show("Could not open the artwork source") }
+                        })
+                    }
                     val left = (arts - art).size
                     if (left > 0) add(MusicMenuItem("Next picture", "${arts.indexOf(art) + 1} of ${arts.size}", stays = true) { FanartStageMemory.further++ })
                     add(
@@ -1351,7 +1367,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 }
                 refreshTarget?.let { target ->
                     add(MusicMenuItem("Refresh artist artwork", refreshStatus[target.key] ?: "Find new pictures", stays = true) {
-                        val admission = ArtistArtworkRefresh.request(target, known, allArts)
+                        val admission = ArtistArtworkRefresh.request(target, known, sourceArts)
                         NuvioToastController.show(when (admission) {
                             ArtistRefreshAdmission.Queued -> "Searching for new artist pictures"
                             ArtistRefreshAdmission.Already -> "Artist artwork is already being checked"
@@ -1359,6 +1375,18 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             ArtistRefreshAdmission.Busy -> "Artwork refresh is busy; try again later"
                         })
                     })
+                }
+                byteArtist?.let { exact ->
+                    if (byteGallery.profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId &&
+                        byteGallery.identity == byteProfileState.activeProfile?.id &&
+                        byteGallery.options.containsAll(setOf(com.nuvio.app.features.tonight.ByteOption.enabled,
+                            com.nuvio.app.features.tonight.ByteOption.artistArtwork))) {
+                        add(MusicMenuItem("Request Byte artwork",
+                            com.nuvio.app.features.tonight.ByteArtistGallery.status(byteGallery, exact), stays = true) {
+                            val queued = com.nuvio.app.features.tonight.ByteNuvio.requestArtist(byteGallery.target, exact)
+                            NuvioToastController.show(if (queued) "Artist request queued for Byte" else "Already requested, cooling down, or Byte busy")
+                        })
+                    }
                 }
                 val restore = allArts.filter { it in leftOut }.toSet() + reviewed?.takeIf { it.rejected == leftOut }?.restore.orEmpty()
                 val out = restore.size

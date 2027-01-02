@@ -140,6 +140,7 @@ internal object ArtistPhotos {
         appleId: String?,
         cacheKey: String?,
         linkedVerified: Boolean,
+        onPartial: () -> Unit = {},
         songs: suspend () -> List<String>,
     ): List<String> {
         val choice = try {
@@ -160,15 +161,16 @@ internal object ArtistPhotos {
         if (choice.remember && cacheKey != null) CreditsStorage.put(cacheKey, choice.id)
         val all = first.address?.takeIf { first.stills.size >= 10 }?.let { address ->
             try {
-                ArtistPhotoRules.parseApplePage(page("$address/see-all?section=music-videos"))?.stills
+                ArtistPhotoRules.parseApplePage(page("$address/see-all?section=music-videos"))?.stills.also { if (it == null) onPartial() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
+                onPartial()
                 null
             }
         }.orEmpty()
         val stills = (first.stills + all).distinct()
-        val seen = withFaces(stills) { it.replace(SIZE, "/640x360bb.jpg") }
+        val seen = withFaces(stills, onPartial) { it.replace(SIZE, "/640x360bb.jpg") }
         log.i { "Apple Music: ${names.first()}: ${if (first.hero != null) "their picture" else "no picture"}, ${seen.size} of ${stills.size} stills" }
         return listOfNotNull(first.hero) + seen
     }
@@ -176,21 +178,26 @@ internal object ArtistPhotos {
     private val SIZE = Regex("""/\d+x\d+bb-90\.jpg$""")
 
     /** Those of [urls] with a face in them, looked at in a [small] copy, a few at a time. */
-    private suspend fun withFaces(urls: List<String>, small: (String) -> String): List<String> = coroutineScope {
+    private suspend fun withFaces(urls: List<String>, onPartial: () -> Unit, small: (String) -> String): List<String> = coroutineScope {
         val turns = Semaphore(4)
-        urls.map { url -> async { url.takeIf { turns.withPermit { hasFace(small(url)) } } } }.mapNotNull { it.await() }
+        urls.map { url -> async {
+            val face = turns.withPermit { hasFace(small(url)) }
+            if (face == null) onPartial()
+            url.takeIf { face == true }
+        } }.mapNotNull { it.await() }
     }
 
-    private suspend fun hasFace(url: String): Boolean = withContext(Dispatchers.Default) {
-        val context = PlatformContext.INSTANCE
-        val request = ImageRequest.Builder(context).data(url).size(640, 640).memoryCachePolicy(CachePolicy.DISABLED).build()
-        val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return@withContext false
+    // No detectable face is a valid negative. Failure to decode/inspect is not.
+    private suspend fun hasFace(url: String): Boolean? = withContext(Dispatchers.Default) {
         try {
+            val context = PlatformContext.INSTANCE
+            val request = ImageRequest.Builder(context).data(url).size(640, 640).memoryCachePolicy(CachePolicy.DISABLED).build()
+            val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return@withContext null
             somebodyIn(image)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Throwable) {
-            false
+            null
         }
     }
 }

@@ -39,26 +39,31 @@ internal class BackgroundAwarePacer(
 
     private class Done<T>(val value: T)
 
-    suspend fun <T> run(background: Boolean, call: suspend () -> T): T {
+    suspend fun <T> run(background: Boolean, call: suspend () -> T): T = run(background, { null }, call)
+
+    /** A provider-wide cooldown can complete queued callers without spending a pacing turn or additional gap. */
+    suspend fun <T> run(background: Boolean, shortcut: () -> T?, call: suspend () -> T): T {
         if (!background) {
             ordinary.update { it + 1 }
             try {
-                return checkNotNull(turn(yieldToOrdinary = false, call)).value
+                return checkNotNull(turn(yieldToOrdinary = false, shortcut, call)).value
             } finally {
                 ordinary.update { it - 1 }
             }
         }
         while (true) {
             ordinary.first { it == 0 }
-            turn(yieldToOrdinary = true, call)?.let { return it.value }
+            turn(yieldToOrdinary = true, shortcut, call)?.let { return it.value }
         }
     }
 
     /** One go at the gate: waits out the gap, then makes the call. Null when a background caller gave way. */
-    private suspend fun <T> turn(yieldToOrdinary: Boolean, call: suspend () -> T): Done<T>? = gate.withLock {
+    private suspend fun <T> turn(yieldToOrdinary: Boolean, shortcut: () -> T?, call: suspend () -> T): Done<T>? = gate.withLock {
+        shortcut()?.let { return@withLock Done(it) }
         val wait = lastCallMs + gapMs - now()
         if (wait > 0) sleep(wait)
         if (yieldToOrdinary && ordinary.value > 0) return@withLock null
+        shortcut()?.let { return@withLock Done(it) }
         try {
             Done(call())
         } finally {

@@ -22,7 +22,14 @@ internal data class ArtistRefreshTarget(val profile: Int, val name: String, val 
 }
 internal data class ArtistRefreshRequest(val target: ArtistRefreshTarget, val own: List<String>, val current: List<String>, val manual: Boolean, val due: Long)
 internal enum class ArtistRefreshAdmission { Queued, Already, CoolingDown, Busy }
-internal data class ArtistRefreshResult(val added: Int, val answered: Boolean)
+internal data class ArtistRefreshResult(val added: Int, val answered: Boolean, val musicBrainzBusy: Boolean = false) {
+    fun status(): String = when {
+        added > 0 -> "Added $added new ${if (added == 1) "picture" else "pictures"}" + if (musicBrainzBusy) " · MusicBrainz busy" else if (!answered) " · partial check" else ""
+        musicBrainzBusy -> "Provider busy · MusicBrainz (partial check)"
+        answered -> "No new accepted pictures"
+        else -> "Some artwork sources unavailable"
+    }
+}
 
 /** The policy is pure: no jobs/IO, testable with a clock and persistent time inputs. Call under the scheduler lock. */
 internal class ArtistRefreshQueue(private val capacity: Int = 4) {
@@ -105,11 +112,7 @@ internal object ArtistArtworkRefresh {
                     val rejected = MusicLibraryRepository.state.value.settings.leftOutPictures
                     val result = StageArts.refresh(target.name, target.browseId, next.own, next.current, rejected, next.manual) { active(target) }
                     if (active(target)) {
-                        if (next.manual || _status.value[target.key] == "Searching…") setStatus(target, when {
-                            result.added > 0 -> "Added ${result.added} new ${if (result.added == 1) "picture" else "pictures"}"
-                            result.answered -> "No new accepted pictures"
-                            else -> "Could not confirm new artwork"
-                        })
+                        if (next.manual || _status.value[target.key] == "Searching…") setStatus(target, result.status())
                         log.i { "Artist artwork refresh: ${result.added} new accepted unique pictures, ${if (result.answered) "answered" else "partial/unavailable"}" }
                     } else if (next.manual || _status.value[target.key] == "Searching…") setStatus(target, "Profile changed")
                 } catch (cancelled: CancellationException) { throw cancelled }

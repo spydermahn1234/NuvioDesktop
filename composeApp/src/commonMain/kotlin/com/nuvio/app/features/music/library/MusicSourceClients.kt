@@ -65,11 +65,15 @@ internal fun mbArtistSearchQuery(name: String): String {
  * User-Agent; [paced] keeps every call at least 1.1 s from the one before it, and lets background work (ladders built
  * before anyone asked, see [BackgroundWork]) wait behind searches and Library refreshes.
  */
+internal sealed interface MusicBrainzIdentityAnswer {
+    data class Found(val identity: com.nuvio.app.features.music.fanart.ArtistIdentity) : MusicBrainzIdentityAnswer
+    data class Busy(val until: Long) : MusicBrainzIdentityAnswer
+    data object Unavailable : MusicBrainzIdentityAnswer
+}
+
 internal object MusicBrainzClient {
     private const val BASE = "https://musicbrainz.org/ws/2"
     private const val GAP_MS = 1_100L
-    private const val THROTTLE_RETRIES = 3
-    private const val THROTTLE_BACKOFF_MS = 2_000L
     private const val MAX_PAGES = 6
     private const val CREDIT_EDITIONS = 5
     private const val TAG_SEARCH_LIMIT = 100
@@ -77,7 +81,7 @@ internal object MusicBrainzClient {
 
     /** More room than [ARTIST_SEARCH_LIMIT]: searching aliases too brings in artists that only list the name as one. */
     private const val ARTIST_NAME_SEARCH_LIMIT = 10
-    private val pacer = BackgroundAwarePacer(GAP_MS)
+    private val webGate = MusicBrainzWebGate(BackgroundAwarePacer(GAP_MS))
 
     /**
      * fork:music - the offline copy's answer, when one is installed: a disk read, so it runs on the IO pool. Null when
@@ -95,49 +99,27 @@ internal object MusicBrainzClient {
         }
     }
 
-    /**
-     * Every call goes through [pacer]; one made inside `withContext(BackgroundWork())` waits for ordinary calls first.
-     * MusicBrainz answers 503 when it is shedding anonymous load, even to a paced client: that is a "try again shortly",
-     * not a failure, so it is retried a few times with a growing pause (each retry still takes its turn at the pacer).
-     * Without this one refused call among the dozen a "Where next?" ladder makes was enough to fail the whole ladder.
-     */
-    private suspend fun paced(url: String): String? {
+    /** Keep the public nullable response contract (including Discover); this internal path reports real cooldowns. */
+    private suspend fun paced(url: String): String? =
+        (pacedAnswer(url) as? MusicBrainzWebAnswer.Ok)?.body
+
+    private suspend fun pacedAnswer(url: String): MusicBrainzWebAnswer {
         val background = currentCoroutineContext()[BackgroundWork] != null
-        repeat(THROTTLE_RETRIES + 1) { attempt ->
-            if (attempt > 0) delay(THROTTLE_BACKOFF_MS * attempt)
-            when (val result = pacer.run(background) { fetchMb(url) }) {
-                is MbResult.Ok -> return result.body
-                MbResult.Failed -> return null
-                MbResult.Throttled -> log.d { "MusicBrainz throttled ${url.substringBefore('?')}; retry ${attempt + 1} of $THROTTLE_RETRIES" }
+        val result = webGate.request(background) {
+            try {
+                val response = getWithBudget(url)
+                MusicBrainzHttpResult(response.status, response.body, response.headers.entries.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                log.d { "MusicBrainz request failed: ${error.message}" }
+                null
             }
         }
-        log.w { "MusicBrainz still throttling ${url.substringBefore('?')} after $THROTTLE_RETRIES retries" }
-        return null
+        if (result is MusicBrainzWebAnswer.Busy && result.fresh)
+            log.w { "MusicBrainz provider busy (${result.status}); shared cooldown, no repeated requests" }
+        return result
     }
-
-    private sealed interface MbResult {
-        class Ok(val body: String) : MbResult
-        data object Throttled : MbResult
-        data object Failed : MbResult
-    }
-
-    private suspend fun fetchMb(url: String): MbResult =
-        try {
-            val response = getWithBudget(url)
-            when {
-                response.status == 503 || response.status == 429 -> MbResult.Throttled
-                response.status in 200..299 && response.body.isNotBlank() -> MbResult.Ok(response.body)
-                else -> {
-                    log.d { "GET ${url.substringBefore('?')} answered ${response.status}" }
-                    MbResult.Failed
-                }
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
-            log.d { "GET ${url.substringBefore('?')} failed: ${error.message}" }
-            MbResult.Failed
-        }
 
     /** Finds [name] by its own name or by an alias, so a renamed band or a romanised name is still found. See [mbArtistSearchQuery]. */
     suspend fun searchArtist(name: String): List<MbArtistHit> {
@@ -266,7 +248,17 @@ internal object MusicBrainzClient {
 
     /** fork:promo-pictures - the artist's other names and their page on Apple Music; null when MusicBrainz did not answer. */
     suspend fun identity(mbid: String): com.nuvio.app.features.music.fanart.ArtistIdentity? =
-        paced("$BASE/artist/$mbid?inc=url-rels+aliases&fmt=json")?.let(com.nuvio.app.features.music.fanart.ArtistPhotoRules::parseIdentity)
+        (identityAnswer(mbid) as? MusicBrainzIdentityAnswer.Found)?.identity
+
+    suspend fun identityAnswer(mbid: String): MusicBrainzIdentityAnswer {
+        val id = com.nuvio.app.features.music.fanart.ArtistOpenArtRules.mbid(mbid) ?: return MusicBrainzIdentityAnswer.Unavailable
+        return when (val result = pacedAnswer("$BASE/artist/$id?inc=url-rels+aliases&fmt=json")) {
+            is MusicBrainzWebAnswer.Ok -> com.nuvio.app.features.music.fanart.ArtistPhotoRules.parseIdentity(result.body)
+                ?.takeIf { it.mbid == id }?.let { MusicBrainzIdentityAnswer.Found(it) } ?: MusicBrainzIdentityAnswer.Unavailable
+            is MusicBrainzWebAnswer.Busy -> MusicBrainzIdentityAnswer.Busy(result.until)
+            MusicBrainzWebAnswer.Failed -> MusicBrainzIdentityAnswer.Unavailable
+        }
+    }
 
     /** Every release group of the artist, paged 100 at a time. */
     suspend fun releaseGroups(mbid: String): List<MbReleaseGroup> {
