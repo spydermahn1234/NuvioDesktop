@@ -682,7 +682,14 @@ object ArtistFanartRepository {
             return@coroutineScope own to (own != null)
         }
         val found = listOf(
-            part("apple", SLOW_MS) { com.nuvio.app.features.music.fanart.ArtistPhotos.fromApple(names, who?.appleId) { page()?.topSongs.orEmpty().map { it.title } } },
+            part("apple", SLOW_MS) {
+                // A failed MusicBrainz lookup must not poison the Apple fallback for the session.
+                val appleKey = com.nuvio.app.features.music.fanart.ArtistAppleIdentity.cacheKey(artist, browseId)
+                val linkedVerified = rules.verified(mbid, exact?.musicBrainzId, browseId, who?.youtubeIds.orEmpty(), exact?.channelMismatch == true)
+                com.nuvio.app.features.music.fanart.ArtistPhotos.fromApple(names, who?.appleId, appleKey, linkedVerified) {
+                    page()?.topSongs.orEmpty().map { it.title }
+                }
+            },
             part("fanart") { if (exact?.channelMismatch == true) emptyList() else mbid?.let { MusicHeroInfo.fanartOfId(it) } ?: MusicHeroInfo.fanartOf(artist) },
             part("tmdb") { com.nuvio.app.features.music.fanart.MusicScreenArt.fromFilms(names) },
             part("wallhaven") { com.nuvio.app.features.music.fanart.MusicScreenArt.photos(names) },

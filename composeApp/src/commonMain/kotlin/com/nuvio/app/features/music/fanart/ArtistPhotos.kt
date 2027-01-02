@@ -10,6 +10,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.music.library.sameArtistName
+import com.nuvio.app.features.music.library.CreditsStorage
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -129,11 +130,29 @@ internal object ArtistPhotos {
     private suspend fun page(url: String): String = httpGetTextWithHeaders(url, mapOf("Accept" to "text/html,application/xhtml+xml", "Accept-Language" to "en"))
 
     /** Apple Music: the label's picture, then the stills of the videos somebody is in. [songs]: some of the artist's own, for proof. */
-    suspend fun fromApple(names: List<String>, appleId: String?, songs: suspend () -> List<String>): List<String> {
-        val id = appleId ?: songs().takeIf { it.size >= 2 }?.let { own ->
-            ArtistPhotoRules.appleArtistOf(httpGetTextWithHeaders("https://itunes.apple.com/search?term=${names.first().encodeURLParameter()}&entity=song&limit=200", mapOf("Accept" to "application/json")), names, own)
-        } ?: return emptyList<String>().also { log.i { "Apple Music: ${names.first()}: not surely found" } }
-        val first = ArtistPhotoRules.parseApplePage(page("https://music.apple.com/us/artist/$id")) ?: return emptyList()
+    suspend fun fromApple(
+        names: List<String>,
+        appleId: String?,
+        cacheKey: String?,
+        linkedVerified: Boolean,
+        songs: suspend () -> List<String>,
+    ): List<String> {
+        val choice = try {
+            ArtistAppleIdentity.resolve(appleId, linkedVerified, cacheKey?.let(CreditsStorage::get)) {
+                songs().takeIf { it.size >= 2 }?.let { own ->
+                    ArtistPhotoRules.appleArtistOf(httpGetTextWithHeaders("https://itunes.apple.com/search?term=${names.first().encodeURLParameter()}&entity=song&limit=200", mapOf("Accept" to "application/json")), names, own)
+                }
+            }
+        } catch (unavailable: ArtistPhotoUnavailable) {
+            log.i { "Apple Music: ${names.first()}: identity unresolved; will retry" }
+            throw unavailable
+        }
+        val first = ArtistAppleIdentity.answered(
+            ArtistPhotoRules.parseApplePage(page("https://music.apple.com/us/artist/${choice.id}"))
+                ?.takeIf { it.address != null || it.hero != null || it.stills.isNotEmpty() },
+        )
+        // Only retain a verified ID after its page responded. The gallery itself is still fetched and face-tested.
+        if (choice.remember && cacheKey != null) CreditsStorage.put(cacheKey, choice.id)
         val all = first.address?.takeIf { first.stills.size >= 10 }?.let { address ->
             try {
                 ArtistPhotoRules.parseApplePage(page("$address/see-all?section=music-videos"))?.stills
