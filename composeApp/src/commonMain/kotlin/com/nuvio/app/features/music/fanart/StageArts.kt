@@ -2,6 +2,9 @@
 package com.nuvio.app.features.music.fanart
 
 import com.nuvio.app.features.music.ArtistFanartRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** fork:more-pictures - which of an artist's pictures the Stage shows. Tested by StageArtsTest. */
 internal object StageArts {
@@ -12,6 +15,8 @@ internal object StageArts {
 
     private val kept = LinkedHashMap<String, List<String>>()
     private val complete = HashSet<String>()
+    private val _revision = MutableStateFlow(0L)
+    val revision = _revision.asStateFlow()
 
     private fun key(name: String?, browseId: String?) = StageWork.artistKey(browseId, name)
 
@@ -23,8 +28,9 @@ internal object StageArts {
 
     fun keep(name: String, arts: List<String>, whole: Boolean = true, browseId: String? = null) = synchronized(kept) {
         val k = key(name, browseId)
-        kept.remove(k)
+        val previous = kept.remove(k)
         kept[k] = arts
+        if (previous != arts) _revision.update { it + 1L }
         if (whole) complete += k else complete -= k
         while (kept.size > 60) kept.keys.first().let { kept.remove(it); complete -= it }
     }
@@ -37,7 +43,28 @@ internal object StageArts {
         val more = ArtistFanartRepository.more(name, browseId)
         val all = (before.orEmpty() + own + wide?.wide.orEmpty() + more).distinct()
         if (all.isEmpty() && wide == null) return null
-        keep(name, all, whole = wide != null && ArtistFanartRepository.whole(name, browseId), browseId = browseId)
-        return all
+        // A user refresh may have completed while this original lookup was pending. Never overwrite its additional art.
+        val answered = wide != null && ArtistFanartRepository.whole(name, browseId)
+        return synchronized(kept) {
+            val retained = (known(name, browseId).orEmpty() + all).distinct()
+            keep(name, retained, whole = answered || whole(name, browseId), browseId = browseId)
+            retained
+        }
+    }
+
+    suspend fun refresh(name: String, browseId: String?, own: List<String>, current: List<String>, rejected: Set<String>, manual: Boolean, stillCurrent: () -> Boolean): ArtistRefreshResult {
+        if (!stillCurrent()) return ArtistRefreshResult(0, false)
+        val fresh = ArtistFanartRepository.refresh(name, browseId, manual)
+        if (!stillCurrent()) return ArtistRefreshResult(0, false)
+        val before = (known(name, browseId).orEmpty() + current).distinct()
+        val accepted = ArtistGalleryFingerprints.acceptedNew(before, own + fresh.urls, rejected)
+        if (!stillCurrent()) return ArtistRefreshResult(0, false)
+        return synchronized(kept) {
+            val latest = (known(name, browseId).orEmpty() + before).distinct()
+            val added = accepted - latest.toSet()
+            // Preserve the whole flag from the earlier successful gallery when one fresh source was unavailable.
+            if (stillCurrent() && added.isNotEmpty()) keep(name, latest + added, whole = fresh.answered || whole(name, browseId), browseId = browseId)
+            ArtistRefreshResult(if (stillCurrent()) added.size else 0, fresh.answered && stillCurrent())
+        }
     }
 }

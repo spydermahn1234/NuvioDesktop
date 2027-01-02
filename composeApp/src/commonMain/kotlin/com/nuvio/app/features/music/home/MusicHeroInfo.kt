@@ -107,9 +107,9 @@ internal object MusicHeroInfo {
     private val base: String get() = baseWith(ownKey.ifEmpty { PUBLIC_KEY })
 
     /** TheAudioDB's artist named [name]; null when it has none, or the lookup failed. */
-    suspend fun artist(name: String, essential: Boolean = true): AudioDbArtist? {
+    suspend fun artist(name: String, essential: Boolean = true, refresh: Boolean = false): AudioDbArtist? {
         val key = name.trim().lowercase().ifEmpty { return null }
-        lock.withLock { if (artists.containsKey(key)) return artists[key] }
+        lock.withLock { if (!refresh && artists.containsKey(key)) return artists[key] }
         val query = "/search.php?s=${name.trim().encodeURLParameter()}"
         // A key that is wrong is answered with a message in place of artists, and so is a limit: neither is "no such artist".
         val body = get(base + query, essential)?.takeIf(::isArtistAnswer)
@@ -119,6 +119,9 @@ internal object MusicHeroInfo {
         lock.withLock { artists[key] = found }
         return found
     }
+
+    /** A refresh already tried this identity: don't re-query a throttled provider in the same pass. */
+    suspend fun cachedArtist(name: String): AudioDbArtist? = lock.withLock { artists[name.trim().lowercase()] }
 
     /** Whether [artist] has had an answer for [name] this session; if not, its null was a lookup that failed. */
     suspend fun hasAnswer(name: String): Boolean = lock.withLock { artists.containsKey(name.trim().lowercase()) }
@@ -173,17 +176,17 @@ internal object MusicHeroInfo {
     }
 
     /** fork:more-pictures - fanart.tv's background photos of the artist [name]; empty without a key. */
-    suspend fun fanartOf(name: String): List<String> = artist(name)?.musicBrainzId?.let { fanartBackgrounds(it) }.orEmpty()
+    suspend fun fanartOf(name: String, refresh: Boolean = false): List<String> = artist(name)?.musicBrainzId?.let { fanartBackgrounds(it, refresh) }.orEmpty()
 
     /** The caller already has the MusicBrainz identity; no second name lookup. */
-    internal suspend fun fanartOfId(mbid: String): List<String> = fanartBackgrounds(mbid)
+    internal suspend fun fanartOfId(mbid: String, refresh: Boolean = false): List<String> = fanartBackgrounds(mbid, refresh)
 
     /** fanart.tv's background photos of the artist, when a key is set (kept per session). */
-    private suspend fun fanartBackgrounds(mbid: String): List<String> = fanartArtist(mbid)?.backgrounds?.take(40).orEmpty()
+    private suspend fun fanartBackgrounds(mbid: String, refresh: Boolean = false): List<String> = fanartArtist(mbid, refresh)?.backgrounds?.take(40).orEmpty()
 
     /** fanart.tv's answer for the artist [mbid] (photos, logos, the records' discs), when a key is set; kept per session. */
-    private suspend fun fanartArtist(mbid: String): com.nuvio.app.features.music.library.FanartArtist? {
-        lock.withLock { if (fanartArtists.containsKey(mbid)) return fanartArtists[mbid] }
+    private suspend fun fanartArtist(mbid: String, refresh: Boolean = false): com.nuvio.app.features.music.library.FanartArtist? {
+        lock.withLock { if (!refresh && fanartArtists.containsKey(mbid)) return fanartArtists[mbid] }
         val key = runCatching { MusicLibraryRepository.state.value.settings.fanartApiKey }.getOrNull().orEmpty()
         val client = FanartTvClient(key)
         if (!client.isConfigured) return null

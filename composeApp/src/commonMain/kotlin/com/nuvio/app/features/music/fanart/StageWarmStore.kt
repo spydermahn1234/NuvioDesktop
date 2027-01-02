@@ -19,9 +19,12 @@ internal class WarmStore<T>(private val most: Int, private val scope: CoroutineS
     private val pending = HashMap<String, Deferred<T?>>()
     private val workers = Semaphore(2)
 
-    suspend fun of(key: String, make: suspend () -> Pair<T?, Boolean>): T? {
+    suspend fun of(key: String, make: suspend () -> Pair<T?, Boolean>): T? = read(key, false, make)
+    /** Explicit refresh joins in-flight work and preserves the last good cached answer on failure. */
+    suspend fun fresh(key: String, make: suspend () -> Pair<T?, Boolean>): T? = read(key, true, make)
+    private suspend fun read(key: String, refresh: Boolean, make: suspend () -> Pair<T?, Boolean>): T? {
         val job = lock.withLock {
-            if (key in kept) {
+            if (!refresh && key in kept) {
                 val value = kept.remove(key)
                 kept[key] = value
                 return value

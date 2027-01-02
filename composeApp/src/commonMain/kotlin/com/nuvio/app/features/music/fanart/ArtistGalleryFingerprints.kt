@@ -72,6 +72,33 @@ internal object ArtistGalleryFingerprints {
         return ArtistGalleryRules.needsFallback(proven)
     }
 
+    /** Append only fresh, locally accepted, non-rejected and distinguishable photos. Existing art is never removed. */
+    suspend fun acceptedNew(existing: List<String>, candidates: List<String>, rejected: Set<String>): List<String> {
+        val seen = existing.mapNotNull(::known).toMutableList()
+        val blocked = rejected.mapNotNull(::known).toMutableList()
+        val added = ArrayList<String>()
+        // Primary audit has already hashed most current pictures; fill a bounded gap before comparing the new ones.
+        withTimeoutOrNull(20_000L) {
+            for (batch in (existing + rejected.filter { it in existing }).distinct().filter { known(it) == null }.take(24).chunked(2)) {
+                val hashes = coroutineScope { batch.map { url -> async { url to fingerprint(url) } }.map { it.await() } }
+                for ((url, hash) in hashes) if (hash != null) { seen += hash; if (url in rejected) blocked += hash }
+            }
+            for (batch in candidates.distinct().filter { it !in existing && it !in rejected }.take(24).chunked(2)) {
+                val hashes = coroutineScope { batch.map { url -> async {
+                    url to accepted.of(url) {
+                        val hash = image(url, 720)?.let { verifiedQuality(url, it) }
+                        hash to (hash != null)
+                    }
+                } }.map { it.await() } }
+                for ((url, hash) in hashes) {
+                    if (hash == null || ArtistGalleryRules.uniqueAccepted(listOf(hash)) == 0 || (seen + blocked).any { ArtistGalleryRules.equivalent(it,hash) }) continue
+                    added += url; seen += hash
+                }
+            }
+        }
+        return added
+    }
+
     /** Progressively review photos; uninspected variants stay out of Stage until checked. */
     suspend fun review(urls: List<String>, rejected: Set<String>, publish: (GalleryReview) -> Unit = {}): GalleryReview {
         if (rejected.isEmpty()) return ArtistGalleryRules.review(urls, rejected, emptyMap())

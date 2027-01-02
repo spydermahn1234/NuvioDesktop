@@ -1103,7 +1103,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val known = artist?.art?.backgrounds.orEmpty().ifEmpty { listOfNotNull(artist?.art?.wideThumb) }
     val name = ref?.name?.takeIf { it.isNotBlank() }
     // produceState retains its previous value on key changes. A new artist gets a new state immediately.
-    val allArts by key(artistKey) {
+    val loadedArts by key(artistKey) {
         produceState(StageArts.known(name, ref?.browseId) ?: known, artist?.id, artist?.art, ref?.name, ref?.browseId, leftOut) {
             value = StageArts.known(name, ref?.browseId) ?: known
             if (name == null || StageArts.whole(name, ref?.browseId)) return@produceState
@@ -1115,6 +1115,19 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 if (StageArts.whole(name, ref?.browseId)) break
             }
         }
+    }
+    // An app-local refresh updates only this artist's gallery; old visible pictures stay in their original order.
+    val galleryRevision by StageArts.revision.collectAsStateWithLifecycle()
+    val allArts = remember(loadedArts, galleryRevision, artistKey) {
+        (loadedArts + StageArts.known(name, ref?.browseId).orEmpty()).distinct()
+    }
+    val refreshTarget = name?.let { ArtistRefreshTarget(com.nuvio.app.features.profiles.ProfileRepository.activeProfileId, it, ref?.browseId) }
+    val refreshStatus by ArtistArtworkRefresh.status.collectAsStateWithLifecycle()
+    LaunchedEffect(refreshTarget, allArts, leftOut) {
+        val target = refreshTarget ?: return@LaunchedEffect
+        // Initial loading already sought new pictures. Observe first to establish the persisted due clock.
+        delay(3_000L)
+        ArtistArtworkRefresh.observe(target, known, allArts)
     }
     // fork:prove-it - after three seconds, so that a picture on its way out does not count.
     LaunchedEffect(FanartStageMemory.art, leftOut) {
@@ -1334,6 +1347,17 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             val file = runCatching { StagePoster.make(posterContext, art, said.joinToString(" "), name, by, posterResolver, posterFont, com.nuvio.app.features.home.fanart.FanartInk.Accent)?.let { savePicture(it, StagePoster.fileName(name, by)) } }.getOrNull()
                             NuvioToastController.show(if (file == null) "The picture could not be made" else "Saved in Pictures, Nuvio")
                         }
+                    })
+                }
+                refreshTarget?.let { target ->
+                    add(MusicMenuItem("Refresh artist artwork", refreshStatus[target.key] ?: "Find new pictures", stays = true) {
+                        val admission = ArtistArtworkRefresh.request(target, known, allArts)
+                        NuvioToastController.show(when (admission) {
+                            ArtistRefreshAdmission.Queued -> "Searching for new artist pictures"
+                            ArtistRefreshAdmission.Already -> "Artist artwork is already being checked"
+                            ArtistRefreshAdmission.CoolingDown -> "Please wait before refreshing again"
+                            ArtistRefreshAdmission.Busy -> "Artwork refresh is busy; try again later"
+                        })
                     })
                 }
                 val restore = allArts.filter { it in leftOut }.toSet() + reviewed?.takeIf { it.rejected == leftOut }?.restore.orEmpty()

@@ -31,18 +31,18 @@ internal object ArtistOpenArt {
     fun creditOf(url: String): OpenArtistPhoto? = ArtistOpenArtRules.credit(CreditsStorage.get(CREDIT + url))
 
     /** This is called only with an already verified MusicBrainz/channel association. */
-    suspend fun load(id: String, qid: String?, names: List<String>): List<String> {
+    suspend fun load(id: String, qid: String?, names: List<String>, refresh: Boolean = false): List<String> {
         val mbid = ArtistOpenArtRules.mbid(id) ?: return emptyList()
         val key = CACHE + mbid
         val now = epochMs()
         val old = ArtistOpenArtRules.cache(CreditsStorage.get(key))
-        if (old != null && now < old.until) return old.photos.map { it.url }
+        if (!refresh && old != null && now < old.until) return old.photos.map { it.url }
 
         val result = ArtistOpenArtRules.discover(mbid, qid, names, ::fetch, ::inspect)
         // A service outage, decode failure or local model not ready never erases the last good art.
-        val kept = if (!result.complete && result.photos.size < (old?.photos?.size ?: 0)) old!!.photos else result.photos
+        val kept = if (!result.complete && old != null) (old.photos + result.photos).distinctBy { it.url } else result.photos
         if (!result.complete && kept.isEmpty()) error("Open artist artwork not ready")
-        val cache = OpenArtCache(ArtistOpenArtRules.expiry(now, result), kept)
+        val cache = OpenArtCache(ArtistOpenArtRules.expiry(now, result), kept.take(24))
         for (p in kept) CreditsStorage.put(CREDIT + p.url, p.json().toString())
         CreditsStorage.put(key, ArtistOpenArtRules.encodeCache(cache))
         log.i { "Open artist photos: ${kept.size} cinematic candidates, ${if (result.complete) "complete" else "partial"}" }
