@@ -236,6 +236,7 @@ internal fun FanartShow(
     onWorldHold: (StageWorldDelivery.ArtHold?) -> Unit = {},
     academy: StageCoachRules.History? = null,
     academyActive: Boolean = true,
+    livingArt: LivingArtMode = LivingArtMode.Off,
     onWorldEvidence: suspend (List<StageCoachRules.Evidence>) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
@@ -278,6 +279,15 @@ internal fun FanartShow(
         if (reduced || map == null || !map.complete) emptyList() else map.beat?.beatsMs?.map { it.toLong() }.orEmpty()
     }
     var high by remember { mutableStateOf(1080f) }
+    val lighting = remember(livingArt, reduced, story.still, production, art, looks[art], frame, high) {
+        if (livingArt == LivingArtMode.Off || reduced || story.still || art == null ||
+            high <= 0f || !high.isFinite() || frame.scale < 1f) null else {
+            val heads = StageQuality.faces(looks[art], frame, high)
+            LivingArtRules.margin(heads, art.hashCode() % 2 == 0)?.let { margin ->
+                StageLivingArt(livingArt.resolve(production), margin, high, Color(production?.accent ?: 0xFFFFD7AC))
+            }
+        }
+    }
     val plans = remember(scenes, reduced) { arrayOfNulls<StageReview.Report>(1) }
     var worldBook by remember(scenes,reduced) { mutableStateOf(StageWorldDelivery.Book()) }
     // One low-rate clock for scheduling/expiry, independent of the lyric animation clock.
@@ -1199,6 +1209,14 @@ internal fun FanartShow(
                 (drop == null || now >= drop.endMs) && here.none { it.act == FanartDirector.Act.Fill || it.act == FanartDirector.Act.Inside }
         }
         val editPhase = if (edit != null && editPlan != null) (clock-edit.pair.at)/editPlan.duration.toFloat() else 1f
+        val artGain = if (lighting != null && lead == null &&
+            edit == null && face == null && turn == null && !drawn && !closed && mask == null &&
+            (drop == null || now >= drop.endMs) && (seen == null || (seen.url == art && place.frame == frame)) &&
+            (endsAt == null || now < endsAt) && here.none { it.act == FanartDirector.Act.Fill || it.act == FanartDirector.Act.Inside }
+        ) LivingArtRules.strength(now, durationMs, story.cue(now)?.tone(now)?.energy ?: 0f,
+            decor * (1f - calm) * (1f - reveal) * LivingArtRules.clearance(now, choreography.spans)) else 0f
+        // Desaturate the background only. A separately drawn singer keeps the original colour.
+        val silver = if (lighting?.mode == LivingArtMode.Noir) artGain * .92f else 0f
         if (FanartStageMemory.commentary) explain(when {
             edit != null -> "Photo · " + editPlan?.cut?.name
             sheet != null -> "Contact sheet"
@@ -1223,8 +1241,9 @@ internal fun FanartShow(
         scale(unit, Offset.Zero) {
             if (seen != null) {
                 val b = dimmed().coerceIn(0f, 1f).let { it + (1f - it) * reveal }
-                drawRect(seen.picture(camera, tall, place.frame, PlaceLook(bright = b, focusAmount = focusAmount, focusDepth = focusDepth)), Offset.Zero, Size(PAGE, tall), alpha = place.there.value)
+                drawRect(seen.picture(camera, tall, place.frame, PlaceLook(bright = b, gray = silver, focusAmount = focusAmount, focusDepth = focusDepth)), Offset.Zero, Size(PAGE, tall), alpha = place.there.value)
             }
+            if (artGain > 0f) lighting?.paint(this, now, artGain)
             if (edit != null && editPlan != null) {
                 val b = dimmed().coerceIn(0f,1f).let { it+(1f-it)*reveal }
                 photoEdit(edit,editPlan,frames[edit.pair.before] ?: PictureFrame.NONE,frame,tall,b,editPhase)

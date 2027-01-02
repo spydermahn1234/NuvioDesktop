@@ -745,7 +745,10 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, directedProduction = production, onPlan = { choreography = it; choreographyReady = true }, onWorldHold = { worldHold = it }, academy = coaching,
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, directedProduction = production,
+                        livingArt = if (stageOn && showing && !opening && !realVideo)
+                            LivingArtMode.read(settings.stageLivingArt) else LivingArtMode.Off,
+                        onPlan = { choreography = it; choreographyReady = true }, onWorldHold = { worldHold = it }, academy = coaching,
                         academyActive = showing && page == StagePage.Stage && wordsAlpha >= .95f,
                         onWorldEvidence = { signals ->
                             val owner = coachOwner
@@ -1347,6 +1350,19 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             }
                         })
                     }
+                    val living = LivingArtMode.read(settings.stageLivingArt)
+                    fun moveLight(by: Int) = change { current ->
+                        current.copy(stageLivingArt = LivingArtMode.read(current.stageLivingArt).step(by).name)
+                    }
+                    val lightLabel = when {
+                        living == LivingArtMode.Off -> "Off"
+                        reducedMotion -> "Paused for reduced motion"
+                        living == LivingArtMode.Director -> "Director · " +
+                            living.resolve(performance?.production?.copy(profile = profile)).label
+                        else -> living.label
+                    }
+                    add(MusicMenuItem("Living artwork", "$lightLabel   ‹ ›", stays = true,
+                        step = { by -> moveLight(by) }) { moveLight(1) })
                     add(MusicMenuItem("Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {
                         FanartStageMemory.commentary = !FanartStageMemory.commentary
                     })

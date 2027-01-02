@@ -138,6 +138,7 @@ data class MusicLibrarySettings(
     val discoverExperience: String = "Meet",
     val discoverSavedRecords: Map<String, List<DiscoverSavedRecord>> = emptyMap(),
     val stageDirectorProfiles: Boolean = false,
+    val stageLivingArt: String = "Off",
 )
 
 /** The music addon links that are set, in the order they are asked (first, second, third); blanks included. */
