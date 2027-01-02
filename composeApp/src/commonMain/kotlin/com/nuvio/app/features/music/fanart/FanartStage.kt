@@ -809,8 +809,9 @@ internal fun FanartStage(
                 if (visualAlpha > 0f && visualScene != null && !failedScene) {
                     Canvas(Modifier.fillMaxSize()) {
                         val clock = position.value
-                        if (!environment(visualScene, size, clock, map?.map, parts,
-                                listening?.frame(clock)?.light ?: 1f, sceneInk, visualAlpha)) failedScene = true
+                        val opacity = visualAlpha.value
+                        if (opacity > 0f && !environment(visualScene, this.size, clock, map?.map, parts,
+                                listening?.frame(clock)?.light ?: 1f, sceneInk, opacity)) failedScene = true
                     }
                 } else if (visualAlpha > 0f) Box(Modifier.offset(360.dp, 170.dp).size(1200.dp, 680.dp).alpha(visualAlpha)) {
                     // Its own lettering is made for a panel; here it is on a whole screen.
