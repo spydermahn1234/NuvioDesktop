@@ -12,6 +12,29 @@ internal class ByteProblem(val reason: String) : Exception()
 internal interface ByteInbox {
     fun comments(since: Instant): List<JsonObject>
     fun post(marker: String, data: JsonObject)
+    fun wakeStudio(target: String, requestId: String, active: () -> Boolean): Boolean = false
+}
+
+// Only Nick's existing opt-in private bridge has the configured wake endpoint.
+internal object ByteStudioWake {
+    const val MARKER = "byte-studio-wake-v1"
+    const val OWNER = 75015413L
+    const val ISSUE = "18"
+    const val TITLE = "Byte Studio wake signal (private endpoint, do not merge)"
+    private val uuid = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+    fun paired(repo: String, issue: String) =
+        repo.equals("spydermahn1234/Spyder-s-Brain", ignoreCase = true) && issue == "15"
+
+    fun payload(target: String, requestId: String): JsonObject? {
+        if (!uuid.matches(target) || !uuid.matches(requestId)) return null
+        return buildJsonObject { put("target", target); put("request", requestId) }
+    }
+
+    fun endpoint(queue: JsonObject) = queue.str("state") == "open" &&
+        queue.str("number") == ISSUE && queue.str("title") == TITLE &&
+        queue["user"]?.jsonObject?.str("id") == OWNER.toString() &&
+        queue["pull_request"] is JsonObject
 }
 
 internal class ByteGithub private constructor(private val repo: String, private val issue: String, private val token: String) : ByteInbox {
@@ -86,6 +109,16 @@ internal class ByteGithub private constructor(private val repo: String, private 
             if (batch.size < 100) return result
         }
         throw ByteProblem("Too many recent comments to sync safely")
+    }
+
+    override fun wakeStudio(target: String, requestId: String, active: () -> Boolean): Boolean {
+        if (!ByteStudioWake.paired(repo, issue) || !active()) return false
+        val signal = ByteStudioWake.payload(target, requestId) ?: return false
+        if (verify() != ByteStudioWake.OWNER) return false
+        val endpoint = "$root/issues/${ByteStudioWake.ISSUE}"
+        if (!ByteStudioWake.endpoint(request(endpoint).jsonObject) || !active()) return false
+        request("$endpoint/comments", buildJsonObject { put("body", "${ByteStudioWake.MARKER}\n$signal") }.toString())
+        return true
     }
 
     override fun post(marker: String, data: JsonObject) {

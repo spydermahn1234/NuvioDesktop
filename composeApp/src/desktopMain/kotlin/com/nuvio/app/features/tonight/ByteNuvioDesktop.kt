@@ -38,6 +38,10 @@ internal class ByteQueue(
 ) {
     var disk = initial
         private set
+    var studioWakeAttempted = false
+        private set
+    var studioWakeFailed = false
+        private set
     private fun commit(next: ByteDisk) {
         save(next)
         disk = next
@@ -45,6 +49,8 @@ internal class ByteQueue(
 
     suspend fun sync(api: ByteInbox, owner: Long, share: Boolean, now: Instant = Instant.now()): Int {
         require(ByteOption.enabled in disk.options && active())
+        studioWakeAttempted = false
+        studioWakeFailed = false
         val today = LocalDate.ofInstant(now, ZoneId.systemDefault())
         val since = maxOf(Instant.parse(disk.since), now.minusSeconds(172800))
         val daily = ByteOption.daily in disk.options && disk.sent != today.toString()
@@ -88,6 +94,19 @@ internal class ByteQueue(
                 commit(disk.copy(studio = disk.studio.copy(requests = disk.studio.requests.map {
                     if (it.id == request.id) it.copy(posted = true) else it
                 })))
+                // Persist the actual request before signalling Byte. A wake failure must
+                // never repost the request or prevent the existing bridge from accepting a reply.
+                if (active()) {
+                    studioWakeAttempted = true
+                    val woke = try {
+                        api.wakeStudio(disk.target, request.id, active)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                    studioWakeFailed = studioWakeFailed || !woke
+                }
             }
         }
         // Never persist outgoing context payloads. A failed read needs a fresh request.
@@ -151,6 +170,14 @@ internal class ByteQueue(
     }
 }
 
+// The old five-minute cadence would hide an instant reply. Poll more frequently
+// only for a short window after a manually posted Studio request; then back off.
+internal object ByteStudioPoll {
+    const val FAST_WINDOW_MS = 120_000L
+    fun delayMs(fastUntil: Long, now: Long, pending: Boolean, playback: Boolean): Long =
+        if (pending && now < fastUntil) 10_000L else if (playback) 45_000L else 300_000L
+}
+
 internal object ByteDesktop {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val locked = AtomicBoolean()
@@ -159,6 +186,7 @@ internal object ByteDesktop {
     private var disk: ByteDisk? = null
     private var github: ByteGithub? = null
     private var next = 0L
+    private var studioFastUntil = 0L
     private var loaded = false
 
     private fun save(value: ByteDisk) {
@@ -350,6 +378,7 @@ internal object ByteDesktop {
                     if (option == ByteOption.enabled && old != null) {
                         Files.deleteIfExists(file)
                         github = null
+                        studioFastUntil = 0L
                         disk = null
                         state.value = ByteView(profile = requested)
                         return@launch
@@ -392,8 +421,15 @@ internal object ByteDesktop {
                 }
                 val count = queue.sync(api, api.verify(), share)
                 val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-                next = System.currentTimeMillis() + if (ByteOption.playback in d.options) 45000 else 300000
-                state.value = if (ready(d)) state.value.copy(status = "Synced $time · $count new", pages = queue.disk.pages,
+                val checkedAt = System.currentTimeMillis()
+                if (queue.studioWakeAttempted) studioFastUntil = checkedAt + ByteStudioPoll.FAST_WINDOW_MS
+                val waiting = ByteOption.studio in queue.disk.options &&
+                    queue.disk.studio.requests.any { it.posted && it.live(Instant.now()) }
+                if (!waiting) studioFastUntil = 0L
+                next = checkedAt + ByteStudioPoll.delayMs(studioFastUntil, checkedAt, waiting, ByteOption.playback in d.options)
+                val status = if (queue.studioWakeFailed && waiting) "Direction queued · instant wake unavailable"
+                    else "Synced $time · $count new"
+                state.value = if (ready(d)) state.value.copy(status = status, pages = queue.disk.pages,
                     artistRequests = queue.disk.artistRequests, artistPhotos = visiblePhotos(queue.disk), studio = queue.disk.studio) else ByteView()
             } catch (e: Exception) {
                 github = null

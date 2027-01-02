@@ -148,6 +148,23 @@ tracking -0.01–0.015, pulse 0.35–1 and quiet true or false. Use lower-case f
 names, JSON numbers and booleans. No URLs, code, lyrics or extra fields.
 An applied receipt for the same target and reply ID confirms caching.
 
+### Instant Studio wake (Nick's private bridge)
+
+After a manually opted-in Studio request is accepted and saved as posted in
+Brain action bridge issue 15, Nuvio sends only the paired target and request UUID
+to private draft pull request 18 on the same verified owner repository. This
+second comment is a wake signal, not an instruction or a duplicate request:
+`byte-studio-wake-v1` followed by one JSON object with `target` and `request`.
+Byte verifies and processes the original issue-15 request as before. The wake
+endpoint is used only for Nick's specific private bridge and only if the open PR,
+owner, title and pairing match. No media or credentials appear in the signal.
+Do not merge or close the draft while using instant wakes. If the signal fails,
+the original request remains queued for the ordinary schedule; it is not reposted.
+After sending a request, Nuvio checks for replies roughly every ten seconds for
+two minutes, then returns to the normal bridge cadence. No rapid polling when
+there is no pending request. Event delivery and AI processing can still vary.
+
+
 
 ### Personal artwork and Rock Sound
 
