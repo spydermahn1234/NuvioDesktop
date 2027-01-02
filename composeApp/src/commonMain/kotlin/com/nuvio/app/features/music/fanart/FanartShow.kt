@@ -237,6 +237,7 @@ internal fun FanartShow(
     academy: StageCoachRules.History? = null,
     academyActive: Boolean = true,
     cueActs: Map<Int, FanartDirector.Act> = emptyMap(),
+    visionTrace: ByteVision? = null,
     auditVisible: Boolean = false,
     unleashed: Boolean = false,
     smartTypography: Boolean = false,
@@ -1038,7 +1039,15 @@ internal fun FanartShow(
             (seen == null || (seen.url == art && place.frame == frame))
         // A falling word commits this shot through the last frame of the burst.
         // Draw live lyrics on their own clock before any chapter, montage or wipe can take over.
+        if (visionTrace != null) {
+            visionTrace.scene = at
+            visionTrace.actual = ""
+            visionTrace.decision = review.decisions.getOrNull(at)?.let {
+                it.proposed.name + " → " + it.act.name + " · " + it.reason.take(120)
+            }.orEmpty()
+        }
         fun observed(name: String, primary: Boolean = false) {
+            if (visionTrace != null) visionTrace.actual = (visionTrace.actual + " " + name).trim().take(180)
             if (!auditVisible) return
             val expected = if (primary && scenes[at].kind == FanartShowRules.Kind.Line) show.acts[at].name else null
             if (audit.hit(at, name, expected) && expected != null && expected != name)

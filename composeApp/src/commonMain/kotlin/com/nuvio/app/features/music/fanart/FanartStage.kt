@@ -306,8 +306,23 @@ internal fun FanartStage(
     }
     var at by remember { mutableIntStateOf(0) }
     var resetCoach by remember(page, coachOwner, cursorState.category) { mutableStateOf(false) }
+    val vision = key(state.loadId, coachOwner) { rememberByteVision() }
     val actions = if (page == StagePage.Menu) {
         items({ page = StagePage.Queue }, { page = StagePage.Story }) + buildList {
+            if (!realVideo) {
+                vision.offer?.let { request ->
+                    val label = if (request.motion) "4s clip" else "still"
+                    add(MusicMenuItem(StageAction.VisionRequest, "Byte requested a $label", "OK saves locally only") {
+                        vision.approve(request)
+                    })
+                }
+                add(MusicMenuItem(StageAction.VisionMotion, "Byte Vision · 4s clip", "Silent · saved in Downloads") {
+                    vision.local(true)
+                })
+                add(MusicMenuItem(StageAction.VisionStill, "Byte Vision · still", "Stage only · saved in Downloads") {
+                    vision.local(false)
+                })
+            }
             add(MusicMenuItem(StageAction.Review, "AI shot review", "Optional · geometry only · ChatGPT plan", stays = true) { page = StagePage.Review })
             review.coaching?.let { learned ->
                 if (learned.count > 0) {
@@ -790,7 +805,9 @@ internal fun FanartStage(
         val height: Dp = (with(density) { maxHeight.toPx() } / unit).dp
         SideEffect { if (kotlin.math.abs(qualityHeight - height.value) > 1f) qualityHeight = height.value }
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalFanartFont provides fanartFontFamily()) {
-            Box(Modifier.size(1920.dp, height).clipToBounds()) {
+            val capture = visionLayer(vision, stageOn && !realVideo && !opening, view.name, position,
+                { player.state.value.positionMs }, state.isPlaying, { story.beat(it).name })
+            Box(Modifier.size(1920.dp, height).clipToBounds().then(capture)) {
                 // In the show somebody of this picture stands among the words, drawn apart from it: there it only fades.
                 key(artistKey) {
                     // A modest flat camera fallback only when there is no separately drawn person or ready depth;
@@ -827,6 +844,7 @@ internal fun FanartStage(
                     if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, directedProduction = production,
                         listening = listening.takeIf { stageOn && !opening },
                         cueActs = sheet?.acts.orEmpty(),
+                        visionTrace = vision.takeIf { it.approved != null && showing },
                         auditVisible = showing && stageOn && !opening && wordsAlpha >= .95f,
                         unleashed = settings.stageUnleashed && !reduced && !realVideo && showing && !opening,
                         smartTypography = settings.stageTypography && stageOn && !opening,
@@ -1015,6 +1033,16 @@ internal fun FanartStage(
                         }
                     }
                 }
+            }
+            // A sibling of the captured layer, never baked into the review.
+            if (stageOn && !realVideo && (vision.approved != null || vision.offer != null)) {
+                val label = when {
+                    vision.approved != null -> "●  Byte Vision · saving locally"
+                    else -> "Byte Vision request · Hold OK → Director"
+                }
+                FanartText(label, 28, FontWeight.Black, FanartInk.Light,
+                    Modifier.align(Alignment.TopEnd).offset(x = (-40).dp, y = 32.dp)
+                        .background(Color(0xEC311D43)).padding(14.dp), shadow = true)
             }
         }
     }
