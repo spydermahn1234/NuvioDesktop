@@ -1239,7 +1239,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     }
     val studioSong = studioIdentity?.song
     fun queueDirection(candidate: com.nuvio.app.features.tonight.StudioSong) {
-        if (player.state.value.loadId != studioLoad || player.state.value.track?.videoId != candidate.video) return
+        if (player.state.value.loadId != studioLoad || player.state.value.track?.videoId != track?.videoId) return
         val queued = com.nuvio.app.features.tonight.ByteNuvio.requestStudio(byteGallery.target, candidate)
         NuvioToastController.show(if (queued) "Direction queued for Byte" else "Queue full or Byte busy")
     }
@@ -1248,7 +1248,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
         try {
             val query = studioIdentity?.query
             val found = if (query == null) emptyList() else withContext(Dispatchers.IO) {
-                catalog.searchSongs(query).filter { it.videoId == track.videoId }
+                catalog.searchSongs(query)
             }
             if (player.state.value.loadId != studioLoad) return@LaunchedEffect
             studioHits = found
@@ -1329,7 +1329,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     }, stays = true) { change { it.copy(stageDirectorProfiles = !it.stageDirectorProfiles) } })
                     if (settings.stageDirectorProfiles && studioEnabled) {
                         val pending = byteGallery.studio.requests.firstOrNull {
-                            it.song.video == song.videoId && it.live(java.time.Instant.now())
+                            it.song.video == studioSong?.video && it.live(java.time.Instant.now())
                         }
                         val hint = when {
                             pending != null -> if (pending.posted) "Awaiting Byte" else "Queued for sync"

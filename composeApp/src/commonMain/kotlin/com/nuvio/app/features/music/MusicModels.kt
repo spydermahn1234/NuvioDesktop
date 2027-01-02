@@ -55,6 +55,8 @@ data class MusicTrack(
      * video, picture and all, rather than the album audio or a "best official video" found for its title.
      */
     val isVideo: Boolean = false,
+    /** Original song key when an audio addon replaces videoId for playback. */
+    val catalogVideoId: String? = null,
 )
 
 data class MusicAlbum(

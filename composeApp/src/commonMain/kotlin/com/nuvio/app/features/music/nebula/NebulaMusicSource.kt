@@ -526,7 +526,8 @@ internal object NebulaMusicSource {
                 // Kept so Video mode can still find the song's YouTube video (the addon has audio only).
                 val videoId = nebulaTrackVideoId(match.addon, id)
                 youTubeTracks[videoId] = track to album
-                track.copy(videoId = videoId, isAvailable = true)
+                track.copy(videoId = videoId, isAvailable = true,
+                    catalogVideoId = track.catalogVideoId ?: track.videoId)
             }
         },
     )
