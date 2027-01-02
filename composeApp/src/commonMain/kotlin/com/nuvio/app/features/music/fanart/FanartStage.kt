@@ -1222,8 +1222,25 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     }
 
     val reducedMotion = rememberMusicReducedMotion()
-    val profile = remember(ref?.name, state.albumTitle, track?.albumTitle, track?.title, settings.stageDirectorProfiles) {
-        if (!settings.stageDirectorProfiles) null else StageTreatmentProfile.resolve(
+    val studioEnabled = byteGallery.profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId &&
+        byteGallery.identity == byteProfileState.activeProfile?.id &&
+        com.nuvio.app.features.tonight.ByteOption.enabled in byteGallery.options &&
+        com.nuvio.app.features.tonight.ByteOption.studio in byteGallery.options
+    val studioSong = remember(studioEnabled, byteArtist, track, state.albumTitle, album?.browseId) {
+        if (!studioEnabled || byteArtist == null || track == null) null else {
+            val albumName = track.albumTitle?.takeIf { it.isNotBlank() } ?: state.albumTitle.orEmpty()
+            val recordId = (track.albumBrowseId ?: album?.browseId)?.takeIf {
+                albumName.isNotBlank() && it.startsWith("MPRE")
+            }.orEmpty()
+            com.nuvio.app.features.tonight.StudioSong(byteArtist, track.videoId, track.title, albumName, recordId)
+                .takeIf { it.valid() }
+        }
+    }
+    val studioProfile = remember(studioSong, byteGallery.studio) {
+        studioSong?.let { byteGallery.studio.resolve(it) }
+    }
+    val profile = remember(ref?.name, state.albumTitle, track?.albumTitle, track?.title, settings.stageDirectorProfiles, studioProfile) {
+        if (!settings.stageDirectorProfiles) null else studioProfile ?: StageTreatmentProfile.resolve(
             ref?.name, track?.albumTitle?.takeIf { it.isNotBlank() } ?: state.albumTitle,
             stageSongTitle(track?.title.orEmpty()))
     }
@@ -1284,6 +1301,23 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         reducedMotion -> "on · paused for reduced motion"
                         else -> "on · " + (profile?.label ?: "standard direction")
                     }, stays = true) { change { it.copy(stageDirectorProfiles = !it.stageDirectorProfiles) } })
+                    if (settings.stageDirectorProfiles && studioEnabled) {
+                        val pending = byteGallery.studio.requests.firstOrNull {
+                            it.song.video == song.videoId && it.live(java.time.Instant.now())
+                        }
+                        val hint = when {
+                            studioSong == null -> "Verified artist and song IDs required"
+                            pending != null -> if (pending.posted) "Awaiting Byte" else "Queued for sync"
+                            studioProfile != null -> "Using " + studioProfile.label + " · OK to request a new direction"
+                            else -> "Send this song, artist and album to Byte"
+                        }
+                        add(MusicMenuItem("Request Byte direction", hint, stays = true) {
+                            if (studioSong != null && pending == null) {
+                                val queued = com.nuvio.app.features.tonight.ByteNuvio.requestStudio(byteGallery.target, studioSong)
+                                NuvioToastController.show(if (queued) "Direction queued for Byte" else "Queue full or Byte busy")
+                            } else NuvioToastController.show(hint)
+                        })
+                    }
                     add(MusicMenuItem("Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {
                         FanartStageMemory.commentary = !FanartStageMemory.commentary
                     })

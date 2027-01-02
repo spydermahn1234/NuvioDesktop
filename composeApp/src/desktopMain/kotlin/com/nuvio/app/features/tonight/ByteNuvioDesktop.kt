@@ -20,7 +20,8 @@ internal data class ByteDisk(
     val pages: List<BytePage> = emptyList(), val seen: Map<String, Long> = emptyMap(),
     val pending: Map<String,String> = emptyMap(), val announced: Boolean = false, val sent: String = "",
     val feedback: List<ByteFeedback> = emptyList(),
-    val artistRequests: List<ByteArtistRequest> = emptyList(), val artistPhotos: List<ByteLocalPhoto> = emptyList()
+    val artistRequests: List<ByteArtistRequest> = emptyList(), val artistPhotos: List<ByteLocalPhoto> = emptyList(),
+    val studio: ByteStudio = ByteStudio()
 ) {
     fun withVote(expectedTarget: String, page: BytePage, vote: ByteVote?): ByteDisk? {
         if (expectedTarget != target || ByteOption.enabled !in options ||
@@ -80,6 +81,15 @@ internal class ByteQueue(
                 }))
             }
         }
+        if (ByteOption.studio in disk.options) {
+            for (request in disk.studio.requests.filter { !it.posted && it.live(now) && it.song.valid() }.take(ByteStudio.LIMIT)) {
+                check(active())
+                api.post(ByteStudio.REQUEST, request.wire(disk.target, now))
+                commit(disk.copy(studio = disk.studio.copy(requests = disk.studio.requests.map {
+                    if (it.id == request.id) it.copy(posted = true) else it
+                })))
+            }
+        }
         // Never persist outgoing context payloads. A failed read needs a fresh request.
         disk.pending.forEach { (id,status) -> receipt(id, status) }
         var count = 0
@@ -90,9 +100,14 @@ internal class ByteQueue(
             if (id in disk.seen) continue
             val seen = disk.seen.filterValues { it >= since.epochSecond } + (id to now.epochSecond)
             val type = cmd.str("type")
+            var studio = disk.studio
             var pages = disk.pages
             var data: JsonObject? = null
             val status = when {
+                type == ByteStudio.ACTION -> {
+                    if (ByteOption.studio !in disk.options) "disabled"
+                    else disk.studio.accept(cmd, now)?.let { studio = it; "applied" } ?: "invalid"
+                }
                 type == ByteArtistGallery.ACTION -> {
                     val response = ByteArtistGallery.reply(cmd, disk.artistRequests, now)
                     if (ByteOption.artistArtwork !in disk.options) "disabled"
@@ -128,7 +143,7 @@ internal class ByteQueue(
                 }
             }
             val retry = if (data != null) "read_again" else status
-            commit(disk.copy(seen = seen, pages = pages, pending = disk.pending + (id to retry)))
+            commit(disk.copy(seen = seen, studio = studio, pages = pages, pending = disk.pending + (id to retry)))
             receipt(id, status, data)
             count++
         }
@@ -173,6 +188,7 @@ internal object ByteDesktop {
         ByteNuvio.sync = { run(manual = true, share = it) }
         ByteNuvio.tune = ByteMedia::tune
         ByteNuvio.rate = ::rate
+        ByteNuvio.requestStudio = ::requestStudio
         ByteNuvio.requestArtist = ::requestArtist
         scope.launch {
             while (isActive) {
@@ -206,6 +222,30 @@ internal object ByteDesktop {
             } finally {
                 locked.set(false)
             }
+        }
+        return true
+    }
+
+    private fun requestStudio(target: String, song: StudioSong): Boolean {
+        if (!locked.compareAndSet(false, true)) return false
+        val d = disk
+        val updated = d?.takeIf { ready(it) && it.target == target &&
+            it.options.containsAll(setOf(ByteOption.enabled, ByteOption.studio)) }
+            ?.studio?.enqueue(song, UUID.randomUUID().toString(), Instant.now())
+        if (d == null || updated == null) { locked.set(false); return false }
+        scope.launch {
+            try {
+                if (!ready(d)) return@launch
+                save(d.copy(studio = updated))
+                if (ready(d)) state.value = state.value.copy(studio = updated)
+                next = 0
+            } catch (_: Exception) {
+                if (ready(d)) state.value = state.value.copy(status = "Could not save Studio request")
+                return@launch
+            } finally {
+                locked.set(false)
+            }
+            run(manual = true)
         }
         return true
     }
@@ -262,7 +302,9 @@ internal object ByteDesktop {
                     if (old == null && option != ByteOption.enabled) return@launch
                     val d = old ?: ByteDisk(requested, p.id)
                     val flags = if (option in d.options) d.options - option else d.options + option
-                    save(d.copy(options = flags, announced = d.announced && option != ByteOption.daily, sent = "",
+                    save(d.copy(options = flags, announced = d.announced && option != ByteOption.daily,
+                        sent = if (option == ByteOption.studio) d.sent else "",
+                        studio = if (ByteOption.studio in flags) d.studio else ByteStudio(),
                         artistRequests = if (ByteOption.artistArtwork in flags) d.artistRequests else emptyList(),
                         artistPhotos = if (ByteOption.artistArtwork in flags) d.artistPhotos else emptyList()))
                     next = 0
@@ -276,7 +318,7 @@ internal object ByteDesktop {
                 state.value = ByteView(d.profile, d.options, d.pages,
                     if (previous.options.isEmpty()) "Waiting for sync" else previous.status,
                     identity = d.identity, target = d.target, feedback = d.feedback,
-                    artistRequests = d.artistRequests, artistPhotos = visiblePhotos(d))
+                    artistRequests = d.artistRequests, artistPhotos = visiblePhotos(d), studio = d.studio)
                 if (!manual && System.currentTimeMillis() < next) return@launch
                 state.value = state.value.copy(busy = true)
                 next = System.currentTimeMillis() + 300000
@@ -297,7 +339,7 @@ internal object ByteDesktop {
                 val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
                 next = System.currentTimeMillis() + if (ByteOption.playback in d.options) 45000 else 300000
                 state.value = if (ready(d)) state.value.copy(status = "Synced $time · $count new", pages = queue.disk.pages,
-                    artistRequests = queue.disk.artistRequests, artistPhotos = visiblePhotos(queue.disk)) else ByteView()
+                    artistRequests = queue.disk.artistRequests, artistPhotos = visiblePhotos(queue.disk), studio = queue.disk.studio) else ByteView()
             } catch (e: Exception) {
                 github = null
                 state.value = state.value.copy(status = (e as? ByteProblem)?.reason ?: "Sync failed · check connection or local storage")
