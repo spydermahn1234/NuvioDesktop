@@ -231,6 +231,7 @@ internal fun FanartShow(
     direction: StageDirection? = null,
     narrative: StageStory.Plan? = null,
     performance: StagePersonality.Run? = null,
+    directedProduction: StagePersonality.Production? = null,
     onPlan: (StageChoreography.Plan) -> Unit = {},
     onWorldHold: (StageWorldDelivery.ArtHold?) -> Unit = {},
     academy: StageCoachRules.History? = null,
@@ -238,7 +239,7 @@ internal fun FanartShow(
     onWorldEvidence: suspend (List<StageCoachRules.Evidence>) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
-    val production = performance?.production?.takeUnless { reduced }
+    val production = (directedProduction ?: performance?.production)?.takeUnless { reduced }
     val font = LocalFanartFont.current
     val resolver = LocalFontFamilyResolver.current
     // On the page's own units, so a layout does not depend on the window.
@@ -977,7 +978,7 @@ internal fun FanartShow(
             .44f + .56f * StageChoreography.smooth((now - 10000L) / 14000f) else 1f
         val decor = score.decor(now) * mix.accents * gain(priorNote?.decor, note?.decor) * restAfterBurst
         val travel = score.travel(now) * choreography.travel(now) * mix.camera * gain(priorNote?.motion, note?.motion) * (production?.camera ?: 1f)
-        val kick = (motion.kick * travel * (production?.signature?.pulse ?: 1f) * mix.pulse * gain(priorNote?.pulse, note?.pulse)).coerceAtMost(1f)
+        val kick = (motion.kick * travel * (production?.signature?.pulse ?: 1f) * (production?.profile?.pulse ?: 1f) * mix.pulse * gain(priorNote?.pulse, note?.pulse)).coerceAtMost(1f)
         val drop = if (lead == null) show.cuts.lastOrNull { now >= it.atMs } else null
         // fork:stage-place - at the end the camera is back, so that the words write the picture where it is.
         val seen = place.place?.takeIf { !reduced && place.there.value > 0f }

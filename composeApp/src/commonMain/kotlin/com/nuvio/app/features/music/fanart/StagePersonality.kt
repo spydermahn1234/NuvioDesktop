@@ -31,17 +31,20 @@ internal object StagePersonality {
     const val BURST = 8
     fun flag(kind: KindOf) = 1 shl kind.ordinal
     private val inks = listOf(0xFFCCACFFL, 0xFFFFB594L, 0xFF88DDF9L, 0xFFFFAECBL, 0xFF98E6C0L, 0xFFFCE49EL)
-    data class Production(val signature: Signature, val album: Int, val chapter: Int, val code: Int) {
+    data class Production(val signature: Signature, val album: Int, val chapter: Int, val code: Int,
+        val profile: StageTreatmentProfile? = null,
+    ) {
         val edition = code and 3
         val recent = (code shr 2) and 15
         val familiar = code and 64 != 0
-        val accent = inks[album.mod(inks.size)]
+        val accent = profile?.light ?: inks[album.mod(inks.size)]
         val motif = (album ushr 4) % 3
-        val quietStart = recent and BURST != 0
-        val camera = signature.motion * when (edition) { 1 -> .76f; 2 -> .92f; else -> 1f }
-        val tracking = signature.tracking + when (edition) { 1 -> .012f; 2 -> -.004f; else -> 0f }
+        val quietStart = recent and BURST != 0 || profile?.quiet == true
+        val camera = signature.motion * (profile?.camera ?: 1f) * when (edition) { 1 -> .76f; 2 -> .92f; else -> 1f }
+        val tracking = signature.tracking + (profile?.tracking ?: 0f) + when (edition) { 1 -> .012f; 2 -> -.004f; else -> 0f }
         val caption = "\n" + signature.name + " · " + listOf("Original","Intimate","Rhythmic","Reprise")[edition] +
-            (if (chapter > 0) " · Ch $chapter" else "") + if (quietStart) " · reset" else ""
+            (if (chapter > 0) " · Ch $chapter" else "") + (if (quietStart) " · reset" else "") +
+            profile?.let { " · " + it.label }.orEmpty()
 
         fun gallery(arts: List<String>): List<String> {
             if (arts.size < 2 || edition == 0) return arts

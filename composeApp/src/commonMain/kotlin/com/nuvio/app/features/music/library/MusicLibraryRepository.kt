@@ -137,6 +137,7 @@ data class MusicLibrarySettings(
     val discoverAffinity: Map<String, List<String>> = emptyMap(),
     val discoverExperience: String = "Meet",
     val discoverSavedRecords: Map<String, List<DiscoverSavedRecord>> = emptyMap(),
+    val stageDirectorProfiles: Boolean = false,
 )
 
 /** The music addon links that are set, in the order they are asked (first, second, third); blanks included. */

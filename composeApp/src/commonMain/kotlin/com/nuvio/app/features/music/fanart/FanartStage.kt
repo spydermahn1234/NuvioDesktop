@@ -244,6 +244,7 @@ internal fun FanartStage(
     modifier: Modifier = Modifier,
     performance: StagePersonality.Run? = null,
     cursorEnabled: Boolean = true,
+    profile: StageTreatmentProfile? = null,
 ) {
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
     val artistRef = state.track?.artists?.firstOrNull() ?: state.album?.artists?.firstOrNull()
@@ -486,7 +487,12 @@ internal fun FanartStage(
     } }
     val opening by remember(endsAt, film, position, shotHeld) { derivedStateOf { !shotHeld && endsAt != null && film?.follows == true && position.value >= endsAt + 300L } }
 
-    val production = performance?.production?.takeUnless { reduced }
+    // Keep History's Run (including the listen clock and saved edition) alive on a toggle.
+    val production = remember(performance, profile, reduced, showLines != null) {
+        performance?.production?.takeUnless { reduced }?.let { base ->
+            if (profile == null || showLines == null) base else base.copy(profile = profile)
+        }
+    }
     val gallery = remember(arts, production) { production?.gallery(arts) ?: arts }
     // ---- The picture. ----
     val song = if (opening && view == FanartMusicRules.View.Words) player.upNext(1).firstOrNull()?.videoId ?: state.track?.videoId else state.track?.videoId
@@ -514,7 +520,7 @@ internal fun FanartStage(
         val at = Snapshot.withoutReadObservation { position.value }
         StageCinema.revise(storyHistory[0], StageCinema.plan(shape, state.durationMs), at).also { storyHistory[0] = it }
     }
-    val pastStory = remember(state.loadId, showScenes, reduced) { arrayOfNulls<StageStory.Plan>(1) }
+    val pastStory = remember(state.loadId, showScenes, reduced, production?.profile) { arrayOfNulls<StageStory.Plan>(1) }
     val narrative = remember(showScenes, story, production, whole, parts?.complete, plannedPops, settings.popUps, reduced, state.loadId) {
         if (showScenes == null || reduced) null else {
             val clock = Snapshot.withoutReadObservation { position.value }
@@ -729,6 +735,9 @@ internal fun FanartStage(
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = (1f - bright.coerceIn(0f,1f)) * (1f - if (page == StagePage.Stage && showing) FanartStageMemory.light?.invoke() ?: 0f else 0f)
                 }.background(FanartInk.Dark))
+                if (stageOn && showing && !opening && !story.still && !shotHeld && !realVideo) {
+                    production?.profile?.let { StageAtmosphere(it, position, story, direction) }
+                }
                 FanartCutLines(cuts)
 
                 val wordsAlpha = fade(view == FanartMusicRules.View.Words, "stageWords") * stageAlpha
@@ -736,7 +745,7 @@ internal fun FanartStage(
                 val coverOn = view == FanartMusicRules.View.Cover || view == FanartMusicRules.View.Record
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
-                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, onPlan = { choreography = it; choreographyReady = true }, onWorldHold = { worldHold = it }, academy = coaching,
+                    if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, directedProduction = production, onPlan = { choreography = it; choreographyReady = true }, onWorldHold = { worldHold = it }, academy = coaching,
                         academyActive = showing && page == StagePage.Stage && wordsAlpha >= .95f,
                         onWorldEvidence = { signals ->
                             val owner = coachOwner
@@ -1212,8 +1221,14 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
         }
     }
 
+    val reducedMotion = rememberMusicReducedMotion()
+    val profile = remember(ref?.name, state.albumTitle, track?.albumTitle, track?.title, settings.stageDirectorProfiles) {
+        if (!settings.stageDirectorProfiles) null else StageTreatmentProfile.resolve(
+            ref?.name, track?.albumTitle?.takeIf { it.isNotBlank() } ?: state.albumTitle,
+            stageSongTitle(track?.title.orEmpty()))
+    }
     FanartStage(
-        state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, parts = live?.parts, memory = memory, film = film, reduced = rememberMusicReducedMotion(),
+        state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, parts = live?.parts, memory = memory, film = film, reduced = reducedMotion, profile = profile,
         facts = facts, onLink = ::playLink, performance = performance, cursorEnabled = cursorEnabled,
         items = { toQueue, toStory ->
             buildList {
@@ -1264,6 +1279,11 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 if (facts.story.isNotEmpty()) add(MusicMenuItem("The story", "what the lines mean, and other songs", stays = true) { toStory() })
                 // fork:stage-taste
                 if (settings.lyricShow) {
+                    add(MusicMenuItem("Director 2.0 profiles", when {
+                        !settings.stageDirectorProfiles -> "off · experimental"
+                        reducedMotion -> "on · paused for reduced motion"
+                        else -> "on · " + (profile?.label ?: "standard direction")
+                    }, stays = true) { change { it.copy(stageDirectorProfiles = !it.stageDirectorProfiles) } })
                     add(MusicMenuItem("Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {
                         FanartStageMemory.commentary = !FanartStageMemory.commentary
                     })
