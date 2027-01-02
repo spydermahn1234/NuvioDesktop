@@ -522,7 +522,17 @@ internal fun FanartStage(
     }
     // Build once per completed analysis, off the UI thread. A new load never inherits the last score.
     val finishedParts = parts?.takeIf { it.complete }
-    val listen = settings.stageListening && showing && !reduced && !realVideo && !story.still
+    val environmentMode = if (reduced || realVideo) StageEnvironment.Off else
+        StageEnvironment.read(settings.stageEnvironment).resolve(performance?.production?.copy(profile = profile))
+    val fullScene = view == FanartMusicRules.View.Visual && environmentMode != StageEnvironment.Off
+    val renderer by key(environmentMode) {
+        produceState<EnvironmentRenderer?>(null) {
+            if (environmentMode != StageEnvironment.Off)
+                value = withContext(Dispatchers.Default) { environmentRenderer(environmentMode) }
+        }
+    }
+    val sceneInk = Color(profile?.light ?: production?.accent ?: 0xFFB99AFB)
+    val listen = settings.stageListening && (showing || fullScene) && !reduced && !realVideo && !story.still
     val listening by key(state.loadId, listen, whole, finishedParts, shape, state.durationMs) {
         produceState<StageListening?>(null) {
             if (listen && whole != null) value = withContext(Dispatchers.Default) {
@@ -759,6 +769,7 @@ internal fun FanartStage(
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
                     if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, directedProduction = production,
                         listening = listening.takeIf { stageOn && !opening },
+                        interludeRenderer = renderer.takeIf { settings.stageInterludes && stageOn && showing && !opening && !story.still },
                         livingArt = if (stageOn && showing && !opening && !realVideo)
                             LivingArtMode.read(settings.stageLivingArt) else LivingArtMode.Off,
                         onPlan = { choreography = it; choreographyReady = true }, onWorldHold = { worldHold = it }, academy = coaching,
@@ -793,7 +804,15 @@ internal fun FanartStage(
                         }
                     }
                 }
-                if (visualAlpha > 0f) Box(Modifier.offset(360.dp, 170.dp).size(1200.dp, 680.dp).alpha(visualAlpha)) {
+                var failedScene by remember(environmentMode, state.loadId) { mutableStateOf(false) }
+                val visualScene = renderer
+                if (visualAlpha > 0f && visualScene != null && !failedScene) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val clock = position.value
+                        if (!environment(visualScene, size, clock, map?.map, parts,
+                                listening?.frame(clock)?.light ?: 1f, sceneInk, visualAlpha)) failedScene = true
+                    }
+                } else if (visualAlpha > 0f) Box(Modifier.offset(360.dp, 170.dp).size(1200.dp, 680.dp).alpha(visualAlpha)) {
                     // Its own lettering is made for a panel; here it is on a whole screen.
                     CompositionLocalProvider(LocalDensity provides Density(unit * VISUAL_SCALE, 1f)) {
                         VisualiserView(
@@ -1449,9 +1468,30 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     val word = if (moved == 0L) "in time" else "${abs(moved) / 100 / 10f} s ${if (moved < 0) "earlier" else "later"}"
                     add(MusicMenuItem("Words earlier or later", "$word   ‹ ›", stays = true, step = { by -> MusicLyricSync.nudge(key, by * 100L) }) { MusicLyricSync.reset(key) })
                 }
+                if (!realVideo) {
+                    val environment = StageEnvironment.read(settings.stageEnvironment)
+                    fun selectEnvironment(by: Int) {
+                        change { it.copy(stageEnvironment = StageEnvironment.read(it.stageEnvironment).step(by).name) }
+                        FanartStageMemory.view = FanartMusicRules.View.Visual
+                    }
+                    val sceneName = when {
+                        reducedMotion && environment != StageEnvironment.Off -> "Paused for reduced motion"
+                        environment == StageEnvironment.Director -> "Director · " +
+                            environment.resolve(performance?.production?.copy(profile = profile)).label
+                        else -> environment.label
+                    }
+                    add(MusicMenuItem("Stage environment", "$sceneName   ‹ ›", stays = true,
+                        step = { by -> selectEnvironment(by) }) { selectEnvironment(1) })
+                    if (environment != StageEnvironment.Off && settings.lyricShow) {
+                        add(MusicMenuItem("Scenes between lyrics", if (settings.stageInterludes) "On" else "Off", stays = true) {
+                            change { it.copy(stageInterludes = !it.stageInterludes) }
+                            FanartStageMemory.view = FanartMusicRules.View.Words
+                        })
+                    }
+                }
                 add(
                     MusicMenuItem("Visual", settings.visualiserStyle.title, stays = true) {
-                        change { it.copy(visualiserStyle = VisualiserStyle.entries[(it.visualiserStyle.ordinal + 1) % VisualiserStyle.entries.size]) }
+                        change { it.copy(stageEnvironment = StageEnvironment.Off.name, visualiserStyle = VisualiserStyle.entries[(it.visualiserStyle.ordinal + 1) % VisualiserStyle.entries.size]) }
                         FanartStageMemory.view = FanartMusicRules.View.Visual
                     },
                 )

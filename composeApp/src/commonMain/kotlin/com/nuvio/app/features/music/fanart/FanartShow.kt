@@ -236,6 +236,7 @@ internal fun FanartShow(
     onWorldHold: (StageWorldDelivery.ArtHold?) -> Unit = {},
     academy: StageCoachRules.History? = null,
     academyActive: Boolean = true,
+    interludeRenderer: EnvironmentRenderer? = null,
     listening: StageListening? = null,
     livingArt: LivingArtMode = LivingArtMode.Off,
     onWorldEvidence: suspend (List<StageCoachRules.Evidence>) -> Unit = {},
@@ -1249,6 +1250,17 @@ internal fun FanartShow(
                 drawRect(seen.picture(camera, tall, place.frame, PlaceLook(bright = b, gray = silver, focusAmount = focusAmount, focusDepth = focusDepth)), Offset.Zero, Size(PAGE, tall), alpha = place.there.value)
             }
             if (artGain > 0f) lighting?.paint(this, now, artGain)
+            if (interludeRenderer != null && !reduced && !story.still && lead == null &&
+                scenes[at].kind == FanartShowRules.Kind.Rest && edit == null && face == null &&
+                turn == null && !closed && !drawn && mask == null && (drop == null || now >= drop.endMs) &&
+                (endsAt == null || now < endsAt)) {
+                val gap = scenes[at]
+                val opacity = EnvironmentRules.interlude(now, gap.inMs, gap.outMs) *
+                    score.decor(now) * LivingArtRules.clearance(now, choreography.spans) *
+                    (1f - calm) * (1f - reveal)
+                if (opacity > 0f) environment(interludeRenderer, Size(PAGE, tall), now, map, parts,
+                    listeningFrame?.light ?: 1f, Color(production?.accent ?: 0xFFB99AFB), opacity)
+            }
             if (edit != null && editPlan != null) {
                 val b = dimmed().coerceIn(0f,1f).let { it+(1f-it)*reveal }
                 photoEdit(edit,editPlan,frames[edit.pair.before] ?: PictureFrame.NONE,frame,tall,b,editPhase)
