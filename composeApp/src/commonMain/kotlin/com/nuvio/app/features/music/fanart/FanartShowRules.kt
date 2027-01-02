@@ -194,21 +194,27 @@ internal object FanartShowRules {
      * fills the screen, over or under it, or on both sides.
      */
     fun poster(widths: List<Float>, firsts: List<Float> = widths.map { it * 0.25f }, singer: Singer? = null, tails: List<Boolean> = widths.map { false }, quick: Boolean = false,
-               vision: StageVision.Projection? = null): List<Cell> {
+               vision: StageVision.Projection? = null, typography: StageTypography.Plan? = null): List<Cell> {
         if (widths.isEmpty()) return emptyList()
-        val page = Box(LEFT, TOP, LEFT + WIDE, TOP + HIGH)
+        val bottom = typography?.let { (it.tall * .83f).coerceIn(TOP + 120f, TOP + HIGH) } ?: (TOP + HIGH)
+        val page = Box(LEFT, TOP, LEFT + WIDE, bottom)
+        // Every scale and face-safe column can reuse the same measured phrase breaks.
+        val maxRows = if (singer?.faces.isNullOrEmpty()) ROWS else COLUMN_ROWS
+        val cuts = Array(minOf(maxRows, widths.size) + 1) { count ->
+            if (count == 0) emptyList() else split(widths, count, typography)
+        }
         val tries = ArrayList<Set>()
         for (scale in if (singer == null) listOf(1f) else SCALES) for (rows in 1..minOf(ROWS, widths.size)) {
-            tries += rows(widths, rows, page, scale, singer, firsts, tails)
+            tries += rows(widths, cuts[rows], page, scale, singer, firsts, tails)
             // And all to one side, where a line can be read down.
-            if (singer != null || vision != null) for (at in listOf(0f, 1f)) tries += rows(widths, rows, page, scale, singer, firsts, tails, listOf(at))
+            if (singer != null || vision != null) for (at in listOf(0f, 1f)) tries += rows(widths, cuts[rows], page, scale, singer, firsts, tails, listOf(at))
         }
         val faces = singer?.faces.orEmpty().filter { it.shared(page) > 0f }
         if (faces.isNotEmpty()) {
             val f = Box(faces.minOf { it.left } - ROOM, faces.minOf { it.top } - ROOM, faces.maxOf { it.right } + ROOM, faces.maxOf { it.bottom } + ROOM)
             val round = listOf(page.copy(right = f.left), page.copy(left = f.right), page.copy(bottom = f.top), page.copy(top = f.bottom))
-            for (b in round) if (b.right - b.left >= 280f && b.bottom - b.top >= 120f) for (rows in 1..minOf(COLUMN_ROWS, widths.size)) tries += rows(widths, rows, b, 1f, singer, firsts, tails)
-            if (f.left - page.left >= 220f && page.right - f.right >= 220f) for (rows in 1..minOf(SIDE_ROWS, widths.size)) bothSides(widths, rows, page, f, tails)?.let { tries += it }
+            for (b in round) if (b.right - b.left >= 280f && b.bottom - b.top >= 120f) for (rows in 1..minOf(COLUMN_ROWS, widths.size)) tries += rows(widths, cuts[rows], b, 1f, singer, firsts, tails)
+            if (f.left - page.left >= 220f && page.right - f.right >= 220f) for (rows in 1..minOf(SIDE_ROWS, widths.size)) bothSides(widths, cuts[rows], page, f, tails)?.let { tries += it }
         }
         return tries.map { t -> judge(t, firsts, singer, quick, vision) }.maxBy { it.second }.first
     }
@@ -216,9 +222,8 @@ internal object FanartShowRules {
     private val SCALES = listOf(1f, 0.85f, 0.7f, 0.55f)
     private val ASIDE = listOf(0.5f, 0f, 1f, 0.25f, 0.75f)
 
-    /** [rows] rows in [box], each as wide as it or [scale] of that, and each moved to where it is worth the most. */
-    private fun rows(widths: List<Float>, rows: Int, box: Box, scale: Float, singer: Singer?, firsts: List<Float>, tails: List<Boolean>, asides: List<Float> = ASIDE): Set {
-        val cut = split(widths, rows)
+    /** [cut] rows in [box], each as wide as it or [scale] of that, and each moved to where it is worth the most. */
+    private fun rows(widths: List<Float>, cut: List<IntRange>, box: Box, scale: Float, singer: Singer?, firsts: List<Float>, tails: List<Boolean>, asides: List<Float> = ASIDE): Set {
         val feet = cut.map { r -> r.any { tails[it] } }
         val wide = box.right - box.left
         val high = box.bottom - box.top
@@ -237,16 +242,15 @@ internal object FanartShowRules {
     }
 
     /** Rows that stop at the face [f] and go on after it. */
-    private fun bothSides(widths: List<Float>, rows: Int, page: Box, f: Box, tails: List<Boolean>): Set? {
-        val cut = split(widths, rows)
+    private fun bothSides(widths: List<Float>, cut: List<IntRange>, page: Box, f: Box, tails: List<Boolean>): Set? {
         val feet = cut.map { r -> r.any { tails[it] } }
         if (cut.any { it.last == it.first }) return null
         val breaks = cut.map { r ->
             (r.first until r.last).map { k -> k to minOf(LARGEST, (f.left - page.left) / rowWidth(widths, r.first..k), (page.right - f.right) / rowWidth(widths, k + 1..r.last)) }.maxBy { it.second }
         }
-        val shrink = minOf(1f, HIGH / height(breaks.map { it.second }, feet))
+        val shrink = minOf(1f, (page.bottom - page.top) / height(breaks.map { it.second }, feet))
         val set = breaks.map { it.second * shrink }
-        var y = page.top + (HIGH - height(set, feet)) / 2f
+        var y = page.top + (page.bottom - page.top - height(set, feet)) / 2f
         val cells = cut.flatMapIndexed { row, r ->
             val size = set[row]
             y += if (row == 0) size * CAP else step(set[row - 1], size, feet[row - 1])
@@ -320,7 +324,7 @@ internal object FanartShowRules {
         sizes.first() * CAP + (1 until sizes.size).sumOf { step(sizes[it - 1], sizes[it], feet[it - 1]).toDouble() }.toFloat() + sizes.last() * FOOT
 
     /** [rows] runs of words as even in width as they can be, in their order. */
-    private fun split(widths: List<Float>, rows: Int): List<IntRange> {
+    internal fun split(widths: List<Float>, rows: Int, typography: StageTypography.Plan? = null): List<IntRange> {
         val n = widths.size
         val share = (widths.sum() + POSTER_GAP * (n - 1)) / rows
         val cost = Array(rows + 1) { FloatArray(n + 1) { Float.MAX_VALUE } }
@@ -329,7 +333,8 @@ internal object FanartShowRules {
         for (r in 1..rows) for (e in r..n) for (s in r - 1 until e) {
             if (cost[r - 1][s] == Float.MAX_VALUE) continue
             val off = rowWidth(widths, s until e) - share
-            val c = cost[r - 1][s] + off * off
+            val penalty = typography?.breakCost?.getOrNull(e - 1) ?: 0f
+            val c = cost[r - 1][s] + off * off + penalty * share * share
             if (c < cost[r][e]) {
                 cost[r][e] = c
                 from[r][e] = s

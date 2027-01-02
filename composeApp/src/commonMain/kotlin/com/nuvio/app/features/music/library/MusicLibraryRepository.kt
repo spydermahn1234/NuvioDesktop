@@ -142,6 +142,7 @@ data class MusicLibrarySettings(
     val stageListening: Boolean = false,
     val stageEnvironment: String = "Off",
     val stageInterludes: Boolean = false,
+    val stageTypography: Boolean = false,
 )
 
 /** The music addon links that are set, in the order they are asked (first, second, third); blanks included. */

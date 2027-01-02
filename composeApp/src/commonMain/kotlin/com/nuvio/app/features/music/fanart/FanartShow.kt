@@ -236,6 +236,7 @@ internal fun FanartShow(
     onWorldHold: (StageWorldDelivery.ArtHold?) -> Unit = {},
     academy: StageCoachRules.History? = null,
     academyActive: Boolean = true,
+    smartTypography: Boolean = false,
     interludeRenderer: EnvironmentRenderer? = null,
     listening: StageListening? = null,
     livingArt: LivingArtMode = LivingArtMode.Off,
@@ -767,7 +768,7 @@ internal fun FanartShow(
         }
     }
     DisposableEffect(scenes) { onDispose { onWorldHold(null) } }
-    val ready = remember(piles, scenes, show, narrative, map, place.place, cut, cutout.frame, high, heavy, measurer, art, looks, frame, heldWorld) { HashMap<Int, ShowScene>() }
+    val ready = remember(smartTypography, piles, scenes, show, narrative, map, place.place, cut, cutout.frame, high, heavy, measurer, art, looks, frame, heldWorld) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
             val who = cut?.let { singer(it, high, cutout.frame) }
@@ -807,7 +808,20 @@ internal fun FanartShow(
                         else if (cue.weight <= 500) .005f else -TIGHT) +
                         SET * (cue.production?.tracking ?: 0f)).sp)
             }
-            val laid = s.words.map { if (voice == 1) measurer.measure(it.text.lowercase().let { l -> if (l.length == it.text.length) l else it.text }, fine, softWrap = false, maxLines = 1) else measurer.measure(it.text, style, softWrap = false, maxLines = 1) }
+            val typography = if (smartTypography && cue != null && !talks && voice != 1)
+                StageTypography.plan(s.words, cue.mark, cue.weight, StageReview.fast(s), high)
+            else null
+            val laid = s.words.mapIndexed { n, word ->
+                val text = if (voice == 1) word.text.lowercase().takeIf { it.length == word.text.length } ?: word.text
+                    else word.text
+                val type = when {
+                    voice == 1 -> fine
+                    typography == null -> style
+                    else -> style.copy(fontWeight = FontWeight(typography.weight(n)),
+                        letterSpacing = (style.letterSpacing.value + SET * typography.tracking).sp)
+                }
+                measurer.measure(text, type, softWrap = false, maxLines = 1)
+            }
             // Real font metrics, no fake cutout and no decorative text boxes.
             val monument = if (held == FanartDirector.Act.Monument && !reduced &&
                 cut?.image != null && cutout.url == art && cutout.frame == frame && who?.behind != null) {
@@ -838,7 +852,7 @@ internal fun FanartShow(
                 val subject = who ?: StageQuality.faces(looks[art], frame, high).takeIf { it.isNotEmpty() }
                     ?.let { FanartShowRules.Singer(it, null) }
                 FanartShowRules.poster(widths, firsts, subject, s.words.map { FanartShowRules.hasTail(it.text) },
-                    quick = StageReview.fast(s), vision = vision).map { cell ->
+                    quick = StageReview.fast(s), vision = vision, typography = typography).map { cell ->
                         val set = cell.grown(growth.size * (cue?.size ?: 1f))
                         // Begin a recurring phrase in front, then permit the measured cutout to wrap it.
                         if (cue != null && cue.total > 1 && cue.motif == 1 && subject?.faces.orEmpty().none { faceBox ->

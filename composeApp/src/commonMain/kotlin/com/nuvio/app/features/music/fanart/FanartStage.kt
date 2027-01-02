@@ -769,6 +769,7 @@ internal fun FanartStage(
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
                     if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, directedProduction = production,
                         listening = listening.takeIf { stageOn && !opening },
+                        smartTypography = settings.stageTypography && stageOn && !opening,
                         interludeRenderer = renderer.takeIf { settings.stageInterludes && stageOn && showing && !opening && !story.still },
                         livingArt = if (stageOn && showing && !opening && !realVideo)
                             LivingArtMode.read(settings.stageLivingArt) else LivingArtMode.Off,
@@ -1383,6 +1384,9 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             }
                         })
                     }
+                    add(MusicMenuItem("Intelligent typography", if (settings.stageTypography) "On" else "Off", stays = true) {
+                        change { it.copy(stageTypography = !it.stageTypography) }
+                    })
                     val audioHint = when {
                         !settings.stageListening -> "Off"
                         reducedMotion -> "Paused for reduced motion"

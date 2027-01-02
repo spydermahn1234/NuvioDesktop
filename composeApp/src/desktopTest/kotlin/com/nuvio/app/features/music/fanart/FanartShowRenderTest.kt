@@ -78,7 +78,10 @@ class FanartShowRenderTest {
             // The slash leaves its colour on the letters, and never on the page.
             assertTrue(count(late, pink) > count(early, pink) * 2, "the letters do not take the colour of the slash")
             assertTrue(!page(late), "a verse is pink")
-            val within = shot("line_within", 5_650)
+            // Sample inside a word, even when estimated timings leave a gap between words.
+            val came = FanartShowRules.scenes("Last Boat Home", lines, 80_000)
+                .first { it.kind == FanartShowRules.Kind.Line }.words.single { it.text == "came" }
+            val within = shot("line_within", came.fromMs + (came.toMs - came.fromMs) / 2)
             assertTrue(count(within, pink) > 0 && count(within, light) > 0, "the letter under the slash is not light")
             assertTrue(late.getColor(960, 330).let { (it shr 8 and 0xFF) > (it shr 16 and 0xFF) }, "nobody stands in the middle")
             assertTrue(shot("chorus", 27_000).let { page(it) && count(it, pink) > 30_000 }, "the chorus is not pink")
