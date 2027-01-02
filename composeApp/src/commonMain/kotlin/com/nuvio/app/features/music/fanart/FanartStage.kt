@@ -244,6 +244,9 @@ internal fun FanartStage(
     modifier: Modifier = Modifier,
     performance: StagePersonality.Run? = null,
     cursorEnabled: Boolean = true,
+    chosenProduction: StagePersonality.Production? = null,
+    savedTake: StageTake? = null,
+    takeSession: StageTake.Session? = null,
     profile: StageTreatmentProfile? = null,
     studioCues: List<com.nuvio.app.features.tonight.StudioCue> = emptyList(),
 ) {
@@ -489,8 +492,8 @@ internal fun FanartStage(
     val opening by remember(endsAt, film, position, shotHeld) { derivedStateOf { !shotHeld && endsAt != null && film?.follows == true && position.value >= endsAt + 300L } }
 
     // Keep History's Run (including the listen clock and saved edition) alive on a toggle.
-    val production = remember(performance, profile, reduced, showLines != null) {
-        performance?.production?.takeUnless { reduced }?.let { base ->
+    val production = remember(performance, chosenProduction, profile, reduced, showLines != null) {
+        (chosenProduction ?: performance?.production)?.takeUnless { reduced }?.let { base ->
             if (profile == null || showLines == null) base else base.copy(profile = profile)
         }
     }
@@ -524,7 +527,7 @@ internal fun FanartStage(
     // Build once per completed analysis, off the UI thread. A new load never inherits the last score.
     val finishedParts = parts?.takeIf { it.complete }
     val environmentMode = if (reduced || realVideo) StageEnvironment.Off else
-        StageEnvironment.read(settings.stageEnvironment).resolve(performance?.production?.copy(profile = profile))
+        StageEnvironment.read(settings.stageEnvironment).resolve((chosenProduction ?: performance?.production)?.copy(profile = profile))
     val fullScene = view == FanartMusicRules.View.Visual && environmentMode != StageEnvironment.Off
     val renderer by key(environmentMode) {
         produceState<EnvironmentRenderer?>(null) {
@@ -569,7 +572,7 @@ internal fun FanartStage(
         produceState(emptyMap<String, PictureFacts>(), arts, looked) { value = withContext(Dispatchers.Default) { StagePictures.known(arts) } }
     }
     val directions = showLines?.let { l -> rememberDirections(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), remember(l) { l.map { it.text }.filter { it.isNotBlank() } }).value }
-    val planned = remember(state.loadId, state.track?.videoId, sheet?.acts) { arrayOfNulls<ShotList>(1) }
+    val planned = remember(state.loadId, state.track?.videoId, production?.code, sheet?.acts, savedTake) { arrayOfNulls<ShotList>(1) }
     val grid = remember(whole, reduced) {
         if (reduced) emptyList() else whole?.beat?.beatsMs?.map { it.toLong() }.orEmpty()
     }
@@ -579,7 +582,7 @@ internal fun FanartStage(
         val matched = MatchRules.frames(looks)
         looks.mapValues { (url, facts) -> StageQuality.frame(facts, matched[url] ?: PictureFrame.NONE, qualityHeight) }
     }
-    val baseShots = remember(sheet?.acts, position, showScenes, shape, gallery, production, looks, directions, now == null, reduced, grid, frames, qualityHeight, story, narrative) {
+    val baseShots = remember(planned, sheet?.acts, position, showScenes, shape, gallery, production, looks, directions, now == null, reduced, grid, frames, qualityHeight, story, narrative) {
         val s = showScenes
         if (s == null || now == null) null else {
             val at = Snapshot.withoutReadObservation { position.value }
@@ -595,12 +598,19 @@ internal fun FanartStage(
             ShotRules.join(before, edited, at, arts)?.also { planned[0] = it }
         }
     }
-    val shots = remember(baseShots, sheet, gallery, direction.peak) {
-        baseShots?.let { sheet?.edit(it, gallery, direction.peak) ?: it }
+    val replay = remember(savedTake, arts, state.durationMs, reduced) {
+        if (reduced) null else savedTake?.timeline(arts, state.durationMs)
+    }
+    val shots = remember(replay, baseShots, sheet, gallery, direction.peak) {
+        replay ?: baseShots?.let { sheet?.edit(it, gallery, direction.peak) ?: it }
+    }
+    SideEffect {
+        if (takeSession != null && showing && !opening && !reduced && !realVideo)
+            takeSession.timeline = shots ?: now?.let { ShotList(listOf(Shot(0L, it, "opening"))) }
     }
     LaunchedEffect(shots) { if (shots != null && looks.isNotEmpty()) stageLog.i { "${state.track?.title}: pictures ${shots.describe(arts, looks)}" } }
     val directing = shots != null && showing && !opening
-    val cued = remember(state.track?.videoId) { arrayOfNulls<Shot>(1) }
+    val cued = remember(state.loadId, state.track?.videoId, savedTake, production?.code) { arrayOfNulls<Shot>(1) }
     LaunchedEffect(shots, directing, page, song, position, shotHeld) {
         if (shotHeld) return@LaunchedEffect
         if (shots == null || !directing || page != StagePage.Stage) return@LaunchedEffect
@@ -1169,8 +1179,17 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val library by MusicLibraryRepository.state.collectAsStateWithLifecycle()
     val reducedMotion = rememberMusicReducedMotion()
     val videoPlaying = state.mode == MusicPlayMode.Video && !state.lyricVideo
-    val settings = remember(library.settings, reducedMotion, videoPlaying) {
-        StageUnleashed.effective(library.settings, reducedMotion || videoPlaying)
+    val byteProfileState by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle()
+    val stageAuth by com.nuvio.app.core.auth.AuthRepository.state.collectAsStateWithLifecycle()
+    val owner = remember(byteProfileState.activeProfile, stageAuth) { StageCoachOwner.current() }
+    val trackKey = StageTake.key(owner, state.track?.videoId)
+    val rawTake = trackKey?.let { library.settings.stagePerformances[it] }
+    val saved = remember(rawTake) { StageTake.decode(rawTake) }
+    var useLive by remember(state.loadId, trackKey) { mutableStateOf(false) }
+    var previewEdition by remember(state.loadId, trackKey) { mutableStateOf<Int?>(null) }
+    val activeTake = saved?.takeUnless { useLive || videoPlaying || reducedMotion }
+    val settings = remember(library.settings, activeTake, reducedMotion, videoPlaying) {
+        StageUnleashed.effective(activeTake?.settings(library.settings) ?: library.settings, reducedMotion || videoPlaying)
     }
     val unleashed = settings.stageUnleashed && !reducedMotion && !videoPlaying
     var priorView by remember { mutableStateOf<FanartMusicRules.View?>(null) }
@@ -1204,7 +1223,6 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     }
     // An app-local refresh updates only this artist's gallery; old visible pictures stay in their original order.
     val byteGallery by com.nuvio.app.features.tonight.ByteNuvio.state.collectAsStateWithLifecycle()
-    val byteProfileState by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle()
     val byteArtist = ref?.browseId?.let { id ->
         com.nuvio.app.features.tonight.ByteArtistIdentity(ref?.name.orEmpty(), id)
             .takeIf { it.valid() && artist?.channelMismatch != true }
@@ -1271,6 +1289,9 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val account by MusicAccountShelves.state.collectAsStateWithLifecycle()
     val overrides by MusicLikedSongs.overrides.collectAsStateWithLifecycle()
     fun change(edit: (MusicLibrarySettings) -> MusicLibrarySettings) = MusicLibraryRepository.updateSettings(edit(MusicLibraryRepository.state.value.settings))
+    val artistChoiceKey = StageTake.key(owner, byteArtist?.channel)
+    val artistChoice = artistChoiceKey?.let { settings.stageArtistEditions[it] }?.takeIf { it in 0..3 }
+    val legacy = track?.videoId?.let { settings.stageEditions[it] }
     val performance = remember(state.loadId, track?.videoId) {
         track?.let { current ->
             val id = current.videoId
@@ -1278,10 +1299,15 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 StagePersonality.choose(ref?.name.orEmpty(),
                     current.albumBrowseId ?: album?.browseId ?: current.albumTitle,
                     film?.number ?: current.trackNumber, settings.stageListens[id] ?: 0,
-                    MusicLikedSongs.isLiked(id, account.liked, overrides), settings.stageEditions[id], recent)
+                    MusicLikedSongs.isLiked(id, account.liked, overrides), null, recent)
             }
         }
     }
+
+    val chosen = performance?.let {
+        StageTake.select(it.production, activeTake, legacy.takeUnless { useLive }, artistChoice, previewEdition)
+    }
+    val session = remember(state.loadId, trackKey, chosen) { StageTake.Session() }
 
     /** Another song of the story: looked for by its name, and the queue goes on after it. */
     fun playLink(link: GeniusLink) {
@@ -1352,9 +1378,11 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     FanartStage(
         state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, parts = live?.parts, memory = memory, film = film, reduced = reducedMotion, profile = profile, studioCues = studioCues,
         facts = facts, onLink = ::playLink, performance = performance, cursorEnabled = cursorEnabled,
+        chosenProduction = chosen, savedTake = activeTake?.takeIf { previewEdition == null }, takeSession = session,
         items = { toQueue, toStory ->
             buildList {
                 val song: MusicTrack = track ?: return@buildList
+                val menuLoad = state.loadId
                 if (account.signedIn) {
                     val liked = MusicLikedSongs.isLiked(song.videoId, account.liked, overrides)
                     add(MusicMenuItem(if (liked) "Take the heart away" else "Like", if (liked) null else "it goes in Liked songs", stays = true) { MusicLikedSongs.toggle(catalog, song.videoId, liked) })
@@ -1383,12 +1411,19 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         player.setRepeat(MusicRepeat.entries[(state.repeat.ordinal + 1) % MusicRepeat.entries.size])
                     },
                 )
-                if (!realVideo) add(MusicMenuItem("Director Unleashed", when {
+                if (!realVideo && chosen != null) {
+                    performanceControls(settings, chosen, session, state.durationMs, song.videoId,
+                        trackKey, artistChoiceKey, artistChoice, ref?.name, saved, legacy, useLive, previewEdition,
+                        reducedMotion, { player.state.value.loadId == menuLoad &&
+                            player.state.value.track?.videoId == song.videoId && StageCoachOwner.current() == owner },
+                        { previewEdition = it }, { useLive = it })
+                }
+                if (!realVideo && activeTake == null) add(MusicMenuItem("Director Unleashed", when {
                     !settings.stageUnleashed -> "Off"
                     reducedMotion -> "Paused for reduced motion"
                     ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
                         ?.takeIf { it.isNotEmpty() && FanartShowRules.canShow(it) } == null -> "On · artwork only"
-                    else -> "On · " + (profile?.label ?: performance?.production?.signature?.name ?: "Director")
+                    else -> "On · " + (profile?.label ?: chosen?.signature?.name ?: "Director")
                 }, stays = true) {
                     if (!settings.stageUnleashed && !reducedMotion) {
                         priorView = FanartStageMemory.view
@@ -1401,7 +1436,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 })
                 val timing = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.let { if (lyrics.listening) ", timing the words…" else if (it.isWordTimed) ", timed by word" else ", timed by line" }.orEmpty()
                 val style = when { !settings.lyricsOn -> "off"; settings.lyricShow -> "the show$timing"; settings.lyricStyle == LyricStyle.Scroll -> "one large line"; else -> settings.lyricStyle.label }
-                if (!unleashed) add(
+                if (!unleashed && activeTake == null) add(
                     MusicMenuItem("Words", style, stays = true) {
                         change { s ->
                             when {
@@ -1417,7 +1452,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 if (facts.story.isNotEmpty()) add(MusicMenuItem("The story", "what the lines mean, and other songs", stays = true) { toStory() })
                 // fork:stage-taste
                 if (settings.lyricShow) {
-                    if (!unleashed) add(MusicMenuItem("Director 2.0 profiles", when {
+                    if (!unleashed && activeTake == null) add(MusicMenuItem("Director 2.0 profiles", when {
                         !settings.stageDirectorProfiles -> "off · experimental"
                         reducedMotion -> "on · paused for reduced motion"
                         else -> "on · " + (profile?.label ?: "standard direction")
@@ -1442,13 +1477,13 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             }
                         })
                     }
-                    if (!unleashed) add(MusicMenuItem("Track cue sheets", when {
+                    if (!unleashed && activeTake == null) add(MusicMenuItem("Track cue sheets", when {
                         !settings.stageCueSheets -> "Off"
                         reducedMotion -> "Paused for reduced motion"
                         studioCues.isNotEmpty() -> "Byte · " + studioCues.size + " cues"
                         else -> "Local · song sections"
                     }, stays = true) { change { it.copy(stageCueSheets = !it.stageCueSheets) } })
-                    if (!unleashed) add(MusicMenuItem("Intelligent typography", if (settings.stageTypography) "On" else "Off", stays = true) {
+                    if (!unleashed && activeTake == null) add(MusicMenuItem("Intelligent typography", if (settings.stageTypography) "On" else "Off", stays = true) {
                         change { it.copy(stageTypography = !it.stageTypography) }
                     })
                     val audioHint = when {
@@ -1459,7 +1494,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         live?.parts?.complete == true -> "On · audio and stems"
                         else -> "On · audio"
                     }
-                    if (!unleashed) add(MusicMenuItem("Musical anticipation", audioHint, stays = true) {
+                    if (!unleashed && activeTake == null) add(MusicMenuItem("Musical anticipation", audioHint, stays = true) {
                         change { it.copy(stageListening = !it.stageListening) }
                     })
                     val living = LivingArtMode.read(settings.stageLivingArt)
@@ -1470,23 +1505,14 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         living == LivingArtMode.Off -> "Off"
                         reducedMotion -> "Paused for reduced motion"
                         living == LivingArtMode.Director -> "Director · " +
-                            living.resolve(performance?.production?.copy(profile = profile)).label
+                            living.resolve(chosen?.copy(profile = profile)).label
                         else -> living.label
                     }
-                    if (!unleashed) add(MusicMenuItem("Living artwork", "$lightLabel   ‹ ›", stays = true,
+                    if (!unleashed && activeTake == null) add(MusicMenuItem("Living artwork", "$lightLabel   ‹ ›", stays = true,
                         step = { by -> moveLight(by) }) { moveLight(1) })
                     add(MusicMenuItem("Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {
                         FanartStageMemory.commentary = !FanartStageMemory.commentary
                     })
-                    performance?.let { run ->
-                        val saved = song.videoId in settings.stageEditions
-                        add(MusicMenuItem(if (saved) "Vary future performances" else "Save this performance",
-                            if (saved) "Release the saved direction for this track" else "Keep this direction for future plays",
-                            stays = true) {
-                            change { prefs -> prefs.copy(stageEditions = if (saved) prefs.stageEditions - song.videoId
-                                else prefs.stageEditions + (song.videoId to run.production.code)) }
-                        })
-                    }
                     FanartStageMemory.did?.let { what ->
                         add(MusicMenuItem("More of this", "${StageTaste.label(what)}, also Page Up", stays = true) { teachStage(what, 1) })
                         add(MusicMenuItem("Less of this", "${StageTaste.label(what)}, also Page Down", stays = true) { teachStage(what, -1) })
@@ -1494,7 +1520,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     if (settings.stageTaste.isNotEmpty()) add(MusicMenuItem("Forget what I like", "the Stage does everything again") { change { it.copy(stageTaste = emptyMap()) } })
                 }
                 // fork:word-signs
-                if (settings.lyricShow) add(MusicMenuItem("Word pictures", if (settings.wordSigns) "on: a heart with love, a moon with midnight" else "off", stays = true) { change { it.copy(wordSigns = !it.wordSigns) } })
+                if (settings.lyricShow && activeTake == null) add(MusicMenuItem("Word pictures", if (settings.wordSigns) "on: a heart with love, a moon with midnight" else "off", stays = true) { change { it.copy(wordSigns = !it.wordSigns) } })
                 add(
                     MusicMenuItem(
                         "Pop-ups",
@@ -1537,7 +1563,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     val word = if (moved == 0L) "in time" else "${abs(moved) / 100 / 10f} s ${if (moved < 0) "earlier" else "later"}"
                     add(MusicMenuItem("Words earlier or later", "$word   ‹ ›", stays = true, step = { by -> MusicLyricSync.nudge(key, by * 100L) }) { MusicLyricSync.reset(key) })
                 }
-                if (!realVideo && !unleashed) {
+                if (!realVideo && !unleashed && activeTake == null) {
                     val environment = StageEnvironment.read(settings.stageEnvironment)
                     fun selectEnvironment(by: Int) {
                         change { it.copy(stageEnvironment = StageEnvironment.read(it.stageEnvironment).step(by).name) }
@@ -1546,7 +1572,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     val sceneName = when {
                         reducedMotion && environment != StageEnvironment.Off -> "Paused for reduced motion"
                         environment == StageEnvironment.Director -> "Director · " +
-                            environment.resolve(performance?.production?.copy(profile = profile)).label
+                            environment.resolve(chosen?.copy(profile = profile)).label
                         else -> environment.label
                     }
                     add(MusicMenuItem("Stage environment", "$sceneName   ‹ ›", stays = true,
@@ -1560,7 +1586,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 }
                 add(
                     MusicMenuItem("Visual", if (unleashed) "Director environment" else settings.visualiserStyle.title, stays = true) {
-                        if (!unleashed) change { it.copy(stageEnvironment = StageEnvironment.Off.name, visualiserStyle = VisualiserStyle.entries[(it.visualiserStyle.ordinal + 1) % VisualiserStyle.entries.size]) }
+                        if (!unleashed && activeTake == null) change { it.copy(stageEnvironment = StageEnvironment.Off.name, visualiserStyle = VisualiserStyle.entries[(it.visualiserStyle.ordinal + 1) % VisualiserStyle.entries.size]) }
                         FanartStageMemory.view = FanartMusicRules.View.Visual
                     },
                 )
@@ -1655,5 +1681,84 @@ private fun DirectorCommentary(monitor: StageQualityMonitor) {
             androidx.compose.foundation.text.BasicText(report, Modifier.padding(top = 10.dp),
                 style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 23.sp, lineHeight = 31.sp))
         }
+    }
+}
+
+private fun MutableList<MusicMenuItem>.performanceControls(
+    settings: MusicLibrarySettings, chosen: StagePersonality.Production, session: StageTake.Session,
+    duration: Long, video: String, trackKey: String?, artistKey: String?, artist: Int?, name: String?,
+    saved: StageTake?, legacy: Int?, live: Boolean, preview: Int?, reduced: Boolean,
+    current: () -> Boolean, audition: (Int?) -> Unit, useLive: (Boolean) -> Unit,
+) {
+    val labels = StageTake.editions
+    val pinned = saved != null || legacy != null
+    fun write(message: String, edit: (MusicLibrarySettings) -> MusicLibrarySettings): Boolean {
+        if (trackKey == null || !current()) {
+            NuvioToastController.show("Check the active profile and song")
+            return false
+        }
+        val ok = MusicLibraryRepository.saveStageChoice(edit)
+        NuvioToastController.show(if (ok) message else "Could not save Stage changes")
+        return ok
+    }
+    fun cycle(by: Int) {
+        if (current()) audition((chosen.edition + by).mod(labels.size))
+    }
+    if (!reduced) {
+        val source = when {
+            preview != null -> "Preview"
+            pinned && !live -> "Saved"
+            artist != null -> "Artist"
+            else -> "Director"
+        }
+        add(MusicMenuItem("Performance edition", "$source · ${labels[chosen.edition]}   ‹ ›",
+            stays = true, step = { by -> cycle(by) }) { cycle(1) })
+        if (preview != null) add(MusicMenuItem("End preview", "Return to the previous edition", stays = true) {
+            audition(null)
+        })
+        if (saved != null) add(MusicMenuItem(if (live) "Play saved performance" else "Try current settings",
+            if (live) labels[saved.code and 3] else "Keep the saved version", stays = true) {
+            audition(null)
+            useLive(!live)
+        })
+        if (saved == null || live || preview != null) {
+            add(MusicMenuItem(if (saved == null) "Save this performance" else "Update saved performance",
+                if (trackKey == null) "Waiting for active profile" else labels[chosen.edition] + " · this song",
+                stays = true) {
+                if (trackKey == null || video.isBlank()) {
+                    NuvioToastController.show("A profile and song ID are required")
+                } else {
+                    val take = StageTake.capture(chosen, settings, duration, session.timeline)
+                    if (write("Saved · " + labels[chosen.edition]) { prefs ->
+                        prefs.copy(stagePerformances = prefs.stagePerformances + (trackKey to take.encode()),
+                            stageEditions = prefs.stageEditions - video)
+                    }) {
+                        audition(null)
+                        useLive(false)
+                    }
+                }
+            })
+        }
+    }
+    if (pinned) add(MusicMenuItem("Release saved performance", "Use artist or automatic direction", stays = true) {
+        if (write("Saved performance released") { prefs ->
+            prefs.copy(stagePerformances = prefs.stagePerformances - requireNotNull(trackKey), stageEditions = prefs.stageEditions - video)
+        }) {
+            audition(null)
+            useLive(false)
+        }
+    })
+    if (artistKey != null) {
+        fun prefer(by: Int) {
+            val next = ((artist ?: -1) + 1 + by).mod(5) - 1
+            val label = labels.getOrNull(next) ?: "Automatic"
+            if (write("Artist preference · $label") { prefs ->
+                prefs.copy(stageArtistEditions = if (next < 0) prefs.stageArtistEditions - artistKey
+                    else prefs.stageArtistEditions + (artistKey to next))
+            }) audition(null)
+        }
+        val label = artist?.let { labels[it] } ?: "Automatic"
+        add(MusicMenuItem("Artist edition", "${name.orEmpty().take(24)} · $label   ‹ ›",
+            stays = true, step = { by -> prefer(by) }) { prefer(1) })
     }
 }

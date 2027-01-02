@@ -145,6 +145,9 @@ data class MusicLibrarySettings(
     val stageTypography: Boolean = false,
     val stageCueSheets: Boolean = false,
     val stageUnleashed: Boolean = false,
+    /** Profile-scoped Stage choices. Keep each performance independently decodable. */
+    val stagePerformances: Map<String, String> = emptyMap(),
+    val stageArtistEditions: Map<String, Int> = emptyMap(),
 )
 
 /** The music addon links that are set, in the order they are asked (first, second, third); blanks included. */
@@ -308,6 +311,17 @@ object MusicLibraryRepository {
         runCatching {
             MusicLibraryStorage.saveLibrary(profileId, json.encodeToString(StoredMusicLibrary(_state.value.artists)))
         }.onFailure { log.e(it) { "Could not save the music library" } }
+    }
+
+    /** A saved performance is only acknowledged after the storage write succeeds. */
+    internal fun saveStageChoice(edit: (MusicLibrarySettings) -> MusicLibrarySettings): Boolean {
+        ensureLoaded()
+        val current = _state.value.settings
+        val next = edit(current)
+        return runCatching {
+            MusicLibraryStorage.saveSettings(json.encodeToString(next))
+            _state.update { it.copy(settings = next) }
+        }.onFailure { log.e(it) { "Could not save Stage choice" } }.isSuccess
     }
 
     fun updateSettings(settings: MusicLibrarySettings) {
