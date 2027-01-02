@@ -76,7 +76,7 @@ internal object ByteArtistDownloads {
     }
 
     // Confirm raster magic, check dimensions before decoding, then re-encode to a clean JPEG without embedded metadata.
-    internal fun clean(bytes: ByteArray): ByteArray {
+    internal fun clean(bytes: ByteArray, personal: Boolean = false): ByteArray {
         require(bytes.size in 8..MAX_BYTES)
         val png = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
         val jpeg = bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() && bytes[2] == 0xff.toByte()
@@ -90,7 +90,13 @@ internal object ByteArtistDownloads {
                 val w = reader.getWidth(0); val h = reader.getHeight(0)
                 require(w in 1..10000 && h in 1..10000 && w.toLong() * h <= MAX_PIXELS)
                 // Native source dimensions, before any decoder can enlarge a thumbnail.
-                require(artistArtworkTier(w,h) in setOf(ArtistArtworkTier.Full, ArtistArtworkTier.FullPortrait))
+                val ratio = w.toFloat() / h
+                val full = artistArtworkTier(w,h) in setOf(ArtistArtworkTier.Full, ArtistArtworkTier.FullPortrait)
+                // Explicitly chosen originals may be near-HD; never relax automatic source checks.
+                val personalSize = personal && ((w >= 960 && h >= 540 && ratio in 1.45f..2.4f) ||
+                    (w >= 900 && h >= 1100 && ratio in .65f..0.9f) ||
+                    (w >= 1000 && h >= 1000 && ratio in .9f..1.1f))
+                require(full || personalSize)
                 reader.read(0)
             } finally { reader.dispose() }
         }
@@ -153,6 +159,59 @@ internal object ByteArtistDownloads {
             !Files.isSymbolicLink(root) && !Files.isSymbolicLink(directory) &&
             Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
     }.getOrDefault(false)
+
+    /** The local chooser is the only caller. No file path is accepted from the Byte wire. */
+    suspend fun importPersonal(root: Path, target: String, artist: ByteArtistIdentity, files: List<Path>,
+                               previous: List<ByteLocalPhoto>, active: () -> Boolean,
+                               knownPictures: () -> List<String> = { StageArts.known(artist.name, artist.channel).orEmpty() },
+                               rejectedPictures: () -> Set<String> = { MusicLibraryRepository.state.value.settings.leftOutPictures },
+                               checkPhoto: suspend (String) -> Boolean = { true },
+                               admit: suspend (List<String>, List<String>, Set<String>) -> List<String> = { existing, candidates, rejected ->
+                                   ArtistGalleryFingerprints.acceptedNew(existing, candidates, rejected)
+                               }): ByteArtistImport = withContext(Dispatchers.IO) {
+        if (!active() || !targetId.matches(target) || !artist.valid())
+            return@withContext ByteArtistImport(emptyList(), "unavailable")
+        val old = previous.filter { it.artist.channel == artist.channel }
+        val room = minOf(ByteArtistGallery.MAX_PHOTOS - old.size, ByteArtistGallery.MAX_TOTAL - previous.size)
+        if (room <= 0) return@withContext ByteArtistImport(emptyList(), "gallery_full")
+        val existing = knownPictures() + old.map { it.localUri }
+        val fresh = LinkedHashSet<URI>()
+        val candidates = ArrayList<ByteLocalPhoto>()
+        var partial = false
+        var kept = emptyList<ByteLocalPhoto>()
+        try {
+            for (path in files.distinct().take(ByteArtistGallery.MAX_PHOTOS)) {
+                ensureActive()
+                if (!active()) return@withContext ByteArtistImport(emptyList(), "unavailable")
+                try {
+                    require(Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    require(Files.size(path) in 8L..MAX_BYTES.toLong())
+                    val bytes = Files.newInputStream(path).use { it.readNBytes(MAX_BYTES + 1) }
+                    val (local, created) = cache(root, target, clean(bytes, personal = true))
+                    if (created) fresh += local
+                    val uri = local.toString()
+                    if (uri !in rejectedPictures() && uri !in existing &&
+                        candidates.none { it.localUri == uri } && checkPhoto(uri))
+                        candidates += ByteLocalPhoto(artist, uri, ByteArtistGallery.personalSource, personal = true)
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { partial = true }
+                if (candidates.size >= room) break
+            }
+            if (!active()) return@withContext ByteArtistImport(emptyList(), "unavailable")
+            val accepted = admit((knownPictures() + existing).distinct(), candidates.map { it.localUri }, rejectedPictures()).toSet()
+            if (!active()) return@withContext ByteArtistImport(emptyList(), "unavailable")
+            kept = candidates.filter { it.localUri in accepted }.take(room)
+            ByteArtistImport(kept, when {
+                kept.isNotEmpty() && partial -> "partial_artwork"
+                kept.isNotEmpty() -> "applied"
+                partial -> "unavailable"
+                else -> "no_new_artwork"
+            })
+        } finally {
+            val keep = kept.map { it.localUri }.toSet()
+            for (uri in fresh.filter { it.toString() !in keep }) runCatching { Files.deleteIfExists(Path.of(uri)) }
+        }
+    }
 
     suspend fun importPhotos(root: Path, target: String, request: ByteArtistRequest, photos: List<ByteCuratedPhoto>,
                        previous: List<ByteLocalPhoto>, active: () -> Boolean,

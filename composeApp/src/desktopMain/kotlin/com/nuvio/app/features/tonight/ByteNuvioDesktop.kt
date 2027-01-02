@@ -174,7 +174,7 @@ internal object ByteDesktop {
     private fun visiblePhotos(d: ByteDisk): List<ByteLocalPhoto> =
         if (ByteOption.artistArtwork !in d.options || !ready(d)) emptyList()
         else d.artistPhotos.filter {
-            it.artist.valid() && ByteArtistGallery.licensedPhoto(it.source) &&
+            ByteArtistGallery.validStoredPhoto(it) &&
                 ByteArtistDownloads.owned(DesktopStorage.accountDir.resolve("byte-artist-art"), d.target, it.localUri)
         }
 
@@ -190,6 +190,7 @@ internal object ByteDesktop {
         ByteNuvio.rate = ::rate
         ByteNuvio.requestStudio = ::requestStudio
         ByteNuvio.requestArtist = ::requestArtist
+        ByteNuvio.importPersonalArtwork = ::choosePersonalArtwork
         scope.launch {
             while (isActive) {
                 run()
@@ -248,6 +249,60 @@ internal object ByteDesktop {
             run(manual = true)
         }
         return true
+    }
+
+    // OS file picker stays local and is never invoked by a remote command.
+    private val choosingArtwork = AtomicBoolean()
+    private fun choosePersonalArtwork(target: String, artist: ByteArtistIdentity) {
+        if (!choosingArtwork.compareAndSet(false, true)) return
+        java.awt.EventQueue.invokeLater {
+            try {
+                val current = state.value
+                if (current.target != target || !artist.valid() ||
+                    !current.options.containsAll(setOf(ByteOption.enabled, ByteOption.artistArtwork))) return@invokeLater
+                val parent = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
+                val confirm = javax.swing.JOptionPane.showConfirmDialog(parent,
+                    "Select photos you have permission to use for ${artist.name}. The photos stay on this PC.",
+                    "Add personal artist artwork", javax.swing.JOptionPane.OK_CANCEL_OPTION)
+                if (confirm != javax.swing.JOptionPane.OK_OPTION) return@invokeLater
+                val chooser = javax.swing.JFileChooser().apply {
+                    dialogTitle = "Add photos of ${artist.name}"
+                    isMultiSelectionEnabled = true
+                    fileSelectionMode = javax.swing.JFileChooser.FILES_ONLY
+                    fileFilter = javax.swing.filechooser.FileNameExtensionFilter("JPEG / PNG images", "jpg", "jpeg", "png")
+                    isAcceptAllFileFilterUsed = false
+                }
+                if (chooser.showOpenDialog(parent) != javax.swing.JFileChooser.APPROVE_OPTION) return@invokeLater
+                val paths = chooser.selectedFiles.map { it.toPath() }.take(ByteArtistGallery.MAX_PHOTOS)
+                if (paths.isEmpty()) return@invokeLater
+                if (!locked.compareAndSet(false, true)) {
+                    javax.swing.JOptionPane.showMessageDialog(parent, "Byte is syncing. Please try again shortly.")
+                    return@invokeLater
+                }
+                scope.launch {
+                    val d = disk
+                    try {
+                        if (d == null || !ready(d) || d.target != target ||
+                            !d.options.containsAll(setOf(ByteOption.enabled, ByteOption.artistArtwork))) return@launch
+                        val result = ByteArtistDownloads.importPersonal(DesktopStorage.accountDir.resolve("byte-artist-art"),
+                            target, artist, paths, d.artistPhotos, { ready(d) })
+                        if (!ready(d)) return@launch
+                        val updated = d.copy(artistPhotos = (d.artistPhotos + result.photos)
+                            .distinctBy { it.artist.channel to it.localUri }.take(ByteArtistGallery.MAX_TOTAL))
+                        save(updated)
+                        state.value = state.value.copy(artistPhotos = visiblePhotos(updated))
+                        val message = when {
+                            result.photos.isNotEmpty() -> "Added ${result.photos.size} artist photos"
+                            result.result == "gallery_full" -> "Artist gallery is full"
+                            else -> "No new photos passed the image quality checks"
+                        }
+                        withContext(Dispatchers.Main) { com.nuvio.app.core.ui.NuvioToastController.show(message) }
+                    } catch (_: Exception) {
+                        withContext(Dispatchers.Main) { com.nuvio.app.core.ui.NuvioToastController.show("Could not import artist photos") }
+                    } finally { locked.set(false) }
+                }
+            } finally { choosingArtwork.set(false) }
+        }
     }
 
     private fun requestArtist(target: String, artist: ByteArtistIdentity): Boolean {

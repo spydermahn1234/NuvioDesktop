@@ -1501,10 +1501,15 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             runCatching { artworkUri.openUri(credit.page) }.onFailure { NuvioToastController.show("Could not open the artwork source") }
                         })
                     }
-                    bytePhotos.firstOrNull { it.localUri == art }?.source?.let { credit ->
-                        add(MusicMenuItem("Byte artwork credit", "${credit.author.take(55)} / ${credit.license}", stays = true) {
-                            runCatching { artworkUri.openUri(credit.page) }.onFailure { NuvioToastController.show("Could not open the artwork source") }
-                        })
+                    bytePhotos.firstOrNull { it.localUri == art }?.let { photo ->
+                        val credit = photo.source
+                        if (photo.personal) {
+                            add(MusicMenuItem("Personal artwork", "Local photo · stays on this PC", stays = true) {})
+                        } else {
+                            add(MusicMenuItem("Byte artwork credit", "${credit.author.take(55)} / ${credit.license}", stays = true) {
+                                runCatching { artworkUri.openUri(credit.page) }.onFailure { NuvioToastController.show("Could not open the artwork source") }
+                            })
+                        }
                     }
                     val left = (arts - art).size
                     if (left > 0) add(MusicMenuItem("Next picture", "${arts.indexOf(art) + 1} of ${arts.size}", stays = true) { FanartStageMemory.further++ })
@@ -1544,6 +1549,9 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         byteGallery.identity == byteProfileState.activeProfile?.id &&
                         byteGallery.options.containsAll(setOf(com.nuvio.app.features.tonight.ByteOption.enabled,
                             com.nuvio.app.features.tonight.ByteOption.artistArtwork))) {
+                        add(MusicMenuItem("Add personal artwork", "Choose JPEG or PNG photos", stays = true) {
+                            com.nuvio.app.features.tonight.ByteNuvio.importPersonalArtwork(byteGallery.target, exact)
+                        })
                         add(MusicMenuItem("Request Byte artwork",
                             com.nuvio.app.features.tonight.ByteArtistGallery.status(byteGallery, exact), stays = true) {
                             val queued = com.nuvio.app.features.tonight.ByteNuvio.requestArtist(byteGallery.target, exact)

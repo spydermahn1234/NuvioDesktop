@@ -90,6 +90,7 @@ internal object ByteNuvio {
     var rate: (String, BytePage, ByteVote?) -> Boolean = { _, _, _ -> false }
     var requestStudio: (String, StudioSong) -> Boolean = { _, _ -> false }
     var requestArtist: (String, ByteArtistIdentity) -> Boolean = { _, _ -> false }
+    var importPersonalArtwork: (String, ByteArtistIdentity) -> Unit = { _, _ -> }
 }
 
 internal fun JsonObject.str(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()

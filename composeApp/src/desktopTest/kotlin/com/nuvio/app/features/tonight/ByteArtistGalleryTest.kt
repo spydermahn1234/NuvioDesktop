@@ -88,6 +88,50 @@ class ByteArtistGalleryTest {
         assertFalse(ByteArtistDownloads.publicAddress(InetAddress.getByName("100.64.0.1")))
         assertFalse(ByteArtistDownloads.publicAddress(InetAddress.getByName("::1")))
     }
+    @Test fun rockSoundCdnIsBoundToPublisherAndRequiresRealLicenceMetadata() {
+        val rock = photo.copy(image="https://spaces.rocksound.tv/uploads/2026/01/ren.jpg",
+            page="https://rocksound.tv/news/ren", author="Photographer")
+        assertTrue(ByteArtistGallery.licensedPhoto(rock))
+        assertFalse(ByteArtistGallery.licensedPhoto(rock.copy(license="All rights reserved")))
+        assertFalse(ByteArtistGallery.licensedPhoto(rock.copy(page="https://www.nme.com/ren")))
+        assertFalse(ByteArtistGallery.licensedPhoto(rock.copy(image="https://spaces.rocksound.tv/private/ren.jpg")))
+        assertFalse(ByteArtistGallery.licensedPhoto(rock.copy(image="https://spaces.rocksound.tv/uploads/ren.jpg?token=secret")))
+        assertFalse(ByteArtistGallery.licensedPhoto(ByteArtistGallery.personalSource))
+        assertNull(ByteArtistGallery.reply(response(photos=listOf(ByteArtistGallery.personalSource)),listOf(req.copy(posted=true)),now))
+    }
+
+    @Test fun personalFileImportIsLocalBoundedAndRetainsProvenance() = runBlocking {
+        val directory = java.nio.file.Files.createTempDirectory("personal-art-test")
+        val root = directory.resolve("cache")
+        val source = directory.resolve("permitted.png")
+        val small = directory.resolve("small.png")
+        ImageIO.write(BufferedImage(1200,675,BufferedImage.TYPE_INT_RGB),"png",source.toFile())
+        assertFails { ByteArtistDownloads.clean(java.nio.file.Files.readAllBytes(source)) }
+        assertEquals(1200,ImageIO.read(ByteArtistDownloads.clean(java.nio.file.Files.readAllBytes(source),personal=true).inputStream()).width)
+        ImageIO.write(BufferedImage(120,80,BufferedImage.TYPE_INT_RGB),"png",small.toFile())
+        val pair = "00000000-0000-0000-0000-000000000001"
+        suspend fun import(old: List<ByteLocalPhoto> = emptyList(), enabled: Boolean = true) =
+            ByteArtistDownloads.importPersonal(root,pair,artist,listOf(small,source),old,{enabled},
+                knownPictures={emptyList()},rejectedPictures={emptySet()},checkPhoto={true},
+                admit={existing,candidates,rejected -> candidates.filterNot { it in existing || it in rejected }})
+        try {
+            val result=import()
+            assertEquals("partial_artwork",result.result)
+            val saved=result.photos.single()
+            assertTrue(saved.personal)
+            assertEquals(ByteArtistGallery.personalSource,saved.source)
+            assertTrue(ByteArtistGallery.validStoredPhoto(saved))
+            assertFalse(ByteArtistGallery.validStoredPhoto(saved.copy(personal=false)))
+            assertTrue(ByteArtistDownloads.owned(root,pair,saved.localUri))
+            assertFalse(saved.localUri.contains("permitted.png"))
+            assertTrue(import(old=result.photos).photos.isEmpty())
+            assertEquals("unavailable",import(enabled=false).result)
+            assertTrue(java.nio.file.Files.exists(source))
+            assertEquals(saved,Json.decodeFromString(ByteLocalPhoto.serializer(),Json.encodeToString(ByteLocalPhoto.serializer(),saved)))
+        } finally {
+            java.nio.file.Files.walk(directory).use { paths -> paths.sorted(java.util.Comparator.reverseOrder()).forEach { java.nio.file.Files.deleteIfExists(it) } }
+        }
+    }
     @Test fun localRasterOnlyAndMetadataReencoded() {
         val pixels = BufferedImage(1600,900,BufferedImage.TYPE_INT_RGB)
         val png = ByteArrayOutputStream().also { assertTrue(ImageIO.write(pixels,"png",it)) }.toByteArray()

@@ -147,3 +147,20 @@ Embers). Optional fields inherit from the wider layer. Camera accepts 0.4–1,
 tracking -0.01–0.015, pulse 0.35–1 and quiet true or false. Use lower-case field
 names, JSON numbers and booleans. No URLs, code, lyrics or extra fields.
 An applied receipt for the same target and reply ID confirms caching.
+
+
+### Personal artwork and Rock Sound
+
+The gallery also recognises the publisher's `spaces.rocksound.tv/uploads/` JPEG/PNG
+CDN when paired with a `rocksound.tv/news/` article and verified reuse permission.
+An article or image search result alone does not grant a licence; don't assert one.
+The same exact-host, HTTPS, image-quality, deduplication, and strict raster rules apply.
+
+With Artist artwork requests enabled, hold OK in Stage and select **Add personal artwork**.
+Choose JPEG/PNG files you have permission to use. This is a local Windows file chooser,
+not a remote action: no file names or original file paths are sent to Byte or GitHub.
+Explicitly chosen near-HD photos are allowed without upscaling; visual, face and
+duplicate checks still apply. The files are re-encoded into the paired gallery with local
+provenance, and use the same gallery limits and picture rejection rules. The original
+files are never modified. Personal artwork is identified in the Stage menu rather
+than inventing a publisher, source URL, or reuse licence.

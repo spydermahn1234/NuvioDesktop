@@ -31,7 +31,8 @@ internal data class ByteCuratedPhoto(
 /** The only string the Stage loads is a local file URI produced by the Windows importer, not remote input. */
 @Serializable
 internal data class ByteLocalPhoto(
-    val artist: ByteArtistIdentity, val localUri: String, val source: ByteCuratedPhoto
+    val artist: ByteArtistIdentity, val localUri: String, val source: ByteCuratedPhoto,
+    val personal: Boolean = false
 )
 
 internal data class ByteArtistImport(val photos: List<ByteLocalPhoto>, val result: String)
@@ -47,10 +48,10 @@ internal object ByteArtistGallery {
     // Exact, known public image CDNs. Never let a comment turn Nuvio into an arbitrary URL fetcher.
     private val imageHosts = setOf("upload.wikimedia.org", "live.staticflickr.com",
         "cdn.prod.website-files.com", "static1.squarespace.com", "images.squarespace-cdn.com",
-        "www.nme.com", "amplifythenoise.com", "www.efestivals.co.uk")
+        "www.nme.com", "amplifythenoise.com", "www.efestivals.co.uk", "spaces.rocksound.tv")
     private val sourceHosts = setOf("commons.wikimedia.org", "www.flickr.com", "flickr.com",
         "www.boomtownfair.co.uk", "www.song-bar.com", "www.nme.com", "amplifythenoise.com",
-        "www.efestivals.co.uk")
+        "www.efestivals.co.uk", "rocksound.tv")
     private val imageExt = Regex("(?i)\\.(jpe?g|png)$")
     private val licensed = Regex("(?i)^(CC BY(?:-SA)? [1-4]\\.[0-9]|CC0 1\\.0|Public domain)$")
     private val ccLicensePath = Regex("/(?:licenses/(?:by|by-sa)/[1-4]\\.[0-9]/?|publicdomain/(?:zero|mark)/1\\.0/?)")
@@ -65,7 +66,8 @@ internal object ByteArtistGallery {
 
     fun imageUri(value: String): URI? = uri(value)?.takeIf {
         (it.host in imageHosts || it.host.matches(Regex("farm[0-9]{1,3}\\.staticflickr\\.com"))) &&
-            it.rawQuery == null && imageExt.containsMatchIn(it.rawPath)
+            it.rawQuery == null && imageExt.containsMatchIn(it.rawPath) &&
+            (it.host != "spaces.rocksound.tv" || it.rawPath.startsWith("/uploads/"))
     }
 
     fun pageUri(value: String): URI? = uri(value)?.takeIf {
@@ -82,6 +84,7 @@ internal object ByteArtistGallery {
             "live.staticflickr.com" -> page.host in setOf("www.flickr.com","flickr.com") && page.path.startsWith("/photos/")
             "cdn.prod.website-files.com" -> page.host == "www.boomtownfair.co.uk"
             "static1.squarespace.com", "images.squarespace-cdn.com" -> page.host == "www.song-bar.com"
+            "spaces.rocksound.tv" -> page.host == "rocksound.tv" && page.path.startsWith("/news/")
             "www.nme.com", "amplifythenoise.com", "www.efestivals.co.uk" -> page.host == image.host
             else -> image.host.matches(Regex("farm[0-9]{1,3}\\.staticflickr\\.com")) &&
                 page.host in setOf("www.flickr.com","flickr.com") && page.path.startsWith("/photos/")
@@ -103,6 +106,11 @@ internal object ByteArtistGallery {
                 }
             }
     }
+
+    // Only the local file picker creates this provenance; a bridge reply cannot declare a local asset.
+    val personalSource = ByteCuratedPhoto("", "", "Local artwork", "User-selected file", "")
+    fun validStoredPhoto(photo: ByteLocalPhoto) =
+        photo.artist.valid() && if (photo.personal) photo.source == personalSource else licensedPhoto(photo.source)
 
     fun enqueue(old: List<ByteArtistRequest>, artist: ByteArtistIdentity, id: String, now: Instant): List<ByteArtistRequest>? {
         if (!artist.valid() || !requestId.matches(id) || old.any { it.id == id }) return null
