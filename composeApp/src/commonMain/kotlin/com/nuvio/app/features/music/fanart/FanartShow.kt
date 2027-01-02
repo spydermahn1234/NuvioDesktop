@@ -236,6 +236,7 @@ internal fun FanartShow(
     onWorldHold: (StageWorldDelivery.ArtHold?) -> Unit = {},
     academy: StageCoachRules.History? = null,
     academyActive: Boolean = true,
+    cueActs: Map<Int, FanartDirector.Act> = emptyMap(),
     smartTypography: Boolean = false,
     interludeRenderer: EnvironmentRenderer? = null,
     listening: StageListening? = null,
@@ -291,7 +292,7 @@ internal fun FanartShow(
             }
         }
     }
-    val plans = remember(scenes, reduced) { arrayOfNulls<StageReview.Report>(1) }
+    val plans = remember(scenes, reduced, cueActs) { arrayOfNulls<StageReview.Report>(1) }
     var worldBook by remember(scenes,reduced) { mutableStateOf(StageWorldDelivery.Book()) }
     // One low-rate clock for scheduling/expiry, independent of the lyric animation clock.
     val worldTick by remember(scenes,position) { derivedStateOf { position.value/500L } }
@@ -313,7 +314,7 @@ internal fun FanartShow(
         val fresh = StageCoachRules.evidence(worldBook, scenes).filter { academySeen.add(it) }
         if (!reduced && academyActive && fresh.isNotEmpty()) onWorldEvidence(fresh)
     }
-    val baseReview = remember(scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story, grid, frames, high, art, shots, looks) {
+    val baseReview = remember(cueActs, scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story, grid, frames, high, art, shots, looks) {
         val clock = Snapshot.withoutReadObservation { position.value }
         val from = PlanRules.from(scenes, shape, clock)
         // Worlds use a playback delivery ledger below, separate from the ordinary score:
@@ -321,7 +322,7 @@ internal fun FanartShow(
         val ordinary = extras.forWorlds(scenes.size, emptyMap())
         val loved = memory.loved(scenes)
         val proposed=if(reduced) FanartDirector.Show(List(scenes.size){FanartDirector.Act.Poster},emptyList(),null)
-        else FanartDirector.plan(scenes,shape,directions.acts,bandFrom,fights,loved,
+        else FanartDirector.plan(scenes,shape,directions.acts + cueActs,bandFrom,fights,loved,
             ordinary,cinema=story) { a,b->map?.count(Onset.KICK,a,b) ?: 0 }
         StageReview.rehearse(scenes,proposed,grid,reduced,shots,art,looks,frames,high,plans[0],from,
             cinema=story, taste=taste, alternates={

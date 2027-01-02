@@ -245,6 +245,7 @@ internal fun FanartStage(
     performance: StagePersonality.Run? = null,
     cursorEnabled: Boolean = true,
     profile: StageTreatmentProfile? = null,
+    studioCues: List<com.nuvio.app.features.tonight.StudioCue> = emptyList(),
 ) {
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
     val artistRef = state.track?.artists?.firstOrNull() ?: state.album?.artists?.firstOrNull()
@@ -541,7 +542,7 @@ internal fun FanartStage(
         }
     }
     val pastStory = remember(state.loadId, showScenes, reduced, production?.profile) { arrayOfNulls<StageStory.Plan>(1) }
-    val narrative = remember(showScenes, story, production, whole, parts?.complete, plannedPops, settings.popUps, reduced, state.loadId) {
+    val baseNarrative = remember(showScenes, story, production, whole, parts?.complete, plannedPops, settings.popUps, reduced, state.loadId) {
         if (showScenes == null || reduced) null else {
             val clock = Snapshot.withoutReadObservation { position.value }
             val blocked = if (settings.popUps) plannedPops.map { it.fromMs until it.toMs } else emptyList()
@@ -549,7 +550,17 @@ internal fun FanartStage(
                 PlanRules.from(showScenes, shape, clock), clock, production)
         }
     }
-    SideEffect { pastStory[0] = narrative }
+    SideEffect { pastStory[0] = baseNarrative }
+    val sheet = remember(state.loadId, settings.stageCueSheets, studioCues, showScenes, showing, reduced,
+        realVideo, story, plannedPops, settings.popUps, state.durationMs) {
+        if (!settings.stageCueSheets || !showing || reduced || realVideo || showScenes == null) null
+        else StageCueSheet.plan(studioCues.ifEmpty { StageCueSheet.local(story) }
+            .filter { !story.still || it.action == "Hush" || it.action == "Lift" }, showScenes, state.durationMs,
+            if (settings.popUps) plannedPops.map { it.fromMs until it.toMs } else emptyList())
+    }
+    val narrative = remember(baseNarrative, sheet) {
+        baseNarrative?.let { sheet?.direct(it) ?: it }
+    }
     val direction = remember(story, plannedPops, settings.popUps, reduced, showing, narrative) {
         StageDirection.plan(story, if (settings.popUps && showing) plannedPops else emptyList(), reduced || !showing, narrative)
     }
@@ -558,7 +569,7 @@ internal fun FanartStage(
         produceState(emptyMap<String, PictureFacts>(), arts, looked) { value = withContext(Dispatchers.Default) { StagePictures.known(arts) } }
     }
     val directions = showLines?.let { l -> rememberDirections(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), remember(l) { l.map { it.text }.filter { it.isNotBlank() } }).value }
-    val planned = remember(state.track?.videoId) { arrayOfNulls<ShotList>(1) }
+    val planned = remember(state.loadId, state.track?.videoId, sheet?.acts) { arrayOfNulls<ShotList>(1) }
     val grid = remember(whole, reduced) {
         if (reduced) emptyList() else whole?.beat?.beatsMs?.map { it.toLong() }.orEmpty()
     }
@@ -568,20 +579,24 @@ internal fun FanartStage(
         val matched = MatchRules.frames(looks)
         looks.mapValues { (url, facts) -> StageQuality.frame(facts, matched[url] ?: PictureFrame.NONE, qualityHeight) }
     }
-    val shots = remember(position, showScenes, shape, gallery, production, looks, directions, now == null, reduced, grid, frames, qualityHeight, story, narrative) {
+    val baseShots = remember(sheet?.acts, position, showScenes, shape, gallery, production, looks, directions, now == null, reduced, grid, frames, qualityHeight, story, narrative) {
         val s = showScenes
         if (s == null || now == null) null else {
             val at = Snapshot.withoutReadObservation { position.value }
             // The picture that is there when the first plan is made stays until the next change.
             val before = planned[0] ?: ShotList(listOf(Shot(0L, now, "opening")))
             val lines = s.indices.filter { s[it].kind == FanartShowRules.Kind.Line }
-            val says = directions?.acts.orEmpty().mapNotNull { (n, act) -> lines.getOrNull(n)?.let { it to act } }.toMap()
+            val says = directions?.acts.orEmpty().mapNotNull { (n, act) -> lines.getOrNull(n)?.let { it to act } }.toMap() +
+                sheet?.acts.orEmpty().mapNotNull { (n, act) -> lines.getOrNull(n)?.let { it to act } }.toMap()
             val plannedShots = ShotRules.plan(s, shape, gallery, before.shots.first().url.takeIf { it in arts } ?: now, looks, says, cinematic = !reduced, production = production)
             val aligned = StageChoreography.photos(plannedShots, grid)
             val reviewed = if (reduced) aligned else StageReview.photos(aligned, gallery, looks, frames, qualityHeight)
             val edited = if (reduced) reviewed else StageCameraPlan.edit(reviewed, gallery, looks, frames, qualityHeight, story, narrative, s)
             ShotRules.join(before, edited, at, arts)?.also { planned[0] = it }
         }
+    }
+    val shots = remember(baseShots, sheet, gallery, direction.peak) {
+        baseShots?.let { sheet?.edit(it, gallery, direction.peak) ?: it }
     }
     LaunchedEffect(shots) { if (shots != null && looks.isNotEmpty()) stageLog.i { "${state.track?.title}: pictures ${shots.describe(arts, looks)}" } }
     val directing = shots != null && showing && !opening
@@ -769,6 +784,7 @@ internal fun FanartStage(
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
                     if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, directedProduction = production,
                         listening = listening.takeIf { stageOn && !opening },
+                        cueActs = sheet?.acts.orEmpty(),
                         smartTypography = settings.stageTypography && stageOn && !opening,
                         interludeRenderer = renderer.takeIf { settings.stageInterludes && stageOn && showing && !opening && !story.still },
                         livingArt = if (stageOn && showing && !opening && !realVideo)
@@ -1302,13 +1318,16 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     val studioProfile = remember(studioSong, byteGallery.studio) {
         studioSong?.let { byteGallery.studio.resolve(it) }
     }
+    val studioCues = remember(studioSong, byteGallery.studio, settings.stageDirectorProfiles) {
+        if (settings.stageDirectorProfiles && studioSong != null) byteGallery.studio.cuesFor(studioSong) else emptyList()
+    }
     val profile = remember(ref?.name, state.albumTitle, track?.albumTitle, track?.title, settings.stageDirectorProfiles, studioProfile) {
         if (!settings.stageDirectorProfiles) null else studioProfile ?: StageTreatmentProfile.resolve(
             ref?.name, track?.albumTitle?.takeIf { it.isNotBlank() } ?: state.albumTitle,
             stageSongTitle(track?.title.orEmpty()))
     }
     FanartStage(
-        state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, parts = live?.parts, memory = memory, film = film, reduced = reducedMotion, profile = profile,
+        state = state, player = player, lyrics = lyrics, arts = arts, note = note, settings = settings, map = map, parts = live?.parts, memory = memory, film = film, reduced = reducedMotion, profile = profile, studioCues = studioCues,
         facts = facts, onLink = ::playLink, performance = performance, cursorEnabled = cursorEnabled,
         items = { toQueue, toStory ->
             buildList {
@@ -1384,6 +1403,12 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             }
                         })
                     }
+                    add(MusicMenuItem("Track cue sheets", when {
+                        !settings.stageCueSheets -> "Off"
+                        reducedMotion -> "Paused for reduced motion"
+                        studioCues.isNotEmpty() -> "Byte · " + studioCues.size + " cues"
+                        else -> "Local · song sections"
+                    }, stays = true) { change { it.copy(stageCueSheets = !it.stageCueSheets) } })
                     add(MusicMenuItem("Intelligent typography", if (settings.stageTypography) "On" else "Off", stays = true) {
                         change { it.copy(stageTypography = !it.stageTypography) }
                     })

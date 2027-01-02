@@ -22,6 +22,8 @@ internal data class StudioRequest(
     fun live(now: Instant) = runCatching { Instant.parse(expires) > now }.getOrDefault(false)
     fun wire(target: String, now: Instant) = buildJsonObject {
         put("target", target); put("id", id); put("at", now.toString()); put("expires", expires)
+        put("cueFormat", "Optional top-level cues array, up to 24 ordered {atMs,action} objects. Milliseconds from track start. " +
+            "Hush or Lift styles one lyric, Rise/Fall/Echo/Freeze requests one effect, Photo changes artwork, Reveal sets the single finale.")
         put("song", Json.encodeToJsonElement(StudioSong.serializer(), song))
     }
 }
@@ -47,8 +49,31 @@ internal data class StudioLook(
 }
 
 @Serializable
+internal data class StudioCue(val atMs: Long, val action: String) {
+    companion object {
+        private val actions = setOf("Hush", "Lift", "Rise", "Fall", "Echo", "Freeze", "Photo", "Reveal")
+
+        fun parse(array: JsonArray): List<StudioCue> {
+            require(array.size <= 24)
+            val cues = array.map { value ->
+                val item = value.jsonObject
+                require(item.keys == setOf("atMs", "action"))
+                val time = item.getValue("atMs").jsonPrimitive
+                val action = item.getValue("action").jsonPrimitive
+                require(!time.isString && time.long in 0L..86_400_000L && action.isString && action.content in actions)
+                StudioCue(time.long, action.content)
+            }
+            require(cues.zipWithNext().all { (a, b) -> a.atMs <= b.atMs })
+            require(cues.count { it.action == "Reveal" } <= 1)
+            require(cues.distinct().size == cues.size)
+            return cues
+        }
+    }
+}
+
+@Serializable
 internal data class StudioEntry(val channel: String, val scope: String, val key: String, val look: StudioLook,
-    val artistName: String = "")
+    val artistName: String = "", val cues: List<StudioCue> = emptyList())
 
 @Serializable
 internal data class ByteStudio(
@@ -67,6 +92,13 @@ internal data class ByteStudio(
         return copy(requests = live + StudioRequest(id, song, now.plusSeconds(172800).toString()))
     }
 
+    fun cuesFor(song: StudioSong): List<StudioCue> {
+        if (!song.valid()) return emptyList()
+        return entries.firstOrNull {
+            it.scope == "track" && it.channel == song.artist.channel && it.key == song.video
+        }?.cues.orEmpty()
+    }
+
     fun resolve(song: StudioSong): StageTreatmentProfile? {
         if (!song.valid()) return null
         fun find(scope: String, key: String) = entries.firstOrNull {
@@ -79,7 +111,7 @@ internal data class ByteStudio(
     }
 
     fun accept(cmd: JsonObject, now: Instant): ByteStudio? = runCatching {
-        require(cmd.keys.all { it in setOf("target","id","type","expires","request","song","artist","album","track") })
+        require(cmd.keys.all { it in setOf("target","id","type","expires","request","song","artist","album","track","cues") })
         require(cmd.str("type") == ACTION)
         val request = requests.single { it.id == cmd.str("request") && it.posted && it.live(now) }
         val song = request.song
@@ -105,7 +137,8 @@ internal data class ByteStudio(
                 require(song.record.isNotEmpty())
                 add(StudioEntry(channel, "album", song.record, look("album")))
             }
-            add(StudioEntry(channel, "track", song.video, look("track"), song.artist.name))
+            add(StudioEntry(channel, "track", song.video, look("track"), song.artist.name,
+                cmd["cues"]?.let { StudioCue.parse(it.jsonArray) } ?: cuesFor(song)))
         }
         val merged = (updates + entries).distinctBy { Triple(it.channel, it.scope, it.key) }.take(512)
         val retained = merged.filter { it.scope == "artist" }.map { it.channel }.toSet()

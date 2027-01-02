@@ -34,6 +34,24 @@ class ByteStudioTest {
         assertTrue(posted.entries.isEmpty())
     }
 
+    @Test fun sheetsAreBoundToOneRecordingAndValidatedBeforeCaching() {
+        fun accept(raw: String) = posted.accept(JsonObject(reply() + ("cues" to Json.parseToJsonElement(raw))), now)
+        val accepted = assertNotNull(accept("""[{"atMs":4000,"action":"Lift"},{"atMs":16000,"action":"Reveal"}]"""))
+        val cached = Json.decodeFromString(ByteStudio.serializer(), Json.encodeToString(ByteStudio.serializer(), accepted))
+        assertEquals(listOf(StudioCue(4000, "Lift"), StudioCue(16000, "Reveal")), cached.cuesFor(song))
+        assertTrue(cached.cuesFor(song.copy(video = "bcdefghijkl")).isEmpty())
+        assertTrue(cached.cuesFor(song.copy(artist = song.artist.copy(channel = "UCabcdefghijklmnopqrstuw"))).isEmpty())
+        for (bad in listOf(
+            """[{"atMs":-5,"action":"Lift"}]""",
+            """[{"atMs":"10","action":"Lift"}]""",
+            """[{"atMs":20,"action":"Other"}]""",
+            """[{"atMs":20,"action":"Photo","url":"remote"}]""",
+            """[{"atMs":30,"action":"Rise"},{"atMs":20,"action":"Fall"}]""",
+            """[{"atMs":30,"action":"Reveal"},{"atMs":40,"action":"Reveal"}]""",
+            (1..25).joinToString(",", "[", "]") { """{"atMs":$it,"action":"Lift"}""" }
+        )) assertNull(accept(bad))
+    }
+
     @Test fun cachedHierarchySurvivesRestart() {
         val accepted = assertNotNull(posted.accept(reply(), now))
         val cached = Json.decodeFromString(ByteStudio.serializer(), Json.encodeToString(ByteStudio.serializer(), accepted))
