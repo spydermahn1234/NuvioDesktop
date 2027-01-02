@@ -1226,14 +1226,40 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
         byteGallery.identity == byteProfileState.activeProfile?.id &&
         com.nuvio.app.features.tonight.ByteOption.enabled in byteGallery.options &&
         com.nuvio.app.features.tonight.ByteOption.studio in byteGallery.options
-    val studioSong = remember(studioEnabled, byteArtist, track, state.albumTitle, album?.browseId) {
-        if (!studioEnabled || byteArtist == null || track == null) null else {
-            val albumName = track.albumTitle?.takeIf { it.isNotBlank() } ?: state.albumTitle.orEmpty()
-            val recordId = (track.albumBrowseId ?: album?.browseId)?.takeIf {
-                albumName.isNotBlank() && it.startsWith("MPRE")
-            }.orEmpty()
-            com.nuvio.app.features.tonight.StudioSong(byteArtist, track.videoId, track.title, albumName, recordId)
-                .takeIf { it.valid() }
+    val studioLoad = state.loadId
+    var checkingSong by remember(studioLoad, track?.videoId, byteGallery.target, studioEnabled, settings.stageDirectorProfiles) {
+        mutableStateOf(false)
+    }
+    var studioHits by remember(state.loadId, track?.videoId, byteGallery.target, studioEnabled) {
+        mutableStateOf<List<MusicTrack>?>(null)
+    }
+    val studioIdentity = remember(studioEnabled, track, album, artist, byteGallery.studio, studioHits) {
+        if (!studioEnabled || track == null) null else
+            com.nuvio.app.features.tonight.StudioIdentity.resolve(track, album, artist, byteGallery.studio, studioHits)
+    }
+    val studioSong = studioIdentity?.song
+    fun queueDirection(candidate: com.nuvio.app.features.tonight.StudioSong) {
+        if (player.state.value.loadId != studioLoad || player.state.value.track?.videoId != candidate.video) return
+        val queued = com.nuvio.app.features.tonight.ByteNuvio.requestStudio(byteGallery.target, candidate)
+        NuvioToastController.show(if (queued) "Direction queued for Byte" else "Queue full or Byte busy")
+    }
+    LaunchedEffect(checkingSong, state.loadId, track, album, artist, byteGallery.target, studioEnabled) {
+        if (!checkingSong || !studioEnabled || track == null) return@LaunchedEffect
+        try {
+            val query = studioIdentity?.query
+            val found = if (query == null) emptyList() else withContext(Dispatchers.IO) {
+                catalog.searchSongs(query).filter { it.videoId == track.videoId }
+            }
+            if (player.state.value.loadId != studioLoad) return@LaunchedEffect
+            studioHits = found
+            val match = com.nuvio.app.features.tonight.StudioIdentity.resolve(track, album, artist, byteGallery.studio, found)
+            if (match.song != null) queueDirection(match.song) else NuvioToastController.show(match.hint)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            NuvioToastController.show("Song lookup unavailable · try again")
+        } finally {
+            checkingSong = false
         }
     }
     val studioProfile = remember(studioSong, byteGallery.studio) {
@@ -1306,16 +1332,19 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             it.song.video == song.videoId && it.live(java.time.Instant.now())
                         }
                         val hint = when {
-                            studioSong == null -> "Verified artist and song IDs required"
                             pending != null -> if (pending.posted) "Awaiting Byte" else "Queued for sync"
+                            checkingSong -> "Checking song ID…"
+                            studioSong == null -> studioIdentity?.hint ?: "Song details unavailable"
                             studioProfile != null -> "Using " + studioProfile.label + " · OK to request a new direction"
                             else -> "Send this song, artist and album to Byte"
                         }
                         add(MusicMenuItem("Request Byte direction", hint, stays = true) {
-                            if (studioSong != null && pending == null) {
-                                val queued = com.nuvio.app.features.tonight.ByteNuvio.requestStudio(byteGallery.target, studioSong)
-                                NuvioToastController.show(if (queued) "Direction queued for Byte" else "Queue full or Byte busy")
-                            } else NuvioToastController.show(hint)
+                            when {
+                                pending != null || checkingSong -> NuvioToastController.show(hint)
+                                studioSong != null -> queueDirection(studioSong)
+                                studioIdentity?.query != null -> checkingSong = true
+                                else -> NuvioToastController.show(hint)
+                            }
                         })
                     }
                     add(MusicMenuItem("Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {

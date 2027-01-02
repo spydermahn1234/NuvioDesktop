@@ -47,7 +47,8 @@ internal data class StudioLook(
 }
 
 @Serializable
-internal data class StudioEntry(val channel: String, val scope: String, val key: String, val look: StudioLook)
+internal data class StudioEntry(val channel: String, val scope: String, val key: String, val look: StudioLook,
+    val artistName: String = "")
 
 @Serializable
 internal data class ByteStudio(
@@ -104,7 +105,7 @@ internal data class ByteStudio(
                 require(song.record.isNotEmpty())
                 add(StudioEntry(channel, "album", song.record, look("album")))
             }
-            add(StudioEntry(channel, "track", song.video, look("track")))
+            add(StudioEntry(channel, "track", song.video, look("track"), song.artist.name))
         }
         val merged = (updates + entries).distinctBy { Triple(it.channel, it.scope, it.key) }.take(512)
         val retained = merged.filter { it.scope == "artist" }.map { it.channel }.toSet()
