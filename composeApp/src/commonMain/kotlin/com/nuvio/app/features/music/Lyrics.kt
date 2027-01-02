@@ -681,6 +681,16 @@ object ArtistFanartRepository {
             val own = part("youtube") { listOfNotNull(page()?.thumbnailUrl?.let(::widePicture)) }.await()
             return@coroutineScope own to (own != null)
         }
+        suspend fun verifiedProfile(): com.nuvio.app.features.music.fanart.ArtistIdentity? {
+            if (mbid == null) {
+                if (!MusicHeroInfo.hasAnswer(artist)) throw com.nuvio.app.features.music.fanart.ArtistPhotoUnavailable()
+                return null
+            }
+            val identity = who?.takeIf { it.mbid == mbid } ?: throw com.nuvio.app.features.music.fanart.ArtistPhotoUnavailable()
+            val channel = browseId ?: page()?.browseId
+            if (channel == null) throw com.nuvio.app.features.music.fanart.ArtistPhotoUnavailable()
+            return identity.takeIf { rules.verified(mbid, exact?.musicBrainzId, channel, it.youtubeIds, exact?.channelMismatch == true) }
+        }
         val found = listOf(
             part("apple", SLOW_MS) {
                 // A failed MusicBrainz lookup must not poison the Apple fallback for the session.
@@ -692,20 +702,25 @@ object ArtistFanartRepository {
             },
             part("fanart") { if (exact?.channelMismatch == true) emptyList() else mbid?.let { MusicHeroInfo.fanartOfId(it) } ?: MusicHeroInfo.fanartOf(artist) },
             part("tmdb") { com.nuvio.app.features.music.fanart.MusicScreenArt.fromFilms(names) },
-            part("wallhaven") { com.nuvio.app.features.music.fanart.MusicScreenArt.photos(names) },
-            part("open-art", 90_000L) {
-                if (mbid == null || exact?.channelMismatch == true) emptyList()
-                else {
-                    // Missing identity is transient. A name-only match is not enough for the new sources.
-                    val identity = requireNotNull(who)
-                    val channel = browseId ?: page()?.browseId
-                    if (!rules.verified(mbid, exact?.musicBrainzId, channel, identity.youtubeIds, exact?.channelMismatch == true)) emptyList()
-                    else com.nuvio.app.features.music.fanart.ArtistOpenArt.load(mbid, identity.wikidataId, names)
-                }
-            },
+            part("verified-bandcamp", SLOW_MS) { verifiedProfile()?.let { com.nuvio.app.features.music.fanart.ArtistVerifiedProfiles.bandcamp(it) }.orEmpty() },
+            part("verified-deezer", SLOW_MS) { verifiedProfile()?.let { com.nuvio.app.features.music.fanart.ArtistVerifiedProfiles.deezer(it) }.orEmpty() },
         )
         val own = part("youtube") { listOfNotNull(page()?.thumbnailUrl?.let(::widePicture)) }.await()
-        val all = found.map { it.await() }
+        val primary = found.map { it.await() }
+        val primaryPictures = com.nuvio.app.features.music.fanart.MusicScreenRules.mixed(primary.map { it.orEmpty() }) + own.orEmpty()
+        // A dozen failed downloads, near-duplicates or empty frames are not a dozen usable photos.
+        val knownWide = lookup(artist, browseId)?.wide.orEmpty()
+        val rejected = saved?.settings?.leftOutPictures.orEmpty()
+        val sparse = com.nuvio.app.features.music.fanart.ArtistGalleryFingerprints.needsFallback(
+            (knownWide + primaryPictures).distinct(), rejected,
+        )
+        val fallback = if (sparse) listOf(
+            part("wallhaven") { com.nuvio.app.features.music.fanart.MusicScreenArt.photos(names) },
+            part("open-art", 90_000L) {
+                verifiedProfile()?.let { identity -> com.nuvio.app.features.music.fanart.ArtistOpenArt.load(requireNotNull(mbid), identity.wikidataId, names) }.orEmpty()
+            },
+        ).map { it.await() } else emptyList()
+        val all = primary + fallback
         (com.nuvio.app.features.music.fanart.MusicScreenRules.mixed(all.map { it.orEmpty() }) + own.orEmpty()).distinct() to (all.all { it != null } && own != null && (mbid == null || who != null))
     }
 

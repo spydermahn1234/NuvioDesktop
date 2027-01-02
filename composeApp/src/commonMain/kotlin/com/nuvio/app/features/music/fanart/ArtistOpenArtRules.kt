@@ -217,12 +217,7 @@ internal object ArtistOpenArtRules {
         edges.sort()
         val detail = edges.takeLast(edges.size / 4).average().toFloat()
         if (detail < 0.045f) return null
-        var hash = 0L
-        for (y in 0 until 8) for (x in 0 until 8) {
-            val a = (y * 35 / 7) * 64 + x * 63 / 8
-            val b = (y * 35 / 7) * 64 + (x + 1) * 63 / 8
-            hash = (hash shl 1) or if (luma[a] > luma[b]) 1L else 0L
-        }
+        val hash = ArtistGalleryRules.fingerprint(luma) ?: return null
         return OpenArtVisual(contrast + minOf(detail, 0.2f), hash)
     }
 

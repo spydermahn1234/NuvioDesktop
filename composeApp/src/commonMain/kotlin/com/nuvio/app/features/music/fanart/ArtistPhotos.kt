@@ -35,7 +35,7 @@ import kotlinx.serialization.json.contentOrNull
  */
 
 /** Who somebody is: their other names, and the number of their page on Apple Music. */
-internal class ArtistIdentity(val names: List<String>, val appleId: String?, val wikidataId: String? = null, val youtubeIds: Set<String> = emptySet(), val mbid: String? = null)
+internal class ArtistIdentity(val names: List<String>, val appleId: String?, val wikidataId: String? = null, val youtubeIds: Set<String> = emptySet(), val mbid: String? = null, val bandcampUrl: String? = null, val deezerId: String? = null)
 
 internal object ArtistPhotoRules {
     /** Apple Music's picture, before its size. */
@@ -62,7 +62,12 @@ internal object ArtistPhotoRules {
         val apple = urls.firstNotNullOfOrNull { APPLE.find(it)?.groupValues?.get(1) }
         val wiki = urls.mapNotNull(ArtistOpenArtRules::wikidata).distinct().singleOrNull()
         val youtube = urls.mapNotNull(ArtistOpenArtRules::youtube).toSet()
-        return ArtistIdentity((listOfNotNull(a.text("name")) + a.list("aliases").mapNotNull { it.text("name") }).distinct(), apple, wiki, youtube, ArtistOpenArtRules.mbid(a.text("id")))
+        return ArtistIdentity(
+            (listOfNotNull(a.text("name")) + a.list("aliases").mapNotNull { it.text("name") }).distinct(),
+            apple, wiki, youtube, ArtistOpenArtRules.mbid(a.text("id")),
+            urls.mapNotNull(ArtistProfileRules::bandcamp).distinct().singleOrNull(),
+            urls.mapNotNull(ArtistProfileRules::deezer).distinct().singleOrNull(),
+        )
     }
 
     private val APPLE = Regex("""(?:music|itunes)\.apple\.com/.*?artist/(?:[^/]+/)?(?:id)?(\d+)""")

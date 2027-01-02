@@ -1121,7 +1121,16 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
         delay(3_000)
         FanartStageMemory.art?.let { StageProof.onStage(it, allArts, leftOut) }
     }
-    val arts = remember(allArts, leftOut) { allArts - leftOut }
+    // Review fingerprint families before admitting a new source/size. Existing checked art stays on screen while more arrives.
+    val reviewed by key(artistKey) {
+        produceState<GalleryReview?>(null, allArts, leftOut) {
+            value = ArtistGalleryFingerprints.review(allArts, leftOut) { value = it }
+        }
+    }
+    val arts = remember(allArts, leftOut, reviewed) {
+        if (leftOut.isEmpty()) allArts
+        else reviewed?.takeIf { it.rejected == leftOut }?.let { r -> allArts.filter { it in r.checked && it !in r.hidden } }.orEmpty()
+    }
     val realVideo = state.mode == MusicPlayMode.Video && !state.lyricVideo
     val lyrics = key(track?.videoId) { rememberStageLyrics(state, realVideo) }
     val booklet = (key(album?.browseId) { rememberBookletUi(album, artist, allowAi = false) } as? BookletUi.Ready)?.booklet
@@ -1310,6 +1319,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     add(
                         MusicMenuItem("Not this picture", if (left == 0) "the cover comes in its place" else "never shown again") {
                             change { it.copy(leftOutPictures = it.leftOutPictures + art) }
+                            ArtistGalleryFingerprints.rememberRejectedInBackground(art)
                         },
                     )
                 }
@@ -1326,8 +1336,9 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         }
                     })
                 }
-                val out = allArts.count { it in leftOut }
-                if (out > 0) add(MusicMenuItem("Bring pictures back", if (out == 1) "1 left out" else "$out left out") { change { it.copy(leftOutPictures = it.leftOutPictures - allArts.toSet()) } })
+                val restore = allArts.filter { it in leftOut }.toSet() + reviewed?.takeIf { it.rejected == leftOut }?.restore.orEmpty()
+                val out = restore.size
+                if (out > 0) add(MusicMenuItem("Bring pictures back", if (out == 1) "1 left out" else "$out left out") { change { it.copy(leftOutPictures = it.leftOutPictures - restore) } })
                 add(MusicMenuItem("Hide the title and time", if (settings.fadeQueue) "when nothing is pressed" else "never", stays = true) { change { it.copy(fadeQueue = !it.fadeQueue) } })
                 add(MusicMenuItem("Stop the music") { player.stop() })
             }

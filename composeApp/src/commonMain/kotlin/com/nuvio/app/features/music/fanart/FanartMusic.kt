@@ -860,7 +860,7 @@ internal fun FanartMusic(
     // fork:promo-pictures - then it goes on through all there are of the artist, as on the Stage.
     LaunchedEffect(idle, about, refused, leftOut) {
         val name = about.first?.takeIf { idle && it.isNotBlank() } ?: return@LaunchedEffect
-        val arts = allArtOf(name, libraryByName[name.lowercase()]) - refused - leftOut
+        val arts = ArtistGalleryFingerprints.allowed(allArtOf(name, libraryByName[name.lowercase()]), leftOut) - refused
         while (arts.size > 1) {
             delay(FanartMotion.GALLERY_STEP_MS)
             StageArts.after(arts, picture?.url)?.let { picture = FanartPicture(it) }
@@ -1632,12 +1632,15 @@ internal suspend fun musicPictures(cover: String?, refused: Set<String>, ask: su
 
 /** An artist's fan-art: what the library knows and is not [refused], else TheAudioDB's, else the other sources'. Null when nobody has any and TheAudioDB did not answer. */
 internal suspend fun musicArtOf(name: String, artist: LibraryArtist?, refused: Set<String>): ArtistPictures? {
-    val known = artist?.art?.let { it.backgrounds + listOfNotNull(it.wideThumb) }.orEmpty() - refused
+    val rejected = MusicLibraryRepository.state.value.settings.leftOutPictures
+    suspend fun allowed(urls: List<String>) = ArtistGalleryFingerprints.allowed(urls, rejected) - refused
+    val known = allowed(artist?.art?.let { it.backgrounds + listOfNotNull(it.wideThumb) }.orEmpty())
     if (known.isNotEmpty()) return ArtistPictures(known, artist?.art?.thumb)
-    val found = ArtistFanartRepository.lookup(name)
-    if (found != null && found.wide.any { it !in refused }) return found
-    val more = ArtistFanartRepository.more(name, artist?.id)
-    return if (more.isEmpty()) found else ArtistPictures(found?.wide.orEmpty() + more, found?.portrait)
+    val found = ArtistFanartRepository.lookup(name, artist?.id)
+    val existing = allowed(found?.wide.orEmpty())
+    if (existing.isNotEmpty()) return ArtistPictures(existing, found?.portrait)
+    val more = allowed(ArtistFanartRepository.more(name, artist?.id))
+    return if (more.isEmpty() && found == null) null else ArtistPictures(more, found?.portrait)
 }
 
 /** fork:promo-pictures - every picture there is of an artist, for the gallery of the Music pages. */
