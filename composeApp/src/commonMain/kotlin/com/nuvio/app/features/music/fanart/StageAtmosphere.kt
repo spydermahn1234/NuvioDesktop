@@ -19,6 +19,8 @@ internal fun StageAtmosphere(
     position: State<Long>,
     story: StageCinema.Plan,
     direction: StageDirection,
+    listening: StageListening? = null,
+    choreography: StageChoreography.Plan = StageChoreography.Plan(),
 ) {
     Box(Modifier.fillMaxSize().drawWithCache {
         val w = size.width
@@ -35,7 +37,9 @@ internal fun StageAtmosphere(
             val now = position.value.coerceAtLeast(0L)
             val cue = story.cue(now)
             val energy = cue?.tone(now)?.energy?.coerceIn(0f, 1f) ?: .3f
-            val gain = direction.decor(now) * (.38f + .62f * energy) *
+            val intensity = if (listening == null) 1f else 1f + (listening.frame(now).light - 1f) *
+                LivingArtRules.clearance(now, choreography.spans)
+            val gain = direction.decor(now) * minOf(1f, (.38f + .62f * energy) * intensity) *
                 (now / 1600f).coerceIn(0f, 1f)
             if (gain <= 0f) return@onDrawBehind
             drawRect(wash, alpha = .19f * gain)

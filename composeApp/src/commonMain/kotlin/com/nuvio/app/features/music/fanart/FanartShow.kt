@@ -236,6 +236,7 @@ internal fun FanartShow(
     onWorldHold: (StageWorldDelivery.ArtHold?) -> Unit = {},
     academy: StageCoachRules.History? = null,
     academyActive: Boolean = true,
+    listening: StageListening? = null,
     livingArt: LivingArtMode = LivingArtMode.Off,
     onWorldEvidence: suspend (List<StageCoachRules.Evidence>) -> Unit = {},
 ) {
@@ -998,7 +999,10 @@ internal fun FanartShow(
         val base = StageCamera(lens.push, lens.x, lens.y)
         val steadyGroup = scene(at)?.act in StageWorlds.acts || frame.scale < 1f || (looks[art]?.faces?.size ?: cut?.faces?.size ?: 0) > 1
         val directed = if (seen == null || steadyGroup) StageCamera.STILL else CameraRules.at(base, moves, story.impacts, now, towards.x, towards.y)
-        val still = directed.copy(push = directed.push.coerceIn(0f, 0.22f)).part(travel * place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
+        val listeningFrame = listening?.frame(now)
+        val cameraShare = if (listeningFrame == null) 1f else 1f + (listeningFrame.camera - 1f) *
+            score.decor(now) * LivingArtRules.clearance(now, choreography.spans)
+        val still = directed.copy(push = directed.push.coerceIn(0f, 0.22f)).part(travel * cameraShare * place.moves.value * if (last == null) 1f else 1f - FanartDirector.smooth((now - last.inMs + 2_500L) / 2_500f))
         val camera = if (solo <= 0f || steadyGroup) still else still.copy(far = 0.07f * solo * (parts?.takeIf { it.has(now) }?.level(Part.Bass, now) ?: (kick * 0.6f)), near = 0.045f * solo * kick)
         val aligned = cutout.url == art && cutout.frame == frame &&
             (seen == null || (seen.url == art && place.frame == frame))
@@ -1008,7 +1012,8 @@ internal fun FanartShow(
             quality?.record(clock) {
                 StageReview.describe(review, at, active, motion.beat, clock, choreography, shots, looks[art], frame, tall,
                     if (reduced) 0f else maxOf(travel, decor, kick)) +
-                    StageCameraPlan.caption(art, looks[art], singleTake?.contains(clock) == true) + narrative?.caption(at).orEmpty() + production?.caption.orEmpty()
+                    StageCameraPlan.caption(art, looks[art], singleTake?.contains(clock) == true) + narrative?.caption(at).orEmpty() + production?.caption.orEmpty() +
+                    listeningFrame?.label?.takeIf { it.isNotEmpty() }?.let { "\nAudio · " + it }.orEmpty()
             }
         }
         // Artwork worlds own only the photo plane for one complete, readable lyric.
@@ -1214,7 +1219,7 @@ internal fun FanartShow(
             (drop == null || now >= drop.endMs) && (seen == null || (seen.url == art && place.frame == frame)) &&
             (endsAt == null || now < endsAt) && here.none { it.act == FanartDirector.Act.Fill || it.act == FanartDirector.Act.Inside }
         ) LivingArtRules.strength(now, durationMs, story.cue(now)?.tone(now)?.energy ?: 0f,
-            decor * (1f - calm) * (1f - reveal) * LivingArtRules.clearance(now, choreography.spans)) else 0f
+            decor * (1f - calm) * (1f - reveal) * LivingArtRules.clearance(now, choreography.spans) * (listeningFrame?.light ?: 1f)) else 0f
         // Desaturate the background only. A separately drawn singer keeps the original colour.
         val silver = if (lighting?.mode == LivingArtMode.Noir) artGain * .92f else 0f
         if (FanartStageMemory.commentary) explain(when {

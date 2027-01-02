@@ -520,6 +520,16 @@ internal fun FanartStage(
         val at = Snapshot.withoutReadObservation { position.value }
         StageCinema.revise(storyHistory[0], StageCinema.plan(shape, state.durationMs), at).also { storyHistory[0] = it }
     }
+    // Build once per completed analysis, off the UI thread. A new load never inherits the last score.
+    val finishedParts = parts?.takeIf { it.complete }
+    val listen = settings.stageListening && showing && !reduced && !realVideo && !story.still
+    val listening by key(state.loadId, listen, whole, finishedParts, shape, state.durationMs) {
+        produceState<StageListening?>(null) {
+            if (listen && whole != null) value = withContext(Dispatchers.Default) {
+                StageListening.plan(whole, finishedParts, shape, state.durationMs)
+            }
+        }
+    }
     val pastStory = remember(state.loadId, showScenes, reduced, production?.profile) { arrayOfNulls<StageStory.Plan>(1) }
     val narrative = remember(showScenes, story, production, whole, parts?.complete, plannedPops, settings.popUps, reduced, state.loadId) {
         if (showScenes == null || reduced) null else {
@@ -722,7 +732,9 @@ internal fun FanartStage(
                         val pose = if (showing && !reduced && picture?.blurred == false && cutout.cut == null && frame.scale >= 1f && (looks[now]?.faces?.size ?: 0) <= 1)
                             story.frame(position.value).let { f ->
                                 f.copy(lens = StageCameraPlan.lens(f.lens, story, shots, position.value))
-                                    .flat((production?.camera ?: 1f) * direction.travel(position.value) * choreography.travel(position.value) * (1f-place.there.value) * (1f-cutout.alpha.value))
+                                    .flat((production?.camera ?: 1f) *
+                                        (if (stageOn && !opening) listening?.cameraAt(position.value, direction, choreography) ?: 1f else 1f) *
+                                        direction.travel(position.value) * choreography.travel(position.value) * (1f-place.there.value) * (1f-cutout.alpha.value))
                             } else StageCinema.Lens.Still
                         scaleX = 1f + pose.push
                         scaleY = scaleX
@@ -736,7 +748,7 @@ internal fun FanartStage(
                     alpha = (1f - bright.coerceIn(0f,1f)) * (1f - if (page == StagePage.Stage && showing) FanartStageMemory.light?.invoke() ?: 0f else 0f)
                 }.background(FanartInk.Dark))
                 if (stageOn && showing && !opening && !story.still && !shotHeld && !realVideo) {
-                    production?.profile?.let { StageAtmosphere(it, position, story, direction) }
+                    production?.profile?.let { StageAtmosphere(it, position, story, direction, listening, choreography) }
                 }
                 FanartCutLines(cuts)
 
@@ -746,6 +758,7 @@ internal fun FanartStage(
                 val sidesAlpha = fade(coverOn, "stageSides") * stageAlpha
                 if (wordsAlpha > 0f) Box(Modifier.fillMaxSize().alpha(wordsAlpha)) {
                     if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, directedProduction = production,
+                        listening = listening.takeIf { stageOn && !opening },
                         livingArt = if (stageOn && showing && !opening && !realVideo)
                             LivingArtMode.read(settings.stageLivingArt) else LivingArtMode.Off,
                         onPlan = { choreography = it; choreographyReady = true }, onWorldHold = { worldHold = it }, academy = coaching,
@@ -1350,6 +1363,17 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             }
                         })
                     }
+                    val audioHint = when {
+                        !settings.stageListening -> "Off"
+                        reducedMotion -> "Paused for reduced motion"
+                        map?.unavailable == true -> "Audio analysis unavailable"
+                        map?.map?.complete != true -> "Waiting for audio analysis"
+                        live?.parts?.complete == true -> "On · audio and stems"
+                        else -> "On · audio"
+                    }
+                    add(MusicMenuItem("Musical anticipation", audioHint, stays = true) {
+                        change { it.copy(stageListening = !it.stageListening) }
+                    })
                     val living = LivingArtMode.read(settings.stageLivingArt)
                     fun moveLight(by: Int) = change { current ->
                         current.copy(stageLivingArt = LivingArtMode.read(current.stageLivingArt).step(by).name)
