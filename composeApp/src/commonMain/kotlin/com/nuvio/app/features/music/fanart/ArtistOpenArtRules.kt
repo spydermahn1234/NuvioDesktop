@@ -87,7 +87,8 @@ internal object ArtistOpenArtRules {
         }
     }
     private fun licenseUrl(url: String) = licenseTag(url) != null
-    fun highRes(w: Int, h: Int) = w >= 1920 && h >= 1080 && w.toFloat() / h in 1.30f..2.45f
+    private fun tallPortrait(w: Int, h: Int) = w >= 1600 && h >= 2000 && w.toFloat() / h in .65f..0.9f
+    fun highRes(w: Int, h: Int) = (w >= 1920 && h >= 1080 && w.toFloat() / h in 1.30f..2.45f) || tallPortrait(w,h)
     private fun acceptable(text: String) = !NOT_PHOTO.containsMatchIn(text)
     fun ranked(photos: List<OpenArtistPhoto>): List<OpenArtistPhoto> =
         photos.sortedByDescending { p -> (if (p.editorial) 2f else 0f) + minOf(1.3f, p.width / 3000f) - abs(p.width.toFloat() / p.height - 16f / 9f) }
@@ -287,11 +288,11 @@ internal object ArtistOpenArtRules {
                 }
             }
         }
-        assess(candidates)
+        assess(candidates.filterNot { tallPortrait(it.width,it.height) })
         if (selected.size < WANTED) {
             val query = queryNames(names).firstOrNull()
             if (query != null) {
-                val body = get(OPENVERSE, mapOf("q" to "\"$query\"", "category" to "photograph", "aspect_ratio" to "wide", "size" to "large",
+                val body = get(OPENVERSE, mapOf("q" to "\"$query\"", "category" to "photograph", "size" to "large",
                     "license" to "by,by-sa,cc0,pdm", "page_size" to "20"))
                 val results = openverse(body, names)
                 if (results == null) complete = false
@@ -300,12 +301,18 @@ internal object ArtistOpenArtRules {
                     val titles = results.filter { it.source == "Openverse / Commons" }.mapNotNull { commonsTitle(it.page) }.distinct().take(12)
                     if (titles.isNotEmpty()) {
                         val verified = commons(get(COMMONS, imageProps + ("titles" to titles.joinToString("|"))), names, false)
-                        if (verified == null) complete = false else assess(verified)
+                        if (verified == null) complete = false else {
+                            assess(verified.filterNot { tallPortrait(it.width,it.height) })
+                            candidates += verified.filter { tallPortrait(it.width,it.height) }
+                        }
                     }
-                    assess(results.filter { it.source == "Openverse / Flickr" })
+                    val flickr = results.filter { it.source == "Openverse / Flickr" }
+                    assess(flickr.filterNot { tallPortrait(it.width,it.height) })
+                    candidates += flickr.filter { tallPortrait(it.width,it.height) }
                 }
             }
         }
+        if (selected.size < WANTED) assess(candidates.filter { tallPortrait(it.width,it.height) }.take(WANTED - selected.size))
         // Failed decodes or a not-yet-available local face detector must not pin an empty result for a month.
         if (selected.isEmpty() && checked.isNotEmpty()) complete = false
         return OpenArtResult(selected.sortedByDescending { (p, v) -> v.score + if (p.editorial) 2f else 0f }.take(LIMIT).map { it.first }, complete)

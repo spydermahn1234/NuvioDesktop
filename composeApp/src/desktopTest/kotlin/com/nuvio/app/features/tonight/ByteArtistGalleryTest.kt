@@ -97,6 +97,16 @@ class ByteArtistGalleryTest {
         assertFails { ByteArtistDownloads.clean("<svg onload='alert(1)'/>".toByteArray()) }
         assertFails { ByteArtistDownloads.clean(ByteArray(12*1024*1024+1)) }
     }
+    @Test fun originalTallRasterPassesSizeGateWithoutAnyDistortionOrTinyUpscale() {
+        fun raster(w:Int,h:Int): ByteArray = ByteArrayOutputStream().also {
+            assertTrue(ImageIO.write(BufferedImage(w,h,BufferedImage.TYPE_INT_RGB),"png",it))
+        }.toByteArray()
+        val tall = ImageIO.read(ByteArtistDownloads.clean(raster(1933,2903)).inputStream())
+        assertEquals(2560,tall.height)
+        assertEquals(1933.0/2903,tall.width.toDouble()/tall.height,.001)
+        assertFails { ByteArtistDownloads.clean(raster(300,450)) }
+        assertFails { ByteArtistDownloads.clean(raster(1000,1500)) }
+    }
     @Test fun realQueuePostsOnlyOptedInAndAppliesExactReplyOnce() = runBlocking {
         var calls = 0
         var disk = base.copy(artistRequests=listOf(req))

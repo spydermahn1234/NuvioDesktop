@@ -73,6 +73,7 @@ internal object ArtistOpenArt {
                 val context = PlatformContext.INSTANCE
                 val request = ImageRequest.Builder(context).data(p.preview).size(720, 720).memoryCachePolicy(CachePolicy.DISABLED).build()
                 val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return@withContext null
+                if (p.width.toFloat() / p.height in .65f..0.9f) return@withContext cinematicArtistPortrait(image)
                 val face = cinematicArtistFace(image)
                 val luma = lightOf(image, 64, 36, 16f / 9f) ?: return@withContext null
                 ArtistOpenArtRules.visual(face, luma)
@@ -85,3 +86,6 @@ internal object ArtistOpenArt {
 
 /** A face of useful screen size, still in the centre widescreen crop, not a tiny figure in the distance. */
 internal expect fun cinematicArtistFace(image: coil3.Image): Boolean
+
+/** A tall image can be panned vertically through real source pixels; inspect only that safe crop. */
+internal expect fun cinematicArtistPortrait(image: coil3.Image): OpenArtVisual?

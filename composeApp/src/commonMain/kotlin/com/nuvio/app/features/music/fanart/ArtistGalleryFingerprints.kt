@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
-internal enum class ArtistArtworkTier { Full, SparsePortrait }
+internal enum class ArtistArtworkTier { Full, FullPortrait, SparsePortrait }
 
 /** Classify native decoded dimensions, never from provider URL labels or an upscaled thumbnail. */
 internal fun artistArtworkTier(width: Int, height: Int): ArtistArtworkTier? {
@@ -25,9 +25,11 @@ internal fun artistArtworkTier(width: Int, height: Int): ArtistArtworkTier? {
     val ratio = width.toFloat() / height
     val wide = width >= 1280 && height >= 720 && ratio in 1.45f..2.4f
     val square = width >= 1600 && height >= 1600 && ratio in 0.9f..1.1f
+    val fullPortrait = width >= 1280 && height >= 1600 && ratio in .65f..0.9f
     val portrait = width >= 1000 && height >= 1000 && ratio in 0.65f..1.1f
     return when {
         wide || square -> ArtistArtworkTier.Full
+        fullPortrait -> ArtistArtworkTier.FullPortrait
         portrait -> ArtistArtworkTier.SparsePortrait
         else -> null
     }
@@ -60,10 +62,20 @@ internal object ArtistGalleryFingerprints {
     }
     private suspend fun verifiedQuality(url: String, picture: Image): Long? = withContext(Dispatchers.Default) {
         val luma = light(picture) ?: return@withContext null
-        ArtistGalleryRules.fingerprint(luma)?.let { keep(url, it) }
-        ArtistOpenArtRules.visual(cinematicArtistFace(picture), luma)?.hash
+        // Keep the established centre-crop fingerprint for previous rejection and duplicate matching.
+        val centreHash = ArtistGalleryRules.fingerprint(luma)
+        if (centreHash != null) keep(url, centreHash)
+        val aspect = picture.width.toFloat() / picture.height
+        if (aspect in .65f..0.9f) {
+            // Check face, detail and contrast on the actual feasible vertical crop, not the centre of a torso.
+            val visual = cinematicArtistPortrait(picture) ?: return@withContext null
+            (centreHash ?: visual.hash).also { keep(url, it) }
+        } else ArtistOpenArtRules.visual(cinematicArtistFace(picture), luma)?.hash
     }
-    internal data class OfficialQuality(val hash: Long, val full: Boolean)
+    internal data class OfficialQuality(val hash: Long, val tier: ArtistArtworkTier) {
+        val full: Boolean get() = tier == ArtistArtworkTier.Full
+        val fullSize: Boolean get() = tier != ArtistArtworkTier.SparsePortrait
+    }
     private data class QualitySample(val quality: OfficialQuality?)
     private val sized = WarmStore<QualitySample>(128, scope)
 
@@ -72,16 +84,17 @@ internal object ArtistGalleryFingerprints {
         val sample = sized.of(url) {
             val picture = image(url, 2048) ?: throw ArtistPhotoUnavailable()
             val tier = artistArtworkTier(picture.width, picture.height)
-            val result = tier?.let { verifiedQuality(url, picture)?.let { hash -> OfficialQuality(hash, tier == ArtistArtworkTier.Full) } }
+            val result = tier?.let { verifiedQuality(url, picture)?.let { hash -> OfficialQuality(hash, tier) } }
             // A not-yet-warm face model may return no result; never persist that as a rejection.
             QualitySample(result) to (result != null || tier == null)
         } ?: throw ArtistPhotoUnavailable()
         return sample.quality
     }
 
-    suspend fun acceptOfficial(url: String): Boolean = quality(url)?.full == true
+    suspend fun acceptOfficial(url: String): Boolean = quality(url)?.fullSize == true
 
-    /** Only call with candidates from successfully verified explicit artist profiles. */
+    /** Only call with candidates from successfully verified explicit artist profiles. Even full-size
+     * tall portraits stay in this automatic fallback pool; Byte may accept them on an explicit request. */
     suspend fun splitOfficial(urls: List<String>, onPartial: () -> Unit = {}): Pair<List<String>, List<String>> {
         val full = ArrayList<String>()
         val portraits = ArrayList<String>()

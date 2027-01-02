@@ -79,6 +79,21 @@ internal actual fun cinematicArtistFace(image: Image): Boolean {
     }
 }
 
+/** Analyse real pixels in the same bounded vertical cover crop available to StageQuality. */
+internal actual fun cinematicArtistPortrait(image: Image): OpenArtVisual? {
+    val bitmap = (image as? BitmapImage)?.bitmap?.takeIf { !it.isClosed && it.width > 0 && it.height > 0 } ?: return null
+    val sample = HeroBackdropFramer.readRgbaForFraming(bitmap) ?: return null
+    val found = HeroBackdropFramer.facesIn(sample, 0.6f).map { ArtistPortraitFace(it.left,it.top,it.right,it.bottom) }
+    val crop = artistPortraitCrop(bitmap.width.toFloat() / bitmap.height, found) ?: return null
+    val h = (bitmap.height * crop.height).roundToInt().coerceIn(1,bitmap.height)
+    val top = (bitmap.height * crop.top).roundToInt().coerceIn(0,bitmap.height-h)
+    val w = bitmap.width
+    val rgba = bitmap.readPixels(ImageInfo(w,h,ColorType.RGBA_8888,ColorAlphaType.UNPREMUL),w*4,0,top) ?: return null
+    val rgb = areaResample(rgba,w,h,64,36)
+    val light = FloatArray(64*36) { (rgb[it*3]*.3f + rgb[it*3+1]*.59f + rgb[it*3+2]*.11f)/255f }
+    return ArtistOpenArtRules.visual(true,light)
+}
+
 /** Surer than this it is a face. Home asks for more, but a profile gets no more than this. */
 private const val FACE_SCORE = 0.5f
 /** Of the picture's height: a crowd's faces are not in anybody's way. */

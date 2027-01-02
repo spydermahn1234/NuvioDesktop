@@ -2,6 +2,8 @@
 package com.nuvio.app.features.tonight
 
 import com.nuvio.app.features.music.fanart.ArtistGalleryFingerprints
+import com.nuvio.app.features.music.fanart.ArtistArtworkTier
+import com.nuvio.app.features.music.fanart.artistArtworkTier
 import com.nuvio.app.features.music.fanart.StageArts
 import com.nuvio.app.features.music.library.MusicLibraryRepository
 import kotlinx.coroutines.CancellationException
@@ -87,6 +89,8 @@ internal object ByteArtistDownloads {
                 reader.setInput(stream, true, true)
                 val w = reader.getWidth(0); val h = reader.getHeight(0)
                 require(w in 1..10000 && h in 1..10000 && w.toLong() * h <= MAX_PIXELS)
+                // Native source dimensions, before any decoder can enlarge a thumbnail.
+                require(artistArtworkTier(w,h) in setOf(ArtistArtworkTier.Full, ArtistArtworkTier.FullPortrait))
                 reader.read(0)
             } finally { reader.dispose() }
         }

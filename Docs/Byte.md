@@ -95,7 +95,11 @@ Nuvio validates the same owner/target/id/time envelope, exact pending artist req
 photo schema, host/URL, licence metadata and active opted-in profile before importing.
 It fetches bounded public raster bytes without redirects, checks type/dimensions and
 locally re-encodes images; only importer-owned *local* JPEG URIs reach the renderer,
-and they pass existing full-size, face, detail and duplicate/rejection checks. Original
+and they pass full-size, face, detail and duplicate/rejection checks. Sharp tall photos
+are eligible when their real decoded width is at least 1280 and height at least 1600
+(roughly 2:3 to 9:10), and a face-safe 16:9 crop can pan through actual image pixels.
+No stretching, generated margins, tiny avatars or lowered visual checks. Ordinary
+verified automatic portrait discovery still fills sparse galleries only. Original
 bytes are bounded to 12 MiB and 32 million decoded pixels; the local target cache is
 bounded to 128 image files and 256 MiB. A new rejected temporary photo is removed,
 never an earlier accepted or user file. Provenance is retained for the Stage
