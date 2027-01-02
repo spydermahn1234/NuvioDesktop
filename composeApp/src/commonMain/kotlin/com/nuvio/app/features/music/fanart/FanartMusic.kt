@@ -245,7 +245,17 @@ internal object FanartMusicMemory {
 }
 
 /** One line of a menu. [sure]: it asks once more, in these words. [step]: Left and Right change it. [big]: a number to stand very large beside the list. */
-internal class MusicMenuItem(val title: String, val fact: String? = null, val sure: String? = null, val stays: Boolean = false, val step: ((Int) -> Unit)? = null, val big: Int? = null, val run: () -> Unit)
+internal class MusicMenuItem(val title: String, val fact: String? = null, val sure: String? = null, val stays: Boolean = false, val step: ((Int) -> Unit)? = null, val big: Int? = null, val run: () -> Unit) {
+    // Stage actions keep a stable identity when their labels or availability change.
+    var stageAction: StageAction? = null
+        private set
+
+    constructor(action: StageAction, title: String, fact: String? = null, stays: Boolean = false,
+                step: ((Int) -> Unit)? = null, run: () -> Unit) :
+        this(title, fact, stays = stays, step = step, run = run) {
+        stageAction = action
+    }
+}
 
 /** What the album page's list can do; the page fills it in, the keys read it. */
 internal class MusicAlbumPage {

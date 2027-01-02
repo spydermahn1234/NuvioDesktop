@@ -266,7 +266,6 @@ internal fun FanartStage(
     // The native picture is over everything Compose draws, so it steps aside for the menu.
     LaunchedEffect(page) {
         MusicPlayback.stageMenuOpen.value = page != StagePage.Stage
-        if (page == StagePage.Menu) FanartStageMemory.did = FanartStageMemory.doing?.invoke()
     }
     DisposableEffect(Unit) { onDispose { MusicPlayback.stageMenuOpen.value = false } }
 
@@ -298,23 +297,26 @@ internal fun FanartStage(
         if (page != StagePage.Review) review.close() else reviewScroll.scrollTo(0)
         if (page == StagePage.Menu) review.loadCoaching()
     }
+    var cursorState by remember(state.loadId) { mutableStateOf(StageMenuCursor()) }
     fun openMenu() {
+        cursorState = StageMenuCursor()
+        FanartStageMemory.did = FanartStageMemory.doing?.invoke()
         review.freeze() // take the local measurement before Words fades away
         page = StagePage.Menu
     }
     var at by remember { mutableIntStateOf(0) }
-    var resetCoach by remember(page, coachOwner) { mutableStateOf(false) }
-    val menu = if (page == StagePage.Menu) {
+    var resetCoach by remember(page, coachOwner, cursorState.category) { mutableStateOf(false) }
+    val actions = if (page == StagePage.Menu) {
         items({ page = StagePage.Queue }, { page = StagePage.Story }) + buildList {
-            add(MusicMenuItem("AI shot review", "Optional · geometry only · ChatGPT plan", stays = true) { page = StagePage.Review })
+            add(MusicMenuItem(StageAction.Review, "AI shot review", "Optional · geometry only · ChatGPT plan", stays = true) { page = StagePage.Review })
             review.coaching?.let { learned ->
                 if (learned.count > 0) {
-                    add(MusicMenuItem("Coach · undo last lesson", review.coachMessage.ifBlank { "${learned.count} local lessons · next tracks" }, stays = true) {
+                    add(MusicMenuItem(StageAction.Undo, "Coach · undo last lesson", review.coachMessage.ifBlank { "${learned.count} local lessons · next tracks" }, stays = true) {
                         resetCoach = false; review.undoCoaching()
                     })
                 }
                 if (learned.count > 0 || learned.observations > 0) {
-                    add(MusicMenuItem(if (resetCoach) "Confirm clear coaching" else "Coach · reset learning",
+                    add(MusicMenuItem(StageAction.Reset, if (resetCoach) "Confirm clear coaching" else "Coach · reset learning",
                         if (resetCoach) "Press OK again · only coaching" else "Clear ${learned.count} lessons and ${learned.observations} delivery observations", stays = true) {
                         if (resetCoach) { resetCoach = false; review.resetCoaching() } else resetCoach = true
                     })
@@ -322,10 +324,20 @@ internal fun FanartStage(
             }
         }
     } else emptyList()
+    val menu = if (page == StagePage.Menu) cursorState.rows(actions) { cursorState = it } else emptyList()
     val queue: Pair<List<MusicQueueEntry>, Int> = remember(page, state.loadId, state.shuffled) { if (page == StagePage.Queue) player.queueView() else emptyList<MusicQueueEntry>() to -1 }
     LaunchedEffect(page) { at = if (page == StagePage.Queue) queue.second.coerceAtLeast(0) else 0 }
     val size = when (page) { StagePage.Queue -> queue.first.size; StagePage.Story -> facts.story.size; else -> menu.size }
-    val index = FanartRules.clamp(at, size)
+    val index = if (page == StagePage.Menu) cursorState.index(menu) else FanartRules.clamp(at, size)
+    fun focusRow(i: Int) {
+        if (page == StagePage.Menu) {
+            val row = menu.getOrNull(i) ?: return
+            cursorState = cursorState.copy(selected = row.id)
+        } else at = i
+    }
+    if (page == StagePage.Menu && menu.isNotEmpty() && cursorState.selected != menu[index].id) {
+        SideEffect { focusRow(index) }
+    }
 
     // ---- Left alone, only the art and what is sung are left. ----
     var input by remember { mutableIntStateOf(0) }
@@ -350,7 +362,7 @@ internal fun FanartStage(
         page = StagePage.Stage
     }
     fun run(i: Int) {
-        val item = menu.getOrNull(i) ?: return
+        val item = menu.getOrNull(i)?.item ?: return
         val was = page
         item.run()
         if (!item.stays && page == was) page = StagePage.Stage
@@ -363,10 +375,27 @@ internal fun FanartStage(
     }
     fun chosen(i: Int) = when (page) { StagePage.Queue -> jump(i); StagePage.Story -> tell(i); StagePage.Review -> review.primary(); else -> run(i) }
     val root = remember { FocusRequester() }
+    fun backOneLevel() {
+        when (page) {
+            StagePage.Queue, StagePage.Story, StagePage.Review -> {
+                if (page == StagePage.Review) {
+                    review.close()
+                    root.requestFocusLogged()
+                }
+                page = StagePage.Menu
+            }
+            StagePage.Menu -> if (cursorState.category == null) page = StagePage.Stage
+                else cursorState = cursorState.parent()
+            StagePage.Stage -> if (MusicPlayback.videoView.value == MusicVideoView.Fullscreen)
+                MusicPlayback.setVideoView(MusicVideoView.Bar) else onClose()
+        }
+    }
+    com.nuvio.app.core.ui.TabBackHandler { backOneLevel() }
     var enterAt by remember { mutableLongStateOf(0L) }
     var held by remember { mutableStateOf(false) }
     var backDown by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf<Key?>(null) }
+    var openingArrow by remember { mutableStateOf<Key?>(null) }
     var sought by remember { mutableStateOf(false) }
     /** The arrow whose press began on the Stage itself, when it came up last, and the last step of a seek. */
     var sideDown by remember { mutableStateOf<Key?>(null) }
@@ -383,12 +412,7 @@ internal fun FanartStage(
         if (event.key == Key.Back || nav == Key.Backspace || nav == Key.Escape) {
             if (down) backDown = true else if (backDown) {
                 backDown = false
-                when {
-                    page != StagePage.Stage -> { review.close(); page = StagePage.Stage }
-                    // The whole-window video keeps no keys of its own while the Stage holds them.
-                    MusicPlayback.videoView.value == MusicVideoView.Fullscreen -> MusicPlayback.setVideoView(MusicVideoView.Bar)
-                    else -> onClose()
-                }
+                backOneLevel()
             }
             return true
         }
@@ -420,6 +444,12 @@ internal fun FanartStage(
             else -> 0
         }
         if (side != 0) {
+            // A held Right that opened Playback must not start raising the volume.
+            if (openingArrow == event.key && (repeat || !down)) {
+                if (!down) openingArrow = null
+                return true
+            }
+            openingArrow = null
             if (page == StagePage.Stage) {
                 // A press changes the song as the key comes up; held down it goes through the song.
                 val now = System.currentTimeMillis()
@@ -442,17 +472,19 @@ internal fun FanartStage(
                     sideUpAt = now
                 }
             } else if (down) {
-                val step = menu.getOrNull(index)?.step
-                if (step != null) step(side) else if (side < 0 && !repeat) {
-                    review.close()
-                    page = StagePage.Stage
+                val row = menu.getOrNull(index)
+                val step = row?.item?.step
+                when {
+                    step != null -> step(side)
+                    side < 0 && !repeat -> backOneLevel()
+                    side > 0 && !repeat && row?.opens != null -> { openingArrow = event.key; run(index) }
                 }
             }
             return true
         }
         val act: () -> Unit = when (nav) {
-            Key.DirectionUp -> { { if (page == StagePage.Review) reviewScope.launch { reviewScroll.scrollTo((reviewScroll.value - 100).coerceAtLeast(0)) } else if (page == StagePage.Stage) { if (!repeat) look(-1) } else at = if (repeat) FanartRules.clamp(index - 1, size) else FanartRules.wrap(index - 1, size) } }
-            Key.DirectionDown -> { { if (page == StagePage.Review) reviewScope.launch { reviewScroll.scrollTo((reviewScroll.value + 100).coerceAtMost(reviewScroll.maxValue)) } else if (page == StagePage.Stage) { if (!repeat) look(1) } else at = if (repeat) FanartRules.clamp(index + 1, size) else FanartRules.wrap(index + 1, size) } }
+            Key.DirectionUp -> { { if (page == StagePage.Review) reviewScope.launch { reviewScroll.scrollTo((reviewScroll.value - 100).coerceAtLeast(0)) } else if (page == StagePage.Stage) { if (!repeat) look(-1) } else focusRow(if (repeat) FanartRules.clamp(index - 1, size) else FanartRules.wrap(index - 1, size)) } }
+            Key.DirectionDown -> { { if (page == StagePage.Review) reviewScope.launch { reviewScroll.scrollTo((reviewScroll.value + 100).coerceAtMost(reviewScroll.maxValue)) } else if (page == StagePage.Stage) { if (!repeat) look(1) } else focusRow(if (repeat) FanartRules.clamp(index + 1, size) else FanartRules.wrap(index + 1, size)) } }
             Key.PageUp -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index - 7, size) else if (page == StagePage.Stage && !repeat) teachStage(FanartStageMemory.doing?.invoke(), 1) } }
             Key.PageDown -> { { if (page == StagePage.Queue || page == StagePage.Story) at = FanartRules.clamp(index + 7, size) else if (page == StagePage.Stage && !repeat) teachStage(FanartStageMemory.doing?.invoke(), -1) } }
             Key.Spacebar -> { { if (!repeat) ok() } }
@@ -746,7 +778,7 @@ internal fun FanartStage(
                 val by = if (wheel > 0) 1 else -1
                 wheel = 0f
                 if (page == StagePage.Review) Unit // the preview owns its scrolling
-                else if (page != StagePage.Stage) at = FanartRules.clamp(index + by, size)
+                else if (page != StagePage.Stage) focusRow(FanartRules.clamp(index + by, size))
                 else player.setVolume((player.state.value.volume - by * 5).coerceIn(0, 100))
             }
             // Nothing under the Stage is clicked through it.
@@ -945,10 +977,11 @@ internal fun FanartStage(
                 }
                 // ---- The menu and the queue, over the art. ----
                 if (page == StagePage.Review) {
-                    StageAiReviewPanel(review, reviewScroll) { review.close(); page = StagePage.Stage; root.requestFocusLogged() }
+                    StageAiReviewPanel(review, reviewScroll) { backOneLevel() }
                 } else if (listAlpha > 0f) {
                     var last by remember { mutableStateOf("" to emptyList<FanartRow>()) }
-                    if (page == StagePage.Menu) last = stageSongTitle(state.track?.title.orEmpty()) to menu.mapIndexed { i, it -> FanartRow("$i", it.title, listOfNotNull(it.fact?.takeIf { f -> f.isNotBlank() })) }
+                    if (page == StagePage.Menu) last = (cursorState.category?.label ?: stageSongTitle(state.track?.title.orEmpty())) to
+                        menu.map { row -> FanartRow(row.id, row.item.title, listOfNotNull(row.item.fact?.takeIf { it.isNotBlank() })) }
                     if (page == StagePage.Queue) last = "Queue" to queue.first.mapIndexed { i, e ->
                         FanartRow("$i:${e.track.videoId}", e.track.title, listOfNotNull(if (i == queue.second) "now" else e.track.artists.firstOrNull()?.name ?: state.album?.artists?.firstOrNull()?.name))
                     }
@@ -956,9 +989,19 @@ internal fun FanartStage(
                     var told by remember { mutableStateOf<StoryRow?>(null) }
                     if (page != StagePage.Stage) told = facts.story.getOrNull(index)?.takeIf { page == StagePage.Story }
                     Box(Modifier.fillMaxSize().alpha(listAlpha)) {
-                        MusicHead(last.first, listOfNotNull(if (page == StagePage.Queue) FanartMusicRules.count(queue.first.size, "song") else "the story, from Genius".takeIf { page == StagePage.Story }), FanartInk.Light, shadow = true)
+                        MusicHead(last.first, listOfNotNull(when (page) {
+                            StagePage.Queue -> FanartMusicRules.count(queue.first.size, "song")
+                            StagePage.Story -> "the story, from Genius"
+                            StagePage.Menu -> if (cursorState.category != null) stageSongTitle(state.track?.title.orEmpty()) else null
+                            else -> null
+                        }), FanartInk.Light, shadow = true)
                         FanartList(
-                            last.second, rememberFanartPosition(index, page), onRow = { i -> if (i != index) at = i else chosen(i) }, onRowSecondary = {}, modifier = Modifier.fillMaxSize(),
+                            last.second, rememberFanartPosition(index, page to cursorState.category),
+                            onRow = { i -> if (page != StagePage.Stage) {
+                                if (page == StagePage.Menu && menu.getOrNull(i)?.let { it.opens != null || it.id == "back" } == true) run(i)
+                                else if (i != index) focusRow(i) else chosen(i)
+                            } },
+                            onRowSecondary = { if (page != StagePage.Stage) backOneLevel() }, modifier = Modifier.fillMaxSize(),
                             place = if (told != null) StoryList else FanartListPlace.Middle,
                         )
                         // All that is said about the line in focus, always in the same place.
@@ -1173,8 +1216,6 @@ private fun StageVideo(lyrics: StageLyrics, position: State<Long>) {
 /** [FanartStage] with the player, the lyrics, the artist's fan-art, the album's notes and everything the menu does. */
 @Composable
 internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenArtist: (String) -> Unit, onOpenAlbum: (String) -> Unit, modifier: Modifier = Modifier, cursorEnabled: Boolean = true) {
-    // Back from a mouse or by voice does not come as a key.
-    com.nuvio.app.core.ui.TabBackHandler { onClose() }
     val state by player.state.collectAsStateWithLifecycle()
     val library by MusicLibraryRepository.state.collectAsStateWithLifecycle()
     val reducedMotion = rememberMusicReducedMotion()
@@ -1385,29 +1426,29 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 val menuLoad = state.loadId
                 if (account.signedIn) {
                     val liked = MusicLikedSongs.isLiked(song.videoId, account.liked, overrides)
-                    add(MusicMenuItem(if (liked) "Take the heart away" else "Like", if (liked) null else "it goes in Liked songs", stays = true) { MusicLikedSongs.toggle(catalog, song.videoId, liked) })
+                    add(MusicMenuItem(StageAction.Like, if (liked) "Take the heart away" else "Like", if (liked) null else "it goes in Liked songs", stays = true) { MusicLikedSongs.toggle(catalog, song.videoId, liked) })
                 }
-                add(MusicMenuItem("Queue", "what plays next", stays = true) { toQueue() })
-                add(MusicMenuItem("Radio", "songs like this") { MusicRadioStarter.song(song.videoId, song.title, song.artists) })
-                (song.albumBrowseId ?: album?.browseId)?.takeIf { it.startsWith("MPRE") }?.let { id -> add(MusicMenuItem("Album", state.albumTitle) { onClose(); onOpenAlbum(id) }) }
-                (ref?.browseId ?: artist?.id)?.let { id -> add(MusicMenuItem("Artist", ref?.name ?: artist?.name) { onClose(); onOpenArtist(id) }) }
+                add(MusicMenuItem(StageAction.Queue, "Queue", "what plays next", stays = true) { toQueue() })
+                add(MusicMenuItem(StageAction.Radio, "Radio", "songs like this") { MusicRadioStarter.song(song.videoId, song.title, song.artists) })
+                (song.albumBrowseId ?: album?.browseId)?.takeIf { it.startsWith("MPRE") }?.let { id -> add(MusicMenuItem(StageAction.Album, "Album", state.albumTitle) { onClose(); onOpenAlbum(id) }) }
+                (ref?.browseId ?: artist?.id)?.let { id -> add(MusicMenuItem(StageAction.Artist, "Artist", ref?.name ?: artist?.name) { onClose(); onOpenArtist(id) }) }
                 // fork:discover - whoever is heard is one step from the library.
                 ref?.browseId?.takeIf { it.startsWith("UC") && !library.contains(it) && !library.working.containsKey(it) }?.let { id ->
-                    add(MusicMenuItem("Add ${ref.name}", "to your library") { MusicLibraryRepository.add(id, catalog); NuvioToastController.show("${ref.name} is now in your library") })
+                    add(MusicMenuItem(StageAction.AddArtist, "Add ${ref.name}", "to your library") { MusicLibraryRepository.add(id, catalog); NuvioToastController.show("${ref.name} is now in your library") })
                 }
-                add(MusicMenuItem("Add to a playlist") { PlaylistPicker.request(listOf(song.toPlaylistTrack(album))) })
-                if (realVideo) add(MusicMenuItem("Fill the screen", "with the video") { MusicPlayback.setVideoView(MusicVideoView.Fullscreen) })
+                add(MusicMenuItem(StageAction.Playlist, "Add to a playlist") { PlaylistPicker.request(listOf(song.toPlaylistTrack(album))) })
+                if (realVideo) add(MusicMenuItem(StageAction.FillScreen, "Fill the screen", "with the video") { MusicPlayback.setVideoView(MusicVideoView.Fullscreen) })
                 // Also where a song has no video of its own: the player would go on looking for the next one's.
                 if (state.mode == MusicPlayMode.Video) {
-                    add(MusicMenuItem("Back to the song", "without the video") { player.switchMode(MusicPlayMode.Audio) })
-                } else add(MusicMenuItem("Watch the video") {
+                    add(MusicMenuItem(StageAction.Video, "Back to the song", "without the video") { player.switchMode(MusicPlayMode.Audio) })
+                } else add(MusicMenuItem(StageAction.Video, "Watch the video") {
                     NuvioToastController.show("Looking for the video…")
                     player.switchMode(MusicPlayMode.Video)
                 })
-                add(MusicMenuItem("Volume", "${state.volume}   ‹ ›", stays = true, step = { by -> player.setVolume((player.state.value.volume + by * 5).coerceIn(0, 100)) }) {})
-                add(MusicMenuItem("Shuffle", if (state.shuffled) "on" else "off", stays = true) { player.setShuffled(!state.shuffled) })
+                add(MusicMenuItem(StageAction.Volume, "Volume", "${state.volume}   ‹ ›", stays = true, step = { by -> player.setVolume((player.state.value.volume + by * 5).coerceIn(0, 100)) }) {})
+                add(MusicMenuItem(StageAction.Shuffle, "Shuffle", if (state.shuffled) "on" else "off", stays = true) { player.setShuffled(!state.shuffled) })
                 add(
-                    MusicMenuItem("Repeat", when (state.repeat) { MusicRepeat.Off -> "off"; MusicRepeat.All -> "everything"; MusicRepeat.One -> "this song" }, stays = true) {
+                    MusicMenuItem(StageAction.Repeat, "Repeat", when (state.repeat) { MusicRepeat.Off -> "off"; MusicRepeat.All -> "everything"; MusicRepeat.One -> "this song" }, stays = true) {
                         player.setRepeat(MusicRepeat.entries[(state.repeat.ordinal + 1) % MusicRepeat.entries.size])
                     },
                 )
@@ -1418,7 +1459,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             player.state.value.track?.videoId == song.videoId && StageCoachOwner.current() == owner },
                         { previewEdition = it }, { useLive = it })
                 }
-                if (!realVideo && activeTake == null) add(MusicMenuItem("Director Unleashed", when {
+                if (!realVideo && activeTake == null) add(MusicMenuItem(StageAction.Unleashed, "Director Unleashed", when {
                     !settings.stageUnleashed -> "Off"
                     reducedMotion -> "Paused for reduced motion"
                     ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
@@ -1437,7 +1478,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 val timing = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.let { if (lyrics.listening) ", timing the words…" else if (it.isWordTimed) ", timed by word" else ", timed by line" }.orEmpty()
                 val style = when { !settings.lyricsOn -> "off"; settings.lyricShow -> "the show$timing"; settings.lyricStyle == LyricStyle.Scroll -> "one large line"; else -> settings.lyricStyle.label }
                 if (!unleashed && activeTake == null) add(
-                    MusicMenuItem("Words", style, stays = true) {
+                    MusicMenuItem(StageAction.Words, "Words", style, stays = true) {
                         change { s ->
                             when {
                                 !s.lyricsOn -> s.copy(lyricsOn = true, lyricShow = true)
@@ -1449,10 +1490,10 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     },
                 )
                 // fork:pop-ups
-                if (facts.story.isNotEmpty()) add(MusicMenuItem("The story", "what the lines mean, and other songs", stays = true) { toStory() })
+                if (facts.story.isNotEmpty()) add(MusicMenuItem(StageAction.Story, "The story", "what the lines mean, and other songs", stays = true) { toStory() })
                 // fork:stage-taste
                 if (settings.lyricShow) {
-                    if (!unleashed && activeTake == null) add(MusicMenuItem("Director 2.0 profiles", when {
+                    if (!unleashed && activeTake == null) add(MusicMenuItem(StageAction.Profiles, "Director 2.0 profiles", when {
                         !settings.stageDirectorProfiles -> "off · experimental"
                         reducedMotion -> "on · paused for reduced motion"
                         else -> "on · " + (profile?.label ?: "standard direction")
@@ -1468,7 +1509,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             studioProfile != null -> "Using " + studioProfile.label + " · OK to request a new direction"
                             else -> "Send this song, artist and album to Byte"
                         }
-                        add(MusicMenuItem("Request Byte direction", hint, stays = true) {
+                        add(MusicMenuItem(StageAction.Direction, "Request Byte direction", hint, stays = true) {
                             when {
                                 pending != null || checkingSong -> NuvioToastController.show(hint)
                                 studioSong != null -> queueDirection(studioSong)
@@ -1477,13 +1518,13 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             }
                         })
                     }
-                    if (!unleashed && activeTake == null) add(MusicMenuItem("Track cue sheets", when {
+                    if (!unleashed && activeTake == null) add(MusicMenuItem(StageAction.Cues, "Track cue sheets", when {
                         !settings.stageCueSheets -> "Off"
                         reducedMotion -> "Paused for reduced motion"
                         studioCues.isNotEmpty() -> "Byte · " + studioCues.size + " cues"
                         else -> "Local · song sections"
                     }, stays = true) { change { it.copy(stageCueSheets = !it.stageCueSheets) } })
-                    if (!unleashed && activeTake == null) add(MusicMenuItem("Intelligent typography", if (settings.stageTypography) "On" else "Off", stays = true) {
+                    if (!unleashed && activeTake == null) add(MusicMenuItem(StageAction.Type, "Intelligent typography", if (settings.stageTypography) "On" else "Off", stays = true) {
                         change { it.copy(stageTypography = !it.stageTypography) }
                     })
                     val audioHint = when {
@@ -1494,7 +1535,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         live?.parts?.complete == true -> "On · audio and stems"
                         else -> "On · audio"
                     }
-                    if (!unleashed && activeTake == null) add(MusicMenuItem("Musical anticipation", audioHint, stays = true) {
+                    if (!unleashed && activeTake == null) add(MusicMenuItem(StageAction.Listening, "Musical anticipation", audioHint, stays = true) {
                         change { it.copy(stageListening = !it.stageListening) }
                     })
                     val living = LivingArtMode.read(settings.stageLivingArt)
@@ -1508,21 +1549,21 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             living.resolve(chosen?.copy(profile = profile)).label
                         else -> living.label
                     }
-                    if (!unleashed && activeTake == null) add(MusicMenuItem("Living artwork", "$lightLabel   ‹ ›", stays = true,
+                    if (!unleashed && activeTake == null) add(MusicMenuItem(StageAction.Living, "Living artwork", "$lightLabel   ‹ ›", stays = true,
                         step = { by -> moveLight(by) }) { moveLight(1) })
-                    add(MusicMenuItem("Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {
+                    add(MusicMenuItem(StageAction.Commentary, "Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {
                         FanartStageMemory.commentary = !FanartStageMemory.commentary
                     })
                     FanartStageMemory.did?.let { what ->
-                        add(MusicMenuItem("More of this", "${StageTaste.label(what)}, also Page Up", stays = true) { teachStage(what, 1) })
-                        add(MusicMenuItem("Less of this", "${StageTaste.label(what)}, also Page Down", stays = true) { teachStage(what, -1) })
+                        add(MusicMenuItem(StageAction.More, "More of this", "${StageTaste.label(what)}, also Page Up", stays = true) { teachStage(what, 1) })
+                        add(MusicMenuItem(StageAction.Less, "Less of this", "${StageTaste.label(what)}, also Page Down", stays = true) { teachStage(what, -1) })
                     }
-                    if (settings.stageTaste.isNotEmpty()) add(MusicMenuItem("Forget what I like", "the Stage does everything again") { change { it.copy(stageTaste = emptyMap()) } })
+                    if (settings.stageTaste.isNotEmpty()) add(MusicMenuItem(StageAction.Forget, "Forget what I like", "the Stage does everything again") { change { it.copy(stageTaste = emptyMap()) } })
                 }
                 // fork:word-signs
-                if (settings.lyricShow && activeTake == null) add(MusicMenuItem("Word pictures", if (settings.wordSigns) "on: a heart with love, a moon with midnight" else "off", stays = true) { change { it.copy(wordSigns = !it.wordSigns) } })
+                if (settings.lyricShow && activeTake == null) add(MusicMenuItem(StageAction.Pictures, "Word pictures", if (settings.wordSigns) "on: a heart with love, a moon with midnight" else "off", stays = true) { change { it.copy(wordSigns = !it.wordSigns) } })
                 add(
-                    MusicMenuItem(
+                    MusicMenuItem(StageAction.Pops,
                         "Pop-ups",
                         when {
                             settings.geniusApiKey.isBlank() -> "need a Genius key: Settings, Keys"
@@ -1550,7 +1591,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         heard != Heard.All && live?.audible != true -> "${heard.word}, in a moment   ‹ ›"
                         else -> "${heard.word}   ‹ ›"
                     }
-                    add(MusicMenuItem("Hear", word, stays = true, step = { by ->
+                    add(MusicMenuItem(StageAction.Hear, "Hear", word, stays = true, step = { by ->
                         if (settings.songParts) SongPartsLive.hear(state.loadId, Heard.entries[(heard.ordinal + by + Heard.entries.size) % Heard.entries.size])
                     }) {
                         if (settings.songParts) SongPartsLive.hear(state.loadId, Heard.All)
@@ -1561,7 +1602,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 if (key != null && (lyrics.shown as? LyricsUi.Ready)?.lyrics is Lyrics.Synced) {
                     val moved = (lyrics.sync as? LyricSyncState.Offset)?.offsetMs ?: 0L
                     val word = if (moved == 0L) "in time" else "${abs(moved) / 100 / 10f} s ${if (moved < 0) "earlier" else "later"}"
-                    add(MusicMenuItem("Words earlier or later", "$word   ‹ ›", stays = true, step = { by -> MusicLyricSync.nudge(key, by * 100L) }) { MusicLyricSync.reset(key) })
+                    add(MusicMenuItem(StageAction.Timing, "Words earlier or later", "$word   ‹ ›", stays = true, step = { by -> MusicLyricSync.nudge(key, by * 100L) }) { MusicLyricSync.reset(key) })
                 }
                 if (!realVideo && !unleashed && activeTake == null) {
                     val environment = StageEnvironment.read(settings.stageEnvironment)
@@ -1575,41 +1616,41 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             environment.resolve(chosen?.copy(profile = profile)).label
                         else -> environment.label
                     }
-                    add(MusicMenuItem("Stage environment", "$sceneName   ‹ ›", stays = true,
+                    add(MusicMenuItem(StageAction.Environment, "Stage environment", "$sceneName   ‹ ›", stays = true,
                         step = { by -> selectEnvironment(by) }) { selectEnvironment(1) })
                     if (environment != StageEnvironment.Off && settings.lyricShow) {
-                        add(MusicMenuItem("Scenes between lyrics", if (settings.stageInterludes) "On" else "Off", stays = true) {
+                        add(MusicMenuItem(StageAction.Interludes, "Scenes between lyrics", if (settings.stageInterludes) "On" else "Off", stays = true) {
                             change { it.copy(stageInterludes = !it.stageInterludes) }
                             FanartStageMemory.view = FanartMusicRules.View.Words
                         })
                     }
                 }
                 add(
-                    MusicMenuItem("Visual", if (unleashed) "Director environment" else settings.visualiserStyle.title, stays = true) {
+                    MusicMenuItem(StageAction.Visual, "Visual", if (unleashed) "Director environment" else settings.visualiserStyle.title, stays = true) {
                         if (!unleashed && activeTake == null) change { it.copy(stageEnvironment = StageEnvironment.Off.name, visualiserStyle = VisualiserStyle.entries[(it.visualiserStyle.ordinal + 1) % VisualiserStyle.entries.size]) }
                         FanartStageMemory.view = FanartMusicRules.View.Visual
                     },
                 )
                 FanartStageMemory.art?.let { art ->
                     ArtistOpenArt.creditOf(art)?.let { credit ->
-                        add(MusicMenuItem("Artwork credit", "${credit.author.take(55)} / ${credit.license}", stays = true) {
+                        add(MusicMenuItem(StageAction.Credit, "Artwork credit", "${credit.author.take(55)} / ${credit.license}", stays = true) {
                             runCatching { artworkUri.openUri(credit.page) }.onFailure { NuvioToastController.show("Could not open the artwork source") }
                         })
                     }
                     bytePhotos.firstOrNull { it.localUri == art }?.let { photo ->
                         val credit = photo.source
                         if (photo.personal) {
-                            add(MusicMenuItem("Personal artwork", "Local photo · stays on this PC", stays = true) {})
+                            add(MusicMenuItem(StageAction.PersonalCredit, "Personal artwork", "Local photo · stays on this PC", stays = true) {})
                         } else {
-                            add(MusicMenuItem("Byte artwork credit", "${credit.author.take(55)} / ${credit.license}", stays = true) {
+                            add(MusicMenuItem(StageAction.ByteCredit, "Byte artwork credit", "${credit.author.take(55)} / ${credit.license}", stays = true) {
                                 runCatching { artworkUri.openUri(credit.page) }.onFailure { NuvioToastController.show("Could not open the artwork source") }
                             })
                         }
                     }
                     val left = (arts - art).size
-                    if (left > 0) add(MusicMenuItem("Next picture", "${arts.indexOf(art) + 1} of ${arts.size}", stays = true) { FanartStageMemory.further++ })
+                    if (left > 0) add(MusicMenuItem(StageAction.NextPicture, "Next picture", "${arts.indexOf(art) + 1} of ${arts.size}", stays = true) { FanartStageMemory.further++ })
                     add(
-                        MusicMenuItem("Not this picture", if (left == 0) "the cover comes in its place" else "never shown again") {
+                        MusicMenuItem(StageAction.Exclude, "Not this picture", if (left == 0) "the cover comes in its place" else "never shown again") {
                             change { it.copy(leftOutPictures = it.leftOutPictures + art) }
                             ArtistGalleryFingerprints.rememberRejectedInBackground(art)
                         },
@@ -1618,7 +1659,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 // fork:third-act - the words of the whole song as its picture, to keep.
                 val said = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines?.map { it.text }?.filter { it.isNotBlank() }.orEmpty()
                 FanartStageMemory.art?.takeIf { said.isNotEmpty() }?.let { art ->
-                    add(MusicMenuItem("Save the word picture", "this picture, made of the words of the song") {
+                    add(MusicMenuItem(StageAction.SavePicture, "Save the word picture", "this picture, made of the words of the song") {
                         val name = stageSongTitle(song.title)
                         val by = ref?.name.orEmpty()
                         NuvioToastController.show("Writing the picture…")
@@ -1629,7 +1670,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     })
                 }
                 refreshTarget?.let { target ->
-                    add(MusicMenuItem("Refresh artist artwork", refreshStatus[target.key] ?: "Find new pictures", stays = true) {
+                    add(MusicMenuItem(StageAction.Refresh, "Refresh artist artwork", refreshStatus[target.key] ?: "Find new pictures", stays = true) {
                         val admission = ArtistArtworkRefresh.request(target, known, sourceArts)
                         NuvioToastController.show(when (admission) {
                             ArtistRefreshAdmission.Queued -> "Searching for new artist pictures"
@@ -1644,10 +1685,10 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         byteGallery.identity == byteProfileState.activeProfile?.id &&
                         byteGallery.options.containsAll(setOf(com.nuvio.app.features.tonight.ByteOption.enabled,
                             com.nuvio.app.features.tonight.ByteOption.artistArtwork))) {
-                        add(MusicMenuItem("Add personal artwork", "Choose JPEG or PNG photos", stays = true) {
+                        add(MusicMenuItem(StageAction.AddPhoto, "Add personal artwork", "Choose JPEG or PNG photos", stays = true) {
                             com.nuvio.app.features.tonight.ByteNuvio.importPersonalArtwork(byteGallery.target, exact)
                         })
-                        add(MusicMenuItem("Request Byte artwork",
+                        add(MusicMenuItem(StageAction.RequestPhoto, "Request Byte artwork",
                             com.nuvio.app.features.tonight.ByteArtistGallery.status(byteGallery, exact), stays = true) {
                             val queued = com.nuvio.app.features.tonight.ByteNuvio.requestArtist(byteGallery.target, exact)
                             NuvioToastController.show(if (queued) "Artist request queued for Byte" else "Already requested, cooling down, or Byte busy")
@@ -1656,9 +1697,9 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 }
                 val restore = allArts.filter { it in leftOut }.toSet() + reviewed?.takeIf { it.rejected == leftOut }?.restore.orEmpty()
                 val out = restore.size
-                if (out > 0) add(MusicMenuItem("Bring pictures back", if (out == 1) "1 left out" else "$out left out") { change { it.copy(leftOutPictures = it.leftOutPictures - restore) } })
-                add(MusicMenuItem("Hide the title and time", if (settings.fadeQueue) "when nothing is pressed" else "never", stays = true) { change { it.copy(fadeQueue = !it.fadeQueue) } })
-                add(MusicMenuItem("Stop the music") { player.stop() })
+                if (out > 0) add(MusicMenuItem(StageAction.Restore, "Bring pictures back", if (out == 1) "1 left out" else "$out left out") { change { it.copy(leftOutPictures = it.leftOutPictures - restore) } })
+                add(MusicMenuItem(StageAction.HideTitle, "Hide the title and time", if (settings.fadeQueue) "when nothing is pressed" else "never", stays = true) { change { it.copy(fadeQueue = !it.fadeQueue) } })
+                add(MusicMenuItem(StageAction.Stop, "Stop the music") { player.stop() })
             }
         },
         onClose = onClose, modifier = modifier,
@@ -1711,18 +1752,18 @@ private fun MutableList<MusicMenuItem>.performanceControls(
             artist != null -> "Artist"
             else -> "Director"
         }
-        add(MusicMenuItem("Performance edition", "$source · ${labels[chosen.edition]}   ‹ ›",
+        add(MusicMenuItem(StageAction.Edition, "Performance edition", "$source · ${labels[chosen.edition]}   ‹ ›",
             stays = true, step = { by -> cycle(by) }) { cycle(1) })
-        if (preview != null) add(MusicMenuItem("End preview", "Return to the previous edition", stays = true) {
+        if (preview != null) add(MusicMenuItem(StageAction.EndPreview, "End preview", "Return to the previous edition", stays = true) {
             audition(null)
         })
-        if (saved != null) add(MusicMenuItem(if (live) "Play saved performance" else "Try current settings",
+        if (saved != null) add(MusicMenuItem(StageAction.UseLive, if (live) "Play saved performance" else "Try current settings",
             if (live) labels[saved.code and 3] else "Keep the saved version", stays = true) {
             audition(null)
             useLive(!live)
         })
         if (saved == null || live || preview != null) {
-            add(MusicMenuItem(if (saved == null) "Save this performance" else "Update saved performance",
+            add(MusicMenuItem(StageAction.Save, if (saved == null) "Save this performance" else "Update saved performance",
                 if (trackKey == null) "Waiting for active profile" else labels[chosen.edition] + " · this song",
                 stays = true) {
                 if (trackKey == null || video.isBlank()) {
@@ -1740,7 +1781,7 @@ private fun MutableList<MusicMenuItem>.performanceControls(
             })
         }
     }
-    if (pinned) add(MusicMenuItem("Release saved performance", "Use artist or automatic direction", stays = true) {
+    if (pinned) add(MusicMenuItem(StageAction.Release, "Release saved performance", "Use artist or automatic direction", stays = true) {
         if (write("Saved performance released") { prefs ->
             prefs.copy(stagePerformances = prefs.stagePerformances - requireNotNull(trackKey), stageEditions = prefs.stageEditions - video)
         }) {
@@ -1758,7 +1799,7 @@ private fun MutableList<MusicMenuItem>.performanceControls(
             }) audition(null)
         }
         val label = artist?.let { labels[it] } ?: "Automatic"
-        add(MusicMenuItem("Artist edition", "${name.orEmpty().take(24)} · $label   ‹ ›",
+        add(MusicMenuItem(StageAction.ArtistEdition, "Artist edition", "${name.orEmpty().take(24)} · $label   ‹ ›",
             stays = true, step = { by -> prefer(by) }) { prefer(1) })
     }
 }
