@@ -785,6 +785,8 @@ internal fun FanartStage(
                     if (showLines != null) key(state.loadId) { FanartShow(stageSongTitle(state.track?.title.orEmpty()), state.track?.artists?.firstOrNull()?.name.orEmpty(), showLines, state.durationMs, position, map?.map, parts, shape, memory, film, endsAt, cutout, picture?.takeIf { !it.blurred }?.url, place, { bright }, { chrome.value }, reduced, wordSigns = settings.wordSigns, shots = shots, looks = looks, frame = frame, arts = arts, frames = frames, taste = remember(settings.stageTaste) { StageTaste(settings.stageTaste) }, cinema = story, quality = monitor, direction = direction, narrative = narrative, performance = performance, directedProduction = production,
                         listening = listening.takeIf { stageOn && !opening },
                         cueActs = sheet?.acts.orEmpty(),
+                        auditVisible = showing && stageOn && !opening && wordsAlpha >= .95f,
+                        unleashed = settings.stageUnleashed && !reduced && !realVideo && showing && !opening,
                         smartTypography = settings.stageTypography && stageOn && !opening,
                         interludeRenderer = renderer.takeIf { settings.stageInterludes && stageOn && showing && !opening && !story.still },
                         livingArt = if (stageOn && showing && !opening && !realVideo)
@@ -803,7 +805,23 @@ internal fun FanartStage(
                                 } }
                             }
                         }) }
-                    else key(state.loadId) { StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo) }
+                    else key(state.loadId) {
+                        // Keep plain lyrics and titles intact when there is no usable timing map.
+                        if (settings.stageUnleashed && !realVideo && !reduced && stageOn && !opening) {
+                            val fallbackRenderer = renderer
+                            Canvas(Modifier.fillMaxSize()) {
+                                val clock = position.value
+                                val section = story.cue(clock)
+                                val power = StageUnleashed.strength(story.beat(clock), story.still, direction.decor(clock))
+                                val ink = Color(profile?.light ?: production?.signature?.ink ?: 0xFFB99AFBL)
+                                val gpu = fallbackRenderer != null && !story.still &&
+                                    environment(fallbackRenderer, this.size, clock, map?.map, parts, 1f, ink, power)
+                                stageWings(this.size, clock, section?.startMs ?: 0L, production?.signature, ink,
+                                    if (gpu) power * .65f else power, story.still)
+                            }
+                        }
+                        StageWords(state, lyrics, settings, position, unit, reduced, player::seekTo)
+                    }
                 }
                 if (sidesAlpha > 0f) Box(Modifier.fillMaxSize().alpha(sidesAlpha)) {
                     StageDisc(state, player, view == FanartMusicRules.View.Record, reduced, unit)
@@ -1149,7 +1167,13 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
     com.nuvio.app.core.ui.TabBackHandler { onClose() }
     val state by player.state.collectAsStateWithLifecycle()
     val library by MusicLibraryRepository.state.collectAsStateWithLifecycle()
-    val settings = library.settings
+    val reducedMotion = rememberMusicReducedMotion()
+    val videoPlaying = state.mode == MusicPlayMode.Video && !state.lyricVideo
+    val settings = remember(library.settings, reducedMotion, videoPlaying) {
+        StageUnleashed.effective(library.settings, reducedMotion || videoPlaying)
+    }
+    val unleashed = settings.stageUnleashed && !reducedMotion && !videoPlaying
+    var priorView by remember { mutableStateOf<FanartMusicRules.View?>(null) }
     val track = state.track
     val album = state.album
     val artist = remember(track, album, library.artists, library.preview) { playingArtist(track, album, library) }
@@ -1274,7 +1298,6 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
         }
     }
 
-    val reducedMotion = rememberMusicReducedMotion()
     val studioEnabled = byteGallery.profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId &&
         byteGallery.identity == byteProfileState.activeProfile?.id &&
         com.nuvio.app.features.tonight.ByteOption.enabled in byteGallery.options &&
@@ -1360,9 +1383,25 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         player.setRepeat(MusicRepeat.entries[(state.repeat.ordinal + 1) % MusicRepeat.entries.size])
                     },
                 )
+                if (!realVideo) add(MusicMenuItem("Director Unleashed", when {
+                    !settings.stageUnleashed -> "Off"
+                    reducedMotion -> "Paused for reduced motion"
+                    ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.lines
+                        ?.takeIf { it.isNotEmpty() && FanartShowRules.canShow(it) } == null -> "On · artwork only"
+                    else -> "On · " + (profile?.label ?: performance?.production?.signature?.name ?: "Director")
+                }, stays = true) {
+                    if (!settings.stageUnleashed && !reducedMotion) {
+                        priorView = FanartStageMemory.view
+                        FanartStageMemory.view = FanartMusicRules.View.Words
+                    } else if (settings.stageUnleashed) {
+                        priorView?.let { FanartStageMemory.view = it }
+                        priorView = null
+                    }
+                    change { it.copy(stageUnleashed = !it.stageUnleashed) }
+                })
                 val timing = ((lyrics.shown as? LyricsUi.Ready)?.lyrics as? Lyrics.Synced)?.let { if (lyrics.listening) ", timing the words…" else if (it.isWordTimed) ", timed by word" else ", timed by line" }.orEmpty()
                 val style = when { !settings.lyricsOn -> "off"; settings.lyricShow -> "the show$timing"; settings.lyricStyle == LyricStyle.Scroll -> "one large line"; else -> settings.lyricStyle.label }
-                add(
+                if (!unleashed) add(
                     MusicMenuItem("Words", style, stays = true) {
                         change { s ->
                             when {
@@ -1378,7 +1417,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                 if (facts.story.isNotEmpty()) add(MusicMenuItem("The story", "what the lines mean, and other songs", stays = true) { toStory() })
                 // fork:stage-taste
                 if (settings.lyricShow) {
-                    add(MusicMenuItem("Director 2.0 profiles", when {
+                    if (!unleashed) add(MusicMenuItem("Director 2.0 profiles", when {
                         !settings.stageDirectorProfiles -> "off · experimental"
                         reducedMotion -> "on · paused for reduced motion"
                         else -> "on · " + (profile?.label ?: "standard direction")
@@ -1403,13 +1442,13 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             }
                         })
                     }
-                    add(MusicMenuItem("Track cue sheets", when {
+                    if (!unleashed) add(MusicMenuItem("Track cue sheets", when {
                         !settings.stageCueSheets -> "Off"
                         reducedMotion -> "Paused for reduced motion"
                         studioCues.isNotEmpty() -> "Byte · " + studioCues.size + " cues"
                         else -> "Local · song sections"
                     }, stays = true) { change { it.copy(stageCueSheets = !it.stageCueSheets) } })
-                    add(MusicMenuItem("Intelligent typography", if (settings.stageTypography) "On" else "Off", stays = true) {
+                    if (!unleashed) add(MusicMenuItem("Intelligent typography", if (settings.stageTypography) "On" else "Off", stays = true) {
                         change { it.copy(stageTypography = !it.stageTypography) }
                     })
                     val audioHint = when {
@@ -1420,7 +1459,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                         live?.parts?.complete == true -> "On · audio and stems"
                         else -> "On · audio"
                     }
-                    add(MusicMenuItem("Musical anticipation", audioHint, stays = true) {
+                    if (!unleashed) add(MusicMenuItem("Musical anticipation", audioHint, stays = true) {
                         change { it.copy(stageListening = !it.stageListening) }
                     })
                     val living = LivingArtMode.read(settings.stageLivingArt)
@@ -1434,7 +1473,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                             living.resolve(performance?.production?.copy(profile = profile)).label
                         else -> living.label
                     }
-                    add(MusicMenuItem("Living artwork", "$lightLabel   ‹ ›", stays = true,
+                    if (!unleashed) add(MusicMenuItem("Living artwork", "$lightLabel   ‹ ›", stays = true,
                         step = { by -> moveLight(by) }) { moveLight(1) })
                     add(MusicMenuItem("Director’s commentary", if (FanartStageMemory.commentary) "on" else "off", stays = true) {
                         FanartStageMemory.commentary = !FanartStageMemory.commentary
@@ -1498,7 +1537,7 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     val word = if (moved == 0L) "in time" else "${abs(moved) / 100 / 10f} s ${if (moved < 0) "earlier" else "later"}"
                     add(MusicMenuItem("Words earlier or later", "$word   ‹ ›", stays = true, step = { by -> MusicLyricSync.nudge(key, by * 100L) }) { MusicLyricSync.reset(key) })
                 }
-                if (!realVideo) {
+                if (!realVideo && !unleashed) {
                     val environment = StageEnvironment.read(settings.stageEnvironment)
                     fun selectEnvironment(by: Int) {
                         change { it.copy(stageEnvironment = StageEnvironment.read(it.stageEnvironment).step(by).name) }
@@ -1520,8 +1559,8 @@ internal fun FanartStageScreen(player: MusicPlayer, onClose: () -> Unit, onOpenA
                     }
                 }
                 add(
-                    MusicMenuItem("Visual", settings.visualiserStyle.title, stays = true) {
-                        change { it.copy(stageEnvironment = StageEnvironment.Off.name, visualiserStyle = VisualiserStyle.entries[(it.visualiserStyle.ordinal + 1) % VisualiserStyle.entries.size]) }
+                    MusicMenuItem("Visual", if (unleashed) "Director environment" else settings.visualiserStyle.title, stays = true) {
+                        if (!unleashed) change { it.copy(stageEnvironment = StageEnvironment.Off.name, visualiserStyle = VisualiserStyle.entries[(it.visualiserStyle.ordinal + 1) % VisualiserStyle.entries.size]) }
                         FanartStageMemory.view = FanartMusicRules.View.Visual
                     },
                 )

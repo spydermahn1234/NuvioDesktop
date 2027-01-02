@@ -237,6 +237,8 @@ internal fun FanartShow(
     academy: StageCoachRules.History? = null,
     academyActive: Boolean = true,
     cueActs: Map<Int, FanartDirector.Act> = emptyMap(),
+    auditVisible: Boolean = false,
+    unleashed: Boolean = false,
     smartTypography: Boolean = false,
     interludeRenderer: EnvironmentRenderer? = null,
     listening: StageListening? = null,
@@ -292,7 +294,7 @@ internal fun FanartShow(
             }
         }
     }
-    val plans = remember(scenes, reduced, cueActs) { arrayOfNulls<StageReview.Report>(1) }
+    val plans = remember(scenes, reduced, cueActs, unleashed) { arrayOfNulls<StageReview.Report>(1) }
     var worldBook by remember(scenes,reduced) { mutableStateOf(StageWorldDelivery.Book()) }
     // One low-rate clock for scheduling/expiry, independent of the lyric animation clock.
     val worldTick by remember(scenes,position) { derivedStateOf { position.value/500L } }
@@ -314,7 +316,7 @@ internal fun FanartShow(
         val fresh = StageCoachRules.evidence(worldBook, scenes).filter { academySeen.add(it) }
         if (!reduced && academyActive && fresh.isNotEmpty()) onWorldEvidence(fresh)
     }
-    val baseReview = remember(cueActs, scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story, grid, frames, high, art, shots, looks) {
+    val baseReview = remember(unleashed, production, taste, cueActs, scenes, shape, map, reduced, directions, bandFrom, fights, memory, extras, story, grid, frames, high, art, shots, looks) {
         val clock = Snapshot.withoutReadObservation { position.value }
         val from = PlanRules.from(scenes, shape, clock)
         // Worlds use a playback delivery ledger below, separate from the ordinary score:
@@ -324,7 +326,9 @@ internal fun FanartShow(
         val proposed=if(reduced) FanartDirector.Show(List(scenes.size){FanartDirector.Act.Poster},emptyList(),null)
         else FanartDirector.plan(scenes,shape,directions.acts + cueActs,bandFrom,fights,loved,
             ordinary,cinema=story) { a,b->map?.count(Onset.KICK,a,b) ?: 0 }
-        StageReview.rehearse(scenes,proposed,grid,reduced,shots,art,looks,frames,high,plans[0],from,
+        val enriched = if (unleashed && !reduced) StageUnleashed.enrich(scenes, story, production?.signature,
+            taste, proposed, directions.acts + cueActs) else proposed
+        StageReview.rehearse(scenes,enriched,grid,reduced,shots,art,looks,frames,high,plans[0],from,
             cinema=story, taste=taste, alternates={
                 val assetless = StageExtras(person=false, choruses=ordinary.choruses, shots=ordinary.shots,
                     looks=ordinary.looks, moment=ordinary.moment, taste=taste, worldFrom=scenes.size)
@@ -365,6 +369,13 @@ internal fun FanartShow(
     SideEffect { if(worldBook==bookInput) updateWorld(queuedWorlds) }
     val review=remember(baseReview,queuedWorlds) { StageWorldDelivery.review(baseReview,queuedWorlds) }
     val show=review.show
+    val audit = remember(scenes, unleashed, reduced) { StageEffectAudit() }
+    LaunchedEffect(audit, review, auditVisible) {
+        if (auditVisible) log.i { "Stage proposed/selected: " + audit.plan(review, scenes) }
+    }
+    DisposableEffect(audit) {
+        onDispose { if (audit.report().isNotBlank()) log.i { "Stage observed: " + audit.report() } }
+    }
     // Prepare only one upcoming photographic act from the actual artist gallery.
     // A cache miss may load the already selected art asynchronously before the phrase.
     // Never block playback or resurrect an act halfway through a line.
@@ -769,7 +780,7 @@ internal fun FanartShow(
         }
     }
     DisposableEffect(scenes) { onDispose { onWorldHold(null) } }
-    val ready = remember(smartTypography, piles, scenes, show, narrative, map, place.place, cut, cutout.frame, high, heavy, measurer, art, looks, frame, heldWorld) { HashMap<Int, ShowScene>() }
+    val ready = remember(unleashed, story, smartTypography, piles, scenes, show, narrative, map, place.place, cut, cutout.frame, high, heavy, measurer, art, looks, frame, heldWorld) { HashMap<Int, ShowScene>() }
     fun scene(i: Int): ShowScene? = scenes.getOrNull(i)?.let { s ->
         ready.getOrPut(i) {
             val who = cut?.let { singer(it, high, cutout.frame) }
@@ -797,10 +808,13 @@ internal fun FanartShow(
             val voice = if (reduced || held != FanartDirector.Act.Poster || s.kind != FanartShowRules.Kind.Line) null else voices?.let { voiceOf(i) }
             val talks = voice != null && voice != 2 && sceneLines.indexOf(i).let { n -> (n - TALK_NEAR..n + TALK_NEAR).any { voices?.getOrNull(it)?.let { v -> v != voice } == true } }
             val whisper = held == FanartDirector.Act.Whisper
-            val cue = narrative?.cues?.getOrNull(i)?.takeIf {
+            val rawCue = narrative?.cues?.getOrNull(i)?.takeIf {
                 !reduced && held == FanartDirector.Act.Poster && s.kind == FanartShowRules.Kind.Line &&
                     piles.none { p -> p.overlaps(s.inMs, s.outMs) }
             }
+            val cue = if (unleashed && rawCue != null && !talks)
+                StageUnleashed.phrase(rawCue, story.beat(s.words.firstOrNull()?.fromMs ?: s.inMs), StageReview.fast(s))
+                else rawCue
             val style = when {
                 whisper -> thin
                 cue == null || talks -> heavy
@@ -1024,12 +1038,19 @@ internal fun FanartShow(
             (seen == null || (seen.url == art && place.frame == frame))
         // A falling word commits this shot through the last frame of the burst.
         // Draw live lyrics on their own clock before any chapter, montage or wipe can take over.
+        fun observed(name: String, primary: Boolean = false) {
+            if (!auditVisible) return
+            val expected = if (primary && scenes[at].kind == FanartShowRules.Kind.Line) show.acts[at].name else null
+            if (audit.hit(at, name, expected) && expected != null && expected != name)
+                log.i { "Stage scene $at: $expected replaced by $name at playback" }
+        }
         fun explain(active: String) {
             quality?.record(clock) {
                 StageReview.describe(review, at, active, motion.beat, clock, choreography, shots, looks[art], frame, tall,
                     if (reduced) 0f else maxOf(travel, decor, kick)) +
                     StageCameraPlan.caption(art, looks[art], singleTake?.contains(clock) == true) + narrative?.caption(at).orEmpty() + production?.caption.orEmpty() +
-                    listeningFrame?.label?.takeIf { it.isNotEmpty() }?.let { "\nAudio · " + it }.orEmpty()
+                    listeningFrame?.label?.takeIf { it.isNotEmpty() }?.let { "\nAudio · " + it }.orEmpty() +
+                    (if (unleashed) "\nUnleashed" else "") + audit.caption()
             }
         }
         // Artwork worlds own only the photo plane for one complete, readable lyric.
@@ -1084,9 +1105,11 @@ internal fun FanartShow(
                 }
             }
             if(worked) {
+                observed(worldScene.act.name, true)
                 if(FanartStageMemory.commentary) explain(worldScene.act.name)
                 return@Canvas
             }
+            observed("Poster", true)
             // The verified held photo + fixed lyric fallback was drawn above. Never
             // switch back to a newly reframed base midway through the bar.
             return@Canvas
@@ -1120,6 +1143,7 @@ internal fun FanartShow(
                 (lead == null || lead == StageChoreography.Lead.Phrase)
         }
         if (monument != null) {
+            observed("Monument", true)
             if (FanartStageMemory.commentary) explain("Monument")
             scale(unit, Offset.Zero) {
                 val bright = dimmed().coerceIn(0f, 1f)
@@ -1141,6 +1165,7 @@ internal fun FanartShow(
             return@Canvas
         }
         if (running != null) {
+            observed("Word pile", true)
             if (FanartStageMemory.commentary) explain("Word pile")
             scale(unit, Offset.Zero) {
                 if (seen != null) drawRect(
@@ -1167,6 +1192,7 @@ internal fun FanartShow(
         val mask = albumWindow ?: window
         val glyph = if (albumWindow != null) over else if (window != null) scene(at)?.words?.lastOrNull() else null
         if (mask != null && glyph != null) {
+            observed("Window", true)
             if (FanartStageMemory.commentary) explain("Window")
             com.nuvio.app.core.ui.FirstDraws.saw("the page seen through a word")
             scale(unit, Offset.Zero) {
@@ -1238,6 +1264,27 @@ internal fun FanartShow(
             decor * (1f - calm) * (1f - reveal) * LivingArtRules.clearance(now, choreography.spans) * (listeningFrame?.light ?: 1f)) else 0f
         // Desaturate the background only. A separately drawn singer keeps the original colour.
         val silver = if (lighting?.mode == LivingArtMode.Noir) artGain * .92f else 0f
+        if (auditVisible) {
+            if (sheet != null) observed("Contact sheet", true)
+            else if (match != null) observed("Letter match", true)
+            else if (current != null && scenes[at].kind == FanartShowRules.Kind.Line && !closed && !drawn &&
+                FanartShowRules.come(current.scene, now) * cutout.words.value > .05f) {
+                if (drop?.whole == true && drop.scene == at) observed("Drop", true)
+                else if (current.act in StageWorlds.acts || current.act == FanartDirector.Act.Monument) observed("Poster", true)
+                else observed(current.act.name, true)
+            }
+            if (edit != null) observed("Photo edit")
+            if (focus != null) observed("Rack focus")
+            if (face != null) observed("Montage")
+            if (curtain != null) observed("Curtain")
+            if (pink != null) observed("Page turn")
+            if (drawn) observed("Mosaic")
+            if (artGain > .01f) observed("Living art")
+            if (current != null && current.act == FanartDirector.Act.Poster) {
+                val active = current.words.firstOrNull { it.choice != null && now in it.word.fromMs until it.word.toMs }
+                active?.choice?.let { observed(it.gesture.name) }
+            }
+        }
         if (FanartStageMemory.commentary) explain(when {
             edit != null -> "Photo · " + editPlan?.cut?.name
             sheet != null -> "Contact sheet"
@@ -1265,7 +1312,20 @@ internal fun FanartShow(
                 drawRect(seen.picture(camera, tall, place.frame, PlaceLook(bright = b, gray = silver, focusAmount = focusAmount, focusDepth = focusDepth)), Offset.Zero, Size(PAGE, tall), alpha = place.there.value)
             }
             if (artGain > 0f) lighting?.paint(this, now, artGain)
-            if (interludeRenderer != null && !reduced && !story.still && lead == null &&
+            if (unleashed && !reduced && lead == null && edit == null && face == null && turn == null &&
+                !closed && !drawn && mask == null && treatment == null && (drop == null || now >= drop.endMs) &&
+                (endsAt == null || now < endsAt) && here.none { it.act == FanartDirector.Act.Fill || it.act == FanartDirector.Act.Inside }) {
+                val clear = score.decor(now) * LivingArtRules.clearance(now, choreography.spans) *
+                    (1f - calm) * (1f - reveal)
+                val power = StageUnleashed.strength(motion.beat, story.still, clear)
+                val ink = Color(production?.profile?.light ?: production?.signature?.ink ?: 0xFFB99AFBL)
+                val bounds = Size(PAGE, tall)
+                val start = maxOf(story.cue(now)?.startMs ?: 0L, shots?.at(now)?.fromMs ?: 0L)
+                val gpu = interludeRenderer != null && !story.still && power > 0f &&
+                    environment(interludeRenderer, bounds, now, map, parts, listeningFrame?.light ?: 1f, ink, power)
+                if (power > .01f) observed(if (gpu) "Environment" else "Light wings")
+                stageWings(bounds, now, start, production?.signature, ink, power * (if (gpu) .65f else 1f), story.still)
+            } else if (!unleashed && interludeRenderer != null && !reduced && !story.still && lead == null &&
                 scenes[at].kind == FanartShowRules.Kind.Rest && edit == null && face == null &&
                 turn == null && !closed && !drawn && mask == null && (drop == null || now >= drop.endMs) &&
                 (endsAt == null || now < endsAt)) {
@@ -1273,8 +1333,8 @@ internal fun FanartShow(
                 val opacity = EnvironmentRules.interlude(now, gap.inMs, gap.outMs) *
                     score.decor(now) * LivingArtRules.clearance(now, choreography.spans) *
                     (1f - calm) * (1f - reveal)
-                if (opacity > 0f) environment(interludeRenderer, Size(PAGE, tall), now, map, parts,
-                    listeningFrame?.light ?: 1f, Color(production?.accent ?: 0xFFB99AFB), opacity)
+                if (opacity > 0f && environment(interludeRenderer, Size(PAGE, tall), now, map, parts,
+                    listeningFrame?.light ?: 1f, Color(production?.accent ?: 0xFFB99AFB), opacity)) observed("Environment")
             }
             if (edit != null && editPlan != null) {
                 val b = dimmed().coerceIn(0f,1f).let { it+(1f-it)*reveal }
@@ -1303,7 +1363,8 @@ internal fun FanartShow(
                 }
             }
             if (pink != null) drawPath(accentPath!!, production?.let {
-                androidx.compose.ui.graphics.lerp(FanartInk.Accent, Color(it.accent), .30f)
+                if (unleashed) androidx.compose.ui.graphics.lerp(Color(it.profile?.light ?: it.signature.ink), Color.White, .26f)
+                else androidx.compose.ui.graphics.lerp(FanartInk.Accent, Color(it.accent), .30f)
             } ?: FanartInk.Accent)
             else if (accentPath != null) drawPath(accentPath, FanartInk.Accent, alpha = .22f)
             if (turn != null && (pink != null || !paged)) {
